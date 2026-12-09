@@ -1,14 +1,18 @@
 title: 'Flaky smoke on CI: a smoke workspace (lotar-smoke--<pid>-…) left in the temp folder fails the run after all 426 tests pass'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T19:24:50.442201+00:00
-modified: 2026-12-09T19:33:23.151325+00:00
+modified: 2026-12-09T19:52:36.927101+00:00
 relationships:
   related:
   - DEV-1178
+  - DEV-1288
+  - DEV-1088
+  - DEV-1180
+  - DEV-589
 comments:
 - date: 2026-12-09T19:33:02.795944+00:00
   author: claude
@@ -34,6 +38,17 @@ comments:
       result: not_run
       reason: the merge runs it on CI
     next: 'Review; if the guard fires again, its message names the spec and what the folder holds: fix that spec''s cleanup'
+- date: 2026-12-09T19:52:15.480107+00:00
+  author: claude
+  text: |-
+    Review: passed. The diagnostics are correct and tested. The leak itself isn't fixed yet, so that part moves to [DEV-1288](https://lotar.pyxzl.net/task/DEV-1288).
+
+    - Read: diff `main..39d214c23` (4 files), the ticket and the fix comment, AGENTS.md, the recent main commits to `smoke/helpers/workspace.ts` and `scripts/vitest-temp-guard.mjs` (DEV-1180, DEV-1088, DEV-589). Nothing on main changes what the fix relies on.
+    - `defaultPrefix()` in `smoke/helpers/workspace.ts:298` uses `expect.getState().testPath`. Everything that imports the helper runs under vitest (specs, `smoke/helpers/*`, the timed-out fixture). An explicit `name` still wins. Lotar's unix sockets go in `temp_dir()`, not the workspace, so the longer folder name can't push a socket path past the length limit.
+    - `scripts/vitest-temp-guard.mjs:17` `describe()` only runs when something was left. It lists 2 levels and at most 20 entries, and splits on `path.sep`, so it also works on Windows.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok), `node --test scripts/tests/vitest-temp-guard.test.mjs` (4/4 passed), `npm run test:smoke:agent -- smoke/tests/harness.workspace.smoke.spec.ts` (5/5 passed), `prettier --check` and `oxlint` on the changed files (clean). Both new tests check behaviour the old code didn't have, so they would have failed before the fix.
+    - Not finished: "Done" also asks that the leaking spec *cleans up*. That can't be done until a CI run fails again and the guard names the spec. Filed as [DEV-1288](https://lotar.pyxzl.net/task/DEV-1288) (tags `health`, `waits`, related to DEV-1286). Merging the diagnostics is what makes it possible to find that spec.
+    - No stray files and no second copy of the fix. It touches no instructions or owner decisions.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A128dd5eb09f5ae03a7ca85f670fdd13c13b82b3045bddd85b3db2ab9ebcae003
 description: |-
@@ -77,3 +92,31 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T19:52:04.232768+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1288"]}'
+- at: 2026-12-09T19:52:15.761054+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1088","DEV-1180","DEV-589"]}'
+- at: 2026-12-09T19:52:16.304343+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T19:52:36.927101+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

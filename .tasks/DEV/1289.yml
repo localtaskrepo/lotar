@@ -1,0 +1,30 @@
+title: 'REST contract: a live response-schema conformance test for every GET endpoint'
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T20:03:38.813029+00:00
+modified: 2026-12-09T20:03:41.467580+00:00
+relationships:
+  related:
+  - DEV-1287
+  - DEV-276
+description: |-
+  Open step left by DEV-276 (comment #1: "Not done: a live response-schema conformance test for every GET endpoint"). Found by repo health on 2026-12-09 (DEV-1287).
+
+  Today `crates/lotar-lib/tests/dev82_contract_semantics_test.rs` checks actual responses against `docs/openapi.json` for task list, sprint CRUD and attachments only; `openapi_contract_test.rs` checks routes, not response shapes.
+
+  Check: `cargo nextest run -p lotar-lib --test integration dev82`
+  Done when: one test calls every documented GET operation in an isolated workspace and validates each 200 response against its declared schema with `common::openapi_semantics::SpecValidator`; it fails when a GET route lacks a response schema.
+history:
+- at: 2026-12-09T20:03:39.394938+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1287","DEV-276"]}'
+- at: 2026-12-09T20:03:41.467580+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

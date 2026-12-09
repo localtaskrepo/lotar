@@ -1,0 +1,106 @@
+title: 'Repo health 2026-12-09: Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 and 6 more'
+status: InProgress
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T19:39:46.270831+00:00
+modified: 2026-12-09T20:03:39.394789+00:00
+relationships:
+  related:
+  - DEV-276
+  - DEV-337
+  - DEV-988
+  - DEV-991
+  - DEV-1289
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4e718e65ae66816d64bdab998fc2da57a30b8615647f4a80c7edf4b95871e52
+description: |-
+  7 findings of the daily repo-health run on 2026-12-09 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  ## Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988
+
+  /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 (agent/DEV-988): 1 commits not in main; no work since 2026-12-04 (git -C /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 status; git -C /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 log main..)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[worktree:/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988]` while the problem is there.
+
+  Done when: The worktree is removed (git worktree remove) and nothing in it was lost: its commits are merged or on a pushed branch, its uncommitted changes committed or dropped with the owner's OK. A worktree a tool still uses stays; say so in a comment and ask the owner (HelpNeeded) whether to keep it.
+
+  ## Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-991
+
+  /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-991 (agent/DEV-991): 1 commits not in main; no work since 2026-12-04 (git -C /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-991 status; git -C /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-991 log main..)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[worktree:/Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-991]` while the problem is there.
+
+  Done when: The worktree is removed (git worktree remove) and nothing in it was lost: its commits are merged or on a pushed branch, its uncommitted changes committed or dropped with the owner's OK. A worktree a tool still uses stays; say so in a comment and ask the owner (HelpNeeded) whether to keep it.
+
+  ## Dead-code and duplication gates missing: typescript
+
+  typescript: the gate runs no knip or jscpd in smoke/, view/ (configs/typescript/README.md, Code gates)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[code-gates:typescript]` while the problem is there.
+
+  Done when: The repo's gate runs the missing tools with today's findings as their baseline (configs/<language>/README.md, Code gates) and its checks pass.
+
+  ## Dead-code and duplication gates missing: rust
+
+  rust: the gate runs no cargo machete or jscpd (configs/rust/README.md, Code gates)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[code-gates:rust]` while the problem is there.
+
+  Done when: The repo's gate runs the missing tools with today's findings as their baseline (configs/<language>/README.md, Code gates) and its checks pass.
+
+  ## Dead-code and duplication gates missing: python
+
+  python: the gate runs no vulture or jscpd (configs/python/README.md, Code gates)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[code-gates:python]` while the problem is there.
+
+  Done when: The repo's gate runs the missing tools with today's findings as their baseline (configs/<language>/README.md, Code gates) and its checks pass.
+
+  ## Tickets out of date: tickets
+
+  1 tickets whose status may be out of date: DEV-337 (due 2026-12-08) (lotar show <id>)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[stale:tickets]` while the problem is there.
+
+  Done when: Each listed ticket says what is true (skill lotar-workflow): Done with what was finished and the rest in tickets of their own, Todo when nobody works on it, HelpNeeded assigned to the owner with one question, a new due date, or tag recurring for work that comes back. Ask the session or agent named on a ticket before you change it.
+
+  ## Done with an open step no ticket tracks: DEV-276
+
+  DEV-276 (REST contract consistency: bad JSON accepted, OpenAPI drift, status codes, upload cap, missing endpoint docs) is Done, but a comment names a step still open and no open ticket is linked: "Not done: a live response-schema conformance test for every GET endpoint;" (lotar show DEV-276)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[untracked:DEV-276]` while the problem is there.
+
+  Done when: The open step is a ticket of its own, linked to the Done ticket (lotar task relationships add <new> <ID> --kind related), or the Done ticket is reopened when its own work is not finished. When the step needs nothing more, say so in a comment on the Done ticket ("The step named above is done.", or dropped, or not needed): that comment clears it, and the finding is not filed again.
+tags:
+- health
+custom_fields:
+  finding: health:2026-12-09
+history:
+- at: 2026-12-09T19:39:48.129737+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-276","DEV-337","DEV-988","DEV-991"]}'
+- at: 2026-12-09T19:39:48.884765+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T20:01:13.911245+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T20:01:22.675144+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4e718e65ae66816d64bdab998fc2da57a30b8615647f4a80c7edf4b95871e52
+- at: 2026-12-09T20:03:39.394789+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1289"]}'

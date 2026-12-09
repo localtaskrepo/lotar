@@ -5,7 +5,7 @@ type: Bug
 reporter: mallox
 assignee: claude
 created: 2026-10-31T22:06:36.702785+00:00
-modified: 2026-12-08T10:36:35.293954+00:00
+modified: 2026-12-09T20:03:39.394992+00:00
 relationships:
   related:
   - DEV-230
@@ -13,6 +13,8 @@ relationships:
   - DEV-58
   - DEV-293
   - DEV-1220
+  - DEV-1287
+  - DEV-1289
 comments:
 - date: 2026-11-03T23:37:32.831561+00:00
   text: |-
@@ -107,3 +109,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1220"]}'
+- at: 2026-12-09T19:39:48.130009+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1287"]}'
+- at: 2026-12-09T20:03:39.394992+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1289"]}'

@@ -1,10 +1,11 @@
 title: 'Check: merge jobs take the check lock in the order they started waiting (DEV-1053 live)'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-05T08:02:17.973511+00:00
-modified: 2026-12-05T08:02:34.308955+00:00
+modified: 2026-12-09T19:48:28.245096+00:00
 due_date: 2026-12-09
 relationships:
   depends_on:
@@ -12,11 +13,23 @@ relationships:
   related:
   - DEV-1053
 description: 'Once DEV-1053 is merged and the installed lotar has it, and several merge jobs wait for the check lock at once: their job logs say `Waiting for the machine''s check lock (port 47586), held by ...; <N>th in line`, then `Now <N> in line ...`, and they take it in the order they started waiting (compare `Took the check lock` times with the `Waiting` times). `ls /tmp/lotar-check-lock-47586` lists one file per waiter while they wait. Done when one such burst ran in order; else reopen DEV-1053 with the job logs.'
-tags:
-- waits
 history:
 - at: 2026-12-05T08:02:34.308955+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1053"]}'
+- at: 2026-12-09T19:48:24.541603+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-09T19:48:28.245096+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

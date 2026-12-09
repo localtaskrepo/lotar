@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-02T21:07:20.424491+00:00
-modified: 2026-12-07T07:52:07.908203+00:00
+modified: 2026-12-09T20:03:12.412692+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -43,6 +43,7 @@ relationships:
   - DEV-1110
   - DEV-1080
   - DEV-999
+  - DEV-337
 comments:
 - date: 2026-12-02T21:39:13.402365+00:00
   author: claude
@@ -1758,3 +1759,8 @@ history:
   - field: tags
     old: backend, web-ui, ui, live-pending
     new: backend, web-ui, ui
+- at: 2026-12-09T20:03:12.412692+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-337"]}'

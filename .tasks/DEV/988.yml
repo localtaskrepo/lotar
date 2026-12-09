@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: triage
 created: 2026-12-02T05:09:28.984344+00:00
-modified: 2026-12-03T13:21:17.999262+00:00
+modified: 2026-12-09T19:39:48.130635+00:00
 relationships:
   blocks:
   - DEV-973
@@ -45,6 +45,7 @@ relationships:
   - DEV-996
   - DEV-1001
   - DEV-979
+  - DEV-1287
 comments:
 - date: 2026-12-02T08:17:00.168791+00:00
   author: claude
@@ -487,3 +488,8 @@ history:
     new: WontDo
   - field: assignee
     old: '@fix'
+- at: 2026-12-09T19:39:48.130635+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1287"]}'

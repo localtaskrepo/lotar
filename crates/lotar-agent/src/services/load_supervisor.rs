@@ -1,7 +1,9 @@
 //! The load supervisor (DEV-1233): how many jobs this Mac runs follows its
 //! load, the way TCP adapts its send rate. Each minute it reads the 1-minute
-//! load average and the memory gate: while both are fine it allows one job
-//! more than run now, else half of them, at least one.
+//! load average, the CPU use over the last minute and the memory gate: while
+//! they are fine it allows one job more than run now, else half of them, at
+//! least one. A load over the limit counts only while the CPU was busy
+//! (DEV-1284): the load also counts threads waiting on disk.
 //! `agent.worktree.max_parallel_jobs` stays each folder's ceiling and the
 //! memory gate the hard limit. As the allowance grows from the jobs that
 //! run, a cold start or a quiet spell starts one job a minute, not the
@@ -20,6 +22,7 @@
 //! A `light` profile's jobs (DEV-1266) add almost no CPU here: they neither
 //! count against the allowance nor pause (DEV-1269).
 
+use crate::services::memory_gate::{CpuUse, LoadNow};
 use crate::utils::time::{self, Rfc3339};
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -83,19 +86,30 @@ pub fn allowance(tasks_dir: &Path, running: usize, jobs: &[Running]) -> Option<A
     if let Some(previous) = previous.as_ref().filter(|previous| adjusted_at(previous).is_some_and(|at| now - at < SignedDuration::from_secs(STEP_SECS))) {
         return Some(previous.clone());
     }
-    let Some((load, limit, hold)) = crate::services::memory_gate::load_now(tasks_dir) else {
+    let Some(now_read) = crate::services::memory_gate::load_now(tasks_dir) else {
         if let Some(previous) = previous.filter(|previous| !previous.paused.is_empty()) {
             let _ = write(&path, &Allowance { paused: Vec::new(), ..previous });
         }
         return None;
     };
-    let overloaded = match hold {
-        Some(hold) => Some(hold.reason),
-        None => (load.one_minute > limit).then(|| format!("1-minute load {:.1} over {limit:.0} on {} cores", load.one_minute, load.cores)),
-    };
-    let next = step(previous.as_ref(), running, jobs, overloaded.as_deref(), &format!("1-minute load {:.1} of {limit:.0}", load.one_minute), now);
+    let (overloaded, load) = overload(&now_read);
+    let next = step(previous.as_ref(), running, jobs, overloaded.as_deref(), &load, now);
     let _ = write(&path, &next);
     Some(next)
+}
+
+/// Why the load is too high, if it is: the memory gate's hold, else a
+/// 1-minute load over the limit with the CPU busy (or its use unknown); and
+/// the load as the allowance's reason names it.
+fn overload(read: &LoadNow) -> (Option<String>, String) {
+    let LoadNow { load, limit, cpu, hold } = read;
+    let busy = cpu.map(|cpu| format!(", {}", cpu.describe())).unwrap_or_default();
+    let overloaded = match hold {
+        Some(hold) => Some(hold.reason.clone()),
+        None => (load.one_minute > *limit && CpuUse::is_busy(*cpu))
+            .then(|| format!("1-minute load {:.1} over {limit:.0} on {} cores{busy}", load.one_minute, load.cores)),
+    };
+    (overloaded, format!("1-minute load {:.1} of {limit:.0}{busy}", load.one_minute))
 }
 
 /// The jobs the supervisor has paused, as its last step left them.
@@ -188,6 +202,27 @@ mod tests {
         *running += starts;
         *queued -= starts;
         next
+    }
+
+    /// DEV-1284: a 1-minute load over the limit with the CPU idle (disk
+    /// waits) lets the allowance grow; with the CPU busy it halves.
+    #[test]
+    fn a_high_load_overloads_only_while_the_cpu_is_busy() {
+        use crate::services::memory_gate::Load;
+        let read = |cpu: Option<f64>| LoadNow {
+            load: Load { one_minute: 74.0, five_minutes: 60.0, cores: 14 },
+            limit: 56.0,
+            cpu: cpu.map(|percent| CpuUse { percent, secs: 60 }),
+            hold: None,
+        };
+        assert_eq!(overload(&read(Some(45.0))), (None, "1-minute load 74.0 of 56, CPU 45% busy over 1 min".to_string()));
+        assert_eq!(overload(&read(Some(92.0))).0.as_deref(), Some("1-minute load 74.0 over 56 on 14 cores, CPU 92% busy over 1 min"));
+        // Unknown CPU use: the load alone decides, as before.
+        assert_eq!(overload(&read(None)).0.as_deref(), Some("1-minute load 74.0 over 56 on 14 cores"));
+        // The ramp stays one job a minute while the CPU is idle.
+        let (overloaded, load) = overload(&read(Some(45.0)));
+        let next = step(Some(&allowed(3, at(0))), 3, &[], overloaded.as_deref(), &load, at(1));
+        assert_eq!(next.jobs, 4);
     }
 
     #[test]

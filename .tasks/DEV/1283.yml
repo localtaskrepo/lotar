@@ -1,15 +1,16 @@
 title: 'Web UI phone top nav: the Preferences and Activity icons sit out of line with the text links'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T18:20:23.049482+00:00
-modified: 2026-12-09T19:15:36.158047+00:00
+modified: 2026-12-09T20:03:50.595444+00:00
 relationships:
   related:
   - DEV-1149
   - DEV-1160
+  - DEV-1275
+  - DEV-1288
 comments:
 - date: 2026-12-09T18:37:10.182792+00:00
   author: claude
@@ -59,12 +60,49 @@ comments:
     - The focus ring on Preferences shows uncut in light and dark.
     - The fix agent's before/after screenshots (390 px, light and dark) are on the ticket and show no problem. There are none at 1920 or 1440 px, which is acceptable because the rule applies only at phone widths and my 1440 px shot confirms the sidebar is unchanged.
     - Findings: none. No tickets filed.
+- date: 2026-12-09T19:40:15.757568+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `08ebd8cc8` is on `main` and `origin/main`.
+
+    - Rebased onto `626013828` with no conflicts, and `npm ci` passed.
+    - The checks ran on CI (`agent.merge.ci`) on `09d821d26`: all 10 jobs passed in run `48386318470`, including Rust quality, UI unit and smoke. The `merge/DEV-1283` branch is deleted.
+    - Fast-forwarded `main`, then amended the pending `.tasks` changes (9 tickets) into the commit. `.tasks` holds only ticket files, so its content is the CI-checked `09d821d26` plus those tickets.
+    - No rules or config changed, so `lotar trust` was not needed.
+    - The main checkout was clean, and this commit was the only one not yet pushed.
+  report:
+    commits:
+    - hash: 08ebd8cc8
+      what: box-sizing border-box on the phone nav icon items (view/App.vue)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: on CI https://github.com/localtaskrepo/lotar/actions/runs/48386318470
+    - command: npm run -s test:agent
+      result: passed
+      reason: on CI, same run
+    - command: npm run -s smoke
+      result: passed
+      reason: on CI, same run
+    next: Delivery runs from the completion rule
+- date: 2026-12-09T19:52:38.631032+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 08ebd8cc8e408ef08cb48fe0fb744afea73ab06c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0634448bbff4cdd92740bdf770171ce3163e3a39bdde8e253843b3abaca25e55
 - attachment: DEV-1283-nav-390-before-light.c469b51649cb3992f45fce78e9c23d32.png
 - attachment: DEV-1283-nav-390-after-light.17a7d680afd6cc58e210f2f29b118110.png
 - attachment: DEV-1283-nav-390-before-dark.1d14ce08ae2a342fada643bbf46a9f71.png
 - attachment: DEV-1283-nav-390-after-dark.be7f322c27fcbc56ded8ae546772bb04.png
+releases:
+- 28
 description: |-
   The owner, 2026-12-09: "I see that preferences and activity are now buttons again on mobile, but the alignment with the text options is wrong vertically because the text buttons now have more padding underneath".
 
@@ -156,3 +194,41 @@ history:
   - field: tags
     old: web, ui, review-passed
     new: web, ui
+- at: 2026-12-09T19:40:22.599361+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web, ui
+    new: web, ui, live-pending
+- at: 2026-12-09T19:52:36.575361+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T19:52:38.947502+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T19:52:44.339373+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web, ui, live-pending
+    new: web, ui
+- at: 2026-12-09T19:52:48.469265+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T19:53:08.697486+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-09T20:03:50.595444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1288"]}'

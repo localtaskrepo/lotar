@@ -4,6 +4,9 @@
 //! so full swap with free memory holds nothing (DEV-819). A 5-minute load
 //! average over `max_load_per_core` times the CPU cores holds too (DEV-978),
 //! but not the jobs of a `light` profile (DEV-1266): they add almost no CPU.
+//! The load also counts threads waiting on disk, so it holds only while the
+//! CPU was at least [`CPU_HOLD_BUSY_PERCENT`] busy over the last 5 minutes
+//! (DEV-1284), measured from the CPU's tick counters.
 //!
 //! The last reading and the hold it found are kept in one file per machine
 //! in the queue directory, as the reading is the machine's (DEV-1207): the
@@ -31,6 +34,17 @@ const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 pub const SWAP_HOLD_FREE_PERCENT: u8 = 20;
 /// The hold history keeps this many of the last holds.
 const HISTORY_LIMIT: usize = 1000;
+/// A load over the limit holds only while the CPU was at least this busy,
+/// in percent (DEV-1284): a load of disk waits leaves the CPU idle.
+pub const CPU_HOLD_BUSY_PERCENT: u8 = 80;
+/// The span the gate measures CPU use over, as the 5-minute load average.
+const CPU_WINDOW_SECS: i64 = 5 * 60;
+/// The span the load supervisor measures CPU use over, as the 1-minute load.
+pub(crate) const CPU_SUPERVISOR_WINDOW_SECS: i64 = 60;
+/// CPU samples older than this are dropped.
+const CPU_KEEP_SECS: i64 = CPU_WINDOW_SECS + 60;
+/// A new CPU sample is kept once the newest kept one is this old.
+const CPU_SAMPLE_EVERY_SECS: i64 = 15;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pressure {
@@ -50,6 +64,48 @@ pub struct MemoryReading {
     pub free_percent: Option<u8>,
     /// The load averages and the CPU cores; `None` where unknown.
     pub load: Option<Load>,
+    /// The CPU's tick counters since boot; `None` where unknown.
+    pub cpu: Option<CpuTicks>,
+    /// A CPU use in percent that replaces the one measured from the ticks
+    /// (`LOTAR_MEMORY_READING`'s `cpu=`).
+    pub cpu_busy: Option<u8>,
+}
+
+/// The CPU time of all cores since boot, in ticks: busy (user, nice,
+/// system) and in all (busy and idle; Linux counts disk waits idle).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CpuTicks {
+    pub busy: u64,
+    pub total: u64,
+}
+
+/// A [`CpuTicks`] reading kept in the gate state, to measure CPU use since.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct CpuSample {
+    #[serde(with = "rfc3339_required")]
+    at: Timestamp,
+    busy: u64,
+    total: u64,
+}
+
+/// How busy the CPU was over the last `secs` seconds, in percent.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CpuUse {
+    pub percent: f64,
+    pub secs: i64,
+}
+
+impl CpuUse {
+    /// `CPU 92% busy over 5 min`.
+    pub fn describe(&self) -> String {
+        let span = if self.secs >= 60 { format!("{} min", (self.secs + 30) / 60) } else { format!("{} s", self.secs) };
+        format!("CPU {:.0}% busy over {span}", self.percent)
+    }
+
+    /// Whether a load over the limit holds with this CPU use; unknown: it does.
+    pub fn is_busy(cpu: Option<Self>) -> bool {
+        cpu.is_none_or(|cpu| cpu.percent >= f64::from(CPU_HOLD_BUSY_PERCENT))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -105,6 +161,9 @@ struct GateState {
     /// serve` logs it also when another process ended it (DEV-827).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_hold: Option<EndedHold>,
+    /// The CPU's ticks of the last minutes, one each 15 s at most (DEV-1284).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    cpu_samples: Vec<CpuSample>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -290,7 +349,7 @@ pub fn status(tasks_dir: &Path) -> GateStatus {
 
 fn status_of(saved: GateState, read: impl FnOnce() -> Result<MemoryReading, String>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateStatus {
     let state = if is_stale(&saved, now) {
-        let fresh = decide(&GateState::default(), read(), now, config);
+        let fresh = decide(&GateState { cpu_samples: saved.cpu_samples.clone(), ..GateState::default() }, read(), now, config);
         GateState { held_since: fresh.held_since.and(saved.held_since).or(fresh.held_since), ..fresh }
     } else {
         saved
@@ -323,6 +382,50 @@ fn observe_state(state: &GateState, now: Timestamp) -> serde_json::Value {
 }
 
 fn decide(previous: &GateState, reading: Result<MemoryReading, String>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateState {
+    let ticks = reading.as_ref().ok().and_then(|reading| reading.cpu);
+    let cpu = reading.as_ref().ok().and_then(|reading| cpu_use(reading, &previous.cpu_samples, now, CPU_WINDOW_SECS));
+    let mut next = decide_hold(previous, reading, cpu, now, config);
+    next.cpu_samples = next_samples(&previous.cpu_samples, ticks, now);
+    next
+}
+
+/// The CPU use `reading` shows over about `window` seconds: its `cpu_busy`,
+/// else the ticks since the newest of `samples` at least `window` old, else
+/// since the oldest one. `None` without ticks or an earlier sample.
+pub(crate) fn cpu_use_since(reading: &MemoryReading, now: Timestamp, window: i64) -> Option<CpuUse> {
+    cpu_use(reading, &load(&state_path()).cpu_samples, now, window)
+}
+
+fn cpu_use(reading: &MemoryReading, samples: &[CpuSample], now: Timestamp, window: i64) -> Option<CpuUse> {
+    if let Some(busy) = reading.cpu_busy {
+        return Some(CpuUse { percent: f64::from(busy), secs: window });
+    }
+    let ticks = reading.cpu?;
+    let age = |sample: &CpuSample| (now - sample.at).as_secs();
+    let usable: Vec<&CpuSample> = samples.iter().filter(|sample| (1..=CPU_KEEP_SECS).contains(&age(sample)) && sample.total < ticks.total).collect();
+    let since = usable.iter().filter(|sample| age(sample) >= window).max_by_key(|sample| sample.at).or_else(|| usable.iter().min_by_key(|sample| sample.at))?;
+    let busy = ticks.busy.saturating_sub(since.busy) as f64;
+    let total = (ticks.total - since.total) as f64;
+    Some(CpuUse { percent: (busy * 100.0 / total).min(100.0), secs: age(since) })
+}
+
+/// `samples` without those too old to measure from, or from before a
+/// restart, and `ticks` once the newest kept one is 15 s old.
+fn next_samples(samples: &[CpuSample], ticks: Option<CpuTicks>, now: Timestamp) -> Vec<CpuSample> {
+    let mut kept: Vec<CpuSample> = samples
+        .iter()
+        .filter(|sample| sample.at <= now && (now - sample.at).as_secs() <= CPU_KEEP_SECS && ticks.is_none_or(|ticks| sample.total <= ticks.total))
+        .copied()
+        .collect();
+    if let Some(ticks) = ticks
+        && kept.iter().map(|sample| sample.at).max().is_none_or(|newest| (now - newest).as_secs() >= CPU_SAMPLE_EVERY_SECS)
+    {
+        kept.push(CpuSample { at: now, busy: ticks.busy, total: ticks.total });
+    }
+    kept
+}
+
+fn decide_hold(previous: &GateState, reading: Result<MemoryReading, String>, cpu: Option<CpuUse>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateState {
     // A hold ends when its memory settled or a reading failed.
     let ended = |previous: &GateState| {
         previous.held_since.map(|since| EndedHold { reason: previous.short_reason(), since, until: now }).or_else(|| previous.last_hold.clone())
@@ -331,7 +434,7 @@ fn decide(previous: &GateState, reading: Result<MemoryReading, String>, now: Tim
         Ok(reading) => reading,
         Err(error) => return GateState { checked_at: Some(now), error: Some(error), last_hold: ended(previous), ..GateState::default() },
     };
-    if let Some((reason, gate)) = short_of_memory(&reading, config) {
+    if let Some((reason, gate)) = short_of_memory(&reading, cpu, config) {
         return GateState {
             checked_at: Some(now),
             held_since: previous.held_since.or(Some(now)),
@@ -360,6 +463,7 @@ fn decide(previous: &GateState, reading: Result<MemoryReading, String>, now: Tim
         held_reason: previous.held_reason.clone(),
         gate: previous.gate,
         last_hold: previous.last_hold.clone(),
+        cpu_samples: Vec::new(),
     }
 }
 
@@ -415,7 +519,7 @@ fn started_line(reason: &str, since: Timestamp) -> String {
     format!("[lotar] memory hold started: {reason}, since {}", stamp(since))
 }
 
-fn short_of_memory(reading: &MemoryReading, config: &AgentMemoryGateConfig) -> Option<(String, Gate)> {
+fn short_of_memory(reading: &MemoryReading, cpu: Option<CpuUse>, config: &AgentMemoryGateConfig) -> Option<(String, Gate)> {
     let mut reasons = Vec::new();
     match reading.pressure {
         Some(Pressure::Warn) => reasons.push("macOS reports memory pressure warn".to_string()),
@@ -431,18 +535,20 @@ fn short_of_memory(reading: &MemoryReading, config: &AgentMemoryGateConfig) -> O
         reasons.push(format!("swap {used:.1} of {total:.1} GB used ({percent}%, limit {limit}%{free})"));
     }
     let memory = !reasons.is_empty();
-    let mut cpu = false;
+    let mut cpu_held = false;
     if let Some(load) = reading.load.filter(|load| config.max_load_per_core > 0 && load.cores > 0) {
         let limit = f64::from(config.max_load_per_core) * load.cores as f64;
-        if load.five_minutes > limit {
-            cpu = true;
+        // A load of disk waits leaves the CPU idle: it holds nothing (DEV-1284).
+        if load.five_minutes > limit && CpuUse::is_busy(cpu) {
+            let busy = cpu.map(|cpu| format!(", {} (holds from {CPU_HOLD_BUSY_PERCENT}%)", cpu.describe())).unwrap_or_default();
             reasons.push(format!(
-                "load average {:.1} over 5 minutes on {} cores (limit {} per core: {limit:.0})",
+                "load average {:.1} over 5 minutes on {} cores (limit {} per core: {limit:.0}){busy}",
                 load.five_minutes, load.cores, config.max_load_per_core
             ));
+            cpu_held = true;
         }
     }
-    let gate = match (memory, cpu) {
+    let gate = match (memory, cpu_held) {
         (true, true) => Gate::MemoryAndCpu,
         (false, true) => Gate::Cpu,
         _ => Gate::Memory,
@@ -501,10 +607,22 @@ fn load(path: &Path) -> GateState {
     std::fs::read_to_string(path).ok().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default()
 }
 
-/// The load averages, the limit `max_load_per_core` sets on them, and the
-/// memory gate's hold, for the load supervisor (DEV-1233). `None` with the
-/// gate off, the load reading off or a load that can't be read.
-pub(crate) fn load_now(tasks_dir: &Path) -> Option<(Load, f64, Option<MemoryHold>)> {
+/// What the load supervisor reads (DEV-1233).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct LoadNow {
+    pub load: Load,
+    /// The limit `max_load_per_core` sets on the load.
+    pub limit: f64,
+    /// The CPU use over the last minute; `None` where unknown (DEV-1284).
+    pub cpu: Option<CpuUse>,
+    /// The memory gate's hold.
+    pub hold: Option<MemoryHold>,
+}
+
+/// The load averages, the limit `max_load_per_core` sets on them, the CPU
+/// use and the memory gate's hold, for the load supervisor (DEV-1233).
+/// `None` with the gate off, the load reading off or a load that can't be read.
+pub(crate) fn load_now(tasks_dir: &Path) -> Option<LoadNow> {
     let config = gate_config(tasks_dir);
     if !config.is_enabled() || config.max_load_per_core == 0 {
         return None;
@@ -513,19 +631,97 @@ pub(crate) fn load_now(tasks_dir: &Path) -> Option<(Load, f64, Option<MemoryHold
     if cfg!(test) && std::env::var_os("LOTAR_MEMORY_READING").is_none() {
         return None;
     }
-    let load = read_memory(&config).ok()?.load.filter(|load| load.cores > 0)?;
-    Some((load, f64::from(config.max_load_per_core) * load.cores as f64, check(tasks_dir)))
+    let reading = read_memory(&config).ok()?;
+    let load = reading.load.filter(|load| load.cores > 0)?;
+    let hold = check(tasks_dir);
+    let cpu = cpu_use_since(&reading, Timestamp::now(), CPU_SUPERVISOR_WINDOW_SECS);
+    Some(LoadNow { load, limit: f64::from(config.max_load_per_core) * load.cores as f64, cpu, hold })
 }
 
 /// `LOTAR_MEMORY_READING` replaces the system's reading, for tests:
-/// `normal`, or `pressure=warn,swap=9.5/10,free=12,load=60/14,load1=80`
+/// `normal`, or `pressure=warn,swap=9.5/10,free=12,load=60/14,load1=80,cpu=45`
 /// (swap in GB, free memory in percent, the 5-minute load average on cores,
-/// the 1-minute one, else the same; without `free` or `load` it is unknown).
+/// the 1-minute one, else the same, the CPU busy in percent; without `free`,
+/// `load` or `cpu` it is unknown).
 fn read_memory(config: &AgentMemoryGateConfig) -> Result<MemoryReading, String> {
     if let Ok(fake) = std::env::var("LOTAR_MEMORY_READING") {
         return parse_fake(&fake);
     }
-    Ok(with_load(read_system()?, config, read_load))
+    let mut reading = with_load(read_system()?, config, read_load);
+    if reading.load.is_some() {
+        reading.cpu = read_cpu();
+    }
+    Ok(reading)
+}
+
+/// The CPU's ticks since boot, summed over its cores: `host_processor_info`
+/// on macOS (one counter per core, which wraps far later than the host's
+/// sum), `/proc/stat` on Linux.
+#[cfg(target_os = "macos")]
+fn read_cpu() -> Option<CpuTicks> {
+    unsafe extern "C" {
+        fn mach_host_self() -> libc::mach_port_t;
+        static mach_task_self_: libc::mach_port_t;
+    }
+    static HOST: std::sync::OnceLock<libc::mach_port_t> = std::sync::OnceLock::new();
+    // SAFETY: `mach_host_self` takes no arguments; its port is kept for the process.
+    let host = *HOST.get_or_init(|| unsafe { mach_host_self() });
+    let mut cpus: libc::natural_t = 0;
+    let mut info: libc::processor_info_array_t = std::ptr::null_mut();
+    let mut count: libc::mach_msg_type_number_t = 0;
+    // SAFETY: the kernel fills `info` with `count` integers, which are read
+    // only after a success and deallocated once.
+    unsafe {
+        if libc::host_processor_info(host, libc::PROCESSOR_CPU_LOAD_INFO, &raw mut cpus, &raw mut info, &raw mut count) != libc::KERN_SUCCESS || info.is_null()
+        {
+            return None;
+        }
+        let values = std::slice::from_raw_parts(info, count as usize);
+        let ticks = cpu_ticks_of(values);
+        libc::vm_deallocate(mach_task_self_, info as libc::vm_address_t, count as usize * std::mem::size_of::<libc::integer_t>());
+        ticks
+    }
+}
+
+/// `host_processor_info`'s per-core user, system, idle and nice ticks.
+#[cfg(any(target_os = "macos", test))]
+fn cpu_ticks_of(values: &[i32]) -> Option<CpuTicks> {
+    let states = 4;
+    if values.is_empty() || !values.len().is_multiple_of(states) {
+        return None;
+    }
+    let (mut busy, mut total) = (0u64, 0u64);
+    for core in values.chunks_exact(states) {
+        // Unsigned counters, handed over as `integer_t`.
+        let [user, system, idle, nice] = [core[0], core[1], core[2], core[3]].map(|ticks| u64::from(ticks as u32));
+        busy += user + system + nice;
+        total += user + system + idle + nice;
+    }
+    (total > 0).then_some(CpuTicks { busy, total })
+}
+
+#[cfg(target_os = "linux")]
+fn read_cpu() -> Option<CpuTicks> {
+    parse_proc_stat(&std::fs::read_to_string("/proc/stat").ok()?)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn read_cpu() -> Option<CpuTicks> {
+    None
+}
+
+/// `/proc/stat`'s `cpu  user nice system idle iowait irq softirq steal …`:
+/// iowait counts idle, as a load of disk waits leaves the CPU free.
+#[cfg(any(target_os = "linux", test))]
+fn parse_proc_stat(raw: &str) -> Option<CpuTicks> {
+    let line = raw.lines().find(|line| line.split_whitespace().next() == Some("cpu"))?;
+    let values: Vec<u64> = line.split_whitespace().skip(1).take(8).map(|value| value.parse::<u64>().ok()).collect::<Option<_>>()?;
+    let [user, nice, system, idle, iowait, rest @ ..] = values.as_slice() else {
+        return None;
+    };
+    let busy = user + nice + system + rest.iter().sum::<u64>();
+    let total = busy + idle + iowait;
+    (total > 0).then_some(CpuTicks { busy, total })
 }
 
 /// Adds the load average, which `max_load_per_core: 0` doesn't read at all
@@ -606,7 +802,15 @@ fn parse_sysctl(output: &str) -> Result<MemoryReading, String> {
     };
     let free = lines.next().ok_or("sysctl printed no kern.memorystatus_level")?;
     let free_percent = Some(free.parse::<u8>().map_err(|_| format!("unknown kern.memorystatus_level '{free}'"))?.min(100));
-    Ok(MemoryReading { pressure: Some(pressure), swap_used: size_after("used =")?, swap_total: size_after("total =")?, free_percent, load: None })
+    Ok(MemoryReading {
+        pressure: Some(pressure),
+        swap_used: size_after("used =")?,
+        swap_total: size_after("total =")?,
+        free_percent,
+        load: None,
+        cpu: None,
+        cpu_busy: None,
+    })
 }
 
 /// `9216.00M` in bytes.
@@ -641,11 +845,12 @@ fn parse_meminfo(meminfo: &str) -> Result<MemoryReading, String> {
         (Ok(ram), Ok(available)) if ram > 0 => u8::try_from(u128::from(available.min(ram)) * 100 / u128::from(ram)).ok(),
         _ => None,
     };
-    Ok(MemoryReading { pressure: None, swap_used: total.saturating_sub(free), swap_total: total, free_percent, load: None })
+    Ok(MemoryReading { pressure: None, swap_used: total.saturating_sub(free), swap_total: total, free_percent, load: None, cpu: None, cpu_busy: None })
 }
 
 fn parse_fake(raw: &str) -> Result<MemoryReading, String> {
-    let mut reading = MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: None, load: None };
+    let mut reading =
+        MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: None, load: None, cpu: None, cpu_busy: None };
     let mut one_minute = None;
     for part in raw.split(',').map(str::trim).filter(|part| !part.is_empty() && *part != "normal") {
         match part.split_once('=') {
@@ -672,6 +877,10 @@ fn parse_fake(raw: &str) -> Result<MemoryReading, String> {
                     Some(Load { one_minute: five_minutes, five_minutes, cores: cores.trim().parse::<usize>().ok()? })
                 });
                 reading.load = Some(parsed.ok_or_else(|| format!("LOTAR_MEMORY_READING: bad load '{load}'"))?);
+            }
+            Some(("cpu", busy)) => {
+                let busy = busy.trim().parse::<u8>().ok().filter(|busy| *busy <= 100).ok_or_else(|| format!("LOTAR_MEMORY_READING: bad cpu '{busy}'"))?;
+                reading.cpu_busy = Some(busy);
             }
             Some(("load1", load)) => {
                 one_minute =
@@ -780,6 +989,82 @@ mod tests {
         // A state file from before DEV-1266 holds every job.
         let old: GateState = serde_json::from_str(r#"{"held_since":"2026-12-09T08:15:00Z","reason":"load average 70.8"}"#).unwrap();
         assert!(hold_of(&old).unwrap().holds(true));
+    }
+
+    /// DEV-1284: a load of disk waits (Time Machine, 2026-12-09: load 57-74
+    /// with the CPU 46-60% idle) holds nothing; a busy CPU under that load holds.
+    #[test]
+    fn a_high_load_holds_only_while_the_cpu_is_busy() {
+        let idle = decide(&GateState::default(), reading("load=74/14,cpu=45"), at(0), &config());
+        assert!(hold_of(&idle).is_none(), "{idle:?}");
+        let busy = decide(&GateState::default(), reading("load=74/14,cpu=92"), at(0), &config());
+        let hold = hold_of(&busy).unwrap();
+        assert_eq!(hold.reason, "load average 74.0 over 5 minutes on 14 cores (limit 4 per core: 56), CPU 92% busy over 5 min (holds from 80%)");
+        assert_eq!(hold.gate, Gate::Cpu);
+        // A held queue whose CPU goes idle settles as for a load under the limit.
+        let settling = decide(&busy, reading("load=74/14,cpu=40"), at(30), &config());
+        assert!(hold_of(&settling).unwrap().reason.starts_with("memory and load are normal again since "));
+        assert!(hold_of(&decide(&settling, reading("load=74/14,cpu=40"), at(150), &config())).is_none());
+        // Memory pressure still holds with an idle CPU.
+        assert_eq!(hold_of(&decide(&GateState::default(), reading("pressure=warn,load=74/14,cpu=45"), at(0), &config())).unwrap().gate, Gate::Memory);
+    }
+
+    /// The CPU use comes from the tick counters the gate keeps over its readings.
+    #[test]
+    fn the_cpu_use_is_measured_from_the_ticks_of_earlier_readings() {
+        let ticks = |busy: u64, total: u64| {
+            let mut reading = reading("load=74/14").unwrap();
+            reading.cpu = Some(CpuTicks { busy, total });
+            Ok(reading)
+        };
+        // The first reading has nothing to measure from: the load alone decides, as before.
+        let first = decide(&GateState::default(), ticks(1_000, 10_000), at(0), &config());
+        assert_eq!(hold_of(&first).unwrap().reason, "load average 74.0 over 5 minutes on 14 cores (limit 4 per core: 56)");
+        assert_eq!(first.cpu_samples, [CpuSample { at: at(0), busy: 1_000, total: 10_000 }]);
+        // 50 s later: 2 000 of 10 000 ticks busy, the CPU 80% idle: the hold settles.
+        let idle = decide(&first, ticks(3_000, 20_000), at(50), &config());
+        assert!(hold_of(&idle).unwrap().reason.starts_with("memory and load are normal again since "), "{idle:?}");
+        assert_eq!(idle.cpu_samples.len(), 2);
+        // Within 15 s of the newest sample no new one is kept.
+        let soon = decide(&idle, ticks(3_100, 20_100), at(55), &config());
+        assert_eq!(soon.cpu_samples.len(), 2);
+        // Measured from the newest sample at least 5 minutes old: 9 000 of 10 000 busy holds.
+        let old = GateState {
+            cpu_samples: vec![CpuSample { at: at(0), busy: 0, total: 0 }, CpuSample { at: at(10), busy: 1_000, total: 10_000 }],
+            ..GateState::default()
+        };
+        let busy = decide(&old, ticks(10_000, 20_000), at(320), &config());
+        assert_eq!(
+            hold_of(&busy).unwrap().reason,
+            "load average 74.0 over 5 minutes on 14 cores (limit 4 per core: 56), CPU 90% busy over 5 min (holds from 80%)"
+        );
+        // Samples over 6 minutes old, or from before a restart (more ticks than now), are dropped.
+        assert_eq!(next_samples(&old.cpu_samples, Some(CpuTicks { busy: 1, total: 5 }), at(370)), [CpuSample { at: at(370), busy: 1, total: 5 }]);
+        assert!(next_samples(&old.cpu_samples, None, at(500)).is_empty());
+        // A stale status reading measures from the saved samples too.
+        let saved = GateState { checked_at: Some(at(10)), held_since: Some(at(0)), reason: Some("load".to_string()), ..old };
+        assert!(status_of(saved, || ticks(3_000, 20_000), at(320), &config()).hold.is_none());
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn reads_this_machines_cpu_ticks() {
+        let ticks = read_cpu().unwrap();
+        assert!(ticks.busy <= ticks.total && ticks.total > 0, "{ticks:?}");
+    }
+
+    #[test]
+    fn parses_cpu_ticks() {
+        // Two cores of user, system, idle, nice.
+        assert_eq!(cpu_ticks_of(&[10, 5, 80, 5, 20, 10, 70, 0]), Some(CpuTicks { busy: 50, total: 200 }));
+        assert_eq!(cpu_ticks_of(&[-1, 0, 1, 0]), Some(CpuTicks { busy: u64::from(u32::MAX), total: u64::from(u32::MAX) + 1 }));
+        assert_eq!(cpu_ticks_of(&[1, 2, 3]), None);
+        assert_eq!(cpu_ticks_of(&[]), None);
+        // iowait counts idle.
+        let stat = "cpu  100 10 50 800 40 5 5 0 0 0\ncpu0 50 5 25 400 20 2 3 0 0 0\n";
+        assert_eq!(parse_proc_stat(stat), Some(CpuTicks { busy: 170, total: 1010 }));
+        assert_eq!(parse_proc_stat("intr 1 2 3\n"), None);
+        assert_eq!(parse_fake("cpu=101").unwrap_err(), "LOTAR_MEMORY_READING: bad cpu '101'");
     }
 
     #[test]
@@ -907,7 +1192,10 @@ mod tests {
         assert_eq!(reading.swap_total, 9216 * 1024 * 1024);
         assert_eq!(reading.swap_used / (1024 * 1024), 7894);
         let none = parse_sysctl("1\ntotal = 0.00M  used = 0.00M  free = 0.00M  (encrypted)\n90\n").unwrap();
-        assert_eq!(none, MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: Some(90), load: None });
+        assert_eq!(
+            none,
+            MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: Some(90), load: None, cpu: None, cpu_busy: None }
+        );
         assert_eq!(parse_sysctl("4\ntotal = 1.00G  used = 1.00G  free = 0.00M\n5").unwrap().pressure, Some(Pressure::Critical));
         assert!(parse_sysctl("1\ntotal = 1.00G  used = 1.00G  free = 0.00M").is_err());
         assert!(parse_sysctl("1\ntotal = 1.00G  used = 1.00G  free = 0.00M\nlots").is_err());
@@ -922,7 +1210,15 @@ mod tests {
             parse_meminfo("MemTotal:       16000000 kB\nMemAvailable:    4000000 kB\nSwapTotal:       2097148 kB\nSwapFree:        1048576 kB\n").unwrap();
         assert_eq!(
             reading,
-            MemoryReading { pressure: None, swap_used: (2_097_148 - 1_048_576) * 1024, swap_total: 2_097_148 * 1024, free_percent: Some(25), load: None }
+            MemoryReading {
+                pressure: None,
+                swap_used: (2_097_148 - 1_048_576) * 1024,
+                swap_total: 2_097_148 * 1024,
+                free_percent: Some(25),
+                load: None,
+                cpu: None,
+                cpu_busy: None
+            }
         );
         // Without MemAvailable free memory is unknown, and full swap alone holds.
         assert_eq!(parse_meminfo("SwapTotal: 2 kB\nSwapFree: 1 kB\n").unwrap().free_percent, None);

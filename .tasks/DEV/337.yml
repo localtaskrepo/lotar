@@ -1,15 +1,30 @@
 title: Lotar Meta page that uses the existing interface but feeds it from multiple instances
-status: Todo
+status: Done
 priority: Medium
 type: Feature
 reporter: mallox
 created: 2026-11-12T01:26:11.679656+00:00
-modified: 2026-12-01T16:15:32.273945+00:00
+modified: 2026-12-09T20:03:22.646563+00:00
 due_date: 2026-12-08
+relationships:
+  related:
+  - DEV-1287
+  - DEV-997
+  - DEV-1029
+  - DEV-1030
+  - DEV-1031
 comments:
 - date: 2026-12-01T16:15:32.273945+00:00
   author: claude
   text: 'Backlog triage (STD-404): due 2026-12-08. It''s the same idea as the owner''s ''one lotar for all projects'', which waits for his pick on standards STD-425. Decide after that.'
+- date: 2026-12-09T20:03:19.833800+00:00
+  author: claude
+  text: |-
+    Done: the meta view over every instance is built as lotar's single instance (DEV-997, DEV-1029, DEV-1030, DEV-1031, all Done).
+
+    - Owner's pick 2026-12-02/03 on standards `STD-425`: one server serving every repo's `.tasks`, not a separate add-on
+    - DEV-997: read-only hub, one web view over all repos; DEV-1029 to DEV-1031: writes, jobs, CLI through the instance, instance settings
+    - Moving his own setup to it is `STD-541` in standards
 description: Allow a meta view on all repos that combines all known tickets across all running repos and servers, so that a user can see directly everything that needs their attention. This doesn't have to be built into lotar, but could be a new tool like autospec, that we build as optional add-on for users that have many instances running (like we do). Ideally that would reuse the existing web ui to minimize having to reimplement features from there.
 history:
 - at: 2026-12-01T16:15:32.214580+00:00
@@ -21,3 +36,34 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-09T19:39:48.130468+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1287"]}'
+- at: 2026-12-09T20:03:12.412335+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-997"]}'
+- at: 2026-12-09T20:03:14.836387+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1029"]}'
+- at: 2026-12-09T20:03:16.647878+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1030"]}'
+- at: 2026-12-09T20:03:18.605573+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-09T20:03:22.646563+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done

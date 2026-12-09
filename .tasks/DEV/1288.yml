@@ -1,0 +1,62 @@
+title: 'Smoke: make the spec that leaves its workspace in the temp folder clean up, once the guard names it'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T19:52:03.062867+00:00
+modified: 2026-12-09T20:04:01.603038+00:00
+relationships:
+  related:
+  - DEV-1286
+  - DEV-1283
+comments:
+- date: 2026-12-09T20:03:50.350522+00:00
+  author: claude
+  text: |-
+    Still waiting: no CI smoke run with the DEV-1286 diagnostics has finished yet.
+
+    - DEV-1286's fix `39d214c23` is not on main yet; its merge run `48392442113` (merge/DEV-1286) is still running.
+    - Finished runs since then (`48388621530` main, `48386318470` merge/DEV-1283) predate it and have no "Tests left" line (`gh run view <id> --log | grep "Tests left"`).
+    - Next: once DEV-1286 is on main, search the CI smoke logs for "Tests left"; the spec it names gets the cleanup fix.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A507a0d91f7d9d94889fc07cde19cf638ae48163977213f35a5b29bbdd31a4701
+description: |-
+  **Found** (review of DEV-1286, 2026-12-09): DEV-1286 asked that the spec leaving `lotar-smoke--<pid>-…` in the temp folder be found *and clean up*. Its fix (`39d214c23`) only adds diagnostics: smoke workspaces are named `lotar-smoke-<spec>-…` (`smoke/helpers/workspace.ts`) and `scripts/vitest-temp-guard.mjs` lists a left folder's entries. The leak itself could not be reproduced or found from run 48382483224.
+
+  **Waits for:** the next CI smoke run whose log has a "Tests left … in the temp folder" line.
+
+  **Check:** search the CI smoke job logs for "Tests left".
+
+  **Done:** the spec that line names cleans up its workspace (or stops the process that writes into it after `dispose()`), with a test, and the CI smoke log has no "Tests left" line over several runs.
+tags:
+- health
+- waits
+history:
+- at: 2026-12-09T19:52:04.965685+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T20:03:19.468897+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T20:03:31.295741+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A507a0d91f7d9d94889fc07cde19cf638ae48163977213f35a5b29bbdd31a4701
+- at: 2026-12-09T20:03:50.595735+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1283"]}'
+- at: 2026-12-09T20:04:01.603038+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
