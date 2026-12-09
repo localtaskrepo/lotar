@@ -1,11 +1,11 @@
 title: 'DEV-1237 fails live in v0.16.13: the Homebrew install has no lotar-agent-wrapper, so ACP agents and command runners still outlive a lotar that dies'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T11:57:27.073592+00:00
-modified: 2026-12-09T12:07:43.502595+00:00
+modified: 2026-12-09T12:09:11.949351+00:00
 relationships:
   related:
   - DEV-1188
@@ -82,3 +82,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A896279008e9e738e84304733214b394e4cbbed3f2f9a03b6bfe5aa2a3e0f1c7f
+- at: 2026-12-09T12:09:11.949351+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

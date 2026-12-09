@@ -19,9 +19,9 @@ use common::env_mutex::EnvVarGuard;
 use common::openapi_semantics::SpecValidator;
 use lotar::api_server::{ApiServer, HttpRequest, HttpResponse};
 use lotar::api_types::{
-    AttachmentRemoveRequest, AttachmentRemoveResponse, AttachmentUploadRequest, AttachmentUploadResponse, AutomationSimulateRequest,
-    AutomationSimulateResponse, SprintCreateRequest, SprintCreateResponse, SprintDeleteRequest, SprintDeleteResponse, SprintUpdateRequest,
-    SprintUpdateResponse, TaskListResponse,
+    AgentJobEvent, AgentProfilesResponse, AttachmentRemoveRequest, AttachmentRemoveResponse, AttachmentUploadRequest, AttachmentUploadResponse,
+    AutomationSimulateRequest, AutomationSimulateResponse, SprintCreateRequest, SprintCreateResponse, SprintDeleteRequest, SprintDeleteResponse,
+    SprintUpdateRequest, SprintUpdateResponse, TaskListResponse,
 };
 use lotar::routes;
 use serde_json::{Map, Value, json};
@@ -358,6 +358,25 @@ fn published_spec_declares_the_repaired_shapes() {
         Some(&json!(1)),
         "sprint ids must be >= 1 (unknown/0 ids return 404 on delete)"
     );
+}
+
+/// DEV-1254: the agent routes always send these fields, `null` when empty; the spec marks them required and
+/// nullable, and what the Rust types serialize validates against it.
+#[test]
+fn agent_route_fields_always_sent_are_required() {
+    let spec = SpecValidator::load_published();
+
+    let profiles = response_schema(&spec, "get", "/api/agents/profiles", "200").pointer("/properties/data").cloned().expect("profiles data schema");
+    assert_eq!(profiles.get("required"), Some(&json!(["profiles", "installed_runners", "project"])));
+    let sent = serde_json::to_value(AgentProfilesResponse { profiles: Vec::new(), installed_runners: Vec::new(), project: None }).unwrap();
+    assert_valid(&spec, &profiles, &sent, "AgentProfilesResponse without a project");
+
+    let entry = spec.component("AgentJobLogEntry");
+    assert_eq!(entry.get("required"), Some(&json!(["kind", "sequence", "at", "message"])));
+    let event = AgentJobEvent { kind: "agent_job_started".into(), sequence: 1, at: "2026-12-09T00:00:00Z".into(), ..AgentJobEvent::default() };
+    let sent = serde_json::to_value(event).unwrap();
+    assert_eq!(sent.get("message"), Some(&Value::Null), "an event without text still sends message");
+    assert_valid(&spec, entry, &sent, "AgentJobEvent without a message");
 }
 
 /// Scoped dialect guard: the transitive closure reachable from the seven

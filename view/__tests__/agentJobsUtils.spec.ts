@@ -84,6 +84,7 @@ describe('agent job helpers', () => {
             kind: 'agent_job_tool',
             sequence: 1,
             at: '',
+            message: null,
             tool: { id: 'a', title: 'T', status: 'running' as const },
         }
         const end = { ...start, sequence: 3, tool: { ...start.tool, status: 'completed' as const } }
@@ -96,6 +97,7 @@ describe('agent job helpers', () => {
             kind: 'agent_job_tool',
             sequence: 1,
             at: '',
+            message: null,
             tool: { id: 'a', title: 'Terminal', kind: 'execute', status: 'running' as const },
         }
         const named = { ...start, sequence: 2, tool: { ...start.tool, title: 'cargo test', input: 'cargo test' } }

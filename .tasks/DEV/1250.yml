@@ -1,11 +1,11 @@
 title: 'Load supervisor: pausing a job in a hand-made worktree also stops the owner''s own shells and editors working there'
-status: HelpNeeded
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T01:48:25.092146+00:00
-modified: 2026-12-09T12:07:49.788524+00:00
+modified: 2026-12-09T12:09:19.980638+00:00
 relationships:
   related:
   - DEV-1241
@@ -119,6 +119,8 @@ description: |-
   - [ ] A takeover (DEV-1249, `continue_stopped`) continues only the same set, using the active-job record's `started_at`, so an owner's process suspended by hand (Ctrl-Z) stays stopped.
   - [ ] Limit: a shell the owner opens in the worktree after the job started can't be told apart and still pauses with the job.
   - [ ] A unit test: a process in the worktree started before the job keeps running while the job is paused; one started after it stops.
+tags:
+- retry-fix
 history:
 - at: 2026-12-09T01:48:27.644899+00:00
   actor: claude
@@ -210,3 +212,15 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T12:09:08.642100+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ''
+    new: retry-fix
+- at: 2026-12-09T12:09:19.980638+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

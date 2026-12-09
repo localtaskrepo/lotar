@@ -20,12 +20,14 @@ describe('agentJobLog (DEV-769)', () => {
                 kind: 'agent_job_tool',
                 sequence: 1,
                 at,
+                message: null,
                 tool: { id: 'a', title: 'Terminal', status: 'running', input: 'npm test' },
             },
             {
                 kind: 'agent_job_tool',
                 sequence: 2,
                 at,
+                message: null,
                 tool: { id: 'a', title: 'Terminal', status: 'completed', output: 'ok' },
             },
         ])

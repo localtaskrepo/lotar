@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T04:33:17.535948+00:00
-modified: 2026-12-09T11:57:30.180398+00:00
+modified: 2026-12-09T12:09:23.726855+00:00
 relationships:
   related:
   - DEV-1183
@@ -46,6 +46,45 @@ comments:
     - The SSE path in `view/pages/AgentJobs.vue:831` already sets `message: payload.message ?? null`, so the required type compiles
     - Reran (all passed): `npm ci`, `cargo nextest run -p lotar-lib --test integration dev82_contract_semantics` (14), `vitest --config view/vitest.config.ts` on the 4 changed specs (20), `npm run lint:agent`
     - No stray files, no minor findings, nothing filed
+- date: 2026-12-09T12:09:23.726855+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1250.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`4f90276496ba`)
+    - Waited 3 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `4f90276496ba`: https://github.com/localtaskrepo/lotar/actions/runs/48296657958
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1254` onto `main` (`994903c29719`): `289e03988f5a`
+    - The CI run passed on `4f90276496ba`, and the rebase onto `main` was clean: `289e03988f5a` landed without a new run
+    - Fast-forwarded `main` to `289e03988f5a`
+    - Amended the pending `.tasks` changes into the merged commit: `de1333a25218`
+  report:
+    commits:
+    - hash: babcf8a0d
+      what: DEV-1252 CLI lotar agent run (no --wait) queues through its own check-and-queue, not AgentJobService::queue_job
+    - hash: 8e418e13e
+      what: 'DEV-1251 check_lock test a_busy_check_runs_to_its_end fails under load: move it to the wall-clock group'
+    - hash: 229bbe0f3
+      what: 'DEV-1273 Dependencies: land the W50 in-range updates left uncommitted in the sec-2026-W50 worktree'
+    - hash: 994903c29
+      what: 'DEV-1253 Sprint delete: a failed reference cleanup says ''Failed to delete sprint'' though the sprint is gone'
+    - hash: 289e03988
+      what: 'DEV-1254 openapi and types.ts: fields the agent routes always send are marked optional or non-nullable'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296657958, on `4f90276496ba` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296657958, on `4f90276496ba` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296657958, on `4f90276496ba` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55b3bd6e1a6e3da330540d153fc9a996f2847582912e88b7a55d77cc408c06dd
 description: |-

@@ -1,11 +1,11 @@
 title: Automation docs name a 'lotar automation show' command that doesn't exist
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T07:34:19.429265+00:00
-modified: 2026-12-09T07:34:22.388965+00:00
+modified: 2026-12-09T12:09:34.350307+00:00
 relationships:
   related:
   - DEV-1165
@@ -29,3 +29,9 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T12:09:34.350307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

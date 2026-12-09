@@ -66,6 +66,8 @@ describe('task panel ownership', () => {
                 { name: 'fix', runner: 'claude', permissions: 'workspace' },
                 { name: 'review', runner: 'codex', permissions: 'read-only' },
             ],
+            installed_runners: [],
+            project: null,
         })
         vi.mocked(api.taskValues).mockResolvedValueOnce({
             people: ['@fix', '@priya', 'marco', 'priya'],
@@ -112,6 +114,8 @@ describe('task panel ownership', () => {
         vi.mocked(api.taskValues).mockRejectedValueOnce(new Error('offline'))
         vi.mocked(api.listAgentProfiles).mockResolvedValueOnce({
             profiles: [{ name: 'fix', runner: 'claude', permissions: 'workspace' }],
+            installed_runners: [],
+            project: null,
         })
         const form = reactive<Record<string, any>>({ reporter: '', assignee: '' })
         const ownership = useTaskPanelOwnership({

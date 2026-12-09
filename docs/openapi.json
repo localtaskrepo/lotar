@@ -3548,8 +3548,12 @@
                           "items": { "type": "string" },
                           "description": "Agent CLIs found on the server's PATH"
                         },
-                        "project": { "type": "string", "description": "Project the profiles were resolved for" }
-                      }
+                        "project": {
+                          "type": ["string", "null"],
+                          "description": "Project the profiles were resolved for (the default project when none was asked for); null when no project resolves"
+                        }
+                      },
+                      "required": ["profiles", "installed_runners", "project"]
                     }
                   }
                 }
@@ -11423,7 +11427,8 @@
             "type": "string"
           },
           "message": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "Always sent; null when the entry has no text."
           },
           "tool": {
             "$ref": "#/components/schemas/AgentJobTool",
@@ -11439,11 +11444,7 @@
             "description": "The turn of an agent_job_transcript entry (DEV-909)."
           }
         },
-        "required": [
-          "kind",
-          "sequence",
-          "at"
-        ]
+        "required": ["kind", "sequence", "at", "message"]
       },
       "AgentJobPlanEntry": {
         "type": "object",

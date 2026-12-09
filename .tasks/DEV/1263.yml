@@ -1,11 +1,11 @@
 title: agent.worktree_path in templates names the configured dir, not the worktree a resumed job runs in
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T07:43:48.208634+00:00
-modified: 2026-12-09T07:44:02.012622+00:00
+modified: 2026-12-09T12:09:34.472559+00:00
 relationships:
   related:
   - DEV-1260
@@ -26,3 +26,9 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T12:09:34.472559+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress

@@ -2193,7 +2193,8 @@ export interface AgentJobLogEntry {
      * `sequence` on the corresponding SSE `agent_job_*` event. */
     sequence: number
     at: string
-    message?: string | null
+    /** Always sent; null when the entry has no text. */
+    message: string | null
     /** The tool call of an `agent_job_tool` entry. */
     tool?: AgentJobTool | null
     /** The whole plan of an `agent_job_plan` entry; empty when the agent cleared it. */
@@ -2411,9 +2412,9 @@ export interface AgentProfileInfo {
 export interface AgentProfilesResponse {
     profiles: AgentProfileInfo[]
     /** Agent CLIs found on the server's PATH (claude, codex, copilot, gemini). */
-    installed_runners?: string[]
-    /** Project the profiles were resolved for (the default project when none was asked for). */
-    project?: string | null
+    installed_runners: string[]
+    /** Project the profiles were resolved for (the default project when none was asked for); null when no project resolves. */
+    project: string | null
 }
 
 /** Body of `POST /api/agents/profiles`. */

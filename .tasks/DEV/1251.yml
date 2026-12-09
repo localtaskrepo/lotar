@@ -1,11 +1,10 @@
 title: 'check_lock test a_busy_check_runs_to_its_end fails under load: move it to the wall-clock group'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T04:22:16.720857+00:00
-modified: 2026-12-09T12:08:49.796452+00:00
+modified: 2026-12-09T12:09:27.307843+00:00
 relationships:
   related:
   - DEV-1190
@@ -82,7 +81,6 @@ tags:
 - backend
 - agent
 - small-diff
-- live-pending
 history:
 - at: 2026-12-09T04:22:21.498525+00:00
   actor: claude
@@ -144,3 +142,20 @@ history:
   - field: tags
     old: backend, agent, small-diff
     new: backend, agent, small-diff, live-pending
+- at: 2026-12-09T12:09:07.741825+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, small-diff, live-pending
+    new: backend, agent, small-diff
+- at: 2026-12-09T12:09:10.798955+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:09:27.307843+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
