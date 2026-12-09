@@ -338,7 +338,7 @@ fn test_config_validate_fails_on_unparsable_home_agent_profile() {
             .env("HOME", &home)
             .env_remove("RUST_TEST_THREADS")
             .env_remove("LOTAR_TEST_MODE")
-            .env_remove("LOTAR_IGNORE_HOME_CONFIG")
+            .env("LOTAR_IGNORE_HOME_CONFIG", "0")
             .env_remove("LOTAR_TEST_SILENT")
             .output()
             .expect("Failed to execute command")

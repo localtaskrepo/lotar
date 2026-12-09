@@ -14,10 +14,7 @@ pub fn load_project_automation(tasks_dir: &Path, project: &str) -> LoTaRResult<O
 }
 
 pub fn load_home_automation() -> LoTaRResult<Option<AutomationFile>> {
-    if std::env::var("RUST_TEST_THREADS").is_ok()
-        || std::env::var("LOTAR_TEST_MODE").map(|v| v == "1").unwrap_or(false)
-        || std::env::var("LOTAR_IGNORE_HOME_CONFIG").map(|v| v == "1").unwrap_or(false)
-    {
+    if !crate::config::persistence::home_config_honored() {
         return Ok(None);
     }
 

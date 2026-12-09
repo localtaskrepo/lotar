@@ -638,7 +638,7 @@ fn a_job_launches_with_the_host_definition_that_admitted_it() {
     // SAFETY: nextest runs each test in its own process.
     unsafe {
         std::env::set_var("HOME", &home);
-        std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+        std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "0");
         std::env::remove_var("LOTAR_TEST_MODE");
         std::env::remove_var("RUST_TEST_THREADS");
     }
@@ -697,7 +697,7 @@ fn a_paused_direct_job_only_wakes_its_host_when_it_can_take_the_retry() {
         std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
         std::env::remove_var("RUST_TEST_THREADS");
         std::env::remove_var("LOTAR_TEST_MODE");
-        std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+        std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "0");
         std::env::set_var("LOTAR_SSH", &ssh);
         std::env::set_var("LOTAR_AGENT_QUEUE_DIR", &queue);
         std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");

@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T05:07:00.142605+00:00
-modified: 2026-12-09T06:39:35.202229+00:00
+modified: 2026-12-09T06:55:53.673973+00:00
 relationships:
   depends_on:
   - DEV-1161
@@ -125,6 +125,39 @@ comments:
       - `stallMs` 1 h: the waiter failed after 30 s with "stayed held for 30 s".
       - No fake-check process was left running after either.
     - No stray files, owner decisions or instruction changes. Nothing minor to file.
+- date: 2026-12-09T06:55:51.579714+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1169` is in `main`.
+
+    - Rebased `agent/DEV-1169` onto `main` (`150ce1ebed40`): `8047e9ce15da`
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `8047e9ce15da`: https://github.com/localtaskrepo/lotar/actions/runs/48245911557
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1169` onto `main` (`5472be3baa6a`): `34cb816a5146`
+    - The CI run passed on `8047e9ce15da`, and the rebase onto `main` was clean: `34cb816a5146` landed without a new run
+    - Fast-forwarded `main` to `34cb816a5146`
+    - Amended the pending `.tasks` changes into the merged commit: `a874042ea99d`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review:check-lock-test-unbounded-wait]`
+  report:
+    commits:
+    - hash: 5472be3ba
+      what: DEV-1204 Disk gate counts an unreadable quota as a quota and drops purgeable space (about 148 GB on this Mac)
+    - hash: a874042ea
+      what: 'DEV-1169 check-lock.test.mjs: the DEV-1161 limit tests await the fake check''s exit without a bound, so a run that misses its limit hangs instead of failing'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48245911557, on `8047e9ce15da` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48245911557, on `8047e9ce15da` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48245911557, on `8047e9ce15da` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A156e15bd2b6d6fdc84e12ffe5fd7776b2bb710923f42285308858f2d83eb2a0b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A845920f427d0d9a049eb6ff7d93137f31e2e813b089f4c627c663dd145398dac
@@ -136,6 +169,7 @@ description: |-
   Done when: both tests fail within a bound (for example `t.signal`/test `timeout`, and the waiter's `maxWaitMs`) instead of hanging, and the stall test's threshold sits well above the watcher's own CPU cost.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: review:check-lock-test-unbounded-wait
 history:
@@ -257,3 +291,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T06:55:53.673973+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

@@ -33,15 +33,19 @@ pub fn load_global_config(tasks_dir: Option<&Path>) -> Result<GlobalConfig, Conf
 
 /// Whether the home config layer is honored right now.
 ///
-/// In test environments the user's home config is ignored to keep behavior
-/// deterministic: `RUST_TEST_THREADS` is set by cargo test, and
-/// `LOTAR_TEST_MODE`/`LOTAR_IGNORE_HOME_CONFIG` can force-disable reading
-/// the home config. Shared by the loaders below and by callers that need
-/// source presence (not just a load result) for the home layer.
+/// `LOTAR_IGNORE_HOME_CONFIG=1` and `LOTAR_TEST_MODE=1` skip it. Under a test
+/// runner (nextest sets `NEXTEST` in every test process and what it starts,
+/// cargo test may set `RUST_TEST_THREADS`) it is skipped too, so no test reads
+/// the developer's own config (DEV-1073); a test that reads a fake home sets
+/// `LOTAR_IGNORE_HOME_CONFIG=0`. Shared by the loaders below, the workspace's
+/// `tasks_folder` lookup, home automation, and callers that need source
+/// presence for the home layer.
 pub fn home_config_honored() -> bool {
-    !(std::env::var("RUST_TEST_THREADS").is_ok()
-        || std::env::var("LOTAR_TEST_MODE").map(|v| v == "1").unwrap_or(false)
-        || std::env::var("LOTAR_IGNORE_HOME_CONFIG").map(|v| v == "1").unwrap_or(false))
+    let ignore = std::env::var("LOTAR_IGNORE_HOME_CONFIG").unwrap_or_default();
+    if ignore == "1" || std::env::var("LOTAR_TEST_MODE").is_ok_and(|v| v == "1") {
+        return false;
+    }
+    ignore == "0" || !(std::env::var_os("NEXTEST").is_some() || std::env::var_os("RUST_TEST_THREADS").is_some())
 }
 
 /// Load home configuration from ~/.lotar
@@ -291,7 +295,22 @@ fn warn_insecure_home_config_permissions(path: &Path) {
 
 #[cfg(test)]
 mod server_port_tests {
-    use super::{config_content_server_port, config_sets_server_port};
+    use super::{config_content_server_port, config_sets_server_port, home_config_honored};
+
+    #[test]
+    fn nextest_alone_keeps_the_home_config_out() {
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+            std::env::remove_var("LOTAR_TEST_MODE");
+            std::env::remove_var("RUST_TEST_THREADS");
+        }
+        assert!(std::env::var_os("NEXTEST").is_some(), "the suite runs under nextest");
+        assert!(!home_config_honored(), "a test binary without the ctor's guard must not read the home config (DEV-1073)");
+        // SAFETY: as above.
+        unsafe { std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "0") };
+        assert!(home_config_honored(), "a test that sets a fake home opts in with 0");
+    }
 
     #[test]
     fn detects_every_accepted_port_spelling() {

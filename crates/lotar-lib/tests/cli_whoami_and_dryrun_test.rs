@@ -158,7 +158,7 @@ fn identity_refreshes_after_home_config_edits() {
     let _reporter = EnvVarGuard::clear("LOTAR_DEFAULT_REPORTER");
     let _threads = EnvVarGuard::clear("RUST_TEST_THREADS");
     let _mode = EnvVarGuard::set("LOTAR_TEST_MODE", "0");
-    let _ignore = EnvVarGuard::clear("LOTAR_IGNORE_HOME_CONFIG");
+    let _ignore = EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "0");
     assert_eq!(dirs::home_dir().unwrap(), temp.path());
     let tasks = temp.path().join("workspace/.tasks");
     std::fs::create_dir_all(&tasks).unwrap();
@@ -175,7 +175,7 @@ fn identity_refreshes_after_home_config_edits() {
     }
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("alice"));
     unsafe {
-        std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+        std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "0");
     }
     assert_eq!(resolve_current_user(Some(&tasks)).as_deref(), Some("carol"));
     std::fs::remove_file(temp.path().join(".lotar")).unwrap();

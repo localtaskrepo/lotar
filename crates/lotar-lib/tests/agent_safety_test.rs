@@ -717,7 +717,7 @@ mod git_required {
             .env("HOME", &home)
             .env_remove("RUST_TEST_THREADS")
             .env_remove("LOTAR_TEST_MODE")
-            .env_remove("LOTAR_IGNORE_HOME_CONFIG")
+            .env("LOTAR_IGNORE_HOME_CONFIG", "0")
             .env_remove("LOTAR_AGENT_JOB_ID")
             .env_remove("LOTAR_TRUST_ALL")
             .env("LOTAR_TRUST_FILE", root.join("trust.yml"))

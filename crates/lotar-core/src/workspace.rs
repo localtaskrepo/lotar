@@ -177,10 +177,7 @@ impl TasksDirectoryResolver {
     /// Read tasks folder preference from home configuration if available
     pub fn get_home_config_tasks_folder(home_config_override: &Option<PathBuf>) -> Result<Option<String>, String> {
         // In test environments, ignore the user's home config to keep behavior deterministic.
-        if std::env::var("RUST_TEST_THREADS").is_ok()
-            || std::env::var("LOTAR_TEST_MODE").map(|v| v == "1").unwrap_or(false)
-            || std::env::var("LOTAR_IGNORE_HOME_CONFIG").map(|v| v == "1").unwrap_or(false)
-        {
+        if !crate::config::persistence::home_config_honored() {
             return Ok(None);
         }
 

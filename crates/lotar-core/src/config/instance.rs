@@ -319,7 +319,7 @@ mod tests {
         // SAFETY: nextest runs each test in its own process.
         unsafe {
             std::env::set_var("HOME", &home);
-            std::env::remove_var("LOTAR_IGNORE_HOME_CONFIG");
+            std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "0");
             std::env::remove_var("LOTAR_TEST_MODE");
             std::env::remove_var("RUST_TEST_THREADS");
         }

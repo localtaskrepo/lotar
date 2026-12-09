@@ -1097,7 +1097,7 @@ const HOME_CONFIG: &str = ".lotar";
 
 fn spawn_serve_with_home(cwd: &std::path::Path, home: &std::path::Path) -> ServeChild {
     match try_spawn_serve_with(cwd, HUB_ARGS, |cmd| {
-        cmd.env("HOME", home).env_remove("LOTAR_IGNORE_HOME_CONFIG").env_remove("LOTAR_TEST_MODE").env_remove("RUST_TEST_THREADS");
+        cmd.env("HOME", home).env("LOTAR_IGNORE_HOME_CONFIG", "0").env_remove("LOTAR_TEST_MODE").env_remove("RUST_TEST_THREADS");
     }) {
         ServeStart::Ready(child) => child,
         ServeStart::Failed { stdout, stderr, .. } => panic!("lotar serve failed to start\nstdout:\n{stdout}\nstderr:\n{stderr}"),
