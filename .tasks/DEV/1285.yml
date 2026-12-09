@@ -1,11 +1,11 @@
 title: Replace or retire a ticket attachment
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T19:17:00.628424+00:00
-modified: 2026-12-09T19:24:52.663049+00:00
+modified: 2026-12-09T19:30:08.183235+00:00
 relationships:
   related:
   - standards:STD-808
@@ -40,6 +40,19 @@ comments:
       result: not_run
       reason: CLI-only change, merge runs smoke
     next: Review, then merge; STD-824 updates the rework prompt once a release ships --replace
+- date: 2026-12-09T19:30:00.924720+00:00
+  author: claude
+  text: |-
+    Review: passed. `upload --replace` does what the ticket asks; the rework-prompt half is filed as STD-824 in standards.
+
+    - Read: the ticket, fix comment #1, STD-808 and STD-824 (Blocked until a release ships `--replace`), and the diff of `9c4b4b3aa` (5 files). Also read the DEV `automation.yml` header: its prompts come from standards `configs/lotar/automation.yml`, so the prompt change does belong to STD-824.
+    - Code: `AttachmentService::replace_managed_references` (`crates/lotar-tasks/src/services/attachment_service.rs:455`) moves the new upload into the first retired attachment's slot and detaches the retired ones. The CLI handler (`crates/lotar-lib/src/cli/handlers/task/reference.rs:132`) rejects an unknown name before it stores anything, and it holds the store lock like `remove attachment` does. Re-uploading an identical file is a no-op. Retiring an attachment with no replacement already works through `remove attachment`.
+    - Not covered, but nothing blocks: the upload and the replace are two separate commits. They don't happen in one step, so a failure between them would leave both files attached. The name check runs first, which makes that unlikely.
+    - Docs: the reference section of `docs/help/task.md` matches the behaviour.
+    - No owner decision touched, no stray files, no second branch. This is a feature, not a bug fix, so it needs no test that failed before the change.
+    - Reran: `npm ci` passed. `cargo nextest run --workspace -E 'test(/task_reference|attachment|help/)'` passed (80 tests, including the new `--replace` test). `npm run lint` passed. Not run: `npm test` and smoke, which the merge runs.
+    - Not UI work: no screenshots needed.
+    - No minor tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08ea20fe60ba35c03682edfc52af53eebf8c741087e3addce74a7db9f932d28a
 description: 'Agreed in retro STD-808 by the LOCA-886 and DEV-1061 stand-ins, the chief of staff and the Gemini role review. Each rework re-uploads the whole screenshot set under a new prefix (after-v2-*, after-v3-*); older sets stay on the ticket and a reader can''t tell which is current (LOCA-886, DEV-1061). Wanted: a way to replace or retire an attachment, for example `lotar task attach --replace <name>`. DEV-1061 stand-in adds: the rework prompt then tells the job to retire the set it replaces.'
@@ -69,3 +82,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T19:30:01.631190+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-09T19:30:08.183235+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

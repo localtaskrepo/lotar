@@ -1,11 +1,11 @@
 title: Takeover rerun counters (<ticket>.takeovers) are never removed and don't reset when the job ends
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T01:19:40.030191+00:00
-modified: 2026-12-09T11:32:26.253579+00:00
+modified: 2026-12-09T19:32:40.954345+00:00
 relationships:
   depends_on:
   - DEV-1178
@@ -23,11 +23,11 @@ comments:
     - Once DEV-1178 lands: expire `.takeovers` in `records_in` like `.ended` (`ENDED_MARKER_TTL`) and remove the counter when a job ends normally, with a test in `agent_active_jobs.rs`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bc523f0f39a184fa8e4390513b59c83f1aca1598e24b6e03340031639518730
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab74238dd74fa6fc5a9597e4a337e91d989fcea79e9323b7873790876cc5e6060
 description: 'Found in review of DEV-1178: count_takeover_rerun (crates/lotar-agent/src/services/agent_active_jobs.rs) writes <ticket>.takeovers into the queue''s active-<hash> dir; records_in only expires .ended markers, so one file per ticket stays forever, and a job that ends normally keeps its count, so later takeovers within a day count toward the limit of 3. Check: ls the active-* queue dir for .takeovers files older than a day. Done: expired counters removed like .ended markers (and/or reset on a job''s normal end).'
 tags:
 - health
 - agent-jobs
-- waits
 history:
 - at: 2026-12-09T01:19:41.983286+00:00
   actor: claude
@@ -67,3 +67,17 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-09T19:31:39.905426+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, agent-jobs, waits
+    new: health, agent-jobs
+- at: 2026-12-09T19:32:40.954345+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab74238dd74fa6fc5a9597e4a337e91d989fcea79e9323b7873790876cc5e6060

@@ -1,11 +1,10 @@
 title: 'A job whose lotar process exits while it waits for the check lock or CI fails instead of waiting again: 36 merges from 12-04 to 12-07'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:23:14.770016+00:00
-modified: 2026-12-09T19:24:54.056860+00:00
+modified: 2026-12-09T19:31:55.379619+00:00
 relationships:
   blocks:
   - DEV-1246
@@ -24,6 +23,8 @@ relationships:
   - DEV-1249
   - DEV-1274
   - DEV-1286
+  - DEV-1265
+  - DEV-1275
 comments:
 - date: 2026-12-08T23:36:32.251011+00:00
   author: claude
@@ -185,9 +186,49 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48377511587'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T19:25:42.901533+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `9463ca478`.
+
+    - **CI failure cause:** `a_queue_a_usage_hold_keeps_is_looked_at_once_per_change` (from DEV-1265) hardcoded `read_at: 2026-12-09T10:00:00Z`. `provider_gate` ignores readings more than 6 h old, so from 16:00 UTC the test failed on any commit, `main` included. It failed here too, before the fix. Now it reads at the current time: `crates/lotar-agent/src/services/agent_queue_service.rs`. This is a separate commit on the branch.
+    - **CI:** run `48382483224` passed on `0f917ef05`. On its first attempt, smoke passed 426/426 tests, but the run failed because one `lotar-smoke--3212-…` workspace was left in the temp folder. The rerun passed. Filed as [DEV-1286](https://lotar.pyxzl.net/task/DEV-1286) (health).
+    - Fast-forwarded the main checkout. Amended the `.tasks` changes into the last commit, then pushed `880371f2a..9463ca478`. Deleted `merge/DEV-1178`.
+    - No rules or config changed, so I didn't run `lotar trust`.
+    - The ticket names no check commands to rerun.
+  report:
+    commits:
+    - hash: 3aa6cfe2d
+      what: 'the fix: a taken-over job that hadn''t started its session runs again first in the queue, up to 3 times a day'
+    - hash: f8ce06dbe
+      what: DEV-593's test expects the pause and rerun
+    - hash: 9463ca478
+      what: a DEV-1265 queue test's usage reading went stale at 16:00 UTC; it now reads at the current time (plus .tasks)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48382483224 on 0f917ef05 (same tree as 9463ca478 minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48382483224, Rust Quality Checks
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48382483224 on rerun; first attempt failed only on a temp-folder leftover after 426/426 passed (DEV-1286)
+- date: 2026-12-09T19:31:28.031067+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 9463ca478f85cf34080d5b81702c1ce357a0db1f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfdf52dfef28d535f9bbdca72b13144c8073f0faa3705512dc4d9602c6970259
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d1cab1acf7164d4ad54c9fc04d314fe651c4a08f8f0732bc61175f2ae8f996
+releases:
+- 28
 description: |-
   **Found** (standards STD-748): 36 jobs failed with "The lotar process running the job exited before the job ended, before it started the claude session." 28 of them failed at once on 2026-12-04 23:06 UTC, 6 on 12-06 (all at 19:57 UTC, when T3 Code and lotar restarted) and 2 on 12-07. The ones I read were merge jobs that hadn't reached an agent:
   - DEV-1045 (`job-20261206T121701.094Z-105`, lotar repo) had waited 7 hours in line for the machine's check lock (18th in line, then 7th, ...).
@@ -355,3 +396,41 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1286"]}'
+- at: 2026-12-09T19:25:43.196823+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1265"]}'
+- at: 2026-12-09T19:25:50.737012+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, live-pending
+- at: 2026-12-09T19:31:26.084044+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T19:31:28.424380+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T19:31:30.408626+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agent-jobs, live-pending
+    new: health, agent-jobs
+- at: 2026-12-09T19:31:32.358354+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T19:31:55.379619+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

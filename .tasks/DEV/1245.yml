@@ -1,11 +1,11 @@
 title: automation.md job_paused still says only a taken-over job that can't resume its session pauses, and that a t3 job fails there
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T01:19:37.274269+00:00
-modified: 2026-12-09T11:32:28.243290+00:00
+modified: 2026-12-09T19:34:52.380121+00:00
 relationships:
   depends_on:
   - DEV-1178
@@ -20,13 +20,61 @@ comments:
     - DEV-1178's commit `ac6f88991` (changes `docs/help/agent.md` and `orphans.rs`) is only on `agent/DEV-1178`, not on main (`git merge-base --is-ancestor ac6f88991 HEAD` = no). DEV-1178 is HelpNeeded.
     - On main, `docs/help/automation.md:281` still matches `docs/help/agent.md:282-285`, so changing it now would document code that isn't on main.
     - Next: once DEV-1178 is done, update `automation.md` `job_paused` to cover both cases: a session that can't be resumed (t3 still fails), and a taken-over job (t3 too) that hadn't started its session, where `job.error` holds the "before it started an agent session, at: <step>" note.
+- date: 2026-12-09T19:33:33.712091+00:00
+  author: claude
+  text: |-
+    `job_paused` in automation.md now names both takeover cases.
+
+    - Rebased `agent/DEV-1245` onto main, which has DEV-1178 (`f8ce06dbe`, `9463ca478`).
+    - `docs/help/automation.md:281`: a taken-over job pauses when it can't resume its session, or (`t3` too) when its process exited before it started its agent's session; only a `t3` job that can't resume fails; a job with nothing to run again (older record, or after 3 reruns) fails; `job.error` holds the "before it started an agent session, at: <step>" note.
+    - Checked against `docs/help/agent.md` "Jobs whose process died" (lines 283 and 286).
+  report:
+    commits:
+    - hash: 5b6c87e9b
+      what: automation.md job_paused names both takeover cases
+    checks:
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: 'anchor check: agent.md#jobs-whose-process-died, #usage-limits, #paused-queue exist'
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change
+    next: Merge agent lands the branch
+- date: 2026-12-09T19:33:39.705176+00:00
+  author: claude
+  text: 'Correction: the commit is `0380fa8d6`, not `5b6c87e9b` as the previous comment said.'
+  report:
+    commits:
+    - hash: 0380fa8d6
+      what: automation.md job_paused names both takeover cases
+- date: 2026-12-09T19:34:44.540255+00:00
+  author: claude
+  text: |-
+    Review: passed. The `job_paused` entry in automation.md now names both takeover cases and agrees with agent.md and the code.
+
+    - **Read:** commit `0380fa8d6`, a one-line change to `docs/help/automation.md:281`. Also the ticket, DEV-1178, the "Jobs whose process died" section in `docs/help/agent.md:275-290`, and `finish_orphaned_job` in `crates/lotar-agent/src/services/agent_job_service/orphans.rs:473`.
+    - **Done when is met:** the entry covers both cases.
+      - A job that can't resume its session. A `t3` job still fails there.
+      - A job (`t3` too) whose process exited before it started its agent's session. It pauses, and `job.error` holds "before it started an agent session, at: <step>".
+    - **Matches the code:**
+      - After `MAX_TAKEOVER_RERUNS` (3) the job fails.
+      - A record from an older build (no `request`) fails.
+      - The pause note text in the docs is the same as the code's.
+    - **Checks:**
+      - `npx prettier --check docs/help/automation.md`: passed.
+      - The three anchors in agent.md exist.
+      - `worktree.ts create`: ran without problems.
+      - Only docs changed, so lint and tests are not needed.
+    - **Scope:** nothing beyond the ticket and no stray files. It's not UI work.
+    - No minor findings and no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d0e848ce456a171f2e22336d59251a1f7e98d1a1b7887f78e96052d1080bec
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11d24096f80eb388308290956b28a1cce9707586d2c288f4c53e67f0e604cb17
 description: 'Found in review of DEV-1178: docs/help/automation.md:281 (job_paused) says a taken-over job pauses when it can''t resume its session and a t3 job fails there; since DEV-1178 a taken-over job (t3 too) that hadn''t started its session also pauses and runs again first, and job.error then holds the ''before it started an agent session, at: <step>'' note. Check: read automation.md:281 against docs/help/agent.md ''Jobs whose process died''. Done: automation.md names both cases.'
 tags:
 - health
 - agent-jobs
-- waits
 history:
 - at: 2026-12-09T01:19:39.359155+00:00
   actor: claude
@@ -61,3 +109,44 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-09T19:31:45.440234+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, agent-jobs, waits
+    new: health, agent-jobs
+- at: 2026-12-09T19:33:15.107055+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11d24096f80eb388308290956b28a1cce9707586d2c288f4c53e67f0e604cb17
+- at: 2026-12-09T19:33:55.486194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T19:34:45.805513+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, review-passed
+- at: 2026-12-09T19:34:52.380121+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, agent-jobs, review-passed
+    new: health, agent-jobs

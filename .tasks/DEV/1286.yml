@@ -1,14 +1,41 @@
 title: 'Flaky smoke on CI: a smoke workspace (lotar-smoke--<pid>-…) left in the temp folder fails the run after all 426 tests pass'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T19:24:50.442201+00:00
-modified: 2026-12-09T19:24:55.325646+00:00
+modified: 2026-12-09T19:33:23.151325+00:00
 relationships:
   related:
   - DEV-1178
+comments:
+- date: 2026-12-09T19:33:02.795944+00:00
+  author: claude
+  text: |-
+    The next leftover workspace names its spec and contents; the leaking spec itself isn't identifiable from this run.
+
+    - CI log of attempt 1 (job `148586673843`) only says `lotar-smoke--3212-eoZ4dvMDZXnl`: `3212` is the worker pid, no spec, all 122 files passed. No spec creates more workspaces than it disposes that I could find statically; the likely cause is a process (agent job, `wait:false` automation) writing into the workspace after `dispose()` and recreating it.
+    - `smoke/helpers/workspace.ts`: the default temp prefix is now `lotar-smoke-<spec>-` (from `expect.getState().testPath`), e.g. `lotar-smoke-ui.agent-jobs-3212-…`; an explicit `name` still wins.
+    - `scripts/vitest-temp-guard.mjs`: the "Tests left" error lists each left folder's entries two levels deep (max 20), e.g. `[.agent-queue, .agent-queue/jobs]`, which shows what wrote it.
+    - Tests: new cases in `scripts/tests/vitest-temp-guard.test.mjs` and `smoke/tests/harness.workspace.smoke.spec.ts`.
+  report:
+    commits:
+    - hash: 39d214c23
+      what: smoke workspaces name their spec; temp guard lists a left folder's contents
+    checks:
+    - command: node --test scripts/tests/vitest-temp-guard.test.mjs
+      result: passed
+    - command: npm run test:smoke:quick:agent -- harness.workspace, harness.failed-test-cleanup, cli.basic
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: full smoke suite
+      result: not_run
+      reason: the merge runs it on CI
+    next: 'Review; if the guard fires again, its message names the spec and what the folder holds: fix that spec''s cleanup'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A128dd5eb09f5ae03a7ca85f670fdd13c13b82b3045bddd85b3db2ab9ebcae003
 description: |-
   **Found** (DEV-1178 merge, 2026-12-09): CI run https://github.com/localtaskrepo/lotar/actions/runs/48382483224 smoke job: 122 files / 426 tests passed, then `scripts/vitest-temp-guard.mjs` failed: "Tests left 1 entries in the temp folder: lotar-smoke--3212-eoZ4dvMDZXnl". The rerun of the same commit passed. The name comes from `smoke/helpers/workspace.ts:57` (`tmp-promise dir({ prefix: 'lotar-smoke-' })`, no custom name), so some test's TestWorkspace isn't cleaned up, or its cleanup races a process still writing into it.
 
@@ -30,3 +57,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T19:29:13.126161+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T19:29:19.175632+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A128dd5eb09f5ae03a7ca85f670fdd13c13b82b3045bddd85b3db2ab9ebcae003
+- at: 2026-12-09T19:33:23.151325+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

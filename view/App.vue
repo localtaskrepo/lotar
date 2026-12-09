@@ -679,7 +679,10 @@ watch(
     display: block;
   }
 
+  /* border-box: the Preferences link is content-box, and the min size plus its
+     padding stretched every text link in the row (DEV-1283). */
   .nav__item--icon {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     justify-content: center;
