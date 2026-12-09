@@ -684,7 +684,7 @@ impl Bridge {
         let child = Arc::new(Mutex::new(child));
         let lost = Arc::new(Mutex::new(None));
         let (watching, watched, noted, target) = (Arc::clone(&stop), Arc::clone(&child), Arc::clone(&lost), ssh.target.clone());
-        // A connection that drops while the job runs stops its thread.
+        // A connection that drops stays marked lost and calls `on_lost` once.
         std::thread::spawn(move || {
             while !watching.load(Ordering::SeqCst) {
                 let ended = watched.lock().map_or(true, |mut child| !matches!(child.try_wait(), Ok(None)));

@@ -162,12 +162,22 @@ pub(super) fn host_mcp_server(tasks_dir: &std::path::Path, env: &HashMap<String,
 }
 
 /// What a broken connection to the host does: the job notes it and its
-/// thread stops (DEV-901). A headless agent there (DEV-911) runs over an
+/// thread stops (DEV-901). A thread that waits for an answer goes on: the
+/// job that takes it over opens the connection again (DEV-1259,
+/// [`resumed_on_host`]). A headless agent there (DEV-911) runs over an
 /// ssh connection of its own, which goes on without lotar's MCP server
 /// (DEV-931); its guard stops it only when that one breaks too.
 pub(super) fn lost_host_connection(job_id: &str, session: &str, ssh: crate::services::agent_hosts::Ssh, thread: bool) -> Box<dyn Fn(&str) + Send> {
     let (job_id, session) = (job_id.to_string(), session.to_string());
     Box::new(move |why: &str| {
+        let waits = WAITING_ON_HOST.lock().is_ok_and(|waiting| waiting.values().any(|entry| entry.job_id == job_id));
+        if waits {
+            let note = format!("{why} while its thread waits for an answer; the job that takes the answer opens it again.");
+            update_job(&job_id, |state| {
+                record_and_emit(state, "agent_job_progress", Some(note.clone()));
+            });
+            return;
+        }
         let mut note = if thread {
             format!("{why}; the thread stops.")
         } else {

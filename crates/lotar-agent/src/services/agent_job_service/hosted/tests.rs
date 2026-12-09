@@ -747,6 +747,53 @@ fn a_bridge_lost_while_the_thread_waits_opens_again_on_resume() {
     assert!(matches!(end, RunEnd::Exited(Some(0))), "the job ends well");
 }
 
+/// DEV-1259: a bridge that breaks while the thread waits for an answer
+/// doesn't stop the thread: the job's log notes it, and the answered
+/// thread's job opens it again.
+#[test]
+fn a_bridge_that_breaks_while_the_thread_waits_leaves_the_thread_running() {
+    use crate::services::agent_job_service::{lost_host_connection, resumed_on_host, wait_on_host};
+    let fixture = fixture();
+    let job_id = "job-dev1259-waits";
+    let tasks_dir = job_in_registry(&fixture, job_id, "t3");
+    let session = "lotar-dev1259-t3";
+    let record = serde_json::json!({
+        "name": session, "agent": "t3", "cwd": fixture.root.join("mac/wt"), "agent_session": "thread-waits",
+        "created": "2026-12-09T08:00:00Z", "last_used": "2026-12-09T09:00:00Z", "state": "idle",
+    });
+    crate::services::agent_runner::registry().save(&serde_json::from_value(record).expect("record")).expect("save");
+    // SAFETY: nextest runs each test in its own process.
+    unsafe { std::env::set_var("TMPDIR", "/tmp") };
+    let (repo, worktree) = (fixture.root.join("mac/repo"), fixture.root.join("mac/wt"));
+    let settings = ThreadSettings { deny: Vec::new(), env: BTreeMap::new() };
+    let checkout = Checkout { repo_root: &repo, worktree: &worktree, branch: "agent/DEV-1" };
+    let on_lost = lost_host_connection(job_id, session, agent_hosts::Ssh::new(&dyson().ssh), true);
+    let server = McpServer { program: PathBuf::from("true"), env: BTreeMap::new(), on_lost };
+    let (hosted, _) =
+        Hosted::set_up(job_id, "dyson", &dyson(), &checkout, &settings, Some(server), Ok(Check::T3(fixture.local.clone())), &|| false).expect("set up");
+    agent_hosts::route_thread("thread-waits", &hosted.ssh);
+    let bridge_ssh = Arc::clone(&hosted.bridge.as_ref().expect("bridge").ssh);
+    wait_on_host("DEV-1", job_id, Some("thread-waits".to_string()), hosted);
+    std::fs::write(fixture.root.join("ssh.log"), "").expect("clear the ssh log");
+
+    bridge_ssh.lock().expect("ssh").kill().expect("kill");
+    let started = std::time::Instant::now();
+    let note = loop {
+        if let Some(note) = progress(job_id).into_iter().find(|note| note.contains("for lotar's MCP server broke")) {
+            break note;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "the job's log notes the break");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(note.contains("while its thread waits for an answer"), "{note}");
+    let log = std::fs::read_to_string(fixture.root.join("ssh.log")).expect("ssh log");
+    assert!(!log.contains("server-runtime.json"), "no stop went to the waiting thread:\n{log}");
+
+    let mut hosted = resumed_on_host("job-dev1259-resumed", "DEV-1", Some("dyson"), &tasks_dir, &config_with_dyson(), true, "session").expect("on dyson");
+    assert_eq!(hosted.lost(), None, "the answered thread's job opens the bridge again");
+    hosted.close();
+}
+
 /// DEV-1198: a bridge that can't open again stays lost, so a run that
 /// ends well fails: its ticket changes may be missing.
 #[test]

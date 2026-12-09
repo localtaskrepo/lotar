@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T07:34:19.429265+00:00
-modified: 2026-12-09T12:11:39.200117+00:00
+modified: 2026-12-09T12:29:22.162768+00:00
 relationships:
   related:
   - DEV-1165
@@ -43,6 +43,36 @@ comments:
     - The route exists (`crates/lotar-lib/src/routes/automation.rs:4`); the CLI has only simulate and run. No other `automation show` mention in docs or code.
     - `289e03988` (DEV-1254) is already on main as `605f2dba7`; the rebase drops it.
     - Reran `npx prettier --check docs/help/automation.md`: passed. No tests needed for a docs line.
+- date: 2026-12-09T12:29:20.277999+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1261` is in `main`.
+
+    - Rebased `agent/DEV-1261` onto `main` (`605f2dba77bd`): `70a950034350`
+    - Waited 7 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `70a950034350`: https://github.com/localtaskrepo/lotar/actions/runs/48299085817
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1261` onto `main` (`bef7e47b4517`): `f45aed58b73b`
+    - The CI run passed on `70a950034350`, and the rebase onto `main` was clean: `f45aed58b73b` landed without a new run
+    - Fast-forwarded `main` to `f45aed58b73b`
+    - Amended the pending `.tasks` changes into the merged commit: `288054240c47`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: bef7e47b4
+      what: DEV-1263 agent.worktree_path in templates names the configured dir, not the worktree a resumed job runs in
+    - hash: '288054240'
+      what: DEV-1261 Automation docs name a 'lotar automation show' command that doesn't exist
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48299085817, on `70a950034350` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48299085817, on `70a950034350` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48299085817, on `70a950034350` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47c3007a08773bd41f22456fb1e46e4ff07bfd74e57d6f58693d2854b052d946
 description: |-
@@ -56,6 +86,7 @@ description: |-
   - [ ] The Validation section names only commands and endpoints that exist.
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-09T07:34:21.397288+00:00
   actor: claude
@@ -116,3 +147,9 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-09T12:29:22.162768+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending
