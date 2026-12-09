@@ -1,17 +1,18 @@
 title: 'Queue worker error is recorded on every instance folder, also ones their own worker runs: they show stopped'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T22:04:26.606064+00:00
-modified: 2026-12-09T12:01:43.120235+00:00
+modified: 2026-12-09T12:16:04.513369+00:00
 relationships:
   related:
   - DEV-1074
   - DEV-1145
   - DEV-1196
   - DEV-1234
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:16:33.325527+00:00
   author: claude
@@ -87,8 +88,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292736006, on `5831d000ed37` before a clean rebase'
+- date: 2026-12-09T12:13:45.894211+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 921c7c1abe200c6877d971d17a00731638daf2ae
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb1f85347260742c4e1def1948ba7f18c01a41029b88014d207515e937f47b9f
+releases:
+- 28
 description: |-
   Found by the DEV-1074 review (2026-12-08).
 
@@ -175,3 +188,31 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T12:13:40.592885+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:13:46.148131+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:13:50.064263+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T12:13:54.167175+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:16:04.513369+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

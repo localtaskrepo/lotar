@@ -1,16 +1,16 @@
 title: 'A queue: first claim outlives its entry by up to 2 minutes when its folder''s queue empties'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T01:42:06.012446+00:00
-modified: 2026-12-09T12:01:43.120453+00:00
+modified: 2026-12-09T12:13:11.572602+00:00
 relationships:
   related:
   - DEV-1243
   - DEV-1238
   - DEV-1234
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:36:46.540989+00:00
   author: claude
@@ -117,8 +117,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48293709199 on d600cb844, rebase clean
+- date: 2026-12-09T12:12:38.454363+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 415e9739b141c558748751c638c6fc27db8c5d6f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab777268a73def912fe05db7559268e972f336deb84436500fe5eb62e83aef668
+releases:
+- 28
 description: |-
   Found 2026-12-08 reviewing DEV-1243: `worker_pass` (`crates/lotar-agent/src/services/agent_queue_service.rs`, `if !upgraded && pending_count(tasks_dir)? > 0`) only runs `dequeue_startable`, which drops and remakes the folder's `queue: first` claims (`provider_slots.drop_claims`), while the queue has entries. When the last `first` entry leaves the queue (removed, or started by another path) and its worker stays alive for running jobs, its claim in `provider-slots.json` holds one provider slot from every other folder until `CLAIM_TTL` (2 min) runs out. The same when `lock_mac_slots` isn't taken for a pass. docs/help/agent.md Provider gate says the claim ends when the entry leaves the queue.
 
@@ -126,8 +138,6 @@ description: |-
 
   - [ ] A folder whose queue is empty drops its worker's `queue: first` claims on the next pass (test: claim made, entry removed so the queue is empty, another folder's job takes the slot on its next pass).
   - [ ] docs/help/agent.md Provider gate matches what happens.
-tags:
-- live-pending
 history:
 - at: 2026-12-09T01:42:09.467391+00:00
   actor: claude
@@ -188,3 +198,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T12:12:32.778391+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:12:38.716428+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:12:42.289122+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T12:12:47.569563+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:13:11.572602+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

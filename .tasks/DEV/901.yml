@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-11-26T17:08:01.064005+00:00
-modified: 2026-12-07T15:20:04.553248+00:00
+modified: 2026-12-09T12:13:51.603001+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-33
@@ -36,6 +36,7 @@ relationships:
   - DEV-964
   - DEV-899
   - DEV-1031
+  - DEV-1259
 comments:
 - date: 2026-11-26T20:04:29.483394+00:00
   author: claude
@@ -775,3 +776,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1031"]}'
+- at: 2026-12-09T12:13:51.603001+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1259"]}'

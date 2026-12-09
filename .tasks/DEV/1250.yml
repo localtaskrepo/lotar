@@ -1,17 +1,18 @@
 title: 'Load supervisor: pausing a job in a hand-made worktree also stops the owner''s own shells and editors working there'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T01:48:25.092146+00:00
-modified: 2026-12-09T12:09:19.980638+00:00
+modified: 2026-12-09T12:18:35.376139+00:00
 relationships:
   related:
   - DEV-1241
   - DEV-581
   - DEV-1249
   - DEV-1274
+  - DEV-1254
 comments:
 - date: 2026-12-09T11:37:43.126282+00:00
   author: claude
@@ -102,6 +103,41 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI test `a_paused_job_stops_and_resumes_its_processes` failed on Linux, where start times read up to 2 s early; the agent''s proposed 2 s tolerance with a wider test gap is a small fix. Prefer an exact start if sysinfo allows.'
+- date: 2026-12-09T12:11:05.120983+00:00
+  author: claude
+  text: |-
+    Fixed as answered: a worktree process counts as the job's from 2 s before the job's start.
+
+    - `START_TOLERANCE` (`load_pause.rs`): `JobWorktree::new` takes 2 s off `started_at`, so Linux start times that read up to 2 s early still count as the job's
+    - No exact start: sysinfo on Linux adds clock ticks to a whole-second boot time, so the tolerance stays
+    - Cost: an owner process started in the 2 s before the job pauses with it
+    - Test `a_pause_leaves_the_owners_processes_in_the_worktree_running`: the owner's shell now starts 3.5 s before the job
+  report:
+    commits:
+    - hash: 8f8dbb618
+      what: 2 s start tolerance for worktree processes, wider test gap (amends 3c3f1a1ac)
+    checks:
+    - command: cargo nextest run -p lotar-agent load_pause
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: Linux CI
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-09T12:18:29.762171+00:00
+  author: claude
+  text: |-
+    Review: passed. `8f8dbb618` adds the 2 s start tolerance triage approved; the rest is unchanged since the passed review.
+
+    - Read: `git diff main...HEAD` (`load_pause.rs`, `orphans.rs`), the ticket, the triage answer, the fix comment; main since the base touched neither file
+    - Tolerance holds: sysinfo 0.40.5 on Linux reads start = `btime` (whole s, `/proc/stat`) + ticks / `clock_cycle` (whole s), so it reads under 2 s early; `since` = floor(`started_at`) − 2 s covers it
+    - No exact start in sysinfo on Linux (checked `src/unix/linux/process.rs:1153`), as the fix comment says
+    - Test: the owner's shell starts 3.5 s before the job, so it stays outside the tolerance also when seconds are rounded down
+    - Cost as stated: an owner process from the 2 s before the job pauses with it
+    - Reran: `npm ci` passed; `cargo nextest run -p lotar-agent -E 'test(load_pause) | test(orphan) | test(stopped) | test(paus) | test(takeover)'` 26 passed; `npm run lint` passed
+    - Not run here: Linux; the merge's CI run shows that
+    - No new findings; DEV-1274 is still open from the last review
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab96cabc8809f88d01bc4a24e7e7c106e8f38edbdc355bcd6c3956e96b5bf1ebc
 description: |-
@@ -224,3 +260,35 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-09T12:10:14.187302+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1254"]}'
+- at: 2026-12-09T12:11:18.924373+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T12:18:30.198255+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: retry-fix
+    new: retry-fix, review-passed
+- at: 2026-12-09T12:18:35.376139+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: retry-fix, review-passed
+    new: retry-fix

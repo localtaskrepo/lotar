@@ -1,14 +1,64 @@
 title: agent.worktree_path in templates names the configured dir, not the worktree a resumed job runs in
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T07:43:48.208634+00:00
-modified: 2026-12-09T12:09:34.472559+00:00
+modified: 2026-12-09T12:17:53.741506+00:00
 relationships:
   related:
   - DEV-1260
+  - DEV-1254
+comments:
+- date: 2026-12-09T12:12:13.006622+00:00
+  author: claude
+  text: |-
+    `agent.worktree_path` now names the worktree the job runs in, also after `agent.worktree.dir` changed.
+
+    - New `ticket_worktree_path` in `worktree.rs` picks the place the same way `prepare_worktree` does, without changing anything: the worktree at `dir` if one is there, else the one that has the ticket's branch checked out, else where a new one goes.
+    - `prompt.rs` `instruction_template` uses it; `prepare_worktree` shares the branch lookup (`branch_worktree`).
+    - End-of-job automation templates already read the job record's path (`saved.rs`), which was right.
+    - Test `worktree_path_names_the_branchs_worktree_after_dir_changed`: makes the worktree under `dir: old`, switches to `dir: new`, checks the variable equals the resumed job's `working_dir`. It fails without the fix.
+    - Commit `2fbbe80d3`.
+  report:
+    commits:
+    - hash: 2fbbe80d3
+      what: agent.worktree_path follows the worktree the job runs in
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(worktree_path_names) | test(instructions_expand) | test(continued_session) | test(worktree)'
+      result: passed
+      reason: 19 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: cargo fmt --check -p lotar-agent
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-09T12:13:51.737176+00:00
+  author: claude
+  text: |-
+    Review: passed. `2fbbe80d3` makes `agent.worktree_path` name the worktree the job runs in, also after `agent.worktree.dir` changed.
+
+    - **Read:** the ticket, DEV-1260, the fix comment, the diff and the callers. `instruction_template` is the only caller of `ticket_worktree_path`.
+    - **Done when 1:** `ticket_worktree_path` (`worktree.rs:125`) picks the same place `prepare_worktree` does: the configured dir if it has a `.git`, then the worktree with the ticket's branch checked out, then where a new worktree would go. It changes nothing on disk. The branch lookup is now shared through `branch_worktree`.
+    - **Fix comment's claim:** end-of-job templates read `record.worktree_path`, which `run.rs:319` sets from `prepare_worktree`. That holds.
+    - **Done when 2:** the test `worktree_path_names_the_branchs_worktree_after_dir_changed` changes `dir` from `old` to `new` and compares the variable with the resumed job's `working_dir`.
+    - **Failed before the fix:** I put back the old `prompt.rs` and the test failed at `tests/mod.rs:811`. Then I restored the file; the tree is clean.
+    - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(worktree)'` passed 17 of 17. `cargo clippy -p lotar-agent --all-targets -- -D warnings` was clean. `rustfmt --check` passed on the 3 changed files.
+    - **Other checks:** no stray files and no owner decisions involved. `docs/help/agent.md:505` still describes the variable correctly.
+    - **Branch base:** the branch sits on `de1333a25`, an older copy of DEV-1254. It differs from main's `605f2dba7` only in `.tasks` files, so the rebase is trivial.
+    - No minor findings and no tickets filed.
+- date: 2026-12-09T12:17:53.741506+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1263` onto `main` conflicts in `.tasks/DEV/1250.yml`, `.tasks/DEV/1251.yml`; lotar aborted the rebase, `agent/DEV-1263` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaeae5bd5d254b5136b92fe18ef73ff1ed4ee9ec3a87e42b36507963e425724e4
 description: |-
   Found in the DEV-1260 review: `prompt.rs:98` builds `agent.worktree_path` from `agent.worktree.dir` + ticket, while the job runs in the worktree found by its branch (`worktree.rs:97`). After `dir` changes (DEV-1260: no mass move), a resumed ticket's prompts and automation templates get a path that doesn't exist. No config in this repo or standards uses the variable today.
 
@@ -32,3 +82,40 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-09T12:09:37.906567+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaeae5bd5d254b5136b92fe18ef73ff1ed4ee9ec3a87e42b36507963e425724e4
+- at: 2026-12-09T12:12:26.292814+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T12:13:52.017829+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1254"]}'
+- at: 2026-12-09T12:13:52.712721+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-09T12:13:57.420707+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

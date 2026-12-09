@@ -1,11 +1,13 @@
 title: 'Dependencies: land the W50 in-range updates left uncommitted in the sec-2026-W50 worktree'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T11:36:25.548876+00:00
-modified: 2026-12-09T12:08:56.310810+00:00
+modified: 2026-12-09T12:17:57.273964+00:00
+relationships:
+  related:
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:49:29.244225+00:00
   author: claude
@@ -93,8 +95,20 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296144124, on `cb2ab9730393` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-09T12:17:47.352437+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 229bbe0f38ecf33a141b8d35bd923d60d1665b5d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eecb5269212a63c9ac296a1a7a4008c5254ff523a928766d5c7adc506c3a602
+releases:
+- 28
 description: |-
   Found: the STD-723 security pass (2026-W50) updated lotar in `~/.t3/worktrees/lotar/sec-2026-W50` (Cargo.lock, package-lock.json, Dockerfile, workflow pins: setup-node v7.2.0, install-action v2.90.13, new `.npmrc` min-release-age=3) but its job ended before the suite finished, so nothing was committed. The worktree sits on 4103c7381; main has moved on and already pins install-action v2.90.16 in one workflow, so the diff would downgrade it.
 
@@ -103,7 +117,6 @@ description: |-
   Done: redo the in-range updates on current main (keep newer pins, 3-day release age, skill security in ~/Development/standards), run the full suite, commit 'Dependencies: updates within ranges (2026-W50)' and push (repos.json push: true); then remove the sec-2026-W50 worktree and branch. Related: STD-723.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: sec:2026-W50-lotar
 history:
@@ -156,3 +169,30 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-09T12:17:45.509243+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:17:47.805636+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:17:49.453202+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T12:17:51.072951+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:17:57.273964+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

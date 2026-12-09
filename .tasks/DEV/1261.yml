@@ -1,14 +1,50 @@
 title: Automation docs name a 'lotar automation show' command that doesn't exist
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T07:34:19.429265+00:00
-modified: 2026-12-09T12:09:34.350307+00:00
+modified: 2026-12-09T12:11:39.200117+00:00
 relationships:
   related:
   - DEV-1165
+  - DEV-1254
+comments:
+- date: 2026-12-09T12:10:55.647301+00:00
+  author: claude
+  text: |-
+    Validation now names `GET /api/automation/show`, the endpoint the rule editor calls.
+
+    - `docs/help/automation.md:733`: `lotar automation show` → `GET /api/automation/show` (route in `crates/lotar-lib/src/routes/automation.rs:4`, client `view/api/client.ts:504`)
+    - No other mention of `automation show` in docs, Rust or the UI
+    - Branch also holds `289e03988` (DEV-1254, already on main as `605f2dba7`); the rebase drops it
+    - Tagged `small-diff`: the change is 1 line
+  report:
+    commits:
+    - hash: 84841dc99
+      what: Validation names GET /api/automation/show instead of lotar automation show
+    checks:
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: grep 'automation show' docs/help/
+      result: passed
+      reason: no CLI mention left
+    - command: npm run lint
+      result: not_run
+      reason: one-line docs change, prettier covers the file
+    next: Review, then merge
+- date: 2026-12-09T12:11:34.797891+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - `84841dc99` changes one line, `docs/help/automation.md:733`: `lotar automation show` → `GET /api/automation/show`.
+    - The route exists (`crates/lotar-lib/src/routes/automation.rs:4`); the CLI has only simulate and run. No other `automation show` mention in docs or code.
+    - `289e03988` (DEV-1254) is already on main as `605f2dba7`; the rebase drops it.
+    - Reran `npx prettier --check docs/help/automation.md`: passed. No tests needed for a docs line.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47c3007a08773bd41f22456fb1e46e4ff07bfd74e57d6f58693d2854b052d946
 description: |-
   Found in the DEV-1165 review.
 
@@ -18,6 +54,8 @@ description: |-
   ## Done when
 
   - [ ] The Validation section names only commands and endpoints that exist.
+tags:
+- small-diff
 history:
 - at: 2026-12-09T07:34:21.397288+00:00
   actor: claude
@@ -35,3 +73,46 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-09T12:09:37.952563+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47c3007a08773bd41f22456fb1e46e4ff07bfd74e57d6f58693d2854b052d946
+- at: 2026-12-09T12:10:55.216705+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-09T12:10:56.562166+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1254"]}'
+- at: 2026-12-09T12:11:10.077047+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-09T12:11:35.822372+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, review-passed
+- at: 2026-12-09T12:11:39.200117+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: small-diff, review-passed
+    new: small-diff

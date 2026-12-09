@@ -95,10 +95,7 @@ pub(super) fn instruction_template(
 ) -> crate::automation::template::TemplateContext {
     let repo_root = resolve_repo_root(tasks_dir);
     let branch = config.agent_worktree.enabled.then(|| build_worktree_branch(&config.agent_worktree.branch_prefix, &sanitize_worktree_token(&task.id)));
-    let worktree_path = branch.as_ref().and_then(|_| {
-        let root = repo_root.as_ref()?;
-        resolve_worktree_root(root, config.agent_worktree.dir.as_deref()).ok().map(|dir| dir.join(sanitize_worktree_token(&task.id)))
-    });
+    let worktree_path = branch.as_ref().and_then(|_| ticket_worktree_path(repo_root.as_ref()?, config, &task.id));
     let job = AutomationJobContext {
         job_id: job_id.to_string(),
         runner: runner_kind.as_str().to_string(),

@@ -1,11 +1,11 @@
 title: 'DEV-1237 fails live in v0.16.13: the Homebrew install has no lotar-agent-wrapper, so ACP agents and command runners still outlive a lotar that dies'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T11:57:27.073592+00:00
-modified: 2026-12-09T12:09:11.949351+00:00
+modified: 2026-12-09T12:23:20.601484+00:00
 relationships:
   related:
   - DEV-1188
@@ -48,6 +48,51 @@ comments:
       result: not_run
       reason: need a tagged release on GitHub Actions
     next: 'After the next release: brew upgrade lotar, then ls $(dirname $(realpath $(command -v lotar))) lists lotar-agent-wrapper and codesign -dvv shows net.pyxzl.lotar-agent-wrapper; run homebrew-verify, scoop-verify, install-verify (workflow_dispatch)'
+- date: 2026-12-09T12:12:30.889677+00:00
+  author: claude
+  text: |-
+    Review: blocking. The Windows archive check in the release workflow throws on its own output, so both Windows builds would fail at the next release.
+
+    - `.github/workflows/release.yml:310`: the step sorts the zip's entries with `Sort-Object`, then compares them with `$bins` in its unsorted order (`lotar.exe lotar-agent-wrapper.exe`). PowerShell 7 sorts with ICU culture rules, which put `-` before `.`, so the sorted list is `lotar-agent-wrapper.exe lotar.exe` and the step throws `holds 'lotar-agent-wrapper.exe lotar.exe', not 'lotar.exe lotar-agent-wrapper.exe'`.
+    - Evidence: I ran the exact step script in pwsh 7.7.1 (ICU, like .NET on the Windows runners) on two dummy files and got that exception. `Intl.Collator` sorts them the same way.
+    - Fix: sort both sides the same way, for example `$expected = ($bins | Sort-Object) -join ' '`, or compare with `Compare-Object`.
+    - Everything else matches "Done when": archives with both binaries plus content checks, both binaries signed and notarized as `net.pyxzl.lotar` / `net.pyxzl.lotar-agent-wrapper` with `spctl` checks, Homebrew `bin.install` plus `brew test`, Scoop (whole zip), `.deb`/`.rpm`, Docker, npm, `install.sh`/`install.ps1`, verify workflows, `docs/help/install.md`. `resolve_wrapper_program` (`crates/lotar-agent/src/services/agent_job_service/process.rs:51`) looks in `current_exe`'s folder, then on `PATH`, so the install locations work.
+    - Reran: `npm ci` (ok), `npm run test:release` (60/60 passed), `actionlint` on the 4 workflows (clean), `shellcheck site/install.sh` (clean).
+    - Not run: the release workflows themselves (they need a tag), and the live check, which needs the next release.
+- date: 2026-12-09T12:18:03.634470+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: the Windows archive check now compares sorted with sorted.
+
+    - `.github/workflows/release.yml:312`: `$expected = ($bins | Sort-Object) -join ' '`, compared with the sorted zip entries
+    - Ran the step's script in pwsh 7.7.1 on two dummy `.exe` files: before, it threw `holds 'lotar-agent-wrapper.exe lotar.exe', not …`; now it exits 0 and writes the zip and `.sha256`
+    - Amended into the one commit, now `fc3f450ad`
+  report:
+    commits:
+    - hash: fc3f450ad
+      what: ship lotar-agent-wrapper beside lotar; Windows archive check sorts both sides
+    checks:
+    - command: 'pwsh 7.7.1: Windows packaging step on dummy files'
+      result: passed
+      reason: old step threw the review's error, fixed one packs both
+    - command: actionlint .github/workflows/release.yml
+      result: passed
+    - command: Release workflow on GitHub Actions
+      result: not_run
+      reason: needs a tagged release
+    next: Review again; after the next release run the ticket's live check
+- date: 2026-12-09T12:23:01.761151+00:00
+  author: claude
+  text: |-
+    Review: passed. `fc3f450ad` does what "Done when" asks, and the Windows archive check from the last review is fixed.
+
+    - Read: the diff on 12 files, the ticket and its 3 comments, `resolve_wrapper_program` (`crates/lotar-agent/src/services/agent_job_service/process.rs:51`, which checks `LOTAR_AGENT_WRAPPER`, then lotar's own folder, then `PATH`), `Cargo.toml` (the wrapper is a `[[bin]]` of the root package, so `cargo build`/`cross build` already build it), and `scripts/install-local.mjs` (same identifier `net.pyxzl.lotar-agent-wrapper`)
+    - Fix checked: `.github/workflows/release.yml:312` now sorts both sides before comparing. I couldn't rerun it because `pwsh` isn't installed here, but the code reads correctly
+    - Covered: the macOS, Linux and Windows archives with content checks; signing and notarizing both binaries plus a `spctl` check for each; formula `bin.install` and `brew test`; Scoop; `.deb`/`.rpm`; Docker; npm platform packages; `install.sh`/`install.ps1` (they still accept older releases without the wrapper); the verify workflows; `docs/help/install.md` and `docs/release-guide.md`
+    - Windows command runners will now run under the wrapper, which has Windows code paths (batch shims) and was already installed by `cargo install`; ACP stays Unix-only (`agent_runner.rs:336`)
+    - Reran: `npm ci` (ok), `npm run test:release` (60/60), `actionlint` on the 4 workflows (clean), `shellcheck site/install.sh` (clean), `prettier --check` on the changed JS and docs (clean). The branch merges cleanly into main `605f2dba7`
+    - Not run: the Release workflow itself (needs a tag); the ticket's live check needs the next release
+    - Findings: none. No tickets filed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A896279008e9e738e84304733214b394e4cbbed3f2f9a03b6bfe5aa2a3e0f1c7f
 description: |-
@@ -58,6 +103,7 @@ description: |-
   Done when: the release archives (macOS, Linux, Windows) and the Homebrew and Scoop installs ship lotar-agent-wrapper beside lotar, signed and notarized on macOS like lotar (identifier net.pyxzl.lotar-agent-wrapper), npm and Docker too or the docs say why not; docs/help/install.md updated; the Release workflow's checks cover it.
 tags:
 - health
+- review-returned
 custom_fields:
   finding: live:DEV-1237
 history:
@@ -91,3 +137,51 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T12:12:31.179457+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-09T12:12:40.650431+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-09T12:17:26.434308+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T12:18:14.969662+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T12:23:07.892302+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-passed
+- at: 2026-12-09T12:23:20.601484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-passed
+    new: health, review-returned

@@ -783,6 +783,38 @@ fn instructions_expand_to_literal_ticket_values() {
 }
 
 #[test]
+fn worktree_path_names_the_branchs_worktree_after_dir_changed() {
+    let dir = tempdir().unwrap();
+    let main = dir.path().join("main");
+    let tasks_dir = main.join(".tasks");
+    fs::create_dir_all(&tasks_dir).unwrap();
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").args(args).current_dir(&main).status().unwrap().success(), "git {args:?}");
+    git(&["init", "--quiet"]);
+    git(&["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "-m", "init"]);
+    fs::write(tasks_dir.join("config.yml"), "default:\n  project: WT\nagent:\n  worktree:\n    enabled: true\n    dir: old\n").unwrap();
+    let mut storage = Storage::new(&tasks_dir);
+    let task = crate::services::task_service::TaskService::create(
+        &mut storage,
+        crate::api_types::TaskCreate { title: "Moved".to_string(), project: Some("WT".to_string()), ..Default::default() },
+    )
+    .unwrap();
+    let config = crate::config::resolution::config_for_project(&tasks_dir, Some("WT")).unwrap();
+    let path = |config: &ResolvedConfig| {
+        let template = instruction_template(&tasks_dir, config, &task, "job-1", AgentRunnerKind::Claude, None);
+        std::path::PathBuf::from(template.expand("${{agent.worktree_path}}"))
+    };
+    assert_eq!(path(&config), dir.path().join("old").join("WT-1"), "no worktree yet: where the job makes one");
+
+    let context = prepare_worktree(&tasks_dir, &task.id, &config).unwrap();
+    let mut moved = config.clone();
+    moved.agent_worktree.dir = Some("new".to_string());
+    let canonical = |path: std::path::PathBuf| path.canonicalize().unwrap();
+    assert_eq!(canonical(path(&moved)), canonical(context.worktree_path.unwrap()), "the worktree the resumed job runs in");
+    let resumed = prepare_worktree(&tasks_dir, &task.id, &moved).unwrap();
+    assert_eq!(canonical(path(&moved)), canonical(resumed.working_dir));
+}
+
+#[test]
 fn job_notes_describe_the_branch_and_who_moves_the_ticket() {
     let dir = tempdir().unwrap();
     let tasks_dir = dir.path().join(".tasks");

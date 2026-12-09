@@ -1,11 +1,11 @@
 title: lotar-lib integration tests run a stale lotar binary after cargo nextest -p lotar-lib
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T04:33:22.624837+00:00
-modified: 2026-12-09T12:08:37.470396+00:00
+modified: 2026-12-09T12:11:28.113660+00:00
 relationships:
   related:
   - DEV-1183
@@ -39,6 +39,18 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review, then merge
+- date: 2026-12-09T12:11:20.559192+00:00
+  author: claude
+  text: |-
+    Review: passed. A stale `lotar` binary now fails the CLI tests with a `cargo build` hint, as "Done when" asks.
+
+    - Read: commit `60b5b65ee` (4 files), the ticket and fix comment, AGENTS.md, and the recent main commits to `common/mod.rs` and the testing-strategy skill. Nothing on main conflicts.
+    - `stale_bin_reason` (`crates/lotar-lib/tests/common/mod.rs:55`) compares the binary's mtime with each input in cargo's `target/debug/lotar.d`. Those inputs are the crate sources, `docs/help`, `target/web-embed` and build-script outputs. Cargo rebuilds when the same files change, so workspace runs and CI can't hit false stale failures. `lotar-agent-wrapper` gets the same check from its own `.d`.
+    - Reran: `npm ci` passed. `cargo nextest run -E 'test(/workspace_bin_test|dev1074_worker_config_error/)'`: 5 of 5 passed.
+    - Reproduced: after `touch crates/lotar-core/src/lib.rs`, `-p lotar-lib` failed with `... is stale (.../lotar-core/src/lib.rs changed after it was built): build the whole workspace (cargo build ...)`. It passed after `cargo build`.
+    - `rustfmt --check` on the 2 test files and `cargo clippy -p lotar-lib --tests` are clean.
+    - The skill edit keeps "Filter with -E instead". The fix comment has the Predicts, Must not change and Check on lines.
+    - Findings: none. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A685e4bf0f1f2e8fa628c1367dadcebe87a11c8fc96d264d117f57f1bbbf051e4
 description: |-
@@ -75,3 +87,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T12:11:21.296481+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend
+    new: health, backend, review-passed
+- at: 2026-12-09T12:11:28.113660+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, backend, review-passed
+    new: health, backend

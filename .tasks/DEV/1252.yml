@@ -1,14 +1,14 @@
 title: CLI lotar agent run (no --wait) queues through its own check-and-queue, not AgentJobService::queue_job
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T04:22:47.020334+00:00
-modified: 2026-12-09T12:02:16.797764+00:00
+modified: 2026-12-09T12:12:13.769567+00:00
 relationships:
   related:
   - DEV-1184
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:48:56.829522+00:00
   author: claude
@@ -101,8 +101,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48295739802
+- date: 2026-12-09T12:11:45.169799+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: babcf8a0d476b3ceaa239def0868ae1baf459cac
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00cbd33819755453ce8736716ec8e59f2ada9fbf75018be65b738480812f0b66
+releases:
+- 28
 description: |-
   Found by the review of DEV-1184 (2026-12-08).
 
@@ -123,7 +135,6 @@ tags:
 - backend
 - agent
 - small-diff
-- live-pending
 history:
 - at: 2026-12-09T04:22:49.017453+00:00
   actor: claude
@@ -185,3 +196,30 @@ history:
   - field: tags
     old: backend, agent, small-diff
     new: backend, agent, small-diff, live-pending
+- at: 2026-12-09T12:11:35.415473+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:11:45.468991+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:11:51.611410+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, small-diff, live-pending
+    new: backend, agent, small-diff
+- at: 2026-12-09T12:11:57.436644+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:12:13.769567+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

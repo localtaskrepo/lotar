@@ -82,9 +82,7 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
     // The ticket's branch checked out in another worktree, one made by hand
     // or a T3 Code thread's from before DEV-652 (DEV-581): git checks a
     // branch out in one worktree only, so the job runs there.
-    if let Some(path) =
-        linked_worktrees(&repo_root)?.into_iter().find_map(|(path, on)| (on.as_deref() == Some(branch.as_str()) && path.is_dir()).then_some(path))
-    {
+    if let Some(path) = branch_worktree(&repo_root, &branch)? {
         if verified_common_dir(&path).map_err(LoTaRError::IoError)? != repo_common {
             return Err(LoTaRError::ValidationError("Worktree belongs to a different repository".into()));
         }
@@ -113,6 +111,25 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
     context.worktree_path = Some(worktree_path);
     context.worktree_branch = Some(branch);
     Ok(context)
+}
+
+/// The worktree that has `branch` checked out, other than at its configured place.
+fn branch_worktree(repo_root: &std::path::Path, branch: &str) -> LoTaRResult<Option<std::path::PathBuf>> {
+    Ok(linked_worktrees(repo_root)?.into_iter().find_map(|(path, on)| (on.as_deref() == Some(branch) && path.is_dir()).then_some(path)))
+}
+
+/// Where a job of the ticket runs, as [`prepare_worktree`] picks it without
+/// changing anything: the worktree at `agent.worktree.dir`, else the one that
+/// has the ticket's branch checked out elsewhere (after `dir` changed,
+/// DEV-1263), else the place a new one goes.
+pub(super) fn ticket_worktree_path(repo_root: &std::path::Path, config: &ResolvedConfig, ticket_id: &str) -> Option<std::path::PathBuf> {
+    let ticket_token = sanitize_worktree_token(ticket_id);
+    let configured = resolve_worktree_root(repo_root, config.agent_worktree.dir.as_deref()).ok()?.join(&ticket_token);
+    if configured.join(".git").exists() {
+        return Some(configured);
+    }
+    let branch = build_worktree_branch(&config.agent_worktree.branch_prefix, &ticket_token);
+    Some(branch_worktree(repo_root, &branch).ok().flatten().unwrap_or(configured))
 }
 
 fn join_notes(first: Option<String>, second: Option<String>) -> Option<String> {

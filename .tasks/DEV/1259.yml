@@ -1,14 +1,50 @@
 title: A bridge that breaks while a hosted thread waits for an answer still stops that thread (the parked job's on_lost)
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T06:24:44.233549+00:00
-modified: 2026-12-09T12:07:13.220258+00:00
+modified: 2026-12-09T12:13:58.756993+00:00
 relationships:
   related:
   - DEV-1198
+  - DEV-1238
+  - DEV-901
+comments:
+- date: 2026-12-09T12:10:55.496229+00:00
+  author: claude
+  text: |-
+    A bridge break during a wait no longer stops the waiting thread; it is noted in the parked job's log and reopened on resume.
+
+    - `lost_host_connection` (`placement.rs`): when the job is in `WAITING_ON_HOST`, it only logs "… broke while its thread waits for an answer; the job that takes the answer opens it again." and sends no `thread.stop`. The bridge's watcher already marks it lost, so `resumed_on_host` reopens it (DEV-1198).
+    - New test `a_bridge_that_breaks_while_the_thread_waits_leaves_the_thread_running` (`hosted/tests.rs`): it kills the bridge's ssh during a wait and checks the log note, that no stop reached T3 Code on the host, and that the resume reopens the bridge. Before the fix it failed with "stopping its thread on dyson failed", which shows the old code sent a stop.
+    - Left as is: a break in the short gap between the turn's end and `wait_on_host` still stops the thread, the same as during a run.
+  report:
+    commits:
+    - hash: 4cd90c4e8
+      what: on_lost leaves a waiting thread running
+    checks:
+    - command: 'cargo nextest run -p lotar-agent --lib hosted::'
+      result: passed
+      reason: 43 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-09T12:13:51.218041+00:00
+  author: claude
+  text: |-
+    Review: passed. A bridge break during a wait now only notes it in the parked job's log; the thread keeps running and the bridge reopens on resume.
+
+    - Read: `4cd90c4e8` (the only commit past `main`), the ticket, DEV-1198, `wait_on_host`, `take_waiting_on_host`, `resumed_on_host`/`reopen_lost_bridge` and the `Bridge::open_at` watcher. The DEV-1238 change to `hosted.rs` on `main` is already in the branch's base.
+    - Done when: the new test `a_bridge_that_breaks_while_the_thread_waits_leaves_the_thread_running` checks the log note, that no stop goes to the host, and that the resume reopens the bridge. The watcher still marks the bridge lost before calling `on_lost`, so `resumed_on_host` sees it.
+    - Failing test first: in a detached scratch copy with `placement.rs` from `HEAD~1`, the test failed with "stopping its thread on dyson failed", which shows the old code sent a stop. Scratch copy removed.
+    - Reran: `cargo nextest run -p lotar-agent hosted::` passed (43/43), `rustfmt --edition 2024 --check` on the 3 files passed, `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed.
+    - No lock problem: `on_lost` takes the `WAITING_ON_HOST` lock on the watcher thread, and no code holds that lock while closing a bridge.
+    - No findings, no tickets filed. The gap the fix agent left (a break between the turn's end and `wait_on_host`) behaves like a break during a run, which is the intended DEV-901 behavior.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4236439080cd6ae72bb88a0536dd631185b7036d94960547bc5726f1b4cb0310
 description: |-
@@ -45,3 +81,35 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4236439080cd6ae72bb88a0536dd631185b7036d94960547bc5726f1b4cb0310
+- at: 2026-12-09T12:11:11.332934+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T12:13:51.602848+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1238","DEV-901"]}'
+- at: 2026-12-09T12:13:52.201089+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T12:13:58.756993+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

@@ -1,14 +1,14 @@
 title: 'Sprint delete: a failed reference cleanup says ''Failed to delete sprint'' though the sprint is gone'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T04:23:07.291567+00:00
-modified: 2026-12-09T12:09:14.556658+00:00
+modified: 2026-12-09T12:17:42.192159+00:00
 relationships:
   related:
   - DEV-1185
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:53:59.823108+00:00
   author: claude
@@ -85,8 +85,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296652602, on `332d1842b80a` before a clean rebase'
+- date: 2026-12-09T12:17:32.280176+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 994903c29719c1b1963a9fb6958ff73061b8dca5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4a2ac17e4e9ab4c081cd08741a0e3d1e5798e2ee8b7bf9e09f02b9a1b945b1
+releases:
+- 28
 description: |-
   Found in the review of DEV-1185 (2026-12-08).
 
@@ -101,7 +113,6 @@ description: |-
   - [ ] A test makes the cleanup fail after the delete and checks the message on each surface.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-09T04:23:24.305388+00:00
   actor: claude
@@ -152,3 +163,30 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-09T12:17:31.258077+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:17:32.521299+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:17:33.734770+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-09T12:17:35.425492+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:17:42.192159+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

@@ -1,14 +1,45 @@
 title: A session agent's start or turn failure names lotar-agent-wrapper, not the agent's program (DEV-1237)
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T08:50:32.799342+00:00
-modified: 2026-12-09T08:50:34.456896+00:00
+modified: 2026-12-09T12:26:50.949005+00:00
 relationships:
   related:
   - DEV-1237
+comments:
+- date: 2026-12-09T12:26:29.801039+00:00
+  author: claude
+  text: |-
+    Session failures name the agent's program again; the session wrapper no longer sets LOTAR_WRAPPER.
+
+    - Reproduced: an ACP agent that exits in its turn failed the job with `The session … ended: …/lotar-agent-wrapper: Process exited with exit status: 3: …`. Now: `ended: /bin/sh: Process exited …`.
+    - `agent_runner.rs`: `ending_with_this_process` notes each wrapped session's wrapper and program; `naming_the_agent` swaps the wrapper path for the agent's program in start/resume errors, `TurnFailed` errors and `SessionEnded` reasons (`session.rs`).
+    - Start failures: harnessmux 0.6.1 returns the driver's own error (`Incoming transport closed`) with no program in it, before and after DEV-1237. Errors that do carry the prefix get renamed too.
+    - Limit: harnessmux's own event log and `harnessmux attach` still show the wrapper path. Fixing that needs a harnessmux change.
+    - `lotar_agent_wrapper.rs`: with `--session`, no `LOTAR_WRAPPER` (nothing reads it anywhere in ~/Development), and on parent death it says `…that ran the session <name> exited; ended its agent`. Job wrappers are unchanged.
+    - Tests: two integration tests in `dev1237_session_agent_ends_with_lotar_test.rs`, plus unit tests for the renaming and the wrapper message.
+  report:
+    commits:
+    - hash: 86bbd9034
+      what: session failures name the agent's program; session wrapper drops LOTAR_WRAPPER and says it ended the session's agent
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev503 dev1188 dev1237
+      result: passed
+    - command: cargo nextest run -p lotar-agent agent_runner dev520
+      result: passed
+    - command: cargo nextest run -p lotar --bin lotar-agent-wrapper
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A055a57fcda4c6a0120f6c4f521136015f5e071172117cbaeeb07abbff03d7606
 description: |-
   Found by the DEV-1237 review. Not reproduced (read from the code).
 
@@ -32,3 +63,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T12:12:57.687003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T12:13:02.563799+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A055a57fcda4c6a0120f6c4f521136015f5e071172117cbaeeb07abbff03d7606
+- at: 2026-12-09T12:26:50.949005+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

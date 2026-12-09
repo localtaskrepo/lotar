@@ -1,14 +1,17 @@
 title: 'openapi and types.ts: fields the agent routes always send are marked optional or non-nullable'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T04:33:17.535948+00:00
-modified: 2026-12-09T12:09:23.726855+00:00
+modified: 2026-12-09T12:17:28.059132+00:00
 relationships:
   related:
   - DEV-1183
+  - DEV-1250
+  - DEV-1261
+  - DEV-1263
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:55:04.548654+00:00
   author: claude
@@ -85,8 +88,43 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296657958, on `4f90276496ba` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T12:10:13.919875+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `605f2dba7` on origin.
+
+    - LoTaR had already fast-forwarded `main` (`de1333a25`); I amended the pending `.tasks` changes (DEV-1250, 1251, 1254) into it: `605f2dba7`, then `git push` (pre-push hooks passed)
+    - Checks not rerun: they passed on CI for the same tree, run 48296657958
+    - No rule or config files changed: no `lotar trust` needed
+    - `.tasks/DEV/1261.yml` and `1263.yml` changed after the push (other jobs): left uncommitted for the next merge
+  report:
+    commits:
+    - hash: 605f2dba7
+      what: DEV-1254 openapi and types.ts mark always-sent agent route fields required/nullable
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48296657958 on 4f9027649, rebase clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+- date: 2026-12-09T12:17:17.167642+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 605f2dba77bd6f3e649e46e07400f89556cd0364
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55b3bd6e1a6e3da330540d153fc9a996f2847582912e88b7a55d77cc408c06dd
+releases:
+- 28
 description: |-
   Found by the review of DEV-1183 (2026-12-08). The Rust types now serialize these routes, but the contract docs still differ from what they send:
 
@@ -143,3 +181,51 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-09T12:10:14.187706+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1250"]}'
+- at: 2026-12-09T12:10:19.960039+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-09T12:10:56.561888+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1261"]}'
+- at: 2026-12-09T12:13:52.017571+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1263"]}'
+- at: 2026-12-09T12:17:15.845870+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:17:17.611100+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:17:19.334606+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-09T12:17:21.543709+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:17:28.059132+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

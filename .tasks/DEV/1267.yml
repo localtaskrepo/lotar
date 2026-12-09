@@ -1,14 +1,59 @@
 title: 'Mac slot lock is per worker folder: two repo workers can both start a job under the shared load-supervisor allowance'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T08:44:49.640823+00:00
-modified: 2026-12-09T08:44:57.977245+00:00
+modified: 2026-12-09T12:21:30.523338+00:00
 relationships:
   related:
   - DEV-1242
+comments:
+- date: 2026-12-09T12:16:30.676892+00:00
+  author: claude
+  text: |-
+    Slot lock is now Mac-wide: two repo workers racing start only the allowed job.
+
+    - `lock_mac_slots()` in `agent_active_jobs.rs` takes no folder: it locks `.mac-slots.lock` in `queue_dir()`; the thread-local re-entry flag is a bool
+    - `dispatch.rs` `process_pending_queue` takes the one lock instead of one per folder; `agent_queue_service.rs`, `placement.rs`, `api.rs` and the two tests in `tests/jobs.rs` just drop the argument
+    - New test `two_folders_racing_start_only_the_allowed_job`: two threads, two folders, each runs `dequeue_startable` under the lock and records its job 300 ms later; 1 job starts. With per-folder locks (checked by a temporary edit) it started 2
+    - Most of the `dispatch.rs` diff is rustfmt re-indenting after the filter went (`git diff -w`: 14+/25-)
+  report:
+    commits:
+    - hash: 73012f7d0
+      what: Mac slot lock in the queue dir, one for every tasks folder
+    checks:
+    - command: cargo nextest run -p lotar-agent two_folders_racing_start_only_the_allowed_job
+      result: passed
+      reason: fails with per-folder locks (2 jobs started), passes with the fix
+    - command: cargo nextest run -p lotar-agent agent_job_service agent_queue_service agent_active_jobs
+      result: passed
+      reason: 346 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-09T12:21:24.849077+00:00
+  author: claude
+  text: |-
+    Review: passed. The slot check and the job record now sit under one Mac-wide lock, and the new test failed before the fix.
+
+    - Reviewed `73012f7d0`, the only commit on `main..HEAD`. The ticket branch has no newer commits.
+    - `lock_mac_slots()` locks `.mac-slots.lock` in `queue_dir()`. That is the same directory as the Mac-wide `load-supervisor.json` from DEV-1242. All the callers the ticket names use it: `dispatch.rs`, `placement.rs`, `api.rs` and `agent_queue_service.rs`.
+    - Before the fix: I put the new test on `main`, with the old `lock_mac_slots(&folder)`, in a scratch worktree. It failed with `left: 2, right: 1`. I removed the worktree afterwards.
+    - After the fix: `cargo nextest run -p lotar-agent -E 'test(two_folders_racing) | test(slot) | test(load_supervisor) | …'` ran 26 tests and all passed.
+    - `rustfmt --edition 2024 --check` on the changed files and `cargo clippy -p lotar-agent --all-targets` are both clean. `npm ci` ran OK.
+    - Behaviour change, OK for this ticket: when the one lock is busy, `process_pending_queue` holds back every folder's pending jobs until the next round, where before only that folder's jobs waited. The wait is bounded at 5 s.
+    - Leftover, harmless: the old per-folder `.mac-slots.lock` files stay in the `active-*` dirs. Nothing reads them.
+    - No stray files. No docs mention the lock. No minor findings were filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0d8b05d417ae676290bf49eb3846339e800eb9b16ed1f2bbd8476d2df748867
 description: 'Found in the review of DEV-1242 (2026-12-09). DEV-1242 made the load-supervisor allowance Mac-wide (`load-supervisor.json`, jobs counted from every folder''s records), but `agent_active_jobs::lock_mac_slots` (`crates/lotar-agent/src/services/agent_active_jobs.rs:830`) still locks `dir(worker_folder(tasks_dir))`. Workers of different repos can read the same Mac count before either job has its record, and both start: after a restart, up to one job per repo worker in the first minute, which the allowance meant to stop. Check: two folders'' queues each take a job while the other''s slot check runs (`dequeue_startable` from two threads with different folders). Done when the slot check and the record are under one Mac-wide lock in the queue dir (also `dispatch.rs` `process_pending_queue`, `placement.rs`, `api.rs`), with a test where two folders racing start only the allowed job.'
 tags:
 - health
@@ -20,3 +65,41 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T12:11:39.647362+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T12:11:42.857561+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0d8b05d417ae676290bf49eb3846339e800eb9b16ed1f2bbd8476d2df748867
+- at: 2026-12-09T12:16:45.903380+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T12:21:25.429194+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T12:21:30.523338+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
