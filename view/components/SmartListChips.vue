@@ -13,6 +13,13 @@
       >Recent</UiButton
     >
     <UiButton :variant="isNoEstimate ? 'primary' : ''" type="button" @click="toggleNoEstimate">No estimate</UiButton>
+    <UiButton
+      :variant="isAgentWorking ? 'primary' : ''"
+      type="button"
+      title="Tasks an agent job runs or waits in the queue for"
+      @click="toggleAgentWorking"
+      >Agent working</UiButton
+    >
   </div>
 </template>
 
@@ -53,6 +60,9 @@ function getNeeds(): string[] {
   return listFromCsv(String(props.value?.needs || ''))
 }
 const isNoEstimate = computed(() => getNeeds().includes('effort'))
+// `agent:running,queued` covers every agent job state: waiting and paused jobs are running too.
+const AGENT_WORKING = 'running,queued'
+const isAgentWorking = computed(() => !!props.value?.agent)
 
 function patch(next: Partial<Record<string, string>>) {
   // An empty value clears that filter.
@@ -80,6 +90,9 @@ function toggleOverdue() {
 }
 function toggleRecent() {
   patch({ recent: isRecent.value ? '' : '7d' })
+}
+function toggleAgentWorking() {
+  patch({ agent: isAgentWorking.value ? '' : AGENT_WORKING })
 }
 function toggleNoEstimate() {
   const set = new Set(getNeeds())

@@ -1,11 +1,11 @@
 title: 'Agent usage history and an Agents lens in Insights: tokens and cost by project, profile, model and outcome'
-status: Reviewing
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-09T20:27:54.665401+00:00
-modified: 2026-12-09T22:03:46.593007+00:00
+modified: 2026-12-10T00:07:00.963072+00:00
 relationships:
   blocks:
   - DEV-1297
@@ -84,6 +84,16 @@ comments:
 
     **Filed (minor)**
     - [DEV-1300](https://lotar.pyxzl.net/task/DEV-1300): a moved ticket's jobs under its earlier ID are missing from the lens's cost per done ticket and from its review → fix rounds.
+- date: 2026-12-09T23:12:51.525929+00:00
+  author: claude
+  text: |-
+    Review: blocking. The branch hasn't changed since the last review, so the same findings apply.
+
+    - Branch `agent/DEV-1293` is still at `c2065a672`, with no rework commits. The ticket still has only the 4 dark-mode screenshots at 1440 px (`dev1293-{before,after}-{insights,task}`).
+    - **Blocking:** the light-mode screenshots and the 1920 px and 390 px widths (both modes, before and after, for Insights → Agents and the task panel's **Agent cost**) are still missing. Fix: attach them.
+    - **Same pass:** the comma is still missing at `docs/help/serve.md:102` (`Regression) **Agents**`). It should read `Regression), **Agents**`.
+    - Not rerun: lint, vitest, nextest and my own screenshots. They passed and looked fine on this commit in the review before (comment 3).
+    - Already filed: [DEV-1300](https://lotar.pyxzl.net/task/DEV-1300).
 references:
 - file: crates/lotar-agent/src/services/agent_log_service.rs
 - file: view/pages/ProjectInsights.vue
@@ -92,6 +102,7 @@ references:
 - attachment: dev1293-before-task.dbda6773eba4aad910af422c8b822f16.png
 - attachment: dev1293-after-insights.1a32a3ea9f3f061f92aeacad486fbf19.png
 - attachment: dev1293-after-task.ac9f452f93aab91a46b88a6cf3fb3b20.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b669365da1c489561dc8662773cad18304e064af7c2c5346f3f56fbe8497b29
 description: |-
   No insight shows agent token use or cost, and lotar keeps no history to chart it from. Each job records its usage (input, cached and output tokens, cache writes, cost, list price, turns, context), shown per job and as a cost total per ticket on the Agents page. But that lives in the job logs, which go after 14 days (`agent.job_history.keep_days`) or once they pass `max_mb`; `usage.json` holds only each provider's latest limit reading (DEV-862).
 
@@ -119,8 +130,7 @@ description: |-
 tags:
 - ui
 - agent
-- review-no-verdict
-- review-blocked
+- review-returned
 history:
 - at: 2026-12-09T20:27:56.726642+00:00
   actor: claude
@@ -229,3 +239,23 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1300"]}'
+- at: 2026-12-09T23:13:04.829834+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, review-no-verdict, review-blocked
+    new: ui, agent, review-returned
+- at: 2026-12-10T00:06:25.005527+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T00:07:00.963072+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b669365da1c489561dc8662773cad18304e064af7c2c5346f3f56fbe8497b29

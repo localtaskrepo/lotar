@@ -43,6 +43,8 @@ pub const KNOWN_QUERY_KEYS: &[&str] = &[
     "recent",
     "needs",
     "has",
+    // Agent job states (DEV-1292).
+    "agent",
     "effort_min",
     "effort_max",
     // RESERVED lifecycle property key (DEV-92): strict active|deleted|all
@@ -94,6 +96,8 @@ pub struct TaskQueryInput {
     pub needs: Option<String>,
     /// CSV of `attachment`, `image`, `link`, `tag`.
     pub has: Option<String>,
+    /// CSV of agent job states: `running`, `queued`, `waiting`, `paused` (DEV-1292).
+    pub agent: Option<String>,
     pub effort_min: Option<String>,
     pub effort_max: Option<String>,
     pub sort_by: Option<String>,
@@ -121,6 +125,8 @@ pub struct TaskQuery {
     pub releases: Option<crate::services::release_service::ReleaseFilter>,
     /// A task must be a child of one of these (DEV-1061).
     pub parents: Vec<String>,
+    /// A task must have an agent job in one of these states (DEV-1292).
+    pub agent: BTreeSet<task_query::AgentJobState>,
 }
 
 /// Why a query was rejected. Interfaces map these onto their own error
@@ -216,6 +222,7 @@ impl TaskQueryInput {
             recent: query.get("recent").cloned(),
             needs: query.get("needs").cloned(),
             has: query.get("has").cloned(),
+            agent: query.get("agent").cloned(),
             effort_min: query.get("effort_min").cloned(),
             effort_max: query.get("effort_max").cloned(),
             sort_by: query.get("sort_by").cloned(),
@@ -271,6 +278,7 @@ impl TaskQueryInput {
                 "recent" => self.recent = Some(value.clone()),
                 "needs" => self.needs = Some(merge(&self.needs, value)),
                 "has" => self.has = Some(merge(&self.has, value)),
+                "agent" => self.agent = Some(merge(&self.agent, value)),
                 "effort_min" => self.effort_min = Some(value.clone()),
                 "effort_max" => self.effort_max = Some(value.clone()),
                 "order" => self.order = Some(value.clone()),
@@ -436,7 +444,8 @@ impl TaskQueryInput {
         };
 
         let parents = self.parent.iter().map(|raw| raw.trim().to_string()).filter(|raw| !raw.is_empty()).collect();
-        Ok(TaskQuery { filter, field_filters, options, config, exclude, releases, parents })
+        let agent = self.agent.as_deref().map(task_query::parse_agent).transpose()?.unwrap_or_default();
+        Ok(TaskQuery { filter, field_filters, options, config, exclude, releases, parents, agent })
     }
 }
 
@@ -491,6 +500,7 @@ pub fn run(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(String,
     let mut tasks = crate::services::task_service::TaskService::list(storage, &query.filter);
     apply_release_filter(&mut tasks, query.releases.as_ref());
     apply_parent_filter(storage, &mut tasks, &query.parents);
+    apply_agent_filter(storage, &mut tasks, &query.agent);
     apply_field_filters(&mut tasks, &query.field_filters, &query.config);
     task_query::apply(&mut tasks, &query.options, now);
     remove_excluded(storage, query, &mut tasks, now);
@@ -523,6 +533,18 @@ pub(crate) fn apply_parent_filter(storage: &Storage, tasks: &mut Vec<(String, Ta
     });
 }
 
+/// Keep the tasks an agent job works on in one of `states` (DEV-1292). The
+/// job registry lives in lotar-agent, which answers through the task hooks;
+/// without them no task has a job.
+pub(crate) fn apply_agent_filter(storage: &Storage, tasks: &mut Vec<(String, TaskDTO)>, states: &BTreeSet<task_query::AgentJobState>) {
+    if states.is_empty() {
+        return;
+    }
+    let tickets: Vec<String> =
+        crate::hooks::get().agent_job_states(&storage.root_path).into_iter().filter(|(_, state)| states.contains(state)).map(|(ticket, _)| ticket).collect();
+    tasks.retain(|(id, _)| tickets.iter().any(|ticket| crate::storage::identity::aliases_match(ticket, id)));
+}
+
 /// Leave out tasks matching any of the query's exclusions (DEV-5).
 pub fn remove_excluded(storage: &Storage, query: &TaskQuery, tasks: &mut Vec<(String, TaskDTO)>, now: Timestamp) {
     remove_matching(storage, &query.exclude, tasks, now);
@@ -542,6 +564,7 @@ pub fn remove_matching(storage: &Storage, exclusions: &[TaskQuery], tasks: &mut 
         crate::services::task_service::TaskService::filter_assignees(&mut matching, &exclusion.filter);
         apply_release_filter(&mut matching, exclusion.releases.as_ref());
         apply_parent_filter(storage, &mut matching, &exclusion.parents);
+        apply_agent_filter(storage, &mut matching, &exclusion.agent);
         apply_field_filters(&mut matching, &exclusion.field_filters, &exclusion.config);
         task_query::apply_smart_filters(&mut matching, &exclusion.options, now);
         remove_matching(storage, &exclusion.exclude, &mut matching, now);

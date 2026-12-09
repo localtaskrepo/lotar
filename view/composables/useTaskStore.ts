@@ -264,6 +264,18 @@ export interface HydrateOptions {
 // Implementation
 // ---------------------------------------------------------------------------
 
+/** Events that change which tasks an `agent:` filter matches (DEV-1292). */
+const AGENT_STATE_EVENTS = [
+    'agent_job_started',
+    'agent_job_question',
+    'agent_job_input',
+    'agent_job_completed',
+    'agent_job_failed',
+    'agent_job_cancelled',
+    'agent_job_paused',
+    'agent_queue_changed',
+] as const
+
 interface QueryEntry {
     key: string
     /** Immutable filter snapshot this query is authoritative for. */
@@ -711,6 +723,13 @@ function createTaskStore(client: ApiClient): TaskStoreState {
 
     function invalidateRetainedQueries(): void {
         for (const entry of queries.values()) invalidateEntry(entry)
+    }
+
+    /** DEV-1292: an agent job or queue change moves tasks in and out of `agent:` queries only. */
+    function invalidateAgentQueries(): void {
+        for (const entry of queries.values()) {
+            if (entry.filter.agent || /(^|[\s-])agents?:/i.test(entry.filter.query ?? '')) invalidateEntry(entry)
+        }
     }
 
     function clearPendingIds(entry: QueryEntry): void {
@@ -1254,7 +1273,10 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         if (sseHandle) return
         sseHandle = useSse(
             '/api/events',
-            { kinds: 'task_created,task_updated,task_deleted,task_error', ready: true },
+            {
+                kinds: ['task_created', 'task_updated', 'task_deleted', 'task_error', ...AGENT_STATE_EVENTS].join(','),
+                ready: true,
+            },
             {
                 // A reconnect may have missed events: refresh every retained query
                 // from the authoritative server before trusting membership again.
@@ -1292,6 +1314,11 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         }
         sseHandle.on('task_error', errorHandler)
         sseCleaners.push(() => sseHandle?.off('task_error', errorHandler))
+
+        for (const kind of AGENT_STATE_EVENTS) {
+            sseHandle.on(kind, invalidateAgentQueries)
+            sseCleaners.push(() => sseHandle?.off(kind, invalidateAgentQueries))
+        }
     }
 
     function onTaskError(cb: (payload: { id: string; message: string }) => void): () => void {

@@ -403,6 +403,12 @@ const QUICK_FILTERS: Array<{ id: string; label: string; keywords: string; filter
     keywords: 'recent modified updated week',
     filters: { recent: '7d' },
   },
+  {
+    id: 'agent-working',
+    label: 'Show tasks agents work on',
+    keywords: 'agent job running queued waiting paused',
+    filters: { agent: 'running,queued' },
+  },
 ]
 
 const filterCommands = computed<PaletteCommand[]>(() => {

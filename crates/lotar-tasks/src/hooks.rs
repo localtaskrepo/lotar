@@ -10,6 +10,7 @@
 use crate::api_types::{JobOutcome, TaskDTO, TaskUpdate};
 use crate::config::types::ResolvedConfig;
 use crate::errors::{LoTaRError, LoTaRResult};
+use crate::services::task_query::AgentJobState;
 use crate::storage::manager::Storage;
 use crate::types::{OptionSet, TaskComment};
 use std::cell::Cell;
@@ -113,6 +114,9 @@ pub trait TaskHooks: Sync {
     /// The update an answered option's `set:` makes, as an automation
     /// `set:` would (DEV-488).
     fn option_set_patch(&self, storage: &Storage, task: &TaskDTO, config: &ResolvedConfig, set: &OptionSet) -> LoTaRResult<TaskUpdate>;
+    /// The tickets agent jobs work on in this tasks folder, in any process,
+    /// each with what its job does now, for the `agent:` filter (DEV-1292).
+    fn agent_job_states(&self, tasks_dir: &Path) -> Vec<(String, AgentJobState)>;
 }
 
 struct NoHooks;
@@ -137,6 +141,9 @@ impl TaskHooks for NoHooks {
     }
     fn option_set_patch(&self, _: &Storage, _: &TaskDTO, _: &ResolvedConfig, _: &OptionSet) -> LoTaRResult<TaskUpdate> {
         Err(LoTaRError::ValidationError("an answer that sets fields needs automation (lotar_agent::install_hooks)".to_string()))
+    }
+    fn agent_job_states(&self, _: &Path) -> Vec<(String, AgentJobState)> {
+        Vec::new()
     }
 }
 

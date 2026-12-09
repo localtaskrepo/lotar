@@ -145,6 +145,7 @@ Notes
   | `q` | Plain search text only (see [search text](list.md#search-text)) |
   | `has` | `attachment`, `image`, `link`, `tag`, `question` (an unanswered question comment); tasks must have every listed kind |
   | `needs` | `effort`, `due`: tasks missing that value |
+  | `agent` | `running`, `queued`, `waiting`, `paused`: tasks an agent job works on in any listed state (see [list filters](list.md#filters-in-the-query)) |
   | `recent` | `Nd` or `Nw`: changed in the last N days or weeks |
   | `due`, `due_within` | Due bucket, or due from today through today + N days |
   | `effort_min`, `effort_max` | Inclusive bounds such as `2h`, `1d`, `3pt`; time and points never compare; tasks without effort are left out |

@@ -6,11 +6,13 @@ use crate::config::types::ResolvedConfig;
 use crate::errors::LoTaRResult;
 use crate::hooks::{TaskEvent, TaskHooks};
 use crate::services::agent_active_jobs;
-use crate::services::agent_job_service::{AgentJobService, cleanup_done_ticket_worktree};
+use crate::services::agent_job_service::{AgentJobService, cleanup_done_ticket_worktree, running_jobs_in_memory};
 use crate::services::agent_queue_service::AgentQueueService;
 use crate::services::automation_service::{AutomationEvent, AutomationService, option_set_patch};
+use crate::services::task_query::AgentJobState;
 use crate::storage::manager::Storage;
 use crate::types::{OptionSet, TaskComment};
+use std::collections::HashMap;
 use std::path::Path;
 
 struct AgentHooks;
@@ -82,4 +84,48 @@ impl TaskHooks for AgentHooks {
     fn option_set_patch(&self, storage: &Storage, task: &TaskDTO, config: &ResolvedConfig, set: &OptionSet) -> LoTaRResult<TaskUpdate> {
         option_set_patch(storage, task, config, set)
     }
+
+    fn agent_job_states(&self, tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
+        agent_job_states(tasks_dir)
+    }
+}
+
+/// What each ticket's agent jobs do now (DEV-1292): the running jobs of
+/// every process (with `t3` threads that run on without theirs), the ones
+/// asking a question (this process holds the question) or stopped by the
+/// load supervisor, and the queue's waiting and parked entries, a paused
+/// job's retry or one held until a usage limit resets counting as paused,
+/// and the jobs a process holds in its memory until a slot frees.
+fn agent_job_states(tasks_dir: &Path) -> Vec<(String, AgentJobState)> {
+    let mut states = Vec::new();
+    let mut running: HashMap<String, String> = HashMap::new();
+    for (job, _) in agent_active_jobs::list_still_running(tasks_dir) {
+        running.insert(job.job_id, job.ticket_id);
+    }
+    for job in running_jobs_in_memory(tasks_dir) {
+        if job.question.is_some() {
+            states.push((job.ticket_id.clone(), AgentJobState::Waiting));
+        }
+        running.insert(job.id, job.ticket_id);
+    }
+    for paused in crate::services::load_supervisor::paused() {
+        if let Some(ticket) = running.get(&paused.job_id) {
+            states.push((ticket.clone(), AgentJobState::Paused));
+        }
+    }
+    states.extend(running.into_values().map(|ticket| (ticket, AgentJobState::Running)));
+    let now = jiff::Timestamp::now();
+    for entry in AgentQueueService::list_pending(tasks_dir).unwrap_or_default() {
+        let held = entry.not_before.as_deref().and_then(|at| at.parse::<jiff::Timestamp>().ok()).is_some_and(|at| at > now);
+        if held || entry.commit_retry.is_some() {
+            states.push((entry.ticket_id.clone(), AgentJobState::Paused));
+        }
+        states.push((entry.ticket_id, AgentJobState::Queued));
+    }
+    states.extend(AgentQueueService::list_parked(tasks_dir).unwrap_or_default().into_iter().map(|parked| (parked.entry.ticket_id, AgentJobState::Queued)));
+    // Jobs a process (`lotar serve`, this one or another) holds in its memory
+    // while its slots are full.
+    states.extend(AgentJobService::queued_tickets(tasks_dir).into_iter().map(|ticket| (ticket, AgentJobState::Queued)));
+    states.extend(agent_active_jobs::queued_elsewhere(tasks_dir).into_iter().map(|job| (job.ticket_id, AgentJobState::Queued)));
+    states
 }

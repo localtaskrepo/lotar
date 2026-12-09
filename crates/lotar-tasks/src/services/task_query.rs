@@ -162,6 +162,55 @@ pub enum HasFlag {
     Question,
 }
 
+/// `agent` filter: what an agent job does on the task (DEV-1292). One task
+/// can be in several: a job that asks a question or that the load supervisor
+/// paused still runs, and a paused job's retry is still queued.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AgentJobState {
+    /// A job runs on the task.
+    Running,
+    /// A job waits in the agent queue, or for the task's prerequisites.
+    Queued,
+    /// A running job asks a question and waits for the answer.
+    Waiting,
+    /// The load supervisor stopped the running job for now (DEV-1241), or a
+    /// paused job's retry waits in the queue (DEV-604, DEV-584).
+    Paused,
+}
+
+impl AgentJobState {
+    pub const ALL: [AgentJobState; 4] = [AgentJobState::Running, AgentJobState::Queued, AgentJobState::Waiting, AgentJobState::Paused];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            AgentJobState::Running => "running",
+            AgentJobState::Queued => "queued",
+            AgentJobState::Waiting => "waiting",
+            AgentJobState::Paused => "paused",
+        }
+    }
+}
+
+/// Strict `agent` CSV parser: running, queued, waiting or paused.
+pub fn parse_agent(raw: &str) -> Result<BTreeSet<AgentJobState>, String> {
+    let expected = AgentJobState::ALL.map(AgentJobState::name).join(", ");
+    if raw.trim().is_empty() {
+        return Err(format!("Invalid agent: must not be blank (omit the parameter or supply {expected})"));
+    }
+    raw.split(',')
+        .map(|token| {
+            let token = token.trim().to_ascii_lowercase();
+            AgentJobState::ALL.into_iter().find(|state| state.name() == token).ok_or_else(|| {
+                if token.is_empty() {
+                    format!("Invalid agent: empty entry (expected CSV of {expected})")
+                } else {
+                    format!("Invalid agent entry: '{token}' (expected {expected})")
+                }
+            })
+        })
+        .collect()
+}
+
 /// Extensions treated as images by the `has:image` filter and the web UI.
 pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp", "ico", "heic", "heif", "tif", "tiff"];
 
@@ -771,6 +820,15 @@ mod tests {
     use super::*;
     use crate::types::TaskComment;
     use crate::utils::time::Rfc3339;
+
+    #[test]
+    fn parse_agent_reads_a_csv_of_states() {
+        assert_eq!(parse_agent(" Running, queued ,running"), Ok(BTreeSet::from([AgentJobState::Running, AgentJobState::Queued])));
+        assert_eq!(parse_agent("waiting,paused"), Ok(BTreeSet::from([AgentJobState::Waiting, AgentJobState::Paused])));
+        assert!(parse_agent(" ").is_err_and(|e| e.contains("must not be blank")));
+        assert!(parse_agent("running,,queued").is_err_and(|e| e.contains("empty entry")));
+        assert!(parse_agent("busy").is_err_and(|e| e.contains("'busy'")));
+    }
 
     #[test]
     fn parse_sort_by_accepts_builtins_and_prefixes() {

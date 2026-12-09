@@ -567,7 +567,7 @@ let pendingHydrationEmit = false
 // custom-field map. Derived from the grammar so aliases stay in one place.
 // Grammar keys without a control of their own (DEV-230) travel with the
 // custom filters: kept, shown as chips and removed like them.
-const PASS_THROUGH_KEYS = new Set(['due_within', 'effort_min', 'effort_max', 'archived', 'releases', 'parent'])
+const PASS_THROUGH_KEYS = new Set(['due_within', 'effort_min', 'effort_max', 'archived', 'releases', 'parent', 'agent'])
 const CUSTOM_UI_KEYS = new Set([
   'q',
   'order',
@@ -595,6 +595,8 @@ const helpDescriptions: Record<string, string> = {
   recent: 'Days or weeks (7d, 30d, 2w): changed within that time. -recent:30d: not changed for 30 days.',
   needs: 'effort, due or both: tasks missing every listed field.',
   has: 'attachment, image, link, tag or question (unanswered): tasks carrying every listed kind.',
+  agent:
+    'running, queued, waiting (asks a question) or paused: tasks an agent job works on in any listed state. running includes waiting and paused jobs.',
   due_within: 'A number of days: due from today through that many days ahead.',
   effort_min: 'An effort such as 2h, 1d or 3pt: tasks with at least that much.',
   effort_max: 'An effort such as 4h, 1d or 5pt: tasks with at most that much.',
@@ -1454,7 +1456,8 @@ function applyGrammarFilters(filters: Record<string, string>, replaceKeys: strin
       case 'q':
         break
       case 'releases':
-        extras.releases = csvValue(key, extras.releases ?? '', value)
+      case 'agent':
+        extras[key] = csvValue(key, extras[key] ?? '', value)
         break
       default:
         extras[key] = value
@@ -1573,7 +1576,9 @@ function removeChip(chip: FilterChip) {
       // An exclusion (`-status:done`, DEV-5) removes one value at a time.
       const current = customFilters.value
       const remaining =
-        chip.key.startsWith('-') || chip.key === 'releases' ? removeCsvValue(current[chip.key] ?? '', chip.value) : ''
+        chip.key.startsWith('-') || CSV_CUSTOM_KEYS.has(chip.key)
+          ? removeCsvValue(current[chip.key] ?? '', chip.value)
+          : ''
       customFilters.value = Object.fromEntries(
         Object.entries(current).flatMap(([key, value]): [string, string][] =>
           key !== chip.key ? [[key, value]] : remaining ? [[key, remaining]] : [],
@@ -1582,6 +1587,8 @@ function removeChip(chip: FilterChip) {
     }
   }
 }
+
+const CSV_CUSTOM_KEYS = new Set(['releases', 'agent'])
 
 function removeCsvValue(csv: string, value: string): string {
   const next = listFromCsv(csv).filter((v) => v !== value)
@@ -1600,6 +1607,7 @@ const smartChipsValue = computed<Record<string, string>>(() => ({
   ...(recent.value ? { recent: recent.value } : {}),
   ...(needs.value ? { needs: needs.value } : {}),
   ...(has.value ? { has: has.value } : {}),
+  ...(customFilters.value.agent ? { agent: customFilters.value.agent } : {}),
 }))
 
 function onSmartChipsUpdate(next: Record<string, string>) {
@@ -1612,6 +1620,10 @@ function onSmartChipsUpdate(next: Record<string, string>) {
   recent.value = next.recent || ''
   needs.value = next.needs || ''
   has.value = next.has || ''
+  if ((next.agent || '') !== (customFilters.value.agent || '')) {
+    const rest = Object.fromEntries(Object.entries(customFilters.value).filter(([key]) => key !== 'agent'))
+    customFilters.value = next.agent ? { ...rest, agent: next.agent } : rest
+  }
 }
 
 function emitFilter(synchronousTask = false) {

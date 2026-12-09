@@ -124,6 +124,14 @@
     }
   },
   {
+    "input": "agent:running agents:Queued -agent:paused",
+    "text": "",
+    "filters": {
+      "agent": "running,Queued",
+      "-agent": "paused"
+    }
+  },
+  {
     "input": "due_within:3",
     "text": "",
     "filters": {

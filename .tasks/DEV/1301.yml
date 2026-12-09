@@ -1,14 +1,27 @@
 title: 'Agent working quick pick lights up for any agent: value and clears it instead of switching'
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T23:07:57.791676+00:00
-modified: 2026-12-09T23:08:01.517407+00:00
+modified: 2026-12-09T23:13:03.375252+00:00
 relationships:
+  depends_on:
+  - DEV-1292
   related:
   - DEV-1292
+comments:
+- date: 2026-12-09T23:12:55.579427+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1292: the code to fix isn't on main yet.
+
+    - `isAgentWorking = !!props.value?.agent` exists only on the unmerged `agent/DEV-1292` branch (`f72d1802d`, `view/components/SmartListChips.vue:65`); main has no agent filter chip.
+    - DEV-1292 is in review with a returned fix (`@fix`); fixing it here would fork that branch and conflict.
+    - Next: once DEV-1292 lands, make the chip active only for `running,queued` (any order) and switch, not clear, on other `agent:` values; update `view/__tests__/SmartListChips.spec.ts`. Or DEV-1292's fix job takes it in.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab87f7b9f0916fb0ff86b866e93fb2a9d9edafcc2c6a69cead3e1079cba08e39e
 description: |-
   Found in the DEV-1292 review: `view/components/SmartListChips.vue` sets `isAgentWorking = !!props.value?.agent`, so with `agent:paused` (or `agent:running` alone) the **Agent working** quick pick looks active, and a click clears the agent filter instead of switching to `agent:running,queued`. The DEV-1292 spec in `view/__tests__/SmartListChips.spec.ts` pins this behaviour.
 
@@ -17,9 +30,38 @@ description: |-
 tags:
 - ui
 - agent
+- waits
 history:
 - at: 2026-12-09T23:08:01.517407+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T23:12:22.912721+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T23:12:27.140879+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab87f7b9f0916fb0ff86b866e93fb2a9d9edafcc2c6a69cead3e1079cba08e39e
+- at: 2026-12-09T23:12:49.485314+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1292"]}'
+- at: 2026-12-09T23:12:55.386494+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, waits
+- at: 2026-12-09T23:13:03.375252+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

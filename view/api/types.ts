@@ -676,6 +676,8 @@ export interface TaskListFilter {
     needs?: string
     /** CSV of kinds tasks must carry: `attachment`, `image`, `link`, `tag` (at least one tag). */
     has?: string
+    /** CSV of agent job states: `running`, `queued`, `waiting`, `paused`. */
+    agent?: string
     /** Filters and search text in the web search-box syntax (same as `lotar list`). */
     query?: string
     /** Due from today through today + N days, inclusive. */

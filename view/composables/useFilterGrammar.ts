@@ -72,6 +72,7 @@ export const GRAMMAR_KEYS: GrammarKeyMeta[] = [
     { key: 'recent', aliases: ['recent'], label: 'Recent', values: 'recent' },
     { key: 'needs', aliases: ['needs', 'need'], label: 'Needs', values: 'text' },
     { key: 'has', aliases: ['has', 'with'], label: 'Has', values: 'text' },
+    { key: 'agent', aliases: ['agent', 'agents'], label: 'Agent', values: 'text' },
     { key: 'due_within', aliases: ['due_within', 'duewithin'], label: 'Due within days', values: 'text' },
     { key: 'effort_min', aliases: ['effort_min', 'effortmin'], label: 'Effort at least', values: 'text' },
     { key: 'effort_max', aliases: ['effort_max', 'effortmax'], label: 'Effort at most', values: 'text' },
@@ -127,6 +128,7 @@ export const GRAMMAR_FIXED_VALUES: Partial<Record<string, string[]>> = {
     recent: ['7d', '30d', '90d'],
     needs: ['effort', 'due'],
     has: ['attachment', 'image', 'link', 'tag', 'question'],
+    agent: ['running', 'queued', 'waiting', 'paused'],
 }
 
 export function findGrammarKey(token: string): GrammarKeyMeta | null {
@@ -803,7 +805,18 @@ function customFieldSuggestions(partial: string, source: FilterValueSource): Sug
 }
 
 /** Keys whose filter value is a CSV multi-select (one chip per entry). */
-const CSV_VALUE_KEYS = new Set(['status', 'priority', 'type', 'sprints', 'releases', 'parent', 'tags', 'needs', 'has'])
+const CSV_VALUE_KEYS = new Set([
+    'status',
+    'priority',
+    'type',
+    'sprints',
+    'releases',
+    'parent',
+    'tags',
+    'needs',
+    'has',
+    'agent',
+])
 
 const VALUE_SUGGESTION_LIMIT = 10
 /** sort_by lists every backend builtin plus custom:<name>, so it needs more room. */

@@ -1155,6 +1155,23 @@ describe('TaskStore', () => {
             mine.release()
         })
 
+        it('DEV-1292: agent job and queue events refresh only the lists filtered by agent state', async () => {
+            const working = await retainedQuery({ agent: 'running,queued' }, ['J-1'])
+            const typed = await retainedQuery({ query: 'tag:ui -agent:running' }, ['J-2'])
+            const plain = await retainedQuery({ project: 'J' }, ['J-1', 'J-2'])
+            mockClient.listTasks.mockResolvedValue(listResponse([row('J-3')]))
+            fireEvent('agent_job_started', { id: 'job-1', ticket_id: 'J-3' })
+            fireEvent('agent_queue_changed', { repo: '/tmp' })
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(working.ids.value).toEqual(['J-3']))
+            expect(typed.ids.value).toEqual(['J-3'])
+            expect(plain.ids.value).toEqual(['J-1', 'J-2'])
+            expect(mockClient.listTasks).toHaveBeenCalledTimes(2)
+            working.release()
+            typed.release()
+            plain.release()
+        })
+
         it('an id-only watcher event fetches the one task and asks lists for it by ID', async () => {
             const query = await retainedQuery({ project: 'W' }, ['W-1'])
             mockClient.getTask.mockResolvedValueOnce(makeTask('W-1', { modified: '2025-04-01T00:00:00Z' }))

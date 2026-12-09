@@ -1098,6 +1098,7 @@ pub(crate) fn task_list_input(params: &Value) -> Result<crate::services::task_li
         recent: string(params, "recent")?,
         needs: csv(params, "needs")?,
         has: csv(params, "has")?,
+        agent: csv(params, "agent")?,
         effort_min: string(params, "effort_min")?,
         effort_max: string(params, "effort_max")?,
         sort_by: string(params, "sort_by")?,

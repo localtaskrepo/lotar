@@ -968,6 +968,14 @@ fn make_task_list_tool(enum_hints: Option<&EnumHints>) -> Value {
         }),
     );
     properties.insert(
+        "agent".into(),
+        json!({
+            "type": ["string", "array", "null"],
+            "items": {"type": "string", "enum": ["running", "queued", "waiting", "paused"]},
+            "description": "Keep only tasks an agent job works on in one of these states (any of them): running (also when it asks a question or is paused), queued (in the agent queue or waiting for prerequisites), waiting (a running job asks a question), paused (stopped by the load supervisor, or a paused job's retry in the queue). Without project, across all projects. In query, -agent:running leaves them out. Accepts CSV string or array."
+        }),
+    );
+    properties.insert(
         "query".into(),
         json!({
             "type": ["string", "null"],

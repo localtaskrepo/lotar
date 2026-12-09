@@ -1,11 +1,13 @@
 title: 'Ticket changes wait for a job id that has no job record: STD-829 stuck Merging with no agent'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T21:55:28.635142+00:00
-modified: 2026-12-09T22:55:28.629063+00:00
+modified: 2026-12-09T23:27:39.286807+00:00
+relationships:
+  related:
+  - DEV-1275
 comments:
 - date: 2026-12-09T22:42:53.598303+00:00
   author: claude
@@ -46,8 +48,47 @@ comments:
     - Reran: `cargo nextest run -p lotar-lib --test integration cli_agent_check_test` passed (7/7). `rustfmt --edition 2024 --check` on both Rust files: clean. Docs line matches the output.
     - Not run: `npm run lint`, full suites (the merge runs them). `worktree.ts create` ran with no output and no changes.
     - No findings, no tickets filed. No stray files, nothing an owner decides.
+- date: 2026-12-09T23:11:32.049705+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1299` is in `main`.
+
+    - Rebased `agent/DEV-1299` onto `main` (`6ea1ec41f356`): `931219b4c3f7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `931219b4c3f7`: https://github.com/localtaskrepo/lotar/actions/runs/48425872643
+    - Fast-forwarded `main` to `931219b4c3f7`
+    - Amended the pending `.tasks` changes into the merged commit: `594e37625d04`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[stuck-deferred-change:STD-829]`
+  report:
+    commits:
+    - hash: 594e37625
+      what: 'DEV-1299 Ticket changes wait for a job id that has no job record: STD-829 stuck Merging with no agent'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48425872643'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48425872643'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48425872643'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-09T23:27:23.617494+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 594e37625d0451f846619b69e5b22c0a96d35239
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e34777c8303a08953f8a5dc96cf73bf7f2eb6b7c9fa2142f020a51b2e4d630c
+releases:
+- 28
 description: 'Found 2026-12-09 in LOCA-1102: `lotar status STD-829 InProgress` and `lotar assignee STD-829 --clear` answer ''will be set when job job-20261209T205924.539Z-154 ends'', but that job has no record (`lotar agent status`, `list-jobs`, `list-running --all` don''t know it, STD-829 isn''t queued). The standards `lotar serve` (pid 56508) seems to hold the deferred change, so the merge rule ''Stalled: merge after a passed review'' never matches (assignee stays @merge). Done: a deferred change whose job doesn''t exist is applied at once or dropped, and the ticket can be restarted.'
 tags:
 - health
@@ -97,3 +138,36 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T23:11:33.749575+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T23:27:20.526051+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T23:27:23.920026+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T23:27:25.768821+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T23:27:28.610254+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T23:27:39.286807+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

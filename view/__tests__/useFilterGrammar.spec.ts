@@ -901,3 +901,37 @@ describe('exclusions (DEV-5)', () => {
         ])
     })
 })
+
+describe('agent job state (DEV-1292)', () => {
+    it('parses agent:, the agents: alias and repeated tokens into one CSV', () => {
+        expect(parseFilterQuery('agent:running,queued').filters).toEqual({ agent: 'running,queued' })
+        expect(parseFilterQuery('agents:waiting').filters).toEqual({ agent: 'waiting' })
+        expect(parseFilterQuery('agent:running agents:paused login').filters.agent).toBe('running,paused')
+        expect(findGrammarKey('agents')?.key).toBe('agent')
+    })
+
+    it('parses -agent: as an exclusion', () => {
+        const parsed = parseFilterQuery('-agent:running,queued tag:ui')
+        expect(parsed.filters).toEqual({ '-agent': 'running,queued', tags: 'ui' })
+        expect(parsed.errors ?? []).toEqual([])
+    })
+
+    it('suggests the four states', () => {
+        expect(suggestForFragment('agent:', {}).map((s) => s.insert)).toEqual([
+            'agent:running',
+            'agent:queued',
+            'agent:waiting',
+            'agent:paused',
+        ])
+        expect(suggestForFragment('agent:running,q', {}).map((s) => s.insert)).toEqual(['agent:running,queued'])
+    })
+
+    it('shows one chip per state', () => {
+        const chips = chipsForFilterValue({ agent: 'running,queued', '-agent': 'paused' }, {})
+        expect(chips.map((chip) => `${chip.label}=${chip.value}`)).toEqual([
+            'Agent=running',
+            'Agent=queued',
+            'Not Agent=paused',
+        ])
+    })
+})

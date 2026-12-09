@@ -238,3 +238,100 @@ fn every_interface_rejects_the_same_invalid_values() {
         assert!(mcp_err.contains("-32602") && mcp_err.contains(param), "mcp: {mcp_err}");
     }
 }
+
+/// DEV-1292: `agent:` keeps the tasks an agent job works on, the same in
+/// every interface: a job another process runs on QP-3, a queued QP-5.
+#[test]
+fn every_interface_filters_by_agent_job_state() {
+    use lotar::api_types::AgentJobCreateRequest;
+    use lotar::services::agent_active_jobs::{self, ActiveJob};
+    use lotar::services::agent_queue_service::AgentQueueService;
+
+    let fx = Fixture::new();
+    seed(&fx);
+    let tasks_dir = fx.tasks_dir.canonicalize().unwrap();
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", tasks_dir.to_string_lossy().as_ref());
+    let _queue = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", fx._tmp.path().join("queue").to_string_lossy().as_ref());
+    let _worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let api = api();
+
+    let none = rest_ids(&api, &[("agent", "running,queued")]).unwrap();
+    assert!(none.is_empty(), "no agent works yet: {none:?}");
+
+    let req = AgentJobCreateRequest { ticket_id: "QP-5".into(), prompt: "go".into(), runner: Some("command".into()), ..Default::default() };
+    assert!(AgentQueueService::enqueue(&tasks_dir, req).unwrap());
+    let job = ActiveJob {
+        job_id: "job-elsewhere".into(),
+        ticket_id: "QP-3".into(),
+        runner: "command".into(),
+        agent: None,
+        owner_pid: 1,
+        owner_started: None,
+        child_pid: 1,
+        started_at: "2026-12-09T00:00:00Z".into(),
+        session_id: None,
+        merge: false,
+        assignee_at_start: None,
+        in_setup: false,
+        request: None,
+        unrouted_request: None,
+        fallback_not_before: None,
+        fallback_limited: Vec::new(),
+        host: Default::default(),
+        provider: None,
+        starting_since: None,
+        child_started: None,
+        check: None,
+    };
+    agent_active_jobs::register(&tasks_dir, &job);
+
+    let cases = [
+        Case { name: "running", cli: &["agent:running"], rest: &[("agent", "running")], mcp: json!({"agent": "running"}), expected: &[3] },
+        Case { name: "queued", cli: &["agents:Queued"], rest: &[("agent", "queued")], mcp: json!({"agent": ["queued"]}), expected: &[5] },
+        Case {
+            name: "any agent work",
+            cli: &["agent:running,queued"],
+            rest: &[("agent", "running,queued")],
+            mcp: json!({"agent": ["running", "queued"]}),
+            expected: &[5, 3],
+        },
+        Case { name: "waiting", cli: &["agent:waiting"], rest: &[("agent", "waiting")], mcp: json!({"agent": "waiting"}), expected: &[] },
+        Case {
+            name: "without agent work",
+            cli: &["-agent:running,queued"],
+            rest: &[("query", "-agent:running,queued")],
+            mcp: json!({"query": "-agent:running,queued"}),
+            expected: &[6, 4, 2, 1],
+        },
+    ];
+    let results: Vec<_> = cases
+        .iter()
+        .map(|case| {
+            let cli = cli_ids(&tasks_dir, case.cli).unwrap_or_else(|e| format!("cli {e}").lines().map(String::from).collect());
+            let rest = rest_ids(&api, case.rest).unwrap_or_else(|e| vec![format!("rest {e}")]);
+            let mcp = mcp_ids(case.mcp.clone()).unwrap_or_else(|e| vec![format!("mcp {e}")]);
+            (case, cli, rest, mcp)
+        })
+        .collect();
+    agent_active_jobs::unregister(&tasks_dir, &job.job_id);
+    for (case, cli, rest, mcp) in results {
+        let expected = ids(case.expected);
+        assert_eq!(cli, expected, "{}: cli", case.name);
+        assert_eq!(rest, expected, "{}: rest", case.name);
+        assert_eq!(mcp, expected, "{}: mcp", case.name);
+    }
+
+    // A job this process holds in its memory (as `lotar serve` does while its
+    // slots are full) is queued for the other processes too.
+    agent_active_jobs::register_queued(&tasks_dir, "job-held", "QP-1");
+    let held = cli_ids(&tasks_dir, &["agent:queued"]);
+    agent_active_jobs::unregister_queued(&tasks_dir, "job-held");
+    assert_eq!(held.unwrap(), ids(&[5, 1]), "cli: held in another process's memory");
+
+    let cli_err = cli_ids(&tasks_dir, &["agent:busy"]).expect_err("cli should fail");
+    assert!(cli_err.contains("Invalid agent entry: 'busy'"), "cli: {cli_err}");
+    let rest_err = rest_ids(&api, &[("agent", "busy")]).expect_err("rest should fail");
+    assert!(rest_err.contains("Invalid agent entry: 'busy'"), "rest: {rest_err}");
+    let mcp_err = mcp_ids(json!({"agent": "busy"})).expect_err("mcp should fail");
+    assert!(mcp_err.contains("-32602") && mcp_err.contains("agent"), "mcp: {mcp_err}");
+}

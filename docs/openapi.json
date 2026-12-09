@@ -941,6 +941,14 @@
             "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment; plurals accepted). Blank explicit values and invalid entries return 400."
           },
           {
+            "name": "agent",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Agent job state CSV (running, queued, waiting, paused): keep tasks an agent job works on in any listed state. running includes jobs that ask a question or are paused; queued includes jobs waiting for prerequisites; waiting is a running job that asks a question; paused is a job the load supervisor stopped or a paused job's retry in the queue. Blank explicit values and invalid entries return 400."
+          },
+          {
             "name": "query",
             "in": "query",
             "schema": {
@@ -4100,6 +4108,14 @@
               "type": "string"
             },
             "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment; plurals accepted). Blank explicit values and invalid entries return 400."
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Agent job state CSV (running, queued, waiting, paused): keep tasks an agent job works on in any listed state. running includes jobs that ask a question or are paused; queued includes jobs waiting for prerequisites; waiting is a running job that asks a question; paused is a job the load supervisor stopped or a paused job's retry in the queue. Blank explicit values and invalid entries return 400."
           },
           {
             "name": "query",

@@ -16,6 +16,7 @@ const BUILTIN_QUERY_KEYS = new Set([
     'recent',
     'needs',
     'has',
+    'agent',
     'due_within',
     'effort_min',
     'effort_max',
@@ -91,6 +92,7 @@ export function buildServerFilter(
     if (normalized.recent) serverFilter.recent = normalized.recent
     if (normalized.needs) serverFilter.needs = normalized.needs
     if (normalized.has) serverFilter.has = normalized.has
+    if (normalized.agent) serverFilter.agent = normalized.agent
     if (normalized.due_within) serverFilter.due_within = normalized.due_within
     if (normalized.effort_min) serverFilter.effort_min = normalized.effort_min
     if (normalized.effort_max) serverFilter.effort_max = normalized.effort_max

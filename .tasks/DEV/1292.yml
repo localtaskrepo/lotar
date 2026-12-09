@@ -1,14 +1,16 @@
 title: Filter tasks by agent job state (running, queued, waiting, paused) in the web UI, CLI and MCP
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T20:27:51.666792+00:00
-modified: 2026-12-09T23:08:28.939715+00:00
+modified: 2026-12-09T23:55:49.284001+00:00
 relationships:
   depends_on:
   - DEV-1291
+  blocks:
+  - DEV-1301
   related:
   - DEV-1214
   - DEV-1291
@@ -60,12 +62,66 @@ comments:
     - Scratch `lotar serve` with the demo seed: two stub jobs held by the load hold show under `?agent=running,queued` and `agent=queued` but not under `paused`. On the board, `agent:running,queued` showed only ATLS-31 and ATLS-32. I took my own shots (1920/1440/390, light and dark, filter panel at 390) and saw no visual problem.
 
     **Filed (minor):** [DEV-1301](https://lotar.pyxzl.net/task/DEV-1301): the Agent working quick pick shows as active for any `agent:` value, and a click clears that value instead of switching to `running,queued` (`view/components/SmartListChips.vue:65`).
+- date: 2026-12-09T23:19:08.763607+00:00
+  author: claude
+  text: |-
+    Review rework done: all three findings fixed, commit amended to `78dcf4763`.
+
+    - **Grammar vitest:** `view/__tests__/useFilterGrammar.spec.ts` now covers `agent:`, the `agents:` alias, repeated tokens, `-agent:`, the four suggestions and one chip per state.
+    - **Board smoke:** new `smoke/tests/ui.board-agent-filter.smoke.spec.ts`. A held gate-agent job runs on one task across two projects. Typing `agent:running,queued` on the all-projects board leaves only that card (3 → 1). After the job ends, no card is left.
+    - **Screenshots:** 12 attached (`dev1292-{before,after}-{light,dark}-{1920,1440,390}.png`), with one running and one queued job.
+      - Before: installed `/opt/homebrew/opt/lotar/bin/lotar`, which has no feature and no all-projects board, so the shots use `/boards?project=ALPH`. The query is not taken and the board shows no tasks.
+      - After: this branch on `/boards`, with Agent running/queued chips and the 2 matching cards.
+    - DEV-1301 (chip active state) stays separate.
+  report:
+    commits:
+    - hash: 78dcf4763
+      what: grammar vitest, board agent-filter smoke
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts useFilterGrammar
+      result: passed
+      reason: 226 tests
+    - command: npm run test:smoke:quick -- -t 'board agent filter'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    next: Re-review the amended commit, then merge
+- date: 2026-12-09T23:55:42.730411+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `78dcf4763` fixes all three earlier findings, and every "Done when" item holds.
+
+    - **Read:** the diff `main..HEAD` (27 files), the ticket and its comments, DEV-1301 (the quick-pick active state, filed separately), and the hook direction. `lotar-tasks` declares `agent_job_states` in `crates/lotar-tasks/src/hooks.rs`, and `crates/lotar-agent/src/task_hooks.rs` implements it, as DEV-1214 plans.
+    - **Setup:** `node ~/Development/standards/scripts/worktree.ts create` passed.
+    - **Reran, all passed:** `npm run lint:agent`; vitest for `useFilterGrammar`, `SmartListChips`, `useFilterBuilder` and `useTaskStore` (333 tests); `cargo nextest run -p lotar-lib --test integration -E test(dev230)` (3 tests); `-p lotar-tasks -p lotar-core -E 'test(parse_agent) | test(search_syntax)'` (2 tests); `npm run build:smoke`, then `test:smoke:quick:agent -- smoke/tests/ui.board-agent-filter.smoke.spec.ts` (1 test).
+    - **Manual check:** a scratch `lotar serve` with projects ALPH and BETA, and queued jobs on ALPH-1 and BETA-2.
+      - REST `?agent=queued` returned both tickets.
+      - `lotar list agent:running,queued`, run from a second process, returned both. `-agent:queued` returned the other two tickets.
+      - On the all-projects board, `agent:running,queued` showed the 2 cards. After I cancelled ALPH-1's job, the open page dropped to 1 card without a reload.
+    - **UI:** I read the fix agent's 12 before and after shots and took my own at 1920, 1440 and 390 px in light and dark. I also checked the `agent:` suggestions (four states) and the **Agent working** quick pick in the Filters panel. I saw no layout or contrast problem.
+    - **Note, not filed:** `agent:queued` also counts jobs waiting for prerequisites, while `docs/help/agent.md` says `lotar agent queue` doesn't count them as queued. `docs/help/list.md` documents the filter's meaning, so I left it.
+    - No stray files; the worktree is clean.
 references:
 - file: view/composables/useAgentActivity.ts
 - file: view/composables/useFilterGrammar.ts
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bcc4c68af0febcba724191ef62f67b6af39af30404153f2ff6184e7432533d
 - attachment: dev1292-board-agent-working.ef449352961688f8fa93b298af15eb07.png
 - attachment: dev1292-board-agent-running-live.b6ed0b6815e063103c20ab665752bfe3.png
+- attachment: dev1292-before-dark-1440.c42847a889c037ad95504644e3fbf6ca.png
+- attachment: dev1292-before-dark-1920.5af68a3b8eee8c440205ef3d524949f5.png
+- attachment: dev1292-before-dark-390.fe5f63bb9e30cfc97f110f3fde2501c4.png
+- attachment: dev1292-before-light-1440.55d6f8e55eff2744b3de55417b2bc4a3.png
+- attachment: dev1292-before-light-1920.86b1c365bb7b8ba840d4344389338afd.png
+- attachment: dev1292-before-light-390.bcba3b1969dc28e9c5603cce07071e38.png
+- attachment: dev1292-after-dark-1440.fee4649422e09eb822a6fa3920a689e1.png
+- attachment: dev1292-after-dark-1920.4720ef028f0a93e4b5391ab138652ca1.png
+- attachment: dev1292-after-dark-390.1e1a77e8c493daa7acf524a1d088b3b2.png
+- attachment: dev1292-after-light-1440.7d0c4782dca7dfbe264aa56705a06fb3.png
+- attachment: dev1292-after-light-1920.d5a6095f0358f84b0eba1b0138298d93.png
+- attachment: dev1292-after-light-390.e205eeeaddbd1db93da09bfec745dc11.png
 description: |-
   Tasks can't be filtered by their agent jobs. The board and list only show a badge for running or queued jobs (`view/composables/useAgentActivity.ts`, DEV-249). A filter would give views like "running and queued tickets across all projects" on the board, the task list and other pages, and from the CLI and MCP.
 
@@ -169,4 +225,102 @@ history:
     new: '@fix'
   - field: tags
     old: ui, agent, review-blocked
+    new: ui, agent, review-returned
+- at: 2026-12-09T23:12:49.485029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1301"]}'
+- at: 2026-12-09T23:14:08.774561+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T23:18:17.448536+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-before-dark-1440.c42847a889c037ad95504644e3fbf6ca.png
+- at: 2026-12-09T23:18:17.550224+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-before-dark-1920.5af68a3b8eee8c440205ef3d524949f5.png
+- at: 2026-12-09T23:18:17.637824+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-before-dark-390.fe5f63bb9e30cfc97f110f3fde2501c4.png
+- at: 2026-12-09T23:18:17.726155+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-before-light-1440.55d6f8e55eff2744b3de55417b2bc4a3.png
+- at: 2026-12-09T23:18:17.827666+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-before-light-1920.86b1c365bb7b8ba840d4344389338afd.png
+- at: 2026-12-09T23:18:17.929705+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-before-light-390.bcba3b1969dc28e9c5603cce07071e38.png
+- at: 2026-12-09T23:18:18.030241+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-after-dark-1440.fee4649422e09eb822a6fa3920a689e1.png
+- at: 2026-12-09T23:18:18.124348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-after-dark-1920.4720ef028f0a93e4b5391ab138652ca1.png
+- at: 2026-12-09T23:18:18.214678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-after-dark-390.1e1a77e8c493daa7acf524a1d088b3b2.png
+- at: 2026-12-09T23:18:18.309530+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-after-light-1440.7d0c4782dca7dfbe264aa56705a06fb3.png
+- at: 2026-12-09T23:18:18.392696+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-after-light-1920.d5a6095f0358f84b0eba1b0138298d93.png
+- at: 2026-12-09T23:18:18.479023+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-after-light-390.e205eeeaddbd1db93da09bfec745dc11.png
+- at: 2026-12-09T23:19:33.742056+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T23:55:43.386+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, review-returned
+    new: ui, agent, review-returned, review-passed
+- at: 2026-12-09T23:55:49.284001+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, review-returned, review-passed
     new: ui, agent, review-returned

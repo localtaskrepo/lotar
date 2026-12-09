@@ -82,6 +82,7 @@ describe('buildServerFilter', () => {
                 due: 'today',
                 recent: '7d',
                 needs: 'effort,due',
+                agent: 'running,queued',
                 sort_by: 'custom:Risk',
                 order: 'asc',
             },
@@ -94,6 +95,7 @@ describe('buildServerFilter', () => {
         expect(serverFilter.due).toBe('today')
         expect(serverFilter.recent).toBe('7d')
         expect(serverFilter.needs).toBe('effort,due')
+        expect(serverFilter.agent).toBe('running,queued')
         expect(serverFilter.sort_by).toBe('custom:Risk')
         expect(serverFilter.order).toBe('asc')
         expect(normalized.sort_by).toBe('custom:Risk')

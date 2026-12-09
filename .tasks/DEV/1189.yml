@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T22:50:37.378519+00:00
+modified: 2026-12-09T23:27:59.252589+00:00
 relationships:
   related:
   - DEV-1175
@@ -463,6 +463,9 @@ comments:
     - `node --test scripts/tests/check-lock.test.mjs`: 17/17 passed. With main's `scripts/check-lock.mjs` swapped in, the sccache test fails (`Ended this run after 10 s ... LOTAR_CHECK_LOCK_STALL: 8 s`). The file was restored. The `not-sccache` control holds.
     - `rustfmt --check` and `prettier --check` on the changed files: clean. Not run: clippy, the full suites and the Linux run. The merge's CI runs them.
     - `worktree.ts create` ran clean. No UI work. No minor findings filed.
+- date: 2026-12-09T23:27:59.252589+00:00
+  author: claude
+  text: 'Stalled since 2026-12-09T22:50Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -885,3 +888,13 @@ history:
   - field: tags
     old: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-returned, review-passed
     new: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-returned
+- at: 2026-12-09T23:27:53.202815+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-09T23:27:54.593243+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
