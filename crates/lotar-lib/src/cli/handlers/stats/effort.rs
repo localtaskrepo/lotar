@@ -41,13 +41,7 @@ pub(crate) fn run(
                 return Err("Not in a git repository; --transitions requires git history".into());
             }
         };
-        if std::env::var("LOTAR_DEBUG").is_ok() {
-            use std::fs::OpenOptions;
-            use std::io::Write;
-            if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("/tmp/lotar_transitions_debug.log") {
-                let _ = writeln!(f, "[START] tasks_pre={} cwd={}", tasks.len(), cwd.to_string_lossy());
-            }
-        }
+        renderer.log_debug(format_args!("[START] tasks_pre={} cwd={}", tasks.len(), cwd.to_string_lossy()));
         let tasks_abs = resolver.path.clone();
         // Canonical forms avoid /var vs /private/var mismatches on macOS and similar
         let repo_root_real = std::fs::canonicalize(&repo_root).unwrap_or(repo_root.clone());
@@ -55,19 +49,12 @@ pub(crate) fn run(
         // Fall back to the tasks directory name to stay repo-relative
         let tasks_rel = crate::utils::git::repo_relative_path(&repo_root, &tasks_abs)
             .unwrap_or_else(|| tasks_abs.file_name().map(std::path::PathBuf::from).unwrap_or(tasks_abs.clone()));
-        if std::env::var("LOTAR_DEBUG").is_ok() {
-            use std::fs::OpenOptions;
-            use std::io::Write;
-            if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("/tmp/lotar_transitions_debug.log") {
-                let _ = writeln!(
-                    f,
-                    "[PATHS] repo_root_real={} tasks_abs_real={} tasks_rel={}",
-                    repo_root_real.to_string_lossy(),
-                    tasks_abs_real.to_string_lossy(),
-                    tasks_rel.to_string_lossy()
-                );
-            }
-        }
+        renderer.log_debug(format_args!(
+            "[PATHS] repo_root_real={} tasks_abs_real={} tasks_rel={}",
+            repo_root_real.to_string_lossy(),
+            tasks_abs_real.to_string_lossy(),
+            tasks_rel.to_string_lossy()
+        ));
         tasks.retain(|(id, _t)| {
             // Find the corresponding file via the canonical ID parse
             let Ok(parsed) = crate::storage::TaskId::parse(id) else {
@@ -81,13 +68,7 @@ pub(crate) fn run(
                 Ok(c) => c,
                 Err(_) => return false,
             };
-            if std::env::var("LOTAR_DEBUG").is_ok() {
-                use std::fs::OpenOptions;
-                use std::io::Write;
-                if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("/tmp/lotar_transitions_debug.log") {
-                    let _ = writeln!(f, "[FILE] id={}, rel={}, commits={}", id, file_rel.to_string_lossy(), commits.len());
-                }
-            }
+            renderer.log_debug(format_args!("[FILE] id={}, rel={}, commits={}", id, file_rel.to_string_lossy(), commits.len()));
             if commits.is_empty() {
                 return false;
             }
@@ -102,23 +83,11 @@ pub(crate) fn run(
                     && let Some(ts) = parse_status_from_yaml(&content)
                 {
                     let curr_status = ts.to_string();
-                    if std::env::var("LOTAR_DEBUG").is_ok() {
-                        use std::fs::OpenOptions;
-                        use std::io::Write;
-                        if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("/tmp/lotar_transitions_debug.log") {
-                            let _ = writeln!(f, "  - commit @{} status={} (prev={:?})", c.date.to_rfc3339(), curr_status, prev_status);
-                        }
-                    }
+                    renderer.log_debug(format_args!("  - commit @{} status={} (prev={:?})", c.date.to_rfc3339(), curr_status, prev_status));
                     if c.date >= since_dt && c.date <= until_dt {
                         // Detect transition into target within the window
                         if prev_status.as_deref() != Some(curr_status.as_str()) && curr_status == trans_status {
-                            if std::env::var("LOTAR_DEBUG").is_ok() {
-                                use std::fs::OpenOptions;
-                                use std::io::Write;
-                                if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("/tmp/lotar_transitions_debug.log") {
-                                    let _ = writeln!(f, "  -> MATCH: id={} transitioned into {}", id, curr_status);
-                                }
-                            }
+                            renderer.log_debug(format_args!("  -> MATCH: id={} transitioned into {}", id, curr_status));
                             return true;
                         }
                     }
@@ -127,13 +96,7 @@ pub(crate) fn run(
             }
             false
         });
-        if std::env::var("LOTAR_DEBUG").is_ok() {
-            use std::fs::OpenOptions;
-            use std::io::Write;
-            if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("/tmp/lotar_transitions_debug.log") {
-                let _ = writeln!(f, "[END] tasks_post={}", tasks.len());
-            }
-        }
+        renderer.log_debug(format_args!("[END] tasks_post={}", tasks.len()));
         // Fallback: if strict listing yielded no tasks (e.g., due to YAML casing),
         // scan the tasks directory and build candidates tolerantly.
         if tasks.is_empty() {
@@ -230,12 +193,7 @@ pub(crate) fn run(
                     }
                 }
             }
-            if std::env::var("LOTAR_DEBUG").is_ok()
-                && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/lotar_transitions_debug.log")
-            {
-                use std::io::Write;
-                let _ = writeln!(f, "[FALLBACK] tasks_added={}", matched.len());
-            }
+            renderer.log_debug(format_args!("[FALLBACK] tasks_added={}", matched.len()));
             if !matched.is_empty() {
                 tasks = matched;
             }
@@ -275,14 +233,8 @@ pub(crate) fn run(
             keys = vec![a.clone()];
         }
         let keys = if keys.is_empty() { vec![String::new()] } else { keys };
-        if std::env::var("LOTAR_DEBUG").is_ok() {
-            for key in keys.iter() {
-                use std::fs::OpenOptions;
-                use std::io::Write;
-                if let Ok(mut f) = OpenOptions::new().create(true).append(true).open("/tmp/lotar_stats_debug.log") {
-                    let _ = writeln!(f, "[DEBUG] Task: id={}, assignee={:?}, effort={:?}, kind={}, group_key={:?}", id, t.assignee, t.effort, effort_kind, key);
-                }
-            }
+        for key in &keys {
+            renderer.log_debug(format_args!("group: id={}, assignee={:?}, effort={:?}, kind={}, group_key={:?}", id, t.assignee, t.effort, effort_kind, key));
         }
         for key in keys.into_iter() {
             let entry = agg.entry(key).or_insert((0.0, 0.0, 0));

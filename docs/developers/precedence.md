@@ -59,4 +59,4 @@ Both settings honor the configuration precedence chain, and they can be toggled 
 
 - Use `--explain` (where available) to see how values were chosen. Commands such as `lotar whoami --explain` and `lotar config show --explain` surface each layer in the order above.
 - Use `lotar whoami` to see your resolved identity and source chain.
-- `LOTAR_DEBUG` does not log resolution steps; it only affects `stats effort --transitions` and failed mention linking (see [environment.md](./environment.md)).
+- `LOTAR_DEBUG` does not log resolution steps; it only affects failed mention linking (see [environment.md](./environment.md)).

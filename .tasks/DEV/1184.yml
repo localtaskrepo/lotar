@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:24:47.384076+00:00
-modified: 2026-12-09T01:59:24.637259+00:00
+modified: 2026-12-09T02:01:20.633465+00:00
 relationships:
   related:
   - DEV-1174
@@ -27,6 +27,16 @@ description: |-
   MCP uses the `_in(tasks_dir)` lookups and the same start path as REST (queue or `start_api_job`); with a running instance it forwards like other writes (DEV-1171). One "start a job" entry in lotar-agent for all three surfaces.
 
   Severity: medium. Size: M. Risk: medium (MCP job lifetime changes: a job started from MCP would outlive the MCP session).
+
+  ## Done when
+  - [ ] MCP `agent_status` finds a job by id wherever it is: this process, the agent queue (a queued entry with a job id), the queue worker or another process (active job record), or the job log. Unknown id: `Job not found` tool error, as before.
+  - [ ] MCP `agent_list_jobs` lists the same jobs as REST `GET /api/jobs` (this process's plus logged, active and queued ones), newest first, with the queue counts of every process (`AgentQueueService::overview`). When the tasks folder can't be resolved: this process's jobs and counts, as before.
+  - [ ] MCP `agent_cancel`: through the running instance when one serves the folder (DEV-1171, unchanged); else `cancel_job_in`, which cancels this process's job, removes a queued entry, or asks the worker to stop its job. Unknown id: `Job not found`.
+  - [ ] MCP `agent_run`: through the running instance when one serves the folder (unchanged; the instance runs `start_api_job`). Else the job is checked as `lotar agent run` checks it (ticket, profile, runner, trust) and queued with a job id for the queue worker, so it outlives the MCP session; the answer is the queued job with that id. Ticket already queued or running for that agent: a tool error saying so. A failed check: a tool error, nothing queued.
+  - [ ] MCP `agent_send_message` also reaches a job another process runs (the queue worker) through its harnessmux session, as `tell_running_job` does. A job no process runs: an error, as before.
+  - [ ] One queue entry point in lotar-agent (`AgentJobService::queue_job`) does the check and the queueing; MCP uses it.
+  - [ ] Failing-first test: a job MCP queued in one `lotar mcp` process is found, listed and cancelled from another; a job `lotar agent run --wait` ran is found from its log.
+  - [ ] Docs: `docs/help/mcp-tools.md` and `docs/help/mcp.md` say where an MCP job runs and what the tools find.
 tags:
 - backend
 - agent
@@ -47,3 +57,13 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07287a3e55755b5ac7f78014cab36a54689db2fd8f1f38a896f367384fb31cce
+- at: 2026-12-09T02:01:01.351073+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -12 lines
+- at: 2026-12-09T02:01:20.633465+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +21 -8 lines

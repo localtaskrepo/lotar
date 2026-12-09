@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T22:58:04.167950+00:00
-modified: 2026-12-09T01:48:46.394318+00:00
+modified: 2026-12-09T02:00:00.794005+00:00
 relationships:
   depends_on:
   - DEV-1233
@@ -103,6 +103,35 @@ comments:
     - **Read:** the full diff against `main` and the ticket with its comments. Also `worktree.rs` (where `worktree_path` comes from; a job in the main checkout has none, so the main checkout is never swept), the session start limit (DEV-1046; jobs starting their session are never paused), and `run.rs:562` (a job removed before it has a log, so it can't have paused time).
     - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(load_supervisor) | test(load_pause) | test(a_paused_job_does_not_stall) | test(no_job_starts_while_the_load_supervisor_keeps_one_paused) | test(/watch::/) | test(prune)'`: 17 of 17 passed. `rustfmt --edition 2024 --check` on the changed `.rs` files passed. `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` passed. The worktree is still clean. Not UI work, so no screenshots.
     - **Minor, filed:** [DEV-1249](https://lotar.pyxzl.net/task/DEV-1249): if the lotar process that paused a job dies, its processes stay stopped for good. [DEV-1250](https://lotar.pyxzl.net/task/DEV-1250): a job in a worktree made by hand (DEV-581) would also stop the owner's shells and editors working there.
+- date: 2026-12-09T01:59:59.342200+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1241` is in `main`.
+
+    - Rebased `agent/DEV-1241` onto `main` (`40d4722eecff`): `4c698a9d243f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `4c698a9d243f`: https://github.com/localtaskrepo/lotar/actions/runs/48208206999
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1241` onto `main` (`0f70d7725e8d`): `fbfbeb4e6c04`
+    - The CI run passed on `4c698a9d243f`, and the rebase onto `main` was clean: `fbfbeb4e6c04` landed without a new run
+    - Fast-forwarded `main` to `fbfbeb4e6c04`
+    - Amended the pending `.tasks` changes into the merged commit: `2a7c5236d2a5`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 0f70d7725
+      what: 'DEV-1243 Agent queue: a profile that starts first across the machine (inbox triage before fixes)'
+    - hash: 2a7c5236d
+      what: 'DEV-1241 Load supervisor: pause the newest running job under sustained overload, resume it when the load falls'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48208206999, on `4c698a9d243f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48208206999, on `4c698a9d243f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48208206999, on `4c698a9d243f` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d628a07c70f7e40af4382e86fb36b9693c80bc0598c1b390e6dfe6bba7395e8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0073bb2364bade23243916e634b856039c1cb82636a1706ca50eec0026b8a778
@@ -121,7 +150,7 @@ description: |-
   - [ ] Tests: the step decisions (sustained, one per minute, exclusions, resume order); a real process tree stops and continues; a paused job resumes and finishes; no stall while paused
   - [ ] Docs: `docs/help/agent.md` load supervisor bullet
 tags:
-- review-returned
+- live-pending
 history:
 - at: 2026-12-08T22:58:05.516948+00:00
   actor: claude
@@ -252,3 +281,9 @@ history:
   - field: tags
     old: review-returned, review-passed
     new: review-returned
+- at: 2026-12-09T02:00:00.794005+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending

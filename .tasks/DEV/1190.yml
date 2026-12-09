@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:15.749380+00:00
-modified: 2026-12-09T01:59:28.690998+00:00
+modified: 2026-12-09T02:00:20.834856+00:00
 relationships:
   related:
   - DEV-1175
@@ -26,6 +26,16 @@ description: |-
 
   ## Suggested fix
   One `Watch::new(Limits::machine(), self.lock.as_ref())` per round, created whether or not the lock is held, MAX measured from when the lock was taken, passed to every `run_shell` including install and the finding check.
+
+  ## Done when
+  - [ ] A round's checks and their reruns share one limit: `LOTAR_CHECK_LOCK_MAX` counts from when the round took the lock (or from the round's first check when the lock is held above or unavailable), not per check; past it the running check is ended and the merge hands off with `the check ... could not run or finish: it was ended after <N> min ...`.
+  - [ ] The holder line's `held <N> min` counts from the same start, so waiters' `waits_for` shows the whole hold.
+  - [ ] `LOTAR_CHECK_LOCK_STALL` stays per check: each new check (and rerun) starts its own CPU-progress clock.
+  - [ ] Under `LOTAR_CHECK_LOCK_HELD=1` (held above) and when the port can't be opened, the checks get the same MAX and STALL limits, as `lotar agent check-lock` does.
+  - [ ] `agent.merge.install` and `agent.merge.finding_check` run under MAX and STALL of their own (each run measured alone, they hold no lock): a hung install or finding check is ended and the merge hands off (`the install ... could not run or finish: it was ended after ...`) instead of holding the merge slot.
+  - [ ] `0` for either setting still means no limit.
+  - [ ] Unit tests cover: MAX across two runs with one watch, stall reset on a new check, a hung install ended.
+  - [ ] `docs/help/agent.md` says MAX is per round's hold, STALL per check, and that install and finding check have the limits too.
 tags:
 - backend
 - agent
@@ -46,3 +56,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d7f9e2adf470ccdd4d9de387d95d47a931cd48b846c1a5220511eea9f36940
+- at: 2026-12-09T02:00:20.834856+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines

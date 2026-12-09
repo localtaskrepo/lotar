@@ -10,7 +10,6 @@ use crate::utils::project::{generate_project_prefix, resolve_project_input};
 use crate::workspace::TasksDirectoryResolver;
 use serde_json;
 use std::collections::HashSet;
-use std::io::Write;
 
 pub mod agent;
 pub mod assignee;
@@ -254,11 +253,6 @@ impl AddHandler {
 
         // Set validated properties
         task.task_type = validated_type;
-        if std::env::var("LOTAR_DEBUG_ADD").ok().as_deref() == Some("1")
-            && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/lotar_add_debug.log")
-        {
-            let _ = writeln!(f, "[ADD] chosen_type={}", task.task_type);
-        }
         // Resolve @me if present so previews and persisted task show actual identity
         task.assignee = validated_assignee
             .and_then(|a| crate::utils::identity::resolve_me_alias_for_project(&a, Some(resolver.path.as_path()), Some(&project_for_storage)));
@@ -387,13 +381,6 @@ impl AddHandler {
                         "priority": task.priority.to_string(),
                         "status_value": task.status.to_string(),
                     });
-                    // Optional debug fields to help diagnose config-driven defaults in tests
-                    if std::env::var("LOTAR_DEBUG_ADD").ok().as_deref() == Some("1") {
-                        obj["debug_auto_branch_infer_type"] = serde_json::Value::Bool(config.auto_branch_infer_type);
-                        obj["debug_issue_types"] = serde_json::to_value(&config.issue_types.values).unwrap_or(serde_json::Value::Null);
-                        obj["debug_tasks_dir"] = serde_json::Value::String(resolver.path.to_string_lossy().to_string());
-                        obj["debug_effective_project"] = serde_json::Value::String(project_for_storage.clone());
-                    }
                     if let Some(a) = &task.assignee {
                         obj["assignee"] = serde_json::Value::String(a.clone());
                     }
@@ -499,9 +486,6 @@ impl AddHandler {
         };
 
         renderer.log_info(format_args!("add: writing task to storage project={} original={:?}", project_for_storage, original_project_name));
-        if std::env::var("LOTAR_DEBUG_STATUS").is_ok() {
-            eprintln!("[lotar][debug] add storing project={} original={:?}", project_for_storage, original_project_name);
-        }
         // Report once (DEV-317): check and write under the finding lock, so
         // two reporters of one key create one ticket.
         let mut finding_state = None;

@@ -122,7 +122,6 @@ export class SmokeWorkspace {
                     LOTAR_TASKS_DIR: mergedEnv.LOTAR_TASKS_DIR,
                     LOTAR_HOME: mergedEnv.LOTAR_HOME,
                     LOTAR_TEST_SILENT: mergedEnv.LOTAR_TEST_SILENT,
-                    LOTAR_DEBUG_STATUS: mergedEnv.LOTAR_DEBUG_STATUS,
                 },
             });
         }

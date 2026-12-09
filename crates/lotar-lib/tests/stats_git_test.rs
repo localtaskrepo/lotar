@@ -232,9 +232,12 @@ mod git_required {
         let output = crate::common::lotar_cmd()
             .unwrap()
             .current_dir(root)
+            .env("LOTAR_DEBUG", "1")
             .args([
                 "--format",
                 "json",
+                "--log-level",
+                "debug",
                 "stats",
                 "effort",
                 "--by",
@@ -259,6 +262,10 @@ mod git_required {
         assert_eq!(items.len(), 1, "expected exactly one matching group, got {items:?}");
         let hours = items[0]["hours"].as_f64().unwrap_or(0.0);
         assert!((3.99..=4.01).contains(&hours), "unexpected hours: {hours}");
+        // DEV-1180: the transition internals go to the debug log on stderr,
+        // not to a shared file under /tmp.
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("-> MATCH: id=TEST-1 transitioned into IN_PROGRESS"), "{stderr}");
     }
 
     #[test]

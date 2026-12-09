@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:24:26.351175+00:00
-modified: 2026-12-09T01:59:24.215075+00:00
+modified: 2026-12-09T02:00:45.974843+00:00
 relationships:
   related:
   - DEV-1174
@@ -25,6 +25,19 @@ description: |-
   Serialize the routes through these types (preferred: the compiler then enforces the contract), or delete them and their TS/openapi copies. Do it before the agent DTOs move out of lotar-core (plan step in DEV-1174's proposal).
 
   Severity: medium (contract drift). Size: M. Risk: low-medium (JSON shape must stay identical: compare responses in tests).
+
+  ## Done when
+  Chosen fix: serialize through the types (the ticket's preferred option); nothing is deleted except the duplicate `AgentJobLogEntry`, which `AgentJobEvent` replaces in Rust (TS and openapi keep the name).
+  - [ ] `routes/jobs.rs`: create, get, logs, inputs, t3-thread, cancel, cancel-all, message and answer build their `data` from `AgentJob{Create,Status,Logs,Inputs,T3Thread,Cancel,CancelAll,Message}Response`, no `json!` body.
+  - [ ] `routes/automation.rs`: `GET /api/automation/show` uses `AutomationInspectResponse`; `POST /api/automation/set` parses `AutomationSetRequest`; a missing `yaml` still answers 400 "Missing yaml payload".
+  - [ ] `config_write_response` (automation set and config writes) uses `AutomationSetResponse`.
+  - [ ] `GET /api/agents/profiles` uses `AgentProfilesResponse`, which gains `installed_runners` and `project` (already in types.ts and openapi).
+  - [ ] `POST /api/projects/create` parses `ProjectCreateRequest`; a missing or blank name still answers "Project name is required", non-string `values` are still stored as their JSON text.
+  - [ ] The route error helpers (`bad_request`, `not_found`, `conflict`, `internal_error`) build `{"error": ...}` from `ApiErrorPayload`.
+  - [ ] Response JSON stays byte-for-byte the same shape: `cancel-all` still sends `jobs: []` when empty, `project: null` still sent, log events still send `message: null`. Unit tests in `api_types.rs` pin these shapes.
+  - [ ] `ProjectCreateRequest` and `ApiErrorPayload` sit before `mod tests`.
+  - [ ] `types.ts` and `openapi.json` agree with the Rust types; `grep -rn 'AgentJobStatusResponse\|AutomationInspectResponse' crates` finds a route use.
+  - [ ] `npm run lint` and the REST/agent route tests pass.
 tags:
 - backend
 history:
@@ -49,3 +62,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1563f055980c66dbe24f87d4d4f354b8e5319e8a7b4eaac4a994bf04062af07
+- at: 2026-12-09T02:00:45.974843+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -0 lines

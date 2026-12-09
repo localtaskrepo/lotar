@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:24:49.646252+00:00
-modified: 2026-12-09T01:59:26.326823+00:00
+modified: 2026-12-09T02:02:52.487556+00:00
 relationships:
   related:
   - DEV-1174
@@ -29,6 +29,16 @@ description: |-
   One `TaskCreate::from_json` and `TaskUpdate::from_json` (serde with aliases and `deny_unknown_fields`) in `lotar-core` `api_types`, used by both; the service returns allowed values with a validation error so both get suggestions. `SprintService::delete_with_cleanup` returning `SprintDeleteResponse`. The model to follow: comments (`CommentRequest::from_json`), releases, relationships. This is a prerequisite for writes through the instance (DEV-1171).
 
   Severity: medium. Size: M. Risk: medium (MCP callers that send unknown keys start getting errors: say so in mcp.md and the changelog).
+
+  ## Done when
+  - [ ] `TaskCreate::from_json` and `TaskUpdate::from_json` in `crates/lotar-core/src/api_types.rs` are the only parsers: REST `/api/tasks/add` and `/api/tasks/update` and MCP `task_create`, `task_update` (and `task_bulk_update` patches) all use them.
+  - [ ] Unknown keys: REST create, REST update, MCP create and MCP update patch all reject them with `Unknown field '<key>'` (REST 400, MCP -32602). Extra keys each surface owns stay allowed: `finding` on create, `id` and `expected_modified` on REST update.
+  - [ ] `type` and `task_type` both given: a non-null `type` wins on every surface, as `docs/help/mcp-tools.md` already says for MCP; `type: null` lets `task_type` apply. `due_date` wins over `due`. `custom_fields` wins per key over legacy `fields`.
+  - [ ] MCP update accepts `due` and `fields` like REST; wrong value types (a non-string tag, a non-array `tags`) are errors on both, not silently dropped.
+  - [ ] Invalid status, priority or type: the service validates once (no MCP pre-check); REST's message lists the allowed values; MCP keeps `<Field> validation failed: …` with `data.field` and `data.suggestions`.
+  - [ ] `SprintService::delete_with_cleanup` returns `SprintDeleteResponse` and REST, MCP `sprint_delete` and CLI `sprint delete` (no instance) use it; unknown sprint stays 404 / -32004 / "Sprint #N not found."; a failed cleanup is an error after the sprint file is gone, as today.
+  - [ ] Failing-first tests: MCP `task_update` with an unknown key errors; MCP and REST `task_create` with `type: Bug, task_type: Feature` give the same type.
+  - [ ] `docs/help/mcp-tools.md`, the REST help and the changelog say MCP callers that send unknown keys now get errors.
 tags:
 - backend
 history:
@@ -48,3 +58,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4a97263c2b09081358e5414a4d1778558448ca991b42e64ab747f820dd5e8c4
+- at: 2026-12-09T02:02:52.487556+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines

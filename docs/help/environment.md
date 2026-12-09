@@ -150,9 +150,7 @@ All rows below are defined inside the same override table and map directly to th
 | --- | --- | --- |
 | `LOTAR_TEST_SILENT` | `1` | Suppresses most warnings during automated tests. |
 | `LOTAR_VERBOSE` | `1` | Re-enables informational logs (such as config creation) even when tests are silenced. |
-| `LOTAR_DEBUG` | Any non-empty | Writes `lotar stats effort --transitions` internals to `/tmp/lotar_transitions_debug.log`, and prints a message when mentioned task IDs could not be linked. |
-| `LOTAR_DEBUG_ADD` | `1` | Emits detailed payload logs for `lotar add` into `/tmp/lotar_add_debug.log`. |
-| `LOTAR_DEBUG_STATUS` | Any non-empty | Emits verbose `status` command and storage logs. |
+| `LOTAR_DEBUG` | Any non-empty | Prints a message when mentioned task IDs could not be linked. For `lotar stats effort --transitions` internals, use `--log-level debug`. |
 | `LOTAR_TEST_FAST_IO` | `1` | Shortens SSE debounce timers and heartbeats for local tests. |
 | `LOTAR_TEST_MOVED_ON_GRACE_MS` | Integer milliseconds | Shortens the 120 s an agent job may still run after its ticket went Done or to a person. |
 | `LOTAR_TEST_T3_THREAD_LOOKUP_MS` | Integer milliseconds | Shortens the 30 s a resumed T3 Code job waits for harnessmux to find the thread its last turn may have made. |

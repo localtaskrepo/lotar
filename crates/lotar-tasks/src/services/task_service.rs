@@ -593,9 +593,6 @@ impl TaskService {
         }
 
         let file_path = StorageOperations::get_file_path(project, next_numeric_id, &storage.root_path);
-        if std::env::var("LOTAR_DEBUG_STATUS").is_ok() {
-            eprintln!("[lotar][debug] writing task file {}", file_path.display());
-        }
         let file_string = serde_yaml_ng::to_string(t)?;
         txn.stage(&file_path, file_string)?;
         Ok((id, config, config_populated))
@@ -642,9 +639,6 @@ impl TaskService {
             }
 
             let file_path = StorageOperations::get_file_path(project, next_numeric_id, &storage.root_path);
-            if std::env::var("LOTAR_DEBUG_STATUS").is_ok() {
-                eprintln!("[lotar][debug] writing task file {}", file_path.display());
-            }
             let file_string = serde_yaml_ng::to_string(task)?;
             txn.stage(&file_path, file_string)?;
             let counterparts = crate::services::relationships::stage_task_change(
