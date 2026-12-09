@@ -200,3 +200,56 @@ fn task_reference_upload_stores_and_attaches_a_local_file() {
         .failure()
         .stderr(predicate::str::contains("Cannot read"));
 }
+
+/// `reference add upload --replace` swaps a reworked screenshot in place of
+/// the one it supersedes (DEV-1285): the new file takes the old one's slot,
+/// so a replaced cover stays the cover, the old reference is detached, and a
+/// name the task doesn't carry stores nothing.
+#[test]
+fn task_reference_upload_replace_takes_the_old_attachment_slot() {
+    let temp = TempDir::new().unwrap();
+    let tasks_dir = temp.path().join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    write_minimal_config(&tasks_dir);
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+
+    let mut storage = Storage::new(&tasks_dir.clone());
+    let created =
+        TaskService::create(&mut storage, TaskCreate { title: "Replace CLI".to_string(), project: Some("TEST".to_string()), ..TaskCreate::default() })
+            .expect("create task");
+
+    let upload = |file: &str, bytes: &[u8], replace: &[&str]| {
+        let path = temp.path().join(file);
+        std::fs::write(&path, bytes).unwrap();
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(temp.path()).args(["--format", "json", "task", "reference", "add", "upload", &created.id, path.to_str().unwrap()]);
+        for name in replace {
+            cmd.args(["--replace", name]);
+        }
+        cmd
+    };
+    let stored_name = |output: &[u8]| -> String {
+        let payload: serde_json::Value = serde_json::from_slice(output).expect("json output");
+        payload["value"].as_str().expect("stored name").to_string()
+    };
+    let attachments = || -> Vec<String> {
+        let task = Storage::new(&tasks_dir.clone()).get(&created.id, "TEST").expect("task should exist");
+        task.references.iter().filter_map(|r| r.attachment.clone()).collect()
+    };
+
+    let first = stored_name(&upload("after-board.txt", b"board-v1", &[]).assert().success().get_output().stdout);
+    let second = stored_name(&upload("after-list.txt", b"list-v1", &[]).assert().success().get_output().stdout);
+    assert_eq!(attachments(), vec![first.clone(), second.clone()]);
+
+    // The rework replaces the first (cover) screenshot.
+    let reworked = stored_name(&upload("after-v2-board.txt", b"board-v2", &[&first]).assert().success().get_output().stdout);
+    assert_eq!(attachments(), vec![reworked.clone(), second.clone()], "the replacement takes the old slot");
+
+    // A name the task doesn't carry fails and stores nothing.
+    let store = tasks_dir.join("@attachments");
+    let blobs = || std::fs::read_dir(&store).unwrap().filter(|entry| entry.as_ref().is_ok_and(|e| !e.file_name().to_string_lossy().starts_with('.'))).count();
+    let before = blobs();
+    upload("after-v3-board.txt", b"board-v3", &[&first]).assert().failure().stderr(predicate::str::contains("no attachment"));
+    assert_eq!(blobs(), before, "nothing stored for a refused replace");
+    assert_eq!(attachments(), vec![reworked, second]);
+}

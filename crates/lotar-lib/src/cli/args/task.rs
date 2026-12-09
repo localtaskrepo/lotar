@@ -496,7 +496,14 @@ pub enum TaskReferenceKindAdd {
     /// Add a managed attachment reference (stored attachments blob name)
     Attachment { id: String, name: String },
     /// Upload a local file into the attachments store and attach it
-    Upload { id: String, path: String },
+    Upload {
+        id: String,
+        path: String,
+        /// Stored name of an attachment the upload replaces: the upload takes its place and it is detached (repeatable)
+        #[arg(long = "replace", value_name = "STORED_NAME")]
+        #[serde(default)]
+        replace: Vec<String>,
+    },
     /// Add a code reference (e.g. src/lib.rs#10-12)
     Code { id: String, code: String },
 }

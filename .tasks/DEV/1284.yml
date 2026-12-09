@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T18:42:47.944672+00:00
-modified: 2026-12-09T19:32:50.744421+00:00
+modified: 2026-12-09T20:05:04.226577+00:00
 relationships:
   related:
   - DEV-1233
@@ -59,6 +59,30 @@ comments:
     - The new tests use `cpu=`, which the old parser rejected, so they fail on main.
     - Reran: `npm ci` ok; `cargo nextest run -p lotar-agent -E 'test(memory_gate) | test(load_supervisor)'`: 35 passed (including the live `reads_this_machines_cpu_ticks` on this Mac); `cargo nextest run -p lotar-lib --test integration -E 'test(dev623_memory_gate_test)'`: 4 passed; `npm run lint`: passed.
     - No UI changes, no stray files. Findings: none blocking, no tickets filed.
+- date: 2026-12-09T20:05:02.853579+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1284` is in `main`.
+
+    - Rebased `agent/DEV-1284` onto `main` (`08ebd8cc8e40`): `8d8f1e808560`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `8d8f1e808560`: https://github.com/localtaskrepo/lotar/actions/runs/48391146329
+    - Fast-forwarded `main` to `8d8f1e808560`
+    - Amended the pending `.tasks` changes into the merged commit: `195a56c3ce0c`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 195a56c3c
+      what: 'DEV-1284 Load gate: hold new jobs on actual CPU use, not the load average'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391146329'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391146329'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391146329'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4745bf9ac2f223c42010a9862bd20277a4e91545c9425cbbfbb1c4fecbd7ed0a
 description: |-
@@ -77,6 +101,7 @@ description: |-
   - [ ] docs/help/agent.md and config-reference say how the CPU hold works.
 tags:
 - agent
+- live-pending
 history:
 - at: 2026-12-09T18:42:49.170008+00:00
   actor: claude
@@ -136,3 +161,9 @@ history:
   - field: tags
     old: agent, review-passed
     new: agent
+- at: 2026-12-09T20:05:04.226577+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent
+    new: agent, live-pending

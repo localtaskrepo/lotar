@@ -15,7 +15,7 @@ pub fn handle_reference(args: TaskReferenceArgs, project: Option<&str>, resolver
             TaskReferenceKindAdd::Link { id, url } => handle_add_link(&id, &url, project, resolver, renderer),
             TaskReferenceKindAdd::File { id, path } => handle_add_file(&id, &path, project, resolver, renderer),
             TaskReferenceKindAdd::Attachment { id, name } => handle_add_attachment(&id, &name, project, resolver, renderer),
-            TaskReferenceKindAdd::Upload { id, path } => handle_upload_attachment(&id, &path, project, resolver, renderer),
+            TaskReferenceKindAdd::Upload { id, path, replace } => handle_upload_attachment(&id, &path, &replace, project, resolver, renderer),
             TaskReferenceKindAdd::Code { id, code } => handle_add_code(&id, &code, project, resolver, renderer),
         },
         TaskReferenceAction::Remove(remove_args) => match remove_args.kind {
@@ -112,6 +112,7 @@ fn handle_remove_file(task_id: &str, path: &str, project: Option<&str>, resolver
 fn handle_upload_attachment(
     task_id: &str,
     path: &str,
+    replace: &[String],
     project: Option<&str>,
     resolver: &TasksDirectoryResolver,
     renderer: &OutputRenderer,
@@ -128,6 +129,11 @@ fn handle_upload_attachment(
     let mut ctx = TaskCommandContext::new(resolver, project, Some(task_id))?;
     // Resolves the task first, so an unknown ID never stores a blob.
     let loaded = load_task(&mut ctx, task_id, project)?;
+    // A replaced name the task doesn't carry is a typo: refuse before storing.
+    let attached: Vec<&str> = loaded.task.references.iter().filter_map(|r| r.attachment.as_deref()).collect();
+    if let Some(missing) = replace.iter().find(|name| !attached.contains(&name.trim())) {
+        return Err(format!("{} has no attachment '{}' to replace", loaded.full_id, missing.trim()));
+    }
     let storage_root = ctx.storage_root().to_path_buf();
     let parsed = crate::storage::TaskId::parse(&loaded.full_id).map_err(|e| e.to_string())?;
     let config =
@@ -136,6 +142,16 @@ fn handle_upload_attachment(
     let upload = AttachmentService::upload_and_attach(&storage_root, &config, &loaded.full_id, &filename, bytes).map_err(|e| e.to_string())?;
     // The store guard has dropped: post-commit hooks are safe to run.
     ReferenceService::dispatch_post_commit(&mut ctx.storage, &upload.attach);
+    let mut attach = upload.attach;
+    if !replace.is_empty() {
+        let root = attachments_root_for(&storage_root, &loaded.full_id);
+        let replaced = {
+            let _store_guard = AttachmentService::lock_store(&root).map_err(|e| e.to_string())?;
+            AttachmentService::replace_managed_references(&mut ctx.storage, &loaded.full_id, &upload.stored, replace).map_err(|e| e.to_string())?
+        };
+        ReferenceService::dispatch_post_commit(&mut ctx.storage, &replaced);
+        attach = crate::services::reference_service::ReferenceMutationOutcome { changed: attach.changed || replaced.changed, ..replaced };
+    }
     for warning in &upload.warnings {
         renderer.emit_warning(format_args!("{warning}"));
     }
@@ -144,7 +160,7 @@ fn handle_upload_attachment(
         // ![caption](attachment:<name>).
         renderer.emit_info(format_args!("Stored as {}", upload.stored));
     }
-    emit_reference_result(renderer, "add", "attachment", &loaded.full_id, &upload.stored, upload.attach.changed, &upload.attach.task)
+    emit_reference_result(renderer, "add", "attachment", &loaded.full_id, &upload.stored, attach.changed, &attach.task)
 }
 
 fn handle_add_attachment(task_id: &str, name: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {

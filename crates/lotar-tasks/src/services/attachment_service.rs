@@ -452,6 +452,46 @@ impl AttachmentService {
         })
     }
 
+    /// Retire the managed attachments `retired` in favour of `current`, which
+    /// is already attached (DEV-1285): `current` moves into the slot of the
+    /// first retired attachment, so a replaced cover image stays the cover,
+    /// and the retired references are detached. Like a detach, the retired
+    /// blobs stay in the store. A retired name equal to `current` is kept.
+    pub fn replace_managed_references(storage: &mut Storage, task_id: &str, current: &str, retired: &[String]) -> LoTaRResult<ReferenceMutationOutcome> {
+        ReferenceService::parse_task_id(task_id)?;
+        let current = Self::validate_managed_name(current)?.to_string();
+        let mut retired_names = Vec::new();
+        for name in retired {
+            let name = Self::validate_managed_name(name)?.to_string();
+            if name != current && !retired_names.contains(&name) {
+                retired_names.push(name);
+            }
+        }
+
+        ReferenceService::commit_reference_change(storage, task_id, "attachment", false, move |task, changed_values| {
+            let is_retired = |r: &ReferenceEntry| r.attachment.as_ref().is_some_and(|name| retired_names.contains(name));
+            if !task.references.iter().any(is_retired) {
+                return false;
+            }
+            let replacement = task
+                .references
+                .iter()
+                .position(|r| r.attachment.as_deref() == Some(current.as_str()))
+                .map(|index| task.references.remove(index))
+                .unwrap_or_else(|| ReferenceEntry { attachment: Some(current.clone()), ..Default::default() });
+            let slot = task.references.iter().position(is_retired).unwrap_or(task.references.len());
+            task.references.insert(slot, replacement);
+            task.references.retain(|r| {
+                let retire = is_retired(r);
+                if retire && let Some(name) = &r.attachment {
+                    changed_values.push(name.clone());
+                }
+                !retire
+            });
+            true
+        })
+    }
+
     /// Put a task's managed attachments in a new order (the first image is
     /// the card cover). `order` must list every attachment of the task
     /// exactly once; links and other references keep their positions, and
