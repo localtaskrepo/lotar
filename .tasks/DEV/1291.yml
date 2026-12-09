@@ -1,11 +1,10 @@
 title: 'Board without a selected project: one board across all projects, every status a column'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T20:27:33.088985+00:00
-modified: 2026-12-09T21:47:43.431006+00:00
+modified: 2026-12-09T22:14:36.987642+00:00
 relationships:
   blocks:
   - DEV-1292
@@ -14,6 +13,7 @@ relationships:
   - DEV-130
   - DEV-997
   - DEV-1292
+  - DEV-1275
 comments:
 - date: 2026-12-09T20:48:30.519068+00:00
   author: claude
@@ -134,6 +134,46 @@ comments:
     **Findings**
     - None blocking, and no tickets filed.
     - Nit: the fix comment's "grouped drag" screenshots say they show `TWO-2` being dragged, but the dashed Testing column means a ONE card was dragged. The code behaves correctly.
+- date: 2026-12-09T22:06:34.824161+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1291` is in `main`.
+
+    - Rebased `agent/DEV-1291` onto `main` (`cdcedf75897c`): `7854f24827bf`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `7854f24827bf`: https://github.com/localtaskrepo/lotar/actions/runs/48414806400
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1291` onto `main` (`906d3c25f2a4`): `e4d3fa28a6a2`
+    - The CI run passed on `7854f24827bf`, and the rebase onto `main` was clean: `e4d3fa28a6a2` landed without a new run
+    - Fast-forwarded `main` to `e4d3fa28a6a2`
+    - Amended the pending `.tasks` changes into the merged commit: `0fbce32c709c`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 906d3c25f
+      what: DEV-1294 view/api/types.ts SprintVelocityEntry.status_warnings is required but the server omits it when empty
+    - hash: 0fbce32c7
+      what: 'DEV-1291 Board without a selected project: one board across all projects, every status a column'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48414806400, on `7854f24827bf` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48414806400, on `7854f24827bf` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48414806400, on `7854f24827bf` before a clean rebase'
+- date: 2026-12-09T22:13:57.917954+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 0fbce32c709c5ac43884ca25853708118068e215
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - file: view/pages/Board.vue
 - file: view/composables/useBoardLayout.ts
@@ -158,6 +198,8 @@ references:
 - attachment: DEV-1291-before-light-1440.8ab7c2b388410bccbdc759381fb36596.png
 - attachment: DEV-1291-before-light-1920.fe5c137fab55522ecf7cc5aab7e150b3.png
 - attachment: DEV-1291-before-light-390.ce467091d0cd4f4c3df4f013914e8214.png
+releases:
+- 28
 description: |-
   The board shows "Pick a project" and loads nothing until one is chosen. With one lotar instance serving every repo (DEV-997, DEV-1145), it should work without a project: one board across all projects, with every status as a column, which the user hides or combines in the existing columns dialog.
 
@@ -188,7 +230,6 @@ description: |-
 tags:
 - ui
 - web-ui
-- review-returned
 history:
 - at: 2026-12-09T20:27:35.699639+00:00
   actor: claude
@@ -393,3 +434,36 @@ history:
   - field: tags
     old: ui, web-ui, review-returned, review-passed
     new: ui, web-ui, review-returned
+- at: 2026-12-09T22:06:36.078948+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, web-ui, review-returned
+    new: ui, web-ui, live-pending
+- at: 2026-12-09T22:13:48.327464+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T22:13:58.231426+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T22:14:07.893306+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, web-ui, live-pending
+    new: ui, web-ui
+- at: 2026-12-09T22:14:15.460091+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T22:14:36.987642+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

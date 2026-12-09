@@ -1,10 +1,11 @@
 title: Filter tasks by agent job state (running, queued, waiting, paused) in the web UI, CLI and MCP
-status: Blocked
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-09T20:27:51.666792+00:00
-modified: 2026-12-09T20:28:20.767746+00:00
+modified: 2026-12-09T22:16:31.689273+00:00
 relationships:
   depends_on:
   - DEV-1291
@@ -16,6 +17,7 @@ relationships:
 references:
 - file: view/composables/useAgentActivity.ts
 - file: view/composables/useFilterGrammar.ts
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bcc4c68af0febcba724191ef62f67b6af39af30404153f2ff6184e7432533d
 description: |-
   Tasks can't be filtered by their agent jobs. The board and list only show a badge for running or queued jobs (`view/composables/useAgentActivity.ts`, DEV-249). A filter would give views like "running and queued tickets across all projects" on the board, the task list and other pages, and from the CLI and MCP.
 
@@ -64,3 +66,19 @@ history:
   changes:
   - field: reference_added
     new: file:view/composables/useFilterGrammar.ts
+- at: 2026-12-09T22:14:20.567129+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-09T22:14:20.714199+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T22:16:31.689273+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bcc4c68af0febcba724191ef62f67b6af39af30404153f2ff6184e7432533d

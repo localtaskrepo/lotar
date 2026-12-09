@@ -719,6 +719,86 @@ fn a_hung_install_is_ended_and_hands_off() {
     assert!(ended.split('\n').next().is_some_and(|why| why.ends_with(" s: it ran past LOTAR_CHECK_LOCK_MAX (1 s).")), "{prompt}");
 }
 
+/// DEV-1295: an install that notes where it ran and whether the main
+/// checkout's `.tasks` changes were still pending, then exits with `exit`.
+fn install_config(ran: &Path, exit: u8) -> String {
+    format!("  merge:\n    install: 'pwd -P >> \"{0}\"; git status --porcelain -- .tasks >> \"{0}\"; exit {exit}'\n    push: true\n", ran.display())
+}
+
+/// DEV-1295: a landed range that changes a lockfile leaves the main
+/// checkout's dependencies stale; lotar runs the install there before the
+/// `.tasks` amend, whose commit gate checks them.
+#[test]
+fn a_landed_lockfile_change_runs_the_install_in_the_main_checkout_before_the_amend() {
+    let marker = tempfile::tempdir().expect("tempdir");
+    let ran = marker.path().join("ran");
+    let repo = Repo::new(&install_config(&ran, 0));
+    repo.commit_fix("package-lock.json", "{}\n");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!((status.as_str(), prompt), ("completed", None));
+    let ran = fs::read_to_string(&ran).expect("the install ran");
+    let root = repo.root().canonicalize().expect("root");
+    assert!(ran.starts_with(&format!("{}\n", root.display())), "only in the main checkout: {ran}");
+    assert!(ran.contains(".tasks"), "before the amend: {ran}");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(merged.text.contains("in the main checkout passed") && merged.text.contains("Amended the pending"), "{}", merged.text);
+}
+
+#[test]
+fn a_landed_range_without_a_lockfile_runs_no_install() {
+    let marker = tempfile::tempdir().expect("tempdir");
+    let ran = marker.path().join("ran");
+    let repo = Repo::new(&install_config(&ran, 0));
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (status, _) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert!(!ran.exists(), "no install ran");
+}
+
+/// DEV-1295: a failed install in the main checkout stops before the amend
+/// and the push, and hands off with its output.
+#[test]
+fn a_failed_install_in_the_main_checkout_hands_off_unpushed() {
+    let marker = tempfile::tempdir().expect("tempdir");
+    let ran = marker.path().join("ran");
+    let repo = Repo::new(&install_config(&ran, 3));
+    repo.commit_fix("package-lock.json", "{}\n");
+    let pushed = repo.remote_head();
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    assert!(prompt.contains("in the main checkout failed"), "{prompt}");
+    assert!(repo.on_main("package-lock.json"), "the work stays landed");
+    assert_eq!(repo.remote_head(), pushed, "nothing was pushed");
+    assert!(!prompt.contains("Amended the pending"), "no amend: {prompt}");
+}
+
+/// DEV-1295: the fast-forward lotar does for the merge agent runs the
+/// install in the main checkout too.
+#[test]
+fn a_fast_forward_left_to_lotar_runs_the_install_in_the_main_checkout() {
+    let marker = tempfile::tempdir().expect("tempdir");
+    let ran = marker.path().join("ran");
+    let repo = Repo::new(&install_config(&ran, 0));
+    repo.commit_fix("package-lock.json", "{}\n");
+    fs::write(repo.fix_worktree().join("draft.txt"), "draft\n").expect("write draft");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert!(prompt.is_some(), "the merge agent ran");
+    assert!(fs::read_to_string(&ran).expect("the install ran").contains(".tasks"), "before the amend");
+    let comments = repo.comments();
+    let after = comments.iter().find(|comment| comment.text.starts_with("The merge agent left the fast-forward to lotar")).expect("the outcome comment");
+    assert!(after.text.contains("in the main checkout passed") && after.text.contains("Pushed"), "{}", after.text);
+}
+
 /// DEV-1190: under a lotar run that holds the check lock already, the
 /// checks keep its limits.
 #[test]

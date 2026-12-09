@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix-fable'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T21:51:48.759271+00:00
+modified: 2026-12-09T22:17:50.587904+00:00
 relationships:
   related:
   - DEV-1175
@@ -422,6 +422,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af822483cba908e8f6ef07ac4117813e44b0bc81f81ec27f25efce93ee341da06
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A013c5f4b143be59a7260418acf8b4086b2b727aea73b6e39d4495037d3e71449
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A009e4cfbed89d34be6eb1f4cfcaf63fd0b3e2c013a798ecdc24a5bfc7113b3ec
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acef5196ae4412a6203b943911921e667d8900ac6d73255afbfe8ef33bdd181ae
 description: |-
   Found by the DEV-1175 review. Severity: high. **Verified** (live `ps` and a JS repro of the same logic); the Rust `tree_cpu` not run.
 
@@ -795,3 +796,8 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-09T22:17:50.587904+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acef5196ae4412a6203b943911921e667d8900ac6d73255afbfe8ef33bdd181ae

@@ -168,6 +168,7 @@ pub(super) fn after_fast_forward(
     let merged = rev_parse(&root, "HEAD").unwrap_or_default();
     merge.done.push(format!("Fast-forwarded `{}` to `{}`", merge.main, short(&merged)));
     let mut after = || -> Result<(), Stop> {
+        merge.install_main(main_before, &merged)?;
         merge.amend_tasks(&merged)?;
         merge.trust(trusted_before)?;
         if merge.settings.push {
@@ -384,7 +385,7 @@ impl Merge<'_> {
             if let Some(install) = self.settings.install.as_deref().filter(|install| !install.trim().is_empty())
                 && ((fresh && round == 1) || lockfile_changed(&worktree, &before, &after))
             {
-                self.install(install, &worktree)?;
+                self.install(install, &worktree, "")?;
             }
             let passed_on_head = if before == after { passed_checks(self.tasks_dir, self.ticket_id, &after) } else { Vec::new() };
             let checks: Vec<&str> = self.settings.checks.iter().map(|check| check.trim()).filter(|check| !check.is_empty()).collect();
@@ -473,6 +474,7 @@ impl Merge<'_> {
         self.done.push(format!("Fast-forwarded `{}` to `{}`", self.main, short(&merged)));
         self.landed = landed_commits(&root, &main_before);
 
+        self.install_main(&main_before, &merged)?;
         self.amend_tasks(&merged)?;
         self.trust(trusted_before)?;
         if self.settings.push {
@@ -516,19 +518,34 @@ impl Merge<'_> {
         Err(hand_off(format!("rebasing `{}` onto `{}` conflicts in {files}; {state}", self.branch, self.main)))
     }
 
-    /// Run the repository's `install` in `dir`; a failure hands off with
-    /// its output's tail.
-    fn install(&mut self, command: &str, dir: &Path) -> Result<(), Stop> {
+    /// Run the repository's `install` in `dir` (`place` names it in the
+    /// comment, after the command); a failure hands off with its output's tail.
+    fn install(&mut self, command: &str, dir: &Path, place: &str) -> Result<(), Stop> {
         self.progress(&format!("Running the install `{command}` in {}", dir.display()));
         let mut watch = check_lock::Watch::without_lock(check_lock::Limits::machine());
         match run_shell(self.job_id, command, dir, &[], Some(&mut watch))? {
             Ok((true, _)) => {
-                self.done.push(format!("The install `{command}` passed"));
+                self.done.push(format!("The install `{command}`{place} passed"));
                 Ok(())
             }
-            Ok((false, output)) => Err(hand_off(format!("the install `{command}` failed:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES)))),
-            Err(err) => Err(hand_off(format!("the install `{command}` could not run or finish: {err}"))),
+            Ok((false, output)) => Err(hand_off(format!("the install `{command}`{place} failed:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES)))),
+            Err(err) => Err(hand_off(format!("the install `{command}`{place} could not run or finish: {err}"))),
         }
+    }
+
+    /// Run `install` in the main checkout when the fast-forward from
+    /// `main_before` to `merged` changed a lockfile, before the amend: its
+    /// dependencies are stale, and a repository's commit gate checks them
+    /// (DEV-1295).
+    fn install_main(&mut self, main_before: &str, merged: &str) -> Result<(), Stop> {
+        let Some(install) = self.settings.install.as_deref().filter(|install| !install.trim().is_empty()) else {
+            return Ok(());
+        };
+        let root = self.repo_root.clone();
+        if !lockfile_changed(&root, main_before, merged) {
+            return Ok(());
+        }
+        self.install(install, &root, " in the main checkout")
     }
 
     /// Run a check; one that fails runs once more right away, before the

@@ -1,14 +1,52 @@
 title: 'Hub: a served folder has no instance after another server on it exits, until the hub restarts'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T21:52:59.887857+00:00
-modified: 2026-12-09T21:57:54.293338+00:00
+modified: 2026-12-09T22:19:03.889214+00:00
 relationships:
   related:
   - standards:STD-541
+comments:
+- date: 2026-12-09T22:12:24.206659+00:00
+  author: claude
+  text: |-
+    Fixed: the hub takes a served folder back within 30 s after another server on it exits.
+
+    - Cause: `record_instance` lets a later server overwrite `instance-<hash>.json`; nothing wrote the hub's record back
+    - `reclaim_instance` in `crates/lotar-agent/src/services/instance.rs` rewrites only the folders that no running process holds; the hub's 30-second loop in `serve_handler.rs` calls it
+    - A second server keeps the folder while it runs (step 2 stays the same)
+    - Test `a_folder_another_server_held_returns_to_the_hub_once_it_exits` covers steps 1–3, with a live child process as the other server
+    - `docs/help/serve.md` "Writes through the instance" describes the second-server case
+  report:
+    commits:
+    - hash: '383624410'
+      what: hub records its folders again in its 30 s pass
+    checks:
+    - command: 'cargo nextest run -p lotar-agent instance::'
+      result: passed
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets -D warnings
+      result: passed
+    - command: npx prettier --check docs/help/serve.md
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-09T22:18:55.546970+00:00
+  author: claude
+  text: |-
+    Review: passed. The hub takes a folder back once the other server on it exits; the change does all three "Done when" items.
+
+    - Read: `383624410` (the only commit in `main..HEAD`), the ticket, `AGENTS.md`, `instance.rs` in full, the serve loop in `serve_handler.rs`, recent commits to the touched files (`0fbce32c7` changes another part of `serve.md`; `git merge-tree` with main: no conflict)
+    - `reclaim_instance` skips any folder a live process holds (`live_record`, pid plus start time), so a running second server keeps its folder and the hub's own record isn't rewritten. `record_instance` is still called only at startup, so the reclaim pass uses the same folder list. Switching `record_instance` to the cached `own_started()` doesn't change behavior.
+    - Test `a_folder_another_server_held_returns_to_the_hub_once_it_exits` walks steps 1–3 with a real child process. It calls the new function, so it can't run against the code before the fix, but its step-3 assertion fails without the reclaim.
+    - `serve.md` now says what happens when a second server starts on a served folder
+    - Reran: `cargo nextest run -p lotar-agent instance::` (2 passed), `cargo clippy -p lotar-agent -p lotar --all-targets -- -D warnings` (clean), `rustfmt --check` on both Rust files and `prettier --check docs/help/serve.md` (clean). `worktree.ts create` ran.
+    - Not run: a live two-server check (it takes the 30-second pass) and the full suites, which the merge runs
+    - No stray files; no UI change. No minor findings filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a3c583b66926dee8c79b4ad30cbfe642344876f657528ff2a45c7fabe3b1878
 description: |-
@@ -49,3 +87,30 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a3c583b66926dee8c79b4ad30cbfe642344876f657528ff2a45c7fabe3b1878
+- at: 2026-12-09T22:12:39.698020+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T22:18:56.161986+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T22:19:03.889214+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

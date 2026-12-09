@@ -1,13 +1,14 @@
 title: view/api/types.ts SprintVelocityEntry.status_warnings is required but the server omits it when empty
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-09T20:45:16.006086+00:00
-modified: 2026-12-09T22:03:25.869477+00:00
+modified: 2026-12-09T22:13:23.932250+00:00
 relationships:
   related:
   - DEV-1289
+  - DEV-1275
 comments:
 - date: 2026-12-09T20:52:37.848226+00:00
   author: claude
@@ -67,8 +68,23 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48413881743'
+- date: 2026-12-09T22:07:37.761235+00:00
+  author: claude
+  text: 'Closed: the merge had already landed (`906d3c25f` on `main`, pushed) but the ticket stayed Merging with @merge and no job (LOCA-1105).'
+- date: 2026-12-09T22:13:14.563611+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 906d3c25f2a4537032cec34cbcaa3ae347e6f560
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A940d2685eead4acb6b2f50b1eccd80747098bdd1a066835e93ae85448e1a93aa
+releases:
+- 28
 description: |-
   Found reviewing DEV-1289.
 
@@ -80,7 +96,6 @@ description: |-
   - [ ] `npm run lint` and the velocity view tests pass.
 tags:
 - small-diff
-- live-pending
 history:
 - at: 2026-12-09T20:45:17.795193+00:00
   actor: claude
@@ -147,3 +162,25 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-09T22:13:09.696971+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T22:13:14.859749+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T22:13:17.779632+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff
+- at: 2026-12-09T22:13:23.932250+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
