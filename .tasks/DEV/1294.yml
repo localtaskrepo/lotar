@@ -1,14 +1,40 @@
 title: view/api/types.ts SprintVelocityEntry.status_warnings is required but the server omits it when empty
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-09T20:45:16.006086+00:00
-modified: 2026-12-09T20:49:19.239478+00:00
+modified: 2026-12-09T20:52:50.477005+00:00
 relationships:
   related:
   - DEV-1289
+comments:
+- date: 2026-12-09T20:52:37.848226+00:00
+  author: claude
+  text: |-
+    `status_warnings` on velocity entries is now optional, matching the server and `docs/openapi.json`.
+
+    - Changed `view/api/types.ts:1165` (`SprintVelocityEntryPayload`) to `status_warnings?:`.
+    - No caller reads it: `VelocityTrend.vue`, `DeliveryLens.vue`, `SprintAnalyticsDialog.vue`, `useSprintAnalytics.ts` and smoke don't touch velocity `status_warnings`, so there is nothing to default to `[]`.
+    - `SprintAnalyticsDialog.vue:391` reads `summary.sprint.status_warnings` (`SprintDetail`), which DEV-1289 fixes; it already guards with `Array.isArray`.
+  report:
+    commits:
+    - hash: 1fa66f025
+      what: SprintVelocityEntryPayload.status_warnings optional
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts SprintAnalyticsDialog SprintsList useSprints
+      result: passed
+      reason: 82 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A940d2685eead4acb6b2f50b1eccd80747098bdd1a066835e93ae85448e1a93aa
 description: |-
@@ -20,6 +46,8 @@ description: |-
 
   - [ ] `view/api/types.ts` `SprintVelocityEntry.status_warnings` is optional, and its callers default it to `[]`.
   - [ ] `npm run lint` and the velocity view tests pass.
+tags:
+- small-diff
 history:
 - at: 2026-12-09T20:45:17.795193+00:00
   actor: claude
@@ -42,3 +70,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A940d2685eead4acb6b2f50b1eccd80747098bdd1a066835e93ae85448e1a93aa
+- at: 2026-12-09T20:52:37.694272+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-09T20:52:50.477005+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

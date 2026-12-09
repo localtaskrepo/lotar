@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-09T20:27:33.088985+00:00
-modified: 2026-12-09T20:48:46.802074+00:00
+modified: 2026-12-09T20:52:52.497167+00:00
 relationships:
   blocks:
   - DEV-1292
@@ -45,6 +45,23 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Review, then merge
+- date: 2026-12-09T20:52:44.742077+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code and tests are fine, but two things are missing: most of the screenshots, and a visible "can't move here" in the phone's **Move to** list.
+
+    **What I read and reran** (on `9e94505fe`; `worktree.ts create` ran without errors)
+    - Read the ticket, the fix comment, `docs/help/serve.md` and `preferences.md`, and the whole diff. Moving a card always goes through `moveTask`, so a refused status is never written. Clearing the project in the filter removes `?project` from the URL, and the board goes back to all projects. A new task's status is only preset when its project has that status (`useTaskPanelState.ts:520`).
+    - `test:ui:agent` on `Board.spec.ts`, `boardLayout.spec.ts`, `BoardColumnsDialog.spec.ts`: 52 passed.
+    - `lint:frontend`, `oxlint`, `eslint`, `prettier --check` on the changed files: clean.
+    - Smoke `ui.board-all-projects`: 2 passed. All 7 `ui.board*` specs: 10 passed. 13 other UI specs that open `/boards` (keyboard, phone, compact, query isolation, SSE and others): 36 passed.
+    - My own screenshots of the all-projects board, Group by → Project while dragging, and `?project=ONE`, in light and dark at 1920, 1440 and 390 px. The board looks right in both themes and at all widths.
+
+    **Blocking**
+    1. **Screenshots missing.** The ticket has only 3 attachments, all light mode at 1440 px. Dark mode, 1920 px and 390 px are missing before and after, and so is the phone **Move to** list. Fix: attach before and after for each changed view, in light and dark at 1920, 1440 and 390 px.
+    2. **Phone Move to: a refused status looks like any other.** `view/pages/Board.vue:559` disables the button, but `.card-actions__item` (~`Board.vue:1987`) has no `:disabled` style. In both themes, for ONE-1, *Testing* and *NeedsReview* look exactly like *Done*, and tapping them does nothing without any message. The `title` tooltip doesn't show on touch. "Done when" asks for a refusal that is "visible". Fix: dim the item with a `:disabled` style and show a short text such as "not in ONE" next to its count, and cover it in `Board.spec.ts`.
+
+    No minor findings filed.
 references:
 - file: view/pages/Board.vue
 - file: view/composables/useBoardLayout.ts
@@ -82,6 +99,7 @@ description: |-
 tags:
 - ui
 - web-ui
+- review-returned
 history:
 - at: 2026-12-09T20:27:35.699639+00:00
   actor: claude
@@ -153,3 +171,18 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T20:52:45.604140+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, web-ui
+    new: ui, web-ui, review-blocked
+- at: 2026-12-09T20:52:52.497167+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, web-ui, review-blocked
+    new: ui, web-ui, review-returned

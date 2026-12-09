@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T19:39:46.270831+00:00
-modified: 2026-12-09T20:29:28.936227+00:00
+modified: 2026-12-09T20:54:00.255632+00:00
 relationships:
   related:
   - DEV-276
@@ -71,6 +71,33 @@ comments:
     - **Merge**: no commits on main touch these files since the base `08ebd8cc8`, and `git merge-tree` against main is clean.
     - **No UI change**: nothing to screenshot.
     - **Small nit, no ticket filed**: in the root `Cargo.toml`, the new `[package.metadata.cargo-machete]` block sits between the existing comment about `[[bin]]` and the `[[bin]]` entries it describes.
+- date: 2026-12-09T20:53:40.080206+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1287` is in `main`.
+
+    - Rebased `agent/DEV-1287` onto `main` (`1a7146a04708`): `4a804eb8f2d7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `4a804eb8f2d7`: https://github.com/localtaskrepo/lotar/actions/runs/48400722773
+    - Fast-forwarded `main` to `4a804eb8f2d7`
+    - Amended the pending `.tasks` changes into the merged commit: `7d2c9b2b30db`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[health:2026-12-09]`
+  report:
+    commits:
+    - hash: 7d2c9b2b3
+      what: 'DEV-1287 Repo health 2026-12-09: Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 and 6 more'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48400722773'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48400722773'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48400722773'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4e718e65ae66816d64bdab998fc2da57a30b8615647f4a80c7edf4b95871e52
 description: |-
@@ -133,6 +160,7 @@ description: |-
   Done when: The open step is a ticket of its own, linked to the Done ticket (lotar task relationships add <new> <ID> --kind related), or the Done ticket is reopened when its own work is not finished. When the step needs nothing more, say so in a comment on the Done ticket ("The step named above is done.", or dropped, or not needed): that comment clears it, and the finding is not filed again.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: health:2026-12-09
 history:
@@ -194,3 +222,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T20:54:00.255632+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
