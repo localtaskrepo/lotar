@@ -24,15 +24,15 @@ import {
     PERIOD_OPTIONS,
     periodRange,
     previousRange,
-    projectOf,
     stablePercentile,
     statusKey,
     type CompletionLookup,
     type CountEntry,
     type PeriodKey,
     type Range,
-    type TaskTimeline,
+    type StatusTimeline,
 } from '../../utils/insightsMetrics'
+import { projectOf } from '../../utils/text'
 import type { BarRow, StatDelta } from './insightsTypes'
 
 // -- Formatting (pure) ----------------------------------------------------------
@@ -68,7 +68,7 @@ export function effortText(list: TaskDTO[]): string {
     return parts.join(' + ') || '—'
 }
 /** Non-null values of `pick` across `list`. */
-export function valuesOf(list: TaskTimeline[], pick: (timeline: TaskTimeline) => number | null): number[] {
+export function valuesOf(list: StatusTimeline[], pick: (timeline: StatusTimeline) => number | null): number[] {
     return list.map(pick).filter((value): value is number => value !== null)
 }
 /** Rows whose key has no matching Tasks-list filter are not clickable. */
@@ -113,18 +113,18 @@ export interface InsightsContext extends InsightsInput {
 
     completion: CompletionPolicyApi
     lookup: CompletionLookup
-    timelines: ComputedRef<TaskTimeline[]>
-    openTimelines: ComputedRef<TaskTimeline[]>
+    timelines: ComputedRef<StatusTimeline[]>
+    openTimelines: ComputedRef<StatusTimeline[]>
     open: ComputedRef<TaskDTO[]>
-    completed: ComputedRef<TaskTimeline[]>
-    completedPrev: ComputedRef<TaskTimeline[]>
-    created: ComputedRef<TaskTimeline[]>
-    createdPrev: ComputedRef<TaskTimeline[]>
+    completed: ComputedRef<StatusTimeline[]>
+    completedPrev: ComputedRef<StatusTimeline[]>
+    created: ComputedRef<StatusTimeline[]>
+    createdPrev: ComputedRef<StatusTimeline[]>
     overdue: ComputedRef<TaskDTO[]>
     /** Matches the server's `due=soon`: tomorrow through seven days out. */
     dueSoon: ComputedRef<TaskDTO[]>
     noDueDate: ComputedRef<TaskDTO[]>
-    wip: ComputedRef<TaskTimeline[]>
+    wip: ComputedRef<StatusTimeline[]>
     completedSeries: ComputedRef<number[]>
     leadP50: ComputedRef<number | null>
     cycleP85: ComputedRef<number | null>
@@ -134,7 +134,7 @@ export interface InsightsContext extends InsightsInput {
     /** Count rows for `list` by priority, highest first. */
     priorityRows(list: TaskDTO[]): BarRow[]
     /** Days since work on an in-progress task started. */
-    startedDays(timeline: TaskTimeline): number
+    startedDays(timeline: StatusTimeline): number
     /** Change vs the previous period; `goodWhen` says which direction is good news. */
     delta(current: number, previous: number, goodWhen: 'up' | 'down' | null, digits?: number): StatDelta | null
     /** Change in a duration vs the previous period (shorter is better). */
@@ -208,7 +208,7 @@ export function provideInsights(input: InsightsInput): InsightsContext {
         return inferred
     })
     // Timelines are cached per task object, so this only re-parses changed tasks.
-    const timelines = computed<TaskTimeline[]>(() =>
+    const timelines = computed<StatusTimeline[]>(() =>
         tasks.value.map((task) => buildTimeline(task, lookup, initialStatuses.value.get(projectOf(task.id)) ?? null)),
     )
     const openTimelines = computed(() => timelines.value.filter((timeline) => !timeline.isDone))
@@ -263,7 +263,7 @@ export function provideInsights(input: InsightsInput): InsightsContext {
             ),
         )
     }
-    function startedDays(timeline: TaskTimeline): number {
+    function startedDays(timeline: StatusTimeline): number {
         return timeline.startedAt === null ? 0 : Math.max(0, (now.value - timeline.startedAt) / DAY_MS)
     }
 

@@ -4,7 +4,6 @@ import {
     createEmptyRuleDraft,
     getEditableRuleState,
     parseAutomationYamlDocument,
-    summarizeAutomationRule,
 } from '../utils/automationRules'
 import { describeActionSteps, describeConditions, templateVariables } from '../utils/automationText'
 
@@ -82,10 +81,6 @@ describe('automationRules utilities', () => {
 
         expect(state.editable).toBe(false)
         expect(state.unsupportedReasons).toEqual(['Current-value conditions are currently YAML-only.'])
-        expect(
-            summarizeAutomationRule({ ...rule, when: { current: { type: 'Change' }, status: 'InProgress' } })
-                .conditions,
-        ).toEqual(['NOW (...)', 'status = InProgress'])
     })
 
     it('flags comment author conditions as yaml-only and describes them', () => {
@@ -98,7 +93,6 @@ describe('automationRules utilities', () => {
 
         expect(state.editable).toBe(false)
         expect(state.unsupportedReasons).toEqual(['Comment author conditions are currently YAML-only.'])
-        expect(summarizeAutomationRule(rule).conditions).toEqual(['comment author = mallox'])
         expect(describeConditions(rule.when).items).toEqual(['comment author is mallox'])
     })
 
@@ -112,7 +106,6 @@ describe('automationRules utilities', () => {
 
         expect(state.editable).toBe(false)
         expect(state.unsupportedReasons).toEqual(['Job conditions are currently YAML-only.'])
-        expect(summarizeAutomationRule(rule).conditions).toEqual(['job error matches rate limit'])
         expect(describeConditions(rule.when).items).toEqual(['job error matches /rate limit/'])
     })
 
@@ -137,7 +130,6 @@ describe('automationRules utilities', () => {
 
         expect(state.editable).toBe(false)
         expect(state.unsupportedReasons).toEqual(['Task created: comments with a question are currently YAML-only.'])
-        expect(summarizeAutomationRule(rule).actions.join(' ')).toContain('ask: What next for ${{ticket.id}}?')
         expect(describeActionSteps(rule.on.created)).toEqual(['ask “What next for ${{ticket.id}}?” (close, keep)'])
         expect(getEditableRuleState({ name: 'Plain', on: { created: { comment: 'hi' } } }).editable).toBe(true)
     })
@@ -146,7 +138,6 @@ describe('automationRules utilities', () => {
         const rule = { name: 'Sign in', when: { job: { pause: 'auth' } }, on: { job_paused: { comment: 'sign in' } } }
 
         expect(getEditableRuleState(rule).unsupportedReasons).toEqual(['Job conditions are currently YAML-only.'])
-        expect(summarizeAutomationRule(rule).conditions).toEqual(['queue pause the job opened = auth'])
         expect(describeConditions(rule.when).items).toEqual(['queue pause the job opened is auth'])
     })
 
@@ -156,7 +147,7 @@ describe('automationRules utilities', () => {
 
         expect(state.editable).toBe(false)
         expect(state.unsupportedReasons).toEqual(['Task created: comments written as a map are currently YAML-only.'])
-        expect(summarizeAutomationRule(rule).actions.join(' ')).toContain('comment: Hi ${{ticket.id}}')
+        expect(describeActionSteps(rule.on.created)).toEqual(['comment “Hi ${{ticket.id}}”'])
     })
 
     it('describes tell_agent actions and keeps them yaml-only', () => {
@@ -238,30 +229,5 @@ describe('automationRules utilities', () => {
                 },
             },
         ])
-    })
-
-    it('summarizes common actions for rule cards', () => {
-        const summary = summarizeAutomationRule({
-            name: 'Auto merge',
-            when: {
-                assignee: '@merge',
-            },
-            on: {
-                complete: {
-                    set: {
-                        status: 'Done',
-                        assignee: '@reporter',
-                    },
-                    remove: {
-                        tags: ['ready-for-review'],
-                    },
-                },
-            },
-        })
-
-        expect(summary.name).toBe('Auto merge')
-        expect(summary.events).toContain('Job completed')
-        expect(summary.conditions).toContain('assignee = @merge')
-        expect(summary.actions.some((action) => action.includes('set status=Done'))).toBe(true)
     })
 })

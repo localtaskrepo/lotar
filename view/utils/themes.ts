@@ -166,10 +166,6 @@ export function findTheme(id: string): ThemeInfo | undefined {
     return (THEMES as readonly ThemeInfo[]).find((theme) => theme.id === id)
 }
 
-export function isThemeId(value: unknown): value is ThemeId {
-    return typeof value === 'string' && findTheme(value) !== undefined
-}
-
 /**
  * Read `skin` or `skin:palette` (or a legacy id). Returns null for anything
  * unknown. `allowCustom` accepts the repository skin.

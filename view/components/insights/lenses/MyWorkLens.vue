@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { TaskDTO } from '../../../api/types'
-import { cycleDays, formatDays, parseDue, type TaskTimeline } from '../../../utils/insightsMetrics'
+import { cycleDays, formatDays, parseDue, type StatusTimeline } from '../../../utils/insightsMetrics'
 import ChartCard from '../ChartCard.vue'
 import { dayFormat, fmt, formatDue, useInsights } from '../insightsContext'
 import StatTile from '../StatTile.vue'
@@ -65,7 +65,7 @@ const myDueSoon = computed(() => dueSoon.value.filter(isMine))
 const myCompleted = computed(() =>
   completed.value
     .filter(
-      (timeline): timeline is TaskTimeline & { doneAt: number } => timeline.doneAt !== null && isMine(timeline.task),
+      (timeline): timeline is StatusTimeline & { doneAt: number } => timeline.doneAt !== null && isMine(timeline.task),
     )
     .sort((a, b) => b.doneAt - a.doneAt),
 )

@@ -1,3 +1,4 @@
+import { errorText } from './errors'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { listFromCsv } from '../composables/useFilterBuilder'
 import { displayText } from './text'
@@ -124,13 +125,6 @@ export interface AutomationRuleDraft {
     eventActions: AutomationEventActionDraft[]
 }
 
-export interface AutomationRuleSummary {
-    name?: string
-    events: string[]
-    conditions: string[]
-    actions: string[]
-}
-
 export interface AutomationParsedDocument {
     rules: AutomationRecord[]
     maxIterations: string
@@ -207,7 +201,8 @@ const EVENT_LABELS: Record<AutomationEventKey, string> = {
     released: 'Release shipped',
 }
 
-const EVENT_ALIAS_TO_KEY: Record<string, AutomationEventKey> = {
+/** Every hook name a rule may use, aliases included, to its event. */
+export const EVENT_ALIAS_TO_KEY: Record<string, AutomationEventKey> = {
     start: 'start',
     match: 'start',
     created: 'created',
@@ -309,13 +304,6 @@ export const automationEventOptions: NamedOption<AutomationEventKey>[] = (
     Object.keys(EVENT_LABELS) as AutomationEventKey[]
 ).map((value) => ({ value, label: EVENT_LABELS[value] }))
 
-export const automationConditionOperatorOptions: NamedOption<AutomationConditionOperator>[] = CONDITION_OPERATORS.map(
-    (value) => ({
-        value,
-        label: value.replace('_', ' '),
-    }),
-)
-
 export const automationConditionFieldOptions: NamedOption<ConditionFieldOptionValue>[] = [
     { value: 'status', label: 'Status' },
     { value: 'assignee', label: 'Assignee' },
@@ -348,16 +336,6 @@ export const automationSetFieldOptions: NamedOption<SetFieldOptionValue>[] = [
     { value: 'tags', label: 'Tags' },
     { value: 'labels', label: 'Labels' },
     { value: 'custom_field', label: 'Custom field' },
-]
-
-export const automationListFieldOptions: NamedOption<AutomationListFieldDraft['field']>[] = [
-    { value: 'tags', label: 'Tags' },
-    { value: 'labels', label: 'Labels' },
-    { value: 'sprint', label: 'Sprint' },
-    { value: 'release', label: 'Release' },
-    { value: 'depends_on', label: 'Depends on' },
-    { value: 'blocks', label: 'Blocks' },
-    { value: 'related', label: 'Related' },
 ]
 
 export function parseAutomationYamlDocument(yaml: string): AutomationParsedDocument {
@@ -393,7 +371,7 @@ export function parseAutomationYamlDocument(yaml: string): AutomationParsedDocum
         return {
             rules: [],
             maxIterations: '',
-            parseError: error instanceof Error ? error.message : String(error),
+            parseError: errorText(error),
         }
     }
 }
@@ -412,19 +390,6 @@ export function buildAutomationYamlDocument(rules: AutomationRecord[], maxIterat
     }
 
     return stringifyYaml({ automation })
-}
-
-export function summarizeAutomationRule(rule: AutomationRecord): AutomationRuleSummary {
-    const events = summarizeEvents(rule)
-    const actions = summarizeActions(rule, events)
-    const conditions = summarizeConditions(rule.when)
-
-    return {
-        name: typeof rule.name === 'string' ? rule.name : undefined,
-        events: events.map((event) => EVENT_LABELS[event]),
-        conditions,
-        actions,
-    }
 }
 
 export function getEditableRuleState(rule: AutomationRecord): AutomationEditableRuleState {
@@ -477,170 +442,11 @@ export function buildAutomationRuleFromDraft(draft: AutomationRuleDraft): Automa
     return rule
 }
 
-export function formatAutomationRuleLabel(summary: AutomationRuleSummary, index: number): string {
-    return summary.name?.trim() || `Rule ${index + 1}`
-}
-
 function sanitizeRuleList(value: unknown[]): AutomationRecord[] {
     return value
         .filter((entry) => entry && typeof entry === 'object' && !Array.isArray(entry))
         .map((entry) => compactAutomationRecord(cloneRecord(entry as AutomationRecord)))
         .filter((entry) => Object.keys(entry).length > 0)
-}
-
-function summarizeEvents(rule: AutomationRecord): AutomationEventKey[] {
-    const on = rule.on
-    if (!on || typeof on !== 'object') return []
-    return Object.keys(on)
-        .map((key) => normalizeEventKey(key))
-        .filter((value): value is AutomationEventKey => Boolean(value))
-}
-
-function summarizeConditions(when: unknown): string[] {
-    if (!when || typeof when !== 'object' || Array.isArray(when)) return []
-    const conditionRecord = when as AutomationRecord
-    const conditions: string[] = []
-
-    for (const [key, value] of Object.entries(conditionRecord)) {
-        if (key === 'all' || key === 'any') {
-            const nested = Array.isArray(value) ? value.length : 0
-            if (nested) {
-                conditions.push(`${key.toUpperCase()} (${nested})`)
-            }
-            continue
-        }
-        if (key === 'custom_fields' && value && typeof value === 'object') {
-            for (const [customKey, customValue] of Object.entries(value)) {
-                conditions.push(`custom:${customKey} ${summarizeFieldCondition(customValue)}`)
-            }
-            continue
-        }
-        if (key === 'changes' && value && typeof value === 'object') {
-            for (const [field, change] of Object.entries(value)) {
-                const parts: string[] = []
-                if (change && typeof change === 'object' && !Array.isArray(change)) {
-                    const changeRecord = change as AutomationRecord
-                    if (changeRecord.from != null) {
-                        parts.push(`from ${summarizeFieldCondition(changeRecord.from)}`)
-                    }
-                    if (changeRecord.to != null) {
-                        parts.push(`to ${summarizeFieldCondition(changeRecord.to)}`)
-                    }
-                }
-                conditions.push(`changes ${field}${parts.length ? ` (${parts.join(', ')})` : ''}`)
-            }
-            continue
-        }
-        if (key === 'not') {
-            conditions.push('NOT (...)')
-            continue
-        }
-        if (key === 'current') {
-            conditions.push('NOW (...)')
-            continue
-        }
-        if (key === 'comment' && value && typeof value === 'object') {
-            const author = (value as AutomationRecord).author
-            if (author != null) conditions.push(`comment author ${summarizeFieldCondition(author)}`)
-            continue
-        }
-        if (key === 'job' && value && typeof value === 'object') {
-            const { error, pause } = value as AutomationRecord
-            if (error != null) conditions.push(`job error ${summarizeFieldCondition(error)}`)
-            if (pause != null) conditions.push(`queue pause the job opened ${summarizeFieldCondition(pause)}`)
-            continue
-        }
-        conditions.push(`${key} ${summarizeFieldCondition(value)}`)
-    }
-
-    return conditions
-}
-
-function summarizeActions(rule: AutomationRecord, events: AutomationEventKey[]): string[] {
-    const on = rule.on
-    if (!on || typeof on !== 'object' || !events.length) return ['No actions']
-    return events.flatMap((event) => {
-        const action = resolveActionForEvent(on as AutomationRecord, event)
-        const summary = summarizeAction(action)
-        return summary.map((line) => `${EVENT_LABELS[event]}: ${line}`)
-    })
-}
-
-function summarizeAction(action: unknown): string[] {
-    if (!action || typeof action !== 'object' || Array.isArray(action)) return ['(empty)']
-    const record = action as AutomationRecord
-    const summary: string[] = []
-
-    if (record.set && typeof record.set === 'object') {
-        for (const [key, value] of Object.entries(record.set)) {
-            if (value == null) continue
-            if (key === 'custom_fields' && value && typeof value === 'object') {
-                const fields = Object.keys(value as Record<string, unknown>)
-                if (fields.length) {
-                    summary.push(`set custom fields: ${fields.join(', ')}`)
-                }
-                continue
-            }
-            summary.push(`set ${key}=${formatValue(value)}`)
-        }
-    }
-
-    for (const [prefix, section] of [
-        ['add', record.add],
-        ['remove', record.remove],
-    ] as const) {
-        if (!section || typeof section !== 'object' || Array.isArray(section)) continue
-        for (const [key, value] of Object.entries(section)) {
-            if (value == null) continue
-            summary.push(`${prefix} ${key}: ${formatValue(value)}`)
-        }
-    }
-
-    if (typeof record.comment === 'string' && record.comment) {
-        summary.push(`comment: ${record.comment}`)
-    } else if (isRecord(record.comment)) {
-        summary.push(`${isRecord(record.comment.question) ? 'ask' : 'comment'}: ${formatValue(record.comment.text)}`)
-    }
-
-    if (isRecord(record.agent)) {
-        const settings = (['model', 'effort'] as const)
-            .filter((key) => typeof record.agent === 'object' && (record.agent as AutomationRecord)[key])
-            .map((key) => `${key} ${formatValue((record.agent as AutomationRecord)[key])}`)
-        if (record.agent.prompt) settings.push('custom prompt')
-        if (settings.length) summary.push(`agent run: ${settings.join(', ')}`)
-    }
-
-    if (record.run) {
-        if (typeof record.run === 'string') {
-            summary.push(`run: ${record.run}`)
-        } else if (isRecord(record.run)) {
-            const cmd = record.run.command || ''
-            const args = Array.isArray(record.run.args) ? record.run.args.join(' ') : ''
-            const line = [displayText(cmd), args].filter(Boolean).join(' ')
-            summary.push(line ? `run: ${line}` : 'run: command')
-        }
-    }
-
-    return summary.length ? summary : ['(empty)']
-}
-
-function summarizeFieldCondition(value: unknown): string {
-    if (Array.isArray(value)) {
-        return `in [${value.join(', ')}]`
-    }
-    if (typeof value === 'string') {
-        return `= ${value}`
-    }
-    if (!value || typeof value !== 'object') {
-        return String(value)
-    }
-
-    const record = value as AutomationRecord
-    for (const operator of CONDITION_OPERATORS) {
-        if (!(operator in record)) continue
-        return `${operator} ${formatValue(record[operator])}`
-    }
-    return formatValue(record)
 }
 
 function formatValue(value: unknown): string {
@@ -1351,61 +1157,6 @@ export function createListFieldDraft(field: AutomationListFieldDraft['field'] = 
         field,
         value: '',
     }
-}
-
-export function createRunEnvDraft(): AutomationRunEnvDraft {
-    return {
-        id: nextRowId('env'),
-        key: '',
-        value: '',
-    }
-}
-
-export function normalizeConditionFieldSelection(row: AutomationConditionDraft, selection: ConditionFieldOptionValue) {
-    if (selection === 'custom_field') {
-        row.scope = 'custom_field'
-        row.field = 'custom_field'
-        return
-    }
-    row.scope = 'field'
-    row.field = selection === 'other' ? '' : selection
-    row.customFieldKey = ''
-}
-
-export function normalizeSetFieldSelection(row: AutomationSetFieldDraft, selection: SetFieldOptionValue) {
-    if (selection === 'custom_field') {
-        row.scope = 'custom_field'
-        row.field = 'custom_field'
-        return
-    }
-    row.scope = 'field'
-    row.field = selection
-    row.customFieldKey = ''
-}
-
-export function getConditionFieldSelection(row: AutomationConditionDraft): ConditionFieldOptionValue {
-    if (row.scope === 'custom_field') return 'custom_field'
-    if (automationConditionFieldOptions.some((option) => option.value === row.field)) {
-        return row.field as ConditionFieldOptionValue
-    }
-    return 'other'
-}
-
-export function getSetFieldSelection(row: AutomationSetFieldDraft): SetFieldOptionValue {
-    if (row.scope === 'custom_field') return 'custom_field'
-    if (automationSetFieldOptions.some((option) => option.value === row.field)) {
-        return row.field as SetFieldOptionValue
-    }
-    return 'status'
-}
-
-export function getAutomationEventLabel(event: AutomationEventKey): string {
-    return EVENT_LABELS[event]
-}
-
-/** The key the editor writes for an event in the automation file. */
-export function getAutomationEventYamlKey(event: AutomationEventKey): string {
-    return YAML_EVENT_KEYS[event]
 }
 
 /** The action for an event under any of its names (canonical or alias). */

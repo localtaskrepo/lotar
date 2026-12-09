@@ -11,6 +11,7 @@ import type {
 import { resolveTagColor } from '../utils/tagColors'
 import { itemAt } from '../utils/lookup'
 import { parseThemeValue } from '../utils/themes'
+import { versionFieldNames } from '../utils/versions'
 import { provenanceClass as getProvenanceClass, provenanceLabel as getProvenanceLabel } from '../utils/provenance'
 
 export type ToggleValue = 'inherit' | 'true' | 'false'
@@ -447,14 +448,6 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
      * field (DEV-373).
      */
     let loadedFieldProperties: Record<string, CustomFieldProperties> = {}
-
-    function versionFieldNames(map: Record<string, CustomFieldProperties> | null | undefined): string[] {
-        if (!map) return []
-        return Object.entries(map)
-            .filter(([, props]) => props.type === 'version')
-            .map(([name]) => name)
-            .sort((a, b) => a.localeCompare(b))
-    }
 
     /** The full `custom_field_properties` map for the version list, sorted by field. */
     function fieldPropertiesFromVersions(names: string[]): Record<string, CustomFieldProperties> {
@@ -1351,7 +1344,7 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
         loadedTagProperties = { ...effective.tag_properties }
         form.tagColors = tagColorEntries(loadedTagProperties)
         loadedFieldProperties = { ...effective.custom_field_properties }
-        form.versionFields = versionFieldNames(loadedFieldProperties)
+        form.versionFields = versionFieldNames(loadedFieldProperties).sort((a, b) => a.localeCompare(b))
         if (!isGlobal.value) {
             const raw: ProjectConfigRaw = data.project_raw ?? {}
             form.projectName = raw.project_name || currentProject.value?.name || ''
@@ -1436,7 +1429,7 @@ export function useConfigForm({ project, projects, inspectData, saving }: UseCon
             form.tagColors = tagColorEntries(loadedTagProperties)
             // Likewise its own field types.
             loadedFieldProperties = { ...raw.custom_field_properties }
-            form.versionFields = versionFieldNames(loadedFieldProperties)
+            form.versionFields = versionFieldNames(loadedFieldProperties).sort((a, b) => a.localeCompare(b))
         } else {
             form.projectName = ''
             form.issueDoneStates = normalizeDoneStatesRaw(data.global_raw.issue_done_states)

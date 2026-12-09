@@ -1,20 +1,80 @@
 title: 'Small rebuild costs in local checks: web-embed rewritten each run, docs/help edits rebuild lotar-lib, main checkout''s shared target'
-status: Todo
+status: HelpNeeded
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T10:44:26.576403+00:00
-modified: 2026-12-08T10:44:45.330877+00:00
+modified: 2026-12-09T11:09:51.600840+00:00
 relationships:
   related:
   - DEV-1173
   - DEV-1152
   - DEV-497
+  - DEV-1222
 comments:
 - date: 2026-12-08T10:44:45.330877+00:00
   author: claude
   text: 'Correction to the last section: each job''s target/ is about 15 GB in all, holding about 84 lotar-lib variants. Not 15 GB per variant.'
+- date: 2026-12-09T11:05:46.458019+00:00
+  author: claude
+  text: |-
+    All three cuts done: an unchanged `build:web` and a help edit no longer rebuild the library.
+
+    - **web-embed**: `scripts/compress-web.mjs` writes only files whose bytes changed and deletes only stale ones. Measured: `npm run build:web` then `cargo build --bins --tests` compiles nothing (before: build script + binary relink).
+    - **docs/help**: embedded by `crates/lotar-web-assets` (no new crate to publish); `src/main.rs` calls `lotar::help::set_help_docs`. Without injection (lib tests) `lotar::help` reads `docs/help` from the checkout. Measured: editing `docs/help/list.md` compiles `lotar-web-assets` + `lotar` only (was lotar-lib, its tests, `integration`).
+    - Binary checked with `docs/help` moved away: `lotar help topics` still lists 46 lines, so it uses the embedded pages.
+    - Packaging: `scripts/stage-crates.mjs` copies `docs/help` into `crates/lotar-web-assets/docs/help`; `lotar-lib` keeps only `openapi.json`. `docs/release-guide.md` updated.
+    - **shared target**: `docs/developers/testing.md` says to run full local checks in your own worktree, not the main checkout.
+    - Limit: `docs/help/agent-instructions.md` is still compiled into `lotar-agent`.
+    - DEV-1222 also edits `collect_help_files` in `crates/lotar-lib/src/help/mod.rs`; told its thread; a small merge conflict there is expected.
+  report:
+    commits:
+    - hash: e6c7afe6f
+      what: 'web-embed synced, not rebuilt; docs/help embedded in lotar-web-assets and injected; testing.md: full runs in own worktree'
+    checks:
+    - command: node --test scripts/tests/compress-web.test.mjs scripts/tests/stage-crates.test.mjs
+      result: passed
+      reason: 13 tests; new mtime test fails on the old script
+    - command: cargo nextest run (help, cli_unit, project_integration, relative_path, build_script, embedded_web, path_filters)
+      result: passed
+      reason: 53 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo package --allow-dirty -p lotar-web-assets (after stage-crates)
+      result: passed
+      reason: 45 help pages packaged
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-09T11:09:51.600840+00:00
+  author: automation
+  text: |-
+    The review job job-20261209T110616.743Z-164 failed (lotar agent logs job-20261209T110616.743Z-164), so the work on branch agent/DEV-1225 isn't merged without a review. Review again, merge it yourself, or WontDo?
+
+    Options:
+    - fix: An agent checks the branch and sends it to review again (recommended)
+    - self: I merge it myself
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent checks the branch and sends it to review again
+      set:
+        assignee: '@fix'
+    - key: self
+      label: I merge it myself
+      set:
+        status: InProgress
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3280c4963d80cc8cbe5358dafe7e06d239d77e1f6182faa5d30eb9827c039ba
 description: |-
   Found in DEV-1173 (ranked cuts 3-5, grouped because each is small). Seconds to about a minute per build each.
 
@@ -41,6 +101,14 @@ description: |-
 
   ## Not a cost (checked)
   - Job targets carry about 84 lotar-lib variants (about 15 GB each, copy-on-write clones, no GC). That is disk, not time.
+
+  ## Done when
+  - [ ] `scripts/compress-web.mjs` writes a file in `target/web-embed` only when its bytes differ, and deletes only files (and emptied folders) no longer produced. A second `npm run build:web` with no source change leaves every file's mtime as it was, so cargo doesn't rerun `lotar-web-assets`' build script. A changed, added or removed asset still lands in the embed tree. Node tests in `scripts/tests/` cover unchanged, changed, added and stale files.
+  - [ ] `docs/help` is embedded by `crates/lotar-web-assets` (the leaf crate only the binary links; no new crate to publish), not by `lotar-lib`. `lotar-lib/build.rs` no longer watches `docs/help`, so editing a help page recompiles `lotar-web-assets` and the binary only. `docs/openapi.json` stays in `lotar-lib` (out of scope).
+  - [ ] `src/main.rs` injects the help pages into the library (as `set_embedded_assets` does for the UI). When nothing was injected (the library's own tests), `lotar::help` reads `docs/help` from the checkout at runtime; the injected pages win when both exist. `lotar help <topic>` and `lotar help topics` give the same output as before.
+  - [ ] Packaging: `scripts/stage-crates.mjs` copies `docs/help` into `crates/lotar-web-assets/docs/help` (no longer into `lotar-lib`), the crate's `include` carries it, and a packaged crate's build script fails with a clear message when the copy is missing. Its node test is updated.
+  - [ ] Limit kept: `docs/help/agent-instructions.md` is still compiled into `lotar-agent` (default agent instructions), so editing that one page still rebuilds `lotar-agent` and up.
+  - [ ] `docs/developers/testing.md` says full local runs (`npm test`, `npm run smoke`) belong in a worktree of their own, not the main checkout, whose `target/` other sessions share and lock; `docs/developers/main.md` describes where the help pages are embedded.
 history:
 - at: 2026-12-08T10:44:27.442265+00:00
   actor: claude
@@ -52,3 +120,42 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T10:59:01.402102+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T10:59:04.402234+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3280c4963d80cc8cbe5358dafe7e06d239d77e1f6182faa5d30eb9827c039ba
+- at: 2026-12-09T11:00:27.797487+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-09T11:05:47.200640+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1222"]}'
+- at: 2026-12-09T11:06:07.751673+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T11:09:48.960556+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox

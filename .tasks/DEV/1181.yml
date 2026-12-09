@@ -3,13 +3,17 @@ status: InProgress
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@fix-retry'
 created: 2026-12-08T10:24:05.825506+00:00
-modified: 2026-12-09T10:44:44.441036+00:00
+modified: 2026-12-09T11:09:54.697932+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-152
+comments:
+- date: 2026-12-09T11:09:54.697932+00:00
+  author: automation
+  text: The fix agent's job job-20261209T104256.588Z-157 failed (lotar agent logs job-20261209T104256.588Z-157); @fix-retry retries it on branch agent/DEV-1181.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b7e0e2883ae36980c29f6570f8972f76bf573e26704cd00dedf9c8a1216fdf6
 description: |-
@@ -49,6 +53,7 @@ description: |-
   - [ ] Optional `pub` narrowing: not in this ticket (low value, wide diff); not done.
 tags:
 - backend
+- fix-retried
 history:
 - at: 2026-12-08T10:24:06.919292+00:00
   actor: claude
@@ -76,3 +81,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-152"]}'
+- at: 2026-12-09T11:09:51.784931+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: backend
+    new: backend, fix-retried

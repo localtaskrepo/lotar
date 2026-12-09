@@ -2,10 +2,12 @@
 import { computed } from 'vue'
 import type { RelationshipNode } from '../api/types'
 import BoardCardMeta from './BoardCardMeta.vue'
-import { formatRelativeTime, parseTaskDate, startOfLocalDay } from '../utils/date'
+import { useCompletionPolicy } from '../composables/useCompletionPolicy'
+import { formatRelativeTime, parseTaskDate } from '../utils/date'
 const props = defineProps<{ node: RelationshipNode; fields?: Partial<Record<string, boolean>> }>()
 const task = computed(() => props.node.task)
 const title = computed(() => task.value?.title ?? props.node.title)
+const completion = useCompletionPolicy()
 const visible = (key: string) => props.fields?.[key] !== false
 const hasHeader = computed(
   () => visible('id') || (visible('title') && !!title.value) || (visible('priority') && !!task.value?.priority),
@@ -15,7 +17,7 @@ const dueInfo = computed(() => {
   const date = raw ? parseTaskDate(raw) : null
   return {
     label: raw ? `Due ${date ? date.toLocaleDateString() : raw}` : '',
-    overdue: !!date && !props.node.is_done && startOfLocalDay(date) < startOfLocalDay(new Date()),
+    overdue: completion.isTaskOverdue(task.value),
   }
 })
 const sprint = { label: (id: number) => `#${id}`, stateClass: () => '', tooltip: (id: number) => `Sprint #${id}` }

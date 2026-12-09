@@ -60,9 +60,6 @@ export interface TaskSortOptions {
     versionFields?: readonly string[]
 }
 
-export const DEFAULT_TASK_SORT_BY: TaskSortBy = 'modified'
-export const DEFAULT_TASK_SORT_ORDER: TaskSortOrder = 'desc'
-
 const TASK_SORT_BUILTINS = new Set<string>([
     'priority',
     'status',

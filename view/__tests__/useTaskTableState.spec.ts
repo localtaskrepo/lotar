@@ -55,7 +55,6 @@ describe('useTaskTableState', () => {
                 selectedIds: { type: Array, default: () => [] },
                 projectKey: { type: String, default: 'ACME' },
                 sort: { type: Object, default: undefined },
-                bulk: { type: Boolean, default: false },
                 statuses: { type: Array, default: () => ['open', 'done'] },
             },
             setup(componentProps) {
@@ -78,6 +77,21 @@ describe('useTaskTableState', () => {
         const parsed = JSON.parse(raw || '[]')
         expect(parsed).not.toContain('tags')
         expect(wrapper.vm.isVisible('tags')).toBe(false)
+    })
+
+    it('keeps column order stable across toggles', async () => {
+        localStorage.setItem(
+            'lotar.taskTable.columnOrder::ACME',
+            JSON.stringify(['id', 'title', 'priority', 'status', 'assignee', 'tags', 'modified']),
+        )
+        const { wrapper } = mountHarness()
+        const order = () => wrapper.vm.visibleColumns as string[]
+        expect(order().indexOf('priority')).toBeLessThan(order().indexOf('status'))
+        wrapper.vm.toggleColumn('priority', { target: { checked: false } } as unknown as Event)
+        await nextTick()
+        wrapper.vm.toggleColumn('priority', { target: { checked: true } } as unknown as Event)
+        await nextTick()
+        expect(order().indexOf('priority')).toBeLessThan(order().indexOf('status'))
     })
 
     it('allows hiding id and title', async () => {

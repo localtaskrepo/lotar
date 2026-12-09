@@ -24,11 +24,10 @@
 </template>
 
 <script setup lang="ts">
+import type { SprintMetric } from '../../composables/useSprintAnalytics'
 import { computed } from 'vue'
 import type { SprintVelocityEntryPayload, SprintVelocityResponse } from '../../api/types'
 import BarChart from '../BarChart.vue'
-
-type SprintMetric = 'tasks' | 'points' | 'hours'
 
 const props = withDefaults(
   defineProps<{

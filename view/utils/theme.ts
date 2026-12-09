@@ -214,3 +214,12 @@ function updateChromeThemeColor() {
         meta.setAttribute('content', color)
     })
 }
+
+/** A CSS custom property's current value on the root element; else `fallback`, else the body text colour. */
+export function resolveCssVar(name: string, fallback?: string): string {
+    if (typeof window === 'undefined') return fallback ?? ''
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+    if (value) return value
+    if (fallback) return fallback
+    return getComputedStyle(document.body).color
+}

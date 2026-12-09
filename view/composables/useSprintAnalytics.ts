@@ -3,7 +3,7 @@ import { reactive } from 'vue'
 import { api } from '../api/client'
 import type { SprintBurndownResponse, SprintSummaryReportResponse, SprintVelocityResponse } from '../api/types'
 
-type SprintMetric = 'tasks' | 'points' | 'hours'
+export type SprintMetric = 'tasks' | 'points' | 'hours'
 
 type VelocityParams = {
     limit?: number

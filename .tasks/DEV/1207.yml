@@ -1,14 +1,20 @@
 title: 'Queue and runner small findings: instant retries, queue remove ignores aliases, silent slot-lock wait, per-folder memory gate, registry lock, stall noise'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@fix-retry'
 created: 2026-12-08T10:25:39.144493+00:00
-modified: 2026-12-08T10:25:40.545885+00:00
+modified: 2026-12-09T11:09:53.389507+00:00
 relationships:
   related:
   - DEV-1175
+comments:
+- date: 2026-12-09T11:09:53.389507+00:00
+  author: automation
+  text: The fix agent's job job-20261209T105843.177Z-159 failed (lotar agent logs job-20261209T105843.177Z-159); @fix-retry retries it on branch agent/DEV-1207.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0340d1e50b296efeab129d61a329e82ba01cc842436935518b7a75566cbb51ee
 description: |-
   Found by the DEV-1175 review. Severity: low. Grouped small findings, none verified by a run.
 
@@ -18,12 +24,53 @@ description: |-
   4. **Memory/load gate state per tasks folder.** `crates/lotar-agent/src/services/memory_gate.rs:151-167, 266-303` keys its hold and 120 s settle timer by tasks-dir hash though the reading is machine-wide; two live files held at 10:14:49 and 10:15:54 on 12-08, so one folder runs jobs while another holds. Fix: one machine-wide state file, locked like the disk gate's.
   5. **Registry mutex held across spawn and file I/O.** `crates/lotar-agent/src/services/agent_job_service.rs:6302-6322` (`cmd.spawn()` under `JOB_REGISTRY`), `:1148` (`unregister_queued`): at load 50 a slow fork stalls every job's event updates and cancels. No deadlock. Fix: spawn and do I/O outside the lock.
   6. **No wall-clock job limit; stall timer reset by noise.** `agent_job_service/watch.rs:92-100` counts lotar's own notes as activity; `drive_turns` (`agent_job_service.rs:7213`) calls `watch.activity()` on any event, including Usage and ConfigChanged. An agent sending only usage updates, or a looping chatty one, holds its slot forever. Fix: a `max_runtime_minutes` profile setting; count only agent output and tool events as activity.
+
+  ## Done when
+
+  - [ ] 1. A queue entry whose start fails waits before its next try: 30 s after the 1st failure, 60 s after the 2nd, 120 s after the 3rd, then it leaves the queue as today (comment on its ticket). It waits in a new field `retry_at` with `last_error`, not in `not_before` (that one means a usage-limit reset and sends the entry to its usage fallback). `lotar agent queue` shows `waiting to try again at <time> after a failed start: <error>`. A usage hold, gate or pause that also holds it is named first. Old queue files load unchanged.
+  - [ ] 2. `lotar agent queue remove TST-001` removes an entry queued as `TST-1` (pending, taken and parked), matching as `move`/`unpark` do (`aliases_match`). The prefix's case still counts there (`tst-1` matches nothing), as for `move`/`unpark`: the ticket's "lower-case id" claim doesn't hold for them either.
+  - [ ] 3. A worker pass that can't take the machine slot lock within 5 s records it; entries that would start say `waiting for the machine slot lock: another start held it over 5 s at <time>` instead of `starting with the worker's next round`. The next pass that gets the lock clears it. Entries placed on an agent host or held for other reasons keep their reason.
+  - [ ] 4. The memory/load gate keeps one state file and one hold history per machine (`memory-gate.json`, `memory-gate-holds.jsonl` in the queue directory), read, decided and written under a storage lock, so every tasks folder sees the same hold and settle timer. Folders with different `agent.memory_gate` settings: the folder whose check reads memory decides with its settings, the others reuse that reading for 5 s (open) or 30 s (held); a lock not taken in 2 s falls back to the saved state. The old per-folder files are no longer read.
+  - [ ] 5. A `command` runner's process is spawned outside the job registry lock; a cancel that comes between spawn and publication stops the new process and the job ends as stopped. `unregister_queued` file removals happen after the registry lock is released (dispatch and cancel).
+  - [ ] 6. Stall timer: only the agent's own signs count (a `command` runner's output line; a session event other than `Usage`/`ConfigChanged`; a waiting question). lotar's own log notes no longer reset it. New profile setting `max_runtime_minutes`: a job running longer fails with `Ran too long: the job ran <N> min (the profile's max_runtime_minutes); LoTaR stopped it.`, so `job_failed` rules decide; time paused by the load supervisor or waiting on a question doesn't count; unset or 0: no limit. Documented in `docs/help/agent.md` and `config-reference.md`.
+  - [ ] Each point has a unit test that failed before the change (5: by review, as the race isn't testable without timing); `npm run lint` and the touched crates' nextest tests pass.
 tags:
 - backend
 - agent
+- fix-retried
 history:
 - at: 2026-12-08T10:25:40.545885+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T10:58:56.309757+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T10:59:00.881549+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0340d1e50b296efeab129d61a329e82ba01cc842436935518b7a75566cbb51ee
+- at: 2026-12-09T11:01:02.578182+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines
+- at: 2026-12-09T11:03:28.284019+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-09T11:09:50.201637+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: backend, agent
+    new: backend, agent, fix-retried

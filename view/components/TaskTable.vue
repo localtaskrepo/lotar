@@ -1,112 +1,5 @@
 <template>
   <div class="table-wrap" :class="{ 'task-table--compact': compactLayout }" ref="rootRef">
-    <div
-      v-if="showToolbar"
-      class="table-toolbar row"
-      style="justify-content: space-between; align-items: center; margin-bottom: 8px; position: relative"
-    >
-      <div class="row columns-control" style="gap: 8px; align-items: center; position: relative">
-        <template v-if="props.showBulkControls">
-          <div class="bulk-controls">
-            <label class="bulk-controls__toggle columns-control__label">
-              <input type="checkbox" :checked="bulk" @change="onToggleBulk($event)" />
-              <span>Bulk select</span>
-            </label>
-            <span v-if="bulk" class="muted bulk-controls__count columns-control__selected"
-              >Selected: {{ selected.length }} / {{ sorted.length }}</span
-            >
-            <div v-if="bulk" class="bulk-controls__menu" ref="bulkMenuPopover">
-              <UiButton
-                icon-only
-                type="button"
-                aria-label="Bulk actions"
-                title="Bulk actions"
-                :disabled="disableBulkActions"
-                ref="bulkMenuButton"
-                @click.stop="toggleBulkMenu"
-              >
-                <IconGlyph name="dots-horizontal" />
-              </UiButton>
-              <div v-if="showBulkMenu" class="menu-popover card bulk-actions-menu">
-                <button
-                  class="menu-item"
-                  type="button"
-                  :disabled="disableBulkActions"
-                  @click="handleBulkAction('assign')"
-                >
-                  <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="user-add" /></span>
-                  <span class="menu-item__label">Assign…</span>
-                </button>
-                <button
-                  class="menu-item"
-                  type="button"
-                  :disabled="disableBulkActions"
-                  @click="handleBulkAction('unassign')"
-                >
-                  <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="user-remove" /></span>
-                  <span class="menu-item__label">Clear assignee</span>
-                </button>
-                <button
-                  class="menu-item"
-                  type="button"
-                  :disabled="disableSprintActions"
-                  @click="handleBulkAction('sprint-add')"
-                >
-                  <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag" /></span>
-                  <span class="menu-item__label">Add to sprint…</span>
-                </button>
-                <button
-                  class="menu-item"
-                  type="button"
-                  :disabled="disableSprintActions"
-                  @click="handleBulkAction('sprint-remove')"
-                >
-                  <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag-remove" /></span>
-                  <span class="menu-item__label">Remove from sprint…</span>
-                </button>
-                <button
-                  class="menu-item danger"
-                  type="button"
-                  :disabled="disableBulkActions"
-                  @click="handleBulkAction('delete')"
-                >
-                  <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="trash" /></span>
-                  <span class="menu-item__label">Delete tasks…</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </template>
-      </div>
-      <div class="row controls" style="gap: 8px; align-items: center; flex-wrap: wrap">
-        <ColumnsMenu
-          :open="showColumnMenu"
-          :options="fieldOptions"
-          :is-visible="isVisible"
-          :set-visible="toggleColumn"
-          label="Table columns"
-          @update:open="showColumnMenu = $event"
-          @reset="resetColumns"
-        >
-          <template #trigger="{ open, toggle }">
-            <UiButton
-              class="columns-button"
-              type="button"
-              title="Configure columns"
-              :aria-expanded="open"
-              @click="toggle"
-            >
-              <IconGlyph name="columns" aria-hidden="true" />
-              <span>Columns</span>
-            </UiButton>
-          </template>
-        </ColumnsMenu>
-        <UiButton class="add-button" type="button" aria-label="Add task" title="Add task" @click="$emit('add')">
-          <IconGlyph name="plus" aria-hidden="true" />
-          <span>Task</span>
-        </UiButton>
-      </div>
-    </div>
     <!-- DEV-419: on a phone the header row is hidden, so sorting and select-all move here -->
     <div v-if="compactLayout && sortOptions.length" class="row task-table__sortbar" data-testid="task-table-sortbar">
       <input
@@ -503,34 +396,27 @@ import type { TaskDTO } from '../api/types'
 import { findCustomValue } from '../utils/customFields'
 import { asList } from '../utils/lookup'
 import { taskAttachments } from '../utils/taskAttachments'
-import { computed, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue'
+import { computed } from 'vue'
 import { useTaskTableState, type TaskTableEmit, type TaskTableProps } from '../composables/useTaskTableState'
 import { useColumnDragReorder } from '../composables/useColumnDragReorder'
 import { formatMember } from '../utils/member'
-import ColumnsMenu from './ColumnsMenu.vue'
 import IconGlyph from './IconGlyph.vue'
 import UiButton from './UiButton.vue'
 import UiCard from './UiCard.vue'
 import { useCompactLayout } from '../composables/useCompactLayout'
+import { sprintLabelOf, sprintStateClassOf } from '../composables/useSprintFormatting'
 import type { ColKey } from '../composables/useColumns'
 import { statusKind } from '../utils/statusKind'
 
-const props = withDefaults(defineProps<TaskTableProps & { showToolbar?: boolean }>(), {
-  showBulkControls: true,
-  showToolbar: true,
-})
+const props = defineProps<TaskTableProps>()
 const emit = defineEmits<TaskTableEmit>()
 
 const {
   columnOrder,
-  fieldOptions,
   visibleColumns,
   headerLabel,
   customFieldKey,
   isVisible,
-  showColumnMenu,
-  toggleColumn,
-  resetColumns,
   rootRef,
   sort,
   onSort,
@@ -546,7 +432,6 @@ const {
   isSelected,
   toggleOne,
   toggleAll,
-  onToggleBulk,
   projectOf,
   numericOf,
   fmtDate,
@@ -622,136 +507,19 @@ const {
 const sprintLookup = computed(() => props.sprintLookup ?? {})
 const releaseLookupLocal = computed(() => props.releaseLookup ?? {})
 const hasReleases = computed(() => Object.keys(releaseLookupLocal.value).length > 0)
-const hasSprintsLocal = computed(() => props.hasSprints ?? false)
-const sprintsLoadingLocal = computed(() => props.sprintsLoading ?? false)
 
-type BulkMenuButtonRef = HTMLElement | (ComponentPublicInstance & { $el: HTMLElement })
-
-const showBulkMenu = ref(false)
-const bulkMenuButton = ref<BulkMenuButtonRef | null>(null)
-const bulkMenuPopover = ref<HTMLElement | null>(null)
-const disableBulkActions = computed(() => !selected.value.length)
-const disableSprintActions = computed(
-  () => disableBulkActions.value || sprintsLoadingLocal.value || !hasSprintsLocal.value,
-)
-
+/** Keeps a chip's `#12 Name` on one line. */
 function sprintLabel(id: number) {
-  const entry = sprintLookup.value[id]
-  const raw = (entry?.label || `#${id}`).trim()
-  const firstSpace = raw.indexOf(' ')
-  if (firstSpace === -1) return raw
-  const head = raw.slice(0, firstSpace)
-  const tail = raw.slice(firstSpace + 1).trim()
-  if (!tail) return head
-  return `${head}\u00a0${tail}`
+  return sprintLabelOf(sprintLookup.value, id).replace(' ', '\u00a0')
 }
 
 function sprintStateClass(id: number) {
-  const state = sprintLookup.value[id]?.state?.toLowerCase()
-  if (!state) return 'sprint--unknown'
-  return `sprint--${state}`
+  return sprintStateClassOf(sprintLookup.value, id)
 }
 
 function sprintTooltip(id: number) {
-  return sprintLabel(id).replace(/\u00a0/g, ' ')
+  return sprintLabelOf(sprintLookup.value, id)
 }
-
-function toggleBulkMenu() {
-  if (disableBulkActions.value) return
-  showBulkMenu.value = !showBulkMenu.value
-}
-
-function closeBulkMenu() {
-  showBulkMenu.value = false
-}
-
-type BulkMenuAction = 'assign' | 'unassign' | 'sprint-add' | 'sprint-remove' | 'delete'
-
-function handleBulkAction(action: BulkMenuAction) {
-  if (disableBulkActions.value) {
-    closeBulkMenu()
-    return
-  }
-  if ((action === 'sprint-add' || action === 'sprint-remove') && disableSprintActions.value) {
-    closeBulkMenu()
-    return
-  }
-  switch (action) {
-    case 'assign':
-      emit('bulk-assign')
-      break
-    case 'unassign':
-      emit('bulk-unassign')
-      break
-    case 'sprint-add':
-      emit('bulk-sprint-add')
-      break
-    case 'sprint-remove':
-      emit('bulk-sprint-remove')
-      break
-    case 'delete':
-      emit('bulk-delete')
-      break
-  }
-  closeBulkMenu()
-}
-
-function handleOutsideClick(event: MouseEvent) {
-  if (!showBulkMenu.value) return
-  const target = event.target as Node | null
-  if (!target) return
-  const bulkButtonEl = bulkMenuButton.value
-    ? bulkMenuButton.value instanceof HTMLElement
-      ? bulkMenuButton.value
-      : bulkMenuButton.value.$el
-    : null
-  if (bulkButtonEl && bulkButtonEl.contains(target)) return
-  if (bulkMenuPopover.value && bulkMenuPopover.value.contains(target)) return
-  closeBulkMenu()
-}
-
-function handleEscape(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeBulkMenu()
-}
-
-watch(selected, (value) => {
-  if (!value.length) closeBulkMenu()
-})
-
-watch(
-  () => props.bulk,
-  (value) => {
-    if (!value) closeBulkMenu()
-  },
-)
-
-watch(sprintsLoadingLocal, (loadingNow) => {
-  if (loadingNow) closeBulkMenu()
-})
-
-watch(hasSprintsLocal, (hasSprints) => {
-  if (!hasSprints) closeBulkMenu()
-})
-
-watch(showBulkMenu, (open) => {
-  if (open && disableBulkActions.value) {
-    showBulkMenu.value = false
-  }
-})
-
-onMounted(() => {
-  if (typeof window !== 'undefined') {
-    window.addEventListener('click', handleOutsideClick)
-    window.addEventListener('keydown', handleEscape)
-  }
-})
-
-onUnmounted(() => {
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('click', handleOutsideClick)
-    window.removeEventListener('keydown', handleEscape)
-  }
-})
 </script>
 
 <style scoped>
@@ -1002,21 +770,6 @@ tbody tr.is-recent {
   color: var(--color-muted);
 }
 
-.columns-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2, 0.5rem);
-  height: 2.25rem;
-}
-
-.table-toolbar {
-  position: relative;
-}
-
-.table-toolbar .controls {
-  margin-left: auto;
-}
-
 .overdue {
   color: var(--color-danger);
   font-weight: 600;
@@ -1041,45 +794,6 @@ tbody tr.is-recent {
   flex-direction: column;
   gap: var(--space-1, 0.25rem);
   z-index: var(--z-popover);
-}
-
-.columns-control {
-  align-items: center;
-  min-height: 2.25rem;
-}
-
-.bulk-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 2.25rem;
-}
-
-.bulk-controls__toggle,
-.bulk-controls__count {
-  font-size: var(--text-sm, 0.875rem);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 2.25rem;
-  line-height: 2.25rem;
-}
-
-.bulk-controls__toggle input[type='checkbox'] {
-  margin: 0;
-}
-
-.bulk-controls__menu {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 2.25rem;
-}
-
-.bulk-actions-menu {
-  left: 0;
-  right: auto;
-  min-width: 220px;
 }
 
 .menu-item {
@@ -1119,12 +833,6 @@ tbody tr.is-recent {
 
 .menu-item__label {
   flex: 1;
-}
-
-.menu-separator {
-  height: 1px;
-  margin: var(--space-2, 0.5rem) 0;
-  background: color-mix(in oklab, var(--color-border) 80%, transparent);
 }
 
 .task-table__title-text {
@@ -1172,27 +880,6 @@ tbody tr.is-recent {
 .session-touch__badge.deleted {
   border-color: color-mix(in oklab, var(--color-danger) 40%, transparent);
   background: color-mix(in oklab, var(--color-danger) 12%, transparent);
-}
-
-.controls .add-button {
-  font-weight: 600;
-  height: 2.25rem;
-  padding: 0 var(--space-4, 1rem);
-  gap: var(--space-2, 0.5rem);
-}
-
-.controls .add-button .icon-glyph {
-  font-size: 1rem;
-}
-
-.add-button:hover {
-  background: var(--color-accent);
-  color: var(--color-accent-contrast);
-  border-color: transparent;
-}
-
-.add-button:hover .icon-glyph {
-  color: inherit;
 }
 
 .task-table__attachments {

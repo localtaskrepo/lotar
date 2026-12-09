@@ -1,23 +1,59 @@
 title: A harnessmux session whose owner pid was reused stays 'in use' for good
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T17:30:53.450372+00:00
-modified: 2026-12-08T17:31:54.396947+00:00
+modified: 2026-12-09T11:15:59.755826+00:00
 relationships:
   related:
   - DEV-1194
+comments:
+- date: 2026-12-09T11:15:41.836470+00:00
+  author: claude
+  text: |-
+    A session whose owner pid was reused no longer blocks opening it.
+
+    - harnessmux 0.6.1 stores no owner start time; a field there needs a release and a dep bump, so lotar uses the record file's last write: harnessmux saves it when an owner claims the session (`Session::own`)
+    - New `session_owner` in `crates/lotar-agent/src/services/agent_runner.rs`: an owner pid whose process started after that write (5 s tolerance) is another process; the record is replaced as for a dead owner
+    - New `owner_alive_since` next to `owner_alive` in `agent_active_jobs.rs`; an unreadable write or start time is judged by pid as before
+    - Test `a_session_owner_whose_pid_was_reused_does_not_hold_it`: pid 1 with a record written now holds it, with a record dated 2000 doesn't; failed before the fix
+    - Done when updated with the approach; 40 changed lines, so no `small-diff`
+  report:
+    commits:
+    - hash: 8507ba022
+      what: judge a harnessmux session owner by its start vs. the record's last write
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib session_owner
+      result: passed
+      reason: fails with the old pid-only check, passes now
+    - command: cargo nextest run -p lotar-agent --lib agent_runner agent_active_jobs
+      result: passed
+      reason: 22 tests
+    - command: cargo clippy -p lotar-agent --all-targets -D warnings
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09ed657069d65a12c7f6e86bbc510548bd3365586f7ef51b893e9a9d155b15aa
 description: |-
   Found by the DEV-1194 review. Read from the code, not run.
 
   ## What goes wrong
   `crates/lotar-agent/src/services/agent_runner.rs:407` refuses to open a session when its harnessmux record's `owner_pid` is alive (`process_alive`, bare pid). After the owner dies and its pid is reused, the session stays "in use by process N" until someone runs `harnessmux close`. DEV-1194 fixed the same thing for lotar's job records with `owner_alive(pid, started)`; harnessmux's session record stores no start time.
 
+  ## Approach
+  harnessmux 0.6.1 stores no owner start time, and a field there needs a harnessmux release and a dependency bump (monthly pass). lotar uses the record file's last write instead: harnessmux saves the record when an owner claims it (`Session::own`), so a live owner started before that write. An owner pid whose process started after the record's last write (beyond the 5 s `OWNER_START_TOLERANCE_SECS`) names another process.
+
   ## Done when
-  - [ ] A session record whose owner pid now names another process (pid alive, other start time) doesn't block opening the session; a record without a start time is judged by pid as today.
-  - [ ] A test with an owner pid of 1 and a start time that isn't its fails before the fix.
+  - [ ] A session record whose owner pid now names another process (pid alive, started after the record's last write) doesn't block opening the session; the record is replaced as for a dead owner.
+  - [ ] A record whose write time or owner start time can't be read is judged by pid as today: a live owner is never pushed out.
+  - [ ] A test with an owner pid of 1 and a record last written before pid 1 started fails before the fix; a record written now with owner pid 1 still counts as in use.
 tags:
 - backend
 - agent
@@ -27,3 +63,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:10:43.976933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:10:48.836580+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09ed657069d65a12c7f6e86bbc510548bd3365586f7ef51b893e9a9d155b15aa
+- at: 2026-12-09T11:12:07.608885+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -2 lines
+- at: 2026-12-09T11:15:59.755826+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

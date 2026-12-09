@@ -238,12 +238,14 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from '../utils/errors'
 import PageHeader from '../components/PageHeader.vue'
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { api } from '../api/client'
 import type { AutomationRunResponse, AutomationSimulateResponse, ConfigInspectResult, ProjectDTO } from '../api/types'
 import { showToast } from '../components/toast'
+import { useBeforeUnloadWarning } from '../composables/useBeforeUnloadWarning'
 import { formatProjectLabel } from '../utils/projectLabels'
 import AutomationRulesEditor from '../components/AutomationRulesEditor.vue'
 import UiButton from '../components/UiButton.vue'
@@ -342,7 +344,7 @@ async function refresh() {
     loadedScope.value = scope
   } catch (err) {
     if (request !== generation) return
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = errorText(err)
   } finally {
     if (request === generation) loading.value = false
   }
@@ -366,7 +368,7 @@ async function saveRules() {
     await refresh()
   } catch (err) {
     if (request !== generation) return
-    rulesSaveError.value = err instanceof Error ? err.message : String(err)
+    rulesSaveError.value = errorText(err)
   } finally {
     if (request === generation) savingRules.value = false
   }
@@ -419,16 +421,8 @@ async function requestReload() {
 
 onBeforeRouteLeave(() => confirmDiscard('Leaving this page discards the rule changes you have not saved.'))
 
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-  if (!rulesDirty.value) return
-  event.preventDefault()
-  event.returnValue = ''
-}
-onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', warnBeforeUnload)
-  discardPrompt.value?.resolve(false)
-})
+useBeforeUnloadWarning(() => rulesDirty.value)
+onBeforeUnmount(() => discardPrompt.value?.resolve(false))
 
 function resetRules() {
   scopeYaml.value = baselineYaml.value
@@ -441,7 +435,7 @@ async function loadProjects() {
     const response = await api.listProjects({ limit: 200 })
     projects.value = response.projects || []
   } catch (err) {
-    projectsError.value = err instanceof Error ? err.message : String(err)
+    projectsError.value = errorText(err)
     projects.value = []
   }
 }
@@ -458,7 +452,7 @@ async function runSimulation() {
     })
     simResult.value = response
   } catch (err) {
-    simError.value = err instanceof Error ? err.message : String(err)
+    simError.value = errorText(err)
   } finally {
     simulating.value = false
   }
@@ -520,15 +514,6 @@ onUnmounted(() => {
 
 .automation-rules__toolbar {
   margin-bottom: 4px;
-}
-
-.condition-chip {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: var(--radius-base);
-  font-size: 12px;
-  background: color-mix(in oklab, var(--color-fg) 5%, transparent);
-  font-family: var(--font-mono);
 }
 
 .action-chip {

@@ -1,14 +1,47 @@
 title: Agent queue worker fsyncs the queue twice every 300 ms pass while entries wait, also when nothing changed
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T22:45:05.273717+00:00
-modified: 2026-12-08T22:45:07.821640+00:00
+modified: 2026-12-09T11:15:52.549553+00:00
 relationships:
   related:
   - DEV-1186
+comments:
+- date: 2026-12-09T11:15:37.507736+00:00
+  author: claude
+  text: |-
+    Queue passes that change nothing no longer write or fsync the queue or its `.bak`.
+
+    - `save_state` (`crates/lotar-agent/src/services/agent_queue_service.rs`) compares what it would write with the file on disk as JSON, ignoring `updated_at`; equal and a `.bak` exists: it returns before the `.bak` copy, the rewrite and both fsyncs.
+    - An unreadable or cut file, or a missing `.bak`, still gets written, so DEV-1186's recovery keeps working.
+    - The usage-hold sidecar already skipped unchanged writes; unchanged.
+    - Test `dev1240_a_pass_that_changes_nothing_leaves_the_queue_and_its_copy_untouched`: failed before the fix, passes now (inode, mtime, bytes of both files unchanged; a real change still rewrites both).
+    - Diff is 44 lines, so no `small-diff` tag.
+  report:
+    commits:
+    - hash: c409b6d42
+      what: skip the queue and .bak write when only updated_at would change
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service
+      result: passed
+      reason: 90 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    - command: fs_usage fsync count on a live worker
+      result: not_run
+      reason: needs sudo; unit test checks inode and mtime
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A032e66fcc38dbf7694c81aca997f8ce9a486f41c8d2ffa192b53cb48cbd7569b
 description: |-
   Found by the DEV-1186 review. Severity: low (cost, not correctness).
 
@@ -31,3 +64,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:11:31.222812+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:11:40.002138+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A032e66fcc38dbf7694c81aca997f8ce9a486f41c8d2ffa192b53cb48cbd7569b
+- at: 2026-12-09T11:15:52.549553+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

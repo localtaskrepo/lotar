@@ -1,15 +1,17 @@
 title: 'Queue worker error is recorded on every instance folder, also ones their own worker runs: they show stopped'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T22:04:26.606064+00:00
-modified: 2026-12-08T22:04:28.744195+00:00
+modified: 2026-12-09T11:11:43.594826+00:00
 relationships:
   related:
   - DEV-1074
   - DEV-1145
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb1f85347260742c4e1def1948ba7f18c01a41029b88014d207515e937f47b9f
 description: |-
   Found by the DEV-1074 review (2026-12-08).
 
@@ -17,7 +19,13 @@ description: |-
   - Fix: record (and clear) the error only for the folders the failed worker held; or have `queue_state` show `stopped` from the error file only when no worker runs that folder.
   - Check: a test with an instance folder whose own worker runs while the instance worker fails on its config: that folder stays `active`.
 
-  Done when: a failed worker's error shows only on the queues it ran, with a test.
+  ## Done when
+
+  - [ ] A worker that fails (`Err` from its loop) records its error only on the folders it held when it failed; a folder another worker runs (`waiting`) gets no error file.
+  - [ ] A worker that panics records the error only on the folders it held then, not on the `waiting` ones.
+  - [ ] A worker clears an old error only on folders it holds: on its first round, and on a folder it takes over later (its own worker exited), on the first round after that.
+  - [ ] A worker that handed its queue on (upgrade) and then fails records the error nowhere: the next worker runs those queues.
+  - [ ] Test: instance folders `first` and `second`, `second` locked by its own worker, the instance worker fails on `first`'s config: `first` has the error, `second` has none and an older `second` error stays untouched.
 history:
 - at: 2026-12-08T22:04:28.279980+00:00
   actor: claude
@@ -29,3 +37,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:10:46.433115+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:10:52.137187+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb1f85347260742c4e1def1948ba7f18c01a41029b88014d207515e937f47b9f
+- at: 2026-12-09T11:11:43.594826+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines

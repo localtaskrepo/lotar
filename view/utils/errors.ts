@@ -5,3 +5,8 @@ export function errorMessage(error: unknown): string {
     }
     return ''
 }
+
+/** An `Error`'s message, or any other thrown value as text. */
+export function errorText(error: unknown): string {
+    return error instanceof Error ? error.message : String(error)
+}

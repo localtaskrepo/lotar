@@ -1,5 +1,5 @@
 import type { TaskDTO } from '../api/types'
-import type { AutomationEventKey, AutomationRecord } from './automationRules'
+import { EVENT_ALIAS_TO_KEY, type AutomationEventKey, type AutomationRecord } from './automationRules'
 import { displayText } from './text'
 
 /**
@@ -30,43 +30,6 @@ const TRIGGER_TEXT: Record<AutomationEventKey, string> = {
     sprint_started: "a task's sprint starts",
     sprint_closed: "a task's sprint closes",
     released: "a task's release ships",
-}
-
-const HOOK_TO_EVENT: Record<string, AutomationEventKey> = {
-    start: 'start',
-    match: 'start',
-    created: 'created',
-    updated: 'updated',
-    assigned: 'assigned',
-    commented: 'commented',
-    sprint_changed: 'sprint_changed',
-    release_changed: 'release_changed',
-    job_start: 'job_start',
-    job_started: 'job_start',
-    complete: 'complete',
-    success: 'complete',
-    job_success: 'complete',
-    job_completed: 'complete',
-    error: 'error',
-    failure: 'error',
-    job_failure: 'error',
-    job_failed: 'error',
-    cancel: 'cancel',
-    job_cancel: 'cancel',
-    job_cancelled: 'cancel',
-    pause: 'pause',
-    job_pause: 'pause',
-    job_paused: 'pause',
-    manual: 'manual',
-    unblocked: 'unblocked',
-    archived: 'archived',
-    unarchived: 'unarchived',
-    deleted: 'deleted',
-    restored: 'restored',
-    moved: 'moved',
-    sprint_started: 'sprint_started',
-    sprint_closed: 'sprint_closed',
-    released: 'released',
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -297,7 +260,7 @@ export function describeAutomationRule(rule: AutomationRecord, index = 0): Autom
     const on = rule.on && typeof rule.on === 'object' && !Array.isArray(rule.on) ? (rule.on as AutomationRecord) : {}
     const triggers: AutomationRuleDescription['triggers'] = []
     for (const [hook, action] of Object.entries(on)) {
-        const event = HOOK_TO_EVENT[hook]
+        const event = EVENT_ALIAS_TO_KEY[hook]
         if (!event) continue
         triggers.push({ event, when: TRIGGER_TEXT[event], steps: describeActionSteps(action) })
     }

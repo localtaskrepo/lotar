@@ -761,6 +761,7 @@ import UiSelect from '../components/UiSelect.vue'
 import { showToast } from '../components/toast'
 import './config-form.css'
 import { useConfigForm } from '../composables/useConfigForm'
+import { useBeforeUnloadWarning } from '../composables/useBeforeUnloadWarning'
 import { refreshCompletionPoliciesForScope } from '../composables/useCompletionPolicy'
 import { useConfigScope } from '../composables/useConfigScope'
 import { notifyProjectsChanged } from '../composables/useProjects'
@@ -1186,16 +1187,8 @@ async function requestScope(next: string) {
 
 onBeforeRouteLeave(() => confirmDiscard('Leaving this page discards the changes you have not saved.'))
 
-function warnBeforeUnload(event: BeforeUnloadEvent) {
-  if (!hasChanges.value) return
-  event.preventDefault()
-  event.returnValue = ''
-}
-onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
-onBeforeUnmount(() => {
-  window.removeEventListener('beforeunload', warnBeforeUnload)
-  discardPrompt.value?.resolve(false)
-})
+useBeforeUnloadWarning(() => hasChanges.value)
+onBeforeUnmount(() => discardPrompt.value?.resolve(false))
 
 const automationSourceLabel = computed(() => {
   switch (automationSource.value) {

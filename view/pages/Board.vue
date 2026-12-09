@@ -1565,13 +1565,6 @@ onUnmounted(() => {
   align-items: center;
 }
 
-.board-chips-row__right {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-left: auto;
-}
-
 /* Sort field and direction read as one control. */
 .board-chips-row__sort {
   display: inline-flex;

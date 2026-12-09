@@ -5,13 +5,13 @@
 </template>
 
 <script setup lang="ts">
+import type { SprintMetric } from '../../composables/useSprintAnalytics'
 import { CategoryScale, Chart, Legend, LineController, LineElement, LinearScale, PointElement, Tooltip } from 'chart.js'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { resolveCssVar } from '../../utils/theme'
 import type { SprintBurndownPointPayload } from '../../api/types'
 
 Chart.register(LineController, LineElement, PointElement, CategoryScale, LinearScale, Tooltip, Legend)
-
-type SprintMetric = 'tasks' | 'points' | 'hours'
 
 const props = withDefaults(
   defineProps<{
@@ -29,14 +29,6 @@ const props = withDefaults(
 
 const canvasEl = shallowRef<HTMLCanvasElement | null>(null)
 const chart = shallowRef<Chart<'line'> | null>(null)
-
-function resolveCssVar(name: string, fallback?: string) {
-  if (typeof window === 'undefined') return fallback ?? ''
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name)?.trim()
-  if (value) return value
-  if (fallback) return fallback
-  return getComputedStyle(document.body).color
-}
 
 function formatLabel(value: string) {
   try {

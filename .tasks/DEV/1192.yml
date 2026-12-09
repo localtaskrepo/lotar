@@ -3,9 +3,9 @@ status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-08T10:25:17.213632+00:00
-modified: 2026-12-09T10:41:05.760397+00:00
+modified: 2026-12-09T11:16:11.727209+00:00
 relationships:
   related:
   - DEV-1175
@@ -13,6 +13,7 @@ relationships:
   - DEV-1190
   - DEV-1223
   - DEV-1249
+  - DEV-1234
 comments:
 - date: 2026-12-09T04:33:24.907676+00:00
   author: claude
@@ -144,9 +145,80 @@ comments:
     - **Other points:** probe = bind, the 90 min max wait with the `lsof` hint, EPERM/EACCES-only in Rust and `scripts/check-lock.mjs`, and the handoff via `ForJob::TimedOut` in `merge.rs` all look right. Each has a unit test.
     - **Reran:** `npm ci` (passed) and `cargo nextest run -p lotar-agent check_lock a_queued_merge a_merge_held` (29 passed). `git merge-tree main HEAD` merges cleanly. Only `4fc801fe0` (DEV-1249) touched these paths on main since the branch point. Did not rerun `npm run lint` or the full suites: the merge runs them.
     - **Accepted by the ticket:** a merge whose agent runs `lotar agent check-lock` still leaves a file that holds later check runs for up to 30 s until it goes stale. No tickets filed.
+- date: 2026-12-09T10:58:42.400781+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1192` is in `main`.
+
+    - Rebased `agent/DEV-1192` onto `main` (`c9cc8cc5072e`): `981d7f6c8afc`
+    - Waited 9 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `981d7f6c8afc`: https://github.com/localtaskrepo/lotar/actions/runs/48283694378
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1192` onto `main` (`b229e6977248`): `ed489c78a5fc`
+    - The CI run passed on `981d7f6c8afc`, and the rebase onto `main` was clean: `ed489c78a5fc` landed without a new run
+    - Fast-forwarded `main` to `ed489c78a5fc`
+    - Amended the pending `.tasks` changes into the merged commit: `083750d661bd`
+    - Pushed 6 commits to `origin/main`
+  report:
+    commits:
+    - hash: 2493c84bc
+      what: 'DEV-1269 Load supervisor counts light jobs against its allowance: fix jobs wait and get paused for jobs that add no CPU'
+    - hash: f7f5db893
+      what: 'DEV-1257 Job worktrees copy node_modules: a QIS job takes 1.5 GB, about 100 GB across parked tickets'
+    - hash: e8d2ea1c9
+      what: 'DEV-1270 Docs suggest light: true for review jobs, which compile and run checks here'
+    - hash: e086a31be
+      what: DEV-1170 Job agents' lotar ran without the home config's agent profiles from 2026-12-08 03:57Z
+    - hash: b229e6977
+      what: DEV-1264 A command runner's call to sweep_leftovers has no test through run_command
+    - hash: 083750d66
+      what: 'DEV-1192 Check lock: queued merges never join the line, a wildcard listener makes the queue think the lock is held, Rust waits have no limit'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283694378, on `981d7f6c8afc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283694378, on `981d7f6c8afc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283694378, on `981d7f6c8afc` before a clean rebase'
+- date: 2026-12-09T11:13:01.630860+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 083750d661bd12dd2e2f454499ab581283bc8d9a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
+- date: 2026-12-09T11:15:43.147434+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: spawnSync lotar ETIMEDOUT Revisions: `@localtaskrepo/lotar` at `083750d66`, `step lotar` at `083750d66`.'
+- date: 2026-12-09T11:15:43.772022+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e9abdad3227335f0b644428d5c6e42c6dc13a5f4b52368e8316fe59cf278f0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9f50a3230ebdac7f3ef8c4ff6ca0731f27bb5224296967097c4bcd5c0935fea
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: medium. Port behaviour **verified** with node; Rust paths and starvation not run.
 
@@ -176,8 +248,7 @@ description: |-
 tags:
 - backend
 - agent
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-08T10:25:18.295170+00:00
   actor: claude
@@ -317,3 +388,37 @@ history:
   - field: tags
     old: backend, agent, review-returned, review-returned-twice, review-passed
     new: backend, agent, review-returned, review-returned-twice
+- at: 2026-12-09T10:58:44.289780+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, review-returned, review-returned-twice
+    new: backend, agent, live-pending
+- at: 2026-12-09T11:11:20.306930+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T11:11:30.951625+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T11:13:33.093816+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T11:15:40.220994+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T11:16:11.727209+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox

@@ -14,6 +14,7 @@
 <script setup lang="ts">
 import { ArcElement, Chart, Legend as ChartLegend, DoughnutController, Tooltip } from 'chart.js'
 import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
+import { resolveCssVar } from '../utils/theme'
 
 Chart.register(DoughnutController, ArcElement, Tooltip, ChartLegend)
 
@@ -85,14 +86,6 @@ const cutoutValue = computed(() => {
   const percent = diameter ? Math.min(95, Math.max(0, (innerDiameter / diameter) * 100)) : 0
   return `${percent}%`
 })
-
-function resolveCssVar(name: string, fallback?: string) {
-  if (typeof window === 'undefined') return fallback ?? ''
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name)?.trim()
-  if (value) return value
-  if (fallback) return fallback
-  return getComputedStyle(document.body).color
-}
 
 function upsertChart() {
   if (!canvasEl.value) return

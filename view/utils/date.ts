@@ -25,11 +25,6 @@ export function parseTaskDate(value?: string | null): Date | null {
     return parsed
 }
 
-export function parseTaskDateToMillis(value?: string | null): number | null {
-    const date = parseTaskDate(value)
-    return date ? date.getTime() : null
-}
-
 export function startOfLocalDay(date: Date): Date {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }

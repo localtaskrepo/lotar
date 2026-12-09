@@ -4,8 +4,10 @@
  * policy so every number is reproducible in tests.
  */
 import type { TaskDTO } from '../api/types'
+import { startOfLocalDay } from './date'
 import { itemAt } from './lookup'
 import { parseEffort } from './taskSort'
+import { projectOf } from './text'
 
 export const DAY_MS = 86_400_000
 
@@ -79,7 +81,7 @@ export interface StatusChange {
     next: string | null
 }
 
-export interface TaskTimeline {
+export interface StatusTimeline {
     task: TaskDTO
     created: number | null
     /** Status changes, oldest first. */
@@ -105,14 +107,9 @@ export interface CompletionLookup {
     doneLabels(task: TaskDTO): readonly string[]
 }
 
-export function projectOf(id: string): string {
-    const dash = id.lastIndexOf('-')
-    return dash > 0 ? id.slice(0, dash) : ''
-}
-
-function readHistory(task: TaskDTO): { changes: StatusChange[]; entries: TaskTimeline['entries'] } {
+function readHistory(task: TaskDTO): { changes: StatusChange[]; entries: StatusTimeline['entries'] } {
     const changes: StatusChange[] = []
-    const entries: TaskTimeline['entries'] = []
+    const entries: StatusTimeline['entries'] = []
     for (const entry of Array.isArray(task.history) ? task.history : []) {
         const at = parseTime(entry.at)
         if (at === null) continue
@@ -164,7 +161,7 @@ export function inferInitialStatuses(tasks: readonly TaskDTO[]): Map<string, str
     return out
 }
 
-const timelineCache = new WeakMap<TaskDTO, { signature: string; timeline: TaskTimeline }>()
+const timelineCache = new WeakMap<TaskDTO, { signature: string; timeline: StatusTimeline }>()
 
 /**
  * Timeline of one task. Cached per task object: the task store replaces the
@@ -174,7 +171,7 @@ export function buildTimeline(
     task: TaskDTO,
     completion: CompletionLookup,
     initialStatus: string | null = null,
-): TaskTimeline {
+): StatusTimeline {
     const isDone = completion.isTaskDone(task)
     const doneKeys = new Set(completion.doneLabels(task).map(statusKey))
     const signature = `${isDone}|${[...doneKeys].join(',')}|${initialStatus ?? ''}`
@@ -210,7 +207,7 @@ export function buildTimeline(
     const last = changes[changes.length - 1]
     const doneAt = isDone ? (doneCandidate ?? (last ? last.at : created)) : null
     const currentKey = statusKey(task.status)
-    const timeline: TaskTimeline = {
+    const timeline: StatusTimeline = {
         task,
         created,
         changes,
@@ -227,14 +224,14 @@ export function buildTimeline(
 }
 
 /** Cycle time (start of work to done) in days, when both ends are known. */
-export function cycleDays(timeline: TaskTimeline): number | null {
+export function cycleDays(timeline: StatusTimeline): number | null {
     const { startedAt, doneAt } = timeline
     if (startedAt === null || doneAt === null || doneAt < startedAt) return null
     return (doneAt - startedAt) / DAY_MS
 }
 
 /** Lead time (creation to done) in days. */
-export function leadDays(timeline: TaskTimeline): number | null {
+export function leadDays(timeline: StatusTimeline): number | null {
     const { created, doneAt } = timeline
     if (created === null || doneAt === null || doneAt < created) return null
     return (doneAt - created) / DAY_MS
@@ -293,10 +290,8 @@ export function unitsIn(range: Range, unit: BucketUnit): number {
 const SHORT_DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 const MONTH = new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit' })
 
-function startOfLocalDay(at: number): number {
-    const date = new Date(at)
-    date.setHours(0, 0, 0, 0)
-    return date.getTime()
+function startOfLocalDayMs(at: number): number {
+    return startOfLocalDay(new Date(at)).getTime()
 }
 
 /**
@@ -311,14 +306,14 @@ export function bucketsFor(range: Range): Bucket[] {
     const unit = bucketUnitFor(range)
     const buckets: Bucket[] = []
     if (unit === 'day') {
-        for (let at = startOfLocalDay(range.start); at < range.end;) {
+        for (let at = startOfLocalDayMs(range.start); at < range.end;) {
             const next = new Date(at)
             next.setDate(next.getDate() + 1)
             buckets.push(bucket(at, next.getTime(), SHORT_DATE.format(at), range))
             at = next.getTime()
         }
     } else if (unit === 'week') {
-        const first = new Date(startOfLocalDay(range.start))
+        const first = new Date(startOfLocalDayMs(range.start))
         first.setDate(first.getDate() - ((first.getDay() + 6) % 7))
         for (let at = first.getTime(); at < range.end;) {
             const next = new Date(at)
@@ -327,7 +322,7 @@ export function bucketsFor(range: Range): Bucket[] {
             at = next.getTime()
         }
     } else {
-        const first = new Date(startOfLocalDay(range.start))
+        const first = new Date(startOfLocalDayMs(range.start))
         first.setDate(1)
         for (let at = first.getTime(); at < range.end;) {
             const next = new Date(at)
@@ -413,7 +408,7 @@ export function durationHistogram(days: readonly number[]): HistogramBin[] {
  * the fraction of completed tasks that passed through the status.
  */
 export function timeInStatus(
-    timelines: readonly TaskTimeline[],
+    timelines: readonly StatusTimeline[],
     range: Range,
     completion: CompletionLookup,
 ): Array<{ status: string; days: number; share: number }> {
@@ -453,7 +448,7 @@ export function timeInStatus(
 }
 
 /** Whether a completed task met its due date (end of the due day, local). */
-export function metDueDate(timeline: TaskTimeline): boolean | null {
+export function metDueDate(timeline: StatusTimeline): boolean | null {
     const due = timeline.task.due_date
     if (!due || timeline.doneAt === null) return null
     const dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(due)
@@ -481,7 +476,7 @@ export function effortTotals(tasks: readonly TaskDTO[]): EffortTotals {
 }
 
 /** History entries and comments per actor within `range` (edits, moves, comments). */
-export function activityByActor(timelines: readonly TaskTimeline[], range: Range): CountEntry[] {
+export function activityByActor(timelines: readonly StatusTimeline[], range: Range): CountEntry[] {
     const counts = new Map<string, number>()
     for (const timeline of timelines) {
         for (const entry of timeline.entries) {
@@ -500,7 +495,7 @@ export function activityByActor(timelines: readonly TaskTimeline[], range: Range
  * for backlog trends. Reopened work counts as open from its reopening.
  */
 export function openAtBucketEnds(
-    timelines: readonly TaskTimeline[],
+    timelines: readonly StatusTimeline[],
     buckets: readonly Bucket[],
     now: number,
 ): number[] {

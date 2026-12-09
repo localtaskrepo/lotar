@@ -174,6 +174,7 @@
 </template>
 
 <script setup lang="ts">
+import type { SprintMetric } from '../../composables/useSprintAnalytics'
 import { computed, onMounted, onUnmounted, ref, toRefs, watch } from 'vue'
 import type {
   SprintBurndownResponse,
@@ -190,8 +191,6 @@ import UiLoader from '../UiLoader.vue'
 import BurndownChart from './BurndownChart.vue'
 import SprintHealthWidget from './SprintHealthWidget.vue'
 import VelocityTrend from './VelocityTrend.vue'
-
-type SprintMetric = 'tasks' | 'points' | 'hours'
 
 type TabKey = 'burndown' | 'velocity' | 'health' | 'history'
 

@@ -3,7 +3,7 @@ import { computed, nextTick, reactive, watch } from 'vue'
 import { isListRow, type TaskDTO } from '../../api/types'
 import { toDateInputValue } from '../../utils/date'
 import { applyTaskSnapshot, isDeletedTask } from '../../utils/text'
-import type { TaskPanelFormState } from './useTaskPanelPersistence'
+import { valuesEqual, type TaskPanelFormState } from './useTaskPanelPersistence'
 
 /** Task fields the panel edits and keeps in step with outside changes. */
 export type ExternalSyncField =
@@ -77,26 +77,6 @@ function compareModified(next: string | undefined, current: string | undefined):
 function normalizeSprints(values: unknown): number[] {
     if (!Array.isArray(values)) return []
     return Array.from(new Set(values.map(Number).filter((value) => Number.isFinite(value)))).sort((a, b) => a - b)
-}
-
-function valuesEqual(a: unknown, b: unknown): boolean {
-    if (a === b) return true
-    if (Array.isArray(a) && Array.isArray(b)) {
-        return a.length === b.length && a.every((value, index) => valuesEqual(value, b[index]))
-    }
-    if (a && b && typeof a === 'object' && typeof b === 'object') {
-        const aKeys = Object.keys(a)
-        const bKeys = Object.keys(b)
-        return (
-            aKeys.length === bKeys.length &&
-            aKeys.every(
-                (key) =>
-                    Object.prototype.hasOwnProperty.call(b, key) &&
-                    valuesEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
-            )
-        )
-    }
-    return false
 }
 
 /**

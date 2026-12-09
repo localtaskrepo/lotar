@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from '../utils/errors'
 import { useProjectNames } from '../composables/useProjectNames'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
@@ -132,7 +133,7 @@ async function submit() {
     }
     emit('added', name.value)
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = errorText(err)
   } finally {
     submitting.value = false
   }

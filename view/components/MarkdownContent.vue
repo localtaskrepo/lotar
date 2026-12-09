@@ -53,6 +53,7 @@ function loadPreview(id: string, fetch: (id: string) => Promise<TaskDTO>): Promi
 </script>
 
 <script setup lang="ts">
+import { errorText } from '../utils/errors'
 import { computed, defineAsyncComponent, inject, shallowRef, useTemplateRef, watch } from 'vue'
 import { routerKey } from 'vue-router'
 import { api } from '../api/client'
@@ -221,7 +222,7 @@ async function drawDiagrams() {
     await (await loadWithInPlaceRecovery(() => import('../utils/mermaid'))).drawDiagrams(element)
   } catch (error) {
     if (element !== root.value) return
-    diagramError.value = (error instanceof Error ? error.message : String(error)).trim() || 'download failed'
+    diagramError.value = errorText(error).trim() || 'download failed'
   }
 }
 

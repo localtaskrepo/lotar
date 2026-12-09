@@ -15,19 +15,10 @@ export interface TaskTableProps {
     selectable?: boolean
     selectedIds?: string[]
     projectKey?: string
-    bulk?: boolean
-    showBulkControls?: boolean
     touches?: Record<string, TaskTouch>
     sprintLookup?: Record<number, { label: string; state?: string }>
     /** Release names by id for the Releases column (DEV-393). */
     releaseLookup?: Record<number, { label: string; state?: string }>
-    sprintOptions?: Array<{ value: string; label: string }>
-    sprintSelection?: string
-    allowClosedSprint?: boolean
-    hasSprints?: boolean
-    hasMissingSprints?: boolean
-    missingSprintMessage?: string
-    sprintsLoading?: boolean
     /**
      * Controlled sort state. When provided, the table renders it as-is (the
      * caller owns ordering, typically server-side), header clicks emit
@@ -54,15 +45,6 @@ export interface TaskTableEmit {
     (event: 'sprint-remove', id: string): void
     (event: 'release-add', id: string): void
     (event: 'update:selectedIds', value: string[]): void
-    (event: 'update:bulk', value: boolean): void
-    (event: 'bulk-assign'): void
-    (event: 'bulk-unassign'): void
-    (event: 'add'): void
-    (event: 'update:sprint-selection', value: string): void
-    (event: 'update:allow-closed-sprint', value: boolean): void
-    (event: 'bulk-sprint-add'): void
-    (event: 'bulk-sprint-remove'): void
-    (event: 'bulk-delete'): void
 }
 
 const SORT_KEY = 'lotar.taskTable.sort'
@@ -290,10 +272,6 @@ export function useTaskTableState(props: Readonly<TaskTableProps>, emit: TaskTab
         emit('update:selectedIds', [...selected.value])
     }
 
-    function onToggleBulk(event: Event) {
-        emit('update:bulk', (event.target as HTMLInputElement).checked)
-    }
-
     function fmtDate(value: string) {
         const formatted = formatTaskDate(value)
         if (formatted) return formatted
@@ -353,7 +331,6 @@ export function useTaskTableState(props: Readonly<TaskTableProps>, emit: TaskTab
         isSelected,
         toggleOne,
         toggleAll,
-        onToggleBulk,
         projectOf,
         numericOf,
         fmtDate,

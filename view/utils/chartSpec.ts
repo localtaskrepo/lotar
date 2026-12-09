@@ -3,6 +3,8 @@
 // show the block as code; the web view draws it, or shows the code with the
 // reason it could not.
 
+import { errorText } from './errors'
+
 export type ChartType = 'bar' | 'line' | 'pie'
 
 export interface ChartSeries {
@@ -49,7 +51,7 @@ export function parseChartSpec(text: string): ChartParseResult {
     try {
         raw = JSON.parse(text)
     } catch (error) {
-        return fail(`not valid JSON (${error instanceof Error ? error.message : String(error)})`)
+        return fail(`not valid JSON (${errorText(error)})`)
     }
     if (!isRecord(raw)) return fail('the spec must be a JSON object')
 

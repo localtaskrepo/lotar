@@ -1,3 +1,4 @@
+import { errorText } from './errors'
 import { loadWithInPlaceRecovery } from './chunkLoad'
 import './mermaid.css'
 
@@ -108,7 +109,7 @@ function isDownloadError(error: unknown): error is Error {
 }
 
 function errorMessage(error: unknown): string {
-    const text = error instanceof Error ? error.message : String(error)
+    const text = errorText(error)
     return text.trim() || 'Mermaid could not read it'
 }
 

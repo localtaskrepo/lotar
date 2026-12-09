@@ -96,6 +96,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from '../utils/errors'
 import { computed, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
 import type { AgentJob, AgentProfileInfo } from '../api/types'
@@ -190,7 +191,7 @@ async function submit() {
     })
     emit('started', response.job)
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = errorText(err)
   } finally {
     submitting.value = false
   }

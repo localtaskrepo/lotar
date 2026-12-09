@@ -78,6 +78,7 @@
  * (`store.restore`, the panel `restored` emit) pass `{ restore: true }`,
  * and SSE DTOs use the internal always-live write path.
  */
+import { errorText } from '../utils/errors'
 import { computed, shallowRef, triggerRef, type ComputedRef, type ShallowRef } from 'vue'
 import type { ApiClient } from '../api/client'
 import { api } from '../api/client'
@@ -883,7 +884,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             entry.runs += 1
             entry.exact = false
             entry.status.value = 'error'
-            entry.error.value = err instanceof Error ? err.message : String(err)
+            entry.error.value = errorText(err)
         } finally {
             entry.inFlight -= 1
             if (entry.runningGeneration === generation) entry.runningGeneration = null
@@ -1019,7 +1020,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             if (generation !== entry.generation) return { total: 0 }
             entry.runs += 1
             entry.status.value = 'error'
-            entry.error.value = err instanceof Error ? err.message : String(err)
+            entry.error.value = errorText(err)
             return { total: 0 }
         }
     }
@@ -1066,7 +1067,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                         // evict it.
                         if (!hasNewerEntityWrite(id, requestClock)) tombstoneEntity(id)
                     } else {
-                        fetchOneError.value = retryErr instanceof Error ? retryErr.message : String(retryErr)
+                        fetchOneError.value = errorText(retryErr)
                     }
                     return null
                 }
@@ -1078,7 +1079,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             } else {
                 // Transient failure (network/5xx): retain the entity and surface the
                 // error instead of silently dropping data.
-                fetchOneError.value = err instanceof Error ? err.message : String(err)
+                fetchOneError.value = errorText(err)
             }
             return null
         }

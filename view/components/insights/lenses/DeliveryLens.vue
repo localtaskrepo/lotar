@@ -96,10 +96,10 @@ import {
   durationHistogram,
   formatDays,
   percentile,
-  projectOf,
   timeInStatus,
   unitsIn,
 } from '../../../utils/insightsMetrics'
+import { projectOf } from '../../../utils/text'
 import BarList from '../BarList.vue'
 import type { BarRow } from '../insightsTypes'
 import ChartCard from '../ChartCard.vue'

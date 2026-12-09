@@ -72,22 +72,6 @@ describe('TaskTable', () => {
         expect(firstRowDesc.text()).toContain('Bravo')
     })
 
-    it('persists column toggles in localStorage', async () => {
-        const wrapper = mount(TaskTable, { props: { tasks, projectKey: 'PRJ' } })
-        // open popover
-        const columnsButton = wrapper.findAll('button.btn').find((b) => b.text().includes('Columns'))!
-        await columnsButton.trigger('click')
-        const labels = wrapper.findAll('label.column-option')
-        const tagsCheckbox = labels.find((l) => l.text().trim() === 'Tags')!.find('input[type="checkbox"]')
-        await tagsCheckbox.setValue(false)
-        // close
-        const closeButton = wrapper.findAll('button.btn').find((b) => b.text().trim() === 'Close')!
-        await closeButton.trigger('click')
-        const saved = JSON.parse(localStorage.getItem('lotar.taskTable.columns::PRJ') || '[]')
-        expect(saved).toBeInstanceOf(Array)
-        expect(saved).not.toContain('tags')
-    })
-
     it('reorders columns via drag and drop and persists', async () => {
         const wrapper = mount(TaskTable, { props: { tasks, projectKey: 'PRJ' } })
 
@@ -115,45 +99,6 @@ describe('TaskTable', () => {
         expect(savedOrder.indexOf('priority')).toBeLessThan(savedOrder.indexOf('status'))
     })
 
-    it('keeps column order stable across toggles', async () => {
-        localStorage.setItem(
-            'lotar.taskTable.columnOrder::PRJ',
-            JSON.stringify([
-                'id',
-                'title',
-                'priority',
-                'status',
-                'assignee',
-                'tags',
-                'modified',
-                'reporter',
-                'sprints',
-                'due_date',
-                'task_type',
-                'effort',
-            ]),
-        )
-
-        const wrapper = mount(TaskTable, { props: { tasks, projectKey: 'PRJ' } })
-
-        const labels = () => wrapper.findAll('button.header-button .header-button__label').map((n) => n.text())
-
-        const before = labels()
-        expect(before.indexOf('Priority')).toBeLessThan(before.indexOf('Status'))
-
-        await wrapper.find('button.btn').trigger('click')
-        const popoverLabels = wrapper.findAll('label.column-option')
-        const priorityCheckbox = popoverLabels
-            .find((l) => l.text().trim() === 'Priority')!
-            .find('input[type="checkbox"]')
-
-        await priorityCheckbox.setValue(false)
-        await priorityCheckbox.setValue(true)
-
-        const after = labels()
-        expect(after.indexOf('Priority')).toBeLessThan(after.indexOf('Status'))
-    })
-
     it('uses per-project sort keys', async () => {
         localStorage.clear()
         const w1 = mount(TaskTable, { props: { tasks, projectKey: 'P1' } })
@@ -168,22 +113,6 @@ describe('TaskTable', () => {
         const s2 = JSON.parse(localStorage.getItem('lotar.taskTable.sort::P2') || '{}')
         expect(s1.key).toBe('title')
         expect(s2.key).toBe('status')
-    })
-
-    it('shows selected count out of total when bulk is enabled', () => {
-        const wrapper = mount(TaskTable, {
-            props: {
-                tasks,
-                bulk: true,
-                selectable: true,
-                selectedIds: ['PRJ-1'],
-                statuses: ['open', 'in-progress', 'done'],
-            },
-        })
-
-        const label = wrapper.find('.columns-control__selected')
-        expect(label.exists()).toBe(true)
-        expect(label.text()).toBe('Selected: 1 / 2')
     })
 
     it('renders sprint chips with non-breaking labels', () => {

@@ -417,26 +417,6 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         return !valuesEqual(current, sentValue)
     }
 
-    function valuesEqual(a: unknown, b: unknown): boolean {
-        if (a === b) return true
-        if (Array.isArray(a) && Array.isArray(b)) {
-            return a.length === b.length && a.every((value, index) => valuesEqual(value, b[index]))
-        }
-        if (a && b && typeof a === 'object' && typeof b === 'object') {
-            const aKeys = Object.keys(a)
-            const bKeys = Object.keys(b)
-            return (
-                aKeys.length === bKeys.length &&
-                aKeys.every(
-                    (key) =>
-                        key in (b as Record<string, unknown>) &&
-                        valuesEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
-                )
-            )
-        }
-        return false
-    }
-
     function normalizeSprints(values: number[] | undefined | null): number[] {
         if (!Array.isArray(values)) return [] as number[]
         const unique = Array.from(new Set(values.filter((value) => Number.isFinite(value))))
@@ -705,4 +685,25 @@ export function useTaskPanelPersistence(options: UseTaskPanelPersistenceOptions)
         loadTask,
         activeSaves,
     }
+}
+
+/** Deep equality for task field values (JSON data: scalars, arrays, plain objects). */
+export function valuesEqual(a: unknown, b: unknown): boolean {
+    if (a === b) return true
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((value, index) => valuesEqual(value, b[index]))
+    }
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+        const aKeys = Object.keys(a)
+        const bKeys = Object.keys(b)
+        return (
+            aKeys.length === bKeys.length &&
+            aKeys.every(
+                (key) =>
+                    key in (b as Record<string, unknown>) &&
+                    valuesEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]),
+            )
+        )
+    }
+    return false
 }

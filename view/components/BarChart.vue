@@ -8,6 +8,7 @@
 import { BarController, BarElement, CategoryScale, Chart, LinearScale, Tooltip } from 'chart.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, shallowRef, watch, watchEffect } from 'vue'
 import { titleCase } from '../utils/text'
+import { resolveCssVar } from '../utils/theme'
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip)
 
@@ -73,14 +74,6 @@ const categories = computed(() => {
   })
   return Array.from(set)
 })
-
-function resolveCssVar(name: string, fallback?: string) {
-  if (typeof window === 'undefined') return fallback ?? ''
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name)?.trim()
-  if (value) return value
-  if (fallback) return fallback
-  return getComputedStyle(document.body).color
-}
 
 function formatCategoryLabel(key: string) {
   if (!key) return 'Other'

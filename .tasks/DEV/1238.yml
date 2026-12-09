@@ -1,14 +1,42 @@
 title: 'Hosted push and fetch to an agent host have no time limit: a hung git on the host blocks set-up and job end'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T21:54:05.317833+00:00
-modified: 2026-12-08T21:54:06.647952+00:00
+modified: 2026-12-09T11:13:58.536351+00:00
 relationships:
   related:
   - DEV-1197
+comments:
+- date: 2026-12-09T11:13:35.593252+00:00
+  author: claude
+  text: |-
+    Host push and fetch now stop after 10 min and fail as a host that doesn't answer.
+
+    - Found: `git()` in `hosted.rs` already stopped push and fetch at 120s (`GIT_TIMEOUT * 6`), but a timeout read "could not run git", not as an unreachable host, and 120s is short for a first push of the whole history.
+    - `Hosted::transfer` now runs the push, the fetch and the side-ref push in `bring_back_so_far`, with `TRANSFER_LIMIT` = `GIT_LONG_TIMEOUT` (10 min). Tests can shorten it with `LOTAR_TEST_T3_LIMIT_MS`, as `Ssh::run` does (DEV-1197).
+    - A timeout reads `dyson doesn't answer over ssh: nothing within …, so git was stopped`.
+    - New test `a_push_or_fetch_that_hangs_on_the_host_ends_at_its_limit`: a fake ssh that runs `exec sleep 600`. Push and fetch both end in about 1s.
+  report:
+    commits:
+    - hash: d9f36e66a
+      what: host push, fetch and side-ref push bounded at 10 min, fail as a host that doesn't answer
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/hosted::|agent_hosts::/)'
+      result: passed
+      reason: 59 tests
+    - command: cargo clippy -p lotar-agent --all-targets
+      result: passed
+    - command: cargo fmt --check -p lotar-agent
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: Rust-only change, clippy and fmt ran; merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcdfe0e14bd6a9287ff6b939320ec10df3f655722d10a55d14cd9d049b03861e
 description: |-
   Found by the DEV-1197 review. DEV-1197 bounded every `Ssh::run`, but `Hosted::push`, `fetch` and the side-ref push (`crates/lotar-agent/src/services/agent_job_service/hosted.rs` `push` ~:322, `fetch` ~:333, ~:424) run `git push/fetch` over `core.sshCommand` through the local `git()` helper (~:558) with no limit. ServerAliveInterval ends a dead connection, not a git-receive-pack/upload-pack that hangs on the host, so set-up (before the cancel check) or job end waits on it and keeps the host slot.
 
@@ -29,3 +57,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:10:44.857049+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:10:50.191872+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcdfe0e14bd6a9287ff6b939320ec10df3f655722d10a55d14cd9d049b03861e
+- at: 2026-12-09T11:13:58.536351+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -141,6 +141,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from '../../utils/errors'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '../../api/client'
 import type {
@@ -224,7 +225,7 @@ async function load() {
     error.value = ''
   } catch (err) {
     if (request !== generation) return
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = errorText(err)
   } finally {
     if (request === generation) loading.value = false
   }
@@ -329,7 +330,7 @@ async function toggleThread(job: AgentJob) {
     mergeThread(job.id, response.events)
     threadErrors.value = { ...threadErrors.value, [job.id]: '' }
   } catch (err) {
-    threadErrors.value = { ...threadErrors.value, [job.id]: err instanceof Error ? err.message : String(err) }
+    threadErrors.value = { ...threadErrors.value, [job.id]: errorText(err) }
   } finally {
     threadLoading.value = { ...threadLoading.value, [job.id]: false }
   }

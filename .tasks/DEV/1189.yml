@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-retry-after-claude'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T10:56:50.183487+00:00
+modified: 2026-12-09T11:13:34.062235+00:00
 relationships:
   related:
   - DEV-1175
@@ -158,6 +158,36 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI failed the new JS sccache test on ubuntu-26.04 (uutils sleep ignores a link named sccache); the fix agent''s diagnosis in comment #6 needs no decision of yours.'
+- date: 2026-12-09T11:10:23.767579+00:00
+  author: automation
+  text: The fix agent's job job-20261209T104750.399Z-32 failed (lotar agent logs job-20261209T104750.399Z-32); @fix-retry retries it on branch agent/DEV-1189.
+- date: 2026-12-09T11:12:49.838313+00:00
+  author: claude
+  text: |-
+    Fixed the CI failure: the fake `sccache` client in both tests is now a link to node, which ignores argv[0].
+
+    - Confirmed in `ubuntu:26.04` (Docker): a link to `/bin/sleep` named `sccache` exits at once: "Security violation: Requested utility `sccache` does not match executable name".
+    - `scripts/tests/check-lock.test.mjs`: the client links `process.execPath` and runs `-e 'setTimeout(…)'`. `fakeCheck` now takes `sleeper` as a command with args.
+    - `check_lock.rs` test: the client links the real node (`node -p process.execPath`). If the client didn't wait at least 2 s, the script exits 7, so the test can no longer pass vacuously on Linux.
+    - Without the fix (macOS), both tests fail: JS "Ended this run after 4 s", Rust `Ok(124)`. With the fix, both pass, and the JS suite also passes 15/15 in ubuntu:26.04.
+    - Amended into `0956ada56` (signed). No guidance finding.
+  report:
+    commits:
+    - hash: 0956ada56
+      what: fake sccache client is a link to node, not /bin/sleep
+    checks:
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 15/15 macOS, 15/15 in ubuntu:26.04 docker
+    - command: cargo nextest run -p lotar-agent check_lock
+      result: passed
+      reason: 23/23 macOS
+    - command: npm run lint
+      result: passed
+    - command: Rust test on Linux
+      result: not_run
+      reason: Docker daemon stopped mid-job; CI runs it
+    next: Review, then merge with a CI run on ubuntu-26.04
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -187,6 +217,7 @@ tags:
 - backend
 - agent
 - retry-fix
+- fix-retried
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -330,3 +361,21 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af822483cba908e8f6ef07ac4117813e44b0bc81f81ec27f25efce93ee341da06
+- at: 2026-12-09T11:09:58.207485+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: backend, agent, retry-fix
+    new: backend, agent, retry-fix, fix-retried
+- at: 2026-12-09T11:13:34.062235+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'

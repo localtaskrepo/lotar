@@ -54,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from '../utils/errors'
 import { computed, ref, useId } from 'vue'
 import { api } from '../api/client'
 import type { AgentJobTranscript } from '../api/types'
@@ -95,7 +96,7 @@ async function load(after: number) {
       expired.value = true
       return
     }
-    const message = err instanceof Error ? err.message : String(err)
+    const message = errorText(err)
     error.value =
       err instanceof TypeError || !navigator.onLine
         ? `Could not reach LoTaR to load the conversation (${message}).`

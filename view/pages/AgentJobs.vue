@@ -414,6 +414,7 @@
 </template>
 
 <script setup lang="ts">
+import { errorText } from '../utils/errors'
 import PageHeader from '../components/PageHeader.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
@@ -537,7 +538,7 @@ async function moveQueueEntry(entry: AgentQueuedTicket, to: AgentQueueMove) {
     queue.value = response.queue
     moveError.value = ''
   } catch (err) {
-    moveError.value = `Couldn't move ${entry.ticket_id}: ${err instanceof Error ? err.message : String(err)}`
+    moveError.value = `Couldn't move ${entry.ticket_id}: ${errorText(err)}`
   } finally {
     movingKey.value = null
   }
@@ -775,7 +776,7 @@ async function refresh(options: { silent?: boolean } = {}) {
     applyQueue(jobsResponse)
   } catch (err) {
     if (reportErrors && myRefresh === refreshSeq) {
-      error.value = err instanceof Error ? err.message : String(err)
+      error.value = errorText(err)
     }
   } finally {
     if (myRefresh === refreshSeq) {
@@ -910,7 +911,7 @@ async function loadLogs(id: string) {
     const response = await api.getAgentJobLogs(id)
     updateLogEntries(id, response.events)
   } catch (err) {
-    logsError.value[id] = err instanceof Error ? err.message : String(err)
+    logsError.value[id] = errorText(err)
   } finally {
     logsLoading.value[id] = false
   }
@@ -945,7 +946,7 @@ async function cancel(id: string) {
     }
     await refreshQueue()
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = errorText(err)
   }
 }
 
@@ -982,7 +983,7 @@ async function confirmStopAll() {
     stopAllDialogOpen.value = false
   } catch (err) {
     // Keep the dialog open so the failure is visible and retry remains possible.
-    stopAllError.value = err instanceof Error ? err.message : String(err)
+    stopAllError.value = errorText(err)
   } finally {
     stopAllSubmitting.value = false
   }
@@ -1006,7 +1007,7 @@ async function sendMessage(id: string) {
     // participate in the sequence-keyed dedup.
     setMessageDraft(id, '')
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = errorText(err)
   }
 }
 
@@ -1016,7 +1017,7 @@ async function answerQuestion(job: AgentJob, option: string) {
     const response = await api.answerAgentJob({ id: job.id, request: job.question.request, option })
     mergeJob(response.job)
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err)
+    error.value = errorText(err)
   }
 }
 

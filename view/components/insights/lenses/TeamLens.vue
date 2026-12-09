@@ -87,7 +87,7 @@ import {
   effortTotals,
   formatDays,
   percentile,
-  type TaskTimeline,
+  type StatusTimeline,
 } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
 import ChartCard from '../ChartCard.vue'
@@ -134,7 +134,7 @@ function sortPeople(key: PersonSort) {
 
 const people = computed<PersonRow[]>(() => {
   // One pass over open and completed work.
-  const groups = new Map<string, { open: TaskDTO[]; done: TaskTimeline[]; wip: TaskTimeline[] }>()
+  const groups = new Map<string, { open: TaskDTO[]; done: StatusTimeline[]; wip: StatusTimeline[] }>()
   const group = (key: string) => {
     let entry = groups.get(key)
     if (!entry) groups.set(key, (entry = { open: [], done: [], wip: [] }))

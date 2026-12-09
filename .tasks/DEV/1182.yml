@@ -1,16 +1,105 @@
 title: 'Web UI: dead code, small duplicates and an overdue check that can disagree with the rest of the UI'
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:24:24.667633+00:00
-modified: 2026-12-09T10:44:03.873340+00:00
+modified: 2026-12-09T11:16:12.514640+00:00
 relationships:
   related:
   - DEV-1174
+comments:
+- date: 2026-12-09T10:58:56.576483+00:00
+  author: claude
+  text: |-
+    Done: dead code removed, duplicates merged, and dependency cards now take overdue from the same policy as the rest of the UI.
+
+    - **Overdue:** `DependencyCardDetails` uses `useCompletionPolicy().isTaskOverdue` (server due bucket, `done_states`). New `DependencyCardDetails.spec.ts`: 2 of its 3 tests failed before the fix.
+    - **Dead code:** `useSavedViews` and its spec; client `getAgentJob` and `activitySeries`; unused automationRules exports (summary helpers, option lists, labels); `parseTaskDateToMillis`, `DEFAULT_TASK_SORT_*`, `isThemeId`.
+    - **TaskTable toolbar:** the unreachable built-in toolbar is removed with its bulk menu, props, emits and CSS. TasksList keeps its own toolbar.
+    - **Duplicates:** one definition each for the sprint label and state class, hook→event map, `projectOf`, `startOfLocalDay`, `versionFieldNames`, `valuesEqual`, the beforeunload guard (`useBeforeUnloadWarning`), `resolveCssVar` and `SprintMetric`. The insights `TaskTimeline` is now `StatusTimeline`. 25 error-text copies use a new `errorText` in `utils/errors.ts`.
+    - **Kept on purpose:** `EVENT_LABELS` and `TRIGGER_TEXT` (their texts differ); error sites with a fixed fallback string (`useRelationshipGraph`, `AgentT3Thread`, `ConfigAppearanceSection`); the `AgentJobStatusResponse` type (REST contract); `errorMessage` (returns '' for non-Error throws).
+    - **Stale CSS:** removed unused rules in TaskPanel, SprintsList, Board and AutomationView.
+    - **Screenshots:** 7 attached before/after sheets (Tasks, Dependencies, Sprints, Boards, Automations, Config, Agents) in light and dark at 1920, 1440 and 390 px, on the Atlas demo data. They show no visual change; the only differences are timestamps.
+  report:
+    commits:
+    - hash: 6b8860e0c
+      what: dead code, duplicates, overdue fix in dependency cards
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts (targeted, 850 tests)
+      result: passed
+    - command: npm run -s test:ui:agent
+      result: passed
+    - command: vue-tsc --project view/tsconfig.json --noEmit
+      result: passed
+    - command: oxlint view
+      result: passed
+    - command: eslint changed files
+      result: passed
+    - command: tsc --project smoke/tsconfig.json
+      result: passed
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    - command: cargo clippy / fmt
+      result: not_run
+      reason: no Rust changes
+    next: Review and merge agent/DEV-1182
+- date: 2026-12-09T11:05:38.398639+00:00
+  author: claude
+  text: |-
+    Review: passed. `6b8860e0c` does what "Done when" asks; the overdue fix is test-backed and checked in the browser.
+
+    - **Read:** the ticket, the fix comment, DEV-1174 and the diff `main...HEAD` (48 files, all under `view/`). `view/` has no commits on main since the branch base, so nothing it relies on has changed.
+    - **Overdue:** `DependencyCardDetails.vue` now uses `useCompletionPolicy().isTaskOverdue`. With the old component restored, 2 of the 3 tests in `DependencyCardDetails.spec.ts` fail, as claimed.
+    - **Browser (Atlas demo, this branch's UI):** I chained ATLS-22 (Done, due 12/1) → ATLS-21 (due 12/11) → ATLS-27 (InProgress, due 12/5). Only ATLS-27 shows overdue (red), on the dependency card and in the Tasks list, in light and dark at 1920, 1440 and 390 px. The fix agent's 7 before/after sheets are attached and show no visual change.
+    - **Dead code and CSS:** none of the removed classes is used anywhere in `view/`, `smoke/`, `src/` or `crates/`. The SprintsList `.filter-field` and `.columns-popover` rules matched only elements nested inside `SprintViewSettings` and `ColumnsMenu`, which scoped CSS never reaches, so removing them changes nothing.
+    - **Duplicates:** `EVENT_ALIAS_TO_KEY` matches the old `HOOK_TO_EVENT` exactly. `resolveCssVar`, `valuesEqual`, `startOfLocalDay` and the sprint label and state class behave as before. Each `versionFieldNames` caller now sorts the result itself. No `err instanceof Error ? … : String(err)` copy is left outside `utils/errors.ts`.
+    - **Small differences, not worth a ticket:** the insights `projectOf` now uses `parseTaskId`, so a malformed ID gives `''` instead of its prefix; real task IDs are unaffected. `useBeforeUnloadWarning` no longer sets `event.returnValue`; current browsers prompt on `preventDefault()` alone, but Chromium before 119 does not.
+    - **Reran:** `npm ci`, the new spec before and after the fix, `npm run -s test:ui:agent` (1710 passed), `npm run -s lint:frontend`, `npx oxlint`, `npx eslint view`, and `prettier --check` on the changed files: all passed. Not run: smoke, clippy and `cargo fmt` (the merge runs them; no Rust changed).
+    - **Tickets filed:** none.
+- date: 2026-12-09T11:16:12.514640+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1192.yml
+    ```.
+
+    - Rebased `agent/DEV-1182` onto `main` (`083750d661bd`): `1ab77d04db6f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `1ab77d04db6f`: https://github.com/localtaskrepo/lotar/actions/runs/48287913247
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1182` onto `main` (`724bce387e0a`): `b30c9e726822`
+    - The CI run passed on `1ab77d04db6f`, and the rebase onto `main` was clean: `b30c9e726822` landed without a new run
+    - Fast-forwarded `main` to `b30c9e726822`
+    - Amended the pending `.tasks` changes into the merged commit: `0118c1739e08`
+  report:
+    commits:
+    - hash: 724bce387
+      what: DEV-1234 Release v0.16.13
+    - hash: b30c9e726
+      what: 'DEV-1182 Web UI: dead code, small duplicates and an overdue check that can disagree with the rest of the UI'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48287913247, on `1ab77d04db6f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48287913247, on `1ab77d04db6f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48287913247, on `1ab77d04db6f` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10f804eb64e8112b80b8173f080e492b4932239d2dd252365ebc55ebeadec79a
+- attachment: DEV-1182-agents-before-after.09769b92b93d16774de27146c2faaf9c.png
+- attachment: DEV-1182-automations-before-after.41ece2bbaea1082a6f4c2d947088977c.png
+- attachment: DEV-1182-boards-before-after.5f7659a55a6c2155fdba8acc02cee4e6.png
+- attachment: DEV-1182-config-before-after.2e96a15ff45e42198737f78777c639a6.png
+- attachment: DEV-1182-deps-before-after.dc18466d7cd7637bb34042d93850b156.png
+- attachment: DEV-1182-sprints-before-after.b4628b3e2a5cff18314e4262a6f77619.png
+- attachment: DEV-1182-tasks-before-after.ad702cf7a51cd1813a386a710131e65f.png
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Dead items checked by grep across `view/`, `smoke/`, `scripts/`.
 
@@ -37,7 +126,7 @@ description: |-
   ## Done when
   - [ ] Overdue: a dependency-graph card (`DependencyCardDetails.vue`) says overdue exactly when `useCompletionPolicy().isTaskOverdue(task)` does, the predicate the task list, Board, hover card and sprints use. The task's own `task_state` (done states, server due bucket and day) wins over the browser's local day and over the graph node's `is_done`. A card without task data shows no due line, as before. A spec fails before the fix and passes after.
   - [ ] Dead: each listed symbol, file, toolbar and CSS rule is gone or, if a grep over `view/`, `smoke/`, `scripts/` and the Rust templates finds a caller, kept and named in the hand-off comment. Tests that only covered removed code go with it; the toolbar-free `TaskTable` keeps its tests for what stays.
-  - [ ] Duplicates: each listed pair has one definition that the others import; the two `TaskTimeline` types get distinct names. `err instanceof Error ? err.message : String(err)` is replaced by `errorMessage` (`utils/errors.ts`) where the result is the same; a site where it differs (a different fallback) stays and is named.
+  - [ ] Duplicates: each listed pair has one definition that the others import; the two `TaskTimeline` types get distinct names. `err instanceof Error ? err.message : String(err)` is replaced by one shared helper in `utils/errors.ts` (`errorText`; `errorMessage` returns '' for non-Error throws, so it is not the same) where the result is the same; a site where it differs (a different fallback) stays and is named.
   - [ ] No behaviour change other than the overdue fix: `npm run lint` and the vitest specs for the touched files pass.
   - [ ] UI: before/after screenshots of a dependency-graph card with a due date attached (ui tag).
 tags:
@@ -64,3 +153,70 @@ history:
   changes:
   - field: description
     new: +7 -0 lines
+- at: 2026-12-09T10:58:27.669859+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1182-agents-before-after.09769b92b93d16774de27146c2faaf9c.png
+- at: 2026-12-09T10:58:27.763392+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1182-automations-before-after.41ece2bbaea1082a6f4c2d947088977c.png
+- at: 2026-12-09T10:58:27.851539+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1182-boards-before-after.5f7659a55a6c2155fdba8acc02cee4e6.png
+- at: 2026-12-09T10:58:27.933773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1182-config-before-after.2e96a15ff45e42198737f78777c639a6.png
+- at: 2026-12-09T10:58:28.026949+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1182-deps-before-after.dc18466d7cd7637bb34042d93850b156.png
+- at: 2026-12-09T10:58:28.113504+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1182-sprints-before-after.b4628b3e2a5cff18314e4262a6f77619.png
+- at: 2026-12-09T10:58:28.198188+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1182-tasks-before-after.ad702cf7a51cd1813a386a710131e65f.png
+- at: 2026-12-09T10:58:37.100974+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-09T10:59:14.664138+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T11:05:40.315081+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-09T11:05:47.426257+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui

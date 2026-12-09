@@ -19,7 +19,6 @@ import type {
     AgentJobLogsResponse,
     AgentJobMessageRequest,
     AgentJobMessageResponse,
-    AgentJobStatusResponse,
     AgentProfileCreateRequest,
     AgentProfilesResponse,
     ApiEnvelope,
@@ -487,9 +486,6 @@ export const api = {
     listAgentJobs(params: { status?: string; ticket_id?: string } = {}): Promise<AgentJobListResponse> {
         return get('/api/jobs', params)
     },
-    getAgentJob(id: string): Promise<AgentJobStatusResponse> {
-        return get('/api/jobs/get', { id })
-    },
     runAgentJob(payload: AgentJobCreateRequest): Promise<AgentJobCreateResponse> {
         return post('/api/jobs', payload)
     },
@@ -548,12 +544,6 @@ export const api = {
     },
 
     // Activity
-    activitySeries(
-        group: 'author' | 'day' | 'week' | 'project',
-        params: { since?: string; until?: string; project?: string } = {},
-    ): Promise<Array<{ key: string; count: number; last_date: string }>> {
-        return get('/api/activity/series', { group, ...params })
-    },
     activityFeed(
         params: { since?: string; until?: string; project?: string; limit?: number } = {},
     ): Promise<ActivityFeedItem[]> {

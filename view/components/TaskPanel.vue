@@ -3339,13 +3339,6 @@ textarea {
   height: 1em;
 }
 
-.task-panel__attachment-thumb {
-  width: 1em;
-  height: 1em;
-  object-fit: cover;
-  border-radius: var(--radius-sm, 0.25rem);
-}
-
 .task-panel__staged-thumb {
   width: 22px;
   height: 22px;
@@ -3391,74 +3384,6 @@ textarea {
   flex: 1;
   /* Inputs keep a wide default size; let them shrink on phones. */
   min-width: 0;
-}
-
-.task-panel__relations {
-  display: grid;
-  gap: var(--space-2, 0.5rem);
-}
-
-.task-panel__relation {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1, 0.25rem);
-  font-size: var(--text-sm, 0.875rem);
-}
-
-.task-panel__relation-input {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1, 0.25rem);
-}
-
-.task-panel__relation-input .input {
-  width: 100%;
-}
-
-.task-panel__relation-suggest {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  list-style: none;
-  margin: 0;
-  padding: var(--space-1, 0.25rem) 0;
-  border: 1px solid var(--color-border, var(--border));
-  border-radius: var(--radius-md, 0.375rem);
-  background: var(--color-bg, var(--bg));
-  box-shadow: var(--shadow-sm);
-  max-height: 220px;
-  overflow-y: auto;
-  z-index: var(--z-control-popover);
-}
-
-.task-panel__relation-suggest li {
-  padding: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1, 0.25rem);
-  cursor: pointer;
-}
-
-.task-panel__relation-suggest li:hover,
-.task-panel__relation-suggest li.active {
-  background: color-mix(in oklab, var(--color-surface, var(--bg)) 82%, transparent);
-}
-
-.task-panel__relation-suggest li strong {
-  font-weight: 600;
-}
-
-.task-panel__relation-suggest li span {
-  font-size: var(--text-xs, 0.75rem);
-  color: var(--color-muted, var(--muted));
-}
-
-.task-panel__group-header {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
 }
 
 .task-panel__history-scroll {
@@ -3678,11 +3603,6 @@ textarea {
   gap: var(--space-2, 0.5rem);
   flex-wrap: wrap;
   margin-top: var(--space-2, 0.5rem);
-}
-
-.task-panel__reference-expand {
-  font-size: var(--text-xs, 0.75rem);
-  padding: var(--space-1, 0.25rem) var(--space-2, 0.5rem);
 }
 
 .task-panel__reference-line {

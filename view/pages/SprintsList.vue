@@ -817,7 +817,7 @@ import { buildServerFilter, listFromCsv, useProjectFilterSync } from '../composa
 import { useColumns } from '../composables/useColumns'
 import { useColumnDragReorder } from '../composables/useColumnDragReorder'
 import { ensureCompletionPolicies, useCompletionPolicy } from '../composables/useCompletionPolicy'
-import { DEFAULT_VELOCITY_PARAMS, useSprintAnalytics } from '../composables/useSprintAnalytics'
+import { DEFAULT_VELOCITY_PARAMS, useSprintAnalytics, type SprintMetric } from '../composables/useSprintAnalytics'
 import { useSprints, useSprintFilterOptions } from '../composables/useSprints'
 import { useReleaseFilterOptions, useReleases } from '../composables/useReleases'
 import { useSprintForm } from '../composables/useSprintForm'
@@ -848,7 +848,6 @@ import {
 
 type ColumnKey = import('../composables/useColumns').ColKey
 
-type SprintMetric = 'tasks' | 'points' | 'hours'
 type AnalyticsTab = 'burndown' | 'velocity' | 'health' | 'history'
 type TimeRangeKey = import('../components/SprintViewSettings.vue').SprintTimeRangeKey
 
@@ -2860,83 +2859,6 @@ onUnmounted(() => {
   position: relative;
 }
 
-.filter-field {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 160px;
-}
-
-.filter-field > .muted {
-  position: absolute;
-  left: 0;
-  bottom: calc(100% + 2px);
-  font-size: var(--text-xs, 0.75rem);
-  line-height: 1.2;
-  pointer-events: none;
-}
-
-.filter-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: var(--text-sm, 0.875rem);
-  color: var(--color-muted);
-}
-
-.filter-meta__primary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
-}
-
-.filter-meta__actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.filter-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  align-self: flex-end;
-  padding-bottom: 2px;
-}
-
-.filter-checkbox input {
-  margin: 0;
-}
-
-.columns-button-wrapper {
-  position: relative;
-}
-
-.columns-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2, 0.5rem);
-  min-height: var(--control-height);
-}
-
-.columns-popover {
-  position: absolute;
-  margin-top: var(--space-2, 0.5rem);
-  padding: var(--space-3, 0.75rem);
-  min-width: 220px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg, 0.75rem);
-  background: var(--color-bg);
-  box-shadow: var(--shadow-popover);
-  top: calc(100% + var(--space-2, 0.5rem));
-  right: 0;
-  z-index: var(--z-popover);
-}
-
 .hint {
   margin: -4px 0 0;
 }
@@ -3262,24 +3184,6 @@ onUnmounted(() => {
   opacity: 0.65;
 }
 
-.columns-popover .column-option.is-draggable {
-  cursor: grab;
-}
-
-.columns-popover .column-option.is-drag-over {
-  outline: 1px dashed var(--color-border, var(--border));
-  outline-offset: 2px;
-  border-radius: var(--radius-sm, 0.25rem);
-}
-
-.columns-popover .column-option.is-drag-over.is-drag-over--after {
-  outline-style: solid;
-}
-
-.columns-popover .column-option.is-dragging {
-  opacity: 0.65;
-}
-
 .sort-glyph {
   font-size: 0.75rem;
   opacity: 0.8;
@@ -3350,12 +3254,6 @@ onUnmounted(() => {
 .badge--muted {
   background: color-mix(in oklab, var(--color-muted) 20%, transparent);
   color: var(--color-muted);
-}
-
-.filter-meta__actions .create-sprint-button {
-  font-weight: 600;
-  padding: 0 var(--space-4, 1rem);
-  gap: var(--space-2, 0.5rem);
 }
 
 .create-sprint-button:hover {
@@ -3445,10 +3343,6 @@ onUnmounted(() => {
 @media (max-width: 720px) {
   .sprint-table {
     min-width: 560px;
-  }
-  .filter-meta {
-    flex-direction: column;
-    align-items: flex-start;
   }
   .group-actions {
     width: 100%;
