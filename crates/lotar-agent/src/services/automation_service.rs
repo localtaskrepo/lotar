@@ -2362,15 +2362,27 @@ fn run_and_wait(mut cmd: Command, timeout: std::time::Duration, ignore_failure: 
         None => Err(LoTaRError::ValidationError(format!("{RUN_TIMED_OUT} {}s and was stopped", timeout.as_secs()))),
         Some(status) if !status.success() && !ignore_failure => {
             let detail = err.trim();
-            Err(LoTaRError::ValidationError(if detail.is_empty() {
-                format!("Automation run command failed with status {status}")
-            } else {
-                format!("Automation run command failed with status {status}: {detail}")
-            }))
+            Err(LoTaRError::ValidationError(if detail.is_empty() { format!("{RUN_FAILED} {status}") } else { format!("{RUN_FAILED} {status}: {detail}") }))
         }
         Some(status) => Ok((output, Some(status).filter(|status| !status.success()))),
     }
 }
+
+/// Times a run whose write met a busy storage lock runs again (DEV-1265):
+/// with the 2-second lock wait, the last one starts 30 s after the first.
+const RUN_BUSY_RERUNS: u32 = 4;
+
+/// How long a `run` command's lotar writes wait for a busy storage lock,
+/// unless `LOTAR_STORAGE_LOCK_WAIT_MS` says otherwise.
+const RUN_LOCK_WAIT_MS: u64 = 30_000;
+
+/// Whether a waited-for run failed on a write a busy storage lock refused.
+fn met_busy_lock(err: &LoTaRError) -> bool {
+    matches!(err, LoTaRError::ValidationError(msg) if msg.starts_with(RUN_FAILED) && crate::storage::safety::names_busy_storage_lock(msg))
+}
+
+/// How a waited-for run whose command failed fails.
+const RUN_FAILED: &str = "Automation run command failed with status";
 
 /// How a waited-for run that ran out of time fails.
 const RUN_TIMED_OUT: &str = "Automation run command did not finish within";
@@ -2390,6 +2402,7 @@ fn build_shell_command(raw: &str) -> (String, Vec<String>) {
 }
 
 /// A `run` with its templates expanded: what runs, where and how.
+#[derive(Clone)]
 struct PreparedRun {
     program: String,
     args: Vec<String>,
@@ -2411,7 +2424,27 @@ fn execute_run_action(
     let prepared = prepare_run(run, task, config, tasks_dir, context, tmpl)?;
     let shown = shown_command(&prepared);
     let started = Instant::now();
-    let result = execute_prepared_run(prepared, &task.id);
+    let mut result = execute_prepared_run(prepared.clone(), &task.id);
+    // A write the busy storage lock refused didn't run: the run runs again,
+    // each wait twice the last, from the lock's own wait (DEV-1265). The
+    // owner's answers to four tickets were lost to one busy lock.
+    let mut wait = crate::storage::safety::storage_lock_wait();
+    for rerun in 1..=RUN_BUSY_RERUNS {
+        if !result.as_ref().is_err_and(met_busy_lock) {
+            break;
+        }
+        note_run(format!(
+            "Automation rule '{}' ran `{shown}` on {}: a storage lock was busy; run {} of {} in {}.",
+            context.rule,
+            task.id,
+            rerun + 1,
+            RUN_BUSY_RERUNS + 1,
+            format_duration(wait)
+        ));
+        std::thread::sleep(wait);
+        wait = wait.saturating_mul(2);
+        result = execute_prepared_run(prepared.clone(), &task.id);
+    }
     let took = format_duration(started.elapsed());
     note_run(match &result {
         Ok(None) => format!("Automation rule '{}' started `{shown}` on {} (wait: false, so its end isn't logged here).", context.rule, task.id),
@@ -2564,6 +2597,11 @@ fn prepare_run(
 
     let cwd = resolve_run_cwd(tasks_dir, cwd.as_deref())?;
     let mut merged_env = build_automation_env(task, config, tasks_dir, context);
+    // A command's own writes wait longer for a busy lock than a person's
+    // (DEV-1265): a write that gives up leaves the command half done.
+    if std::env::var_os(crate::storage::safety::STORAGE_LOCK_WAIT_ENV).is_none() {
+        merged_env.insert(crate::storage::safety::STORAGE_LOCK_WAIT_ENV.to_string(), RUN_LOCK_WAIT_MS.to_string());
+    }
     merged_env.extend(env);
     Ok(PreparedRun { program, args, env: merged_env, cwd, ignore_failure, wait, timeout })
 }
@@ -3294,6 +3332,22 @@ fn apply_action_steps(
                     let text =
                         format!("Automation rule '{}' stopped its run on {}: {why}. The rule's actions after it didn't run.", action_context.rule, current.id);
                     if let Err(note) = append_automation_comment(storage, &current.id, &text) {
+                        eprintln!("[lotar][warn] {text} (no comment on the ticket: {note})");
+                    }
+                } else if met_busy_lock(&err) {
+                    // Its runs all met the busy lock: the ticket says so once
+                    // the lock frees (DEV-1265).
+                    let why = match &err {
+                        LoTaRError::ValidationError(msg) => msg.clone(),
+                        other => other.to_string(),
+                    };
+                    let text = format!(
+                        "Automation rule '{}' ran its command on {} {} times; each time a storage lock was busy and a write it made did not run. The rule's actions after it didn't run. {why}",
+                        action_context.rule,
+                        current.id,
+                        RUN_BUSY_RERUNS + 1
+                    );
+                    if let Err(note) = retry_while_busy(|| append_automation_comment(storage, &current.id, &text)) {
                         eprintln!("[lotar][warn] {text} (no comment on the ticket: {note})");
                     }
                 }

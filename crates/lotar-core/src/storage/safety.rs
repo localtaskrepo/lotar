@@ -134,13 +134,24 @@ pub fn check_no_storage_lock(what: &str) {
 pub const STORAGE_LOCK_WAIT_ENV: &str = "LOTAR_STORAGE_LOCK_WAIT_MS";
 const DEFAULT_STORAGE_LOCK_WAIT: Duration = Duration::from_secs(2);
 
+/// How long [`acquire_storage_lock`] waits for a busy lock.
+pub fn storage_lock_wait() -> Duration {
+    crate::utils::time::env_millis(STORAGE_LOCK_WAIT_ENV, DEFAULT_STORAGE_LOCK_WAIT)
+}
+
+/// Whether `text` (a command's output) holds a write a busy storage lock
+/// refused: that write did not run, and runs once the lock frees (DEV-1265).
+pub fn names_busy_storage_lock(text: &str) -> bool {
+    text.lines().any(|line| line.contains("is still busy after") && line.contains("mutation was not run"))
+}
+
 /// Acquire an exclusive advisory directory lock, retrying contention for up
 /// to two seconds. The returned file owns the lock; dropping it releases the
 /// lock on success, error, or panic. The lock file itself must not be removed.
 /// Do not sweep atomic-write temp files here: other writers need not hold this
 /// lock, so even an exclusive lock does not prove that their temp files are orphaned.
 pub fn acquire_storage_lock(target_dir: &Path, lock_name: &str) -> std::io::Result<StorageLock> {
-    acquire_storage_lock_within(target_dir, lock_name, crate::utils::time::env_millis(STORAGE_LOCK_WAIT_ENV, DEFAULT_STORAGE_LOCK_WAIT))
+    acquire_storage_lock_within(target_dir, lock_name, storage_lock_wait())
 }
 
 /// [`acquire_storage_lock`] with its own wait for a busy lock.

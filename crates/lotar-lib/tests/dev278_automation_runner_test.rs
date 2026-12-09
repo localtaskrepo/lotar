@@ -108,3 +108,62 @@ fn cooldowns_hold_across_processes() {
     let task = std::fs::read_to_string(fixtures.tasks_root.join("AR").join("1.yml")).unwrap();
     assert_eq!(task.matches("Daily nag").count(), 1, "{task}");
 }
+
+/// A run whose command fails on a busy storage lock (`lotar comment` in
+/// standards' inbox relay, DEV-1265): `$1` runs it once more for each line
+/// in `tries` while fewer than `$2` lines are there.
+const BUSY_ONCE: &str = "    - name: relay\n      on:\n        updated:\n          run:\n            command: sh\n            args: ['-c', 'echo try >> tries; [ $(wc -l < tries) -gt $0 ] && exit 0; echo \"Error: IO error: Storage lock /x/INBOX/.task.lock is still busy after 2 seconds; retry after the other writer finishes; mutation was not run\" >&2; exit 1', '{fails}']\n";
+
+fn lotar_quick_locks(fixtures: &TestFixtures, args: &[&str]) -> std::process::Output {
+    common::lotar_cmd().unwrap().current_dir(fixtures.get_temp_path()).env("LOTAR_STORAGE_LOCK_WAIT_MS", "50").args(args).output().unwrap()
+}
+
+/// DEV-1265: the owner's answers in INBOX were lost when the relay's
+/// `lotar comment` met a busy lock. The run runs again and succeeds.
+#[test]
+fn a_run_that_meets_a_busy_lock_runs_again_and_succeeds() {
+    let fixtures = with_rules(&BUSY_ONCE.replace("{fails}", "1"));
+    lotar(&fixtures, &["add", "one"], "");
+    std::fs::remove_file(fixtures.get_temp_path().join("tries")).ok();
+    let out = lotar_quick_locks(&fixtures, &["priority", "AR-1", "High"]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let tries = std::fs::read_to_string(fixtures.get_temp_path().join("tries")).unwrap();
+    assert_eq!(tries.lines().count(), 2, "one busy run, then one that succeeds");
+    let task = std::fs::read_to_string(fixtures.tasks_root.join("AR").join("1.yml")).unwrap();
+    assert!(!task.contains("storage lock was busy"), "{task}");
+}
+
+/// DEV-1265: a run that meets the busy lock on every try stops after five
+/// and says so on the ticket, not only in a server log.
+#[test]
+fn a_run_the_busy_lock_keeps_failing_says_so_on_the_ticket() {
+    let fixtures = with_rules(&BUSY_ONCE.replace("{fails}", "99"));
+    lotar(&fixtures, &["add", "one"], "");
+    std::fs::remove_file(fixtures.get_temp_path().join("tries")).ok();
+    lotar_quick_locks(&fixtures, &["priority", "AR-1", "High"]);
+    let tries = std::fs::read_to_string(fixtures.get_temp_path().join("tries")).unwrap();
+    assert_eq!(tries.lines().count(), 5, "the first run and four more");
+    let task = std::fs::read_to_string(fixtures.tasks_root.join("AR").join("1.yml")).unwrap();
+    assert!(task.contains("ran its command on AR-1 5 times; each time a storage lock was busy"), "{task}");
+}
+
+/// DEV-1265: a run command's own lotar writes wait 30 s for a busy lock,
+/// not a person's 2 s: a write that gives up leaves the command half done.
+#[test]
+fn a_run_commands_writes_wait_longer_for_a_busy_lock() {
+    let fixtures = with_rules(
+        "    - name: wait\n      on:\n        updated:\n          run:\n            command: sh\n            args: ['-c', 'echo \"$LOTAR_STORAGE_LOCK_WAIT_MS\" > wait']\n",
+    );
+    lotar(&fixtures, &["add", "one"], "");
+    let out = common::lotar_cmd()
+        .unwrap()
+        .current_dir(fixtures.get_temp_path())
+        .env_remove("LOTAR_STORAGE_LOCK_WAIT_MS")
+        .args(["priority", "AR-1", "High"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(std::fs::read_to_string(fixtures.get_temp_path().join("wait")).unwrap().trim(), "30000");
+    lotar_quick_locks(&fixtures, &["priority", "AR-1", "Low"]);
+    assert_eq!(std::fs::read_to_string(fixtures.get_temp_path().join("wait")).unwrap().trim(), "50", "a set wait is kept");
+}

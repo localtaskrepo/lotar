@@ -1,11 +1,10 @@
 title: 'CPU gate holds jobs that use almost no local CPU: 95 inbox triage jobs waited behind other repos'' builds'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T08:27:03.688578+00:00
-modified: 2026-12-09T09:09:57.806925+00:00
+modified: 2026-12-09T09:28:06.378462+00:00
 relationships:
   related:
   - DEV-1265
@@ -13,6 +12,8 @@ relationships:
   - DEV-1270
   - DEV-1243
   - DEV-1223
+  - DEV-1242
+  - DEV-1234
 comments:
 - date: 2026-12-09T08:45:53.399833+00:00
   author: claude
@@ -58,8 +59,44 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1266` onto `main` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs`; lotar aborted the rebase, `agent/DEV-1266` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T09:20:56.376221+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `a7a28aae0` on main.
+
+    - Rebase onto `263fbbd34` (DEV-1242) conflicted in `agent_queue_service.rs`: one line, where main switched to `self.mac_running` and the branch to the light-filtered `supervised`. Kept both: `supervised.filter(|allowance| self.mac_running >= allowance.jobs)`.
+    - DEV-1242's new test called the old signatures; adapted it as the branch did the other callers (`dequeue_startable(.., None, false)`, `slot_wait_reason(.., false)`). Targeted tests: 112 passed.
+    - CI passed on that commit (run `48266368971`), then main moved on (DEV-1223); the second rebase was clean, CI passed again on `b21215643`: https://github.com/localtaskrepo/lotar/actions/runs/48267898335
+    - `npm ci` ran after each rebase. Pending `.tasks` files folded into the commit. No rules or profiles changed: no `lotar trust`.
+    - No finding check command on the ticket to rerun.
+  report:
+    commits:
+    - hash: a7a28aae0
+      what: DEV-1266 light profiles start under the CPU hold (rebased on DEV-1242 and DEV-1223)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48267898335 on b21215643 (same tree as a7a28aae0 minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48267898335
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48267898335
+- date: 2026-12-09T09:27:51.559753+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: a7a28aae01fbebf1d445ee252b7d9fe77c38c287
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e609b9d340ec6b7b061e5eb1b0e11e1724be55273b7c6406b86d3c88134bcda
+releases:
+- 27
 description: 'Found 2026-12-09 (chief of staff): the standards queue held 86 triage and 9 triage-codex jobs (and 23 fix jobs) with ''waiting for memory or CPU: load average 70.8 ... (limit 4 per core: 56)'', held since 08:15Z. The load came from jobs already running in other repos (QIS-310 npm ci and astro check, GLIT-24 headless sim at 165%, GLIT-112 node tests) plus the idle-worker spin in DEV-1265. A triage job is an agent reading and editing one ticket: it adds almost no local CPU, so holding it does not lower the load, and the owner''s answered inbox tickets wait unprocessed. Proposal: a profile setting (for example agent.profiles.<name>.light: true, or a per-profile max_load_per_core) that lets light jobs start under the CPU gate while heavy ones (fix, merge) still wait; the memory and disk gates unchanged. Done when: with the load over the limit, a triage-profile job starts and a fix job stays held; lotar agent queue says which gate each waits for; tests; docs (the queue help).'
 tags:
 - health
@@ -132,3 +169,41 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1223"]}'
+- at: 2026-12-09T09:20:56.950634+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1242"]}'
+- at: 2026-12-09T09:21:05.132181+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T09:27:48.384714+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T09:27:51.865437+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T09:27:55.037476+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T09:27:58.237963+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T09:28:06.378462+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
