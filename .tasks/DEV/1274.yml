@@ -1,16 +1,16 @@
 title: 'Load supervisor: a T3 thread lotar takes over can''t be paused, its agent started before the job''s started_at'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T11:47:17.285502+00:00
-modified: 2026-12-09T13:37:39.312132+00:00
+modified: 2026-12-09T13:44:06.698656+00:00
 relationships:
   related:
   - DEV-1250
   - DEV-1241
   - DEV-1255
+  - DEV-1275
 comments:
 - date: 2026-12-09T13:18:16.229113+00:00
   author: claude
@@ -80,8 +80,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48311509421, on `4949ff22e91a` before a clean rebase'
+- date: 2026-12-09T13:43:57.448232+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 42c475b445834847a519526954a044e38fe0bb0b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04767d223d2addf3801324befa3521d4f8bfbffeebadc1c7fdcdcc5afbfe7c03
+releases:
+- 28
 description: |-
   Found in the review of DEV-1250.
 
@@ -97,8 +109,6 @@ description: |-
   - [ ] The bound is read once per pause (the job logs are not scanned every 5 s look); no session record or no saved job: `started_at` as before.
   - [ ] A unit test covers a taken-over job's pause.
   - Not in scope: processes `prepare_worktree` leaves running before `started_at` (third bullet above); a follow-up ticket if it matters.
-tags:
-- live-pending
 history:
 - at: 2026-12-09T11:47:26.058570+00:00
   actor: claude
@@ -159,3 +169,30 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-09T13:43:56.371053+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T13:43:57.690869+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T13:43:58.684044+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T13:43:59.899341+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T13:44:06.698656+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

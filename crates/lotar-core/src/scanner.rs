@@ -268,7 +268,7 @@ pub struct Scanner {
     exclude_ext: Option<Vec<String>>,              // lowercase extensions without dot
     signal_words: Vec<String>,                     // lowercase tokens like todo, fixme
     custom_ticket_key_regexes: Option<Vec<Regex>>, // configured ticket key patterns
-    enable_ticket_words: bool,                     // treat ticket keys as triggers
+    enable_ticket_words: bool,                     // treat issue types (Feature, Bug, ...) as triggers
     track_mentions: bool,                          // collect bare known-ticket mentions without signal words
     modified_only: bool,                           // limit scan to git-modified files
 }

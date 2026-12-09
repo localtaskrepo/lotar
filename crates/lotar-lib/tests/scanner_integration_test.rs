@@ -99,6 +99,26 @@ mod basic_scanning {
             .stdout(predicate::str::contains("Found 1 TODO comment(s):"))
             .stdout(predicate::str::contains("📄"));
     }
+
+    /// DEV-1222: context lines print under their finding's header, diff
+    /// style, not as path-headed blocks that read like extra findings.
+    #[test]
+    fn detailed_context_prints_under_each_finding() {
+        let test_fixtures = TestFixtures::new();
+        let temp_dir = test_fixtures.temp_dir.path();
+        fs::write(temp_dir.join("test.rs"), "// TODO: a\nfn x(){}\n// FIXME: b\n").unwrap();
+
+        let output = cargo_bin_in(&test_fixtures).args(["scan", "--dry-run", "--detailed", "--context", "1"]).output().unwrap();
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(!stdout.contains("test.rs:2"), "context line got its own header:\n{stdout}");
+        assert_eq!(stdout.matches("\n      fn x(){}\n").count(), 2, "one context line per finding:\n{stdout}");
+        let first = stdout.find("test.rs:1").expect("first finding");
+        let second = stdout.find("test.rs:3").expect("second finding");
+        let todo = stdout.find("    - // TODO: a").expect("first diff");
+        let context = stdout[first..].find("      fn x(){}").map(|at| at + first).expect("context of first");
+        assert!(first < todo && todo < context && context < second, "{stdout}");
+    }
 }
 
 // =============================================================================

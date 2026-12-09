@@ -802,6 +802,25 @@ fn test_validation_result_merge() {
     assert!(result1.has_warnings());
 }
 
+/// DEV-1222: a file pass and the resolved pass report the same alias error;
+/// merged, it shows once.
+#[test]
+fn validation_result_merge_skips_repeated_issues() {
+    use lotar::config::validation::errors::{ValidationError, ValidationResult};
+
+    let alias = || ValidationError::error(Some("branch_status_aliases".to_string()), "Alias 'qa' maps to 'QA'".to_string()).with_fix("Add 'QA'".to_string());
+    let mut result1 = ValidationResult::new();
+    result1.add_error(alias());
+    let mut result2 = ValidationResult::new();
+    result2.add_error(alias());
+    result2.add_error(ValidationError::error(Some("branch_status_aliases".to_string()), "Alias 'x' maps to 'X'".to_string()));
+
+    result1.merge(result2);
+
+    assert_eq!(result1.errors.len(), 2);
+    assert_eq!(result1.errors[1].message, "Alias 'x' maps to 'X'");
+}
+
 #[test]
 fn config_custom_fields_collision_rejected_global_and_project() {
     use lotar::config::operations::{save_global_config, save_project_config, update_config_field};

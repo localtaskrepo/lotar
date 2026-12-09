@@ -2216,7 +2216,7 @@ impl AutomationService {
     /// Run the rule runs skipped while this workspace was untrusted, once it
     /// is trusted (DEV-717, owner 2026-11-19: right away, but only those
     /// whose rule's `run` is unchanged; the others are listed, not run).
-    /// Each outcome is also a comment on its ticket.
+    /// A failed run is also a comment on its ticket, any other outcome a note.
     pub fn rerun_skipped_runs(tasks_dir: &Path) -> Vec<SkippedRunOutcome> {
         if !TrustService::allows_commands(tasks_dir) {
             return Vec::new();

@@ -122,10 +122,11 @@ impl HelpSystem {
     }
 
     fn collect_help_files(&self, files: &mut Vec<String>) {
+        // Topics are the top-level pages; nested files such as the agent
+        // skill's SKILL.md are no `lotar help <topic>` (DEV-1222).
         for (path, _) in HELP_DOCS {
-            let name = path.rsplit('/').next().unwrap_or(path);
-            if name.ends_with(".md") {
-                files.push(name.to_string());
+            if path.ends_with(".md") && !path.contains('/') {
+                files.push(path.to_string());
             }
         }
     }

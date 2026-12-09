@@ -1,16 +1,16 @@
 title: 'Dead Rust code: functions, a dependency and retired options with no callers'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:24:05.825506+00:00
-modified: 2026-12-09T13:38:34.757125+00:00
+modified: 2026-12-09T13:43:52.565565+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-152
   - DEV-1257
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:09:54.697932+00:00
   author: automation
@@ -152,9 +152,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48310441024, on `1128aff47b24` before a clean rebase'
+- date: 2026-12-09T13:43:43.153581+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 537deeff5209fe189f709b0b101e61386319e0df
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b7e0e2883ae36980c29f6570f8972f76bf573e26704cd00dedf9c8a1216fdf6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa597b43848708ece58152d679ebc7b2af2a7bcaa23349e62fff898f5d9636130
+releases:
+- 28
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Each item checked by a whole-repo grep over `crates/`, `src/`, `tests/` (no callers outside its own definition).
 
@@ -192,7 +204,6 @@ description: |-
   - [ ] Optional `pub` narrowing: not in this ticket (low value, wide diff); not done.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-08T10:24:06.919292+00:00
   actor: claude
@@ -302,3 +313,30 @@ history:
   - field: tags
     old: backend, fix-retried, review-returned
     new: backend, live-pending
+- at: 2026-12-09T13:43:41.402760+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T13:43:43.418046+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T13:43:44.751081+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-09T13:43:46.314510+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T13:43:52.565565+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

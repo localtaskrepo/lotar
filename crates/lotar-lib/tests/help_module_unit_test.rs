@@ -15,6 +15,16 @@ fn help_list_available() {
     assert!(result.is_ok());
 }
 
+/// DEV-1222: nested files (the agent skill's SKILL.md) are no topics.
+#[test]
+fn help_topics_list_only_top_level_pages() {
+    let help = HelpSystem::new(OutputFormat::Json, false);
+    let listed: serde_json::Value = serde_json::from_str(&help.list_available_help().expect("topics")).expect("json");
+    let topics = listed["available_help"].as_array().expect("array");
+    assert!(topics.iter().any(|t| t == "scan.md"), "{listed}");
+    assert!(!topics.iter().any(|t| t == "SKILL.md"), "{listed}");
+}
+
 #[test]
 fn help_alias_resolution() {
     let help = HelpSystem::new(OutputFormat::Text, false);

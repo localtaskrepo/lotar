@@ -1,11 +1,11 @@
 title: 'agent.md queue paragraph: false failed_start JSON claim, and the slot-lock sentence splits the retry text'
-status: Blocked
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T13:05:43.595451+00:00
-modified: 2026-12-09T13:07:16.311925+00:00
+modified: 2026-12-09T13:45:56.024318+00:00
 relationships:
   depends_on:
   - DEV-1207
@@ -20,6 +20,33 @@ comments:
     - The `failed_start` claim and the slot-lock sentence are DEV-1207's additions to `docs/help/agent.md`, only in `11fd71c58` on `agent/DEV-1207` (status Merging).
     - `grep -n "failed_start\|tried again" docs/help/agent.md` on main (`2148b45d8`) finds nothing, so there's nothing to edit here yet.
     - Added depends-on DEV-1207 and tag `waits`; continue once DEV-1207 is merged.
+- date: 2026-12-09T13:45:07.754671+00:00
+  author: claude
+  text: |-
+    Fixed both points in the `docs/help/agent.md` queue paragraph, in `7fde326c5`.
+
+    - JSON parenthetical now says `waits_for`: `AgentQueuedTicket` (`crates/lotar-core/src/api_types.rs:1188`) has no `failed_start`, and `grep -rn failed_start docs/` finds nothing now.
+    - The slot-lock sentence moved after "An entry that exhausts…", which now says "those retries" instead of "them", so it can't point at the wrong thing.
+    - Branch fast-forwarded to main (`6c8c80eaa`, which includes DEV-1207) before the edit.
+  report:
+    commits:
+    - hash: 7fde326c5
+      what: fix JSON claim, move slot-lock sentence after the retry text
+    checks:
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: one sentence in a help page, no code
+    next: Review, then merge
+- date: 2026-12-09T13:45:52.592100+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `7fde326c5` (one docs line in `docs/help/agent.md`): the JSON parenthetical now says `waits_for`, which `AgentQueuedTicket` has (`api_types.rs`); `failed_start` is gone from `docs/`.
+    - The slot-lock sentence now follows the retry sentences, and "those retries" reads right.
+    - `npx prettier --check docs/help/agent.md` passed. No other text changed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b8c7118e3208cda26133991a710649c641fb6608847d27359013511891d8d47
 description: |-
@@ -37,7 +64,7 @@ description: |-
 tags:
 - docs
 - agent
-- waits
+- small-diff
 history:
 - at: 2026-12-09T13:05:45.529357+00:00
   actor: claude
@@ -72,3 +99,45 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-09T13:44:20.427759+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: docs, agent, waits
+    new: docs, agent
+- at: 2026-12-09T13:45:07.587352+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, agent
+    new: docs, agent, small-diff
+- at: 2026-12-09T13:45:19.308762+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-09T13:45:52.883995+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, agent, small-diff
+    new: docs, agent, small-diff, review-passed
+- at: 2026-12-09T13:45:56.024318+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: docs, agent, small-diff, review-passed
+    new: docs, agent, small-diff

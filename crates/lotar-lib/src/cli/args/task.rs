@@ -818,8 +818,8 @@ pub struct TaskSearchArgs {
     #[serde(default, alias = "tags")]
     pub tag: Vec<String>,
 
-    /// Sort tasks by key (priority|status|effort|due-date|created|modified|assignee|reporter|title|type|project|id|tags|sprints|relevance, or field:<name>)
-    #[arg(long, short = 'S')]
+    // Help lists the parser's builtin keys (DEV-1222).
+    #[arg(long, short = 'S', help = format!("Sort tasks by key ({}, or field:<name>)", crate::services::task_query::SortKey::names("|")))]
     pub sort_by: Option<String>,
 
     /// Reverse sort order

@@ -1,15 +1,15 @@
 title: end_session's doc comment now documents session_owner
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T11:32:41.949920+00:00
-modified: 2026-12-09T13:09:23.090505+00:00
+modified: 2026-12-09T13:43:37.067469+00:00
 relationships:
   related:
   - DEV-1230
   - DEV-1195
+  - DEV-1275
 comments:
 - date: 2026-12-09T13:03:57.147022+00:00
   author: claude
@@ -46,8 +46,56 @@ comments:
     - `52fde3e93` is a pure move in `crates/lotar-agent/src/services/agent_runner.rs` (9+/9-): `session_owner` sits above `SESSION_END_LIMIT`, and `end_session` has the DEV-1195 doc directly on it.
     - I read the diff and the result in place; the lines moved unchanged, so there is no behavior change. I didn't rerun the fix agent's rustdoc and nextest checks.
     - Nothing outside the ticket changed. No minor findings.
+- date: 2026-12-09T13:38:55.355378+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1272` is in `main`.
+
+    - Rebase onto `main` changed nothing (`52fde3e93c06`)
+    - Waited 20 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `52fde3e93c06`: https://github.com/localtaskrepo/lotar/actions/runs/48309407046
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1272` onto `main` (`537deeff5209`): `3b3d51f1c1a0`
+    - The CI run passed on `52fde3e93c06`, and the rebase onto `main` was clean: `3b3d51f1c1a0` landed without a new run
+    - Fast-forwarded `main` to `3b3d51f1c1a0`
+    - Amended the pending `.tasks` changes into the merged commit: `6c8c80eaaa8e`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9c03d0ec7
+      what: 'DEV-1276 DEV-1237 fails live in v0.16.13: the Homebrew install has no lotar-agent-wrapper, so ACP agents and command runners still outlive a lotar that dies'
+    - hash: 68f316b62
+      what: 'DEV-1207 Queue and runner small findings: instant retries, queue remove ignores aliases, silent slot-lock wait, per-folder memory gate, registry lock, stall noise'
+    - hash: 42c475b44
+      what: 'DEV-1274 Load supervisor: a T3 thread lotar takes over can''t be paused, its agent started before the job''s started_at'
+    - hash: 537deeff5
+      what: 'DEV-1181 Dead Rust code: functions, a dependency and retired options with no callers'
+    - hash: 6c8c80eaa
+      what: DEV-1272 end_session's doc comment now documents session_owner
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48309407046, on `52fde3e93c06` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48309407046, on `52fde3e93c06` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48309407046, on `52fde3e93c06` before a clean rebase'
+- date: 2026-12-09T13:43:26.880248+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 6c8c80eaaa8e4db1938a54c44109e4682ab1bc62
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd7d5bf99cf430d854158196a4a4ce59da91bcf4579631b2826b9ff3caa8c5d2
+releases:
+- 28
 description: |-
   Found by the DEV-1230 review.
 
@@ -116,3 +164,36 @@ history:
   - field: tags
     old: backend, agent, small-diff, review-passed
     new: backend, agent, small-diff
+- at: 2026-12-09T13:38:56.931680+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, small-diff
+    new: backend, agent, small-diff, live-pending
+- at: 2026-12-09T13:43:25.313538+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T13:43:27.118184+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T13:43:28.842271+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, small-diff, live-pending
+    new: backend, agent, small-diff
+- at: 2026-12-09T13:43:30.298456+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T13:43:37.067469+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

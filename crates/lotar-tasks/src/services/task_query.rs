@@ -54,6 +54,55 @@ pub enum SortKey {
     Relevance,
 }
 
+impl SortKey {
+    /// Every builtin key. The parser accepts these names (plus aliases), and
+    /// `--sort-by` help and its error list them from here (DEV-1222).
+    pub const ALL: [SortKey; 16] = [
+        SortKey::Priority,
+        SortKey::Status,
+        SortKey::Effort,
+        SortKey::DueDate,
+        SortKey::Created,
+        SortKey::Modified,
+        SortKey::Assignee,
+        SortKey::Reporter,
+        SortKey::Title,
+        SortKey::Type,
+        SortKey::Project,
+        SortKey::Id,
+        SortKey::Tags,
+        SortKey::Sprints,
+        SortKey::Releases,
+        SortKey::Relevance,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            SortKey::Priority => "priority",
+            SortKey::Status => "status",
+            SortKey::Effort => "effort",
+            SortKey::DueDate => "due-date",
+            SortKey::Created => "created",
+            SortKey::Modified => "modified",
+            SortKey::Assignee => "assignee",
+            SortKey::Reporter => "reporter",
+            SortKey::Title => "title",
+            SortKey::Type => "type",
+            SortKey::Project => "project",
+            SortKey::Id => "id",
+            SortKey::Tags => "tags",
+            SortKey::Sprints => "sprints",
+            SortKey::Releases => "releases",
+            SortKey::Relevance => "relevance",
+        }
+    }
+
+    /// The builtin names, joined with `separator`.
+    pub fn names(separator: &str) -> String {
+        Self::ALL.map(SortKey::name).join(separator)
+    }
+}
+
 /// Resolved sort specification: a builtin key or a custom field name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SortSpec {
@@ -177,25 +226,13 @@ impl Default for TaskQueryOptions {
 }
 
 fn parse_builtin_sort_key(lower: &str) -> Option<SortKey> {
-    match lower {
-        "priority" => Some(SortKey::Priority),
-        "status" => Some(SortKey::Status),
-        "effort" => Some(SortKey::Effort),
-        "due-date" | "due" => Some(SortKey::DueDate),
-        "created" => Some(SortKey::Created),
-        "modified" => Some(SortKey::Modified),
-        "assignee" => Some(SortKey::Assignee),
-        "reporter" => Some(SortKey::Reporter),
-        "title" => Some(SortKey::Title),
-        "type" => Some(SortKey::Type),
-        "project" => Some(SortKey::Project),
-        "id" => Some(SortKey::Id),
-        "tags" => Some(SortKey::Tags),
-        "sprints" => Some(SortKey::Sprints),
-        "releases" | "release" => Some(SortKey::Releases),
-        "relevance" | "best-match" => Some(SortKey::Relevance),
-        _ => None,
-    }
+    let canonical = match lower {
+        "due" => "due-date",
+        "release" => "releases",
+        "best-match" => "relevance",
+        other => other,
+    };
+    SortKey::ALL.into_iter().find(|key| key.name() == canonical)
 }
 
 /// Strict `sort_by` parser shared by REST and MCP: builtin keys plus the
@@ -221,9 +258,7 @@ pub fn parse_sort_by(raw: &str) -> Result<SortSpec, String> {
     if let Some(key) = parse_builtin_sort_key(&lower) {
         return Ok(SortSpec::Builtin(key));
     }
-    Err(format!(
-        "Invalid sort_by: '{raw}' (expected a builtin key (priority, status, effort, due-date, created, modified, assignee, reporter, title, type, project, id, tags, sprints, releases, relevance), custom:<name>, or field:<name>)"
-    ))
+    Err(format!("Invalid sort_by: '{raw}' (expected a builtin key ({}), custom:<name>, or field:<name>)", SortKey::names(", ")))
 }
 
 pub fn parse_order(raw: &str) -> Result<SortOrder, String> {
@@ -745,6 +780,16 @@ mod tests {
         assert_eq!(parse_sort_by("effort"), Ok(SortSpec::Builtin(SortKey::Effort)));
         assert_eq!(parse_sort_by("custom:MyField"), Ok(SortSpec::Custom("MyField".to_string())));
         assert_eq!(parse_sort_by("FIELD:other"), Ok(SortSpec::Custom("other".to_string())));
+    }
+
+    #[test]
+    fn parse_sort_by_accepts_every_listed_key_and_alias() {
+        for key in SortKey::ALL {
+            assert_eq!(parse_sort_by(key.name()), Ok(SortSpec::Builtin(key)));
+        }
+        assert_eq!(parse_sort_by("release"), Ok(SortSpec::Builtin(SortKey::Releases)));
+        assert_eq!(parse_sort_by("best-match"), Ok(SortSpec::Builtin(SortKey::Relevance)));
+        assert!(parse_sort_by("nope").unwrap_err().contains("sprints, releases, relevance"));
     }
 
     #[test]

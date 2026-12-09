@@ -244,47 +244,20 @@ impl CommandHandler for ScanHandler {
                                 .suggest_source_insertion(&entry.file_path, &contents, entry.line_number, &task_id, strip_attributes)
                                 .ok_or("Cannot safely insert task key")?;
 
-                            // Optional: emit context snippet when requested
-                            if args.detailed && args.context > 0 && !json {
-                                let start = entry.line_number.saturating_sub(args.context);
-                                // clamp to at least 1
-                                let start = if start == 0 { 1 } else { start };
-                                let end = (entry.line_number + args.context).min(all_lines.len());
-                                for ln in start..=end {
-                                    if ln == entry.line_number {
-                                        continue;
-                                    }
-                                    if let Some(ctx) = all_lines.get(ln - 1) {
-                                        renderer.emit_raw_stdout(format_args!("    {}:{}", entry.file_path.display(), ln));
-                                        renderer.emit_raw_stdout(format_args!("      {}", ctx));
-                                    }
-                                }
-                            }
-
                             // Only emit and write when a real change occurs
                             if new_line != orig_line
                                 && let Some(updated) = replace_line_contents(&contents, entry.line_number, &new_line)
                             {
+                                let context = if args.detailed { args.context } else { 0 };
+                                let patch = format_patch(&entry.file_path, entry.line_number, &all_lines, &new_line, context);
                                 if args.dry_run && !json {
-                                    renderer.emit_raw_stdout(format_args!(
-                                        "  📄 {}:{}\n    - {}\n    + {}",
-                                        entry.file_path.display(),
-                                        entry.line_number,
-                                        orig_line,
-                                        new_line
-                                    ));
+                                    renderer.emit_raw_stdout(&patch);
                                 } else if !args.dry_run {
                                     if let Err(e) = write_source(&entry.file_path, &contents, &updated) {
                                         return Err(rollback_created_task(_resolver, &task_id, format!("Failed to write {}: {e}", entry.file_path.display())));
                                     }
                                     if !json {
-                                        renderer.emit_raw_stdout(format_args!(
-                                            "  📄 {}:{}\n    - {}\n    + {}",
-                                            entry.file_path.display(),
-                                            entry.line_number,
-                                            orig_line,
-                                            new_line
-                                        ));
+                                        renderer.emit_raw_stdout(&patch);
                                     }
                                     applied += 1;
                                 }
@@ -356,6 +329,24 @@ fn rollback_created_task(resolver: &TasksDirectoryResolver, task_id: &str, error
 }
 
 // custom_fields-based source_refs helper removed; we now use Task.references with code anchors
+
+/// A finding's patch: `📄 path:line`, then diff style the `context` lines
+/// around it (`  ` prefix), the old line (`- `) and the new one (`+ `).
+/// Context belongs to its finding, not a header of its own (DEV-1222).
+fn format_patch(path: &std::path::Path, line_number: usize, lines: &[&str], new_line: &str, context: usize) -> String {
+    use std::fmt::Write as _;
+    let mut patch = format!("  📄 {}:{}", path.display(), line_number);
+    let first = line_number.saturating_sub(context).max(1);
+    let last = (line_number + context).min(lines.len());
+    for (index, text) in lines.iter().enumerate().take(last).skip(first - 1) {
+        if index + 1 == line_number {
+            let _ = write!(patch, "\n    - {text}\n    + {new_line}");
+        } else {
+            let _ = write!(patch, "\n      {text}");
+        }
+    }
+    patch
+}
 
 impl ScanHandler {
     /// Anchor bare known-ticket mentions: comment lines carrying an existing

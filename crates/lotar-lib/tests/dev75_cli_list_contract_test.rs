@@ -175,3 +175,16 @@ fn table_and_markdown_aliases_produce_the_same_text_output() {
         }
     }
 }
+
+/// DEV-1222: clap's `--sort-by` help lists every builtin key the parser
+/// accepts (`--help` shows docs/help/task.md, which lists them too).
+#[test]
+fn sort_by_help_lists_every_builtin_key() {
+    use clap::CommandFactory;
+    let mut cli = lotar::cli::Cli::command();
+    let search = cli.find_subcommand_mut("task").and_then(|task| task.find_subcommand_mut("list")).expect("task list");
+    let help = search.get_arguments().find(|arg| arg.get_id() == "sort_by").and_then(|arg| arg.get_help()).expect("sort_by help").to_string();
+    let expected = lotar::services::task_query::SortKey::ALL.map(|key| key.name()).join("|");
+    assert!(help.contains(&expected), "{help}");
+    assert!(expected.contains("releases"));
+}

@@ -111,6 +111,6 @@ if [ -n "$web_pid" ]; then
 fi
 
 if [ "$failed" -ne 0 ]; then
-  echo "Fix the findings (formatting: npm run fmt) or bypass once with --no-verify."
+  echo "Fix the findings (formatting: rustfmt --edition 2024 <changed .rs files>, npx prettier --write <changed files>) or bypass once with --no-verify."
 fi
 exit "$failed"

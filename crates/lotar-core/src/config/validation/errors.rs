@@ -7,7 +7,7 @@ pub enum ValidationSeverity {
     Info,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ValidationError {
     pub severity: ValidationSeverity,
     pub field: Option<String>,
@@ -86,10 +86,16 @@ impl ValidationResult {
         !self.warnings.is_empty()
     }
 
+    /// Add `other`'s issues, skipping those already here: a file pass and
+    /// the resolved-config pass both check alias targets (DEV-1222).
     pub fn merge(&mut self, other: ValidationResult) {
-        self.errors.extend(other.errors);
-        self.warnings.extend(other.warnings);
-        self.info.extend(other.info);
+        for (mine, theirs) in [(&mut self.errors, other.errors), (&mut self.warnings, other.warnings), (&mut self.info, other.info)] {
+            for issue in theirs {
+                if !mine.contains(&issue) {
+                    mine.push(issue);
+                }
+            }
+        }
     }
 }
 

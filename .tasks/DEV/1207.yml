@@ -1,11 +1,10 @@
 title: 'Queue and runner small findings: instant retries, queue remove ignores aliases, silent slot-lock wait, per-folder memory gate, registry lock, stall noise'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:39.144493+00:00
-modified: 2026-12-09T13:37:20.944233+00:00
+modified: 2026-12-09T13:44:22.822+00:00
 relationships:
   blocks:
   - DEV-1277
@@ -16,6 +15,7 @@ relationships:
   - DEV-1267
   - DEV-1271
   - DEV-1276
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:09:53.389507+00:00
   author: automation
@@ -95,9 +95,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48311977257 on 8bb59cc23
+- date: 2026-12-09T13:44:11.650823+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 68f316b62238178618446d5514900cc6ed9f93d4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0340d1e50b296efeab129d61a329e82ba01cc842436935518b7a75566cbb51ee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2aa72c5391d23197a8a5da09e31e184030f95cf77fcad8d5d7d4aacfd974990a
+releases:
+- 28
 description: |-
   Found by the DEV-1175 review. Severity: low. Grouped small findings, none verified by a run.
 
@@ -120,7 +132,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T10:25:40.545885+00:00
   actor: claude
@@ -215,3 +226,30 @@ history:
   - field: tags
     old: backend, agent, fix-retried
     new: backend, agent, live-pending
+- at: 2026-12-09T13:44:10.603083+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T13:44:11.904855+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T13:44:12.946944+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T13:44:14.318822+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T13:44:22.822+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
