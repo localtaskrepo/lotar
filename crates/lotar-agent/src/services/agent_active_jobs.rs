@@ -320,6 +320,14 @@ pub fn count_takeover_rerun(tasks_dir: &Path, ticket_id: &str) -> bool {
     std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, (count + 1).to_string())).is_ok()
 }
 
+/// Reset `ticket_id`'s takeover reruns: its job ended in its own process,
+/// so a later takeover starts counting anew (DEV-1246).
+pub fn clear_takeover_reruns(tasks_dir: &Path, ticket_id: &str) {
+    if let Some(name) = safe_name(ticket_id) {
+        let _ = std::fs::remove_file(dir(tasks_dir).join(format!("{name}.takeovers")));
+    }
+}
+
 fn lock_outcome(dir: &Path, name: &str) -> std::io::Result<crate::storage::safety::StorageLock> {
     crate::storage::safety::acquire_storage_lock_within(dir, &format!("{name}.outcome"), std::time::Duration::from_secs(5))
 }
@@ -545,7 +553,8 @@ fn read_outcome(path: &Path) -> Option<JobOutcome> {
     std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok())
 }
 
-/// Every record, live or orphaned; expired end markers are removed on the way.
+/// Every record, live or orphaned; expired end markers and takeover
+/// counters are removed on the way.
 pub(super) fn records(tasks_dir: &Path) -> Vec<ActiveJob> {
     records_in(&dir(tasks_dir)).into_iter().map(|record| record.job).collect()
 }
@@ -557,8 +566,13 @@ fn records_in(dir: &Path) -> Vec<Stamped> {
     let mut jobs = Vec::new();
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().is_some_and(|ext| ext == "ended") {
-            let expired = entry.metadata().and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age > ENDED_MARKER_TTL);
+        let ttl = match path.extension().and_then(|ext| ext.to_str()) {
+            Some("ended") => Some(ENDED_MARKER_TTL),
+            Some("takeovers") => Some(TAKEOVER_WINDOW),
+            _ => None,
+        };
+        if let Some(ttl) = ttl {
+            let expired = entry.metadata().and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age > ttl);
             if expired {
                 let _ = std::fs::remove_file(&path);
             }
@@ -1045,5 +1059,30 @@ mod tests {
 
         record("old", None);
         assert_eq!(ids(list(tasks.path())), vec!["old".to_string()], "a record without a start time goes by its pid");
+    }
+
+    #[test]
+    fn takeover_reruns_reset_when_the_job_ends_and_expire_after_a_day() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let tasks = tempfile::tempdir().unwrap();
+        let counter = dir(tasks.path()).join("T-1.takeovers");
+        for _ in 0..MAX_TAKEOVER_RERUNS {
+            assert!(count_takeover_rerun(tasks.path(), "T-1"));
+        }
+        assert!(!count_takeover_rerun(tasks.path(), "T-1"), "the limit is reached");
+
+        clear_takeover_reruns(tasks.path(), "T-1");
+        assert!(!counter.exists(), "a job that ended in its own process resets the count");
+        assert!(count_takeover_rerun(tasks.path(), "T-1"), "a later takeover counts anew");
+
+        let fresh = dir(tasks.path()).join("T-2.takeovers");
+        std::fs::write(&fresh, "1").unwrap();
+        let day_old = std::time::SystemTime::now() - TAKEOVER_WINDOW - std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(&counter).unwrap().set_modified(day_old).unwrap();
+        records(tasks.path());
+        assert!(!counter.exists(), "an expired counter is removed like an end marker");
+        assert!(fresh.exists(), "a recent one stays");
     }
 }

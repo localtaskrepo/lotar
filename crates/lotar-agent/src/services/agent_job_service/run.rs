@@ -81,6 +81,20 @@ pub(super) fn ticket_keeps_its_jobs(tasks_dir: &std::path::Path, ticket_id: &str
     }
 }
 
+/// A job that ends in its own process, however it ends, resets its
+/// ticket's takeover reruns (DEV-1246); a process that exits mid-job never
+/// drops it, so the takeover that reruns the job keeps counting.
+struct EndsInOwnProcess<'a> {
+    tasks_dir: &'a std::path::Path,
+    ticket_id: &'a str,
+}
+
+impl Drop for EndsInOwnProcess<'_> {
+    fn drop(&mut self) {
+        crate::services::agent_active_jobs::clear_takeover_reruns(self.tasks_dir, self.ticket_id);
+    }
+}
+
 #[expect(
     clippy::too_many_arguments,
     clippy::needless_pass_by_value,
@@ -97,6 +111,7 @@ pub(super) fn run_job(
     config: ResolvedConfig,
 ) {
     update_job(&job_id, |state| state.worker_running = true);
+    let _ends_here = EndsInOwnProcess { tasks_dir: &tasks_dir, ticket_id: &ticket_id };
     let mut slot = RunningJobSlot { job_id: &job_id, ticket_id: &ticket_id, tasks_dir: &tasks_dir, started: jiff::Timestamp::now() };
     if should_stop_job(&job_id) {
         return;

@@ -1,11 +1,13 @@
 title: Major upgrades 2026-12
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T20:09:46.143901+00:00
-modified: 2026-12-09T20:09:48.763835+00:00
+modified: 2026-12-09T20:11:43.202321+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A255b826fe64eb44ec89646b6d46d398d341a9e210ce2c55a8d0fffcacda754b8
 description: |-
   Majors behind on 2026-12-09 (releases at least 3 days old):
 
@@ -28,3 +30,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T20:11:36.990160+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T20:11:43.202321+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A255b826fe64eb44ec89646b6d46d398d341a9e210ce2c55a8d0fffcacda754b8

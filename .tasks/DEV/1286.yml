@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T19:24:50.442201+00:00
-modified: 2026-12-09T19:52:36.927101+00:00
+modified: 2026-12-09T20:13:54.851878+00:00
 relationships:
   related:
   - DEV-1178
@@ -49,6 +49,42 @@ comments:
     - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok), `node --test scripts/tests/vitest-temp-guard.test.mjs` (4/4 passed), `npm run test:smoke:agent -- smoke/tests/harness.workspace.smoke.spec.ts` (5/5 passed), `prettier --check` and `oxlint` on the changed files (clean). Both new tests check behaviour the old code didn't have, so they would have failed before the fix.
     - Not finished: "Done" also asks that the leaking spec *cleans up*. That can't be done until a CI run fails again and the guard names the spec. Filed as [DEV-1288](https://lotar.pyxzl.net/task/DEV-1288) (tags `health`, `waits`, related to DEV-1286). Merging the diagnostics is what makes it possible to find that spec.
     - No stray files and no second copy of the fix. It touches no instructions or owner decisions.
+- date: 2026-12-09T20:13:53.080277+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1286` is in `main`.
+
+    - Rebased `agent/DEV-1286` onto `main` (`08ebd8cc8e40`): `8a02c980ac79`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `8a02c980ac79`: https://github.com/localtaskrepo/lotar/actions/runs/48392442113
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1286` onto `main` (`994f11665f65`): `149bfa71aa4d`
+    - The CI run passed on `8a02c980ac79`, and the rebase onto `main` was clean: `149bfa71aa4d` landed without a new run
+    - Fast-forwarded `main` to `149bfa71aa4d`
+    - Amended the pending `.tasks` changes into the merged commit: `6e5dea44915b`
+    - Pushed 4 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[ci-smoke:temp-leftover-lotar-smoke-workspace]`
+  report:
+    commits:
+    - hash: 195a56c3c
+      what: 'DEV-1284 Load gate: hold new jobs on actual CPU use, not the load average'
+    - hash: 57a073b98
+      what: DEV-1285 Replace or retire a ticket attachment
+    - hash: 994f11665
+      what: DEV-1245 automation.md job_paused still says only a taken-over job that can't resume its session pauses, and that a t3 job fails there
+    - hash: 6e5dea449
+      what: 'DEV-1286 Flaky smoke on CI: a smoke workspace (lotar-smoke--<pid>-…) left in the temp folder fails the run after all 426 tests pass'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48392442113, on `8a02c980ac79` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48392442113, on `8a02c980ac79` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48392442113, on `8a02c980ac79` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A128dd5eb09f5ae03a7ca85f670fdd13c13b82b3045bddd85b3db2ab9ebcae003
 description: |-
@@ -59,6 +95,7 @@ description: |-
   **Done:** the spec that leaves its workspace is found (log the workspace's creating test, or the guard prints the folder's contents) and it cleans up.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: ci-smoke:temp-leftover-lotar-smoke-workspace
 history:
@@ -120,3 +157,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T20:13:54.851878+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
