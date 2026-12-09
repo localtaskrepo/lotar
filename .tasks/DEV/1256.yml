@@ -4,10 +4,11 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-09T05:56:36.029784+00:00
-modified: 2026-12-09T10:21:05.353850+00:00
+modified: 2026-12-09T11:11:30.956846+00:00
 relationships:
   related:
   - DEV-1220
+  - DEV-1234
 comments:
 - date: 2026-12-09T09:44:26.659552+00:00
   author: claude
@@ -66,6 +67,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0eb3a85aef3c2c15adb131ed9a1d316f15200c8a7a62dd6747c43f3acb6b1e29
+releases:
+- 27
 description: |-
   Found in the DEV-1220 review: `docs/help/environment.md:138` says LOTAR_MCP_AUTORELOAD "controls whether the MCP stdio server restarts when the binary changes". The server exits (status 0) so the host relaunches it (`crates/lotar-lib/src/mcp/server.rs`, `AgentJobService::exit_when_binary_replaced`); `docs/help/mcp.md:18,244` and, after DEV-1220, `docs/developers/environment.md` say so. The DEV-1220 audit fixed only the developers copy.
 
@@ -139,3 +142,13 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-09T11:11:21.063082+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T11:11:30.956846+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'

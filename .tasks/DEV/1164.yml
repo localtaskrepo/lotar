@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T01:58:40.736747+00:00
-modified: 2026-12-09T07:45:18.480023+00:00
+modified: 2026-12-09T11:11:30.949065+00:00
 relationships:
   depends_on:
   - DEV-1145
@@ -15,6 +15,7 @@ relationships:
   - DEV-1096
   - DEV-1030
   - DEV-1163
+  - DEV-1234
 comments:
 - date: 2026-12-08T02:20:36.229638+00:00
   author: claude
@@ -244,6 +245,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae69d83d5c3a0a36e3791e806b15b2ff3027f84540b3e12961bdf1bd5ac831f95
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62b17294061dcae4b786722854143dc28a97b01d0c6044ed1de2f97eba957e7c
+releases:
+- 27
 description: |-
   Found in the DEV-1145 review.
 
@@ -462,3 +465,13 @@ history:
   - field: status
     old: Merging
     new: HelpNeeded
+- at: 2026-12-09T11:11:19.561168+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T11:11:30.949065+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'

@@ -4,11 +4,12 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-09T06:24:22.303047+00:00
-modified: 2026-12-09T10:32:10.330739+00:00
+modified: 2026-12-09T11:11:30.957714+00:00
 relationships:
   related:
   - DEV-575
   - DEV-1220
+  - DEV-1234
 comments:
 - date: 2026-12-09T10:14:47.397445+00:00
   author: claude
@@ -105,6 +106,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a9ae8089d4bc8f600ef0efc666e1243e1ccc3ea3c0fe26c28ddca71c4f60f11
+releases:
+- 27
 description: |-
   Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/48240533716 attempt 1 (merge/DEV-1220, docs-only commit c0b415454): ui.description-preview.smoke.spec.ts 'scrolls on a touch drag and opens the editor on a tap' timed out at :199 (textarea.waitFor 30 s after display.tap()). Attempt 2 on the same commit passed. DEV-575 fixed the drag half; the tap half still fails under load.
   Check: npm run smoke in CI (or the spec in a full parallel run).
@@ -185,3 +188,13 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-09T11:11:21.434764+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T11:11:30.957714+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'

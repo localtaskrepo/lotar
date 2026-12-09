@@ -5,11 +5,12 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T08:01:00.078785+00:00
-modified: 2026-12-09T10:57:42.661168+00:00
+modified: 2026-12-09T11:11:30.958516+00:00
 relationships:
   related:
   - DEV-1226
   - DEV-1249
+  - DEV-1234
 comments:
 - date: 2026-12-09T10:23:48.393777+00:00
   author: claude
@@ -85,6 +86,8 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283423001, on `6f45624152d5` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02eb1ec9ff2ca1fbf91f41fb8a41ec121ff813da0f67ff98d05f24f6d068c20b
+releases:
+- 27
 description: |-
   Found in the DEV-1226 review.
 
@@ -151,3 +154,13 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, live-pending
+- at: 2026-12-09T11:11:21.796414+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T11:11:30.958516+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'

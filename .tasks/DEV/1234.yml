@@ -1,11 +1,11 @@
 title: Release v0.16.13
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T21:00:50.067400+00:00
-modified: 2026-12-09T10:57:08.517373+00:00
+modified: 2026-12-09T11:11:30.954848+00:00
 relationships:
   related:
   - DEV-1142
@@ -56,6 +56,18 @@ relationships:
   - DEV-1249
   - DEV-1257
   - DEV-1269
+  - DEV-1164
+  - DEV-1170
+  - DEV-1192
+  - DEV-1227
+  - DEV-1256
+  - DEV-1258
+  - DEV-1264
+  - DEV-1270
+comments:
+- date: 2026-12-09T11:11:28.214506+00:00
+  author: claude
+  text: 'Step 1, fixes on main: all 45 tickets in the 0.16.13 record have their commits in v0.16.12..main (main = origin/main = 083750d66). No ticket depends on this one through blocks. Added the 8 tickets merged since v0.16.12 that were in no release: DEV-1164 (9d154e5b7, its ticket is HelpNeeded on a live step that hit a busy storage lock), DEV-1170 (e086a31be), DEV-1192 (083750d66), DEV-1227 (31000bbd9), DEV-1256 (395e476ed), DEV-1258 (c9cc8cc50), DEV-1264 (b229e6977), DEV-1270 (e8d2ea1c9). The record now holds 54 tickets, 48 done; open: DEV-1234, the four Merging ones (1170, 1192, 1264, 1270) and DEV-1164.'
 releases:
 - 27
 description: |-
@@ -309,3 +321,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1269"]}'
+- at: 2026-12-09T11:11:27.718619+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:11:30.954848+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1164","DEV-1170","DEV-1192","DEV-1227","DEV-1256","DEV-1258","DEV-1264","DEV-1270"]}'
