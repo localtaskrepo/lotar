@@ -1,15 +1,17 @@
 title: 'REST response types in api_types.rs that no route uses: the agent and automation routes build their JSON by hand'
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:24:26.351175+00:00
-modified: 2026-12-08T10:26:13.763520+00:00
+modified: 2026-12-09T01:59:24.215075+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1210
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1563f055980c66dbe24f87d4d4f354b8e5319e8a7b4eaac4a994bf04062af07
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08).
 
@@ -36,3 +38,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1210"]}'
+- at: 2026-12-09T01:59:18.340106+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T01:59:24.215075+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1563f055980c66dbe24f87d4d4f354b8e5319e8a7b4eaac4a994bf04062af07

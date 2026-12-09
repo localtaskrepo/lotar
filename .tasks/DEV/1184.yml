@@ -1,15 +1,17 @@
 title: 'MCP agent tools see only jobs of their own process: agent_status, agent_list_jobs and agent_cancel miss CLI, queue and server jobs'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:24:47.384076+00:00
-modified: 2026-12-08T10:24:49.057758+00:00
+modified: 2026-12-09T01:59:24.637259+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1171
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07287a3e55755b5ac7f78014cab36a54689db2fd8f1f38a896f367384fb31cce
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Verified by reading, not by a run.
 
@@ -34,3 +36,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T01:59:19.039554+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T01:59:24.637259+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07287a3e55755b5ac7f78014cab36a54689db2fd8f1f38a896f367384fb31cce

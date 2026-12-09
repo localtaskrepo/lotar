@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T23:55:40.123023+00:00
-modified: 2026-12-09T01:42:36.942530+00:00
+modified: 2026-12-09T01:55:29.148336+00:00
 relationships:
   related:
   - DEV-1244
@@ -52,6 +52,30 @@ comments:
     - Minor, filed as [DEV-1247](https://lotar.pyxzl.net/task/DEV-1247): `worker_pass` only runs the pass while its folder's queue has entries. When the last `first` entry leaves and the worker stays alive, its claim holds a slot for up to 2 minutes. The docs say the claim ends when the entry leaves the queue. It is bounded, not stuck.
     - Reran: `npm ci` (ok). `cargo nextest run -p lotar-agent -E 'test(dev1243) | test(dev786) | test(dev1085) | test(dev987) | test(dev1010)'`: 25 passed. `cargo clippy -p lotar-agent -p lotar-core --all-targets -- -D warnings`: clean. `rustfmt --check` and `prettier --check` on the changed files: clean. The full suites are left to the merge.
     - No UI, REST or instruction changes, and no stray files.
+- date: 2026-12-09T01:55:27.593246+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1243` is in `main`.
+
+    - Rebased `agent/DEV-1243` onto `main` (`40d4722eecff`): `732740ade237`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `732740ade237`: https://github.com/localtaskrepo/lotar/actions/runs/48207562715
+    - Fast-forwarded `main` to `732740ade237`
+    - Amended the pending `.tasks` changes into the merged commit: `0f70d7725e8d`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0f70d7725
+      what: 'DEV-1243 Agent queue: a profile that starts first across the machine (inbox triage before fixes)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48207562715'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48207562715'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48207562715'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1d35a71451413b5bbf81f14a74c1f8109b49820d7552f7250fbbed14d836ef
 description: |-
@@ -68,6 +92,8 @@ description: |-
   - [ ] Across the machine: with a provider's `agent.provider_gate.max_parallel_jobs` full and a first entry waiting for that provider in one tasks folder, a worker of another folder doesn't give the next free slot of that provider to a job not of a first profile; the first entry takes it (test). Its `waits_for` says it waits for the first job's slot.
   - [ ] A first entry's claim on the slot ends when it starts, leaves the queue, or its worker is gone / didn't renew it (no stuck block); a first entry that waits for anything else (usage hold, its project's slots, memory) claims nothing.
   - [ ] Docs: agent.md Queue order and Provider gate, config-reference.md `agents.<name>.queue`.
+tags:
+- live-pending
 history:
 - at: 2026-12-08T23:55:41.355138+00:00
   actor: claude
@@ -132,3 +158,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T01:55:29.148336+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

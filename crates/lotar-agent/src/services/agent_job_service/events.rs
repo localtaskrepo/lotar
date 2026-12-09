@@ -115,6 +115,7 @@ pub(super) fn prune_finished_jobs(registry: &mut JobRegistry) {
     for (index, (at, id)) in finished.into_iter().enumerate() {
         if index < over || at < cutoff {
             registry.jobs.remove(&id);
+            super::load_pause::forget_paused_time(&id);
         }
     }
 }

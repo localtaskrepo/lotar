@@ -1061,6 +1061,13 @@ impl AgentQueueService {
         Ok(slots.wait_reason(project.as_deref()))
     }
 
+    /// Run the load supervisor's step for the folder when one is due
+    /// (DEV-1241): a running job's loop calls it, so jobs pause and resume
+    /// while nothing waits in the queue.
+    pub fn supervise_load(tasks_dir: &Path) {
+        let _ = job_slots_for(tasks_dir, std::iter::empty(), Vec::new(), None);
+    }
+
     /// Why a job that already holds its record waits for a slot on the Mac:
     /// a job its agent host couldn't take (DEV-901), itself not counted.
     pub fn mac_slot_wait_reason(tasks_dir: &Path, ticket_id: &str, job_id: &str, own_jobs: Vec<(String, String)>) -> LoTaRResult<Option<String>> {
@@ -2450,6 +2457,13 @@ impl JobSlots {
         {
             return Some(format!("waiting for a free slot ({running} of the global agent.worktree.max_parallel_jobs {max} running)"));
         }
+        if let Some(allowance) = self.supervised.as_ref().filter(|allowance| !allowance.paused.is_empty()) {
+            return Some(format!(
+                "waiting for a free slot ({} running, {} paused by the load supervisor resume first)",
+                self.total.running,
+                allowance.paused.len()
+            ));
+        }
         if let Some(allowance) = self.supervised.as_ref().filter(|allowance| self.total.running >= allowance.jobs) {
             return Some(format!(
                 "waiting for a free slot ({} running, the load supervisor allows {} now: {})",
@@ -2485,7 +2499,18 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     jobs.retain(|(_, job)| !crate::services::agent_hosts::on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
     let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
     let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent_worktree.max_parallel_jobs };
-    let supervised = crate::services::load_supervisor::allowance(tasks_dir, total.running, total.limit);
+    let records: Vec<_> = others
+        .iter()
+        .filter(|job| jobs.iter().any(|(_, id)| *id == job.job_id))
+        .map(|job| crate::services::load_supervisor::Running {
+            job_id: job.job_id.clone(),
+            ticket_id: job.ticket_id.clone(),
+            started_at: job.started_at.clone(),
+            // Merges hold the check lock; a starting session has a deadline (DEV-1046).
+            pausable: !job.merge && job.check.is_none() && job.host.is_none() && job.starting_since.is_none() && !job.in_setup,
+        })
+        .collect();
+    let supervised = crate::services::load_supervisor::allowance(tasks_dir, total.running, &records, total.limit);
     let mut slots = HashMap::new();
     for project in projects {
         if slots.contains_key(&project) {
@@ -5052,6 +5077,28 @@ mod tests {
                 "waiting for a free slot (1 running, the load supervisor allows 1 now: one more each minute while load and memory are normal; 1-minute load 10.0 of 56)"
             )
         );
+    }
+
+    /// DEV-1241: while the load supervisor keeps a job paused, no queued job
+    /// starts: the paused ones resume first.
+    #[test]
+    fn no_job_starts_while_the_load_supervisor_keeps_one_paused() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "agent:\n  worktree:\n    max_parallel_jobs: 9\n").unwrap();
+        let state = serde_json::json!({
+            "jobs": 1, "why": "halved: 1-minute load 80.0 over 56 on 14 cores", "adjusted_at": time::now_rfc3339(),
+            "paused": [{ "job_id": "job-1", "ticket_id": "PSD-1", "since": time::now_rfc3339(), "why": "over" }]
+        });
+        let path = crate::services::load_supervisor::state_path(&tasks_dir);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, state.to_string()).unwrap();
+        let running = vec![("PSD-1".to_string(), "job-1".to_string())];
+        let reason = AgentQueueService::slot_wait_reason(&tasks_dir, "PSD-2", running).unwrap();
+        assert_eq!(reason.as_deref(), Some("waiting for a free slot (1 running, 1 paused by the load supervisor resume first)"));
     }
 
     /// DEV-1145: one worker runs the queues of every folder a `lotar serve`

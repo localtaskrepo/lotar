@@ -1,11 +1,12 @@
 title: 'Refactor 8: config fields driven by one table instead of about 40 hand edits in 7 files per field'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:26:14.154211+00:00
-modified: 2026-12-08T16:28:54.393846+00:00
+modified: 2026-12-09T01:55:23.964619+00:00
+due_date: 2027-01-15
 relationships:
   related:
   - DEV-1174
@@ -40,6 +41,17 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-09T01:55:10.644589+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2027-01-15 after the earlier steps)
+
+    (answered in INBOX-3174)
+  answer:
+    to: 2026-12-08T16:28:53.704891+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3174)
 description: |-
   Step 8 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 7. Waits for the owner's go-ahead (tag proposal).
 
@@ -51,7 +63,6 @@ description: |-
 
   Size: L. Risk: high (precedence rules, docs/help/precedence.md; needs a golden test over all fields first).
 tags:
-- proposal
 - backend
 history:
 - at: 2026-12-08T16:28:54.219329+00:00
@@ -65,3 +76,20 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-09T01:55:10.706365+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2027-01-15
+  - field: tags
+    old: proposal, backend
+    new: backend
+- at: 2026-12-09T01:55:23.964619+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

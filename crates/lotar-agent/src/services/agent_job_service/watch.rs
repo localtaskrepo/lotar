@@ -1,6 +1,7 @@
 //! What ends a running job besides its agent (DEV-682): no sign of the agent for the profile's
 //! `stall_timeout_seconds` fails it as stalled, and a ticket that went to a done status or to a person while it ran
 //! cancels it. Merge jobs only stall: their ticket goes Done as they land, and a cut-off merge leaves half a rebase.
+//! A job the load supervisor paused doesn't stall: its stall time counts from its resume (DEV-1241).
 
 use super::{JOB_REGISTRY, record_and_emit, ticket_state, update_job};
 use crate::services::sprint_metrics::determine_done_statuses_from_config;
@@ -44,6 +45,8 @@ pub(super) struct JobWatch {
     look_every: Duration,
     /// Since when the ticket has moved on, and how.
     moved_on: Option<(Instant, String)>,
+    /// Stops and continues the job's processes as the load supervisor says.
+    load: super::load_pause::LoadPause,
 }
 
 impl JobWatch {
@@ -72,6 +75,7 @@ impl JobWatch {
             grace,
             look_every: LOOK_EVERY.min(grace),
             moved_on: None,
+            load: super::load_pause::LoadPause::new(job_id, tasks_dir),
         }
     }
 
@@ -82,10 +86,14 @@ impl JobWatch {
 
     /// Whether the job ends now, and why. Called every turn of the job's loop.
     pub(super) fn check(&mut self) -> Option<WatchEnd> {
+        self.load.tick();
         self.check_at(Instant::now())
     }
 
     fn check_at(&mut self, now: Instant) -> Option<WatchEnd> {
+        if self.load.is_stopped() {
+            self.last_activity = now;
+        }
         // A new entry in the job's log (a `command` runner's output line) or a question waiting for a person
         // counts as a sign of the agent.
         let (sequence, asking) = JOB_REGISTRY
@@ -278,5 +286,24 @@ mod tests {
         let stalled = events.iter().find(|event| event.kind == "agent_job_stalled").expect("stall event");
         assert_eq!(super::super::AgentJobService::get_job(id).expect("job").stalled_since.as_deref(), Some(stalled.at.as_str()));
         assert_eq!(JobWatch::new(id, &tasks_dir, "TEST-1", Some(0)).check_at(start + Duration::from_secs(3600)), None, "0: no limit");
+    }
+
+    /// DEV-1241: a job the load supervisor paused sends nothing while its
+    /// processes are stopped; it stalls only once it ran silent for the
+    /// stall time after its resume.
+    #[test]
+    fn a_paused_job_does_not_stall() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = "dev1241-paused-stall";
+        let tasks_dir = job_on_a_ticket(dir.path(), id, false);
+        let mut watch = JobWatch::new(id, &tasks_dir, "TEST-1", Some(30));
+        watch.load.stop_for_test();
+        let start = Instant::now();
+        assert_eq!(watch.check_at(start + Duration::from_secs(600)), None, "paused for 10 minutes");
+        watch.load.resume("as the load fell");
+        // The resume's log line is the job's last sign, seen at the next look.
+        assert_eq!(watch.check_at(start + Duration::from_secs(620)), None);
+        assert_eq!(watch.check_at(start + Duration::from_secs(649)), None);
+        assert!(matches!(watch.check_at(start + Duration::from_secs(650)), Some(WatchEnd::Stalled(_))));
     }
 }

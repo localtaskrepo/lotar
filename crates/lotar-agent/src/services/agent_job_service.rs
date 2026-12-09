@@ -37,6 +37,8 @@ mod end_work;
 mod follow;
 mod hosted;
 mod kept;
+mod load_pause;
+pub use load_pause::paused_time;
 mod merge;
 mod resumed;
 mod run_inputs;

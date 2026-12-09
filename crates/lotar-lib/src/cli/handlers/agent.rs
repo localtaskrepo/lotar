@@ -585,6 +585,7 @@ impl AgentHandler {
                 // Default: list pending entries + worker status
                 let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
                 let (stats, state, reason, memory) = (&overview.stats, overview.state, &overview.reason, &overview.memory);
+                let load_paused = crate::services::load_supervisor::paused(tasks_dir);
 
                 if matches!(renderer.format, OutputFormat::Json) {
                     let queue = overview.to_api();
@@ -599,6 +600,7 @@ impl AgentHandler {
                         "disk_hold": overview.disk.as_ref().map(crate::services::disk_gate::DiskHold::to_json),
                         "pauses": overview.pauses,
                         "provider_holds": queue.provider_holds,
+                        "load_paused": load_paused,
                         "running_jobs": stats.running,
                         "queued_jobs": stats.queued,
                     }));
@@ -611,6 +613,12 @@ impl AgentHandler {
                 }
                 for pause in overview.pauses.iter().filter(|pause| pause.reason == crate::services::agent_queue_service::PauseReason::Usage) {
                     renderer.emit_info(pause.summary());
+                }
+                for paused in &load_paused {
+                    renderer.emit_info(format_args!(
+                        "Paused: {} ({}) since {} by the load supervisor: {}",
+                        paused.ticket_id, paused.job_id, paused.since, paused.why
+                    ));
                 }
                 if let Some(error) = &memory.error {
                     renderer.emit_warning(format!("The memory reading failed, so the queue doesn't wait for memory or CPU: {error}"));
@@ -1322,8 +1330,9 @@ fn wait_for_job_completion(job_id: &str, follow: bool, timeout_seconds: Option<u
             return Ok(job);
         }
 
+        // Time the load supervisor kept the job paused doesn't count (DEV-1241).
         if let Some(timeout) = timeout_seconds
-            && start.elapsed() > Duration::from_secs(timeout)
+            && start.elapsed().saturating_sub(agent_job_service::paused_time(job_id)) > Duration::from_secs(timeout)
         {
             return Err(cancel_timed_out_job(job_id));
         }

@@ -1,0 +1,327 @@
+//! A running job the load supervisor paused (DEV-1241): the process that
+//! runs the job stops its processes (SIGSTOP) while the supervisor lists it
+//! as paused, and continues them (SIGCONT) once it no longer does, or as the
+//! job ends in any way. Its [`super::watch::JobWatch`] drives it, so a paused
+//! job doesn't stall.
+
+use super::{JOB_REGISTRY, record_and_emit, should_stop_job, update_job};
+use crate::services::load_supervisor::Paused;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+/// How often the job reads the supervisor's list.
+const LOOK_EVERY: Duration = Duration::from_secs(5);
+/// How often the job runs the supervisor's step, which itself changes once a minute.
+const SUPERVISE_EVERY: Duration = Duration::from_secs(30);
+
+/// The time a job was paused before, and since when it is paused now.
+type PausedTime = (Duration, Option<Instant>);
+
+/// How long each job of this process was paused, and since when it is now:
+/// `agent run --wait --timeout` doesn't count that time. A job's total stays
+/// until the job leaves the registry, as the wait goes on through the job's
+/// end automation.
+static PAUSED_TIME: LazyLock<Mutex<HashMap<String, PausedTime>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// How long the job has been paused in all, so far.
+pub fn paused_time(job_id: &str) -> Duration {
+    PAUSED_TIME
+        .lock()
+        .ok()
+        .and_then(|times| times.get(job_id).map(|(total, since)| *total + since.map_or(Duration::ZERO, |since| since.elapsed())))
+        .unwrap_or_default()
+}
+
+/// Forget the paused time of a job that left the registry.
+pub(super) fn forget_paused_time(job_id: &str) {
+    if let Ok(mut times) = PAUSED_TIME.lock() {
+        times.remove(job_id);
+    }
+}
+
+fn note_paused(job_id: &str, paused: bool) {
+    if let Ok(mut times) = PAUSED_TIME.lock() {
+        let (total, since) = times.entry(job_id.to_string()).or_default();
+        match (paused, since.take()) {
+            (true, None) => *since = Some(Instant::now()),
+            (true, Some(was)) => *since = Some(was),
+            (false, Some(was)) => *total += was.elapsed(),
+            (false, None) => {}
+        }
+    }
+}
+
+pub(super) struct LoadPause {
+    job_id: String,
+    tasks_dir: PathBuf,
+    next_look: Instant,
+    next_supervise: Instant,
+    /// The processes it stopped, and since when.
+    stopped: Option<(HashSet<u32>, Instant)>,
+    /// It was told to pause while a check held the check lock: it waits for the check to end.
+    deferred: bool,
+}
+
+impl LoadPause {
+    pub(super) fn new(job_id: &str, tasks_dir: &Path) -> Self {
+        let now = Instant::now();
+        Self { job_id: job_id.to_string(), tasks_dir: tasks_dir.to_path_buf(), next_look: now, next_supervise: now, stopped: None, deferred: false }
+    }
+
+    pub(super) fn is_stopped(&self) -> bool {
+        self.stopped.is_some()
+    }
+
+    /// As if the supervisor's pause had stopped the job's processes.
+    #[cfg(test)]
+    pub(super) fn stop_for_test(&mut self) {
+        self.stopped = Some((HashSet::new(), Instant::now()));
+    }
+
+    /// Stop or continue the job's processes as the supervisor's list says;
+    /// a job that is being stopped continues first, so SIGTERM reaches it.
+    pub(super) fn tick(&mut self) {
+        let now = Instant::now();
+        if self.stopped.is_some() && should_stop_job(&self.job_id) {
+            self.resume("as the job ends");
+            return;
+        }
+        if now < self.next_look {
+            return;
+        }
+        self.next_look = now + LOOK_EVERY;
+        if now >= self.next_supervise {
+            self.next_supervise = now + SUPERVISE_EVERY;
+            crate::services::agent_queue_service::AgentQueueService::supervise_load(&self.tasks_dir);
+        }
+        let wanted = crate::services::load_supervisor::paused(&self.tasks_dir).into_iter().find(|paused| paused.job_id == self.job_id);
+        match wanted {
+            Some(paused) => self.pause(&paused),
+            None if self.stopped.is_some() => self.resume("as the load fell"),
+            None => self.deferred = false,
+        }
+    }
+
+    /// Stop the job's processes, also those started since the last look.
+    fn pause(&mut self, paused: &Paused) {
+        let Some(found) = job_processes(&self.job_id) else { return };
+        if self.stopped.is_none() && found.check_lock {
+            if !self.deferred {
+                self.deferred = true;
+                self.log(&format!("The load supervisor pauses the job once its check under the machine's check lock ends: {}", paused.why));
+            }
+            return;
+        }
+        for pid in &found.pids {
+            signal(*pid, true);
+        }
+        match self.stopped.as_mut() {
+            Some((pids, _)) => pids.extend(found.pids),
+            None => {
+                self.stopped = Some((found.pids, Instant::now()));
+                note_paused(&self.job_id, true);
+                self.log(&format!("Paused by the load supervisor: {}", paused.why));
+            }
+        }
+    }
+
+    /// Continue every process it stopped and any of the job's left stopped.
+    pub(super) fn resume(&mut self, why: &str) {
+        let Some((mut pids, since)) = self.stopped.take() else { return };
+        pids.extend(job_processes(&self.job_id).map(|found| found.pids).unwrap_or_default());
+        for pid in pids {
+            signal(pid, false);
+        }
+        note_paused(&self.job_id, false);
+        self.deferred = false;
+        self.log(&format!("Resumed by the load supervisor after {} min, {why}.", since.elapsed().as_secs() / 60));
+    }
+
+    fn log(&self, message: &str) {
+        update_job(&self.job_id, |state| {
+            state.record.last_message = Some(message.to_string());
+            record_and_emit(state, "agent_job_progress", Some(message.to_string()));
+        });
+    }
+}
+
+impl Drop for LoadPause {
+    fn drop(&mut self) {
+        self.resume("as the job ends");
+    }
+}
+
+/// SIGSTOP (`stop`) or SIGCONT to `pid`.
+fn signal(pid: u32, stop: bool) {
+    #[cfg(unix)]
+    if let Ok(pid) = i32::try_from(pid) {
+        // SAFETY: plain signal delivery to the job's own processes.
+        unsafe {
+            let _ = libc::kill(pid, if stop { libc::SIGSTOP } else { libc::SIGCONT });
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (pid, stop);
+}
+
+/// The processes of a job, and whether one of them runs a check under the machine's check lock.
+struct Found {
+    pids: HashSet<u32>,
+    check_lock: bool,
+}
+
+/// The job's processes: its `command` runner and, in a worktree of its own,
+/// every process working in it, each with every process below it; never
+/// this process nor its parents. `None` when the job is gone or the process
+/// list can't be read: Windows has no SIGSTOP.
+fn job_processes(job_id: &str) -> Option<Found> {
+    if cfg!(not(unix)) {
+        return None;
+    }
+    let (runner, worktree) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+        let state = registry.jobs.get(job_id)?;
+        let runner = match &state.runtime {
+            Some(super::AgentJobRuntime::Process(child)) => child.lock().ok().map(|child| child.id()),
+            _ => None,
+        };
+        Some((runner, state.record.worktree_path.as_deref().map(PathBuf::from)))
+    })?;
+    let worktree = worktree.map(|dir| dir.canonicalize().unwrap_or(dir));
+    let mut system = sysinfo::System::new().ok()?;
+    system.refresh_processes_specifics(
+        sysinfo::ProcessesToUpdate::All,
+        true,
+        sysinfo::ProcessRefreshKind::nothing().with_cwd(sysinfo::UpdateKind::Always).with_cmd(sysinfo::UpdateKind::Always),
+    );
+    let mut ours = HashSet::new();
+    let mut next = Some(std::process::id());
+    while let Some(pid) = next.filter(|pid| ours.insert(*pid)) {
+        next = system.process(sysinfo::Pid::from_u32(pid)).and_then(|process| process.parent()).map(|parent| parent.as_u32());
+    }
+    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    let mut roots: Vec<u32> = runner.into_iter().collect();
+    for (pid, process) in system.processes() {
+        if let Some(parent) = process.parent() {
+            children.entry(parent.as_u32()).or_default().push(pid.as_u32());
+        }
+        if let (Some(worktree), Some(cwd)) = (worktree.as_ref(), process.cwd())
+            && cwd.starts_with(worktree)
+        {
+            roots.push(pid.as_u32());
+        }
+    }
+    let mut pids = HashSet::new();
+    while let Some(pid) = roots.pop() {
+        if ours.contains(&pid) || !pids.insert(pid) {
+            continue;
+        }
+        roots.extend(children.get(&pid).into_iter().flatten());
+    }
+    let check_lock = pids.iter().any(|pid| {
+        system.process(sysinfo::Pid::from_u32(*pid)).is_some_and(|process| process.cmd().iter().any(|arg| arg.to_string_lossy().contains("check-lock")))
+    });
+    Some(Found { pids, check_lock })
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    fn state(pid: u32) -> String {
+        let out = std::process::Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().expect("ps runs");
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    /// DEV-1241: a job the supervisor lists as paused stops every process
+    /// working in its worktree, and they continue and finish once it no
+    /// longer does.
+    #[test]
+    fn a_paused_job_stops_and_resumes_its_processes() {
+        let dir = tempfile::tempdir().unwrap();
+        let queue = dir.path().join("queue");
+        // SAFETY: test-local override; the supervisor's state stays in the temp dir.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", &queue) };
+        let tasks_dir = dir.path().join(".tasks");
+        let worktree = dir.path().join("worktree");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::create_dir_all(&worktree).unwrap();
+        let id = "dev1241-pause";
+        let mut job = super::super::tests::unit_job_state(id);
+        job.record.tasks_dir = tasks_dir.clone();
+        job.record.worktree_path = Some(worktree.to_string_lossy().into_owned());
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), job);
+        // An agent's build: a shell in the worktree that counts and ends after 30 ticks.
+        let mut child = std::process::Command::new("sh")
+            .args(["-c", "i=0; while [ $i -lt 30 ]; do i=$((i+1)); echo $i > ticks; sleep 0.05; done"])
+            .current_dir(&worktree)
+            .spawn()
+            .unwrap();
+        let ticks = || std::fs::read_to_string(worktree.join("ticks")).unwrap_or_default();
+
+        let allowance = serde_json::json!({
+            "jobs": 1, "why": "halved", "adjusted_at": "2026-12-08T20:00:00Z",
+            "paused": [{ "job_id": id, "ticket_id": "TEST-1", "since": "2026-12-08T20:00:00Z", "why": "1-minute load 80.0 over 56 on 14 cores for 5 min" }]
+        });
+        let path = crate::services::load_supervisor::state_path(&tasks_dir);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, allowance.to_string()).unwrap();
+
+        let mut pause = LoadPause::new(id, &tasks_dir);
+        // No supervisor step in this test: its state is written above.
+        pause.next_supervise = Instant::now() + Duration::from_secs(3600);
+        pause.tick();
+        assert!(pause.is_stopped());
+        assert!(state(child.id()).starts_with('T'), "stopped: {}", state(child.id()));
+        let at_pause = ticks();
+        std::thread::sleep(Duration::from_millis(300));
+        assert_eq!(ticks(), at_pause, "a stopped job makes no progress");
+        assert!(paused_time(id) >= Duration::from_millis(300));
+
+        std::fs::write(&path, serde_json::json!({ "jobs": 2, "why": "one more", "adjusted_at": "2026-12-08T20:01:00Z" }).to_string()).unwrap();
+        pause.next_look = Instant::now();
+        pause.tick();
+        assert!(!pause.is_stopped());
+        assert!(child.wait().unwrap().success(), "the job finishes");
+        assert_eq!(ticks().trim(), "30");
+        let notes: Vec<String> = JOB_REGISTRY.lock().unwrap().jobs[id].events.iter().filter_map(|event| event.message.clone()).collect();
+        assert_eq!(
+            notes,
+            [
+                "Paused by the load supervisor: 1-minute load 80.0 over 56 on 14 cores for 5 min".to_string(),
+                "Resumed by the load supervisor after 0 min, as the load fell.".to_string()
+            ]
+        );
+        JOB_REGISTRY.lock().unwrap().jobs.remove(id);
+        forget_paused_time(id);
+    }
+
+    /// DEV-1241 review: a job paused until its end keeps its paused time
+    /// while it finalizes, so `agent run --wait --timeout` doesn't count it
+    /// then; it goes once the job leaves the registry.
+    #[test]
+    fn paused_time_stays_until_the_job_leaves_the_registry() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = "dev1241-paused-to-the-end";
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), super::super::tests::unit_job_state(id));
+        let mut pause = LoadPause::new(id, dir.path());
+        pause.stop_for_test();
+        note_paused(id, true);
+        std::thread::sleep(Duration::from_millis(200));
+        drop(pause);
+        let at_end = paused_time(id);
+        assert!(at_end >= Duration::from_millis(200), "kept after the run loop: {at_end:?}");
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(paused_time(id), at_end, "the pause ended with the run loop");
+
+        let mut registry = JOB_REGISTRY.lock().unwrap();
+        let state = registry.jobs.get_mut(id).unwrap();
+        state.record.status = super::super::AgentJobStatus::Completed;
+        state.record.finished_at = Some("2000-01-01T00:00:00Z".to_string());
+        state.runtime = None;
+        super::super::events::prune_finished_jobs(&mut registry);
+        drop(registry);
+        assert_eq!(paused_time(id), Duration::ZERO, "forgotten with the job");
+    }
+}

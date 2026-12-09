@@ -1,15 +1,17 @@
 title: REST and MCP parse task create and update JSON with different rules; sprint delete is written three times
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:24:49.646252+00:00
-modified: 2026-12-08T10:24:51.218757+00:00
+modified: 2026-12-09T01:59:26.326823+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1171
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4a97263c2b09081358e5414a4d1778558448ca991b42e64ab747f820dd5e8c4
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Verified by reading.
 
@@ -35,3 +37,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T01:59:22.450432+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T01:59:26.326823+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4a97263c2b09081358e5414a4d1778558448ca991b42e64ab747f820dd5e8c4

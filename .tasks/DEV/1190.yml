@@ -1,14 +1,16 @@
 title: 'Merge check limits: MAX restarts per check, and checks, install and finding check run unbounded without the lock'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:15.749380+00:00
-modified: 2026-12-08T10:25:16.738154+00:00
+modified: 2026-12-09T01:59:28.690998+00:00
 relationships:
   related:
   - DEV-1175
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d7f9e2adf470ccdd4d9de387d95d47a931cd48b846c1a5220511eea9f36940
 description: |-
   Found by the DEV-1175 review. Severity: medium. Not verified by a run (read from the code).
 
@@ -33,3 +35,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T01:59:25.666142+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T01:59:28.690998+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d7f9e2adf470ccdd4d9de387d95d47a931cd48b846c1a5220511eea9f36940

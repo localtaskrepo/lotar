@@ -1,11 +1,10 @@
 title: 'Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-09T01:54:31.365658+00:00
+modified: 2026-12-09T01:55:24.674905+00:00
 relationships:
   depends_on:
   - DEV-1030
@@ -20,6 +19,7 @@ relationships:
   - DEV-1244
   - DEV-1243
   - DEV-1180
+  - DEV-1234
 comments:
 - date: 2026-12-08T09:03:27.186851+00:00
   author: claude
@@ -213,6 +213,16 @@ comments:
 - date: 2026-12-09T01:45:40.959488+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-1171 is assigned to @merge now.'
+- date: 2026-12-09T01:54:42.109286+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: edf3000ed4ab19a3ad153b67a0a025e74f201941
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49789743c499ed08bb9714ca55ba11ef9c1cdb719d8ab19b36be00766896265c
@@ -242,7 +252,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T08:05:29.465821+00:00
   actor: claude
@@ -450,3 +459,25 @@ history:
   changes:
   - field: releases
     new: '#27'
+- at: 2026-12-09T01:54:42.917830+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T01:54:50.236293+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T01:54:54.124217+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T01:55:24.674905+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
