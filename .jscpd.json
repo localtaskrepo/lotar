@@ -1,0 +1,8 @@
+{
+    "pattern": "{src,crates,view,smoke,scripts,tests}/**/*.{rs,ts,vue,mjs,mts,py}",
+    "ignore": ["**/node_modules/**", "**/target/**"],
+    "minTokens": 70,
+    "threshold": 3.7,
+    "reporters": ["silent"],
+    "gitignore": true
+}

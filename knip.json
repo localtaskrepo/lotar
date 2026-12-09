@@ -1,0 +1,14 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "entry": [
+        "view/main.ts",
+        "scripts/**/*.mjs",
+        "smoke/tests/**/*.ts",
+        "smoke/fixtures/*/vitest.config.ts",
+        "view/__tests__/**/*.ts"
+    ],
+    "project": ["view/**/*.{ts,vue}", "smoke/**/*.ts", "scripts/**/*.{mjs,mts}", "*.{mjs,mts}"],
+    "ignore": ["scripts/check-lock.d.mts"],
+    "ignoreBinaries": ["betterleaks", "ffmpeg", "img2webp", "vhs", "vulture"],
+    "ignoreExportsUsedInFile": true
+}

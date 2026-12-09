@@ -1,11 +1,10 @@
 title: 'Flaky smoke on CI: a smoke workspace (lotar-smoke--<pid>-…) left in the temp folder fails the run after all 426 tests pass'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T19:24:50.442201+00:00
-modified: 2026-12-09T20:13:54.851878+00:00
+modified: 2026-12-09T20:46:01.568084+00:00
 relationships:
   related:
   - DEV-1178
@@ -13,6 +12,8 @@ relationships:
   - DEV-1088
   - DEV-1180
   - DEV-589
+  - DEV-1275
+  - DEV-1289
 comments:
 - date: 2026-12-09T19:33:02.795944+00:00
   author: claude
@@ -85,8 +86,20 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48392442113, on `8a02c980ac79` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-09T20:26:40.230899+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 6e5dea44915b29ddf1fdfc3195d58998d11d60c5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A128dd5eb09f5ae03a7ca85f670fdd13c13b82b3045bddd85b3db2ab9ebcae003
+releases:
+- 28
 description: |-
   **Found** (DEV-1178 merge, 2026-12-09): CI run https://github.com/localtaskrepo/lotar/actions/runs/48382483224 smoke job: 122 files / 426 tests passed, then `scripts/vitest-temp-guard.mjs` failed: "Tests left 1 entries in the temp folder: lotar-smoke--3212-eoZ4dvMDZXnl". The rerun of the same commit passed. The name comes from `smoke/helpers/workspace.ts:57` (`tmp-promise dir({ prefix: 'lotar-smoke-' })`, no custom name), so some test's TestWorkspace isn't cleaned up, or its cleanup races a process still writing into it.
 
@@ -95,7 +108,6 @@ description: |-
   **Done:** the spec that leaves its workspace is found (log the workspace's creating test, or the guard prints the folder's contents) and it cleans up.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: ci-smoke:temp-leftover-lotar-smoke-workspace
 history:
@@ -163,3 +175,35 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-09T20:26:34.416918+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T20:26:40.803797+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T20:26:44.814275+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T20:26:47.589396+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T20:27:00.369926+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-09T20:46:01.568084+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1289"]}'

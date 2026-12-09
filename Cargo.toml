@@ -70,6 +70,10 @@ default-run = "lotar"
 
 # `cargo install --path .` installs both: `lotar agent list-running` needs the
 # wrapper (docs/help/install.md). It uses only std, not the library.
+# cargo machete (npm run lint:gates): the library's crate name is `lotar`, not lotar-lib.
+[package.metadata.cargo-machete]
+ignored = ["lotar-lib"]
+
 [[bin]]
 name = "lotar"
 path = "src/main.rs"

@@ -1,17 +1,18 @@
 title: Takeover rerun counters (<ticket>.takeovers) are never removed and don't reset when the job ends
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T01:19:40.030191+00:00
-modified: 2026-12-09T20:01:02.627747+00:00
+modified: 2026-12-09T20:46:01.567492+00:00
 relationships:
   depends_on:
   - DEV-1178
   related:
   - DEV-1178
   - DEV-593
+  - DEV-1275
+  - DEV-1289
 comments:
 - date: 2026-12-09T11:32:16.785098+00:00
   author: claude
@@ -59,9 +60,54 @@ comments:
     - **Test:** `takeover_reruns_reset_when_the_job_ends_and_expire_after_a_day` covers the reset helper and the expiry. Before the fix it fails: `clear_takeover_reruns` doesn't exist, and `records` doesn't remove counters. No test calls the guard in `run_job`; I'm noting that but not filing a ticket.
     - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` (exit 0); `cargo nextest run -p lotar-agent --lib -E 'test(takeover) | test(agent_active_jobs)'` (8 passed); `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean); `rustfmt --check` and `prettier --check` on the changed files (clean). I didn't run the full suites; the merge runs them.
     - **Not applicable:** no UI changes and no instruction changes. No tickets filed.
+- date: 2026-12-09T20:18:32.978862+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1246` is in `main`.
+
+    - Rebased `agent/DEV-1246` onto `main` (`195a56c3ce0c`): `0df146b08e99`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `0df146b08e99`: https://github.com/localtaskrepo/lotar/actions/runs/48393836701
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1246` onto `main` (`6e5dea44915b`): `555aca722f67`
+    - The CI run passed on `0df146b08e99`, and the rebase onto `main` was clean: `555aca722f67` landed without a new run
+    - Fast-forwarded `main` to `555aca722f67`
+    - Amended the pending `.tasks` changes into the merged commit: `1a7146a04708`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 57a073b98
+      what: DEV-1285 Replace or retire a ticket attachment
+    - hash: 994f11665
+      what: DEV-1245 automation.md job_paused still says only a taken-over job that can't resume its session pauses, and that a t3 job fails there
+    - hash: 6e5dea449
+      what: 'DEV-1286 Flaky smoke on CI: a smoke workspace (lotar-smoke--<pid>-…) left in the temp folder fails the run after all 426 tests pass'
+    - hash: 1a7146a04
+      what: DEV-1246 Takeover rerun counters (<ticket>.takeovers) are never removed and don't reset when the job ends
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48393836701, on `0df146b08e99` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48393836701, on `0df146b08e99` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48393836701, on `0df146b08e99` before a clean rebase'
+- date: 2026-12-09T20:26:01.703114+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 1a7146a047085692b89284ca1c1e44cd43937f1a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bc523f0f39a184fa8e4390513b59c83f1aca1598e24b6e03340031639518730
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab74238dd74fa6fc5a9597e4a337e91d989fcea79e9323b7873790876cc5e6060
+releases:
+- 28
 description: 'Found in review of DEV-1178: count_takeover_rerun (crates/lotar-agent/src/services/agent_active_jobs.rs) writes <ticket>.takeovers into the queue''s active-<hash> dir; records_in only expires .ended markers, so one file per ticket stays forever, and a job that ends normally keeps its count, so later takeovers within a day count toward the limit of 3. Check: ls the active-* queue dir for .takeovers files older than a day. Done: expired counters removed like .ended markers (and/or reset on a job''s normal end).'
 tags:
 - health
@@ -146,3 +192,41 @@ history:
   - field: tags
     old: health, agent-jobs, review-passed
     new: health, agent-jobs
+- at: 2026-12-09T20:18:34.052838+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, live-pending
+- at: 2026-12-09T20:25:58.555134+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T20:26:02.010849+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T20:26:05.192137+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, agent-jobs, live-pending
+    new: health, agent-jobs
+- at: 2026-12-09T20:26:11.461595+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T20:26:20.012359+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-09T20:46:01.567492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1289"]}'

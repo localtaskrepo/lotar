@@ -1,11 +1,52 @@
 title: Major upgrades 2026-12
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T20:09:46.143901+00:00
-modified: 2026-12-09T20:11:43.202321+00:00
+modified: 2026-12-09T20:44:27.635109+00:00
+relationships:
+  related:
+  - DEV-123
+comments:
+- date: 2026-12-09T20:35:13.714391+00:00
+  author: claude
+  text: |-
+    notify upgraded to 9, publish job moved to Node 26; TypeScript 7 held.
+
+    - `notify` 8.2.2 -> 9.0.0 in `crates/lotar-lib/Cargo.toml`: no code changes needed (we use `recommended_watcher`, `PollWatcher`, `Config::default()`, `EventKind`, and none of the APIs 9 removed). Adds `xxhash-rust` 0.8.21. The new `build.rs` is a FreeBSD version check and does nothing on other systems.
+    - `supply-chain.ts` exit 0. It reported the new `build.rs` and the new package `xxhash-rust`; I read the build script before anything built.
+    - `.github/workflows/release.yml` publish-npm: `node-version: '24'` -> `'26'`. `install-verify.yml` stays on 24 so CI still tests the lowest Node `engines` allows.
+    - **Held** `typescript` ~6.0.3 (7.0.2 is out): `typescript-eslint` 8.75.0 (latest) requires `typescript >=4.8.4 <6.1.0`. AGENTS.md has TypeScript majors wait for vue-tsc and typescript-eslint support, tracked in DEV-123 (Blocked).
+  report:
+    commits:
+    - hash: 78e2a98d2
+      what: notify 9.0.0, publish job on Node 26
+    checks:
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib (watch/sse/serve/mcp/web_api filter, 136 tests)
+      result: passed
+    - command: npm run test:smoke:agent (mcp.standard-lifecycle, ui.query-isolation, ui.relationships, ui.releases; 38 tests)
+      result: passed
+    - command: node ~/Development/standards/scripts/supply-chain.ts
+      result: passed
+      reason: exit 0
+    - command: npm test, full smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-09T20:44:24.028867+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff is 3 files: `crates/lotar-lib/Cargo.toml` (notify 9.0.0), `Cargo.lock`, `release.yml` publish-npm Node 24 -> 26. `install-verify.yml` stays on 24, as the ticket says.
+    - TypeScript 7 held with reason (typescript-eslint peer `<6.1.0`, DEV-123), matching AGENTS.md.
+    - Reran `cargo check -p lotar-lib`: clean. The fix agent's targeted tests and smoke were not rerun; the merge runs the full suites.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A255b826fe64eb44ec89646b6d46d398d341a9e210ce2c55a8d0fffcacda754b8
 description: |-
@@ -22,6 +63,7 @@ description: |-
   Follow .agents/skills/major-upgrades/SKILL.md in ~/Development/standards, Per repo.
 tags:
 - health
+- small-diff
 custom_fields:
   finding: major:2026-12
 history:
@@ -41,3 +83,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A255b826fe64eb44ec89646b6d46d398d341a9e210ce2c55a8d0fffcacda754b8
+- at: 2026-12-09T20:35:13.469365+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-09T20:35:14.192420+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-123"]}'
+- at: 2026-12-09T20:35:31.618564+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-09T20:44:24.539496+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-09T20:44:27.635109+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff

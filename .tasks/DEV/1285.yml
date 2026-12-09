@@ -1,15 +1,15 @@
 title: Replace or retire a ticket attachment
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T19:17:00.628424+00:00
-modified: 2026-12-09T20:07:06.490702+00:00
+modified: 2026-12-09T20:31:07.813372+00:00
 relationships:
   related:
   - standards:STD-808
   - DEV-1061
+  - DEV-1275
 comments:
 - date: 2026-12-09T19:24:34.824083+00:00
   author: claude
@@ -82,11 +82,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391519096, on `365bf25730e3` before a clean rebase'
+- date: 2026-12-09T20:30:09.068518+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 57a073b985ff0d531cceee8218e142d2101d578f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08ea20fe60ba35c03682edfc52af53eebf8c741087e3addce74a7db9f932d28a
+releases:
+- 28
 description: 'Agreed in retro STD-808 by the LOCA-886 and DEV-1061 stand-ins, the chief of staff and the Gemini role review. Each rework re-uploads the whole screenshot set under a new prefix (after-v2-*, after-v3-*); older sets stay on the ticket and a reader can''t tell which is current (LOCA-886, DEV-1061). Wanted: a way to replace or retire an attachment, for example `lotar task attach --replace <name>`. DEV-1061 stand-in adds: the rework prompt then tells the job to retire the set it replaces.'
-tags:
-- live-pending
 history:
 - at: 2026-12-09T19:17:02.564510+00:00
   actor: claude
@@ -137,3 +147,30 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-09T20:30:03.991039+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T20:30:09.621257+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T20:30:50.294474+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T20:30:57.942329+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T20:31:07.813372+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

@@ -1,15 +1,67 @@
 title: 'REST contract: a live response-schema conformance test for every GET endpoint'
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T20:03:38.813029+00:00
-modified: 2026-12-09T20:10:17.229325+00:00
+modified: 2026-12-09T20:46:11.037299+00:00
 relationships:
   related:
   - DEV-1287
   - DEV-276
+  - DEV-82
+  - DEV-83
+  - DEV-1294
+  - DEV-1246
+  - DEV-1254
+  - DEV-1286
+comments:
+- date: 2026-12-09T20:27:41.384227+00:00
+  author: claude
+  text: |-
+    Every documented GET now runs live against its declared 200 schema; the spec drift it found is fixed.
+
+    - New `crates/lotar-lib/tests/dev82_get_conformance_test.rs` (`git_required` path): seeds its own git workspace (tasks, sprint, release, attachment, t3 job log, sync report, favicon), calls all 47 handler-map GETs and validates each 200 with `SpecValidator`; CSV/binary/image bodies must be non-empty with the declared media type.
+    - Fails naming the route when a GET has no 200 schema or no recipe; first run caught `/api/sprints/backlog`, `/api/tasks/commit_diff`, `/api/tasks/export` (now declared, plus their 400).
+    - `/api/events`, `/api/tasks/stream` (SSE) and `/api/openapi.json` are listed with the reason; their schema is still required, the spec validates against the `openapi.json` one.
+    - `docs/openapi.json`: all 182 inert 3.0 `nullable` keywords migrated to 3.1 (`["T", "null"]`, `anyOf` with null; formatting kept). The old DEV-82 closure guard is now `spec_carries_no_legacy_nullable` over the whole spec (closes the DEV-83 debt).
+    - `SprintDetail.has_warnings` is omitted when false: no longer `required` in the spec; `status_warnings` optional in `view/api/types.ts` (callers already default it).
+    - Validator learned `const` (task timeline entries), with a negative check.
+    - Note: `/api/tasks/commit_diff` finds its repo from the process working directory, so the test sets it to the workspace.
+    - `cargo nextest ... -p lotar-lib` shows `dev949`/`dev944` failing on a stale `target/debug/lotar` (built in another checkout): an environment issue, not this change.
+  report:
+    commits:
+    - hash: 7e0a2ff2d
+      what: GET conformance test, spec fixes, nullable migration
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev82
+      result: passed
+      reason: 15 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/^dev82_|^openapi_contract|^dev94_sync|^web_api_integration/)'
+      result: passed
+      reason: 57 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-09T20:46:01.303476+00:00
+  author: claude
+  text: |-
+    Review: passed. Every documented GET runs live against its declared 200 schema and the "Done when" is met; one minor drift filed as DEV-1294.
+
+    - Read: `git diff main...HEAD` (`7e0a2ff2d`, one commit), the ticket and fix comment #1, DEV-276/DEV-82/DEV-83, and recent main commits to the touched files (DEV-1254 last changed the spec). Main has moved 2 commits since (DEV-1246, DEV-1286). Neither touches routes or `docs/openapi.json`.
+    - Done when: the test in `dev82_get_conformance_test.rs` resolves path-item `$ref`s and seeds its own git workspace under `LOTAR_TASKS_DIR`. It fails naming a GET with no 200 schema or no recipe. It lists the SSE and `/api/openapi.json` routes with a reason and validates the spec against the `openapi.json` schema. The three missing 200 schemas are declared.
+    - Spec migration: all `nullable` keywords are now 3.1 style. I checked that no `$ref` has extra keys next to it, that every nullable enum still admits null, and that 13 `anyOf` branches include null. This goes beyond the three GETs but is needed: the validator rejects `nullable`, so GET schemas could not validate otherwise.
+    - `types.ts`: `SprintDetail.status_warnings` is now optional, which matches the Rust code (`skip_serializing_if = "Vec::is_empty"`, `sprint_analytics.rs:101`), as the ticket allows.
+    - Minor, filed: `view/api/types.ts:1165` `SprintVelocityEntry.status_warnings` is still required, but the server omits it when empty (`sprint_velocity.rs:81`) → DEV-1294.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok), `cargo nextest run -p lotar-lib --test integration -E 'test(/^dev82_|^openapi_contract|^dev94_sync|^web_api_integration/)'` (57 passed), `npm run lint` (passed). Not run: `npm test` and smoke; the merge runs them.
+    - No UI change, so no screenshots were needed. No stray files; the tree is clean.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1825cbec167d24ca654f81ff37bcf9aa1053751842a8aa2b1d8690f548116c45
 description: |-
@@ -54,3 +106,45 @@ history:
   changes:
   - field: description
     new: +9 -1 lines
+- at: 2026-12-09T20:27:41.928605+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-82","DEV-83"]}'
+- at: 2026-12-09T20:28:13.631511+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T20:45:17.794751+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1294"]}'
+- at: 2026-12-09T20:46:01.568340+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1246","DEV-1254","DEV-1286"]}'
+- at: 2026-12-09T20:46:02.446281+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-09T20:46:11.037299+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

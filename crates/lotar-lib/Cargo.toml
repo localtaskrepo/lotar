@@ -21,6 +21,10 @@ autobins = false
 [lib]
 name = "lotar"
 
+# cargo machete (npm run lint:gates): bstr is used only for its features (see [dependencies]).
+[package.metadata.cargo-machete]
+ignored = ["bstr"]
+
 [lints]
 workspace = true
 

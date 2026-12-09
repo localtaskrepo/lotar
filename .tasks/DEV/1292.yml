@@ -1,0 +1,66 @@
+title: Filter tasks by agent job state (running, queued, waiting, paused) in the web UI, CLI and MCP
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-09T20:27:51.666792+00:00
+modified: 2026-12-09T20:28:20.767746+00:00
+relationships:
+  depends_on:
+  - DEV-1291
+  related:
+  - DEV-1214
+  - DEV-1291
+  - DEV-249
+  - DEV-1293
+references:
+- file: view/composables/useAgentActivity.ts
+- file: view/composables/useFilterGrammar.ts
+description: |-
+  Tasks can't be filtered by their agent jobs. The board and list only show a badge for running or queued jobs (`view/composables/useAgentActivity.ts`, DEV-249). A filter would give views like "running and queued tickets across all projects" on the board, the task list and other pages, and from the CLI and MCP.
+
+  Owner in chat, 2026-12-09: "That way we can then also provide a view of the board with an agent status filter, like show running and/or queued tasks only across all projects. I think that's a useful filter for a few other pages as well then." He approved filing this ("File all three").
+
+  Waits for DEV-1291's all-projects board, which it needs for the cross-project board view and which touches the same page.
+
+  ## Plan
+  - A filter field in the task query, evaluated on the server so the web UI, `lotar list`, REST and MCP share it, for example `agent:running`, `agent:queued`, `agent:waiting` (a job asks a question), `agent:paused`, several values combined (`agent:running,queued`), and `-agent:...` to exclude. Pick the exact name and values to fit the existing filter grammar (`view/composables/useFilterGrammar.ts` and the server's parser).
+  - The task routes live in lotar-lib and the job registry in lotar-agent: keep the dependency direction DEV-1214 plans (the agent crate provides the job state, lotar-lib asks through an interface), so it doesn't need undoing there.
+  - Keep result membership current: a job starting or ending refreshes queries filtered on it (SSE events already reach `useAgentActivity`).
+  - Offer it in the filter builder and as a "Running agents" quick filter in the command palette; it works on the board, the task list, Calendar and Dependencies where they use the shared filter.
+  - REST contract and help docs updated together (`api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, help pages) if the query shape changes.
+
+  ## Done when
+  - [ ] `lotar list agent:running,queued` and the same filter in the web UI and MCP return the tickets with such jobs, across projects when no project is set.
+  - [ ] The board without a project, filtered on running and queued, shows only those tickets and updates as jobs start and end.
+  - [ ] Rust tests for the filter, vitest for the grammar, a smoke for the board filter.
+  - [ ] Screenshots attached (tag ui).
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-09T20:27:53.562683+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1214","DEV-1291","DEV-249"]}'
+- at: 2026-12-09T20:28:15.939563+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1291"]}'
+- at: 2026-12-09T20:28:19.425665+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1293"]}'
+- at: 2026-12-09T20:28:20.683762+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/composables/useAgentActivity.ts
+- at: 2026-12-09T20:28:20.767746+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/composables/useFilterGrammar.ts

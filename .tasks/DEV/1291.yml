@@ -1,0 +1,155 @@
+title: 'Board without a selected project: one board across all projects, every status a column'
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-09T20:27:33.088985+00:00
+modified: 2026-12-09T20:48:46.802074+00:00
+relationships:
+  blocks:
+  - DEV-1292
+  related:
+  - DEV-1145
+  - DEV-130
+  - DEV-997
+  - DEV-1292
+comments:
+- date: 2026-12-09T20:48:30.519068+00:00
+  author: claude
+  text: |-
+    Board works without a project: one board of all projects, a column per status of any project.
+
+    - `view/composables/useBoardLayout.ts`: `unionStatuses` (first project's order, others' extra statuses after their configured predecessor) and `boardLayoutKey`; the all-projects layout lives under `lotar.boardColumns::@all`, apart from each project's.
+    - `view/pages/Board.vue`: no "Pick a project" gate; loads each project's statuses (`showConfig` per prefix), queries all tasks, **Group by → Project** (only without a project).
+    - A card can't go to a status its project lacks: those columns are dimmed and dashed while dragging, a drop shows "Not moved: ONE has no status Testing" and writes nothing; on a phone **Move to** disables them. A project whose config fails is left to the server.
+    - No projects at all: "No projects yet" empty state. `?project=X` still opens that project's own board.
+    - Smoke `ui.board-all-projects.smoke.spec.ts` replaces `ui.board-project-selection.smoke.spec.ts` (its chooser is gone); help in `docs/help/serve.md`, `docs/help/preferences.md`.
+    - Cards already show their project prefix in the ID field, so no card change.
+    - Screenshots: before ![before](attachment:DEV-1291-board-before.82b65e05c642d406216d99a399613c3c.png) after ![after](attachment:DEV-1291-board-after.19c2de28530b66e469b84fa427e96358.png) grouped, dragging ONE-1 ![drag](attachment:DEV-1291-board-after-grouped-drag.5e980133a39252ac3af98511fa2a9b2d.png)
+    - No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: 9e94505fe
+      what: all-projects board, column union, own layout key, group by project, refused drops, docs, tests
+    checks:
+    - command: npx vitest run view/__tests__/Board* view/__tests__/boardLayout.spec.ts
+      result: passed
+      reason: 88 tests
+    - command: npm run test:smoke:agent -- smoke/tests/ui.board
+      result: passed
+      reason: 7 files, 10 tests
+    - command: vue-tsc + smoke tsc, oxlint, eslint, prettier on changed files
+      result: passed
+    - command: npm run lint (full) / npm test / npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+references:
+- file: view/pages/Board.vue
+- file: view/composables/useBoardLayout.ts
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8092e42f8230cbd63f8debf4f51d46849337cda5cfc1e518650c5834f26a0f32
+- attachment: DEV-1291-board-before.82b65e05c642d406216d99a399613c3c.png
+- attachment: DEV-1291-board-after.19c2de28530b66e469b84fa427e96358.png
+- attachment: DEV-1291-board-after-grouped-drag.5e980133a39252ac3af98511fa2a9b2d.png
+description: |-
+  The board shows "Pick a project" and loads nothing until one is chosen. With one lotar instance serving every repo (DEV-997, DEV-1145), it should work without a project: one board across all projects, with every status as a column, which the user hides or combines in the existing columns dialog.
+
+  Owner in chat, 2026-12-09: "now that we're moving towards a single instance we need to make the board view work even when no project is selected. Maybe we just need to show all states and then allow the user to hide certain columns. They can already combine them, so we almost have a solution already there." He approved filing this ("File all three").
+
+  ## Context
+  - `view/pages/Board.vue`: `refreshBoardTasks` returns early without a project (~line 883); the template shows the "Pick a project" empty state (~line 147).
+  - Columns come from `statusSource` (config statuses, else statuses of the loaded tasks, ~line 895), normalized by `normalizeStatusKey`, so statuses with the same name across projects already merge into one column.
+  - `view/composables/useBoardLayout.ts` (DEV-130) hides, combines (stacks), orders columns and keeps WIP limits and card rules, saved per project in browser storage.
+
+  ## Plan
+  - No project selected: load tasks of all projects (same query the task list uses for all projects) and build columns from the union of every served project's configured statuses, in a stable order (first project's order, others' extra statuses next to their configured neighbour).
+  - Save the column layout under its own key for "all projects", so hide/combine/WIP settings work as they do per project.
+  - Offer swimlanes by project in the group-by menu; cards show their project prefix.
+  - Drag and drop: a status the card's project doesn't have is not a valid target (shown as such), never written.
+  - Keep the project picker as a filter, not a gate; the `project` query parameter still opens one project's board.
+  - Help docs for the board describe the all-projects view.
+
+  ## Done when
+  - [ ] Opening the board without a project shows tasks of all projects in columns for all statuses.
+  - [ ] Hiding, combining and reordering columns works and is remembered for the all-projects board, separately from each project's layout.
+  - [ ] Group by project works; a drop into a status the task's project lacks is refused visibly.
+  - [ ] `?project=X` wins: it opens that project's board with its own config, statuses and layout, as before; clearing the project in the filter returns to the all-projects board.
+  - [ ] A project whose config can't be loaded is left out of the column union (the other projects still show); its cards in statuses no column has land in the Other column, and a drop on its cards is left to the server, which refuses an unknown status with a toast.
+  - [ ] With no projects at all the board shows an empty state, not a broken grid.
+  - [ ] Vitest for the column union and layout key; a Playwright smoke for the all-projects board.
+  - [ ] Before and after screenshots attached (tag ui).
+tags:
+- ui
+- web-ui
+history:
+- at: 2026-12-09T20:27:35.699639+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1145","DEV-130","DEV-997"]}'
+- at: 2026-12-09T20:27:37.073057+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T20:27:53.562557+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1292"]}'
+- at: 2026-12-09T20:28:15.939438+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1292"]}'
+- at: 2026-12-09T20:28:20.489740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/pages/Board.vue
+- at: 2026-12-09T20:28:20.582747+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/composables/useBoardLayout.ts
+- at: 2026-12-09T20:33:00.992824+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T20:33:03.346343+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8092e42f8230cbd63f8debf4f51d46849337cda5cfc1e518650c5834f26a0f32
+- at: 2026-12-09T20:34:15.196433+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -0 lines
+- at: 2026-12-09T20:48:21.833284+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-board-before.82b65e05c642d406216d99a399613c3c.png
+- at: 2026-12-09T20:48:21.913741+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-board-after.19c2de28530b66e469b84fa427e96358.png
+- at: 2026-12-09T20:48:22.019061+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-board-after-grouped-drag.5e980133a39252ac3af98511fa2a9b2d.png
+- at: 2026-12-09T20:48:46.802074+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

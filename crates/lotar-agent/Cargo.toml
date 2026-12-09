@@ -16,6 +16,10 @@ include = ["/src/**", "/build.rs", "/docs/**"]
 # One integration test binary (tests/integration.rs), as in crates/lotar-lib.
 autotests = false
 
+# cargo machete (npm run lint:gates): baseline of 2026-12-09 (DEV-1287), only shrinks.
+[package.metadata.cargo-machete]
+ignored = ["lotar-core"]
+
 [lints]
 workspace = true
 

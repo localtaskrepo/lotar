@@ -5,7 +5,10 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-10-30T00:34:41.719509+00:00
-modified: 2026-10-30T01:51:28.939046+00:00
+modified: 2026-12-09T20:27:53.562815+00:00
+relationships:
+  related:
+  - DEV-1292
 comments:
 - date: 2026-10-30T00:59:29.076250+00:00
   text: 'Plan: an ''agent working'' indicator next to task IDs wherever tasks appear (task list, board cards, sprint rows, task panel header), driven by the running agent jobs and their live events; hovering shows the agent and its latest progress text. Unit tests + smoke.'
@@ -41,3 +44,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-09T20:27:53.562815+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1292"]}'

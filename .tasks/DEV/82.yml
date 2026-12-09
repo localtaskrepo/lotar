@@ -5,7 +5,7 @@ type: Bug
 reporter: mallox
 assignee: mallox
 created: 2026-09-06T11:10:31.898132+00:00
-modified: 2026-09-15T22:27:41.891272+00:00
+modified: 2026-12-09T20:27:41.928770+00:00
 relationships:
   depends_on:
   - DEV-54
@@ -14,6 +14,7 @@ relationships:
   - DEV-83
   related:
   - DEV-49
+  - DEV-1289
   parent: DEV-53
 comments:
 - date: 2026-09-15T21:07:10.060409+00:00
@@ -175,3 +176,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-09T20:27:41.928770+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1289"]}'

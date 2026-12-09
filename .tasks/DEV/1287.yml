@@ -1,11 +1,11 @@
 title: 'Repo health 2026-12-09: Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 and 6 more'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T19:39:46.270831+00:00
-modified: 2026-12-09T20:03:39.394789+00:00
+modified: 2026-12-09T20:29:28.936227+00:00
 relationships:
   related:
   - DEV-276
@@ -13,6 +13,64 @@ relationships:
   - DEV-988
   - DEV-991
   - DEV-1289
+  - DEV-1029
+  - DEV-1030
+  - DEV-1031
+  - DEV-972
+  - DEV-997
+comments:
+- date: 2026-12-09T20:21:57.495583+00:00
+  author: claude
+  text: |-
+    All 7 findings handled; the 3 code-gates findings clear once `d8a279de6` is merged.
+
+    - **Worktrees DEV-988, DEV-991**: removed. The owner had closed both as duplicates of DEV-972 (DEV-988 #7, 12-03), and main has the same dev892 test fix. The two branches are deleted too: `agent/DEV-988` was `1d570b38b`, `agent/DEV-991` was `0ed923526`
+    - **DEV-337** (meta view over every instance): Done. It became the single lotar instance: DEV-997, DEV-1029, DEV-1030, DEV-1031, all Done (the owner chose this on standards `STD-425`)
+    - **DEV-276** open step: filed as [DEV-1289](https://lotar.pyxzl.net/task/DEV-1289), a live response-schema test for every GET endpoint, linked to DEV-276 as related
+    - **Code gates**: new `npm run lint:gates`, run by `lint` and `lint:agent`. CI runs it in the Rust and UI jobs
+      - knip (`knip.json`, `--max-issues 22`) and jscpd (`.jscpd.json`, over Rust, TS, Vue, scripts and Python, threshold 3.7 against 3.63% today); new devDependencies `knip` and `jscpd`
+      - `cargo machete`: `ignored` lists in 3 Cargo.toml files. `lotar-lib` and `bstr` are false positives. `lotar-core` in lotar-agent really is unused (baseline)
+      - vulture: `vulture_whitelist.py`, which lists 6 unittest classes vulture can't see used
+      - Documented in `docs/developers/testing.md`
+    - Not in this ticket: a new `drift:.tasks/DEV/automation.yml` finding showed up in today's check
+  report:
+    commits:
+    - hash: d8a279de6
+      what: knip, jscpd, cargo machete and vulture gates with today's baselines, in npm run lint, lint:agent and CI
+    checks:
+    - command: npm run -s lint:gates
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/ci_windows_reporting|dev291|dev605/)'
+      result: passed
+      reason: 52 workflow contract tests
+    - command: actionlint .github/workflows/ci.yml
+      result: passed
+    - command: npx oxlint -f agent
+      result: passed
+    - command: zizmor
+      result: not_run
+      reason: not installed here; CI Workflow Lint runs it
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: only code-gates left, they read the main checkout and clear after the merge
+    next: 'Merge d8a279de6, then rerun the repo-health check: code-gates should be gone'
+- date: 2026-12-09T20:29:15.877504+00:00
+  author: claude
+  text: |-
+    Review: passed. `d8a279de6` does what all 7 findings ask, and the new gates pass on the branch.
+
+    - **Setup**: `worktree.ts create` ran clean.
+    - **Gates**: `npm run -s lint:gates` exits 0 in about 4 s. knip finds exactly 22 issues (`--max-issues 21` fails, so the baseline is tight). jscpd reports 3.63% against a threshold of 3.7. `cargo machete` and vulture report nothing.
+    - **Health check**: `repos.ts localtaskrepo/lotar` no longer lists the worktree, stale or untracked findings. `code-gates:*` stays listed until the merge because the check reads main's root `package.json` scripts (`repos.ts:1430`). The branch's scripts name knip, jscpd, `cargo machete` and vulture, so it will clear.
+    - **Worktrees**: the DEV-988 and DEV-991 worktrees and their branches are gone. Their commits were duplicates of the DEV-972 fix on main, and their hashes are in the fix comment.
+    - **Tickets**: DEV-1289 exists and is related to DEV-276. DEV-337 is Done, related to DEV-997 and DEV-1029 to DEV-1031.
+    - **CI**: the Rust job runs `npm ci` before `npx jscpd`. The UI job also runs when `scripts/` changes (the `node` filter), so it runs vulture whenever Python changes.
+    - **Merge**: no commits on main touch these files since the base `08ebd8cc8`, and `git merge-tree` against main is clean.
+    - **No UI change**: nothing to screenshot.
+    - **Small nit, no ticket filed**: in the root `Cargo.toml`, the new `[package.metadata.cargo-machete]` block sits between the existing comment about `[[bin]]` and the `[[bin]]` entries it describes.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4e718e65ae66816d64bdab998fc2da57a30b8615647f4a80c7edf4b95871e52
 description: |-
@@ -104,3 +162,35 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1289"]}'
+- at: 2026-12-09T20:21:59.784635+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1029","DEV-1030","DEV-1031","DEV-972","DEV-997"]}'
+- at: 2026-12-09T20:22:23.547575+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T20:29:17.430423+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T20:29:28.936227+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

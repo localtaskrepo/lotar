@@ -95,7 +95,7 @@ jobs:
         rust=$(any '^(src/|tests/|crates/|Cargo\.(toml|lock)|\.cargo/config\.toml|clippy\.toml|rustfmt\.toml|deny\.toml|Cross\.toml|\.config/nextest\.toml|docs/help/|docs/openapi\.json|docs/developers/api-quick-reference\.md|\.github/workflows/|\.tasks/DEV/automation\.yml|packaging/|Dockerfile)')
         # The UI unit test job also typechecks, lints and formats every
         # TypeScript and JavaScript file, so web covers their tool configs.
-        web=$(any '^(view/|[^/]+\.m[jt]s$|\.oxlintrc\.json|oxlintrc\.standard\.json|\.prettier(rc\.json|ignore)|\.editorconfig|tsconfig[^/]*\.json|scripts/compress-web\.mjs)')
+        web=$(any '^(view/|[^/]+\.m[jt]s$|\.oxlintrc\.json|oxlintrc\.standard\.json|\.prettier(rc\.json|ignore)|\.editorconfig|tsconfig[^/]*\.json|scripts/compress-web\.mjs|knip\.json|\.jscpd\.json|vulture_whitelist\.py)')
         node=$(any '^(scripts/|\.githooks/|docs/releases/|packaging/npm/)')
         smoke=$(any '^smoke/')
         workflows=$(any '^\.github/(workflows/|zizmor\.yml$)')
@@ -306,6 +306,16 @@ jobs:
         
     - name: Run clippy
       run: cargo clippy --all-targets --all-features -- -D warnings
+
+    # Dead dependencies and duplication (npm run lint:gates, DEV-1287): the
+    # baselines are Cargo.toml's cargo-machete ignored lists and .jscpd.json.
+    - name: Install cargo-machete
+      uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+      with:
+        tool: cargo-machete
+
+    - name: Check unused dependencies and duplication
+      run: cargo machete && npx jscpd
       
     - name: Run tests (nextest, ci profile)
       run: |
@@ -394,6 +404,12 @@ jobs:
 
     - name: Check frontend formatting
       run: npm run fmt:js:check
+
+    # Dead code and duplication (npm run lint:gates, DEV-1287): knip's
+    # --max-issues, .jscpd.json's threshold and vulture_whitelist.py are the
+    # baselines; they only shrink.
+    - name: Check dead code and duplication
+      run: npm run lint:gates:js && pipx run vulture==2.16 scripts vulture_whitelist.py
 
     - name: Run Vitest suite
       run: npm run test:ui

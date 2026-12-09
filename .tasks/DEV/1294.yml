@@ -1,0 +1,44 @@
+title: view/api/types.ts SprintVelocityEntry.status_warnings is required but the server omits it when empty
+status: InProgress
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T20:45:16.006086+00:00
+modified: 2026-12-09T20:49:19.239478+00:00
+relationships:
+  related:
+  - DEV-1289
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A940d2685eead4acb6b2f50b1eccd80747098bdd1a066835e93ae85448e1a93aa
+description: |-
+  Found reviewing DEV-1289.
+
+  `crates/lotar-lib/src/services/sprint_velocity.rs:81` serializes `status_warnings` with `skip_serializing_if = "Vec::is_empty"`, and `docs/openapi.json` `SprintVelocityEntryPayload` does not require it, but `view/api/types.ts:1165` declares `status_warnings: SprintStatusWarningPayload[]` (required). DEV-1289 fixed the same drift for `SprintDetail`.
+
+  ## Done when
+
+  - [ ] `view/api/types.ts` `SprintVelocityEntry.status_warnings` is optional, and its callers default it to `[]`.
+  - [ ] `npm run lint` and the velocity view tests pass.
+history:
+- at: 2026-12-09T20:45:17.795193+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1289"]}'
+- at: 2026-12-09T20:45:18.805277+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T20:49:16.951890+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T20:49:19.239478+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A940d2685eead4acb6b2f50b1eccd80747098bdd1a066835e93ae85448e1a93aa

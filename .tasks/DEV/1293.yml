@@ -1,0 +1,78 @@
+title: 'Agent usage history and an Agents lens in Insights: tokens and cost by project, profile, model and outcome'
+status: InProgress
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T20:27:54.665401+00:00
+modified: 2026-12-09T20:38:07.268586+00:00
+relationships:
+  related:
+  - DEV-862
+  - DEV-1292
+references:
+- file: crates/lotar-agent/src/services/agent_log_service.rs
+- file: view/pages/ProjectInsights.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c5d7b04d03bcbc3832f751f200250a7225302d1b29800ab0b3d6bf39419689e
+description: |-
+  No insight shows agent token use or cost, and lotar keeps no history to chart it from. Each job records its usage (input, cached and output tokens, cache writes, cost, list price, turns, context), shown per job and as a cost total per ticket on the Agents page. But that lives in the job logs, which go after 14 days (`agent.job_history.keep_days`) or once they pass `max_mb`; `usage.json` holds only each provider's latest limit reading (DEV-862).
+
+  Owner in chat, 2026-12-09: "do any of our insights track the token data? Do we have to build something into lotar for that or can we use the existing tools? Should we build it in anyway? I suppose we should think about where else agent status and stats could be interesting to integrate and provide insights." He chose: build it in, from lotar's own job records only, not from the providers' session files ("lotar jobs only"); ccusage stays the tool for whole-account totals.
+
+  ## Plan
+  - A durable usage record: one line per finished job (finished, paused, failed, cancelled) with date, project, ticket, agent profile, runner/provider, model, effort, outcome, tokens (in, cached, cache writes, out), cost, list-price cost, turns, time queued and time running. Written next to the job logs but outside their cleanup; append-only, small, readable by scripts. Decide machine-wide (beside `usage.json`, one instance serves all folders) or per tasks folder, and say why in the ticket.
+  - Backfill from the job logs still on disk, once.
+  - A REST endpoint and `lotar` command for aggregates (by day/week, project, profile, provider, model, outcome), with the contract docs kept in step.
+  - An Agents lens on the Insights page (`view/components/insights/lenses/`), honouring its filters and working across all projects:
+    - cost and tokens over time, split by project, profile, provider or model
+    - cost per ticket that reached Done (all its jobs: implement, review, fix, merge), and review→fix rounds per ticket
+    - failure, takeover, stall and usage-limit pause rates
+    - cached share of input tokens; time queued vs running
+  - Smaller places: a ticket's total agent cost on the ticket page; cost per sprint and release where those pages show totals.
+
+  ## Done when
+  - [ ] Each finished job adds its line; the record survives job log cleanup; existing logs are backfilled.
+  - [ ] The Agents lens shows the charts above from real data, filtered by project and date.
+  - [ ] Ticket page shows the ticket's total agent cost.
+  - [ ] Rust tests for the record and aggregates, vitest for the lens, a smoke for the lens.
+  - [ ] Screenshots attached (tag ui).
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-09T20:27:56.726642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-862"]}'
+- at: 2026-12-09T20:28:02.554931+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T20:28:19.425864+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1292"]}'
+- at: 2026-12-09T20:28:20.843832+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:crates/lotar-agent/src/services/agent_log_service.rs
+- at: 2026-12-09T20:28:20.925515+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/pages/ProjectInsights.vue
+- at: 2026-12-09T20:38:04.883743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T20:38:07.268586+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c5d7b04d03bcbc3832f751f200250a7225302d1b29800ab0b3d6bf39419689e
