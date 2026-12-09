@@ -300,7 +300,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
     let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf());
     let agent_logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref());
     let mut header = agent_logs_dir.as_deref().and_then(|dir| AgentLogService::load_header(&workspace_root, dir, &job.job_id).ok().flatten());
-    let mut ended_processes = continue_orphaned_processes(&job, header.as_ref().and_then(|header| header.worktree_path.as_deref()));
+    let mut ended_processes = continue_orphaned_processes(&job, tasks_dir, header.as_ref().and_then(|header| header.worktree_path.as_deref()));
     ended_processes.extend(end_orphaned_processes(&job));
     let ticket_id = parsed.canonical();
     let runner_kind = job.runner.parse::<AgentRunnerKind>().unwrap_or(AgentRunnerKind::Command);
@@ -428,7 +428,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
 /// the stopped processes below the runner and merge step it recorded and the
 /// job's working in its worktree (DEV-1250), so a SIGTERM reaches them and none stays stopped
 /// for good. The note for the job log, none when nothing was stopped.
-fn continue_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJob, worktree: Option<&str>) -> Vec<String> {
+fn continue_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJob, tasks_dir: &std::path::Path, worktree: Option<&str>) -> Vec<String> {
     let runner = job.child_started.map(|started| crate::services::agent_active_jobs::OwnedProcess { pid: job.child_pid, started });
     let roots = [runner, job.check]
         .into_iter()
@@ -436,9 +436,10 @@ fn continue_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJ
         .filter(|process| process.pid != 0 && crate::services::agent_active_jobs::process_started(process.pid) == Some(process.started))
         .map(|process| process.pid)
         .collect();
+    let thread_since = worktree.and_then(|_| super::load_pause::thread_since(tasks_dir, &job.runner, job.session_id.as_deref()));
     match super::load_pause::continue_stopped(
         roots,
-        worktree.and_then(|dir| super::load_pause::JobWorktree::new(std::path::Path::new(dir), Some(&job.started_at))),
+        worktree.and_then(|dir| super::load_pause::JobWorktree::new(std::path::Path::new(dir), Some(&job.started_at), thread_since.as_deref())),
     ) {
         0 => Vec::new(),
         count => vec![format!("Continued {count} of the job's processes the exited lotar process had left stopped (SIGSTOP) by the load supervisor.")],

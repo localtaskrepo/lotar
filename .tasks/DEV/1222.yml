@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:36:37.349094+00:00
-modified: 2026-12-09T13:31:06.283312+00:00
+modified: 2026-12-09T13:36:56.962547+00:00
 relationships:
+  blocks:
+  - DEV-1279
   related:
   - DEV-1225
   - DEV-1278
@@ -258,3 +260,8 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
+- at: 2026-12-09T13:36:56.962547+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1279"]}'

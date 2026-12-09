@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:39.144493+00:00
-modified: 2026-12-09T13:08:28.190106+00:00
+modified: 2026-12-09T13:37:20.944233+00:00
 relationships:
   blocks:
   - DEV-1277
@@ -15,6 +15,7 @@ relationships:
   - DEV-1240
   - DEV-1267
   - DEV-1271
+  - DEV-1276
 comments:
 - date: 2026-12-09T11:09:53.389507+00:00
   author: automation
@@ -70,6 +71,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1207` onto `main` conflicts in `crates/lotar-agent/src/services/agent_job_service/dispatch.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`; lotar aborted the rebase, `agent/DEV-1207` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T13:37:12.264170+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1207 is on main as `68f316b62`.
+
+    - Rebase conflicts came from DEV-1267, and I kept both sides. `agent_queue_service.rs` now calls `lock_mac_slots()` with no argument, followed by `record_slot_lock_wait(tasks_dir, …)`. In `dispatch.rs`, the `unregister_queued` loop runs before `drop(lock)`
+    - After the merge, one test left a now-unused `holder_dir` variable (`tests/jobs.rs`), because memory-gate holds no longer take a folder. I removed it in the same commit
+    - CI passed on `e9f275ef5`, but main had moved on (DEV-1276), so I rebased again without conflicts. CI passed again on `8bb59cc23` ([run](https://github.com/localtaskrepo/lotar/actions/runs/48311977257)). The `merge/DEV-1207` branch is deleted
+    - Fast-forwarded main and amended the ticket files from `.tasks` into the commit, as step 4 says. Pushed `9c03d0ec7..68f316b62`
+    - No rules or agent profiles changed, so `lotar trust` wasn't needed. No health checks to rerun
+  report:
+    commits:
+    - hash: 68f316b62
+      what: DEV-1207 rebased onto main (DEV-1276), merged and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48311977257 on 8bb59cc23 (also npm run -s lint locally)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48311977257 on 8bb59cc23 (also cargo nextest -p lotar-agent locally, 609 passed)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48311977257 on 8bb59cc23
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0340d1e50b296efeab129d61a329e82ba01cc842436935518b7a75566cbb51ee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2aa72c5391d23197a8a5da09e31e184030f95cf77fcad8d5d7d4aacfd974990a
@@ -95,7 +120,7 @@ description: |-
 tags:
 - backend
 - agent
-- fix-retried
+- live-pending
 history:
 - at: 2026-12-08T10:25:40.545885+00:00
   actor: claude
@@ -179,3 +204,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1277"]}'
+- at: 2026-12-09T13:37:12.898519+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1276"]}'
+- at: 2026-12-09T13:37:20.944233+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, fix-retried
+    new: backend, agent, live-pending

@@ -1,20 +1,44 @@
 title: scan --detailed prints a bare 📄 path line before each finding's 📄 path:line header
-status: InProgress
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T13:30:46.291511+00:00
-modified: 2026-12-09T13:36:09.709700+00:00
+modified: 2026-12-09T13:37:07.912045+00:00
 relationships:
+  depends_on:
+  - DEV-1222
   related:
   - DEV-1222
+comments:
+- date: 2026-12-09T13:36:57.642253+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1222 to land on main: this fix edits code that only exists on its branch.
+
+    - The bare `📄 path` line and the `📄 path:line` patch header both come from `scan_handler.rs`; DEV-1222's `334b07567` moved the patch output into `format_patch`, but is not on main yet (DEV-1222 is in Merging)
+    - Coding on main now would conflict with that commit; building on `agent/DEV-1222` would carry its commit into this branch if its merge fails
+    - Added `## Done when` to the description (one header per finding, existing-key findings get a `path:line` header plus the comment, JSON and non-detailed output unchanged, a header-counting test)
+    - Next: once DEV-1222 is Done, drop the bare header line in `scan_handler.rs` and add the test
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ffcca0e4981819ec490743cf61693ccd99d72da6d50ba6dc36f77f76ab07fc0
 description: |-
   Found in the DEV-1222 review. In `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `lotar scan --dry-run --detailed` prints `📄 <path>` (the older per-entry line) and then `📄 <path>:<line>` with the patch for each finding. Two headers per finding read like extra findings, the same problem DEV-1222 fixed for the context lines. The DEV-1222 fix agent left this out of scope.
 
   Repro: a file with `// TODO: a`, `fn x(){}`, `// FIXME: b`; `lotar scan --dry-run --detailed --context 1`. Fix: print one header per finding. Check: `cargo nextest run -p lotar-lib -E 'test(/detailed_context/)'` plus a test that counts the headers.
+
+  Builds on DEV-1222's `format_patch` (commit `334b07567`, not on main yet).
+
+  ## Done when
+  - [ ] `scan --dry-run --detailed` (with and without `--context N`) prints exactly one `📄 path:line` header per finding that gets a patch, and no bare `📄 path` line.
+  - [ ] The same holds when applying (no `--dry-run`): one header per changed finding.
+  - [ ] A finding whose line already carries a ticket key prints, under `--detailed`, one `📄 path:line` header with its comment line (docs/help/scan.md: "a file/line header plus the matched comment"), instead of the bare `📄 path` line.
+  - [ ] A skipped finding (unsafe boundary or insertion) prints only its existing warning, no header.
+  - [ ] Without `--detailed`, and with `--format json`, output is unchanged.
+  - [ ] A test runs the repro and counts the headers: two findings, two `📄` lines.
+tags:
+- waits
 history:
 - at: 2026-12-09T13:30:47.958761+00:00
   actor: claude
@@ -32,3 +56,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ffcca0e4981819ec490743cf61693ccd99d72da6d50ba6dc36f77f76ab07fc0
+- at: 2026-12-09T13:36:50.248297+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines
+- at: 2026-12-09T13:36:56.962948+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1222"]}'
+- at: 2026-12-09T13:36:57.534080+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-09T13:37:07.912045+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

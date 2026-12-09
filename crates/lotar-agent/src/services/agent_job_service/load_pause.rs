@@ -62,12 +62,23 @@ pub(super) struct LoadPause {
     stopped: Option<(HashSet<u32>, Instant)>,
     /// It was told to pause while a check held the check lock: it waits for the check to end.
     deferred: bool,
+    /// When the job's thread first ran ([`thread_since`]), read at its first
+    /// pause, as it reads the job logs.
+    thread_since: Option<Option<String>>,
 }
 
 impl LoadPause {
     pub(super) fn new(job_id: &str, tasks_dir: &Path) -> Self {
         let now = Instant::now();
-        Self { job_id: job_id.to_string(), tasks_dir: tasks_dir.to_path_buf(), next_look: now, next_supervise: now, stopped: None, deferred: false }
+        Self {
+            job_id: job_id.to_string(),
+            tasks_dir: tasks_dir.to_path_buf(),
+            next_look: now,
+            next_supervise: now,
+            stopped: None,
+            deferred: false,
+            thread_since: None,
+        }
     }
 
     pub(super) fn is_stopped(&self) -> bool {
@@ -106,7 +117,7 @@ impl LoadPause {
 
     /// Stop the job's processes, also those started since the last look.
     fn pause(&mut self, paused: &Paused) {
-        let Some(found) = job_processes(&self.job_id) else { return };
+        let Some(found) = job_processes(&self.job_id, &mut self.thread_since) else { return };
         if self.stopped.is_none() && found.check_lock {
             if !self.deferred {
                 self.deferred = true;
@@ -130,7 +141,7 @@ impl LoadPause {
     /// Continue every process it stopped and any of the job's left stopped.
     pub(super) fn resume(&mut self, why: &str) {
         let Some((mut pids, since)) = self.stopped.take() else { return };
-        pids.extend(job_processes(&self.job_id).map(|found| found.pids).unwrap_or_default());
+        pids.extend(job_processes(&self.job_id, &mut self.thread_since).map(|found| found.pids).unwrap_or_default());
         for pid in pids {
             signal(pid, false);
         }
@@ -174,22 +185,31 @@ struct Found {
 
 /// The job's processes: its `command` runner and the processes working in
 /// its worktree that started with or after the job ([`JobWorktree`]), each
-/// with every process below it; never this process nor its parents. `None`
-/// when the job is gone or the process list can't be read: Windows has no
-/// SIGSTOP.
-fn job_processes(job_id: &str) -> Option<Found> {
+/// with every process below it; never this process nor its parents. A `t3`
+/// job's worktree counts from its thread's first job on ([`thread_since`]),
+/// read into `thread_since` once. `None` when the job is gone or the process
+/// list can't be read: Windows has no SIGSTOP.
+fn job_processes(job_id: &str, thread_since: &mut Option<Option<String>>) -> Option<Found> {
     if cfg!(not(unix)) {
         return None;
     }
-    let (runner, worktree, started_at) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (runner, worktree, started_at, tasks_dir, kind, session) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         let runner = match &state.runtime {
             Some(super::AgentJobRuntime::Process(child)) => child.lock().ok().map(|child| child.id()),
             _ => None,
         };
-        Some((runner, state.record.worktree_path.as_deref().map(PathBuf::from), state.record.started_at.clone()))
+        Some((
+            runner,
+            state.record.worktree_path.as_deref().map(PathBuf::from),
+            state.record.started_at.clone(),
+            state.record.tasks_dir.clone(),
+            state.record.runner.clone(),
+            state.record.session_id.clone(),
+        ))
     })?;
-    let worktree = worktree.as_deref().and_then(|dir| JobWorktree::new(dir, started_at.as_deref()));
+    let thread_since = thread_since.get_or_insert_with(|| self::thread_since(&tasks_dir, &kind, session.as_deref()));
+    let worktree = worktree.as_deref().and_then(|dir| JobWorktree::new(dir, started_at.as_deref(), thread_since.as_deref()));
     let (system, pids) = processes_of(runner.into_iter().collect(), worktree)?;
     let check_lock = pids.iter().any(|pid| {
         system.process(sysinfo::Pid::from_u32(*pid)).is_some_and(|process| process.cmd().iter().any(|arg| arg.to_string_lossy().contains("check-lock")))
@@ -203,7 +223,10 @@ fn job_processes(job_id: &str) -> Option<Found> {
 /// also holds the owner's shells, editors and agent sessions, which started
 /// before the job; they and every process below them are left alone. One the
 /// owner opens there after the job started can't be told apart, nor one
-/// from the [`START_TOLERANCE`] before.
+/// from the [`START_TOLERANCE`] before. A `t3` job's agent runs in T3 Code,
+/// not below lotar, and started with the thread's first job, which may be an
+/// earlier one (a takeover, a continued thread): its worktree counts from
+/// then (DEV-1274).
 pub(super) struct JobWorktree<'a> {
     dir: &'a Path,
     /// The job's start less [`START_TOLERANCE`], in whole seconds since the
@@ -218,11 +241,33 @@ pub(super) struct JobWorktree<'a> {
 const START_TOLERANCE: u64 = 2;
 
 impl<'a> JobWorktree<'a> {
-    /// `None` without the job's start: then only the runner's tree is the job's.
-    pub(super) fn new(dir: &'a Path, started_at: Option<&str>) -> Option<Self> {
+    /// From the earlier of the job's start and its thread's first job
+    /// ([`thread_since`]); `None` without the job's start: then only the
+    /// runner's tree is the job's.
+    pub(super) fn new(dir: &'a Path, started_at: Option<&str>, thread_since: Option<&str>) -> Option<Self> {
         let started = crate::utils::time::parse_rfc3339(started_at?).ok()?;
-        Some(Self { dir, since: u64::try_from(started.as_second()).ok()?.saturating_sub(START_TOLERANCE) })
+        let thread = thread_since.and_then(|at| crate::utils::time::parse_rfc3339(at).ok());
+        let since = thread.map_or(started, |thread| thread.min(started));
+        Some(Self { dir, since: u64::try_from(since.as_second()).ok()?.saturating_sub(START_TOLERANCE) })
     }
+}
+
+/// When the first saved job that ran a `t3` job's thread was created
+/// (DEV-1274): the thread is the harnessmux `session`'s agent session. None
+/// for another runner, a session without a thread, or a thread no ended job
+/// ran yet.
+pub(super) fn thread_since(tasks_dir: &Path, runner: &str, session: Option<&str>) -> Option<String> {
+    let t3 = crate::config::types::AgentRunnerKind::T3.as_str();
+    if runner != t3 {
+        return None;
+    }
+    let thread = crate::services::agent_runner::registry().load(session?).ok()?.agent_session?;
+    super::saved_jobs(tasks_dir)
+        .into_iter()
+        .filter(|job| job.header.runner == t3 && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread.as_str()))
+        .filter_map(|job| crate::utils::time::parse_rfc3339(&job.header.created_at).ok().map(|at| (at, job.header.created_at)))
+        .min_by_key(|(at, _)| *at)
+        .map(|(_, created_at)| created_at)
 }
 
 /// Continue the stopped processes of a job whose lotar process died
@@ -441,6 +486,110 @@ mod tests {
         assert!(agent_state.starts_with('T'), "the job's process stops: {agent_state}");
         assert!(!owner_state.starts_with('T'), "the owner's shell runs on: {owner_state}");
         assert!(!build_state.starts_with('T'), "what the owner's shell started runs on: {build_state}");
+    }
+
+    /// DEV-1274: a `t3` thread lotar takes over has no runner and started
+    /// with an earlier job: a pause of the takeover job stops the thread's
+    /// agent in the worktree and what it starts, from before the takeover's
+    /// `started_at`, and leaves the owner's shell from before the thread's
+    /// first job running.
+    #[test]
+    fn a_pause_of_a_taken_over_thread_stops_its_agent() {
+        let dir = tempfile::tempdir().unwrap();
+        // SAFETY: nextest runs each test in its own process; the state stays in the temp dir.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue"));
+            std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
+        }
+        let tasks_dir = dir.path().join(".tasks");
+        let worktree = dir.path().join("worktree");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::create_dir_all(&worktree).unwrap();
+        std::fs::create_dir_all(dir.path().join("harnessmux")).unwrap();
+        let mut owner = std::process::Command::new("sh").args(["-c", "sleep 30"]).current_dir(&worktree).spawn().unwrap();
+        // Each step older than the next by more than the start tolerance, in whole seconds.
+        std::thread::sleep(Duration::from_millis(3500));
+        // The thread's first job, which ended; T3 Code runs its agent in the worktree, which builds later.
+        let logs_dir = tasks_dir.join(crate::services::agent_log_service::DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+        let first = crate::services::agent_log_service::JobLogHeader {
+            job_id: "job-dev1274-first".to_string(),
+            ticket_id: "TEST-1".to_string(),
+            runner: "t3".to_string(),
+            created_at: crate::utils::time::now_rfc3339(),
+            queued_at: None,
+            worktree_path: Some(worktree.to_string_lossy().into_owned()),
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: None,
+            host: None,
+        };
+        let mut agent =
+            std::process::Command::new("sh").args(["-c", "sleep 4.5; sleep 30 & echo $! > agents-build; wait"]).current_dir(&worktree).spawn().unwrap();
+        crate::services::agent_log_service::AgentLogService::init_log(dir.path(), Some(&logs_dir), first).unwrap();
+        let ended = crate::services::agent_log_service::JobStatusLine {
+            status: "completed".to_string(),
+            at: crate::utils::time::now_rfc3339(),
+            exit_code: Some(0),
+            summary: None,
+            usage: None,
+            round_kind: None,
+            session_id: Some("lotar-dev1274-t3".to_string()),
+            worktree_path: None,
+            worktree_branch: None,
+            ticket_commit: None,
+            agent_session: Some("thread-dev1274".to_string()),
+            resumes_at: None,
+        };
+        crate::services::agent_log_service::AgentLogService::write_status_with_usage(dir.path(), Some(&logs_dir), "job-dev1274-first", ended).unwrap();
+        let record = serde_json::json!({
+            "name": "lotar-dev1274-t3", "agent": "t3", "cwd": worktree, "agent_session": "thread-dev1274",
+            "created": "2026-12-09T08:00:00Z", "last_used": "2026-12-09T09:00:00Z", "state": "running",
+        });
+        crate::services::agent_runner::registry().save(&serde_json::from_value(record).unwrap()).unwrap();
+        std::thread::sleep(Duration::from_millis(3500));
+        // lotar takes the thread over as a new job (`resumed.rs` `adopt`).
+        let id = "dev1274-takeover";
+        let mut job = super::super::tests::unit_job_state(id);
+        job.record.tasks_dir = tasks_dir.clone();
+        job.record.workspace_root = dir.path().to_path_buf();
+        job.record.runner = "t3".to_string();
+        job.record.session_id = Some("lotar-dev1274-t3".to_string());
+        job.record.worktree_path = Some(worktree.to_string_lossy().into_owned());
+        job.record.started_at = Some(crate::utils::time::now_rfc3339());
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), job);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let agents_build = loop {
+            if let Some(pid) = std::fs::read_to_string(worktree.join("agents-build")).ok().and_then(|pid| pid.trim().parse::<u32>().ok()) {
+                break pid;
+            }
+            assert!(Instant::now() < deadline, "the agent's build starts");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+
+        let allowance = serde_json::json!({
+            "jobs": 1, "why": "halved", "adjusted_at": "2026-12-09T20:00:00Z",
+            "paused": [{ "job_id": id, "ticket_id": "TEST-1", "since": "2026-12-09T20:00:00Z", "why": "load" }]
+        });
+        let path = crate::services::load_supervisor::state_path();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, allowance.to_string()).unwrap();
+        let mut pause = LoadPause::new(id, &tasks_dir);
+        pause.next_supervise = Instant::now() + Duration::from_secs(3600);
+        pause.tick();
+        let (agent_state, build_state, owner_state) = (state(agent.id()), state(agents_build), state(owner.id()));
+        pause.resume("as the test ends");
+        for pid in [agent.id(), agents_build, owner.id()] {
+            // SAFETY: ends only processes this test started.
+            unsafe { libc::kill(i32::try_from(pid).unwrap(), libc::SIGKILL) };
+        }
+        let _ = (agent.wait(), owner.wait());
+        JOB_REGISTRY.lock().unwrap().jobs.remove(id);
+        forget_paused_time(id);
+
+        assert!(agent_state.starts_with('T'), "the thread's agent stops: {agent_state}");
+        assert!(build_state.starts_with('T'), "what the agent started stops: {build_state}");
+        assert!(!owner_state.starts_with('T'), "the owner's shell runs on: {owner_state}");
     }
 
     /// DEV-1241 review: a job paused until its end keeps its paused time
