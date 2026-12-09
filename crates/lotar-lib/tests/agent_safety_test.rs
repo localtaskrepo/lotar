@@ -1708,6 +1708,42 @@ fn a_failed_or_missing_clone_leaves_a_cold_build() {
     assert!(job_note(&job, "No target/ to clone in an earlier worktree of the ticket or in the main checkout; this job builds cold.").is_some());
 }
 
+/// DEV-1257: a new worktree clones the main checkout's `node_modules` where
+/// the lockfile is the same (the root); where it differs (`app/`, changed in
+/// the main checkout), the install fills it.
+#[test]
+fn a_new_worktree_clones_node_modules_where_the_lockfile_matches() {
+    common::require_git();
+    let (fixture, ticket) = setup("exit 0", true);
+    let root = fixture.get_temp_path();
+    fs::create_dir_all(root.join("app")).unwrap();
+    fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
+    fs::write(root.join("package-lock.json"), "{\"lockfileVersion\": 3}\n").unwrap();
+    fs::write(root.join("app/package-lock.json"), "{\"lockfileVersion\": 3}\n").unwrap();
+    git(root, &["add", ".gitignore", "package-lock.json", "app/package-lock.json"]);
+    git(root, &["commit", "-m", "Add lockfiles"]);
+    for dir in [root.to_path_buf(), root.join("app")] {
+        fs::create_dir_all(dir.join("node_modules/dep")).unwrap();
+        fs::write(dir.join("node_modules/dep/index.js"), "main").unwrap();
+    }
+    fs::write(root.join("app/package-lock.json"), "{\"lockfileVersion\": 3, \"changed\": true}\n").unwrap();
+    let job = run_build_output_job(&fixture, &ticket);
+    assert_eq!(job.status, "completed", "{:?}", job.last_message);
+    let worktree = Path::new(job.worktree_path.as_deref().unwrap());
+    let left = "No node_modules cloned, the install fills them: `app` (its package-lock.json differs from the main checkout's)";
+    assert!(!worktree.join("app/node_modules").exists(), "a different lockfile gets no clone");
+    if cfg!(target_os = "macos") {
+        assert_eq!(fs::read_to_string(worktree.join("node_modules/dep/index.js")).unwrap(), "main");
+        let note = job_note(&job, "Cloned node_modules").unwrap();
+        assert!(note.contains("Cloned node_modules from the main checkout (copy-on-write) in `.`."), "{note}");
+        assert!(note.contains(left), "{note}");
+    } else {
+        assert!(!worktree.join("node_modules").exists(), "no full copy without clonefile");
+        assert!(job_note(&job, "`.` (the clone failed: ").is_some());
+    }
+    assert!(root.join("node_modules/dep/index.js").exists(), "the source stays");
+}
+
 /// DEV-780: the ticket's folder left with only `target/` (a test run's
 /// report written after its worktree was removed) is cleared, so the job
 /// gets its worktree; a folder holding anything else stays and fails setup.

@@ -142,6 +142,60 @@ pub(super) fn clone_build_output(
     }
 }
 
+/// Lockfiles whose folder gets a `node_modules` (DEV-1257).
+const NODE_LOCKFILES: &[&str] = &["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"];
+
+/// A new worktree's `node_modules` start as copy-on-write clones of the main
+/// checkout's (DEV-1257): per folder with a tracked lockfile, when its
+/// lockfiles equal the main checkout's. Any other folder is left for the
+/// install (the agent's, or `agent.merge.install`), as is one whose clone
+/// fails. Returns the note for the job log; `None` without lockfiles.
+pub(super) fn clone_dependencies(repo_root: &std::path::Path, worktree: &std::path::Path) -> Option<String> {
+    let listed = git_stdout(worktree, &["ls-files", "-z"]).ok()?;
+    let mut folders: std::collections::BTreeMap<std::path::PathBuf, Vec<&str>> = std::collections::BTreeMap::new();
+    for file in listed.split('\0').map(std::path::Path::new) {
+        let Some(name) = file.file_name().and_then(|name| name.to_str()) else { continue };
+        if NODE_LOCKFILES.contains(&name) && !file.components().any(|part| part.as_os_str() == "node_modules") {
+            folders.entry(file.parent().unwrap_or(std::path::Path::new("")).to_path_buf()).or_default().push(name);
+        }
+    }
+    if folders.is_empty() {
+        return None;
+    }
+    let mut cloned = Vec::new();
+    let mut left = Vec::new();
+    for (folder, lockfiles) in folders {
+        let shown = if folder.as_os_str().is_empty() { ".".to_string() } else { folder.display().to_string() };
+        let from = repo_root.join(&folder).join("node_modules");
+        let to = worktree.join(&folder).join("node_modules");
+        let differs = lockfiles.iter().find(|name| fs::read(repo_root.join(&folder).join(name)).ok() != fs::read(worktree.join(&folder).join(name)).ok());
+        let skipped = if fs::symlink_metadata(&to).is_ok() {
+            Some("has node_modules already".to_string())
+        } else if let Some(name) = differs {
+            Some(format!("its {name} differs from the main checkout's"))
+        } else if !fs::metadata(&from).is_ok_and(|meta| meta.is_dir()) {
+            Some("the main checkout has no node_modules there".to_string())
+        } else {
+            clonefile(&from, &to).err().map(|err| {
+                let _ = fs::remove_dir_all(&to);
+                format!("the clone failed: {err}")
+            })
+        };
+        match skipped {
+            Some(reason) => left.push(format!("`{shown}` ({reason})")),
+            None => cloned.push(format!("`{shown}`")),
+        }
+    }
+    let mut note = Vec::new();
+    if !cloned.is_empty() {
+        note.push(format!("Cloned node_modules from the main checkout (copy-on-write) in {}.", cloned.join(", ")));
+    }
+    if !left.is_empty() {
+        note.push(format!("No node_modules cloned, the install fills them: {}.", left.join(", ")));
+    }
+    Some(note.join(" "))
+}
+
 /// `link` (a worktree's `target`) to `dir`, whose parent it makes.
 pub(super) fn link_build_dir(link: &std::path::Path, dir: &std::path::Path) -> std::io::Result<()> {
     if let Some(parent) = dir.parent() {

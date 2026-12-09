@@ -106,10 +106,8 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
     }
     let build_dir = build_root.map(|root| root.join(repo_root.file_name().unwrap_or_default()).join(&ticket_token));
     let cloned = clone_build_output(&repo_root, &config.agent_worktree.branch_prefix, &branch, &worktree_path, build_dir.as_deref());
-    context.note = Some(match cleared {
-        Some(cleared) => format!("{cleared} {cloned}"),
-        None => cloned,
-    });
+    let cloned = join_notes(Some(cloned), clone_dependencies(&repo_root, &worktree_path));
+    context.note = join_notes(cleared, cloned);
 
     context.working_dir = worktree_path.clone();
     context.worktree_path = Some(worktree_path);
