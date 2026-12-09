@@ -1,14 +1,16 @@
 title: 'Web UI: dead code, small duplicates and an overdue check that can disagree with the rest of the UI'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:24:24.667633+00:00
-modified: 2026-12-08T10:24:25.876608+00:00
+modified: 2026-12-09T10:44:03.873340+00:00
 relationships:
   related:
   - DEV-1174
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10f804eb64e8112b80b8173f080e492b4932239d2dd252365ebc55ebeadec79a
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Dead items checked by grep across `view/`, `smoke/`, `scripts/`.
 
@@ -31,6 +33,13 @@ description: |-
   `components/DependencyCardDetails.vue:13-18` computes "overdue" itself instead of `completion.isTaskOverdue`, so a card can say overdue where the list does not (done states, due time). Start with a failing test.
 
   Severity: low (the overdue item medium). Size: M. Risk: low.
+
+  ## Done when
+  - [ ] Overdue: a dependency-graph card (`DependencyCardDetails.vue`) says overdue exactly when `useCompletionPolicy().isTaskOverdue(task)` does, the predicate the task list, Board, hover card and sprints use. The task's own `task_state` (done states, server due bucket and day) wins over the browser's local day and over the graph node's `is_done`. A card without task data shows no due line, as before. A spec fails before the fix and passes after.
+  - [ ] Dead: each listed symbol, file, toolbar and CSS rule is gone or, if a grep over `view/`, `smoke/`, `scripts/` and the Rust templates finds a caller, kept and named in the hand-off comment. Tests that only covered removed code go with it; the toolbar-free `TaskTable` keeps its tests for what stays.
+  - [ ] Duplicates: each listed pair has one definition that the others import; the two `TaskTimeline` types get distinct names. `err instanceof Error ? err.message : String(err)` is replaced by `errorMessage` (`utils/errors.ts`) where the result is the same; a site where it differs (a different fallback) stays and is named.
+  - [ ] No behaviour change other than the overdue fix: `npm run lint` and the vitest specs for the touched files pass.
+  - [ ] UI: before/after screenshots of a dependency-graph card with a due date attached (ui tag).
 tags:
 - ui
 history:
@@ -39,3 +48,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T10:43:22.177763+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T10:43:24.750517+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10f804eb64e8112b80b8173f080e492b4932239d2dd252365ebc55ebeadec79a
+- at: 2026-12-09T10:44:03.873340+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines

@@ -1,14 +1,17 @@
 title: 'Dead Rust code: functions, a dependency and retired options with no callers'
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:24:05.825506+00:00
-modified: 2026-12-08T10:24:06.919292+00:00
+modified: 2026-12-09T10:44:44.441036+00:00
 relationships:
   related:
   - DEV-1174
+  - DEV-152
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b7e0e2883ae36980c29f6570f8972f76bf573e26704cd00dedf9c8a1216fdf6
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Each item checked by a whole-repo grep over `crates/`, `src/`, `tests/` (no callers outside its own definition).
 
@@ -35,6 +38,15 @@ description: |-
   About 116 `pub` items in lotar-core and lotar-tasks (13 in `task_query.rs`) and many in lotar-agent are used only in their own file: make them private or `pub(crate)`.
 
   Severity: low. Size: S-M. Risk: low (the retired options change the CLI: update help docs).
+
+  ## Done when
+  - [ ] Every function, type and method listed above is gone (a `#[cfg(test)]` helper too), and `grep -rnw <name> crates src tests` finds nothing for it; `generate_unique_project_prefix` stays in `utils/project.rs` (its only copy then).
+  - [ ] `dirs` is gone from `crates/lotar-tasks/Cargo.toml`; the workspace builds warning-free.
+  - [ ] `src/main.rs`: the unreachable `Commands::Usage` arm is gone; `lotar help <cmd>` decides validity through clap (`Cli::command().find_subcommand`), and `lotar help <unknown>` still behaves as before (a test covers both).
+  - [ ] `lotar serve --project X` fails with a clap error and a hint that the flag was removed (serve serves every project); `lotar config init --template X` fails with a hint to use `--workflow X`. Tests cover both; help docs no longer mention the flags.
+  - [ ] A config (home, `.tasks/config.yml` or a project's) with `agent.automation` is refused like any invalid field: the parse error names `agent.automation`, says it was removed and points to automation rules (`on.job_started` and friends, `lotar help automation`). The `agent_automation` field, its YAML writing, merging and the validate warning and rule translation (`legacy_agent_automation_rule`) are gone. `config set agent.automation...` / `agent_on_*` keep their removal hint. When the file is the home config, the existing behaviour applies: commands skip it with a warning. No owner repo config carries the key (checked 2026-12-09).
+  - [ ] The DEV-152 test asserts the refusal instead of the warning.
+  - [ ] Optional `pub` narrowing: not in this ticket (low value, wide diff); not done.
 tags:
 - backend
 history:
@@ -43,3 +55,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T10:43:05.956103+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T10:43:08.610283+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b7e0e2883ae36980c29f6570f8972f76bf573e26704cd00dedf9c8a1216fdf6
+- at: 2026-12-09T10:44:43.699779+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -0 lines
+- at: 2026-12-09T10:44:44.441036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-152"]}'

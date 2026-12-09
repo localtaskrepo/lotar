@@ -5,7 +5,10 @@ type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-10-24T03:38:24.172542+00:00
-modified: 2026-10-30T00:21:35.041633+00:00
+modified: 2026-12-09T10:44:44.441400+00:00
+relationships:
+  related:
+  - DEV-1181
 comments:
 - date: 2026-10-30T00:01:01.949539+00:00
   text: 'Decision (developer): retire. Plan: drop agent.automation from the resolved config and its merge/normalize/set code; config files that still contain the block load fine but warn (validate, load, Config page) with the equivalent job_* rule; the 8 ''config set agent_on_*'' keys are removed with a hint to automation rules; update docs and tests.'
@@ -41,3 +44,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-09T10:44:44.441400+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1181"]}'

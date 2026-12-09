@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T06:06:51.616378+00:00
-modified: 2026-12-09T10:22:27.469657+00:00
+modified: 2026-12-09T10:43:14.068265+00:00
 relationships:
   related:
   - DEV-712
@@ -54,6 +54,36 @@ comments:
     - Reran (all passed): `npm ci`; `cargo nextest run -p lotar-lib --test integration -E 'test(/agent_safety_test::.*(clone|cold_build)/)'` (4 tests, including the new `a_new_worktree_clones_node_modules_where_the_lockfile_matches`); `cargo clippy -p lotar-agent --all-targets -- -D warnings`; `rustfmt --check` and `prettier --check` on the changed files.
     - Not rerun: the under-100 MB `df` check on a real QIS job. The fix comment measured 15 MB for `portal/ops`.
     - Minor, filed as STD-780: the shared review prompt (`standards/configs/lotar/automation.yml`) has every review job run the repo's install. QIS's install is `npm ci`, which deletes `node_modules` first, so a reviewed QIS ticket gets its full ~1.5 GB copy back. The saving holds for fix jobs. For reviewed tickets it only holds once that prompt changes.
+- date: 2026-12-09T10:43:12.622874+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1257` is in `main`.
+
+    - Rebased `agent/DEV-1257` onto `main` (`c9cc8cc5072e`): `b6d4e470e6ad`
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `b6d4e470e6ad`: https://github.com/localtaskrepo/lotar/actions/runs/48282211513
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1257` onto `main` (`2493c84bc954`): `2eac0af67736`
+    - The CI run passed on `b6d4e470e6ad`, and the rebase onto `main` was clean: `2eac0af67736` landed without a new run
+    - Fast-forwarded `main` to `2eac0af67736`
+    - Amended the pending `.tasks` changes into the merged commit: `f7f5db89337e`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 2493c84bc
+      what: 'DEV-1269 Load supervisor counts light jobs against its allowance: fix jobs wait and get paused for jobs that add no CPU'
+    - hash: f7f5db893
+      what: 'DEV-1257 Job worktrees copy node_modules: a QIS job takes 1.5 GB, about 100 GB across parked tickets'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48282211513, on `b6d4e470e6ad` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48282211513, on `b6d4e470e6ad` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48282211513, on `b6d4e470e6ad` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e31f6359cf355b5373c0a23458874d3bc9e53be6c1d13fb255631e3851d48d9
 description: |-
@@ -76,6 +106,7 @@ description: |-
   - [ ] Test: a worktree setup with a matching lockfile clones, a different lockfile doesn't.
 tags:
 - agent
+- live-pending
 history:
 - at: 2026-12-09T06:06:52.699961+00:00
   actor: claude
@@ -135,3 +166,9 @@ history:
   - field: tags
     old: agent, review-passed
     new: agent
+- at: 2026-12-09T10:43:14.068265+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent
+    new: agent, live-pending

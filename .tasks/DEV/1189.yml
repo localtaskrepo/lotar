@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-08T23:15:50.699624+00:00
+modified: 2026-12-09T10:48:07.486773+00:00
 relationships:
   related:
   - DEV-1175
@@ -147,6 +147,17 @@ comments:
     - key: owner
       label: You fix it yourself
     recommended: fix
+- date: 2026-12-09T10:47:48.096220+00:00
+  author: triage
+  text: |-
+    Answer: fix (Back to a fix agent with this diagnosis)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI failed the new JS sccache test on ubuntu-26.04 (uutils sleep ignores a link named sccache); the fix agent's diagnosis in comment #6 needs no decision of yours.
+  answer:
+    to: 2026-12-08T23:15:35.465720+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI failed the new JS sccache test on ubuntu-26.04 (uutils sleep ignores a link named sccache); the fix agent''s diagnosis in comment #6 needs no decision of yours.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -174,6 +185,7 @@ description: |-
 tags:
 - backend
 - agent
+- retry-fix
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -294,3 +306,15 @@ history:
   - field: tags
     old: backend, agent, live-pending
     new: backend, agent
+- at: 2026-12-09T10:47:49.918230+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-09T10:48:07.486773+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, retry-fix
