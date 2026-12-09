@@ -1,0 +1,34 @@
+title: Load supervisor judges other tasks folders' jobs light by its own folder's profiles
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T10:27:18.953465+00:00
+modified: 2026-12-09T10:27:20.549712+00:00
+relationships:
+  related:
+  - DEV-1266
+  - DEV-1269
+description: |-
+  Found 2026-12-09 in the DEV-1269 review.
+
+  - `crates/lotar-agent/src/services/agent_queue_service.rs` `job_slots_for`: the Mac-wide records come from `agent_active_jobs::list_all()` (every tasks folder's jobs), but `profile_light(tasks_dir, ...)` resolves each job's profile with the worker's own `tasks_dir`. A standards INBOX triage job is light or not by lotar's profiles when a lotar worker counts it.
+  - Since DEV-1266 this sets `pausable`; since DEV-1269 it also sets whether the allowance counts the job. Workers of different folders then step the shared `load-supervisor.json` with different counts.
+  - Today the owner's repos share profile names (`configs/lotar/agents.yml`), so it rarely shows.
+
+  Check: unit test with a job record of another tasks folder whose profile is light only there: it counts as light.
+  Done when: `list_all` keeps each record's `tasks_dir` (records already store it, see `list_all_still_running`) and `profile_light` uses it, falling back to the worker's folder for records without one.
+tags:
+- health
+history:
+- at: 2026-12-09T10:27:20.143434+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1266","DEV-1269"]}'
+- at: 2026-12-09T10:27:20.549712+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

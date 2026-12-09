@@ -195,8 +195,32 @@ describe.concurrent('UI description preview toggle', () => {
                         expect(await textarea.count()).toBe(0);
                         expect(await display.isVisible()).toBe(true);
 
-                        await display.tap();
-                        await textarea.waitFor();
+                        // A tap while the drag's fling still scrolls only
+                        // stops the fling, as on a phone; under full-suite load
+                        // the fling outlasts the wait above (DEV-1258). Wait
+                        // for the panel to stop, and tap again if the tap
+                        // still landed on a moving panel.
+                        let lastTop = -1;
+                        await expect
+                            .poll(
+                                async () => {
+                                    const top = await body.evaluate((el) => el.scrollTop);
+                                    const settled = top === lastTop;
+                                    lastTop = top;
+                                    return settled;
+                                },
+                                { interval: 250 },
+                            )
+                            .toBe(true);
+                        await expect
+                            .poll(
+                                async () => {
+                                    if (await display.isVisible()) await display.tap();
+                                    return textarea.count();
+                                },
+                                { interval: 1_000 },
+                            )
+                            .toBe(1);
                         await expect.poll(() => textarea.evaluate((el) => el === document.activeElement)).toBe(true);
                     },
                     { context: { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true } },

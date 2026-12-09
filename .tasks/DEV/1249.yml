@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T01:48:19.590894+00:00
-modified: 2026-12-09T10:15:47.468287+00:00
+modified: 2026-12-09T10:26:10.929910+00:00
 relationships:
   related:
   - DEV-1241
@@ -56,6 +56,30 @@ comments:
     - Reran: `npm ci` ok; `cargo build --bins`; `cargo nextest run -p lotar-lib -E 'test(/dev1188_orphaned_processes_test/)'` 5/5 passed; `cargo nextest run -p lotar-agent -E 'test(/load_pause/)'` 4/4 passed; `npm run lint` passed.
     - Fail-first: with the `continue_orphaned_processes` call removed, the new test failed at its 60 s wait. I put the file back and the worktree is clean.
     - No blocking or minor findings; no tickets filed. Not UI work.
+- date: 2026-12-09T10:26:08.066120+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1249` is in `main`.
+
+    - Rebased `agent/DEV-1249` onto `main` (`395e476ed3f5`): `6f4069482fb0`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `6f4069482fb0`: https://github.com/localtaskrepo/lotar/actions/runs/48279394653
+    - Fast-forwarded `main` to `6f4069482fb0`
+    - Amended the pending `.tasks` changes into the merged commit: `4fc801fe0b48`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4fc801fe0
+      what: 'DEV-1249 Load supervisor: a job''s processes stay stopped (SIGSTOP) for good when the lotar process that paused them dies'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48279394653'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48279394653'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48279394653'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A184af91ff5ee61ba984c78af02033188fec7f41dc1ba8724a4a04136198e26c8
 description: |-
@@ -70,6 +94,8 @@ description: |-
   - [ ] That happens before the takeover ends the runner and merge step (SIGKILL) and before a session wrapper's own SIGTERM, so a stray process that left the runner's tree (a session agent's wrapper, a reparented build) continues: the wrapper then sees its lotar gone and ends its agent, others run to their end.
   - [ ] Only processes that are stopped get SIGCONT; the job log notes how many it continued. No process list (Windows, sysinfo fails): nothing is sent, the takeover goes on as before.
   - [ ] A test: an orphaned job's worktree process that was stopped (SIGSTOP) runs again after the takeover.
+tags:
+- live-pending
 history:
 - at: 2026-12-09T01:48:23.867118+00:00
   actor: claude
@@ -119,3 +145,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T10:26:10.929910+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

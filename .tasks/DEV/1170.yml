@@ -3,15 +3,16 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-08T06:53:34.330359+00:00
-modified: 2026-12-09T10:20:55.802619+00:00
+modified: 2026-12-09T10:27:16.797540+00:00
 relationships:
   related:
   - DEV-1168
   - DEV-1145
   - DEV-883
   - DEV-265
+  - DEV-1073
 comments:
 - date: 2026-12-08T07:05:58.464773+00:00
   author: claude
@@ -151,6 +152,23 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review again
+- date: 2026-12-09T10:27:10.078251+00:00
+  author: claude
+  text: |-
+    Review: blocking. The new test fails once the branch is on current main, so the merge's `test:agent` would fail.
+
+    What I read and reran:
+    - `03bd24276` (6 files, +103/−23), comments #1, #5 and #6, the callers of `load_home_config`, and main's newer commits to these files. The review covered HEAD.
+    - Comment #5's findings are fixed. Edits now fail closed with "Can't read home config", and `config validate` and `verify` report it. The doc matches. Failing closed is the option the reviewer offered and matches DEV-265.
+    - On HEAD: `cargo nextest run --cargo-profile dev -E 'test(/unreadable_home/)'` passed.
+    - On main `395e476ed` with this commit applied in a scratch worktree (it applies cleanly): `cargo nextest run --cargo-profile dev -E 'test(/config|home|verify/)'` ran 272 tests: 271 passed, 1 failed, `test_unreadable_home_config_warns_and_blocks_edits` at `config_validate_integration_test.rs:402` (the warning is missing).
+
+    Finding (blocking):
+    1. **The test opts out of the home config on main.** DEV-1073 (`d009b79c2`, on main since this branch started) makes `home_config_honored()` skip `~/.lotar` under nextest unless `LOTAR_IGNORE_HOME_CONFIG=0`. The new test only removes that variable (`.env_remove("LOTAR_IGNORE_HOME_CONFIG")`), so its lotar never reads the fake home config.
+       - Fix: rebase onto main and change that line to `.env("LOTAR_IGNORE_HOME_CONFIG", "0")`, as the DEV-883 test next to it does.
+       - I checked the fix in the scratch copy: with that one line, it and the DEV-883 test both pass (2/2).
+
+    No minor findings filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b665d9267ef6362e745a17bc432eb07efbd67e22fce9c9d0d71c0cb7d601f9
@@ -159,6 +177,7 @@ description: 'Found (DEV-1168 review, 2026-12-08): from 03:57Z, lotar run by job
 tags:
 - health
 - review-returned
+- review-returned-twice
 custom_fields:
   finding: review:DEV-1168-home-config
 history:
@@ -281,3 +300,23 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T10:27:10.392164+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1073"]}'
+- at: 2026-12-09T10:27:11.008018+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-12-09T10:27:16.797540+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned, review-returned-twice
