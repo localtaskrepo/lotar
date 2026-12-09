@@ -348,7 +348,7 @@ impl CommandHandler for ServeHandler {
         let tasks_dir = resolver.path.clone();
         std::thread::spawn(move || {
             use crate::services::{disk_gate, memory_gate};
-            let mut memory = memory_gate::HoldLog::new(&tasks_dir);
+            let mut memory = memory_gate::HoldLog::new();
             let mut disk = disk_gate::HoldLog::new(&tasks_dir);
             loop {
                 for line in memory.poll(&tasks_dir).into_iter().chain(disk.poll(&tasks_dir)) {

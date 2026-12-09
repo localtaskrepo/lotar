@@ -2,6 +2,8 @@
 //! `stall_timeout_seconds` fails it as stalled, and a ticket that went to a done status or to a person while it ran
 //! cancels it. Merge jobs only stall: their ticket goes Done as they land, and a cut-off merge leaves half a rebase.
 //! A job the load supervisor paused doesn't stall: its stall time counts from its resume (DEV-1241).
+//! Only the agent's own signs count, not lotar's log notes; a job running longer than the profile's
+//! `max_runtime_minutes`, not counting paused time or a waiting question, fails too (DEV-1207).
 
 use super::{JOB_REGISTRY, record_and_emit, ticket_state, update_job};
 use crate::services::sprint_metrics::determine_done_statuses_from_config;
@@ -22,8 +24,8 @@ const TEST_GRACE_VAR: &str = "LOTAR_TEST_MOVED_ON_GRACE_MS";
 /// Why the watch ends the job.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum WatchEnd {
-    /// The job fails with this message.
-    Stalled(String),
+    /// The job fails with this message: it stalled or ran too long.
+    Failed(String),
     /// The job is cancelled; the message is in its log already.
     MovedOn,
 }
@@ -34,7 +36,13 @@ pub(super) struct JobWatch {
     ticket_id: String,
     stall: Option<Duration>,
     last_activity: Instant,
-    last_sequence: u64,
+    last_signs: u64,
+    max_runtime: Option<Duration>,
+    /// How long the job ran, not counting paused time or a waiting question.
+    ran: Duration,
+    last_check: Instant,
+    /// The load supervisor had the job stopped at the last check.
+    was_stopped: bool,
     next_look: Instant,
     /// Lowercase; empty for a merge job, which the ticket's moves don't stop.
     done_statuses: HashSet<String>,
@@ -67,7 +75,11 @@ impl JobWatch {
             ticket_id: ticket_id.to_string(),
             stall: stall_timeout_seconds.filter(|seconds| *seconds > 0).map(Duration::from_secs),
             last_activity: now,
-            last_sequence: 0,
+            last_signs: 0,
+            max_runtime: None,
+            ran: Duration::ZERO,
+            last_check: now,
+            was_stopped: false,
             next_look: now,
             done_statuses,
             status_at_start,
@@ -77,6 +89,12 @@ impl JobWatch {
             moved_on: None,
             load: super::load_pause::LoadPause::new(job_id, tasks_dir),
         }
+    }
+
+    /// The profile's `max_runtime_minutes`; unset or 0: no limit.
+    pub(super) fn with_max_runtime(mut self, minutes: Option<u64>) -> Self {
+        self.max_runtime = minutes.filter(|minutes| *minutes > 0).map(|minutes| Duration::from_secs(minutes.saturating_mul(60)));
+        self
     }
 
     /// The agent sent something.
@@ -91,19 +109,35 @@ impl JobWatch {
     }
 
     fn check_at(&mut self, now: Instant) -> Option<WatchEnd> {
-        if self.load.is_stopped() {
+        let stopped = self.load.is_stopped();
+        // Paused, and until the first check after the resume: the stall time counts from there.
+        let paused = stopped || self.was_stopped;
+        self.was_stopped = stopped;
+        if paused {
             self.last_activity = now;
         }
-        // A new entry in the job's log (a `command` runner's output line) or a question waiting for a person
-        // counts as a sign of the agent.
-        let (sequence, asking) = JOB_REGISTRY
+        // A `command` runner's output line or a question waiting for a person counts as a sign of the agent;
+        // lotar's own notes in the job's log don't.
+        let (signs, asking) = JOB_REGISTRY
             .lock()
             .ok()
-            .and_then(|registry| registry.jobs.get(&self.job_id).map(|state| (state.next_sequence, state.record.question.is_some())))
+            .and_then(|registry| registry.jobs.get(&self.job_id).map(|state| (state.agent_signs, state.record.question.is_some())))
             .unwrap_or_default();
-        if sequence != self.last_sequence || asking {
-            self.last_sequence = sequence;
+        if signs != self.last_signs || asking {
+            self.last_signs = signs;
             self.last_activity = now;
+        }
+        if !paused && !asking {
+            self.ran += now.saturating_duration_since(self.last_check);
+        }
+        self.last_check = now;
+        if let Some(limit) = self.max_runtime
+            && self.ran >= limit
+        {
+            return Some(WatchEnd::Failed(format!(
+                "Ran too long: the job ran {} min (the profile's max_runtime_minutes); LoTaR stopped it.",
+                self.ran.as_secs() / 60
+            )));
         }
         if let Some(stall) = self.stall
             && now.duration_since(self.last_activity) >= stall
@@ -115,7 +149,7 @@ impl JobWatch {
                     state.record.stalled_since = Some(event.at);
                 }
             });
-            return Some(WatchEnd::Stalled(why));
+            return Some(WatchEnd::Failed(why));
         }
         if !self.reconcile {
             return None;
@@ -274,14 +308,14 @@ mod tests {
         let mut watch = JobWatch::new(id, &tasks_dir, "TEST-1", Some(30));
         let start = Instant::now();
         assert_eq!(watch.check_at(start + Duration::from_secs(29)), None);
-        JOB_REGISTRY.lock().unwrap().jobs.get_mut(id).unwrap().next_sequence += 1;
+        JOB_REGISTRY.lock().unwrap().jobs.get_mut(id).unwrap().agent_signs += 1;
         assert_eq!(watch.check_at(start + Duration::from_secs(40)), None, "an output line is a sign of the agent");
         let question = crate::api_types::AgentJobQuestion { request: "1".into(), title: "Edit?".into(), options: Vec::new() };
         JOB_REGISTRY.lock().unwrap().jobs.get_mut(id).unwrap().record.question = Some(question);
         assert_eq!(watch.check_at(start + Duration::from_secs(600)), None, "waiting for an answer");
         JOB_REGISTRY.lock().unwrap().jobs.get_mut(id).unwrap().record.question = None;
         let end = watch.check_at(start + Duration::from_secs(630));
-        assert_eq!(end, Some(WatchEnd::Stalled("Stalled: the agent sent nothing for 30s (the profile's stall_timeout_seconds); LoTaR stopped it.".into())));
+        assert_eq!(end, Some(WatchEnd::Failed("Stalled: the agent sent nothing for 30s (the profile's stall_timeout_seconds); LoTaR stopped it.".into())));
         let events = super::super::AgentJobService::events_for(id);
         let stalled = events.iter().find(|event| event.kind == "agent_job_stalled").expect("stall event");
         assert_eq!(super::super::AgentJobService::get_job(id).expect("job").stalled_since.as_deref(), Some(stalled.at.as_str()));
@@ -301,9 +335,54 @@ mod tests {
         let start = Instant::now();
         assert_eq!(watch.check_at(start + Duration::from_secs(600)), None, "paused for 10 minutes");
         watch.load.resume("as the load fell");
-        // The resume's log line is the job's last sign, seen at the next look.
+        // The stall time counts from the first look after the resume.
         assert_eq!(watch.check_at(start + Duration::from_secs(620)), None);
         assert_eq!(watch.check_at(start + Duration::from_secs(649)), None);
-        assert!(matches!(watch.check_at(start + Duration::from_secs(650)), Some(WatchEnd::Stalled(_))));
+        assert!(matches!(watch.check_at(start + Duration::from_secs(650)), Some(WatchEnd::Failed(_))));
+    }
+
+    /// DEV-1207: lotar's own notes in the job's log are no sign of the agent.
+    #[test]
+    fn lotars_own_log_notes_do_not_keep_a_silent_agent_from_stalling() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = "dev1207-own-notes";
+        let tasks_dir = job_on_a_ticket(dir.path(), id, false);
+        let mut watch = JobWatch::new(id, &tasks_dir, "TEST-1", Some(30));
+        let start = Instant::now();
+        for second in [10, 20, 29] {
+            update_job(id, |state| {
+                record_and_emit(state, "agent_job_progress", Some("Usage: 40% of the 5-hour limit".into()));
+            });
+            assert_eq!(watch.check_at(start + Duration::from_secs(second)), None);
+        }
+        assert!(matches!(watch.check_at(start + Duration::from_secs(30)), Some(WatchEnd::Failed(why)) if why.starts_with("Stalled:")));
+    }
+
+    /// DEV-1207: a job that runs past the profile's max_runtime_minutes fails, however busy its agent; time
+    /// paused or waiting on a question doesn't count, and 0 is no limit.
+    #[test]
+    fn a_job_past_its_max_runtime_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = "dev1207-max-runtime";
+        let tasks_dir = job_on_a_ticket(dir.path(), id, false);
+        let mut watch = JobWatch::new(id, &tasks_dir, "TEST-1", None).with_max_runtime(Some(10));
+        let start = Instant::now();
+        let at = |minutes: u64| start + Duration::from_secs(minutes.saturating_mul(60));
+        assert_eq!(watch.check_at(at(4)), None);
+        let question = crate::api_types::AgentJobQuestion { request: "1".into(), title: "Edit?".into(), options: Vec::new() };
+        JOB_REGISTRY.lock().unwrap().jobs.get_mut(id).unwrap().record.question = Some(question);
+        assert_eq!(watch.check_at(at(60)), None, "a waiting question doesn't count");
+        JOB_REGISTRY.lock().unwrap().jobs.get_mut(id).unwrap().record.question = None;
+        assert_eq!(watch.check_at(at(62)), None);
+        watch.load.stop_for_test();
+        assert_eq!(watch.check_at(at(120)), None, "paused time doesn't count");
+        watch.load.resume("as the load fell");
+        assert_eq!(watch.check_at(at(121)), None, "counts again from the first look after the resume");
+        JOB_REGISTRY.lock().unwrap().jobs.get_mut(id).unwrap().agent_signs += 1;
+        assert_eq!(watch.check_at(at(124)), None, "4 + 2 + 3 min ran");
+        let end = watch.check_at(at(125));
+        assert_eq!(end, Some(WatchEnd::Failed("Ran too long: the job ran 10 min (the profile's max_runtime_minutes); LoTaR stopped it.".into())));
+        let mut unlimited = JobWatch::new(id, &tasks_dir, "TEST-1", None).with_max_runtime(Some(0));
+        assert_eq!(unlimited.check_at(at(600)), None, "0: no limit");
     }
 }

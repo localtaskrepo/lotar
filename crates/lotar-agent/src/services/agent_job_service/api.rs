@@ -407,6 +407,7 @@ impl AgentJobService {
                     },
                     events: Vec::new(),
                     next_sequence: 0,
+                    agent_signs: 0,
                     runtime: None,
                     cancellation_finalized: false,
                     runner_failed: false,
@@ -817,18 +818,23 @@ impl AgentJobService {
             (job, cancelled, was_pending, process)
         };
         let mut unlaunched = None;
+        let mut unqueued = None;
         if cancelled {
             // Remove from pending queue if it was queued
             if let Some(index) = registry.pending_queue.iter().position(|p| p.job_id == id)
                 && let Some(pending) = registry.pending_queue.remove(index)
             {
-                crate::services::agent_active_jobs::unregister_queued(&pending.tasks_dir, id);
                 let entry = registry.jobs.get_mut(id).and_then(|state| state.queue_entry.take());
+                unqueued = Some(pending.tasks_dir.clone());
                 unlaunched = entry.map(|entry| (pending.tasks_dir, entry));
             }
             // A dispatched job owns its slot until its thread (and child) has exited.
         }
         drop(registry);
+        // File work outside the job registry's lock (DEV-1207).
+        if let Some(tasks_dir) = unqueued {
+            crate::services::agent_active_jobs::unregister_queued(&tasks_dir, id);
+        }
         // Its queue entry leaves the queue with it (DEV-964).
         if let Some((tasks_dir, entry)) = unlaunched {
             let _ = AgentQueueService::launched(&tasks_dir, &entry);

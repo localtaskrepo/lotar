@@ -1,4 +1,4 @@
-use super::{CostMeter, RunEnd, SessionEvents, TurnControl, TurnSettings, drive_turns};
+use super::{CostMeter, RunEnd, SessionEvents, TurnControl, TurnSettings, drive_turns, is_agent_sign};
 use harnessmux::{Event, EventBody, StopReason, Usage};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -66,6 +66,7 @@ fn drive(events: &mut SessionEvents, tasks_dir: &Path, job_id: &str) -> RunEnd {
         prefixes: &[],
         budget: None,
         stall_timeout_seconds: None,
+        max_runtime_minutes: None,
         agent: "fake",
         agent_session: None,
         link: None,
@@ -219,6 +220,7 @@ fn ends_idle_after(bodies: Vec<EventBody>, tasks_dir: &Path) -> RunEnd {
         prefixes: &[],
         budget: None,
         stall_timeout_seconds: None,
+        max_runtime_minutes: None,
         agent: "fake",
         agent_session: None,
         link: None,
@@ -281,6 +283,7 @@ fn a_failed_turns_error_stays_the_last_message_when_no_cost_came() {
         prefixes: &[],
         budget: Some(5.0),
         stall_timeout_seconds: None,
+        max_runtime_minutes: None,
         agent: "fake",
         agent_session: None,
         link: None,
@@ -319,6 +322,7 @@ fn t3_turn(job_id: &str, output: Option<serde_json::Value>) -> super::AgentJobSt
         prefixes: &[],
         budget: None,
         stall_timeout_seconds: None,
+        max_runtime_minutes: None,
         agent: "t3",
         agent_session: None,
         link: None,
@@ -454,4 +458,13 @@ fn tool_calls_thinking_and_the_context_window_reach_the_job_and_its_log() {
     assert_eq!(failed.message.as_deref(), Some("Failed: cat nope"));
     let tool = failed.tool.as_ref().unwrap();
     assert_eq!((tool.input.as_deref(), tool.output.as_deref()), (Some("cat nope"), Some("error: no such file")));
+}
+
+/// DEV-1207: usage and config reports keep coming while an agent hangs; they don't hold off its stall.
+#[test]
+fn usage_and_config_reports_are_no_sign_of_the_agent() {
+    assert!(!is_agent_sign(&EventBody::Usage(Usage::default())));
+    assert!(!is_agent_sign(&EventBody::ConfigChanged { option: "mode".into(), value: "plan".into() }));
+    assert!(is_agent_sign(&finished()));
+    assert!(is_agent_sign(&delta(1, 1).body));
 }

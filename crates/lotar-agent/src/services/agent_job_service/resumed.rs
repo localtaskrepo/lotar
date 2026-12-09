@@ -778,6 +778,7 @@ fn adopt(
                 },
                 events: Vec::new(),
                 next_sequence: 0,
+                agent_signs: 0,
                 runtime: None,
                 cancellation_finalized: false,
                 runner_failed: false,

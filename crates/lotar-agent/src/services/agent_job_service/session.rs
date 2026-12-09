@@ -408,6 +408,7 @@ pub(super) fn drive_session(
         prefixes,
         budget: profile.max_budget_usd,
         stall_timeout_seconds: profile.stall_timeout_seconds,
+        max_runtime_minutes: profile.max_runtime_minutes,
         agent: &agent,
         agent_session: agent_session.as_deref(),
         link,
@@ -437,6 +438,13 @@ pub(super) fn end_session(job_id: &str, session: &harnessmux::Session) {
     }
 }
 
+/// Whether a session event shows the agent at work, for the stall watch: usage and config reports come from the
+/// runner and keep coming while the agent hangs (DEV-1207).
+pub(super) fn is_agent_sign(body: &harnessmux::EventBody) -> bool {
+    use harnessmux::EventBody;
+    !matches!(body, EventBody::Usage(_) | EventBody::ConfigChanged { .. })
+}
+
 /// What a job's turns run with.
 #[derive(Clone, Copy)]
 pub(super) struct TurnSettings<'a> {
@@ -446,6 +454,8 @@ pub(super) struct TurnSettings<'a> {
     pub(super) budget: Option<f64>,
     /// The profile's `stall_timeout_seconds`.
     pub(super) stall_timeout_seconds: Option<u64>,
+    /// The profile's `max_runtime_minutes`.
+    pub(super) max_runtime_minutes: Option<u64>,
     /// The session's agent, the agent's own session and the link when the job started.
     pub(super) agent: &'a str,
     pub(super) agent_session: Option<&'a str>,
@@ -508,7 +518,7 @@ pub(super) fn drive_turns(
     context_messages: &mut Vec<crate::services::agent_context_service::AgentContextMessage>,
 ) -> RunEnd {
     use harnessmux::EventBody;
-    let TurnSettings { first, prefixes, budget, stall_timeout_seconds, agent, agent_session, link, usage_source, asks_result } = settings;
+    let TurnSettings { first, prefixes, budget, stall_timeout_seconds, max_runtime_minutes, agent, agent_session, link, usage_source, asks_result } = settings;
     // The turn's final reply and the summary its result holds (DEV-877).
     let mut final_reply: Option<String> = None;
     let mut summary: Option<String> = None;
@@ -566,7 +576,7 @@ pub(super) fn drive_turns(
     let mut waiting = false;
     // A turn runs or was prompted: the job's first from the start.
     let mut in_turn = true;
-    let mut watch = watch::JobWatch::new(job_id, tasks_dir, ticket_id, stall_timeout_seconds);
+    let mut watch = watch::JobWatch::new(job_id, tasks_dir, ticket_id, stall_timeout_seconds).with_max_runtime(max_runtime_minutes);
     loop {
         if crate::services::agent_active_jobs::cancel_requested(tasks_dir, job_id) {
             let _ = AgentJobService::cancel_job(job_id);
@@ -575,7 +585,7 @@ pub(super) fn drive_turns(
             Some(watch::WatchEnd::MovedOn) => {
                 let _ = AgentJobService::cancel_job(job_id);
             }
-            Some(watch::WatchEnd::Stalled(why)) => {
+            Some(watch::WatchEnd::Failed(why)) => {
                 session.cancel();
                 return RunEnd::Failed(why);
             }
@@ -590,7 +600,9 @@ pub(super) fn drive_turns(
             Err(why) => return RunEnd::Failed(format!("The session {} {why}", session.name())),
             Ok(Some(event)) => event,
         };
-        watch.activity();
+        if is_agent_sign(&event.body) {
+            watch.activity();
+        }
         if event.turn.is_some_and(|turn| turn < first) {
             continue;
         }

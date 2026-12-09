@@ -1,16 +1,18 @@
 title: 'DEV-1237 fails live in v0.16.13: the Homebrew install has no lotar-agent-wrapper, so ACP agents and command runners still outlive a lotar that dies'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T11:57:27.073592+00:00
-modified: 2026-12-09T12:41:41.516973+00:00
+modified: 2026-12-09T13:30:33.767502+00:00
 relationships:
   related:
   - DEV-1188
   - DEV-1234
   - DEV-1237
+  - DEV-1268
+  - DEV-1271
+  - DEV-1275
 comments:
 - date: 2026-12-09T12:07:43.502595+00:00
   author: claude
@@ -108,8 +110,45 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48301751476'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T13:22:46.201577+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `9c03d0ec7` is on `main` and `origin/main`.
+
+    - CI failed because the commit changed `release.yml` but not its test. A comment there said "npm run install:local", which tripped the "sign-macos runs no build code" check. The test also still expected the removed `BUNDLE_ID` env and `spctl … dist/lotar`.
+    - Fix, amended into the commit: the comment now names `scripts/install-local.mjs`, and `crates/lotar-lib/tests/dev482_macos_signing_test.rs` checks the loop over `lotar lotar-agent-wrapper`, `identifier="net.pyxzl.$bin"`, the `Identifier=` grep and `spctl … "dist/$bin"`. Locally, the dev482, dev291 and ci_windows tests that read the workflows passed (13/13).
+    - Main moved twice during the merge, so I rebased twice. The second rebase needed `--onto`, because DEV-1271 had been amended on main. One CI run (48308068174) tested main by mistake; it is not counted. The run that counts is [48309805490](https://github.com/localtaskrepo/lotar/actions/runs/48309805490) on `c69a39895`, which includes DEV-1268's wrapper change, and it passed.
+    - `npm ci` passed after the rebase. No rules or config changed, so `lotar trust` wasn't needed. The pending `.tasks` changes are amended into the merge commit.
+    - Not run: the ticket's live check (`brew upgrade lotar`, the wrapper beside lotar, the ACP agent's parent process) needs a release first.
+  report:
+    commits:
+    - hash: 9c03d0ec7
+      what: wrapper ships in every release archive and install; release.yml comment and dev482 test fixed for the per-binary signing loop
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48309805490 on c69a39895 (Workflow Lint, Rust Quality Checks, UI checks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48309805490 on c69a39895
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48309805490 on c69a39895 (Smoke Tests)
+    next: 'After the next release: brew upgrade lotar, then ls the lotar bin folder for lotar-agent-wrapper and check a session''s ACP agent has the wrapper as parent (ps -o ppid,command)'
+- date: 2026-12-09T13:30:24.366196+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 9c03d0ec77350f41c34fcb3093c865474a98caca
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A896279008e9e738e84304733214b394e4cbbed3f2f9a03b6bfe5aa2a3e0f1c7f
+releases:
+- 28
 description: |-
   Found 2026-12-09 in the v0.16.13 live check (DEV-1234): /opt/homebrew/opt/lotar/bin holds only lotar, nothing named lotar-agent-wrapper is on PATH and LOTAR_AGENT_WRAPPER is unset. The release archives ship lotar only (docs/help/install.md: 'Release archives contain the lotar binary only'; lotar-v0.16.13-macos-arm64.tar.gz lists just lotar), and the formula installs only lotar. So on this Mac DEV-1237 (ACP agents run under the wrapper and end within a second of their lotar exiting) and the wrapper part of DEV-1188 fall back to starting the agent or runner directly, as before: the 46 orphaned 'antigravity acp' processes of 2026-12-08 can recur.
 
@@ -118,7 +157,6 @@ description: |-
   Done when: the release archives (macOS, Linux, Windows) and the Homebrew and Scoop installs ship lotar-agent-wrapper beside lotar, signed and notarized on macOS like lotar (identifier net.pyxzl.lotar-agent-wrapper), npm and Docker too or the docs say why not; docs/help/install.md updated; the Release workflow's checks cover it.
 tags:
 - health
-- review-returned
 custom_fields:
   finding: live:DEV-1237
 history:
@@ -200,3 +238,41 @@ history:
   - field: tags
     old: health, review-returned, review-passed
     new: health, review-returned
+- at: 2026-12-09T13:22:46.674554+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1268","DEV-1271"]}'
+- at: 2026-12-09T13:22:56.382952+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending
+- at: 2026-12-09T13:30:23.344788+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T13:30:24.609716+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T13:30:26.089236+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T13:30:27.358098+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T13:30:33.767502+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

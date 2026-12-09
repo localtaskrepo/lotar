@@ -385,6 +385,11 @@ pub struct AgentProfileDetail {
     /// Unset or 0: no limit. A question waiting for an answer doesn't count.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub stall_timeout_seconds: Option<u64>,
+    /// A job that runs longer than this many minutes fails, so `job_failed`
+    /// rules decide (DEV-1207). Unset or 0: no limit. Time the load
+    /// supervisor paused the job or a question waited doesn't count.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub max_runtime_minutes: Option<u64>,
     /// The agent's own ACP config options, id to value (`harnessmux
     /// capabilities <agent>` lists them), set after `model` and `effort`: for
     /// values outside low..max such as Codex's `reasoning_effort: ultra`.

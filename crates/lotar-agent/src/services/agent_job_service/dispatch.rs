@@ -15,6 +15,7 @@ pub(super) fn process_pending_queue() {
         return;
     };
     let mut setups = Vec::new();
+    let mut unqueued = Vec::new();
     let started: Vec<PendingJob> = {
         let Ok(mut registry) = JOB_REGISTRY.lock() else {
             return;
@@ -148,15 +149,21 @@ pub(super) fn process_pending_queue() {
                 state.record.model = pending.profile.model.clone();
                 state.scope = scope;
             }
-            crate::services::agent_active_jobs::unregister_queued(&pending.tasks_dir, &pending.job_id);
+            unqueued.push((pending.tasks_dir.clone(), pending.job_id.clone()));
             registry.running_count += 1;
             setups.extend(setup_record(&registry, &pending.job_id, &pending.ticket_id).map(|record| (pending.tasks_dir.clone(), record)));
             started.push(pending);
         }
         started
     };
+    // File work outside the job registry's lock, still under the slot
+    // locks: another process counts the job as queued until it counts it
+    // as running (DEV-1207).
     for (tasks_dir, record) in &setups {
         crate::services::agent_active_jobs::register(tasks_dir, record);
+    }
+    for (tasks_dir, job_id) in &unqueued {
+        crate::services::agent_active_jobs::unregister_queued(tasks_dir, job_id);
     }
     drop(lock);
 

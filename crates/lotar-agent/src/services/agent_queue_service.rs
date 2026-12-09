@@ -418,6 +418,11 @@ pub struct AgentQueueEntry {
     /// until its own reset; the other entries still take the job (DEV-1092).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fallback_limited: Vec<FallbackLimit>,
+    /// Its last start failed: the next try waits until `retry_at` (DEV-1207).
+    /// Apart from `not_before`, which is a usage-limit reset and sends the
+    /// entry to its usage fallback.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed_start: Option<FailedStart>,
     /// The ticket's priority when the entry was queued: the queue starts the
     /// higher ones first (DEV-786).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -539,6 +544,11 @@ impl AgentQueueEntry {
         self.not_before.as_deref().filter(|at| time::parse_rfc3339(at).is_ok_and(|at| at > jiff::Timestamp::now()))
     }
 
+    /// The failed start whose retry time hasn't come yet (DEV-1207).
+    fn retry_waits(&self) -> Option<&FailedStart> {
+        self.failed_start.as_ref().filter(|failed| time::parse_rfc3339(&failed.retry_at).is_ok_and(|at| at > jiff::Timestamp::now()))
+    }
+
     /// The entry that runs `req` again; `commit_retry` makes it retry only the commit.
     pub fn retry_of(req: &AgentJobCreateRequest, commit_retry: Option<CommitRetry>, carried_outcome: Option<CarriedOutcome>) -> Self {
         Self {
@@ -560,6 +570,7 @@ impl AgentQueueEntry {
             not_before: None,
             fallback_not_before: None,
             fallback_limited: Vec::new(),
+            failed_start: None,
             priority: None,
             pinned: false,
             taken_between: (Vec::new(), Vec::new()),
@@ -755,7 +766,7 @@ impl AgentQueueService {
     /// (thread name, commit retry, carried outcome). `status` is the ticket's
     /// status before it was blocked; `None` keeps the one parked before.
     pub fn park(tasks_dir: &Path, entry: &AgentQueueEntry, status: Option<&str>) -> LoTaRResult<()> {
-        let entry = AgentQueueEntry { queued_at: time::now_rfc3339(), attempts: 0, held_by: None, ..with_ticket_created(tasks_dir, entry) };
+        let entry = AgentQueueEntry { queued_at: time::now_rfc3339(), attempts: 0, failed_start: None, held_by: None, ..with_ticket_created(tasks_dir, entry) };
         with_locked_queue(tasks_dir, |state| {
             let earlier = state.parked.iter().position(|item| crate::storage::identity::aliases_match(&item.entry.ticket_id, &entry.ticket_id));
             let earlier = earlier.map(|index| state.parked.remove(index));
@@ -859,9 +870,10 @@ impl AgentQueueService {
         let mut removed = false;
         with_locked_queue(tasks_dir, |state| {
             let before = state.pending.len() + state.taken.len() + state.parked.len();
-            state.pending.retain(|e| e.ticket_id != ticket_id);
-            state.taken.retain(|e| e.ticket_id != ticket_id);
-            state.parked.retain(|p| p.entry.ticket_id != ticket_id);
+            let other = |entry: &AgentQueueEntry| !(entry.ticket_id == ticket_id || crate::storage::identity::aliases_match(&entry.ticket_id, ticket_id));
+            state.pending.retain(other);
+            state.taken.retain(other);
+            state.parked.retain(|parked| other(&parked.entry));
             removed = state.pending.len() + state.taken.len() + state.parked.len() < before;
         })?;
         Ok(removed)
@@ -1589,6 +1601,9 @@ impl AgentQueueService {
             // have their records, no other start takes this Mac's
             // slots (DEV-978): a hold recorded before the lock counts.
             let slots_lock = crate::services::agent_active_jobs::lock_mac_slots();
+            // A lock another start held over its 5 s shows in the
+            // entries' reasons until a pass takes it (DEV-1207).
+            record_slot_lock_wait(tasks_dir, slots_lock.is_none());
             let entries = if slots_lock.is_some() {
                 let memory_hold = crate::services::memory_gate::check(tasks_dir);
                 let disk_held = crate::services::disk_gate::check(tasks_dir).is_some();
@@ -1716,6 +1731,7 @@ fn entries_wait_for(
     let mut merge_waits: Option<Option<String>> = None;
     let mut merge_first: Option<String> = taken.iter().find(|item| item.takes_check_lock(tasks_dir)).map(|item| item.ticket_id.clone());
     let worker_failed = AgentQueueService::worker_error(tasks_dir);
+    let slot_lock_wait = slot_lock_wait(tasks_dir);
     pending
         .iter()
         .map(|entry| {
@@ -1768,6 +1784,9 @@ fn entries_wait_for(
             }
             if let Some(pause) = pauses.iter().find(|pause| pause.holds(&scope)) {
                 return pause.waits_for();
+            }
+            if let Some(failed) = entry.retry_waits() {
+                return format!("waiting to try again at {} after a failed start: {}", failed.retry_at, failed.error);
             }
             // As the worker: an entry whose ticket still runs a job takes no
             // slot, so it names no slot or host reason (DEV-786, DEV-977), and
@@ -1822,7 +1841,10 @@ fn entries_wait_for(
             }
             match host {
                 Some(host) => format!("starting on {host} with the worker's next round"),
-                None => "starting with the worker's next round".to_string(),
+                None => match &slot_lock_wait {
+                    Some(at) => format!("waiting for the machine slot lock: another start held it over 5 s at {at}"),
+                    None => "starting with the worker's next round".to_string(),
+                },
             }
         })
         .collect()
@@ -2286,6 +2308,8 @@ fn requeue_entry(tasks_dir: &Path, mut entry: AgentQueueEntry, err: &LoTaRError)
         let _ = comment_entry_ticket(tasks_dir, &entry, &text);
         return Ok(false);
     }
+    let retry_at = jiff::Timestamp::now().saturating_add(retry_delay(entry.attempts)).unwrap_or_else(|_| jiff::Timestamp::now());
+    entry.failed_start = Some(FailedStart { retry_at: retry_at.strftime("%Y-%m-%dT%H:%M:%SZ").to_string(), error: err.to_string() });
     settle_taken(tasks_dir, &entry, Some(&entry))?;
     Ok(true)
 }
@@ -2340,7 +2364,7 @@ impl HeldLook {
             .chain(&gate)
             .flat_map(|pause| [Some(pause.next_try_at.as_str()), pause.recheck_at.as_deref()])
             .chain(entries.iter().flat_map(|entry| {
-                [entry.not_before.as_deref(), entry.fallback_not_before.as_deref()]
+                [entry.not_before.as_deref(), entry.fallback_not_before.as_deref(), entry.failed_start.as_ref().map(|failed| failed.retry_at.as_str())]
                     .into_iter()
                     .chain(entry.fallback_limited.iter().map(|limit| Some(limit.until.as_str())))
             }))
@@ -2459,6 +2483,11 @@ fn dequeue_startable(tasks_dir: &Path, memory_hold: Option<&MemoryHold>, disk_he
             // Short of disk, only merge entries start: a hosted job also
             // sets up its worktree here first (DEV-837, DEV-978).
             if disk_held && !entry.starts_as_merge_job(tasks_dir) {
+                keep.push(entry);
+                continue;
+            }
+            // A failed start is tried again after its delay (DEV-1207).
+            if entry.retry_waits().is_some() {
                 keep.push(entry);
                 continue;
             }
@@ -2816,6 +2845,21 @@ fn entry_route(tasks_dir: &Path, entry: &AgentQueueEntry, pauses: &[QueuePause],
     let mut route = AgentJobService::queue_route(tasks_dir, &entry.request(), pauses, allow_fallback, kept_off, entry.not_before.as_deref(), slots);
     route.scope.commits |= entry.commit_retry.is_some();
     route
+}
+
+/// A queued entry's start that failed, and when it is tried again (DEV-1207).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FailedStart {
+    /// RFC 3339.
+    pub retry_at: String,
+    pub error: String,
+}
+
+/// How long the queue waits before it tries a failed start again: 30 s after
+/// the first failure, doubling, so a short-lived failure (a git worktree
+/// lock, a disk that frees) has time to pass before the retries are spent.
+fn retry_delay(attempts: u32) -> jiff::SignedDuration {
+    jiff::SignedDuration::from_secs(30_i64 << attempts.saturating_sub(1).min(6))
 }
 
 /// A usage fallback provider a job's run hit the usage limit of: the job
@@ -3295,6 +3339,27 @@ fn queue_file_path(tasks_dir: &Path) -> PathBuf {
 fn worker_error_path(tasks_dir: &Path) -> PathBuf {
     let hash = queue_hash(&canonical_tasks_dir(tasks_dir));
     queue_dir().join(format!("worker-{hash}.error"))
+}
+
+/// When the worker's last pass didn't get the machine slot lock (DEV-1207).
+fn slot_lock_wait_path(tasks_dir: &Path) -> PathBuf {
+    let hash = queue_hash(&canonical_tasks_dir(tasks_dir));
+    queue_dir().join(format!("slot-lock-{hash}.wait"))
+}
+
+/// Keep the time of the first pass in a row that waited for the machine
+/// slot lock in vain; a pass that got it removes it.
+fn record_slot_lock_wait(tasks_dir: &Path, waited: bool) {
+    let path = slot_lock_wait_path(tasks_dir);
+    if !waited {
+        let _ = std::fs::remove_file(path);
+    } else if !path.exists() {
+        let _ = std::fs::write(path, jiff::Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string());
+    }
+}
+
+fn slot_lock_wait(tasks_dir: &Path) -> Option<String> {
+    std::fs::read_to_string(slot_lock_wait_path(tasks_dir)).ok().map(|text| text.trim().to_string()).filter(|text| !text.is_empty())
 }
 
 fn record_worker_error(tasks_dir: &Path, error: &str) {
@@ -6092,6 +6157,28 @@ mod tests {
         crate::services::agent_active_jobs::unregister(&tasks_dir, &elsewhere.job_id);
     }
 
+    #[test]
+    fn an_entry_says_when_the_worker_waits_for_the_machine_slot_lock() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::create_dir_all(queue_dir()).unwrap();
+        let pending = [entry("SLW-1")];
+        let why = || entries_wait_for(&tasks_dir, WorkerState::Active, &pending, &[], &[], Holds::default(), false).remove(0);
+        assert_eq!(why(), "starting with the worker's next round");
+
+        record_slot_lock_wait(&tasks_dir, true);
+        let at = slot_lock_wait(&tasks_dir).unwrap();
+        assert_eq!(why(), format!("waiting for the machine slot lock: another start held it over 5 s at {at}"));
+        std::fs::write(slot_lock_wait_path(&tasks_dir), "2000-01-01T00:00:00Z").unwrap();
+        record_slot_lock_wait(&tasks_dir, true);
+        assert_eq!(slot_lock_wait(&tasks_dir).as_deref(), Some("2000-01-01T00:00:00Z"), "the first pass in a row that waited");
+
+        record_slot_lock_wait(&tasks_dir, false);
+        assert_eq!(why(), "starting with the worker's next round");
+    }
+
     /// DEV-977 review: an entry whose ticket has a running job or holding
     /// thread waits for that, not for a slot or a host that refuses its
     /// repository; `agent queue` and `list-jobs` both show this reason.
@@ -6219,12 +6306,45 @@ mod tests {
         for attempt in 0..=MAX_ATTEMPTS {
             let entry = dequeue_startable(&tasks_dir, None, false).unwrap().remove(0);
             assert_eq!(requeue_entry(&tasks_dir, entry, &err).unwrap(), attempt < MAX_ATTEMPTS);
+            if attempt == MAX_ATTEMPTS {
+                break;
+            }
+            // Each retry waits, longer each time (DEV-1207): not taken before then.
+            let queued = AgentQueueService::list_pending(&tasks_dir).unwrap().remove(0);
+            let failed = queued.failed_start.clone().unwrap();
+            assert_eq!(failed.error, "Validation error: runner missing");
+            let wait = time::parse_rfc3339(&failed.retry_at).unwrap() - jiff::Timestamp::now();
+            let delay = 30 << attempt;
+            assert!(wait.as_secs() > delay - 5 && wait.as_secs() <= delay, "attempt {attempt}: waits {wait:?}, not {delay}s");
+            assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "attempt {attempt}: taken before its retry time");
+            let why = entries_wait_for(&tasks_dir, WorkerState::Active, std::slice::from_ref(&queued), &[], &[], Holds::default(), false);
+            assert_eq!(why[0], format!("waiting to try again at {} after a failed start: Validation error: runner missing", failed.retry_at));
+            // Its retry time comes.
+            with_locked_queue(&tasks_dir, |state| state.pending[0].failed_start.as_mut().unwrap().retry_at = "2000-01-01T00:00:00Z".into()).unwrap();
         }
 
         assert!(AgentQueueService::list_pending(&tasks_dir).unwrap().is_empty());
         let task = crate::services::task_service::TaskService::get(&storage, "GVU-1", None).unwrap();
         let said: Vec<_> = task.comments.iter().map(|comment| comment.text.as_str()).collect();
         assert_eq!(said, ["The queued @implement job did not start after 4 tries and left the queue: Validation error: runner missing"]);
+    }
+
+    #[test]
+    fn remove_takes_the_ticket_ids_aliases() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        for ticket in ["TST-1", "TST-2"] {
+            assert!(AgentQueueService::enqueue(&tasks_dir, entry(ticket).request()).unwrap());
+        }
+        assert!(AgentQueueService::remove(&tasks_dir, "TST-001").unwrap(), "a zero-padded id");
+        assert!(!AgentQueueService::remove(&tasks_dir, "TST-1").unwrap(), "removed already");
+        // As `move` and `unpark`: the prefix's case counts.
+        assert!(!AgentQueueService::remove(&tasks_dir, "tst-2").unwrap());
+        assert!(AgentQueueService::remove(&tasks_dir, "TST-2").unwrap());
+        assert!(AgentQueueService::list_pending(&tasks_dir).unwrap().is_empty());
     }
 
     /// A queue of one slot whose tickets have the given priorities (DEV-786).
@@ -6358,7 +6478,7 @@ mod tests {
 
         crate::services::agent_active_jobs::unregister(&tasks_dir, "job-prq-1");
         let started = dequeue_startable(&tasks_dir, None, false).unwrap();
-        assert_eq!(started.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["PRQ-1", "PRQ-2"]);
+        assert_eq!(started.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["PRQ-1", "PRQ-3"], "PRQ-2 waits for its retry (DEV-1207)");
     }
 
     /// DEV-786: a moved entry keeps its prompt and settings and its place:

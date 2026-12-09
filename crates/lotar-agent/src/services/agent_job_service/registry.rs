@@ -116,6 +116,9 @@ pub(super) struct AgentJobState {
     /// Per-job lifetime event counter; survives in-memory event truncation so
     /// sequences are never reused even after EVENT_LOG_LIMIT trimming.
     pub(super) next_sequence: u64,
+    /// Output lines of a `command` runner so far: the stall watch's sign of
+    /// the agent, apart from lotar's own log notes (DEV-1207).
+    pub(super) agent_signs: u64,
     pub(super) runtime: Option<AgentJobRuntime>,
     pub(super) cancellation_finalized: bool,
     /// The runner reported a failure in its output (an error result, a

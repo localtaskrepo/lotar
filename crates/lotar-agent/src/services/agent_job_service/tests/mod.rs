@@ -27,6 +27,37 @@ fn terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children() {
     assert!(!pid_alive(sleep), "the runner's child that ignores SIGTERM was killed too");
 }
 
+/// DEV-1207: a runner is spawned outside the registry lock; a cancel that
+/// came meanwhile keeps the process from being published, and the caller
+/// stops it. A running job's process is published.
+#[test]
+fn a_process_is_published_only_to_a_job_that_was_not_cancelled() {
+    let spawn = || Arc::new(Mutex::new(Command::new("/bin/sleep").arg("30").spawn().unwrap()));
+    let mut state = unit_job_state("dev1207-cancelled");
+    state.record.status = AgentJobStatus::Cancelled;
+    JOB_REGISTRY.lock().unwrap().jobs.insert("dev1207-cancelled".to_string(), state);
+    JOB_REGISTRY.lock().unwrap().jobs.insert("dev1207-running".to_string(), unit_job_state("dev1207-running"));
+
+    let cancelled = spawn();
+    let running = spawn();
+    let published_cancelled = publish_process("dev1207-cancelled", &cancelled);
+    let published_running = publish_process("dev1207-running", &running);
+    let published_gone = publish_process("dev1207-gone", &running);
+    let runtime_set = JOB_REGISTRY.lock().unwrap().jobs.get("dev1207-running").is_some_and(|state| matches!(state.runtime, Some(AgentJobRuntime::Process(_))));
+    let cancelled_runtime = JOB_REGISTRY.lock().unwrap().jobs.get("dev1207-cancelled").is_some_and(|state| state.runtime.is_some());
+    for id in ["dev1207-cancelled", "dev1207-running"] {
+        JOB_REGISTRY.lock().unwrap().jobs.remove(id);
+    }
+    for child in [cancelled, running] {
+        let _ = child.lock().unwrap().kill();
+        let _ = child.lock().unwrap().wait();
+    }
+
+    assert!(!published_cancelled && !cancelled_runtime, "a cancelled job gets no process");
+    assert!(!published_gone, "a job that is gone gets none");
+    assert!(published_running && runtime_set, "a running job's process is published");
+}
+
 /// DEV-1226: what a runner that exited by itself left in its group
 /// (`sleep 600 & exit 0`) is stopped, also when it ignores SIGTERM; an
 /// sccache server in the group stays.
@@ -928,6 +959,7 @@ pub(super) fn unit_job_state(id: &str) -> AgentJobState {
         },
         events: Vec::new(),
         next_sequence: 0,
+        agent_signs: 0,
         runtime: None,
         cancellation_finalized: false,
         runner_failed: false,

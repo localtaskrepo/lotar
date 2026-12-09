@@ -563,7 +563,7 @@ impl AgentHandler {
                 Ok(())
             }
             Some(AgentQueueAction::Holds) => {
-                let holds = crate::services::memory_gate::holds(tasks_dir);
+                let holds = crate::services::memory_gate::holds();
                 if matches!(renderer.format, OutputFormat::Json) {
                     let holds: Vec<_> = holds.iter().map(crate::services::memory_gate::RecordedHold::to_json).collect();
                     renderer.emit_json(&serde_json::json!({ "holds": holds }));

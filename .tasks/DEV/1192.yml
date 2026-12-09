@@ -1,11 +1,10 @@
 title: 'Check lock: queued merges never join the line, a wildcard listener makes the queue think the lock is held, Rust waits have no limit'
-status: HelpNeeded
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-12-08T10:25:17.213632+00:00
-modified: 2026-12-09T11:25:37.168846+00:00
+modified: 2026-12-09T13:30:17.531715+00:00
 relationships:
   related:
   - DEV-1175
@@ -215,6 +214,26 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-09T13:23:25.484615+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed on `spawnSync lotar ETIMEDOUT` at 11:15, before the release. DEV-1234 is Done: v0.16.13 (`083750d66` in the tag) is installed via brew, so the check can run now.
+  answer:
+    to: 2026-12-09T11:15:43.772022+00:00
+    choice:
+    - live-retry
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed on `spawnSync lotar ETIMEDOUT` at 11:15, before the release. DEV-1234 is Done: v0.16.13 (`083750d66` in the tag) is installed via brew, so the check can run now.'
+- date: 2026-12-09T13:30:05.765744+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 083750d661bd12dd2e2f454499ab581283bc8d9a
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e9abdad3227335f0b644428d5c6e42c6dc13a5f4b52368e8316fe59cf278f0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9f50a3230ebdac7f3ef8c4ff6ca0731f27bb5224296967097c4bcd5c0935fea
@@ -249,7 +268,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T10:25:18.295170+00:00
   actor: claude
@@ -434,3 +452,38 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1189"]}'
+- at: 2026-12-09T13:23:27.358868+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-09T13:23:27.843376+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent, live-pending, retry-fix
+- at: 2026-12-09T13:30:07.162956+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending, retry-fix
+    new: backend, agent, retry-fix
+- at: 2026-12-09T13:30:10.413878+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-09T13:30:11.091596+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, retry-fix
+    new: backend, agent
+- at: 2026-12-09T13:30:17.531715+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: mallox

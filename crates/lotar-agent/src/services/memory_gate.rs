@@ -5,10 +5,12 @@
 //! average over `max_load_per_core` times the CPU cores holds too (DEV-978),
 //! but not the jobs of a `light` profile (DEV-1266): they add almost no CPU.
 //!
-//! The last reading and the hold it found are kept next to the queue file,
-//! so the queue worker, `lotar serve` and `lotar agent queue` in another
-//! process see the same hold. Each hold that ended is added to a history
-//! file beside it, so the hours the gate held can be counted (DEV-882).
+//! The last reading and the hold it found are kept in one file per machine
+//! in the queue directory, as the reading is the machine's (DEV-1207): the
+//! queue workers, `lotar serve` and `lotar agent queue` of every tasks folder
+//! see the same hold and settle time. A process saves a new reading under a
+//! lock. Each hold that ended is added to a history file beside it, so the
+//! hours the gate held can be counted (DEV-882).
 
 use crate::api_types::AgentMemoryHold;
 use crate::config::manager::ConfigManager;
@@ -187,22 +189,39 @@ pub struct GateStatus {
 }
 
 /// Whether new jobs for this tasks directory wait for memory. Reads memory
-/// again once the last reading is older than 30 s (held) or 5 s (open).
+/// again once the machine's last reading is older than 30 s (held) or 5 s
+/// (open), and decides with this folder's `agent.memory_gate` settings; the
+/// other folders reuse it until then. A reading another process saved while
+/// this one read wins; with the state's lock busy for 2 s, the saved state
+/// answers.
 pub fn check(tasks_dir: &Path) -> Option<MemoryHold> {
     let config = gate_config(tasks_dir);
     if !config.is_enabled() {
         return None;
     }
-    let path = state_path(tasks_dir);
+    let path = state_path();
+    let fresh = |state: &GateState, now: Timestamp| {
+        let recheck = if state.held_since.is_some() { HELD_RECHECK_SECS } else { OPEN_RECHECK_SECS };
+        state.checked_at.is_some_and(|at| now - at < seconds(recheck))
+    };
     let previous = load(&path);
-    let now = Timestamp::now();
-    let recheck = if previous.held_since.is_some() { HELD_RECHECK_SECS } else { OPEN_RECHECK_SECS };
-    if previous.checked_at.is_some_and(|at| now - at < seconds(recheck)) {
+    if fresh(&previous, Timestamp::now()) {
         return hold_of(&previous);
     }
-    let next = decide(&previous, read_memory(&config), now, &config);
+    // Read outside the lock: `sysctl` may take a moment.
+    let reading = read_memory(&config);
+    let _ = std::fs::create_dir_all(state_dir());
+    let Ok(_lock) = crate::storage::safety::acquire_storage_lock_within(&state_dir(), "memory-gate", std::time::Duration::from_secs(2)) else {
+        return hold_of(&previous);
+    };
+    let previous = load(&path);
+    let now = Timestamp::now();
+    if fresh(&previous, now) {
+        return hold_of(&previous);
+    }
+    let next = decide(&previous, reading, now, &config);
     let _ = crate::storage::safety::atomic_write_file(&path, &serde_json::to_string_pretty(&next).unwrap_or_default());
-    record_if_ended(tasks_dir, &previous, &next);
+    record_if_ended(&previous, &next);
     hold_of(&next)
 }
 
@@ -224,14 +243,14 @@ impl RecordedHold {
 
 /// The holds of the history, oldest first, and the one in effect now. Two
 /// processes can end the same hold; it is listed once.
-pub fn holds(tasks_dir: &Path) -> Vec<RecordedHold> {
+pub fn holds() -> Vec<RecordedHold> {
     let mut holds: Vec<RecordedHold> = Vec::new();
-    let history = std::fs::read_to_string(history_path(tasks_dir)).unwrap_or_default();
+    let history = std::fs::read_to_string(history_path()).unwrap_or_default();
     for ended in history.lines().filter_map(|line| serde_json::from_str::<EndedHold>(line).ok()) {
         holds.retain(|hold| hold.since != ended.since);
         holds.push(RecordedHold { reason: ended.reason, since: ended.since, until: Some(ended.until) });
     }
-    let state = load(&state_path(tasks_dir));
+    let state = load(&state_path());
     if let Some(since) = state.held_since.filter(|since| holds.iter().all(|hold| hold.since != *since)) {
         holds.push(RecordedHold { reason: state.short_reason(), since, until: None });
     }
@@ -240,9 +259,9 @@ pub fn holds(tasks_dir: &Path) -> Vec<RecordedHold> {
 }
 
 /// Adds the hold that ended between `previous` and `next` to the history.
-fn record_if_ended(tasks_dir: &Path, previous: &GateState, next: &GateState) {
+fn record_if_ended(previous: &GateState, next: &GateState) {
     if let Some(ended) = next.last_hold.as_ref().filter(|ended| previous.last_hold.as_ref() != Some(*ended)) {
-        record_ended(&history_path(tasks_dir), ended, HISTORY_LIMIT);
+        record_ended(&history_path(), ended, HISTORY_LIMIT);
     }
 }
 
@@ -266,7 +285,7 @@ pub fn status(tasks_dir: &Path) -> GateStatus {
     if !config.is_enabled() {
         return GateStatus::default();
     }
-    status_of(load(&state_path(tasks_dir)), || read_memory(&config), Timestamp::now(), &config)
+    status_of(load(&state_path()), || read_memory(&config), Timestamp::now(), &config)
 }
 
 fn status_of(saved: GateState, read: impl FnOnce() -> Result<MemoryReading, String>, now: Timestamp, config: &AgentMemoryGateConfig) -> GateStatus {
@@ -292,7 +311,7 @@ pub fn observe(tasks_dir: &Path) -> Option<serde_json::Value> {
     if !gate_config(tasks_dir).is_enabled() {
         return None;
     }
-    Some(observe_state(&load(&state_path(tasks_dir)), Timestamp::now()))
+    Some(observe_state(&load(&state_path()), Timestamp::now()))
 }
 
 fn observe_state(state: &GateState, now: Timestamp) -> serde_json::Value {
@@ -361,8 +380,8 @@ pub struct HoldLog {
 
 impl HoldLog {
     /// A hold that ended before now is not logged again; one in effect is.
-    pub fn new(tasks_dir: &Path) -> Self {
-        Self { started: None, ended: load(&state_path(tasks_dir)).last_hold.map(|hold| hold.since) }
+    pub fn new() -> Self {
+        Self { started: None, ended: load(&state_path()).last_hold.map(|hold| hold.since) }
     }
 
     /// The lines for what changed since the last call.
@@ -370,7 +389,7 @@ impl HoldLog {
         if !gate_config(tasks_dir).is_enabled() {
             return Vec::new();
         }
-        self.lines(&load(&state_path(tasks_dir)))
+        self.lines(&load(&state_path()))
     }
 
     fn lines(&mut self, state: &GateState) -> Vec<String> {
@@ -448,26 +467,30 @@ fn gate_config(tasks_dir: &Path) -> AgentMemoryGateConfig {
     ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).map(|manager| manager.get_resolved_config().agent_memory_gate.clone()).unwrap_or_default()
 }
 
-fn state_path(tasks_dir: &Path) -> PathBuf {
-    use crate::services::agent_queue_service::{canonical_tasks_dir, queue_dir, queue_hash};
-    queue_dir().join(format!("memory-gate-{}.json", queue_hash(&canonical_tasks_dir(tasks_dir))))
+/// The queue directory, which every tasks folder's queue shares.
+fn state_dir() -> PathBuf {
+    crate::services::agent_queue_service::queue_dir()
 }
 
-fn history_path(tasks_dir: &Path) -> PathBuf {
-    use crate::services::agent_queue_service::{canonical_tasks_dir, queue_dir, queue_hash};
-    queue_dir().join(format!("memory-gate-{}-holds.jsonl", queue_hash(&canonical_tasks_dir(tasks_dir))))
+/// The machine's gate state (DEV-1207).
+fn state_path() -> PathBuf {
+    state_dir().join("memory-gate.json")
+}
+
+fn history_path() -> PathBuf {
+    state_dir().join("memory-gate-holds.jsonl")
 }
 
 /// Record a hold that a reading found just now.
 #[cfg(test)]
-pub(crate) fn hold_for_test(tasks_dir: &Path, reason: &str) {
-    gate_hold_for_test(tasks_dir, reason, Gate::Memory);
+pub(crate) fn hold_for_test(reason: &str) {
+    gate_hold_for_test(reason, Gate::Memory);
 }
 
 /// Record a hold of `gate` that a reading found just now.
 #[cfg(test)]
-pub(crate) fn gate_hold_for_test(tasks_dir: &Path, reason: &str, gate: Gate) {
-    let path = state_path(tasks_dir);
+pub(crate) fn gate_hold_for_test(reason: &str, gate: Gate) {
+    let path = state_path();
     let now = Timestamp::now();
     let state = GateState { checked_at: Some(now), held_since: Some(now), reason: Some(reason.to_string()), gate: Some(gate), ..GateState::default() };
     std::fs::create_dir_all(path.parent().unwrap_or(Path::new("."))).ok();
@@ -841,29 +864,31 @@ mod tests {
     #[test]
     fn hold_log_skips_a_hold_that_ended_before_serve_started() {
         let dir = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override (nextest runs each test in its own process): the machine's gate state.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue")) };
         let tasks_dir = dir.path().join(".tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
         std::fs::write(tasks_dir.join("config.yml"), "agent:\n  memory_gate:\n    enabled: true\n").unwrap();
-        let path = state_path(&tasks_dir);
+        let path = state_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         // No state file yet: nothing to log.
-        assert!(HoldLog::new(&tasks_dir).poll(&tasks_dir).is_empty());
+        assert!(HoldLog::new().poll(&tasks_dir).is_empty());
         let ended = GateState {
             checked_at: Some(at(100)),
             last_hold: Some(EndedHold { reason: "swap full".to_string(), since: at(0), until: at(90) }),
             ..GateState::default()
         };
         std::fs::write(&path, serde_json::to_string(&ended).unwrap()).unwrap();
-        let mut log = HoldLog::new(&tasks_dir);
+        let mut log = HoldLog::new();
         assert!(log.poll(&tasks_dir).is_empty());
         // A hold in effect when serve starts is logged.
         let held =
             GateState { held_since: Some(at(200)), reason: Some("swap full again".to_string()), held_reason: Some("swap full again".to_string()), ..ended };
         std::fs::write(&path, serde_json::to_string(&held).unwrap()).unwrap();
-        assert_eq!(HoldLog::new(&tasks_dir).poll(&tasks_dir), ["[lotar] memory hold started: swap full again, since 2027-01-15T08:03:20Z"]);
+        assert_eq!(HoldLog::new().poll(&tasks_dir), ["[lotar] memory hold started: swap full again, since 2027-01-15T08:03:20Z"]);
         // Gate off: no lines.
         std::fs::write(tasks_dir.join("config.yml"), "agent:\n  memory_gate:\n    enabled: false\n").unwrap();
-        assert!(HoldLog::new(&tasks_dir).poll(&tasks_dir).is_empty());
+        assert!(HoldLog::new().poll(&tasks_dir).is_empty());
         let _ = std::fs::remove_file(&path);
     }
 
@@ -907,10 +932,12 @@ mod tests {
     #[test]
     fn check_reuses_a_held_reading_for_30_seconds_and_status_shows_it() {
         let dir = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override (nextest runs each test in its own process): the machine's gate state.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue")) };
         let tasks_dir = dir.path().join(".tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
         std::fs::write(tasks_dir.join("config.yml"), "agent:\n  memory_gate:\n    enabled: true\n").unwrap();
-        let path = state_path(&tasks_dir);
+        let path = state_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let held = GateState { checked_at: Some(Timestamp::now()), held_since: Some(at(0)), reason: Some("swap full".to_string()), ..GateState::default() };
         std::fs::write(&path, serde_json::to_string(&held).unwrap()).unwrap();
@@ -945,10 +972,12 @@ mod tests {
     #[test]
     fn status_reads_again_once_no_process_reread_a_held_reading() {
         let dir = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override (nextest runs each test in its own process): the machine's gate state.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue")) };
         let tasks_dir = dir.path().join(".tasks");
         std::fs::create_dir_all(&tasks_dir).unwrap();
         std::fs::write(tasks_dir.join("config.yml"), "agent:\n  memory_gate:\n    enabled: true\n").unwrap();
-        let path = state_path(&tasks_dir);
+        let path = state_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         // Hours ago a process held new jobs, then stopped reading memory.
         let hours_ago = Timestamp::now() - SignedDuration::from_hours(3);
@@ -965,26 +994,58 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
+    /// DEV-1207: the reading is the machine's, so is the hold and its
+    /// settle time: a second tasks folder doesn't start jobs while the first
+    /// holds, nor hold with a start of its own.
+    #[test]
+    fn every_tasks_folder_sees_the_machines_one_hold() {
+        let dir = tempfile::tempdir().unwrap();
+        // SAFETY: test-local overrides (nextest runs each test in its own process).
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue"));
+            std::env::set_var("LOTAR_MEMORY_READING", "pressure=warn");
+        }
+        let folders = ["one", "two"].map(|name| {
+            let tasks_dir = dir.path().join(name).join(".tasks");
+            std::fs::create_dir_all(&tasks_dir).unwrap();
+            std::fs::write(tasks_dir.join("config.yml"), "agent:\n  memory_gate:\n    enabled: true\n").unwrap();
+            tasks_dir
+        });
+        let first = check(&folders[0]).unwrap();
+        // The second folder reads normal memory, but within the reuse time the machine's hold answers.
+        unsafe { std::env::set_var("LOTAR_MEMORY_READING", "normal") };
+        assert_eq!(check(&folders[1]), Some(first.clone()), "the same hold, with the same start");
+        // The next reading of either folder settles the one hold.
+        let mut state = load(&state_path());
+        state.checked_at = state.checked_at.map(|at| at - seconds(HELD_RECHECK_SECS));
+        std::fs::write(state_path(), serde_json::to_string(&state).unwrap()).unwrap();
+        let settling = check(&folders[1]).unwrap();
+        assert_eq!(settling.since, first.since);
+        assert!(settling.reason.starts_with("memory and load are normal again since"), "{settling:?}");
+        assert_eq!(status(&folders[0]).hold, Some(settling));
+    }
+
     #[test]
     fn each_ended_hold_goes_to_the_history_once_and_holds_lists_it() {
         let dir = tempfile::tempdir().unwrap();
-        let tasks_dir = dir.path().join(".tasks");
-        let path = state_path(&tasks_dir);
+        // SAFETY: test-local override (nextest runs each test in its own process): the machine's gate state.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path().join("queue")) };
+        let path = state_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         // Held from at(0); memory settles and the hold ends at at(200).
         let held = decide(&GateState::default(), reading("pressure=warn"), at(0), &config());
-        record_if_ended(&tasks_dir, &GateState::default(), &held);
+        record_if_ended(&GateState::default(), &held);
         let settling = decide(&held, reading("normal"), at(60), &config());
         let ended = decide(&settling, reading("normal"), at(200), &config());
-        record_if_ended(&tasks_dir, &settling, &ended);
+        record_if_ended(&settling, &ended);
         // The next readings keep the ended hold in the state: not recorded again.
         let open = decide(&ended, reading("normal"), at(205), &config());
-        record_if_ended(&tasks_dir, &ended, &open);
+        record_if_ended(&ended, &open);
         // A second hold, still in effect.
         let held_again = decide(&open, reading("swap=9.4/10"), at(300), &config());
         std::fs::write(&path, serde_json::to_string(&held_again).unwrap()).unwrap();
 
-        let holds = holds(&tasks_dir);
+        let holds = holds();
         assert_eq!(
             holds,
             vec![
@@ -997,14 +1058,14 @@ mod tests {
 
         // Ended by two processes at once, the hold is listed once; a failed reading ends one too.
         let failed = decide(&held_again, Err("sysctl failed".to_string()), at(400), &config());
-        record_if_ended(&tasks_dir, &held_again, &failed);
-        record_if_ended(&tasks_dir, &held_again, &failed);
+        record_if_ended(&held_again, &failed);
+        record_if_ended(&held_again, &failed);
         std::fs::write(&path, serde_json::to_string(&failed).unwrap()).unwrap();
-        let holds = super::holds(&tasks_dir);
+        let holds = super::holds();
         assert_eq!(holds.len(), 2, "{holds:?}");
         assert_eq!(holds[1].until, Some(at(400)));
         let _ = std::fs::remove_file(&path);
-        let _ = std::fs::remove_file(history_path(&tasks_dir));
+        let _ = std::fs::remove_file(history_path());
     }
 
     #[test]

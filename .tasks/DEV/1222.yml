@@ -1,14 +1,16 @@
 title: 'Small code bugs from the docs audit: duplicate validate errors, dead SKILL help topic, scan context output, pre-push fmt hint, sort-key help'
-status: HelpNeeded
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-08T10:36:37.349094+00:00
-modified: 2026-12-09T11:09:51.575926+00:00
+modified: 2026-12-09T13:31:06.283312+00:00
 relationships:
   related:
   - DEV-1225
+  - DEV-1278
+  - DEV-1279
 comments:
 - date: 2026-12-09T11:07:09.518233+00:00
   author: claude
@@ -68,8 +70,64 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-09T13:22:30.291802+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended with 'The turn was cancelled outside LoTaR' and 'The claude runner exited with code 1' while its checks were passing.
+  answer:
+    to: 2026-12-09T11:09:51.575926+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job ended with ''The turn was cancelled outside LoTaR'' and ''The claude runner exited with code 1'' while its checks were passing.'
+- date: 2026-12-09T13:25:25.206284+00:00
+  author: claude
+  text: |-
+    Branch checked after the cancelled review: no change needed, sent to review again.
+
+    - `334b07567` is still the only commit beyond main and merges cleanly onto main (`git merge-tree`)
+    - The last review job died outside LoTaR (runner cancelled, exit 1), not on a finding
+    - Targeted checks pass: rustfmt, clippy on the four touched crates, 64 integration tests for the changed areas, 406 lotar-tasks/lotar-core tests
+  report:
+    commits:
+    - hash: 334b07567
+      what: the six audit fixes, unchanged
+    checks:
+    - command: rustfmt --edition 2024 --check <changed .rs>
+      result: passed
+    - command: cargo clippy -p lotar-lib -p lotar-tasks -p lotar-core -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/config_validation|dev75|help_module|scanner_integration/)'
+      result: passed
+      reason: 64 tests
+    - command: cargo nextest run -p lotar-tasks -p lotar-core
+      result: passed
+      reason: 406 tests
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review the branch again
+- date: 2026-12-09T13:25:46.680353+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-1222 is assigned to @review-after-claude now.'
+- date: 2026-12-09T13:30:56.386473+00:00
+  author: claude
+  text: |-
+    Review: passed. `334b07567` does all six items, and the ticket's repros now behave as asked.
+
+    - **Read:** the diff (12 files), the ticket and its comments, and AGENTS.md. `git merge-tree` shows the commit merges cleanly onto main.
+    - **validate:** `config validate --project=ENG` (repro config) prints the alias error and hint once. `--global` is clean. `merge` keeps distinct issues in their order (`errors.rs`, test added).
+    - **help:** `help topics` (text and JSON) shows no `SKILL` entry, and `help SKILL` still exits 1.
+    - **scan:** with `--context 1`, `fn x(){}` prints indented under each of the two findings and never as its own block. Context is printed only when the line changes.
+    - **sort keys:** the parser, its error message and clap's help all come from `SortKey::ALL`. `task list --help` lists `releases`.
+    - **pre-push and comments:** both are as the ticket asked.
+    - **Reran:** `npm ci` passed. `rustfmt --check` on the changed files passed, and clippy on the 4 touched crates gave no warnings. The 8 new and changed tests pass. `dev503 profile_options_set_the_agents_own_config_options` also passes now, though the fix comment reported it failing.
+    - **Not run:** `npm test` and `npm run smoke`. The merge runs them.
+    - **Minor, filed:** [DEV-1278](https://lotar.pyxzl.net/task/DEV-1278): nothing forces a new `SortKey` into `ALL`, so the "a test fails" part of Done when isn't fully met. [DEV-1279](https://lotar.pyxzl.net/task/DEV-1279): `scan --detailed` still prints a bare `📄 path` line before each finding's header.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A655c462ac8505902f3d5ffa21c23db7471966edeacce46fdfdd3a50287c8d8e5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb5bb8987979fda7276b4dbf0e6ec34b3b55958061bd5c29e8ebaa21c9538fa2
 description: |-
   From the docs audit in standards STD-749. Small code bugs found while checking the docs against main (f4e799fb7); each is low severity.
 
@@ -93,6 +151,8 @@ description: |-
   - [ ] `.githooks/pre-push` failure hint names `rustfmt --edition 2024 <files>` / `npx prettier --write <files>` on the changed files, not `npm run fmt`.
   - [ ] `lotar task search --help` lists every builtin sort key `parse_sort_by` accepts, taken from one list in `task_query` that the parser's error message also uses; a test fails when a `SortKey` is added without it.
   - [ ] Comments fixed: `rerun_skipped_runs` (comment for `failed`, note otherwise) and `Scanner::enable_ticket_words` (issue types as triggers). No behaviour change.
+tags:
+- retry-fix
 history:
 - at: 2026-12-08T10:36:37.928682+00:00
   actor: claude
@@ -138,3 +198,63 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: mallox
+- at: 2026-12-09T13:22:30.324148+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-09T13:22:41.137134+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T13:22:44.056993+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ''
+    new: retry-fix
+- at: 2026-12-09T13:22:44.163955+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb5bb8987979fda7276b4dbf0e6ec34b3b55958061bd5c29e8ebaa21c9538fa2
+- at: 2026-12-09T13:25:41.218307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T13:30:41.514690+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1278"]}'
+- at: 2026-12-09T13:30:47.194162+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1279"]}'
+- at: 2026-12-09T13:30:57.146659+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: retry-fix
+    new: retry-fix, review-passed
+- at: 2026-12-09T13:31:06.283312+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: retry-fix, review-passed
+    new: retry-fix

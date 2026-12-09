@@ -1,0 +1,34 @@
+title: scan --detailed prints a bare 📄 path line before each finding's 📄 path:line header
+status: InProgress
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T13:30:46.291511+00:00
+modified: 2026-12-09T13:36:09.709700+00:00
+relationships:
+  related:
+  - DEV-1222
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ffcca0e4981819ec490743cf61693ccd99d72da6d50ba6dc36f77f76ab07fc0
+description: |-
+  Found in the DEV-1222 review. In `crates/lotar-lib/src/cli/handlers/scan_handler.rs`, `lotar scan --dry-run --detailed` prints `📄 <path>` (the older per-entry line) and then `📄 <path>:<line>` with the patch for each finding. Two headers per finding read like extra findings, the same problem DEV-1222 fixed for the context lines. The DEV-1222 fix agent left this out of scope.
+
+  Repro: a file with `// TODO: a`, `fn x(){}`, `// FIXME: b`; `lotar scan --dry-run --detailed --context 1`. Fix: print one header per finding. Check: `cargo nextest run -p lotar-lib -E 'test(/detailed_context/)'` plus a test that counts the headers.
+history:
+- at: 2026-12-09T13:30:47.958761+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T13:36:07.711769+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T13:36:09.709700+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ffcca0e4981819ec490743cf61693ccd99d72da6d50ba6dc36f77f76ab07fc0

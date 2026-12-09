@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: HelpNeeded
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T11:43:35.006304+00:00
+modified: 2026-12-09T13:26:35.741242+00:00
 relationships:
   related:
   - DEV-1175
@@ -254,10 +254,22 @@ comments:
     - key: owner
       label: You fix it yourself
     recommended: fix
+- date: 2026-12-09T13:25:20.849008+00:00
+  author: triage
+  text: |-
+    Answer: fix (Back to a fix agent with this diagnosis)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI on Linux fails the new sccache tests (node's process shows no sccache name in ps); the diagnosis in comment #13 needs no decision of yours.
+  answer:
+    to: 2026-12-09T11:43:26.712150+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI on Linux fails the new sccache tests (node''s process shows no sccache name in ps); the diagnosis in comment #13 needs no decision of yours.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af822483cba908e8f6ef07ac4117813e44b0bc81f81ec27f25efce93ee341da06
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A013c5f4b143be59a7260418acf8b4086b2b727aea73b6e39d4495037d3e71449
 description: |-
   Found by the DEV-1175 review. Severity: high. **Verified** (live `ps` and a JS repro of the same logic); the Rust `tree_cpu` not run.
 
@@ -282,6 +294,7 @@ description: |-
 tags:
 - backend
 - agent
+- retry-fix
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -487,3 +500,26 @@ history:
   - field: tags
     old: backend, agent, live-pending
     new: backend, agent
+- at: 2026-12-09T13:25:27.708662+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-09T13:25:39.484731+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, retry-fix
+- at: 2026-12-09T13:26:23.255568+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T13:26:35.741242+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A013c5f4b143be59a7260418acf8b4086b2b727aea73b6e39d4495037d3e71449

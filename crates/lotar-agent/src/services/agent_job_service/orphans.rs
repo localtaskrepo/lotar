@@ -386,6 +386,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
                 },
                 events: Vec::new(),
                 next_sequence: logged_sequence,
+                agent_signs: 0,
                 runtime: None,
                 cancellation_finalized: false,
                 runner_failed: false,

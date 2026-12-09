@@ -340,6 +340,21 @@ pub(super) fn job_env(
     env
 }
 
+/// Publish the job's spawned process, unless the job was cancelled or is
+/// gone meanwhile: false then, and the caller stops the process.
+pub(super) fn publish_process(job_id: &str, child: &Arc<Mutex<std::process::Child>>) -> bool {
+    let Ok(mut registry) = JOB_REGISTRY.lock() else {
+        return false;
+    };
+    match registry.jobs.get_mut(job_id) {
+        Some(state) if state.record.status != AgentJobStatus::Cancelled => {
+            state.runtime = Some(AgentJobRuntime::Process(Arc::clone(child)));
+            true
+        }
+        _ => false,
+    }
+}
+
 /// Run a `command` runner's program through the wrapper and log its output
 /// lines.
 #[expect(clippy::too_many_arguments, reason = "the job's independent inputs from run_job")]
@@ -383,28 +398,27 @@ pub(super) fn run_command(
         }
     }
 
-    // Serialize cancellation with spawn and runtime publication.
-    let Ok(mut registry) = JOB_REGISTRY.lock() else {
-        return RunEnd::Stopped;
-    };
-    if registry.jobs.get(job_id).is_none_or(|state| state.record.status == AgentJobStatus::Cancelled) {
+    if should_stop_job(job_id) {
         return RunEnd::Stopped;
     }
+    // Spawned outside the job registry's lock, which every job's events and
+    // cancels take: a slow fork under load stalls none of them (DEV-1207).
     let child = match cmd.spawn() {
         Ok(child) => child,
-        Err(err) => {
-            drop(registry);
-            return RunEnd::Failed(format!("Failed to spawn runner: {}", err));
-        }
+        Err(err) => return RunEnd::Failed(format!("Failed to spawn runner: {}", err)),
     };
-
     let child = Arc::new(Mutex::new(child));
     let stdout = child.lock().ok().and_then(|mut c| c.stdout.take());
     let stderr = child.lock().ok().and_then(|mut c| c.stderr.take());
-    if let Some(state) = registry.jobs.get_mut(job_id) {
-        state.runtime = Some(AgentJobRuntime::Process(Arc::clone(&child)));
+    // A cancel that came during the spawn found no process to stop: this
+    // stops it. Published under the lock, a later cancel stops it itself.
+    if !publish_process(job_id, &child) {
+        if let Ok(mut c) = child.lock() {
+            terminate_child(&mut c);
+            let _ = c.wait();
+        }
+        return RunEnd::Stopped;
     }
-    drop(registry);
     if let Some(record) = active_record.as_mut() {
         record.child_pid = child.lock().map(|c| c.id()).unwrap_or_default();
         record.child_started = crate::services::agent_active_jobs::process_started(record.child_pid);
@@ -419,7 +433,7 @@ pub(super) fn run_command(
             .flatten()
             .collect();
 
-    let mut watch = watch::JobWatch::new(job_id, tasks_dir, ticket_id, profile.stall_timeout_seconds);
+    let mut watch = watch::JobWatch::new(job_id, tasks_dir, ticket_id, profile.stall_timeout_seconds).with_max_runtime(profile.max_runtime_minutes);
     let mut stalled = None;
     let mut exited_by_itself = None;
     let status = loop {
@@ -431,7 +445,7 @@ pub(super) fn run_command(
             Some(watch::WatchEnd::MovedOn) => {
                 let _ = AgentJobService::cancel_job(job_id);
             }
-            Some(watch::WatchEnd::Stalled(why)) => {
+            Some(watch::WatchEnd::Failed(why)) => {
                 if let Ok(mut c) = child.lock() {
                     terminate_child(&mut c);
                     let _ = c.wait();
@@ -502,12 +516,13 @@ pub(super) fn spawn_line_reader(
     thread::spawn(move || {
         read_job_output(pipe, &exited, OUTPUT_DRAIN_LIMIT, |line| {
             let msg = strip_prefixes(line.trim(), &prefixes);
-            if !msg.is_empty() {
-                update_job(&job_id, |state| {
+            update_job(&job_id, |state| {
+                state.agent_signs += 1;
+                if !msg.is_empty() {
                     state.record.last_message = Some(msg.clone());
                     record_and_emit(state, "agent_job_progress", Some(msg.clone()));
-                });
-            }
+                }
+            });
         })
     })
 }

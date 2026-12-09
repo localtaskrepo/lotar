@@ -159,7 +159,7 @@ fn a_held_job_waits_for_memory_even_with_a_free_slot() {
     // SAFETY: test-local override of the queue directory (nextest runs
     // each test in its own process).
     unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
-    crate::services::memory_gate::hold_for_test(&tasks_dir, "macOS reports memory pressure warn");
+    crate::services::memory_gate::hold_for_test("macOS reports memory pressure warn");
 
     // No slot limit: only the hold keeps the job queued, also when the
     // queue is tried again (DEV-623).
@@ -251,12 +251,11 @@ fn a_hold_recorded_while_a_start_waits_for_the_slot_lock_keeps_it_queued() {
 
     // Another start holds the slot lock and records a hold before it lets go.
     let (locked_tx, locked_rx) = std::sync::mpsc::channel();
-    let holder_dir = tasks_dir.clone();
     let holder = thread::spawn(move || {
         let lock = crate::services::agent_active_jobs::lock_mac_slots().unwrap();
         locked_tx.send(()).unwrap();
         thread::sleep(Duration::from_millis(300));
-        crate::services::memory_gate::gate_hold_for_test(&holder_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
+        crate::services::memory_gate::gate_hold_for_test("load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
         drop(lock);
     });
     locked_rx.recv().unwrap();
@@ -279,7 +278,7 @@ fn a_job_whose_host_setup_failed_waits_for_the_gate_not_only_a_slot() {
     // SAFETY: test-local override of the queue directory (nextest runs
     // each test in its own process).
     unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
-    crate::services::memory_gate::gate_hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
+    crate::services::memory_gate::gate_hold_for_test("load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
 
     let why = claim_mac_slot("job-1", &tasks_dir, "AJB-1", false).unwrap();
     assert!(why.starts_with("waits for CPU on this Mac: load 70.0"), "{why}");
@@ -307,7 +306,7 @@ fn two_jobs_back_from_their_host_take_the_one_slot_in_turn() {
     // SAFETY: test-local override of the queue directory (nextest runs
     // each test in its own process).
     unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
-    crate::services::memory_gate::gate_hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
+    crate::services::memory_gate::gate_hold_for_test("load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
     // Both hold their record, as a job back from its host does; the
     // parent process (the test runner) stands for the other one.
     let other = std::os::unix::process::parent_id();
@@ -508,7 +507,7 @@ fn only_memory_or_cpu_send_a_held_job_to_its_host() {
     // each test in its own process).
     unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
     assert!(!host_takes_held(&tasks_dir, false, false), "nothing holds the Mac");
-    crate::services::memory_gate::gate_hold_for_test(&tasks_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
+    crate::services::memory_gate::gate_hold_for_test("load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
     assert!(host_takes_held(&tasks_dir, false, false));
 
     std::fs::write(&config, gates(1_000_000)).unwrap();
@@ -757,7 +756,7 @@ fn a_job_from_the_pending_queue_builds_its_prompt_when_it_starts() {
     // SAFETY: test-local override of the queue directory (nextest runs
     // each test in its own process).
     unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue")) };
-    crate::services::memory_gate::hold_for_test(&tasks_dir, "macOS reports memory pressure warn");
+    crate::services::memory_gate::hold_for_test("macOS reports memory pressure warn");
     let request = AgentJobCreateRequest { prompt: "${{ticket.id}} ${{ticket.title}}: do the thing".to_string(), ..dev56_job_request("AJB-1") };
     let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
     assert_eq!(job.status, "queued");
