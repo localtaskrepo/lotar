@@ -250,6 +250,7 @@ unsafe fn cleanup_owned_scratch() {
     if let Some(scratch) = OWNED_SCRATCH.get() {
         let _ = std::fs::remove_dir_all(scratch.join(AUTOMATION_STATE_NAME));
         let _ = std::fs::remove_dir_all(scratch.join(AGENT_QUEUE_NAME));
+        let _ = std::fs::remove_dir_all(scratch.join(TRUST_DIR_NAME));
         let _ = std::fs::remove_dir(scratch);
         if let Some(base) = scratch.parent() {
             let _ = std::fs::remove_dir(base); // only succeeds once no other process uses it
@@ -259,6 +260,7 @@ unsafe fn cleanup_owned_scratch() {
 
 const AUTOMATION_STATE_NAME: &str = "automation-state";
 const AGENT_QUEUE_NAME: &str = "agent-queue";
+const TRUST_DIR_NAME: &str = "trust";
 
 /// Remove shared LOTAR environment variables and ignore home config for deterministic tests.
 ///
@@ -315,6 +317,14 @@ pub fn reset_lotar_test_environment() {
     let _guard = env_mutex::lock_var("LOTAR_AGENT_QUEUE_DIR");
     unsafe {
         std::env::set_var("LOTAR_AGENT_QUEUE_DIR", queue_dir);
+    }
+    // Trust records likewise: a test that clears LOTAR_TRUST_ALL and saves
+    // automation rules trusts its fixture, and the home folder's trust file
+    // collected every one (DEV-1282). Trust tests set their own file.
+    let trust_file = OWNED_SCRATCH.get().cloned().unwrap_or_else(std::env::temp_dir).join(TRUST_DIR_NAME).join("trust.yml");
+    let _guard = env_mutex::lock_var("LOTAR_TRUST_FILE");
+    unsafe {
+        std::env::set_var("LOTAR_TRUST_FILE", trust_file);
     }
     // The memory gate (DEV-623) would hold jobs whenever the machine running
     // the tests is short of memory; memory gate tests set their own reading.

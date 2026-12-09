@@ -26,3 +26,11 @@ mod dev59_automation_composition_test;
 fn integration_tests_run_with_the_agent_hooks_installed() {
     assert!(lotar_agent::hooks::installed(), "common's ctor must call lotar_agent::install_hooks()");
 }
+
+// Saving automation rules trusts the fixture again; the real trust file in
+// the home folder would collect every fixture (DEV-1282).
+#[test]
+fn integration_tests_keep_trust_records_in_the_process_scratch() {
+    let trust_file = std::env::var("LOTAR_TRUST_FILE").expect("the test environment sets LOTAR_TRUST_FILE");
+    assert!(std::path::Path::new(&trust_file).starts_with(std::env::temp_dir()), "{trust_file} is outside the test's temp folder");
+}

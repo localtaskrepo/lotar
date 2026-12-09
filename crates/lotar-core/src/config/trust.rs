@@ -404,6 +404,8 @@ fn update_trust_file(apply: impl FnOnce(&mut TrustFile)) -> LoTaRResult<()> {
     )?;
     let mut file = load_trust_file()?;
     apply(&mut file);
+    file.workspaces.retain(|key, _| !folder_gone(key));
+    file.skipped_runs.retain(|key, _| !folder_gone(key));
     let yaml = serde_yaml_ng::to_string(&file)?;
     crate::storage::safety::atomic_write_file(&path, &yaml)?;
     #[cfg(unix)]
@@ -412,6 +414,18 @@ fn update_trust_file(apply: impl FnOnce(&mut TrustFile)) -> LoTaRResult<()> {
         let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
     }
     Ok(())
+}
+
+/// Whether a record's tasks directory was deleted, so the record can go
+/// (DEV-1282). A folder whose top two levels are missing too, such as one on
+/// an unmounted `/Volumes/<name>`, keeps its record until the volume is back.
+fn folder_gone(key: &str) -> bool {
+    let path = Path::new(key);
+    if path.exists() {
+        return false;
+    }
+    let top: PathBuf = path.components().take(3).collect();
+    top.exists()
 }
 
 #[cfg(test)]
@@ -631,5 +645,38 @@ mod tests {
         expected.sort();
         assert_eq!(tickets, expected, "every skipped run taken exactly once");
         assert_eq!(TrustService::state(&tasks), TrustState::Trusted, "no write lost the trust record");
+    }
+
+    /// DEV-1282: tests left 18,000 records of deleted temp folders in the
+    /// trust file, which every trust check parses. A write drops them; a
+    /// record on a volume that isn't mounted stays.
+    #[test]
+    fn a_write_prunes_records_of_folders_that_are_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let trust_file = dir.path().join("trust.yml");
+        // SAFETY: test-local override; nextest runs each test in its own process.
+        unsafe {
+            std::env::remove_var(TRUST_ALL_ENV);
+            std::env::set_var(TRUST_FILE_ENV, &trust_file);
+        }
+        let tasks = dir.path().join("repo/.tasks");
+        std::fs::create_dir_all(&tasks).unwrap();
+        std::fs::write(tasks.join("automation.yml"), "automation:\n  rules: []\n").unwrap();
+        let gone = dir.path().canonicalize().unwrap().join("deleted/.tasks").to_string_lossy().into_owned();
+        let unmounted = "/lotar-dev1282-unmounted-volume/repo/.tasks".to_string();
+        let old = TrustRecord { fingerprint: "old".to_string(), trusted_at: "2026-12-01T00:00:00Z".to_string(), kinds: None };
+        let mut file = TrustFile::default();
+        for key in [&gone, &unmounted] {
+            file.workspaces.insert(key.clone(), old.clone());
+        }
+        file.skipped_runs.insert(gone.clone(), Vec::new());
+        std::fs::write(&trust_file, serde_yaml_ng::to_string(&file).unwrap()).unwrap();
+
+        assert!(TrustService::trust(&tasks).unwrap());
+
+        let file = load_trust_file().unwrap();
+        let keys: Vec<_> = file.workspaces.keys().cloned().collect();
+        assert_eq!(keys, vec![unmounted, workspace_key(&tasks)], "the deleted folder's record is gone");
+        assert!(file.skipped_runs.is_empty(), "its skipped runs too");
     }
 }

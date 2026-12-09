@@ -287,3 +287,11 @@ mod workspace_unit_test;
 fn integration_tests_run_with_the_agent_hooks_installed() {
     assert!(lotar::hooks::installed(), "common's ctor must call lotar::install_hooks()");
 }
+
+// Tests write trust records for their fixtures; the real trust file in the
+// home folder would collect them (DEV-1282).
+#[test]
+fn integration_tests_keep_trust_records_in_the_process_scratch() {
+    let trust_file = std::env::var("LOTAR_TRUST_FILE").expect("common's ctor sets LOTAR_TRUST_FILE");
+    assert!(std::path::Path::new(&trust_file).starts_with(std::env::temp_dir()), "{trust_file} is outside the test's temp folder");
+}

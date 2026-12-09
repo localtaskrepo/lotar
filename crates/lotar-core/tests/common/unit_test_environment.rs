@@ -45,6 +45,7 @@ unsafe fn isolate_tmpdir_under_owned_scratch() {
     // which can happen between creating the base and the scratch.
     if !(0..3).any(|_| std::fs::create_dir_all(&scratch).is_ok()) {
         isolate_agent_queue(&std::env::temp_dir());
+        isolate_trust_file(&std::env::temp_dir());
         return; // keep the shared temp dir behavior on unusable filesystems
     }
     // Manipulating process-wide env vars requires `unsafe`. Keep scope
@@ -53,6 +54,7 @@ unsafe fn isolate_tmpdir_under_owned_scratch() {
         std::env::set_var("TMPDIR", &scratch);
     }
     isolate_agent_queue(&scratch);
+    isolate_trust_file(&scratch);
     let _ = OWNED_SCRATCH.set(scratch);
 }
 
@@ -71,10 +73,25 @@ fn isolate_agent_queue(root: &std::path::Path) {
     }
 }
 
+/// The trust file's folder, under the process scratch.
+const TRUST_DIR_NAME: &str = "trust";
+
+/// Keep trust records out of the home folder's trust file, which collected
+/// every fixture that saving automation rules trusts again (DEV-1282), as
+/// `tests/common` does. Tests of trust itself point the variable at their own file.
+fn isolate_trust_file(root: &std::path::Path) {
+    // Manipulating process-wide env vars requires `unsafe`. Keep scope
+    // tiny; the ctor runs before any test thread exists.
+    unsafe {
+        std::env::set_var("LOTAR_TRUST_FILE", root.join(TRUST_DIR_NAME).join("trust.yml"));
+    }
+}
+
 #[dtor::dtor(unsafe)]
 unsafe fn cleanup_owned_scratch() {
     if let Some(scratch) = OWNED_SCRATCH.get() {
         let _ = std::fs::remove_dir_all(scratch.join(AGENT_QUEUE_NAME));
+        let _ = std::fs::remove_dir_all(scratch.join(TRUST_DIR_NAME));
         let _ = std::fs::remove_dir(scratch);
         if let Some(base) = scratch.parent() {
             let _ = std::fs::remove_dir(base); // only succeeds once no other process uses it
