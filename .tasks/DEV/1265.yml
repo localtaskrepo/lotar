@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T08:17:27.617507+00:00
-modified: 2026-12-09T09:20:18.176205+00:00
+modified: 2026-12-09T09:37:58.537711+00:00
 relationships:
   related:
   - DEV-1205
@@ -13,6 +13,7 @@ relationships:
   - DEV-996
   - DEV-1266
   - DEV-1242
+  - DEV-1234
 comments:
 - date: 2026-12-09T08:35:42.717418+00:00
   author: claude
@@ -125,6 +126,32 @@ comments:
 - date: 2026-12-09T09:20:18.176205+00:00
   author: claude
   text: '2026-12-09 09:20Z (chief of staff): a restart only helps for a while. The standards worker was restarted at 08:24Z (new pid 58748, under 1% CPU at first); 50 min later it had used 22 min of CPU (65% in a 30 s sample) with no job of its own running, and the standards server''s /api/status took 44 s. The QIS (57-85%) and lotar (30-43%) workers show the same, 12 h old.'
+- date: 2026-12-09T09:37:47.328814+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `9a7003fbe`.
+
+    - **First rebase onto `b6c0f5cbd`:** the conflict in `agent_queue_service.rs` was 2 test blocks added on each side (DEV-1242, DEV-1265). I kept both. CI run 48269045833 passed. Then main moved on to DEV-1266.
+    - **Second rebase onto `a7a28aae0`:** DEV-1266 changed `dequeue_startable` to take `Option<&MemoryHold>`, so a CPU-only hold lets `light` jobs start. I kept that call. DEV-1265's `HeldLook` now records which gate holds (`memory_gate: Option<Gate>`, it used to be `memory_held: bool`). So a hold that switches between memory and CPU counts as a change, and light entries get looked at again.
+    - **`docs/help/agent.md`:** kept DEV-1266's "waiting for memory: / CPU:" wording and added DEV-1265's held-look sentence.
+    - **Local checks:** `npm ci` passed. A targeted `cargo nextest` run passed 83 tests: held looks, light, memory/disk/provider gates, load supervisor, `dev278`.
+    - **CI on `bf8683a2c`:** all jobs passed: https://github.com/localtaskrepo/lotar/actions/runs/48270941078. The `merge/DEV-1265` branch is deleted.
+    - **Push:** I amended `.tasks` (DEV-1234, 1242, 1248, 1266 ticket files) into the commit and ran `git push`. Nothing else was unpushed.
+    - **Trust:** not needed. No rule or config files changed.
+  report:
+    commits:
+    - hash: 9a7003fbe
+      what: DEV-1265 held-queue looks, busy-lock reruns; rebased onto main (DEV-1242, DEV-1266) + .tasks
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48270941078 on bf8683a2c
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48270941078 on bf8683a2c
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48270941078 on bf8683a2c
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b631897a36fbb736b307f08ba72f00e560fc47b9d8409158c56f74529341c6f
 description: |-
@@ -145,7 +172,7 @@ description: |-
   - [ ] Test: a held queue of 100 entries over N polls reads the ticket files at most once per change. Test: a rule's run that meets a busy lock runs again and succeeds.
 tags:
 - agent
-- review-returned
+- live-pending
 history:
 - at: 2026-12-09T08:17:28.616375+00:00
   actor: claude
@@ -235,3 +262,14 @@ history:
   - field: tags
     old: agent, review-returned, review-passed
     new: agent, review-returned
+- at: 2026-12-09T09:37:47.802591+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T09:37:58.537711+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, review-returned
+    new: agent, live-pending

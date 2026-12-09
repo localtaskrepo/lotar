@@ -72,7 +72,7 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
             return Err(LoTaRError::ValidationError("Existing worktree is not the isolated ticket branch".into()));
         }
         // Worktree already set up for this ticket, reuse it
-        context.note = restore_mass_deletion(&repo_root, &worktree_path)?;
+        context.note = join_notes(restore_mass_deletion(&repo_root, &worktree_path)?, restore_build_root_dir(&repo_root, &worktree_path));
         context.working_dir = worktree_path.clone();
         context.worktree_path = Some(worktree_path);
         context.worktree_branch = Some(branch);
@@ -89,10 +89,8 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
             return Err(LoTaRError::ValidationError("Worktree belongs to a different repository".into()));
         }
         let note = format!("{branch} is checked out in the worktree {}, so this job runs there.", path.display());
-        context.note = Some(match restore_mass_deletion(&repo_root, &path)? {
-            Some(restored) => format!("{note} {restored}"),
-            None => note,
-        });
+        let restored = join_notes(restore_mass_deletion(&repo_root, &path)?, restore_build_root_dir(&repo_root, &path));
+        context.note = join_notes(Some(note), restored);
         context.working_dir = path.clone();
         context.worktree_path = Some(path);
         context.worktree_branch = Some(branch);
@@ -117,6 +115,13 @@ pub(super) fn prepare_worktree(tasks_dir: &std::path::Path, ticket_id: &str, con
     context.worktree_path = Some(worktree_path);
     context.worktree_branch = Some(branch);
     Ok(context)
+}
+
+fn join_notes(first: Option<String>, second: Option<String>) -> Option<String> {
+    match (first, second) {
+        (Some(first), Some(second)) => Some(format!("{first} {second}")),
+        (first, second) => first.or(second),
+    }
 }
 
 pub(crate) fn resolve_repo_root(tasks_dir: &std::path::Path) -> Option<std::path::PathBuf> {

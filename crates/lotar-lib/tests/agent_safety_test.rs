@@ -1792,6 +1792,33 @@ fn a_build_root_holds_the_worktrees_build_until_the_worktree_goes() {
     assert!(builds.path().join(root.file_name().unwrap()).exists(), "other tickets' builds stay");
 }
 
+/// DEV-1244: the build root folder of a live worktree went (deleted by
+/// hand or by another tool) while its `target` link stayed: cargo then
+/// fails with "File exists". The next job in the worktree makes the
+/// folder again before its agent starts.
+#[test]
+fn a_job_recreates_the_deleted_build_root_folder_its_target_links_to() {
+    common::require_git();
+    let (fixture, ticket) = setup("test -d target", true);
+    let root = fixture.get_temp_path();
+    fs::write(root.join(".gitignore"), "/target\n").unwrap();
+    git(root, &["add", ".gitignore"]);
+    git(root, &["commit", "-qm", "Ignore target links"]);
+    let builds = with_build_root(&fixture);
+    let first = run_build_output_job(&fixture, &ticket);
+    assert_eq!(first.status, "completed", "{:?}", first.last_message);
+    let worktree = Path::new(first.worktree_path.as_deref().unwrap()).to_path_buf();
+    let dir = builds.path().join(root.file_name().unwrap()).join(&ticket);
+    assert_eq!(fs::read_link(worktree.join("target")).unwrap(), dir);
+
+    fs::remove_dir_all(&dir).unwrap();
+    let second = run_build_output_job(&fixture, &ticket);
+    assert_eq!(second.status, "completed", "the agent finds target/ a folder: {:?}", second.last_message);
+    assert_eq!(fs::read_link(worktree.join("target")).unwrap(), dir, "the link stays");
+    assert!(dir.is_dir(), "the folder is back");
+    assert!(job_note(&second, "Made the missing build root folder").is_some(), "the job log says so");
+}
+
 /// Git ignores a link only by a pattern without the trailing slash: with
 /// `target/`, the build stays in the worktree, as without a build root.
 #[test]

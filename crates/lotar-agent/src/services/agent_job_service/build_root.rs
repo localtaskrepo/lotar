@@ -189,19 +189,37 @@ pub(crate) fn resolve_build_root(repo_root: &std::path::Path, configured: Option
 /// `<build_root>/<repo>/<worktree folder>`, as `clone_build_output` makes
 /// it. Found from the link, so it holds when the setting changed since.
 pub fn build_root_dir(repo_root: &std::path::Path, worktree: &std::path::Path) -> Option<std::path::PathBuf> {
+    build_root_link(repo_root, worktree).filter(|dir| fs::symlink_metadata(dir).is_ok_and(|folder| folder.is_dir()))
+}
+
+/// Where a worktree's `target` link points in the build root, whether the
+/// folder is there or not.
+fn build_root_link(repo_root: &std::path::Path, worktree: &std::path::Path) -> Option<std::path::PathBuf> {
     let link = worktree.join("target");
     if !fs::symlink_metadata(&link).ok()?.file_type().is_symlink() {
         return None;
     }
     let dir = fs::read_link(&link).ok()?;
-    let folder = fs::symlink_metadata(&dir).ok()?;
     (dir.is_absolute()
-        && folder.is_dir()
         && dir.file_name() == worktree.file_name()
         && dir.parent().and_then(std::path::Path::file_name) == repo_root.file_name()
         && !dir.starts_with(repo_root)
         && !dir.starts_with(worktree))
     .then_some(dir)
+}
+
+/// A reused worktree's `target` links to a build root folder that is gone
+/// (DEV-1244): cargo then stops with "File exists". Make the folder, empty,
+/// and return the note for the job log.
+pub(super) fn restore_build_root_dir(repo_root: &std::path::Path, worktree: &std::path::Path) -> Option<String> {
+    let dir = build_root_link(repo_root, worktree)?;
+    if fs::symlink_metadata(&dir).is_ok() {
+        return None;
+    }
+    Some(match fs::create_dir_all(&dir) {
+        Ok(()) => format!("Made the missing build root folder {} that target/ links to; this job builds cold.", dir.display()),
+        Err(err) => format!("Couldn't make the missing build root folder {} that target/ links to: {err}.", dir.display()),
+    })
 }
 
 /// The suffix part of a build root folder `remove_build_output` parked to
