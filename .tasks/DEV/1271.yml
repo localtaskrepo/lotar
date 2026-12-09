@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T10:27:18.953465+00:00
-modified: 2026-12-09T12:44:13.904689+00:00
+modified: 2026-12-09T12:54:28.438226+00:00
 relationships:
   related:
   - DEV-1266
@@ -55,6 +55,31 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1271` onto `main` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs`; lotar aborted the rebase, `agent/DEV-1271` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T12:54:22.365144+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `a08fccc13`.
+
+    - Rebase conflict in `agent_queue_service.rs` tests: DEV-1267's `two_folders_racing_start_only_the_allowed_job` and this ticket's `another_folders_job_is_light_by_its_folders_profiles` were added at the same spot. I kept both. `list_all` still has one caller.
+    - `npm ci` ran on the rebased tree. Targeted `cargo nextest` (the new test, DEV-1267's test, load_supervisor, job_slots): 11 passed.
+    - CI run [48304836420](https://github.com/localtaskrepo/lotar/actions/runs/48304836420) passed on `6f751023f` (lint, Rust, UI, smoke, Windows). I deleted the `merge/DEV-1271` branch afterwards.
+    - Fast-forwarded `main`, then added the pending `.tasks` changes to the commit (`a08fccc13`) and ran `git push`. The main checkout is clean.
+    - No rules or config changed, so `lotar trust` wasn't needed.
+    - Health check (the ticket's unit test): it passes.
+  report:
+    commits:
+    - hash: a08fccc13
+      what: DEV-1271 fix, rebased onto main, with the lotar files
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48304836420 on 6f751023f
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48304836420 on 6f751023f
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48304836420 on 6f751023f
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7269df41e58b58894e364233cf476eeed981e069f8c3e730b4af82ef8938f4c3
 description: |-
@@ -68,6 +93,7 @@ description: |-
   Done when: `list_all` keeps each record's `tasks_dir` (records already store it, see `list_all_still_running`) and `profile_light` uses it, falling back to the worker's folder for records without one.
 tags:
 - health
+- live-pending
 history:
 - at: 2026-12-09T10:27:20.143434+00:00
   actor: claude
@@ -122,3 +148,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T12:54:28.438226+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

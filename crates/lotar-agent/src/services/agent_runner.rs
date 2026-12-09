@@ -338,13 +338,29 @@ async fn ending_with_this_process<'a>(
     }
     let Some(wrapper) = crate::services::agent_job_service::resolve_wrapper_program() else { return Ok(Cow::Borrowed(table)) };
     let (program, args) = spec.launch_command().await.map_err(|err| OpenSessionError::Other(err.to_string()))?;
+    let program = program.to_string_lossy().into_owned();
+    if let Ok(mut wrapped) = WRAPPED.lock() {
+        wrapped.insert(session.to_string(), (format!("{wrapper}: "), format!("{program}: ")));
+    }
     let mut spec = spec.clone();
-    spec.command =
-        [wrapper, "--session".to_string(), session.to_string(), "--".to_string(), program.to_string_lossy().into_owned()].into_iter().chain(args).collect();
+    spec.command = [wrapper, "--session".to_string(), session.to_string(), "--".to_string(), program].into_iter().chain(args).collect();
     spec.adapter = None;
     let mut table = table.clone();
     table.insert(spec).map_err(|err| OpenSessionError::Other(format!("harnessmux agent table: {err}")))?;
     Ok(Cow::Owned(table))
+}
+
+/// The sessions whose agent runs under `lotar-agent-wrapper` ([`ending_with_this_process`]), by name: the wrapper's
+/// and the agent's program, each as harnessmux starts a failure with it (`<program>: `).
+static WRAPPED: LazyLock<Mutex<HashMap<String, (String, String)>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// `text`, a failure of `session` from harnessmux, naming the agent's program where harnessmux named the wrapper it
+/// runs under (DEV-1268): harnessmux names the program it started.
+pub fn naming_the_agent(session: &str, text: &str) -> String {
+    match WRAPPED.lock().ok().and_then(|wrapped| wrapped.get(session).cloned()) {
+        Some((wrapper, program)) => text.replace(&wrapper, &program),
+        None => text.to_string(),
+    }
 }
 
 /// Opens a job's session: the existing one for `resume` (still open in this process, else resumed), otherwise a new
@@ -392,8 +408,8 @@ pub fn open_session(
                 started(agent, stop, async move {
                     let table = ending_with_this_process(table, agent, name).await?;
                     harnessmux::Session::resume(registry, &table, name, Some(session_idle_ttl())).await.map_err(|err| match err {
-                        harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(err.to_string()),
-                        err => OpenSessionError::Other(err.to_string()),
+                        harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(naming_the_agent(name, &err.to_string())),
+                        err => OpenSessionError::Other(naming_the_agent(name, &err.to_string())),
                     })
                 })
             };
@@ -458,7 +474,7 @@ pub fn open_session(
         };
         started(agent, stop, async {
             let table = ending_with_this_process(table, agent, name).await?;
-            harnessmux::Session::start(registry, &table, options).await.map_err(|err| OpenSessionError::Other(err.to_string()))
+            harnessmux::Session::start(registry, &table, options).await.map_err(|err| OpenSessionError::Other(naming_the_agent(name, &err.to_string())))
         })
         .await
     })?;
@@ -736,6 +752,17 @@ mod tests {
 
     fn profile(runner: &str) -> AgentProfileDetail {
         AgentProfileDetail { runner: runner.to_string(), ..Default::default() }
+    }
+
+    /// DEV-1268: a failure of a session whose agent runs under the wrapper names the agent's program; other
+    /// sessions' failures stay as harnessmux wrote them.
+    #[test]
+    fn a_wrapped_sessions_failure_names_the_agents_program() {
+        let (wrapper, program) = ("/opt/lotar/bin/lotar-agent-wrapper", "/opt/antigravity/bin/antigravity");
+        WRAPPED.lock().unwrap().insert("lotar-1a2b3c-DEV-1-fix".into(), (format!("{wrapper}: "), format!("{program}: ")));
+        let failure = format!("{wrapper}: Process exited with exit status: 3: agent broke\n\nagent broke");
+        assert_eq!(naming_the_agent("lotar-1a2b3c-DEV-1-fix", &failure), format!("{program}: Process exited with exit status: 3: agent broke\n\nagent broke"));
+        assert_eq!(naming_the_agent("lotar-1a2b3c-DEV-2-fix", &failure), failure);
     }
 
     /// DEV-1046: Antigravity sessions start one at a time on this machine; a job waiting for its turn can be

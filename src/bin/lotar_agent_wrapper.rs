@@ -7,6 +7,8 @@ struct WrapperConfig {
     job_id: Option<String>,
     ticket_id: Option<String>,
     runner: Option<String>,
+    /// The harnessmux session whose agent this wrapper runs (DEV-1237), not a job's command.
+    session: Option<String>,
     child_program: String,
     child_args: Vec<String>,
 }
@@ -47,7 +49,8 @@ fn parse_args(args: &[String]) -> Result<WrapperConfig, String> {
             // Read from the process list only: a session agent's wrapper
             // (DEV-1237) is not a job of its own.
             "--session" => {
-                args.get(idx + 1).ok_or("Missing value for --session")?;
+                let value = args.get(idx + 1).ok_or("Missing value for --session")?;
+                cfg.session = Some(value.to_string());
                 idx += 2;
             }
             _ => {
@@ -233,7 +236,10 @@ fn main() {
     if let Some(runner) = cfg.runner.as_ref() {
         cmd.env("LOTAR_RUNNER", runner);
     }
-    cmd.env("LOTAR_WRAPPER", "1");
+    // A session's agent gets the environment harnessmux gives it, as without the wrapper (DEV-1268).
+    if cfg.session.is_none() {
+        cmd.env("LOTAR_WRAPPER", "1");
+    }
 
     #[cfg(unix)]
     let parent = std::os::unix::process::parent_id();
@@ -246,7 +252,7 @@ fn main() {
     };
 
     #[cfg(unix)]
-    let status = wait_while_parent_lives(&mut child, parent);
+    let status = wait_while_parent_lives(&mut child, parent, cfg.session.as_deref());
     #[cfg(not(unix))]
     let status = child.wait();
     let status = match status {
@@ -269,7 +275,7 @@ const PARENT_CHECK: std::time::Duration = std::time::Duration::from_millis(200);
 /// nothing reads its output or its result any more, and a retry of its job
 /// would work beside it.
 #[cfg(unix)]
-fn wait_while_parent_lives(child: &mut std::process::Child, parent: u32) -> std::io::Result<std::process::ExitStatus> {
+fn wait_while_parent_lives(child: &mut std::process::Child, parent: u32, session: Option<&str>) -> std::io::Result<std::process::ExitStatus> {
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(status);
@@ -277,13 +283,19 @@ fn wait_while_parent_lives(child: &mut std::process::Child, parent: u32) -> std:
         if std::os::unix::process::parent_id() != parent {
             lotar::utils::git::kill_process_group(child);
             // Its stderr likely went with that process: no panic when it can't be written.
-            let _ = std::io::Write::write_all(
-                &mut std::io::stderr(),
-                format!("lotar-agent-wrapper: the lotar process {parent} that ran this job exited; ended the job's command\n").as_bytes(),
-            );
+            let _ = std::io::Write::write_all(&mut std::io::stderr(), parent_gone(parent, session).as_bytes());
             std::process::exit(1);
         }
         std::thread::sleep(PARENT_CHECK);
+    }
+}
+
+/// What the wrapper says when the lotar process that started it is gone and it ended its child.
+#[cfg(unix)]
+fn parent_gone(parent: u32, session: Option<&str>) -> String {
+    match session {
+        Some(session) => format!("lotar-agent-wrapper: the lotar process {parent} that ran the session {session} exited; ended its agent\n"),
+        None => format!("lotar-agent-wrapper: the lotar process {parent} that ran this job exited; ended the job's command\n"),
     }
 }
 
@@ -345,6 +357,22 @@ mod tests {
         assert_eq!(cfg.runner.as_deref(), Some("codex"));
         assert_eq!(cfg.child_program, "codex");
         assert_eq!(cfg.child_args, vec!["exec", "--json"]);
+    }
+
+    #[test]
+    fn a_session_wrapper_names_its_session_and_agent() {
+        let args: Vec<String> = ["--session", "lotar-1a2b3c-DEV-1-fix", "--", "antigravity", "acp"].map(String::from).to_vec();
+        let cfg = parse_args(&args).expect("parse args");
+        assert_eq!(cfg.session.as_deref(), Some("lotar-1a2b3c-DEV-1-fix"));
+        assert_eq!((cfg.child_program.as_str(), cfg.child_args.as_slice()), ("antigravity", ["acp".to_string()].as_slice()));
+        #[cfg(unix)]
+        {
+            assert_eq!(
+                parent_gone(42, cfg.session.as_deref()),
+                "lotar-agent-wrapper: the lotar process 42 that ran the session lotar-1a2b3c-DEV-1-fix exited; ended its agent\n"
+            );
+            assert!(parent_gone(42, None).ends_with("ended the job's command\n"));
+        }
     }
 
     #[test]

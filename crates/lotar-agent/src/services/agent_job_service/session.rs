@@ -771,6 +771,7 @@ pub(super) fn drive_turns(
                 };
             }
             EventBody::TurnFailed { error, kind, resets_at, retryable } => {
+                let error = crate::services::agent_runner::naming_the_agent(session.name(), &error);
                 let failure = harnessmux::Failure { error: error.clone(), kind, resets_at, retryable };
                 update_job(job_id, |state| {
                     state.runner_errors.push(failure.clone());
@@ -782,6 +783,7 @@ pub(super) fn drive_turns(
             // A session idle after its last turn ended stops the agent (DEV-644): the turn's outcome stands.
             EventBody::SessionEnded { reason } if reason == "idle" && !in_turn => return finish(exit_code, reported_cost),
             EventBody::SessionEnded { reason } => {
+                let reason = crate::services::agent_runner::naming_the_agent(session.name(), &reason);
                 return RunEnd::Failed(format!("The session {} ended: {reason}", session.name()));
             }
             _ => {}

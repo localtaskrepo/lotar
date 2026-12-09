@@ -66,3 +66,69 @@ fn a_session_agent_ends_when_its_lotar_process_is_killed() {
     cli.wait().unwrap();
     wait_until("the wrapper to end the agent", || !runs(agent));
 }
+
+/// DEV-1268: a session agent's failure names the agent's program, not the
+/// wrapper it runs under, and the agent's environment has no `LOTAR_WRAPPER`.
+/// `answers` is the shell the agent runs on each line it reads, `$line` with
+/// its request `$id`. Returns what `agent run --wait` said and the agent's env.
+fn a_failing_session_agent(answers: &str) -> (String, String) {
+    let fixture = TestFixtures::new();
+    let root = fixture.get_temp_path();
+    let env_file = root.join("agent.env");
+    let script = root.join("failing-agent.sh");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nenv > '{}'\nwhile IFS= read -r line; do\n  id=$(printf '%s' \"$line\" | sed -nE 's/.*\"id\":(\"[^\"]*\"|[0-9]+).*/\\1/p')\n  printf '%s\\n' \"$line\" >> '{log}'\n{answers}\ndone\n",
+            env_file.display(),
+            log = root.join("agent.log").display()
+        ),
+    )
+    .unwrap();
+    fixture.create_config_in_dir(
+        &fixture.tasks_root,
+        &format!(
+            "default:\n  project: SAFE\nissue:\n  states: [Todo, Done]\nagent:\n  worktree:\n    enabled: false\nagents:\n  acp:\n    runner: gemini\n    command: /bin/sh\n    args: ['{}']\n",
+            script.display()
+        ),
+    );
+    let task =
+        TaskService::create(&mut fixture.create_storage(), TaskCreate { title: "Failing agent".into(), project: Some("SAFE".into()), ..Default::default() })
+            .unwrap();
+    let output = Command::new(common::lotar_bin())
+        .args(["agent", "run", &task.id, "Work", "--agent", "acp", "--wait"])
+        .env_remove("RUST_TEST_THREADS")
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .env("HARNESSMUX_HOME", root.join("harnessmux"))
+        .env("LOTAR_AGENT_SESSION_START_TIMEOUT_SECONDS", "20")
+        .current_dir(root)
+        .output()
+        .unwrap();
+    let said = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    let read = std::fs::read_to_string(root.join("agent.log")).unwrap_or_default();
+    assert!(!output.status.success(), "{said}\nThe agent read:\n{read}");
+    (said, std::fs::read_to_string(&env_file).unwrap_or_default())
+}
+
+#[test]
+fn a_session_agent_that_fails_its_start_is_named_by_its_program() {
+    let (said, env) = a_failing_session_agent("  echo 'agent broke at start' >&2\n  exit 3");
+    assert!(!said.contains("lotar-agent-wrapper"), "{said}");
+    assert!(env.contains("LOTAR_TICKET_ID=") && !env.contains("LOTAR_WRAPPER"), "{env}");
+}
+
+#[test]
+fn a_session_agent_that_fails_its_turn_is_named_by_its_program() {
+    let (said, _) = a_failing_session_agent(concat!(
+        "  case \"$line\" in\n",
+        "    *'\"method\":\"initialize\"'*) printf '{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"protocolVersion\":1,\"agentCapabilities\":{},\"authMethods\":[]}}\\n' \"$id\" ;;\n",
+        "    *'\"method\":\"session/new\"'*) printf '{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"sessionId\":\"s1\"}}\\n' \"$id\" ;;\n",
+        "    *'\"method\":\"session/prompt\"'*) echo 'agent broke in its turn' >&2; exit 3 ;;\n",
+        "    *'\"method\":'*) [ -n \"$id\" ] && printf '{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{}}\\n' \"$id\" ;;\n",
+        "  esac",
+    ));
+    assert!(!said.contains("lotar-agent-wrapper"), "{said}");
+    // The job ends on the failed turn or, when harnessmux ends the session first, on the session's end, which names
+    // the program that exited.
+    assert!(!said.contains(" ended: ") || said.contains(" ended: /bin/sh: "), "{said}");
+}
