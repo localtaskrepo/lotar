@@ -1,11 +1,10 @@
 title: 'Small rebuild costs in local checks: web-embed rewritten each run, docs/help edits rebuild lotar-lib, main checkout''s shared target'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:44:26.576403+00:00
-modified: 2026-12-09T14:02:14.187243+00:00
+modified: 2026-12-09T14:18:20.037739+00:00
 relationships:
   related:
   - DEV-1173
@@ -13,6 +12,7 @@ relationships:
   - DEV-497
   - DEV-1222
   - DEV-927
+  - DEV-1275
 comments:
 - date: 2026-12-08T10:44:45.330877+00:00
   author: claude
@@ -136,9 +136,46 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1225` onto `main` conflicts in `crates/lotar-lib/src/help/mod.rs`; lotar aborted the rebase, `agent/DEV-1225` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T14:17:03.000336+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `42fd179a9` is on `main` and `origin/main`.
+
+    - **Conflict:** `crates/lotar-lib/src/help/mod.rs` `collect_help_files`. Main (DEV-1222) lists only top-level pages (`!path.contains('/')`). This branch reads paths from `help_paths()` instead of `HELP_DOCS`. Both kept: it loops over `help_paths()` with DEV-1222's filter.
+    - `npm ci` passed. `cargo nextest run --workspace -E 'test(/help/)'` passed 30 tests, including DEV-1222's `help_topics_list_only_top_level_pages`.
+    - **CI run** [48319442702](https://github.com/localtaskrepo/lotar/actions/runs/48319442702) on `393cac771` passed every job: Rust quality, UI unit tests, release builds, Windows smoke, smoke tests. The branch `merge/DEV-1225` is deleted.
+    - **Ticket files:** the main checkout's `.tasks` changes were amended into the merge commit, so the hash changed from `393cac771` to `42fd179a9`.
+    - **Trust:** no rules or config changed, so trust wasn't needed.
+  report:
+    commits:
+    - hash: 42fd179a9
+      what: DEV-1225 rebased onto 72c524243, help/mod.rs conflict resolved, merged and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48319442702 on 393cac771 (same tree as 42fd179a9 minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48319442702 on 393cac771
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48319442702 on 393cac771
+    next: 'None: delivery runs from the completion rule'
+- date: 2026-12-09T14:18:07.417461+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 42fd179a9287a161e58169d5ea2066fdfc11a386
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3280c4963d80cc8cbe5358dafe7e06d239d77e1f6182faa5d30eb9827c039ba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa990705052b1c3db338743e6f991a8470965529bba04896449937a6c5f029d9b
+releases:
+- 28
 description: |-
   Found in DEV-1173 (ranked cuts 3-5, grouped because each is small). Seconds to about a minute per build each.
 
@@ -173,8 +210,6 @@ description: |-
   - [ ] Packaging: `scripts/stage-crates.mjs` copies `docs/help` into `crates/lotar-web-assets/docs/help` (no longer into `lotar-lib`), the crate's `include` carries it, and a packaged crate's build script fails with a clear message when the copy is missing. Its node test is updated.
   - [ ] Limit kept: `docs/help/agent-instructions.md` is still compiled into `lotar-agent` (default agent instructions), so editing that one page still rebuilds `lotar-agent` and up.
   - [ ] `docs/developers/testing.md` says full local runs (`npm test`, `npm run smoke`) belong in a worktree of their own, not the main checkout, whose `target/` other sessions share and lock; `docs/developers/main.md` describes where the help pages are embedded.
-tags:
-- retry-fix
 history:
 - at: 2026-12-08T10:44:27.442265+00:00
   actor: claude
@@ -280,3 +315,36 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
+- at: 2026-12-09T14:17:09.748260+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: retry-fix
+    new: live-pending
+- at: 2026-12-09T14:18:04.522455+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T14:18:07.931841+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T14:18:10.130499+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T14:18:12.781560+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T14:18:20.037739+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

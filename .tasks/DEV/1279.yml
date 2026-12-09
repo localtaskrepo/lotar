@@ -1,11 +1,11 @@
 title: scan --detailed prints a bare 📄 path line before each finding's 📄 path:line header
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T13:30:46.291511+00:00
-modified: 2026-12-09T14:14:20.334130+00:00
+modified: 2026-12-09T14:19:22.359884+00:00
 relationships:
   depends_on:
   - DEV-1222
@@ -47,6 +47,17 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review the branch
+- date: 2026-12-09T14:19:16.396916+00:00
+  author: claude
+  text: |-
+    Review: passed. `ae5b0d512` prints one `📄 path:line` header per finding, as every "Done when" point asks.
+
+    - Read: the diff in `crates/lotar-lib/src/cli/handlers/scan_handler.rs` (the bare per-entry header is removed; a keyed finding prints its header and comment under `--detailed`; the mention-refresh conditions are unchanged, only moved into the `if`), the two new tests in `scanner_integration_test.rs`, `docs/help/scan.md:49`, and DEV-1222's `format_patch` on main
+    - The tests would fail without the fix: the old code printed 4 `📄` lines for the repro (bare line plus patch header), and for a keyed finding only a bare path with no `:1` line
+    - Reran: `npm ci` ok; `cargo nextest run -p lotar-lib -E 'test(/detailed_context/) | test(/scanner_integration/)'` 20/20 passed; `cargo clippy -p lotar-lib --all-targets` clean; `rustfmt --edition 2024 --check` on both files clean
+    - Hand run in a scratch repo (`// TODO: a`, `fn x(){}`, `// FIXME: b`, `// TODO (ABC-1): c`): a dry run with `--detailed --context 1` printed 3 headers for 3 findings, with context; applying printed 2 patches plus the keyed header and "Applied 2 update(s)"; output without `--detailed` showed only the 2 patches; `--format json` printed the plain envelope
+    - No stray files; the branch has only this commit on top of `72c524243`
+    - Findings: none
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ffcca0e4981819ec490743cf61693ccd99d72da6d50ba6dc36f77f76ab07fc0
 description: |-
@@ -120,3 +131,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T14:19:16.943821+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-09T14:19:22.359884+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
