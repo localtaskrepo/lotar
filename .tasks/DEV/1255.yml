@@ -3,9 +3,8 @@ status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T04:33:22.624837+00:00
-modified: 2026-12-09T12:40:51.545505+00:00
+modified: 2026-12-09T12:41:13.103664+00:00
 relationships:
   related:
   - DEV-1183
@@ -181,3 +180,8 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-09T12:41:13.103664+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

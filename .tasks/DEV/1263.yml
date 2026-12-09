@@ -1,15 +1,15 @@
 title: agent.worktree_path in templates names the configured dir, not the worktree a resumed job runs in
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T07:43:48.208634+00:00
-modified: 2026-12-09T12:29:12.563833+00:00
+modified: 2026-12-09T12:42:15.307723+00:00
 relationships:
   related:
   - DEV-1260
   - DEV-1254
+  - DEV-1275
 comments:
 - date: 2026-12-09T12:12:13.006622+00:00
   author: claude
@@ -81,16 +81,26 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/48300182457
+- date: 2026-12-09T12:41:56.069140+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: bef7e47b4517d09cf0cc277a23f8076546ddc628
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaeae5bd5d254b5136b92fe18ef73ff1ed4ee9ec3a87e42b36507963e425724e4
+releases:
+- 28
 description: |-
   Found in the DEV-1260 review: `prompt.rs:98` builds `agent.worktree_path` from `agent.worktree.dir` + ticket, while the job runs in the worktree found by its branch (`worktree.rs:97`). After `dir` changes (DEV-1260: no mass move), a resumed ticket's prompts and automation templates get a path that doesn't exist. No config in this repo or standards uses the variable today.
 
   ## Done when
   - [ ] `agent.worktree_path` is the path the job actually runs in, also for a worktree found by its branch elsewhere.
   - [ ] A test changes `dir` and checks the variable for the resumed job.
-tags:
-- live-pending
 history:
 - at: 2026-12-09T07:44:00.956812+00:00
   actor: claude
@@ -151,3 +161,30 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-09T12:41:55.071793+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:41:56.560386+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:41:57.913121+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T12:41:59.493053+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:42:15.307723+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

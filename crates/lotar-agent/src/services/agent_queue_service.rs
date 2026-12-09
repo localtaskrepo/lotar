@@ -2729,15 +2729,18 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
     let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent_worktree.max_parallel_jobs };
     // The load is the whole Mac's: the allowance counts every folder's jobs (DEV-1242).
-    let mac_others = crate::services::agent_active_jobs::list_all();
+    let (mac_dirs, mac_others): (Vec<_>, Vec<_>) = crate::services::agent_active_jobs::list_all().into_iter().unzip();
     let mac_waiting = crate::services::agent_active_jobs::mac_waiting_all();
     let mut mac_jobs: HashSet<String> = own_jobs.into_iter().map(|(_, job)| job).chain(mac_others.iter().map(|job| job.job_id.clone())).collect();
     mac_jobs.retain(|job| !crate::services::agent_hosts::on_host(job, &mac_others) && !mac_waiting.contains(job) && Some(job.as_str()) != except);
     let records: Vec<_> = mac_others
         .iter()
-        .filter(|job| mac_jobs.contains(&job.job_id))
-        .map(|job| {
-            let light = crate::services::agent_job_service::profile_light(tasks_dir, &job.ticket_id, job.agent.as_deref(), job.merge);
+        .zip(&mac_dirs)
+        .filter(|(job, _)| mac_jobs.contains(&job.job_id))
+        .map(|(job, dir)| {
+            // A job is light by its own folder's profiles (DEV-1271).
+            let job_dir = dir.as_deref().unwrap_or(tasks_dir);
+            let light = crate::services::agent_job_service::profile_light(job_dir, &job.ticket_id, job.agent.as_deref(), job.merge);
             crate::services::load_supervisor::Running {
                 job_id: job.job_id.clone(),
                 ticket_id: job.ticket_id.clone(),
@@ -5726,6 +5729,50 @@ mod tests {
             .collect();
         let started: usize = workers.into_iter().map(|worker| worker.join().unwrap()).sum();
         assert_eq!(started, 1, "the first minute's one job, from either folder");
+    }
+
+    /// DEV-1271: a worker judged other folders' jobs light by its own
+    /// folder's profiles. A job of another folder whose profile is light
+    /// only there counts as light: the allowance doesn't count it.
+    #[test]
+    fn another_folders_job_is_light_by_its_folders_profiles() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+        let config = "agent:\n  memory_gate:\n    enabled: true\n  worktree:\n    max_parallel_jobs: 9\n";
+        let [light, own] = ["light", "own"].map(|name| dir.path().join(name).join(".tasks"));
+        for (folder, triage) in [(&light, "    light: true\n"), (&own, "    light: false\n")] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join("config.yml"), format!("{config}agents:\n  triage:\n    runner: command\n    command: sh\n{triage}")).unwrap();
+        }
+        let job = crate::services::agent_active_jobs::ActiveJob {
+            job_id: "job-light".into(),
+            ticket_id: "SHA-1".into(),
+            runner: "command".into(),
+            agent: Some("triage".into()),
+            owner_pid: 1,
+            owner_started: None,
+            child_pid: 1,
+            started_at: time::now_rfc3339(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            fallback_not_before: None,
+            fallback_limited: Vec::new(),
+            host: Default::default(),
+            provider: None,
+            starting_since: None,
+            child_started: None,
+            check: None,
+        };
+        crate::services::agent_active_jobs::register(&light, &job);
+
+        let slots = job_slots_for(&own, std::iter::empty(), Vec::new(), None).unwrap();
+        assert_eq!(slots.mac_running, 0, "the other folder's light job doesn't count");
     }
 
     /// DEV-1265: the standards worker, its 116 entries held by the load

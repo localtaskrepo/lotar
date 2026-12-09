@@ -1,14 +1,17 @@
 title: Agent queue worker fsyncs the queue twice every 300 ms pass while entries wait, also when nothing changed
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T22:45:05.273717+00:00
-modified: 2026-12-09T11:23:44.895892+00:00
+modified: 2026-12-09T12:47:56.713991+00:00
 relationships:
   related:
   - DEV-1186
+  - DEV-1239
+  - DEV-1247
+  - DEV-1267
 comments:
 - date: 2026-12-09T11:15:37.507736+00:00
   author: claude
@@ -56,8 +59,46 @@ comments:
     - **Reran:** `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service/)'`: 90 of 90 passed.
     - **Not run:** a Windows compile (no Windows target installed here). The finding comes from reading the code and `ci.yml:650-654`.
     - No stray files and no other branch. The branch's file matches main apart from this commit.
+- date: 2026-12-09T12:45:08.774076+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the new test is now Unix-only, so Windows CI compiles.
+
+    - Review read HEAD `c409b6d42` (quoted `:6809`), so the finding applied.
+    - Added `#[cfg(unix)]` to `dev1240_a_pass_that_changes_nothing_leaves_the_queue_and_its_copy_untouched` in `crates/lotar-agent/src/services/agent_queue_service.rs`, like the file's other Unix-only tests. It uses `MetadataExt` only inside the test, so nothing else goes unused on Windows.
+    - Amended commit: `375a66cce`. Diff 45 lines, no `small-diff` tag.
+  report:
+    commits:
+    - hash: 375a66cce
+      what: skip unchanged queue writes; test gated to Unix
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_queue_service/)'
+      result: passed
+      reason: 90 of 90
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check agent_queue_service.rs
+      result: passed
+    - command: Windows cargo check
+      result: not_run
+      reason: no Windows target here; merge CI runs it
+    next: Review again
+- date: 2026-12-09T12:47:47.282683+00:00
+  author: claude
+  text: |-
+    Review: passed. `375a66cce` skips the queue write, its `.bak` copy and both fsyncs when a pass changes nothing; the Windows finding is fixed.
+
+    - **Read:** `git diff main...HEAD`: 45 lines in `crates/lotar-agent/src/services/agent_queue_service.rs`. No other files, no stray files. Main's newer commits to this file (DEV-1267, DEV-1247, DEV-1239) merge cleanly (`git merge-tree`).
+    - **Done when 1:** `save_state` (`:3062`) returns early only when a `.bak` exists and `unchanged_on_disk` (`:3080`) finds the file equal to the new state, ignoring `updated_at`. A cut or unparsable queue, or one with fields the current state drops, still gets rewritten, so DEV-1186's fallback holds. The sidecar keeps its own skip-if-unchanged check.
+    - **Done when 2:** test `dev1240_…_untouched` (`:6807`) checks inode, mtime and bytes of the queue and its `.bak`, and checks that a real change rewrites both. Before the fix, every pass renamed a new `.bak` into place, which changes its inode, so the test fails on the old code (judged from the code; I didn't run it on the old commit).
+    - **Previous finding:** the test now has `#[cfg(unix)]`, so the Windows `cargo check --all-targets` won't compile it.
+    - **No other readers:** nothing else reads the queue's `updated_at` or mtime as a heartbeat (`grep updated_at`, `.modified()`).
+    - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service/)'`: 90 of 90 passed. `cargo clippy -p lotar-agent --all-targets` had no warnings. `rustfmt --check` on the file passed.
+    - **Not run:** a Windows compile (no Windows target here) and the full suites (the merge runs them).
+    - No minor findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A032e66fcc38dbf7694c81aca997f8ce9a486f41c8d2ffa192b53cb48cbd7569b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38114af2a52b832b40b899587efb2268a5faee8c0877b6e7650fc00c91dcbe4f
 description: |-
   Found by the DEV-1186 review. Severity: low (cost, not correctness).
 
@@ -115,4 +156,47 @@ history:
     new: '@fix'
   - field: tags
     old: backend, agent, review-blocked
+    new: backend, agent, review-returned
+- at: 2026-12-09T12:44:17.588975+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T12:44:20.542432+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38114af2a52b832b40b899587efb2268a5faee8c0877b6e7650fc00c91dcbe4f
+- at: 2026-12-09T12:45:25.109378+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T12:47:47.928175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1239","DEV-1247","DEV-1267"]}'
+- at: 2026-12-09T12:47:49.063982+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, review-returned, review-passed
+- at: 2026-12-09T12:47:56.713991+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-returned, review-passed
     new: backend, agent, review-returned

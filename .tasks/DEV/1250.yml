@@ -1,11 +1,11 @@
 title: 'Load supervisor: pausing a job in a hand-made worktree also stops the owner''s own shells and editors working there'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T01:48:25.092146+00:00
-modified: 2026-12-09T12:40:18.218808+00:00
+modified: 2026-12-09T12:53:59.277388+00:00
 relationships:
   related:
   - DEV-1241
@@ -13,6 +13,8 @@ relationships:
   - DEV-1249
   - DEV-1274
   - DEV-1254
+  - DEV-1271
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:37:43.126282+00:00
   author: claude
@@ -175,8 +177,43 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48302114657, on `73bc7eecf190` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T12:41:26.526386+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `f34f86cf1` on origin.
+
+    - LoTaR had fast-forwarded `main` and stopped before the push because of pending ticket files
+    - Amended the `.tasks` changes (DEV-1250, 1255, 1267, 1275; automation and other sessions' status updates) into the merged commit, then `git push`: `9038732f1..f34f86cf1`
+    - Checks: not rerun; CI passed on `73bc7eecf190` before a clean rebase (run 48302114657)
+    - No rules or config changed: `lotar trust` not needed
+  report:
+    commits:
+    - hash: f34f86cf1
+      what: DEV-1250 load-supervisor pause spares the owner's processes in the worktree (with pending .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 73bc7eecf190, https://github.com/localtaskrepo/lotar/actions/runs/48302114657; clean rebase after
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run, https://github.com/localtaskrepo/lotar/actions/runs/48302114657
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run, https://github.com/localtaskrepo/lotar/actions/runs/48302114657
+- date: 2026-12-09T12:53:55.512172+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: f34f86cf19f7524e8c243d469526342c4a873f47
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab96cabc8809f88d01bc4a24e7e7c106e8f38edbdc355bcd6c3956e96b5bf1ebc
+releases:
+- 28
 description: |-
   Found in the review of DEV-1241.
 
@@ -192,8 +229,6 @@ description: |-
   - [ ] A takeover (DEV-1249, `continue_stopped`) continues only the same set, using the active-job record's `started_at`, so an owner's process suspended by hand (Ctrl-Z) stays stopped.
   - [ ] Limit: a shell the owner opens in the worktree after the job started can't be told apart and still pauses with the job.
   - [ ] A unit test: a process in the worktree started before the job keeps running while the job is paused; one started after it stops.
-tags:
-- retry-fix
 history:
 - at: 2026-12-09T01:48:27.644899+00:00
   actor: claude
@@ -329,3 +364,36 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
+- at: 2026-12-09T12:41:33.225904+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: retry-fix
+    new: live-pending
+- at: 2026-12-09T12:43:38.124464+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1271"]}'
+- at: 2026-12-09T12:53:52.728030+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:53:56.037666+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:53:57.729425+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T12:53:59.277388+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done

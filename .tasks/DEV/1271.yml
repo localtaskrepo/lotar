@@ -1,15 +1,17 @@
 title: Load supervisor judges other tasks folders' jobs light by its own folder's profiles
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T10:27:18.953465+00:00
-modified: 2026-12-09T12:36:10.791714+00:00
+modified: 2026-12-09T12:44:13.904689+00:00
 relationships:
   related:
   - DEV-1266
   - DEV-1269
+  - DEV-1250
+  - DEV-1267
 comments:
 - date: 2026-12-09T12:35:53.954278+00:00
   author: claude
@@ -35,6 +37,24 @@ comments:
       result: not_run
       reason: merge runs full lint
     next: Review, then merge
+- date: 2026-12-09T12:43:37.195590+00:00
+  author: claude
+  text: |-
+    Review: passed. The fix does what "Done when" asks and nothing more.
+
+    - Read: the ticket, the fix comment, commit `a71e7e43b` (2 files, +60/-7), and `list_all_still_running`. `list_all` now returns each record's `tasks_dir` the same way that function does. `profile_light` gets the record's folder and falls back to the worker's folder for records without one.
+    - `list_all` has one caller (`job_slots_for`), so the changed return type breaks nothing else. `on_host` still gets the job list.
+    - Test fails without the fix: I swapped the job's folder back to the worker's, and `another_folders_job_is_light_by_its_folders_profiles` failed (`left: 1, right: 0`). I restored the file; the worktree is clean.
+    - Reran: `cargo nextest run -p lotar-agent -E 'test(another_folders_job_is_light) | test(load_supervisor) | test(job_slots)'`: 10 passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings`: clean. `rustfmt --edition 2024 --check` on the 2 files: clean.
+    - For the merge: main moved on (`9038732f1` DEV-1267, `f34f86cf1` DEV-1250). `git merge-tree` shows one conflict in `agent_queue_service.rs` tests: DEV-1267's test and this one were added at the same spot. Keep both. The code hunks merge cleanly.
+    - Not run: `npm run lint` and the full suites; the merge runs them.
+    - No minor findings, no tickets filed.
+- date: 2026-12-09T12:44:13.904689+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1271` onto `main` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs`; lotar aborted the rebase, `agent/DEV-1271` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7269df41e58b58894e364233cf476eeed981e069f8c3e730b4af82ef8938f4c3
 description: |-
@@ -79,3 +99,26 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T12:43:38.126489+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1250","DEV-1267"]}'
+- at: 2026-12-09T12:43:41.302367+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T12:43:49.267727+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

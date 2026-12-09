@@ -1,11 +1,11 @@
 title: 'Dead Rust code: functions, a dependency and retired options with no callers'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix-retry'
+assignee: '@review-retry-after-claude'
 created: 2026-12-08T10:24:05.825506+00:00
-modified: 2026-12-09T11:09:54.697932+00:00
+modified: 2026-12-09T12:53:34.582978+00:00
 relationships:
   related:
   - DEV-1174
@@ -14,8 +14,37 @@ comments:
 - date: 2026-12-09T11:09:54.697932+00:00
   author: automation
   text: The fix agent's job job-20261209T104256.588Z-157 failed (lotar agent logs job-20261209T104256.588Z-157); @fix-retry retries it on branch agent/DEV-1181.
+- date: 2026-12-09T12:53:11.655497+00:00
+  author: claude
+  text: |-
+    Done: every listed item removed, retired options refused with hints; all Done-when points met (optional pub narrowing not done, as agreed).
+
+    - Each listed name: `grep -rnw <name> crates src tests` finds nothing; `generate_unique_project_prefix` only in `utils/project.rs`; `dirs` gone from `crates/lotar-tasks/Cargo.toml`.
+    - `src/main.rs`: the tasks directory resolves lazily (`LazyCell`, forced at once for every command but `usage`), so `usage` runs in the main match and the dead arm is gone; `--help` validity is `Cli::command().find_subcommand`. Test: `help_flag_asks_clap_which_commands_exist` (`ls --help`, `nosuchcmd --help`, `help nosuchcmd`).
+    - `serve --project X` / `--project=X` after `serve`: clap error with the removal hint. `preprocess.rs` no longer hoists `--project` that comes after `serve`; `lotar --project X serve` still works. `config init --template X`: clap error plus "write `--workflow`". Tests in `cli_serve_flag_isolation_test.rs`, `cli_init_behavior_test.rs`.
+    - `agent.automation` (nested or flat `agent_automation`) is refused in `parse_config` ("Config field 'agent.automation' was removed ... on.job_started ... `lotar help automation`"); field, YAML writing, merge, validate warning and `legacy_agent_automation_rule` gone. Home config: skipped with that warning (checked by hand). DEV-152 test now asserts the refusal.
+    - No owner repo `.tasks` config carries the key (grep over `~/Development`, 2026-12-09).
+    - Help docs updated: `serve.md`, `main.md`, `preferences.md`, `config.md`, `config-reference.md`.
+  report:
+    commits:
+    - hash: a761399ae
+      what: dead code, dirs dep, Usage arm, serve --project, init --template and agent.automation removed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace --lib --bins
+      result: passed
+      reason: 1209 tests
+    - command: cargo nextest run -p lotar-lib --test integration (dev152, dev281, cli_init, cli_serve_flag, config_*, output_format, project_integration, agent_automation_integration, performance)
+      result: passed
+      reason: 206 tests
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b7e0e2883ae36980c29f6570f8972f76bf573e26704cd00dedf9c8a1216fdf6
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa597b43848708ece58152d679ebc7b2af2a7bcaa23349e62fff898f5d9636130
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Each item checked by a whole-repo grep over `crates/`, `src/`, `tests/` (no callers outside its own definition).
 
@@ -90,3 +119,17 @@ history:
   - field: tags
     old: backend
     new: backend, fix-retried
+- at: 2026-12-09T12:43:32.207448+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa597b43848708ece58152d679ebc7b2af2a7bcaa23349e62fff898f5d9636130
+- at: 2026-12-09T12:53:34.582978+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'

@@ -1,16 +1,16 @@
 title: A bridge that breaks while a hosted thread waits for an answer still stops that thread (the parked job's on_lost)
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T06:24:44.233549+00:00
-modified: 2026-12-09T12:29:56.843347+00:00
+modified: 2026-12-09T12:41:30.590078+00:00
 relationships:
   related:
   - DEV-1198
   - DEV-1238
   - DEV-901
+  - DEV-1275
 comments:
 - date: 2026-12-09T12:10:55.496229+00:00
   author: claude
@@ -77,8 +77,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48300214260, on `ecfb2f677d45` before a clean rebase'
+- date: 2026-12-09T12:41:19.041466+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 2cc731b1ffd6ccd60bfb48d5d596e45b51a49dbd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4236439080cd6ae72bb88a0536dd631185b7036d94960547bc5726f1b4cb0310
+releases:
+- 28
 description: |-
   Found by the DEV-1198 review; the DEV-1198 fix comment names it as unchanged. Not verified by a run.
 
@@ -91,7 +103,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-09T06:24:45.668442+00:00
   actor: claude
@@ -152,3 +163,30 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, live-pending
+- at: 2026-12-09T12:41:17.976100+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:41:19.434501+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:41:20.709149+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T12:41:22.388727+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:41:30.590078+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

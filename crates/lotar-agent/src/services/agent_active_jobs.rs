@@ -613,9 +613,15 @@ pub fn list_all_still_running() -> Vec<(Option<PathBuf>, ActiveJob, bool)> {
 }
 
 /// Records of running jobs of every tasks folder on this machine: their
-/// owning process is alive (DEV-1242).
-pub fn list_all() -> Vec<ActiveJob> {
-    all_dirs().iter().flat_map(|dir| records_in(dir)).map(|record| record.job).filter(job_owner_alive).collect()
+/// owning process is alive (DEV-1242). Each with its tasks folder (`None`:
+/// written before DEV-763), whose profiles judge the job (DEV-1271).
+pub fn list_all() -> Vec<(Option<PathBuf>, ActiveJob)> {
+    all_dirs()
+        .iter()
+        .flat_map(|dir| records_in(dir))
+        .filter(|record| job_owner_alive(&record.job))
+        .map(|record| (record.tasks_dir.map(PathBuf::from), record.job))
+        .collect()
 }
 
 /// The record directories of every tasks folder on this machine.
