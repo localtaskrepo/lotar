@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T04:22:16.720857+00:00
-modified: 2026-12-09T11:52:38.768220+00:00
+modified: 2026-12-09T12:04:04.092887+00:00
 relationships:
   related:
   - DEV-1190
@@ -38,6 +38,36 @@ comments:
     - Diff vs main (`git diff main...HEAD`): one line in `.config/nextest.toml`, nothing else.
     - The test id matches `check_lock.rs:1305`; `cargo nextest show-config test-groups` lists it under `wall-clock (max threads = 1)`.
     - Matches the ticket's "Done when" and AGENTS.md's rule for tests that fail under load. The load failure itself isn't reproduced (the fix agent says so too).
+- date: 2026-12-09T12:04:02.517113+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1251` is in `main`.
+
+    - Rebased `agent/DEV-1251` onto `main` (`415e9739b141`): `c54bd11689e6`
+    - Waited 27 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `c54bd11689e6`: https://github.com/localtaskrepo/lotar/actions/runs/48295856391
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1251` onto `main` (`babcf8a0d476`): `83209c184fb4`
+    - The CI run passed on `c54bd11689e6`, and the rebase onto `main` was clean: `83209c184fb4` landed without a new run
+    - Fast-forwarded `main` to `83209c184fb4`
+    - Amended the pending `.tasks` changes into the merged commit: `8e418e13e9ec`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: babcf8a0d
+      what: DEV-1252 CLI lotar agent run (no --wait) queues through its own check-and-queue, not AgentJobService::queue_job
+    - hash: 8e418e13e
+      what: 'DEV-1251 check_lock test a_busy_check_runs_to_its_end fails under load: move it to the wall-clock group'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295856391, on `c54bd11689e6` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295856391, on `c54bd11689e6` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295856391, on `c54bd11689e6` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57a8740492747bfbf0c5bba0d1ee7c447ddfec9aa6327470ccbf28988041922c
 description: |-
@@ -49,6 +79,7 @@ tags:
 - backend
 - agent
 - small-diff
+- live-pending
 history:
 - at: 2026-12-09T04:22:21.498525+00:00
   actor: claude
@@ -104,3 +135,9 @@ history:
   - field: tags
     old: backend, agent, small-diff, review-passed
     new: backend, agent, small-diff
+- at: 2026-12-09T12:04:04.092887+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, small-diff
+    new: backend, agent, small-diff, live-pending

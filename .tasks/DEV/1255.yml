@@ -1,14 +1,16 @@
 title: lotar-lib integration tests run a stale lotar binary after cargo nextest -p lotar-lib
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T04:33:22.624837+00:00
-modified: 2026-12-09T04:33:25.190923+00:00
+modified: 2026-12-09T12:04:09.381552+00:00
 relationships:
   related:
   - DEV-1183
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A685e4bf0f1f2e8fa628c1367dadcebe87a11c8fc96d264d117f57f1bbbf051e4
 description: |-
   Found by the review of DEV-1183 (2026-12-08). `cargo nextest run -p lotar-lib` does not rebuild `target/debug/lotar`. `common::lotar_bin()` (`crates/lotar-lib/tests/common/mod.rs:42`) only fails when the binary is missing, so tests that start the CLI ran a binary built hours before the branch base. `dev1074_worker_config_error_test` then failed on the branch and passed after `cargo build`. Targeted runs can fail or pass because of old code.
 
@@ -23,3 +25,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T12:04:07.488017+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T12:04:09.381552+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A685e4bf0f1f2e8fa628c1367dadcebe87a11c8fc96d264d117f57f1bbbf051e4
