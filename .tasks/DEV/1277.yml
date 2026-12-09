@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T13:05:43.595451+00:00
-modified: 2026-12-09T13:45:56.024318+00:00
+modified: 2026-12-09T14:28:43.073405+00:00
 relationships:
   depends_on:
   - DEV-1207
@@ -47,6 +47,30 @@ comments:
     - Read `7fde326c5` (one docs line in `docs/help/agent.md`): the JSON parenthetical now says `waits_for`, which `AgentQueuedTicket` has (`api_types.rs`); `failed_start` is gone from `docs/`.
     - The slot-lock sentence now follows the retry sentences, and "those retries" reads right.
     - `npx prettier --check docs/help/agent.md` passed. No other text changed.
+- date: 2026-12-09T14:28:41.833643+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1277` is in `main`.
+
+    - Rebased `agent/DEV-1277` onto `main` (`42fd179a9287`): `6a0d73b21776`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `6a0d73b21776`: https://github.com/localtaskrepo/lotar/actions/runs/48322030786
+    - Fast-forwarded `main` to `6a0d73b21776`
+    - Amended the pending `.tasks` changes into the merged commit: `118eae7446f5`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 118eae744
+      what: 'DEV-1277 agent.md queue paragraph: false failed_start JSON claim, and the slot-lock sentence splits the retry text'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48322030786'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48322030786'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48322030786'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b8c7118e3208cda26133991a710649c641fb6608847d27359013511891d8d47
 description: |-
@@ -65,6 +89,7 @@ tags:
 - docs
 - agent
 - small-diff
+- live-pending
 history:
 - at: 2026-12-09T13:05:45.529357+00:00
   actor: claude
@@ -141,3 +166,9 @@ history:
   - field: tags
     old: docs, agent, small-diff, review-passed
     new: docs, agent, small-diff
+- at: 2026-12-09T14:28:43.073405+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, agent, small-diff
+    new: docs, agent, small-diff, live-pending

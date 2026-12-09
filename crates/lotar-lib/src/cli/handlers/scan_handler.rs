@@ -149,10 +149,6 @@ impl CommandHandler for ScanHandler {
 
             let mut applied = 0usize;
             for entry in all_results {
-                // If detailed flag is set, emit a per-file header line
-                if args.detailed && !json {
-                    renderer.emit_raw_stdout(format_args!("  📄 {}", entry.file_path.display()));
-                }
                 // Default behavior: apply changes (unless --dry-run)
                 // Read file and target line
                 {
@@ -262,10 +258,18 @@ impl CommandHandler for ScanHandler {
                                     applied += 1;
                                 }
                             }
-                        } else if !args.dry_run && scan_cfg.enable_mentions {
+                        } else {
+                            // A keyed finding gets no patch; --detailed still shows
+                            // its one header plus the matched comment (DEV-1279).
+                            if args.detailed && !json {
+                                renderer.emit_raw_stdout(format_args!("  📄 {}:{}\n      {}", entry.file_path.display(), entry.line_number, orig_line));
+                            }
                             // Movement/relocation resilience: if an existing key is present, ensure
                             // the corresponding task has a code reference for this file+line.
-                            if let Some(task_id) = existing_key {
+                            if !args.dry_run
+                                && scan_cfg.enable_mentions
+                                && let Some(task_id) = existing_key
+                            {
                                 let prefix = crate::storage::TaskId::parse(&task_id).map(|parsed| parsed.project).unwrap_or_default();
                                 if crate::storage::manager::Storage::try_open(&_resolver.path).and_then(|storage| storage.get(&task_id, &prefix)).is_none() {
                                     // External ticket mentions do not imply a local task exists.

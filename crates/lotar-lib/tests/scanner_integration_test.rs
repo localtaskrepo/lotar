@@ -119,6 +119,43 @@ mod basic_scanning {
         let context = stdout[first..].find("      fn x(){}").map(|at| at + first).expect("context of first");
         assert!(first < todo && todo < context && context < second, "{stdout}");
     }
+
+    /// DEV-1279: --detailed prints one `📄 path:line` header per finding,
+    /// no bare `📄 path` line before it, in a dry run and when applying.
+    #[test]
+    fn detailed_context_prints_one_header_per_finding() {
+        for dry_run in [true, false] {
+            let test_fixtures = TestFixtures::new();
+            let temp_dir = test_fixtures.temp_dir.path();
+            fs::write(temp_dir.join("test.rs"), "// TODO: a\nfn x(){}\n// FIXME: b\n").unwrap();
+
+            let mut args = vec!["scan", "--detailed", "--context", "1"];
+            if dry_run {
+                args.push("--dry-run");
+            }
+            let output = cargo_bin_in(&test_fixtures).args(&args).output().unwrap();
+            assert!(output.status.success());
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert_eq!(stdout.matches("📄").count(), 2, "dry run {dry_run}:\n{stdout}");
+            assert!(stdout.contains("test.rs:1\n"), "dry run {dry_run}:\n{stdout}");
+            assert!(stdout.contains("test.rs:3\n"), "dry run {dry_run}:\n{stdout}");
+        }
+    }
+
+    /// DEV-1279: a finding that already carries a key gets no patch; with
+    /// --detailed it still shows one header and its comment line.
+    #[test]
+    fn detailed_context_keyed_finding_shows_header_and_comment() {
+        let test_fixtures = TestFixtures::new();
+        let temp_dir = test_fixtures.temp_dir.path();
+        fs::write(temp_dir.join("test.rs"), "// TODO (ABC-1): a\nfn x(){}\n").unwrap();
+
+        let output = cargo_bin_in(&test_fixtures).args(["scan", "--dry-run", "--detailed"]).output().unwrap();
+        assert!(output.status.success());
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(stdout.matches("📄").count(), 1, "{stdout}");
+        assert!(stdout.contains("test.rs:1\n      // TODO (ABC-1): a\n"), "{stdout}");
+    }
 }
 
 // =============================================================================
