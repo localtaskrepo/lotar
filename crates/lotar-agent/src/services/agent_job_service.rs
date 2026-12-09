@@ -33,6 +33,7 @@ mod activity;
 mod check_lock;
 #[cfg(test)]
 pub(crate) use check_lock::free_test_port;
+pub(crate) use process::resolve_wrapper_program;
 mod end_work;
 mod follow;
 mod hosted;

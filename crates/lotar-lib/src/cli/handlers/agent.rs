@@ -1249,7 +1249,7 @@ fn list_wrapper_processes(tasks_dir: Option<&std::path::Path>) -> Vec<RunningAge
                 return None;
             }
             let cmd: Vec<String> = process.cmd().iter().filter_map(|s| s.to_str().map(String::from)).collect();
-            if tasks_dir.is_some_and(|dir| !wrapper_runs_in(&cmd, dir)) {
+            if runs_a_session_agent(&cmd) || tasks_dir.is_some_and(|dir| !wrapper_runs_in(&cmd, dir)) {
                 return None;
             }
             let (job_id, ticket_id, runner) = parse_wrapper_metadata(&cmd);
@@ -1408,6 +1408,12 @@ fn wrapper_runs_in(cmd: &[String], tasks_dir: &std::path::Path) -> bool {
     wrapper_tasks_dir(cmd).is_some_and(|dir| dir == tasks_dir.canonicalize().unwrap_or_else(|_| tasks_dir.to_path_buf()))
 }
 
+/// Whether a wrapper runs a session's ACP agent (`--session`, DEV-1237):
+/// that agent's job has its record, and the agent may outlive the job.
+fn runs_a_session_agent(cmd: &[String]) -> bool {
+    cmd.iter().take_while(|arg| *arg != "--").any(|arg| arg == "--session")
+}
+
 /// The wrapper's `--tasks-dir` (before `--`), canonicalized when it
 /// resolves; `None` for an older wrapper without the flag (DEV-805).
 fn wrapper_tasks_dir(cmd: &[String]) -> Option<std::path::PathBuf> {
@@ -1448,7 +1454,7 @@ fn parse_wrapper_metadata(cmd: &[String]) -> (Option<String>, Option<String>, Op
 
 #[cfg(test)]
 mod tests {
-    use super::{extract_ticket_from_branch, parse_wrapper_metadata, running_job_matches, wrapper_runs_in, wrapper_tasks_dir};
+    use super::{extract_ticket_from_branch, parse_wrapper_metadata, running_job_matches, runs_a_session_agent, wrapper_runs_in, wrapper_tasks_dir};
     use std::path::Path;
 
     #[test]
@@ -1489,6 +1495,14 @@ mod tests {
         // job; its job's own record still counts (DEV-367).
         let legacy: Vec<String> = ["lotar-agent-wrapper", "--job-id", "job-1", "--", "codex"].map(String::from).to_vec();
         assert!(!wrapper_runs_in(&legacy, Path::new("/work/b/.tasks")));
+    }
+
+    #[test]
+    fn a_session_agents_wrapper_is_no_job() {
+        let session: Vec<String> = ["lotar-agent-wrapper", "--session", "lotar-DEV-1-fix", "--", "antigravity", "acp"].map(String::from).to_vec();
+        assert!(runs_a_session_agent(&session));
+        let job: Vec<String> = ["lotar-agent-wrapper", "--job-id", "job-1", "--", "agent", "--session", "x"].map(String::from).to_vec();
+        assert!(!runs_a_session_agent(&job), "the command's own arguments after `--` don't count");
     }
 
     #[test]

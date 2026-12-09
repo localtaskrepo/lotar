@@ -48,7 +48,7 @@ pub(super) fn is_executable_file(path: &std::path::Path) -> bool {
     }
 }
 
-pub(super) fn resolve_wrapper_program() -> Option<String> {
+pub(crate) fn resolve_wrapper_program() -> Option<String> {
     if let Ok(raw) = std::env::var("LOTAR_AGENT_WRAPPER") {
         let trimmed = raw.trim();
         if !trimmed.is_empty() {

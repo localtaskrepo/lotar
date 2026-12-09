@@ -319,6 +319,34 @@ async fn started<T>(
     }
 }
 
+/// `table` with `agent`, an ACP agent, run under `lotar-agent-wrapper` (Unix, DEV-1237): the agent runs as this
+/// process's child, and a worker that exits or is killed (an upgrade, a crash) would leave it running, as 46
+/// `antigravity acp` processes under launchd were. The wrapper ends the agent and its processes once this process is
+/// gone. It runs the program harnessmux would (the pinned adapter, installed on first use, else the command found on
+/// PATH or the agent's paths), so the wrapper's command needs neither. harnessmux makes the wrapper its process
+/// group's leader, so closing the session ends the agent as before. Other agents, Windows and a lotar without the
+/// wrapper start the agent directly.
+async fn ending_with_this_process<'a>(
+    table: &'a harnessmux::AgentTable,
+    agent: &str,
+    session: &str,
+) -> Result<std::borrow::Cow<'a, harnessmux::AgentTable>, OpenSessionError> {
+    use std::borrow::Cow;
+    let Ok(spec) = table.get(agent) else { return Ok(Cow::Borrowed(table)) };
+    if !cfg!(unix) || spec.kind != harnessmux::AgentKind::Acp {
+        return Ok(Cow::Borrowed(table));
+    }
+    let Some(wrapper) = crate::services::agent_job_service::resolve_wrapper_program() else { return Ok(Cow::Borrowed(table)) };
+    let (program, args) = spec.launch_command().await.map_err(|err| OpenSessionError::Other(err.to_string()))?;
+    let mut spec = spec.clone();
+    spec.command =
+        [wrapper, "--session".to_string(), session.to_string(), "--".to_string(), program.to_string_lossy().into_owned()].into_iter().chain(args).collect();
+    spec.adapter = None;
+    let mut table = table.clone();
+    table.insert(spec).map_err(|err| OpenSessionError::Other(format!("harnessmux agent table: {err}")))?;
+    Ok(Cow::Owned(table))
+}
+
 /// Opens a job's session: the existing one for `resume` (still open in this process, else resumed), otherwise a new
 /// one under `name`, which replaces an earlier session of that name nobody runs. The agent's start ends as
 /// [`started`] says; `stop` says the job was cancelled.
@@ -362,7 +390,8 @@ pub fn open_session(
             // one of the job that started it: a merge that continues the review's session runs as the merge profile.
             let resume = |registry: harnessmux::Registry| {
                 started(agent, stop, async move {
-                    harnessmux::Session::resume(registry, table, name, Some(session_idle_ttl())).await.map_err(|err| match err {
+                    let table = ending_with_this_process(table, agent, name).await?;
+                    harnessmux::Session::resume(registry, &table, name, Some(session_idle_ttl())).await.map_err(|err| match err {
                         harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(err.to_string()),
                         err => OpenSessionError::Other(err.to_string()),
                     })
@@ -428,7 +457,11 @@ pub fn open_session(
             profile,
             idle_ttl: Some(session_idle_ttl()),
         };
-        started(agent, stop, async { harnessmux::Session::start(registry, table, options).await.map_err(|err| OpenSessionError::Other(err.to_string())) }).await
+        started(agent, stop, async {
+            let table = ending_with_this_process(table, agent, name).await?;
+            harnessmux::Session::start(registry, &table, options).await.map_err(|err| OpenSessionError::Other(err.to_string()))
+        })
+        .await
     })?;
     if let Ok(mut owned) = OWNED.lock() {
         owned.insert(name.to_string(), session.clone());

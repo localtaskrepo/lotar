@@ -44,6 +44,12 @@ fn parse_args(args: &[String]) -> Result<WrapperConfig, String> {
                 args.get(idx + 1).ok_or("Missing value for --tasks-dir")?;
                 idx += 2;
             }
+            // Read from the process list only: a session agent's wrapper
+            // (DEV-1237) is not a job of its own.
+            "--session" => {
+                args.get(idx + 1).ok_or("Missing value for --session")?;
+                idx += 2;
+            }
             _ => {
                 return Err(format!("Unexpected argument '{arg}'"));
             }
