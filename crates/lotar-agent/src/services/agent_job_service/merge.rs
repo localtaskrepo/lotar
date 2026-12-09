@@ -14,8 +14,8 @@
 
 use super::check_lock;
 use super::{
-    JOB_REGISTRY, OUTPUT_DRAIN_LIMIT, git_command, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse,
-    should_stop_job, terminate_child, update_job,
+    JOB_REGISTRY, git_command, linked_worktrees, merged_landed, prepare_worktree, record_and_emit, resolve_repo_root, rev_parse, should_stop_job,
+    terminate_child, update_job,
 };
 use crate::config::trust::{TrustService, TrustState};
 use crate::config::types::{AgentMergeCiConfig, AgentMergeConfig, ResolvedConfig};
@@ -1315,15 +1315,26 @@ fn run_process_status(
         }
         std::thread::sleep(Duration::from_millis(100));
     };
-    // Processes the command left running keep its output open: wait for
-    // them as long as a runner's (`OUTPUT_DRAIN_LIMIT`), then stop them,
-    // or one dev server a check starts holds up every later merge.
-    let deadline = std::time::Instant::now() + OUTPUT_DRAIN_LIMIT;
+    // What the command left running in its group is stopped after
+    // `OUTPUT_DRAIN_LIMIT`, or one dev server a check starts holds up every
+    // later merge; a shared sccache server stays (DEV-1226).
+    let exited = std::time::Instant::now();
+    #[cfg(unix)]
+    super::process::sweep_leftovers(child.id(), exited);
+    #[cfg(not(unix))]
+    {
+        let deadline = exited + super::OUTPUT_DRAIN_LIMIT;
+        while !drains.iter().all(std::thread::JoinHandle::is_finished) && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if !drains.iter().all(std::thread::JoinHandle::is_finished) {
+            terminate_child(&mut child);
+        }
+    }
+    // Output the leftovers wrote before they stopped.
+    let deadline = std::time::Instant::now() + Duration::from_millis(500);
     while !drains.iter().all(std::thread::JoinHandle::is_finished) && std::time::Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
-    }
-    if !drains.iter().all(std::thread::JoinHandle::is_finished) {
-        terminate_child(&mut child);
     }
     let output = tail.lock().map(|tail| String::from_utf8_lossy(&tail).to_string()).unwrap_or_default();
     Ok(Ok((status, output)))
@@ -1392,6 +1403,20 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
         let sleep = std::fs::read_to_string(&pid).expect("the check started its sleep");
         assert!(!process_alive(sleep.trim()), "the check's child that ignores SIGTERM was killed too");
+    }
+
+    /// DEV-1226: a server a check started with its output elsewhere
+    /// (`> log 2>&1 &`) is stopped after the check exits.
+    #[test]
+    #[cfg(unix)]
+    fn a_merge_check_that_leaves_a_server_writing_elsewhere_stops_it() {
+        let dir = tempfile::tempdir().expect("dir");
+        let pid = dir.path().join("pid");
+        let script = format!("sleep 600 > '{}/log' 2>&1 & echo $! > '{}'; echo checked", dir.path().display(), pid.display());
+        let ran = run_shell("DEV-1226-test", &script, dir.path(), &[], None);
+        assert!(matches!(ran, Ok(Ok((true, ref output))) if output.contains("checked")), "{ran:?}");
+        let sleep = std::fs::read_to_string(&pid).expect("the check started its server");
+        assert!(!process_alive(sleep.trim()), "the check's server was stopped");
     }
 
     /// DEV-1190: a round's checks share one MAX, counted from when the

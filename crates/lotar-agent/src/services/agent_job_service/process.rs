@@ -128,6 +128,78 @@ pub(super) fn terminate_child(child: &mut Child) {
     let _ = child.kill();
 }
 
+/// Stop what a runner or merge check that exited by itself left in its
+/// process group (DEV-1226): what still runs [`OUTPUT_DRAIN_LIMIT`] after
+/// `exited` gets SIGTERM, then SIGKILL after [`TERMINATE_GRACE`]. A shared
+/// `sccache` server and the compilers it runs stay: it lives in the group of
+/// the build that started it and serves every other job's build. Processes
+/// the command moved to a group of their own are no longer found once it
+/// exited.
+#[cfg(unix)]
+pub(super) fn sweep_leftovers(root: u32, exited: Instant) {
+    let mut left = group_leftovers(root);
+    let deadline = exited + OUTPUT_DRAIN_LIMIT;
+    while !left.is_empty() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(50));
+        left = group_leftovers(root);
+    }
+    if left.is_empty() {
+        return;
+    }
+    signal_each(&left, libc::SIGTERM);
+    let deadline = Instant::now() + TERMINATE_GRACE;
+    while !left.is_empty() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(50));
+        left = group_leftovers(root);
+    }
+    signal_each(&left, libc::SIGKILL);
+}
+
+/// The processes of `root`'s group, except an `sccache` server and the
+/// compilers it runs for other jobs.
+#[cfg(unix)]
+fn group_leftovers(root: u32) -> Vec<u32> {
+    let Ok(group) = i32::try_from(root) else { return Vec::new() };
+    let Ok(mut system) = sysinfo::System::new() else {
+        return Vec::new();
+    };
+    // The command line too: a server started through a link has the target's
+    // name but the link's as `argv[0]`.
+    let refresh = sysinfo::ProcessRefreshKind::nothing().with_cmd(sysinfo::UpdateKind::OnlyIfNotSet);
+    system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, refresh);
+    let processes = system.processes();
+    let is_sccache = |name: &std::ffi::OsStr| std::path::Path::new(name).file_stem().is_some_and(|stem| stem == "sccache");
+    let below_sccache = |pid: &sysinfo::Pid| {
+        let mut next = Some(*pid);
+        // A parent cycle can't happen, but a pid reused mid-listing could make one.
+        for _ in 0..64 {
+            let Some(process) = next.and_then(|pid| processes.get(&pid)) else { return false };
+            if is_sccache(process.name()) || process.cmd().first().is_some_and(|argv0| is_sccache(argv0)) {
+                return true;
+            }
+            next = process.parent();
+        }
+        false
+    };
+    processes
+        .keys()
+        // SAFETY: getpgid(2) only reads the process's group.
+        .filter(|pid| i32::try_from(pid.as_u32()).is_ok_and(|pid| unsafe { libc::getpgid(pid) } == group))
+        .filter(|pid| !below_sccache(pid))
+        .map(|pid| pid.as_u32())
+        .collect()
+}
+
+#[cfg(unix)]
+fn signal_each(pids: &[u32], signal: i32) {
+    for pid in pids {
+        // SAFETY: plain signal delivery to processes LoTaR's runner started.
+        if let Ok(pid) = i32::try_from(*pid) {
+            unsafe { libc::kill(pid, signal) };
+        }
+    }
+}
+
 /// Send `signal` to `root`'s process group, each of `tree` and the group
 /// each of `tree` leads.
 #[cfg(unix)]
@@ -349,6 +421,7 @@ pub(super) fn run_command(
 
     let mut watch = watch::JobWatch::new(job_id, tasks_dir, ticket_id, profile.stall_timeout_seconds);
     let mut stalled = None;
+    let mut exited_by_itself = None;
     let status = loop {
         // A cancel asked for by another process (`lotar agent cancel`).
         if crate::services::agent_active_jobs::cancel_requested(tasks_dir, job_id) {
@@ -376,7 +449,10 @@ pub(super) fn run_command(
         }
         let status = child.lock().map_err(|_| std::io::Error::other("Job process unavailable")).and_then(|mut c| c.try_wait());
         match status {
-            Ok(Some(status)) => break Ok(status),
+            Ok(Some(status)) => {
+                exited_by_itself = Some(Instant::now());
+                break Ok(status);
+            }
             Ok(None) => {}
             Err(err) => {
                 if let Ok(mut c) = child.lock() {
@@ -394,6 +470,12 @@ pub(super) fn run_command(
     for reader in readers {
         let result = reader.join().unwrap_or_else(|_| Err(std::io::Error::other("Output reader panicked")));
         output_error = output_error.or(result.err());
+    }
+    #[cfg(unix)]
+    if let Some(exited) = exited_by_itself
+        && let Ok(root) = child.lock().map(|c| c.id())
+    {
+        sweep_leftovers(root, exited);
     }
     if should_stop_job(job_id) {
         return RunEnd::Stopped;

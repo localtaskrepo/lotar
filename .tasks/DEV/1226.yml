@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T13:46:40.011294+00:00
-modified: 2026-12-09T08:01:22.157610+00:00
+modified: 2026-12-09T08:25:39.788819+00:00
 relationships:
   related:
   - DEV-1187
@@ -86,6 +86,33 @@ comments:
     - Reran: `npm ci`, `cargo nextest run -p lotar-agent --lib -E 'test(agent_job_service)'` (242 passed), and the sweep, merge and terminate tests (8 passed). Also `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files: all clean. The worktree is unchanged.
     - Minor, filed: [DEV-1264](https://lotar.pyxzl.net/task/DEV-1264). No test runs the sweep through `run_command`, so removing that call would fail no test.
     - Not run: full `npm test` and smoke (the merge runs them). No UI changes.
+- date: 2026-12-09T08:25:39.788819+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1265.yml
+    ```.
+
+    - Rebased `agent/DEV-1226` onto `main` (`f64032bd80c2`): `73c479829e93`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `73c479829e93`: https://github.com/localtaskrepo/lotar/actions/runs/48259286887
+    - Fast-forwarded `main` to `73c479829e93`
+    - Amended the pending `.tasks` changes into the merged commit: `a15b64c1299d`
+  report:
+    commits:
+    - hash: 73c479829
+      what: DEV-1226 Stop what a job runner or merge check leaves in its process group after it exits normally, without killing the shared sccache server
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48259286887'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48259286887'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48259286887'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96176059d0d82d8ab98b0c229875210f35c948290b4c7217703a4d5679e0b6d1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6f8b6b70083aad76345f6ff216c7e51832fc848aefe74d3d10b0758ce56fab1

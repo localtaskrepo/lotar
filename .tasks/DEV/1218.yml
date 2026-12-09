@@ -1,11 +1,12 @@
 title: 'Refactor 15: one error type per layer, and typed REST error codes instead of message matching'
-status: HelpNeeded
+status: Todo
 priority: Low
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T10:27:20.835893+00:00
-modified: 2026-12-08T16:29:36.900151+00:00
+modified: 2026-12-09T08:14:17.444977+00:00
+due_date: 2027-02-15
 relationships:
   related:
   - DEV-1174
@@ -41,6 +42,17 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-09T08:13:38.486193+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2027-02-15 after the earlier steps)
+
+    (answered in INBOX-3181)
+  answer:
+    to: 2026-12-08T16:29:36.299893+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3181)
 description: |-
   Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time. Waits for the owner's go-ahead (tag proposal).
 
@@ -55,7 +67,6 @@ description: |-
 
   Size: M. Risk: medium (error text the owner and agents read must stay the same; REST error body change goes into openapi/types.ts).
 tags:
-- proposal
 - backend
 history:
 - at: 2026-12-08T16:29:36.727872+00:00
@@ -69,3 +80,20 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
+- at: 2026-12-09T08:13:38.524709+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2027-02-15
+  - field: tags
+    old: proposal, backend
+    new: backend
+- at: 2026-12-09T08:14:17.444977+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

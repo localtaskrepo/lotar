@@ -1,11 +1,10 @@
 title: 'Job worktrees on the build volume: Time Machine snapshots keep every removed worktree on the main disk'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T07:22:26.699526+00:00
-modified: 2026-12-09T08:06:55.430833+00:00
+modified: 2026-12-09T08:24:47.734676+00:00
 relationships:
   blocks:
   - DEV-1262
@@ -15,6 +14,7 @@ relationships:
   - DEV-1257
   - DEV-581
   - DEV-1263
+  - DEV-1234
 comments:
 - date: 2026-12-09T07:37:21.401365+00:00
   author: claude
@@ -82,8 +82,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48256464251'
+- date: 2026-12-09T08:24:06.876228+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 3df95512f1b95f83511aae1ba0f6dd58a6ef5661
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10fa9ba63e1f0ab957c1915aa67a6e83039abc5d4ef33898d61a876d66035b6f
+releases:
+- 27
 description: |-
   Owner 2026-12-08, in the chief of staff's chat, picked "File the ticket (Recommended)" for: put lotar's job worktrees on /Volumes/Builds, which has no snapshots.
 
@@ -100,7 +112,6 @@ description: |-
   - [ ] docs/help/agent.md says where job worktrees go and why.
 tags:
 - agent
-- live-pending
 history:
 - at: 2026-12-09T07:22:27.951987+00:00
   actor: claude
@@ -171,3 +182,30 @@ history:
   - field: tags
     old: agent
     new: agent, live-pending
+- at: 2026-12-09T08:23:56.397162+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T08:24:07.381646+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T08:24:12.496642+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-pending
+    new: agent
+- at: 2026-12-09T08:24:17.430826+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T08:24:47.734676+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

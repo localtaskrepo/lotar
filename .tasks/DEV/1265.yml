@@ -1,0 +1,55 @@
+title: 'Standards agent worker burns 2-3 cores with no job running: the server answers in 30+ s and lock waits lose automation runs'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T08:17:27.617507+00:00
+modified: 2026-12-09T08:25:31.340913+00:00
+relationships:
+  related:
+  - DEV-1205
+  - DEV-815
+  - DEV-996
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b631897a36fbb736b307f08ba72f00e560fc47b9d8409158c56f74529341c6f
+description: |-
+  Found by the chief of staff 2026-12-09 after the owner asked: "Is triage still running? I didn't see it in the status page and there are a bunch of answered inbox tickets that are unprocessed".
+
+  ## What happens
+  - `lotar --tasks-dir ~/Development/standards/.tasks agent worker` (pid 4241, up 11.5 h, started after the 12:31 PST reboot on 2026-12-08) uses 160-325% CPU with 0 jobs running and 116 queued (84 triage, 9 triage-codex, 22 fix, 1 fix-fable). The queue is held by the load gate ("load average 57.7 ... limit 56"). This worker is part of that load.
+  - `sample 4241`: most time in `__open`, `stat`/`fstat`, `__getdirentries64`, `swtch_pri` and mutex waits: it reads ticket files in a loop while held (the binary is stripped, so no symbols).
+  - Effects:
+    - `GET https://standards.pyxzl.net/api/status` takes 30 s or more. The staff status page misses standards and shows Triage as idle.
+    - Writes in standards time out on the 2 s storage lock (`@sprints/.sprints.lock`, `INBOX/.task.lock`: "still busy after 2 seconds; retry after the other writer finishes; mutation was not run").
+    - The rule "Inbox: the owner's answer goes to the source" failed on INBOX-3168, 3173, 3179 and 3181 (2026-12-08 21:32 UTC). Its fallback "Not relayed" comment failed on the same lock. The owner's answers to DEV-1205, 1210, 1216 and 1218 sat unrelayed for 11 h, with no trace on either ticket; the chief of staff relayed them by hand at 08:14 UTC. Earlier failures from the same cause: INBOX-2710, 2936, 2963, 3022, 3100 (standards.log).
+  - The same pattern as DEV-815 (the standards worker held the sprints lock) and DEV-996, both Done: a regression or a new path.
+
+  ## Done when
+  - [ ] A worker whose queue is held (load, memory, disk or usage) uses under 5% of one core: no ticket-file rescan per poll, or one with a backoff.
+  - [ ] An automation `run` that fails on a busy storage lock is retried until the lock frees (with a limit), not dropped. A run that still fails leaves a visible mark on the ticket (comment or tag) once the lock is free.
+  - [ ] Test: a held queue of 100 entries over N polls reads the ticket files at most once per change. Test: a rule's run that meets a busy lock runs again and succeeds.
+tags:
+- agent
+history:
+- at: 2026-12-09T08:17:28.616375+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1205","DEV-815","DEV-996"]}'
+- at: 2026-12-09T08:17:29.070096+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T08:25:24.717470+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T08:25:31.340913+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b631897a36fbb736b307f08ba72f00e560fc47b9d8409158c56f74529341c6f

@@ -1,12 +1,15 @@
 title: 'Refactor 3: shared helpers in core and tasks (is_agent, runner list, test mode, due parsing) and the sprint services moved into lotar-tasks'
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:25:37.296772+00:00
-modified: 2026-12-09T04:14:23.948936+00:00
+modified: 2026-12-09T08:17:28.615772+00:00
+due_date: 2026-12-15
 relationships:
+  depends_on:
+  - DEV-1193
   related:
   - DEV-1174
   - DEV-1173
@@ -14,6 +17,7 @@ relationships:
   - DEV-1208
   - DEV-1206
   - DEV-1211
+  - DEV-1265
 comments:
 - date: 2026-12-08T16:28:24.572274+00:00
   author: claude
@@ -45,6 +49,28 @@ comments:
       set:
         status: WontDo
     recommended: later
+- date: 2026-12-09T08:11:18.919564+00:00
+  author: mallox
+  text: |-
+    Answer: later (Approve, start by 2026-12-15 after the earlier steps)
+
+    (answered in INBOX-3168)
+  answer:
+    to: 2026-12-08T16:28:24.572274+00:00
+    choice:
+    - later
+    note: (answered in INBOX-3168)
+- date: 2026-12-09T08:14:44.048510+00:00
+  author: claude
+  text: |-
+    Not started yet: waits for step 2, as your "later" answer says.
+
+    - Step 1 `DEV-1191` is Done; step 2 `DEV-1193` is still Todo (approved "later", not started).
+    - Steps run one after another: this one also touches lotar-agent's test-mode copy (`automation/persistence.rs`), which step 2 changes.
+    - Added `depends-on DEV-1193`, so the order shows on the ticket; due stays 2026-12-15.
+    - Back to Todo, assigned to mallox, so no merge follows this turn.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12c6122506b209d670f102febb0358cd4ad645d59c5589cd37c2a77861695c81
 description: |-
   Step 3 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Waits for the owner's go-ahead (tag proposal).
 
@@ -59,7 +85,6 @@ description: |-
 
   Size: M. Risk: low.
 tags:
-- proposal
 - backend
 history:
 - at: 2026-12-08T16:28:24.984395+00:00
@@ -93,3 +118,50 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1211"]}'
+- at: 2026-12-09T08:11:18.954557+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: due_date
+    new: 2026-12-15
+  - field: tags
+    old: proposal, backend
+    new: backend
+- at: 2026-12-09T08:11:44.389764+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-09T08:13:53.678216+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T08:14:18.673020+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12c6122506b209d670f102febb0358cd4ad645d59c5589cd37c2a77861695c81
+- at: 2026-12-09T08:14:43.611870+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1193"]}'
+- at: 2026-12-09T08:14:57.867199+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-09T08:17:28.615772+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1265"]}'

@@ -1,15 +1,15 @@
 title: t3 runner errors show only Electron's 'Node.js environment variables are disabled' warning and hide the real t3 error
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T21:33:49.261430+00:00
-modified: 2026-12-09T07:59:24.384945+00:00
+modified: 2026-12-09T08:23:38.467140+00:00
 relationships:
   related:
   - DEV-1231
   - DEV-1232
+  - DEV-1234
 comments:
 - date: 2026-12-09T07:44:26.277938+00:00
   author: claude
@@ -47,8 +47,52 @@ comments:
     - The third Done item lands when lotar moves past `harnessmux = "0.6.1"`. DEV-1231 and DEV-1232 already wait for that release (HARN-89), so I filed no new ticket.
     - Reran: `npm ci` passed, `rustfmt --edition 2024 --check` on the file passed, `cargo nextest run -p lotar-agent t3_thread_api` passed (15/15), `cargo clippy -p lotar-agent --all-targets` passed with no warnings.
     - Not run: `npm test` and `npm run smoke`; the merge runs them. No UI changes, so no screenshots were needed.
+- date: 2026-12-09T08:13:06.120743+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1235` is in `main`.
+
+    - Rebased `agent/DEV-1235` onto `main` (`df6f9d2c9dad`): `c6487bd8d170`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `c6487bd8d170`: https://github.com/localtaskrepo/lotar/actions/runs/48257035353
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1235` onto `main` (`3df95512f1b9`): `c67f5ae4c903`
+    - The CI run passed on `c6487bd8d170`, and the rebase onto `main` was clean: `c67f5ae4c903` landed without a new run
+    - Fast-forwarded `main` to `c67f5ae4c903`
+    - Amended the pending `.tasks` changes into the merged commit: `f64032bd80c2`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[infra:t3-error-detail]`
+  report:
+    commits:
+    - hash: 3df95512f
+      what: 'DEV-1260 Job worktrees on the build volume: Time Machine snapshots keep every removed worktree on the main disk'
+    - hash: f64032bd8
+      what: DEV-1235 t3 runner errors show only Electron's 'Node.js environment variables are disabled' warning and hide the real t3 error
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48257035353, on `c6487bd8d170` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48257035353, on `c6487bd8d170` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48257035353, on `c6487bd8d170` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-09T08:23:15.919026+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: f64032bd80c22309cdccbf90701cdf8a28ce188d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad327ef81e0e55c8855f13babe5db1a564d6bab2d61562a92368162e4309b9803
+releases:
+- 27
 description: 'Found (LOCA-1012, 2026-12-08): t3 jobs failed 17:34-20:18 UTC with ''could not read the T3 Code thread ... with `t3 thread show`'' and ''`t3 auth session issue` failed: [ERROR:electron/shell/app/node_main.cc:154] Node.js environment variables are disabled because this process is invoked by other apps.'' That line is a harmless warning Electron prints on every t3 call (ELECTRON_RUN_AS_NODE from the ~/.t3/bin/t3 wrapper, NODE_OPTIONS ignored); the real cause was lost, and triage filed the warning as the cause. `t3_within` in crates/lotar-agent/src/services/t3_thread_api.rs reports only stderr, and the thread-show failure message has no detail at all. Check: run a t3 call that fails (e.g. `t3 auth session issue --scope bogus:scope --json`) through lotar and read the error. Done: lotar drops Electron''s node_main.cc warning lines from t3 errors, falls back to stdout when stderr has nothing else, and ''could not read the T3 Code thread'' says why.'
 tags:
 - health
@@ -103,3 +147,36 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T08:13:08.283962+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T08:23:10.327693+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T08:23:16.242258+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T08:23:20.310901+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T08:23:26.746217+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T08:23:38.467140+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

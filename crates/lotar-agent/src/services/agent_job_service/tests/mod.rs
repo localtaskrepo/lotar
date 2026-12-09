@@ -27,6 +27,42 @@ fn terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children() {
     assert!(!pid_alive(sleep), "the runner's child that ignores SIGTERM was killed too");
 }
 
+/// DEV-1226: what a runner that exited by itself left in its group
+/// (`sleep 600 & exit 0`) is stopped, also when it ignores SIGTERM; an
+/// sccache server in the group stays.
+#[cfg(unix)]
+#[test]
+fn sweep_leftovers_stops_what_a_runner_left_but_spares_sccache() {
+    use std::os::unix::process::CommandExt;
+    let dir = tempfile::tempdir().unwrap();
+    let sccache = dir.path().join("sccache");
+    // A link: macOS kills a copied system binary.
+    std::os::unix::fs::symlink("/bin/bash", &sccache).unwrap();
+    let pids = dir.path().join("pids");
+    let script = format!(
+        "sleep 600 >/dev/null 2>&1 & echo $! >> '{pids}'; (trap '' TERM; sleep 600) >/dev/null 2>&1 & echo $! >> '{pids}'; \
+         '{sccache}' -c 'while :; do sleep 1 || :; done' >/dev/null 2>&1 & echo $! >> '{pids}'; exit 0",
+        pids = pids.display(),
+        sccache = sccache.display()
+    );
+    let mut child = Command::new("/bin/sh").args(["-c", &script]).process_group(0).spawn().unwrap();
+    child.wait().unwrap();
+    let exited = Instant::now();
+    let pids: Vec<u32> = fs::read_to_string(&pids).unwrap().lines().map(|line| line.trim().parse().unwrap()).collect();
+    let [sleep, ignores_term, server] = pids[..] else { panic!("three leftovers: {pids:?}") };
+    sweep_leftovers(child.id(), exited);
+    assert!(exited.elapsed() >= OUTPUT_DRAIN_LIMIT, "the leftovers had their time first");
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while (pid_alive(sleep) || pid_alive(ignores_term)) && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!pid_alive(sleep), "the runner's leftover was stopped");
+    assert!(!pid_alive(ignores_term), "the leftover that ignores SIGTERM was killed");
+    assert!(pid_alive(server), "the sccache server kept running");
+    // SAFETY: ends the test's own stand-in server.
+    unsafe { libc::kill(server as i32, libc::SIGKILL) };
+}
+
 /// DEV-1021: an agent command with arguments (`env t3`) keeps them
 /// before the subcommand when lotar reads a thread.
 #[cfg(unix)]

@@ -1,11 +1,11 @@
 title: 'Check lock: lotar''s full test runs take all 14 cores, so they wait behind a 2-core holder'
-status: HelpNeeded
+status: Reviewing
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:44:00.561446+00:00
-modified: 2026-12-09T08:06:29.561116+00:00
+modified: 2026-12-09T08:19:29.266307+00:00
 relationships:
   related:
   - DEV-1173
@@ -55,8 +55,42 @@ comments:
     choice:
     - '10'
     note: (answered in INBOX-3237)
+- date: 2026-12-09T08:19:01.761865+00:00
+  author: claude
+  text: |-
+    Built with your pick of 10 cores (2026-12-09): lotar's full runs no longer wait behind a 2-core holder.
+
+    - `.tasks/config.yml`: `agent.merge.check_cores: 10`, with your answer quoted.
+    - `scripts/check-lock.mjs`: `checkCoresSetting()` reads it; Rust runner and Vitest setup take that share. Missing or unreadable: all cores, as before.
+    - Rust runner adds `--test-threads 10`. The caller's own `--test-threads`/`-j`, `NEXTEST_TEST_THREADS`, or a profile like `perf` wins. Filtered runs aren't capped.
+    - UI and smoke `parallel` projects get `maxWorkers: 10`; `wall-clock` stays serial.
+    - `lotar agent check-lock` without `--cores` reads the current folder's `.tasks/config.yml`.
+    - Repro test: a 2-core holder on a private port, then a run with the setting's share takes the lock at once.
+    - Docs: `docs/help/agent.md`, `docs/help/config-reference.md`.
+    - Also fixed: the commit hook flagged `async readIfFile` without `await` in `scripts/rust-test-runner.mjs` (already on main), so I removed the `async`.
+    - Added `scripts/check-lock.d.mts` so smoke's typecheck accepts the import.
+  report:
+    commits:
+    - hash: 853dd7ced
+      what: lotar's runs take 10 of 14 cores of the check lock and run 10 tests at once
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: node --test scripts/tests/check-lock.test.mjs scripts/tests/rust-test-runner.test.mjs
+      result: passed
+      reason: 77 tests
+    - command: cargo nextest run -p lotar-agent -E check_lock_takes_the_repository_share_from_its_config | the_check_lock_note...
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts __tests__/SprintsList.backlogPagination.spec.ts
+      result: passed
+      reason: the config loads with the cap
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Merge; then watch the flaky list for wall-clock failures (DEV-784 risk)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa720ed103235d2fa86a0ad27fdf0a2ad20ea020bf94192618c0ac0721337cb66
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf38385a5fd84db62f6c1b98d236f7521d7427aa2d24746a3c6c680ea4d339e8
 description: |-
   Found in DEV-1173 (ranked cut 1). The biggest local cost is waiting for the machine's check lock, not compiling or testing.
 
@@ -84,12 +118,12 @@ description: |-
   - The owner decides the share size.
 
   ## Done when
-  - [ ] One setting holds lotar's share: `agent.merge.check_cores` in `.tasks/config.yml`, set to the size the owner picks (out of 14).
-  - [ ] `scripts/check-lock.mjs` takes that share by default: the Rust runner (`npm run test:rust`, `test:rust:agent`) and the Vitest global setup of the UI and smoke suites. An explicit `cores` argument wins over the setting; the setting wins over the whole budget. Setting missing or unreadable: the whole budget, as today, and the run goes on.
-  - [ ] A run with a share also caps its parallelism to it: nextest `--test-threads <share>` (unless the caller passes its own `--test-threads`/`-j`, which wins), Vitest `maxWorkers` of the UI and smoke parallel projects. The `wall-clock` nextest group and the smoke `wall-clock` project stay serial.
-  - [ ] `lotar agent check-lock` without `--cores` takes the repository's `agent.merge.check_cores` when the current folder's `.tasks/config.yml` sets it; `--cores` wins; no setting: all cores, as today.
-  - [ ] Repro: with `lotar agent check-lock --cores 2 -- sleep 300` holding, a full lotar run takes the lock at once (covered by a test on a private port, not the shared lock).
-  - [ ] `docs/help/agent.md` and `docs/help/config-reference.md` say the scripts and `lotar agent check-lock` read the setting.
+  - [x] One setting holds lotar's share: `agent.merge.check_cores` in `.tasks/config.yml`, set to the size the owner picks (out of 14).
+  - [x] `scripts/check-lock.mjs` takes that share by default: the Rust runner (`npm run test:rust`, `test:rust:agent`) and the Vitest global setup of the UI and smoke suites. An explicit `cores` argument wins over the setting; the setting wins over the whole budget. Setting missing or unreadable: the whole budget, as today, and the run goes on.
+  - [x] A run with a share also caps its parallelism to it: nextest `--test-threads <share>` (unless the caller passes its own `--test-threads`/`-j`, which wins), Vitest `maxWorkers` of the UI and smoke parallel projects. The `wall-clock` nextest group and the smoke `wall-clock` project stay serial.
+  - [x] `lotar agent check-lock` without `--cores` takes the repository's `agent.merge.check_cores` when the current folder's `.tasks/config.yml` sets it; `--cores` wins; no setting: all cores, as today.
+  - [x] Repro: with `lotar agent check-lock --cores 2 -- sleep 300` holding, a full lotar run takes the lock at once (covered by a test on a private port, not the shared lock).
+  - [x] `docs/help/agent.md` and `docs/help/config-reference.md` say the scripts and `lotar agent check-lock` read the setting.
 history:
 - at: 2026-12-08T10:44:01.790401+00:00
   actor: claude
@@ -132,3 +166,28 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T08:11:50.285349+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T08:12:20.596181+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf38385a5fd84db62f6c1b98d236f7521d7427aa2d24746a3c6c680ea4d339e8
+- at: 2026-12-09T08:18:53.805895+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-09T08:19:29.266307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
