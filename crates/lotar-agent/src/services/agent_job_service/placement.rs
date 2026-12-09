@@ -552,7 +552,7 @@ pub(super) fn claim_mac_slot(job_id: &str, tasks_dir: &std::path::Path, ticket_i
     // A `light` profile's job passes the CPU load hold and the load supervisor (DEV-1266).
     let agent = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).and_then(|state| state.record.agent_profile.clone()));
     let light = profile_light(tasks_dir, ticket_id, agent.as_deref(), is_merge_job);
-    let Some(_lock) = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir) else {
+    let Some(_lock) = crate::services::agent_active_jobs::lock_mac_slots() else {
         return Some("waits for a slot on this Mac: another job claims one".to_string());
     };
     if let Some(hold) = crate::services::memory_gate::check_job(tasks_dir, light) {

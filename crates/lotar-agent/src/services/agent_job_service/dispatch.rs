@@ -5,12 +5,15 @@ use super::*;
 /// Start the waiting jobs that have a free slot, in queue order.
 pub(super) fn process_pending_queue() {
     // From the slot checks until the started jobs' records are saved, no
-    // other start takes this Mac's slots, in any process (DEV-978). A queue
-    // folder whose lock is busy waits for the next round.
-    let dirs: HashSet<std::path::PathBuf> =
-        JOB_REGISTRY.lock().map(|registry| registry.pending_queue.iter().map(|pending| pending.tasks_dir.clone()).collect()).unwrap_or_default();
-    let locks: Vec<_> = dirs.iter().filter_map(|dir| crate::services::agent_active_jobs::lock_mac_slots(dir).map(|lock| (dir.clone(), lock))).collect();
-    let locked: HashSet<&std::path::Path> = locks.iter().map(|(dir, _)| dir.as_path()).collect();
+    // other start takes this Mac's slots, in any process or tasks folder
+    // (DEV-978, DEV-1267). While the lock is busy, the jobs wait for the
+    // next round.
+    if JOB_REGISTRY.lock().is_ok_and(|registry| registry.pending_queue.is_empty()) {
+        return;
+    }
+    let Some(lock) = crate::services::agent_active_jobs::lock_mac_slots() else {
+        return;
+    };
     let mut setups = Vec::new();
     let started: Vec<PendingJob> = {
         let Ok(mut registry) = JOB_REGISTRY.lock() else {
@@ -29,107 +32,93 @@ pub(super) fn process_pending_queue() {
             // Whether a merge would wait for the check lock, asked once a
             // pass: the first merge asked keeps its place in the lock's line.
             let lock_looked = std::cell::Cell::new(None::<bool>);
-            let next =
-                registry.pending_queue.iter().enumerate().filter(|(_, pending)| locked.contains(pending.tasks_dir.as_path())).find_map(|(index, pending)| {
-                    let pauses = AgentQueueService::pauses(&pending.tasks_dir);
-                    let mut profile = pending.profile.clone();
-                    if let Some(selection) =
-                        t3_default_for_holds(&pending.tasks_dir, &profile, &pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0)
-                    {
-                        selection.apply(&mut profile);
-                    }
-                    let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
-                    // A merge that would wait for the machine's check lock
-                    // waits; one placed on an agent host below takes the
-                    // host's lock instead, unless lotar's own merge runs
-                    // checks here first (DEV-1137). Asked once it is placed,
-                    // so only a merge nothing else holds keeps its place in
-                    // the lock's line (DEV-1192).
-                    if pending.is_merge_job && merge_busy {
-                        return None;
-                    }
-                    let lock_gated = pending.is_merge_job && AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id);
-                    let checks_here_first = lock_gated && AgentJobService::merge_checks_here_first(&pending.tasks_dir, &pending.ticket_id);
-                    let lock_waits = || {
-                        let waits = lock_looked
-                            .get()
-                            .unwrap_or_else(|| AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, &pending.ticket_id, false, true).is_some());
-                        lock_looked.set(Some(waits));
-                        waits
-                    };
-                    // The provider's slot under the machine's ledger, so another
-                    // tasks folder's worker counts it (DEV-987). Taken before the
-                    // held try, which holds the ledger while it places the job.
-                    // A full provider sends the job to a fallback with a free
-                    // slot (DEV-1085).
-                    let mut slots = crate::services::provider_gate::ProviderSlots::admit(&pending.tasks_dir, &own_providers(&registry));
-                    // A `queue: first` job doesn't wait behind the claims of
-                    // other `first` entries (DEV-1243).
-                    slots.set_first(profile_first(&profile));
-                    let choice = registry
-                        .jobs
-                        .get(&pending.job_id)
-                        .and_then(|state| {
-                            let kept_off = FallbackKeptOff::of(state.fallback_not_before.as_deref(), &state.fallback_limited);
-                            let req = state.request.as_ref().filter(|_| kept_off != FallbackKeptOff::All)?;
-                            Some(provider_fallback(
-                                &pending.tasks_dir,
-                                req,
-                                &profile,
-                                &scope,
-                                &pauses,
-                                FallbackWaits { own_wait: None, kept_off },
-                                Some(&slots),
-                            ))
-                        })
-                        .unwrap_or_default();
-                    let fallback = choice.entry.map(|entry| (choice.why.unwrap_or_default(), entry));
-                    let scope = fallback
-                        .as_ref()
-                        .map_or_else(|| scope.clone(), |(_, fallback)| JobScope { provider: fallback_provider(&profile, fallback), ..scope.clone() });
-                    // A provider full on the Mac leaves the profile's agent
-                    // host, whose jobs count against its `max_jobs` (DEV-1101).
-                    let provider_free = slots.reserve(&pending.tasks_dir, &pending.ticket_id, &scope.provider);
-                    drop(slots);
-                    // A Mac held by memory or CPU starts the job only on its
-                    // profile's agent host; a held disk keeps it waiting (DEV-978).
-                    let place = || {
-                        let light = pending.profile.light && !pending.is_merge_job;
-                        let placed = if mac_held(&pending.tasks_dir, pending.is_merge_job, light) {
-                            host_takes_held(&pending.tasks_dir, pending.is_merge_job, light)
-                                && host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
-                        } else if !provider_free {
-                            host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
-                        } else {
-                            matches!(
-                                host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id, light),
-                                Ok(None)
-                            )
-                        };
-                        // On this Mac, a merge waits for its check lock.
-                        let on_host = crate::services::agent_hosts::job_host(&pending.job_id).is_some();
-                        if placed && lock_gated && (checks_here_first || !on_host) && lock_waits() {
-                            crate::services::agent_hosts::release(&pending.job_id);
-                            return false;
-                        }
-                        placed
-                    };
-                    let starts = if pauses.iter().any(|pause| pause.holds(&scope)) {
-                        AgentQueueService::take_held_try(
-                            &pending.tasks_dir,
-                            &pending.ticket_id,
-                            &scope,
-                            |ticket| registry.active_by_ticket.contains_key(ticket) && !registry.pending_queue.iter().any(|queued| queued.ticket_id == ticket),
-                            place,
-                        )
+            let next = registry.pending_queue.iter().enumerate().find_map(|(index, pending)| {
+                let pauses = AgentQueueService::pauses(&pending.tasks_dir);
+                let mut profile = pending.profile.clone();
+                if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, &pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0) {
+                    selection.apply(&mut profile);
+                }
+                let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
+                // A merge that would wait for the machine's check lock
+                // waits; one placed on an agent host below takes the
+                // host's lock instead, unless lotar's own merge runs
+                // checks here first (DEV-1137). Asked once it is placed,
+                // so only a merge nothing else holds keeps its place in
+                // the lock's line (DEV-1192).
+                if pending.is_merge_job && merge_busy {
+                    return None;
+                }
+                let lock_gated = pending.is_merge_job && AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id);
+                let checks_here_first = lock_gated && AgentJobService::merge_checks_here_first(&pending.tasks_dir, &pending.ticket_id);
+                let lock_waits = || {
+                    let waits = lock_looked
+                        .get()
+                        .unwrap_or_else(|| AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, &pending.ticket_id, false, true).is_some());
+                    lock_looked.set(Some(waits));
+                    waits
+                };
+                // The provider's slot under the machine's ledger, so another
+                // tasks folder's worker counts it (DEV-987). Taken before the
+                // held try, which holds the ledger while it places the job.
+                // A full provider sends the job to a fallback with a free
+                // slot (DEV-1085).
+                let mut slots = crate::services::provider_gate::ProviderSlots::admit(&pending.tasks_dir, &own_providers(&registry));
+                // A `queue: first` job doesn't wait behind the claims of
+                // other `first` entries (DEV-1243).
+                slots.set_first(profile_first(&profile));
+                let choice = registry
+                    .jobs
+                    .get(&pending.job_id)
+                    .and_then(|state| {
+                        let kept_off = FallbackKeptOff::of(state.fallback_not_before.as_deref(), &state.fallback_limited);
+                        let req = state.request.as_ref().filter(|_| kept_off != FallbackKeptOff::All)?;
+                        Some(provider_fallback(&pending.tasks_dir, req, &profile, &scope, &pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)))
+                    })
+                    .unwrap_or_default();
+                let fallback = choice.entry.map(|entry| (choice.why.unwrap_or_default(), entry));
+                let scope = fallback
+                    .as_ref()
+                    .map_or_else(|| scope.clone(), |(_, fallback)| JobScope { provider: fallback_provider(&profile, fallback), ..scope.clone() });
+                // A provider full on the Mac leaves the profile's agent
+                // host, whose jobs count against its `max_jobs` (DEV-1101).
+                let provider_free = slots.reserve(&pending.tasks_dir, &pending.ticket_id, &scope.provider);
+                drop(slots);
+                // A Mac held by memory or CPU starts the job only on its
+                // profile's agent host; a held disk keeps it waiting (DEV-978).
+                let place = || {
+                    let light = pending.profile.light && !pending.is_merge_job;
+                    let placed = if mac_held(&pending.tasks_dir, pending.is_merge_job, light) {
+                        host_takes_held(&pending.tasks_dir, pending.is_merge_job, light)
+                            && host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
+                    } else if !provider_free {
+                        host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
                     } else {
-                        place()
+                        matches!(host_or_wait(&registry, &pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id, light), Ok(None))
                     };
-                    if !starts || crate::services::agent_hosts::job_host(&pending.job_id).is_some() {
-                        crate::services::provider_gate::release(&pending.tasks_dir, &pending.ticket_id, None);
+                    // On this Mac, a merge waits for its check lock.
+                    let on_host = crate::services::agent_hosts::job_host(&pending.job_id).is_some();
+                    if placed && lock_gated && (checks_here_first || !on_host) && lock_waits() {
+                        crate::services::agent_hosts::release(&pending.job_id);
+                        return false;
                     }
-                    starts.then_some((index, fallback, scope, profile))
-                });
+                    placed
+                };
+                let starts = if pauses.iter().any(|pause| pause.holds(&scope)) {
+                    AgentQueueService::take_held_try(
+                        &pending.tasks_dir,
+                        &pending.ticket_id,
+                        &scope,
+                        |ticket| registry.active_by_ticket.contains_key(ticket) && !registry.pending_queue.iter().any(|queued| queued.ticket_id == ticket),
+                        place,
+                    )
+                } else {
+                    place()
+                };
+                if !starts || crate::services::agent_hosts::job_host(&pending.job_id).is_some() {
+                    crate::services::provider_gate::release(&pending.tasks_dir, &pending.ticket_id, None);
+                }
+                starts.then_some((index, fallback, scope, profile))
+            });
             let Some((mut pending, fallback, scope, profile)) =
                 next.and_then(|(index, fallback, scope, profile)| Some((registry.pending_queue.remove(index)?, fallback, scope, profile)))
             else {
@@ -169,7 +158,7 @@ pub(super) fn process_pending_queue() {
     for (tasks_dir, record) in &setups {
         crate::services::agent_active_jobs::register(tasks_dir, record);
     }
-    drop(locks);
+    drop(lock);
 
     // Start the jobs outside the lock
     for pending in started {

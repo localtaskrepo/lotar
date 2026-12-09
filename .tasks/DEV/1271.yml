@@ -1,15 +1,17 @@
 title: Load supervisor judges other tasks folders' jobs light by its own folder's profiles
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T10:27:18.953465+00:00
-modified: 2026-12-09T10:27:20.549712+00:00
+modified: 2026-12-09T12:31:00.976614+00:00
 relationships:
   related:
   - DEV-1266
   - DEV-1269
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7269df41e58b58894e364233cf476eeed981e069f8c3e730b4af82ef8938f4c3
 description: |-
   Found 2026-12-09 in the DEV-1269 review.
 
@@ -32,3 +34,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T12:30:52.736562+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T12:31:00.976614+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7269df41e58b58894e364233cf476eeed981e069f8c3e730b4af82ef8938f4c3

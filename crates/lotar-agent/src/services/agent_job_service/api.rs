@@ -294,7 +294,7 @@ impl AgentJobService {
         // From the slot check until the job's record is saved, no other
         // start takes this Mac's slots, in any process (DEV-978). The queue
         // worker holds it already for the entries it took.
-        let slots_lock = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir);
+        let slots_lock = crate::services::agent_active_jobs::lock_mac_slots();
         // Short of memory or CPU (DEV-623, DEV-978) or of disk (DEV-837):
         // the job waits as queued. Short of memory or CPU only, its
         // profile's agent host may take it. Read under the slot lock, so a

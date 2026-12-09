@@ -1588,7 +1588,7 @@ impl AgentQueueService {
             // From reading the gates until the taken entries' jobs
             // have their records, no other start takes this Mac's
             // slots (DEV-978): a hold recorded before the lock counts.
-            let slots_lock = crate::services::agent_active_jobs::lock_mac_slots(tasks_dir);
+            let slots_lock = crate::services::agent_active_jobs::lock_mac_slots();
             let entries = if slots_lock.is_some() {
                 let memory_hold = crate::services::memory_gate::check(tasks_dir);
                 let disk_held = crate::services::disk_gate::check(tasks_dir).is_some();
@@ -5660,6 +5660,72 @@ mod tests {
             .filter(|name| name.starts_with("load-supervisor"))
             .collect();
         assert_eq!(states, ["load-supervisor.json"], "one state file for the queue directory");
+    }
+
+    /// DEV-1267: the slot lock was per worker folder, so two repos'
+    /// workers both read the shared allowance before either job had its
+    /// record, and both started one. The lock is the Mac's: the second
+    /// folder's check waits for the first job's record and takes none.
+    #[test]
+    fn two_folders_racing_start_only_the_allowed_job() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+        let config = "agent:\n  memory_gate:\n    enabled: true\n  worktree:\n    max_parallel_jobs: 9\n";
+        let folders = ["first", "second"].map(|name| dir.path().join(name).join(".tasks"));
+        for folder in &folders {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join("config.yml"), config).unwrap();
+            let req = AgentJobCreateRequest { ticket_id: "SHA-1".into(), prompt: "hello".into(), agent: Some("implement".into()), ..Default::default() };
+            let _ = AgentQueueService::enqueue(folder, req).unwrap();
+        }
+
+        // Each worker checks the slots under the lock and records the job
+        // it took (in another live process, pid 1) only after a while.
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let workers: Vec<_> = folders
+            .iter()
+            .cloned()
+            .map(|folder| {
+                let barrier = barrier.clone();
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let _lock = crate::services::agent_active_jobs::lock_mac_slots().unwrap();
+                    let taken = dequeue_startable(&folder, None, false).unwrap();
+                    std::thread::sleep(std::time::Duration::from_millis(300));
+                    for entry in &taken {
+                        let job = crate::services::agent_active_jobs::ActiveJob {
+                            job_id: format!("job-{}", folder.parent().unwrap().file_name().unwrap().to_string_lossy()),
+                            ticket_id: entry.ticket_id.clone(),
+                            runner: "command".into(),
+                            agent: None,
+                            owner_pid: 1,
+                            owner_started: None,
+                            child_pid: 1,
+                            started_at: time::now_rfc3339(),
+                            session_id: None,
+                            merge: false,
+                            assignee_at_start: None,
+                            in_setup: false,
+                            request: None,
+                            unrouted_request: None,
+                            fallback_not_before: None,
+                            fallback_limited: Vec::new(),
+                            host: Default::default(),
+                            provider: None,
+                            starting_since: None,
+                            child_started: None,
+                            check: None,
+                        };
+                        crate::services::agent_active_jobs::register(&folder, &job);
+                    }
+                    taken.len()
+                })
+            })
+            .collect();
+        let started: usize = workers.into_iter().map(|worker| worker.join().unwrap()).sum();
+        assert_eq!(started, 1, "the first minute's one job, from either folder");
     }
 
     /// DEV-1265: the standards worker, its 116 entries held by the load

@@ -813,19 +813,19 @@ fn mac_waiting_in(dir: &Path) -> std::collections::HashSet<String> {
 }
 
 thread_local! {
-    /// The queue directories whose slot lock this thread holds.
-    static MAC_SLOTS_HELD: std::cell::RefCell<std::collections::HashSet<PathBuf>> = std::cell::RefCell::new(std::collections::HashSet::new());
+    /// Whether this thread holds this Mac's slot lock.
+    static MAC_SLOTS_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// This Mac's slot lock ([`lock_mac_slots`]); released when dropped.
 pub struct MacSlots {
-    held: Option<(PathBuf, crate::storage::safety::StorageLock)>,
+    held: Option<crate::storage::safety::StorageLock>,
 }
 
 impl Drop for MacSlots {
     fn drop(&mut self) {
-        if let Some((dir, _file)) = self.held.take() {
-            MAC_SLOTS_HELD.with(|held| held.borrow_mut().remove(&dir));
+        if self.held.take().is_some() {
+            MAC_SLOTS_HELD.with(|held| held.set(false));
         }
     }
 }
@@ -834,17 +834,18 @@ impl Drop for MacSlots {
 /// it has its record, by every start that takes one: a job back from its
 /// agent host, `lotar serve`'s and the queue worker's starts (DEV-978). So
 /// two processes don't take the same slot. A thread that holds it already
-/// (the queue worker starting the jobs it took) gets it again. A `lotar
-/// serve` instance's folders share their slots and this lock (DEV-1145).
-pub fn lock_mac_slots(tasks_dir: &Path) -> Option<MacSlots> {
-    let dir = dir(&crate::services::instance::worker_folder(tasks_dir));
-    if MAC_SLOTS_HELD.with(|held| held.borrow().contains(&dir)) {
+/// (the queue worker starting the jobs it took) gets it again. One lock in
+/// the queue directory for every tasks folder, as the slots they count are
+/// this Mac's (DEV-1242, DEV-1267).
+pub fn lock_mac_slots() -> Option<MacSlots> {
+    if MAC_SLOTS_HELD.with(std::cell::Cell::get) {
         return Some(MacSlots { held: None });
     }
+    let dir = crate::services::agent_queue_service::queue_dir();
     std::fs::create_dir_all(&dir).ok()?;
     let file = crate::storage::safety::acquire_storage_lock_within(&dir, "mac-slots", std::time::Duration::from_secs(5)).ok()?;
-    MAC_SLOTS_HELD.with(|held| held.borrow_mut().insert(dir.clone()));
-    Some(MacSlots { held: Some((dir, file)) })
+    MAC_SLOTS_HELD.with(|held| held.set(true));
+    Some(MacSlots { held: Some(file) })
 }
 
 #[cfg(test)]

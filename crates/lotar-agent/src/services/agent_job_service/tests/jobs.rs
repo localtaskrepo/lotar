@@ -253,7 +253,7 @@ fn a_hold_recorded_while_a_start_waits_for_the_slot_lock_keeps_it_queued() {
     let (locked_tx, locked_rx) = std::sync::mpsc::channel();
     let holder_dir = tasks_dir.clone();
     let holder = thread::spawn(move || {
-        let lock = crate::services::agent_active_jobs::lock_mac_slots(&holder_dir).unwrap();
+        let lock = crate::services::agent_active_jobs::lock_mac_slots().unwrap();
         locked_tx.send(()).unwrap();
         thread::sleep(Duration::from_millis(300));
         crate::services::memory_gate::gate_hold_for_test(&holder_dir, "load 70.0 over 56 (4 per core on 14 cores)", crate::services::memory_gate::Gate::Cpu);
@@ -569,7 +569,7 @@ fn a_normal_start_and_a_job_back_from_its_host_take_the_one_slot_in_turn() {
     let start = {
         let tasks_dir = tasks_dir.clone();
         std::thread::spawn(move || {
-            let _lock = crate::services::agent_active_jobs::lock_mac_slots(&tasks_dir).unwrap();
+            let _lock = crate::services::agent_active_jobs::lock_mac_slots().unwrap();
             checked.send(()).unwrap();
             std::thread::sleep(Duration::from_millis(300));
             crate::services::agent_active_jobs::register(&tasks_dir, &record("job-2", "AJB-2"));
