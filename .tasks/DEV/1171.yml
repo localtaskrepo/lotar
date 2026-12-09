@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-09T01:42:19.500014+00:00
+modified: 2026-12-09T01:54:31.365658+00:00
 relationships:
   depends_on:
   - DEV-1030
@@ -19,6 +19,7 @@ relationships:
   - DEV-1221
   - DEV-1244
   - DEV-1243
+  - DEV-1180
 comments:
 - date: 2026-12-08T09:03:27.186851+00:00
   author: claude
@@ -209,9 +210,14 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48205033925'
+- date: 2026-12-09T01:45:40.959488+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-1171 is assigned to @merge now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af1cabca4eef51abbe10131e7af15815d255c3da6a79ed70568170cc5eda52bdd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49789743c499ed08bb9714ca55ba11ef9c1cdb719d8ab19b36be00766896265c
+releases:
+- 27
 description: |-
   DEV-1030 sends field and comment writes to a running `lotar serve` instance (`crates/lotar-lib/src/services/instance_writes.rs`, `X-Lotar-Actor` header, fallback to files when no instance answers within 500 ms). The other write commands still write the files themselves, so their rules run in the CLI or MCP process.
 
@@ -434,3 +440,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1243"]}'
+- at: 2026-12-09T01:48:17.562516+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1180"]}'
+- at: 2026-12-09T01:54:31.365658+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'

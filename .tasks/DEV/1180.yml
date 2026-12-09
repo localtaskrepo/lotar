@@ -1,14 +1,16 @@
 title: Debug code writes to /tmp from lotar add and lotar stats effort
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T10:24:04.266374+00:00
-modified: 2026-12-09T01:19:55.322741+00:00
+modified: 2026-12-09T01:48:29.248625+00:00
 relationships:
   related:
   - DEV-1174
+  - DEV-1248
+  - DEV-1171
 comments:
 - date: 2026-12-09T01:19:39.828159+00:00
   author: claude
@@ -37,6 +39,18 @@ comments:
       result: not_run
       reason: merge runs it
     next: Review, then merge
+- date: 2026-12-09T01:48:16.676425+00:00
+  author: claude
+  text: |-
+    Review: passed. All five "Done when" points hold; one minor follow-up filed.
+
+    - Read: `ae35df79e` diff, ticket + Done when, fix comment, AGENTS.md, `log_debug` in `crates/lotar-core/src/output/mod.rs:341` (stderr, only at `--log-level debug`)
+    - `grep -rn '/tmp/lotar_\|LOTAR_DEBUG_' crates/*/src` finds nothing; `git grep` over the repo finds no `LOTAR_DEBUG_*` or `debug_*` preview fields left
+    - Main moved `handlers/mod.rs` since (DEV-1171): `git merge-tree main HEAD` merges clean, and the merged tree has no matches either
+    - Reran: `cargo nextest run -p lotar-lib --test integration -E 'test(/stats_git|add|stats/)'`: 92 passed; `cargo clippy` on the three crates: no warnings
+    - The new stderr assertion in `stats_git_test.rs` covers the moved debug lines; results unchanged
+    - Minor, filed: [DEV-1248](https://lotar.pyxzl.net/task/DEV-1248): `docs/developers/testing.md:42` still recommends `LOTAR_DEBUG=1`, and the test keeps an unneeded `LOTAR_DEBUG` env
+    - Not rerun: `npm run lint` in full, `npm test`, smoke (the merge runs them)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aedd2138af9a5323a13b8f7dd2cff8f3bc7b1d4abc0d295b3ae6b7d45ce431a61
 description: |-
@@ -94,3 +108,31 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T01:48:06.777660+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1248"]}'
+- at: 2026-12-09T01:48:17.563560+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1171"]}'
+- at: 2026-12-09T01:48:19.218605+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-09T01:48:29.248625+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

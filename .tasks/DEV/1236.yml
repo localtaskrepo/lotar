@@ -1,14 +1,14 @@
 title: 'Disk gate cleanup leaves build_root folders of removed worktrees: 47 GB in staff''s STAF-83 and STAF-108'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T21:36:48.510454+00:00
-modified: 2026-12-09T01:19:33.507935+00:00
+modified: 2026-12-09T01:52:50.116164+00:00
 relationships:
   related:
   - DEV-1244
+  - DEV-1234
 comments:
 - date: 2026-12-08T23:36:16.564345+00:00
   author: claude
@@ -50,8 +50,52 @@ comments:
     - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(disk_gate) | test(build_root) | test(sweep)'` ran 12 tests and all passed. `cargo clippy -p lotar-agent --all-targets -D warnings` was clean, and `rustfmt --check` on both files passed. Not run: `npm test` and smoke, which the merge runs.
     - The fix agent's stated limit holds: the gate sweeps only the global config's `build_root`. Staff sets no per-project `build_root`, so its case is covered. The sweep runs only when the cleanup does: under `clean_below_gb`, at most every 10 min, and only while that repo has queued jobs.
     - Found while rerunning: most live lotar job worktrees' `target` links point to build folders that were deleted (this one included, `/Volumes/Builds/jobs/lotar/DEV-1236`), so nextest fails with `File exists`. This commit is not deployed yet, so it didn't cause this. Filed as [DEV-1244](https://lotar.pyxzl.net/task/DEV-1244), related. For the run I created the folder and removed it again afterwards.
+- date: 2026-12-09T01:46:31.702108+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1236` is in `main`.
+
+    - Rebased `agent/DEV-1236` onto `main` (`c5805af4508f`): `43d5c3a4d891`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 8 min on `43d5c3a4d891`: https://github.com/localtaskrepo/lotar/actions/runs/48206218653
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1236` onto `main` (`edf3000ed4ab`): `09cdad661f34`
+    - The CI run passed on `43d5c3a4d891`, and the rebase onto `main` was clean: `09cdad661f34` landed without a new run
+    - Fast-forwarded `main` to `09cdad661f34`
+    - Amended the pending `.tasks` changes into the merged commit: `40d4722eecff`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[disk-gate:orphan-build-root]`
+  report:
+    commits:
+    - hash: edf3000ed
+      what: 'DEV-1171 Single instance, step 3b: the remaining CLI and MCP writes go through the running instance'
+    - hash: 40d4722ee
+      what: 'DEV-1236 Disk gate cleanup leaves build_root folders of removed worktrees: 47 GB in staff''s STAF-83 and STAF-108'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48206218653, on `43d5c3a4d891` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48206218653, on `43d5c3a4d891` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48206218653, on `43d5c3a4d891` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-09T01:52:25.587929+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 40d4722eecff4663fbd86a2e70f4f13f28d0bf64
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc31fa9dc17ca93ee5f5ec594640e822a1f92e2b2b349ffedd92156c4a9ed699
+releases:
+- 27
 description: 'Found 2026-12-08 in local LOCA-1024 (disk:mac, third time today). /Volumes/Builds/jobs/staff/STAF-83 (28 GB, ticket Done, merged 12-07) and STAF-108 (19 GB, merged without an agent 12-08 11:10, its gate/ written 12:06) stayed after their worktrees were gone. git worktree list had no worktree of either name, and the agent/STAF-108 branch still exists. The removal path is unknown: neither the repo-health log nor lotar''s remove_worktree_dir, which sweeps, removed them. Likely a plain git worktree remove (skill worktrees step 6, a merge agent or a session). The disk gate''s clean (clean_below_gb 55) removes only idle job worktrees'' cargo profiles, so it never frees these, and repos.ts disk:mac keeps firing near 50 GB free. Check: for each folder in /Volumes/Builds/jobs/<repo>, a worktree of that name exists (git -C <repo> worktree list). Done: the disk gate''s cleanup also runs sweep_build_roots (or an equivalent) so a build folder without a worktree goes, with a test. The two folders were removed by hand in LOCA-1024.'
 tags:
 - health
@@ -106,3 +150,36 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T01:46:33.975174+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T01:52:18.078060+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T01:52:26.045989+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T01:52:28.219664+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T01:52:31.983739+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T01:52:50.116164+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

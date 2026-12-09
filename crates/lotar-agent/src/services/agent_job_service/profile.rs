@@ -158,6 +158,21 @@ pub(crate) fn profile_quota_function(tasks_dir: &std::path::Path, req: &AgentJob
     job_function(Some(req), &resolve_profile(&config, req).ok()?)
 }
 
+/// Whether the profile `req` runs on is `queue: first` (DEV-1243); `false`
+/// when its config or profile can't be read.
+pub(crate) fn profile_starts_first(tasks_dir: &std::path::Path, req: &AgentJobCreateRequest) -> bool {
+    let project = crate::storage::TaskId::parse(req.ticket_id.trim()).ok().map(|id| id.project);
+    crate::config::resolution::config_for_project(tasks_dir, project.as_deref())
+        .ok()
+        .and_then(|config| resolve_profile(&config, req).ok())
+        .is_some_and(|profile| profile_first(&profile))
+}
+
+/// Whether `profile` is `queue: first` (DEV-1243).
+pub(super) fn profile_first(profile: &AgentProfileDetail) -> bool {
+    profile.queue == Some(crate::config::types::AgentQueuePlace::First)
+}
+
 pub(in crate::services) fn canonical_provider(provider: &str) -> &str {
     if provider == "claudeAgent" { "claude" } else { provider }
 }

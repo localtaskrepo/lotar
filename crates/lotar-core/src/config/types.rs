@@ -262,6 +262,18 @@ impl std::str::FromStr for AgentRunnerKind {
     }
 }
 
+/// Where a profile's jobs start in the queue (DEV-1243).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AgentQueuePlace {
+    /// By priority, then kind, then arrival.
+    #[default]
+    Normal,
+    /// Before every job of a profile not `first`, also across the machine's
+    /// tasks folders at the provider gate.
+    First,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentUsageFallback {
     /// A t3 profile's T3 Code provider instance; a headless profile's
@@ -327,6 +339,11 @@ pub struct AgentProfileDetail {
     /// no other job. Unset: no function hold applies to them.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub quota_function: Option<String>,
+    /// `first`: the profile's jobs start before every other job in their
+    /// queue and take the next free `agent.provider_gate` slot on the
+    /// machine before any other folder's waiting job (DEV-1243).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub queue: Option<AgentQueuePlace>,
     /// `continue` runs the job in the ticket's session of this profile.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub session: Option<AgentSession>,

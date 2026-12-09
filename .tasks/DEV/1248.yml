@@ -1,0 +1,31 @@
+title: Testing docs still advise LOTAR_DEBUG=1 for more test context
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T01:48:03.977390+00:00
+modified: 2026-12-09T01:48:08.856466+00:00
+relationships:
+  related:
+  - DEV-1180
+description: |-
+  Found by the DEV-1180 review (2026-12-08).
+
+  ## What
+  - `docs/developers/testing.md:42` says "Use `RUST_LOG=debug` or `LOTAR_DEBUG=1` when a failing test needs more context; most suites respect these env vars." After DEV-1180, `LOTAR_DEBUG` only prints a mention-linking message, and lotar's debug output comes from `--log-level debug`.
+  - `crates/lotar-lib/tests/stats_git_test.rs` (transitions test) still sets `.env("LOTAR_DEBUG", "1")`, which that command no longer reads.
+
+  ## Done when
+  - [ ] `docs/developers/testing.md` points to `--log-level debug` (and `RUST_LOG` only where it applies) instead of `LOTAR_DEBUG=1`.
+  - [ ] The stats transitions test no longer sets `LOTAR_DEBUG`; it still passes.
+
+  Severity: low. Size: XS. Risk: low.
+tags:
+- docs
+history:
+- at: 2026-12-09T01:48:08.856466+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

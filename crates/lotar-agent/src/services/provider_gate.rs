@@ -295,7 +295,16 @@ struct Ledger {
     /// in any tasks folder: one check per provider at a time (DEV-987).
     #[serde(default)]
     rechecks: BTreeMap<String, String>,
+    /// The next free slot of a provider, kept for a `queue: first` entry
+    /// that waits for it (DEV-1243): the jobs not `first` in every tasks
+    /// folder count each claim as a running job.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    first: Vec<Reservation>,
 }
+
+/// How long a `queue: first` entry's claim holds unless its worker renews
+/// it: each pass of the worker does (DEV-1243).
+const CLAIM_TTL: SignedDuration = SignedDuration::from_mins(2);
 
 fn ledger_path() -> PathBuf {
     crate::services::agent_queue_service::queue_dir().join("provider-slots.json")
@@ -386,6 +395,10 @@ fn running_jobs(own: &[OwnJob]) -> (HashMap<String, String>, HashSet<String>) {
 pub struct ProviderSlots {
     limit: usize,
     running: HashMap<String, usize>,
+    /// Each provider's tickets with a `queue: first` claim (DEV-1243).
+    claims: HashMap<String, Vec<String>>,
+    /// The job asked about is `queue: first`: the claims don't count for it.
+    first: bool,
     ledger: Option<(File, Ledger)>,
     changed: bool,
 }
@@ -398,10 +411,14 @@ impl ProviderSlots {
             return Self::new(0, HashMap::new());
         }
         let (mut jobs, _) = running_jobs(own);
-        for reservation in live(read_ledger().reservations, &HashSet::new(), Timestamp::now()) {
+        let ledger = read_ledger();
+        let now = Timestamp::now();
+        for reservation in live(ledger.reservations, &HashSet::new(), now) {
             jobs.entry(reservation.key).or_insert(reservation.provider);
         }
-        Self::new(limit, count(jobs))
+        let mut slots = Self::new(limit, count(jobs));
+        slots.claims = claims_of(&live_claims(ledger.first, now));
+        slots
     }
 
     /// The slots under the machine's ledger, to take some with
@@ -419,15 +436,18 @@ impl ProviderSlots {
         for reservation in &ledger.reservations {
             jobs.entry(reservation.key.clone()).or_insert_with(|| reservation.provider.clone());
         }
-        let changed = ledger.reservations.len() != before;
-        Self { limit, running: count(jobs), ledger: Some((lock, ledger)), changed }
+        let claims_before = ledger.first.len();
+        ledger.first = live_claims(std::mem::take(&mut ledger.first), Timestamp::now());
+        let changed = ledger.reservations.len() != before || ledger.first.len() != claims_before;
+        let claims = if limit == 0 { HashMap::new() } else { claims_of(&ledger.first) };
+        Self { limit, running: count(jobs), claims, first: false, ledger: Some((lock, ledger)), changed }
     }
 
     /// The machine's ledger alone, for a saved usage hold's recheck
     /// ([`ProviderSlots::recheck_wait`]); it takes no slot.
     pub fn rechecks() -> Self {
         let ledger = lock_ledger().map(|lock| (lock, read_ledger()));
-        Self { limit: 0, running: HashMap::new(), ledger, changed: false }
+        Self { limit: 0, running: HashMap::new(), claims: HashMap::new(), first: false, ledger, changed: false }
     }
 
     /// When a held job may next try `provider` under a saved usage hold, if
@@ -451,7 +471,49 @@ impl ProviderSlots {
     }
 
     fn new(limit: usize, running: HashMap<String, usize>) -> Self {
-        Self { limit, running, ledger: None, changed: false }
+        Self { limit, running, claims: HashMap::new(), first: false, ledger: None, changed: false }
+    }
+
+    /// Ask for a job of a `queue: first` profile (`true`) or another one:
+    /// the claims of waiting `first` entries count only for the others
+    /// (DEV-1243).
+    pub fn set_first(&mut self, first: bool) {
+        self.first = first;
+    }
+
+    /// Keep `provider`'s next free slot for the ticket's `queue: first`
+    /// entry, which waits for it (DEV-1243): renewed on each pass, it ends
+    /// when the entry takes a slot, after [`CLAIM_TTL`] without renewal, or
+    /// with the worker's process.
+    pub fn claim_first(&mut self, tasks_dir: &Path, ticket_id: &str, provider: &str) {
+        if self.limit == 0 || provider.is_empty() {
+            return;
+        }
+        let Some((_, ledger)) = self.ledger.as_mut() else {
+            return;
+        };
+        let key = slot_key(tasks_dir, ticket_id);
+        ledger.first.retain(|claim| claim.key != key);
+        ledger.first.push(Reservation { key, provider: provider.to_string(), pid: std::process::id(), at: Timestamp::now().to_string() });
+        self.claims = claims_of(&ledger.first);
+        self.changed = true;
+    }
+
+    /// Drop this process's claims for `tasks_dir`, before its queue pass
+    /// claims again for the entries that still wait: the others started,
+    /// left the queue or wait for something else now.
+    pub fn drop_claims(&mut self, tasks_dir: &Path) {
+        let Some((_, ledger)) = self.ledger.as_mut() else {
+            return;
+        };
+        let folder = slot_key(tasks_dir, "");
+        let pid = std::process::id();
+        let before = ledger.first.len();
+        ledger.first.retain(|claim| claim.pid != pid || !claim.key.starts_with(&folder));
+        if ledger.first.len() != before {
+            self.claims = claims_of(&ledger.first);
+            self.changed = true;
+        }
     }
 
     /// Whether the limit is on.
@@ -462,19 +524,30 @@ impl ProviderSlots {
     /// Why a job on `provider` waits, or `None` when it has a slot. A job
     /// whose provider is unknown has no limit.
     pub fn wait_reason(&self, provider: &str) -> Option<String> {
-        self.running_at_limit(provider)
-            .map(|running| format!("waiting for a free {provider} slot ({running} of agent.provider_gate.max_parallel_jobs {} running)", self.limit))
+        self.running_at_limit(provider).map(|running| {
+            format!("waiting for a free {provider} slot ({running} of agent.provider_gate.max_parallel_jobs {} running{})", self.limit, self.kept(provider))
+        })
     }
 
     /// "no free slot (20 of ... running)" when `provider` has none, for a
     /// usage fallback's choice (DEV-1085).
     pub fn full(&self, provider: &str) -> Option<String> {
-        self.running_at_limit(provider).map(|running| format!("no free slot ({running} of agent.provider_gate.max_parallel_jobs {} running)", self.limit))
+        self.running_at_limit(provider)
+            .map(|running| format!("no free slot ({running} of agent.provider_gate.max_parallel_jobs {} running{})", self.limit, self.kept(provider)))
+    }
+
+    /// The claims a job not `first` waits behind, named (DEV-1243).
+    fn kept(&self, provider: &str) -> String {
+        match self.claims.get(provider).filter(|_| !self.first) {
+            Some(tickets) if !tickets.is_empty() => format!("; the next kept for the queue: first job of {}", tickets.join(", ")),
+            _ => String::new(),
+        }
     }
 
     fn running_at_limit(&self, provider: &str) -> Option<usize> {
         let running = self.running.get(provider).copied().unwrap_or(0);
-        (self.limit > 0 && !provider.is_empty() && running >= self.limit).then_some(running)
+        let claimed = if self.first { 0 } else { self.claims.get(provider).map_or(0, Vec::len) };
+        (self.limit > 0 && !provider.is_empty() && running + claimed >= self.limit).then_some(running)
     }
 
     /// Take a slot for a job on `provider` when one is free.
@@ -498,6 +571,11 @@ impl ProviderSlots {
         {
             let key = slot_key(tasks_dir, ticket_id);
             ledger.reservations.retain(|reservation| reservation.key != key);
+            // A `queue: first` entry that takes its slot ends its claim.
+            if ledger.first.iter().any(|claim| claim.key == key) {
+                ledger.first.retain(|claim| claim.key != key);
+                self.claims = claims_of(&ledger.first);
+            }
             ledger.reservations.push(Reservation { key, provider: provider.to_string(), pid: std::process::id(), at: Timestamp::now().to_string() });
             self.changed = true;
         }
@@ -527,6 +605,27 @@ fn live(reservations: Vec<Reservation>, recorded: &HashSet<String>, now: Timesta
                 && reservation.at.parse::<Timestamp>().is_ok_and(|at| now.duration_since(at) < RESERVATION_TTL)
         })
         .collect()
+}
+
+/// The claims that still hold: their process runs and renewed them within
+/// [`CLAIM_TTL`].
+fn live_claims(claims: Vec<Reservation>, now: Timestamp) -> Vec<Reservation> {
+    claims
+        .into_iter()
+        .filter(|claim| {
+            crate::services::agent_active_jobs::process_alive(claim.pid) && claim.at.parse::<Timestamp>().is_ok_and(|at| now.duration_since(at) < CLAIM_TTL)
+        })
+        .collect()
+}
+
+/// Each provider's claimed tickets, by their ID alone.
+fn claims_of(claims: &[Reservation]) -> HashMap<String, Vec<String>> {
+    let mut by_provider: HashMap<String, Vec<String>> = HashMap::new();
+    for claim in claims {
+        let ticket = claim.key.rsplit('\n').next().unwrap_or(&claim.key).to_string();
+        by_provider.entry(claim.provider.clone()).or_default().push(ticket);
+    }
+    by_provider
 }
 
 fn count(jobs: HashMap<String, String>) -> HashMap<String, usize> {

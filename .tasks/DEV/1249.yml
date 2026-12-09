@@ -1,0 +1,24 @@
+title: 'Load supervisor: a job''s processes stay stopped (SIGSTOP) for good when the lotar process that paused them dies'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T01:48:19.590894+00:00
+modified: 2026-12-09T01:48:23.867118+00:00
+relationships:
+  related:
+  - DEV-1241
+  - DEV-1188
+description: |-
+  Found in the review of DEV-1241.
+
+  - Only the `LoadPause` in the job's own lotar process sends SIGCONT (`crates/lotar-agent/src/services/agent_job_service/load_pause.rs`: `resume`, `Drop`). If that process is killed or crashes while the job is paused, nobody continues the stopped agent CLI, builds and tests.
+  - The next supervisor step drops the job from `paused` once its record is gone (`load_supervisor.rs` `step`), but nothing continues its processes. A SIGTERM from the owner-death handling (DEV-1188) or a takeover stays pending on a stopped process, so they keep their memory until someone kills them by hand.
+  - Done when: a job taken over, failed or cleaned up after its owner died sends SIGCONT to its worktree's processes before SIGTERM, with a test.
+history:
+- at: 2026-12-09T01:48:23.867118+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

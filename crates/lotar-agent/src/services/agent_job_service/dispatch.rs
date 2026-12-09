@@ -53,6 +53,9 @@ pub(super) fn process_pending_queue() {
                     // A full provider sends the job to a fallback with a free
                     // slot (DEV-1085).
                     let mut slots = crate::services::provider_gate::ProviderSlots::admit(&pending.tasks_dir, &own_providers(&registry));
+                    // A `queue: first` job doesn't wait behind the claims of
+                    // other `first` entries (DEV-1243).
+                    slots.set_first(profile_first(&profile));
                     let choice = registry
                         .jobs
                         .get(&pending.job_id)

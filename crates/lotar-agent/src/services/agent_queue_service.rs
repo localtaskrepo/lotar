@@ -464,6 +464,11 @@ pub struct AgentQueueEntry {
     /// queued, takes its profile's `quota_function` at dispatch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quota_function: Option<String>,
+    /// Its profile is `queue: first` (DEV-1243), read as it is placed: it
+    /// starts before every entry that isn't, and claims the next free
+    /// provider slot on the machine while its provider is full.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
 }
 
 /// A moved entry and its place in the queue, from 1.
@@ -566,6 +571,7 @@ impl AgentQueueEntry {
             ticket_created: None,
             queued_on_done: None,
             quota_function: quota_function_of(req.quota_function.as_deref()),
+            first: false,
         }
     }
 
@@ -1673,6 +1679,7 @@ fn entries_wait_for(
                 }
                 return "starting".to_string();
             }
+            provider_slots.set_first(entry.first);
             let QueueRoute { scope, fallback, skipped, .. } = entry_route(tasks_dir, entry, pauses, Some(&provider_slots));
             // Why its usage fallback entries don't take it either (DEV-1085).
             let with_skipped = |reason: String| {
@@ -2037,7 +2044,7 @@ fn ticket_priority(tasks_dir: &Path, ticket_id: &str) -> Option<String> {
 /// Put `entry` in its place (DEV-786): a pinned one right after the
 /// nearest entry before it when a worker took it that is still queued (else
 /// first), else after the last entry not pinned that starts before it by
-/// priority (the project's configured order, highest first, an unknown one
+/// its profile's `queue: first` (DEV-1243), priority (the project's configured order, highest first, an unknown one
 /// as the default), kind and arrival, else before the first entry not
 /// pinned, else at the end. An entry a worker took also goes back before
 /// the pinned ones that were after it then (DEV-964).
@@ -2049,6 +2056,7 @@ fn place(tasks_dir: &Path, pending: &mut Vec<AgentQueueEntry>, mut entry: AgentQ
     if entry.quota_function.is_none() {
         entry.quota_function = crate::services::agent_job_service::profile_quota_function(tasks_dir, &entry.request());
     }
+    entry.first = crate::services::agent_job_service::profile_starts_first(tasks_dir, &entry.request());
     let (before, after) = std::mem::take(&mut entry.taken_between);
     let latest = after.iter().filter_map(|key| pending.iter().position(|item| item.pinned && entry_key(item) == *key)).min().unwrap_or(pending.len());
     if entry.pinned {
@@ -2071,7 +2079,7 @@ fn place(tasks_dir: &Path, pending: &mut Vec<AgentQueueEntry>, mut entry: AgentQ
         });
         let rank = |value: &str| order.iter().position(|known| known.eq_ignore_ascii_case(value));
         let priority = item.priority.as_deref().and_then(rank).or_else(|| default.as_deref().and_then(rank)).unwrap_or(0);
-        (std::cmp::Reverse(priority), item.kind_rank(), item.queued_at.clone())
+        (!item.first, std::cmp::Reverse(priority), item.kind_rank(), item.queued_at.clone())
     };
     let own = key(&entry);
     let index = pending
@@ -2235,6 +2243,9 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
     // another tasks folder's worker counts the slots this pass takes.
     let own_jobs = AgentJobService::active_jobs();
     let mut provider_slots = crate::services::provider_gate::ProviderSlots::admit(tasks_dir, &AgentJobService::active_job_providers());
+    // This folder's `queue: first` claims are made again below by the
+    // entries that still wait for their provider's slot (DEV-1243).
+    provider_slots.drop_claims(tasks_dir);
     with_locked_queue(tasks_dir, |state| {
         let mut slots = match job_slots(tasks_dir, &state.pending, own_jobs.clone()) {
             Ok(slots) => slots,
@@ -2292,6 +2303,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 keep.push(entry);
                 continue;
             }
+            provider_slots.set_first(entry.first);
             let QueueRoute { scope, fallback, fallback_why, t3_default, .. } = entry_route(tasks_dir, &entry, &pauses, Some(&provider_slots));
             // A job paused on a usage limit waits for the reset (DEV-584),
             // unless it moves to its profile's usage fallback (DEV-986).
@@ -2332,6 +2344,11 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
             }
             let on_mac = mac_free && slots.take(&entry);
             if !on_mac && !reserve_on_host(tasks_dir, &entry) {
+                // A `queue: first` entry that waits only for its provider's
+                // slot keeps the next free one on the machine (DEV-1243).
+                if entry.first && provider_full && !memory_held && slots.wait_reason(entry_project(&entry).as_deref()).is_none() {
+                    provider_slots.claim_first(tasks_dir, &entry.ticket_id, &scope.provider);
+                }
                 keep.push(entry);
                 continue;
             }
@@ -3897,6 +3914,119 @@ mod tests {
         crate::services::agent_active_jobs::unregister(&other, "job-elsewhere");
         let taken = dequeue_startable(&tasks_dir, false, false).unwrap();
         assert_eq!(taken.len(), 1, "the other repository's job ended: one slot is free, the two taken entries keep theirs until their jobs end");
+    }
+
+    /// A tasks folder whose profiles all run on Codex, `triage` with
+    /// `queue: first` (DEV-1243), with one ticket per priority given.
+    fn first_queue(dir: &Path, folder: &str, priorities: &[&str]) -> PathBuf {
+        let tasks_dir = dir.join(folder).join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            "agent:\n  provider_gate:\n    max_parallel_jobs: 1\nagents:\n  triage:\n    runner: t3\n    provider: codex\n    queue: first\n  fix:\n    runner: t3\n    provider: codex\n  merge:\n    runner: t3\n    provider: codex\n  release:\n    runner: t3\n    provider: codex\n",
+        )
+        .unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        for (id, priority) in priorities.iter().enumerate() {
+            std::fs::write(
+                tasks_dir.join(format!("TEST/{}.yml", id + 1)),
+                format!("title: Work\nstatus: Todo\npriority: {priority}\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n"),
+            )
+            .unwrap();
+        }
+        tasks_dir
+    }
+
+    fn queue_agent(tasks_dir: &Path, ticket: &str, agent: &str) {
+        AgentQueueService::enqueue(tasks_dir, AgentQueueEntry { agent: agent.into(), ..entry(ticket) }.request()).unwrap();
+    }
+
+    /// DEV-1243: a `queue: first` profile's entry starts before every other
+    /// entry, also of a higher priority; the others keep their order.
+    #[test]
+    fn dev1243_a_first_profile_starts_before_every_other_kind() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = first_queue(dir.path(), "one", &["High", "High", "High", "Low", "Low"]);
+        queue_agent(&tasks_dir, "TEST-1", "fix");
+        queue_agent(&tasks_dir, "TEST-2", "merge");
+        queue_agent(&tasks_dir, "TEST-3", "release");
+        queue_agent(&tasks_dir, "TEST-4", "triage");
+        queue_agent(&tasks_dir, "TEST-5", "triage");
+        let order: Vec<String> = AgentQueueService::list_pending(&tasks_dir).unwrap().iter().map(|entry| entry.ticket_id.clone()).collect();
+        assert_eq!(order, ["TEST-4", "TEST-5", "TEST-3", "TEST-2", "TEST-1"]);
+        assert!(read_state(&tasks_dir).unwrap().pending[0].first, "the entry says it starts first");
+    }
+
+    /// DEV-1243: with the provider gate full, a `queue: first` entry
+    /// waiting in one tasks folder takes the next free slot on the machine,
+    /// though another folder's worker runs its pass first.
+    #[test]
+    fn dev1243_a_first_entry_takes_the_next_free_slot_across_folders() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let standards = first_queue(dir.path(), "standards", &["Low"]);
+        let other = first_queue(dir.path(), "other", &["High", "High"]);
+        queue_agent(&standards, "TEST-1", "triage");
+        queue_agent(&other, "TEST-1", "fix");
+        queue_agent(&other, "TEST-2", "fix");
+        // A Codex job of a third folder holds the gate's one slot.
+        let third = dir.path().join("third/.tasks");
+        std::fs::create_dir_all(&third).unwrap();
+        let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+            "job_id": "job-elsewhere", "ticket_id": "OTH-1", "runner": "t3", "provider": "codex",
+            "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+        }))
+        .unwrap();
+        crate::services::agent_active_jobs::register(&third, &record);
+
+        assert!(dequeue_startable(&standards, false, false).unwrap().is_empty(), "the gate is full");
+        crate::services::agent_active_jobs::unregister(&third, "job-elsewhere");
+
+        // The other folder's worker runs first, but leaves the slot.
+        assert!(dequeue_startable(&other, false, false).unwrap().is_empty(), "the slot is kept for the triage job");
+        let pending = AgentQueueService::list_pending(&other).unwrap();
+        let why = entries_wait_for(&other, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
+        assert!(why[0].contains("the next kept for the queue: first job of TEST-1"), "{why:?}");
+
+        let taken = dequeue_startable(&standards, false, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
+        // The claim ended with the start: the fixes wait for the slot it took.
+        let why = entries_wait_for(&other, WorkerState::Active, &pending, &[], &[], Holds::default(), true);
+        assert!(why[0].starts_with("waiting for a free codex slot (1 of agent.provider_gate.max_parallel_jobs 1 running)"), "{why:?}");
+        assert!(!why[0].contains("kept"), "{why:?}");
+    }
+
+    /// DEV-1243: a `queue: first` entry that no longer waits for its
+    /// provider's slot gives its claim up on its worker's next pass.
+    #[test]
+    fn dev1243_a_claim_ends_when_its_entry_leaves_the_queue() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let standards = first_queue(dir.path(), "standards", &["Low"]);
+        let other = first_queue(dir.path(), "other", &["High"]);
+        queue_agent(&standards, "TEST-1", "triage");
+        queue_agent(&other, "TEST-1", "fix");
+        let third = dir.path().join("third/.tasks");
+        std::fs::create_dir_all(&third).unwrap();
+        let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+            "job_id": "job-elsewhere", "ticket_id": "OTH-1", "runner": "t3", "provider": "codex",
+            "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+        }))
+        .unwrap();
+        crate::services::agent_active_jobs::register(&third, &record);
+        assert!(dequeue_startable(&standards, false, false).unwrap().is_empty());
+        crate::services::agent_active_jobs::unregister(&third, "job-elsewhere");
+
+        AgentQueueService::remove(&standards, "TEST-1").unwrap();
+        queue_agent(&standards, "TEST-1", "fix");
+        assert!(dequeue_startable(&standards, false, false).unwrap().len() == 1, "the standards fix takes the slot as any job would");
+        assert!(dequeue_startable(&other, false, false).unwrap().is_empty(), "the gate is full again");
+        crate::services::provider_gate::release(&standards, "TEST-1", None);
+        assert_eq!(dequeue_startable(&other, false, false).unwrap().len(), 1, "no claim is left behind");
     }
 
     /// A queue folder whose `fix` profile runs on Claude and falls back to

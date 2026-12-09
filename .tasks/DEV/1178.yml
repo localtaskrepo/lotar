@@ -1,11 +1,11 @@
 title: 'A job whose lotar process exits while it waits for the check lock or CI fails instead of waiting again: 36 merges from 12-04 to 12-07'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-08T10:23:14.770016+00:00
-modified: 2026-12-09T01:20:02.551647+00:00
+modified: 2026-12-09T01:53:34.552791+00:00
 relationships:
   related:
   - standards:STD-748
@@ -60,6 +60,58 @@ comments:
     - Also ran `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean) and `rustfmt --check` on the 3 changed files (clean). `npm ci` passed. Full suites and the live check-lock repro not run: the merge runs the suites.
     - Minor, filed: [DEV-1245](https://lotar.pyxzl.net/task/DEV-1245): `docs/help/automation.md:281` (`job_paused`) still describes only the can't-resume case.
     - Minor, filed: [DEV-1246](https://lotar.pyxzl.net/task/DEV-1246): the `<ticket>.takeovers` counter files are never removed, and a normal job end doesn't reset them.
+- date: 2026-12-09T01:52:58.466115+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/48206506021 failed on `ac6f88991506`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 48206506021 --log-failed`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4725918Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4726184Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1851 filtered out; finished in 0.07s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4726832Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4727154Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4727394Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4728199Z     ^[[0m^[[31;1mthread 'dev510_t3_session_test::a_t3_job_killed_before_its_session_started_fails_once_taken_over' (76864) panicked at crates/lotar-lib/tests/dev510_t3_session_test.rs:343:5:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4732035Z     ^[[31;1massertion `left == right` failed: AgentJob { id: \"job-20261209T015240.406Z-1\", ticket_id: \"TEST-1\", project: Some(\"TEST\"), runner: \"t3\", agent: Some(\"fixer\"), status: \"paused\", created_at: \"2026-12-09T01:52:40.411835126+00:00\", orphaned_since: None, stalled_since: None, queued_at: None, started_at: Some(\"2026-12-09T01:52:40.411835126+00:00\"), finished_at: Some(\"2026-12-09T01:52:40.432743848+00:00\"), exit_code: None, last_message: Some(\"The lotar process running the job exited before the job ended, before it started an agent session. Paused, not failed: the job runs again in a new session, first in the queue.\"), summary: Some(\"The lotar process running the job exited before the job ended, before it started an agent session. Paused, not failed: the job runs again in a new session, first in the queue.\"), session_id: None, worktree_path: None, worktree_branch: None, model: Some(\"m\"), effort: None, usage: None, question: None, host: None }^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4734154Z       left: \"paused\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4734300Z      right: \"failed\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4734432Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4734595Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4734886Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4735168Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4735446Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4735716Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4735999Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4736313Z        3: core::panicking::assert_failed::<alloc::string::String, &str>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4736753Z        4: <integration::dev510_t3_session_test::a_t3_job_killed_before_its_session_started_fails_once_taken_over::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4737372Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4737746Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4738163Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4738353Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:40.4738559Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2863685Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2864325Z ^[[31;1m     Summary^[[0m [ 108.784s] ^[[1m2119^[[0m/^[[1m3065^[[0m tests run: ^[[1m2118^[[0m ^[[32;1mpassed^[[0m, ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2865242Z ^[[31;1m        FAIL^[[0m [   0.077s] (2116/3065) ^[[35;1mlotar-lib::integration^[[0m ^[[36mdev510_t3_session_test^[[0m^[[36m::^[[0m^[[34;1ma_t3_job_killed_before_its_session_started_fails_once_taken_over^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2865738Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2865862Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2865925Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2866212Z     test dev510_t3_session_test::a_t3_job_killed_before_its_session_started_fails_once_taken_over ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2866441Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2866498Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2866572Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2866622Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2866858Z         dev510_t3_session_test::a_t3_job_killed_before_its_session_started_fails_once_taken_over\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2867046Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2867229Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1851 filtered out; finished in 0.07s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2867484Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2867662Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2867775Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2868204Z     ^[[0m^[[31;1mthread 'dev510_t3_session_test::a_t3_job_killed_before_its_session_started_fails_once_taken_over' (76864) panicked at crates/lotar-lib/tests/dev510_t3_session_test.rs:343:5:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2870666Z     ^[[31;1massertion `left == right` failed: AgentJob { id: \"job-20261209T015240.406Z-1\", ticket_id: \"TEST-1\", project: Some(\"TEST\"), runner: \"t3\", agent: Some(\"fixer\"), status: \"paused\", created_at: \"2026-12-09T01:52:40.411835126+00:00\", orphaned_since: None, stalled_since: None, queued_at: None, started_at: Some(\"2026-12-09T01:52:40.411835126+00:00\"), finished_at: Some(\"2026-12-09T01:52:40.432743848+00:00\"), exit_code: None, last_message: Some(\"The lotar process running the job exited before the job ended, before it started an agent session. Paused, not failed: the job runs again in a new session, first in the queue.\"), summary: Some(\"The lotar process running the job exited before the job ended, before it started an agent session. Paused, not failed: the job runs again in a new session, first in the queue.\"), session_id: None, worktree_path: None, worktree_branch: None, model: Some(\"m\"), effort: None, usage: None, question: None, host: None }^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2873266Z       left: \"paused\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2873465Z      right: \"failed\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2873650Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2873878Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2874293Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2874696Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2875106Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2875514Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2875942Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2876398Z        3: core::panicking::assert_failed::<alloc::string::String, &str>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2876956Z        4: <integration::dev510_t3_session_test::a_t3_job_killed_before_its_session_started_fails_once_taken_over::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2877620Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2877992Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2878431Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2878623Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2879035Z ^[[33;1mwarning^[[0m: ^[[1m946^[[0m/^[[1m3065^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.2989430Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T01:52:41.3016964Z ##[error]Process completed with exit code 100.\n```.\n\n- Rebased `agent/DEV-1178` onto `main` (`edf3000ed4ab`): `ac6f88991506`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48206506021'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48206506021'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48206506021'
+    next: The merge agent takes over in a new session
+- date: 2026-12-09T01:53:19.700899+00:00
+  author: claude
+  text: |-
+    Merge stopped: CI fails on an older test that expects the behaviour this fix changes.
+
+    - Run https://github.com/localtaskrepo/lotar/actions/runs/48206506021 on `ac6f88991` (rebased onto `edf3000ed`), failed twice.
+    - Failing: `dev510_t3_session_test::a_t3_job_killed_before_its_session_started_fails_once_taken_over` (`crates/lotar-lib/tests/dev510_t3_session_test.rs:343`). It is DEV-593's test: a T3 job killed while a `job_started` rule runs, before its session, must be `failed` once and run `job_failed` once.
+    - With the fix it is `paused` and runs again first in the queue, which is what DEV-1178 asks. The fix agent's targeted run (`-p lotar-agent`) didn't include this `lotar-lib` test.
+    - nextest stopped at this failure (946 of 3065 tests not run), so other tests may also expect the old behaviour.
+    - Not merged; nothing pushed; branch unchanged.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: CI run stopped at the first failing test
+    - command: npm run -s test:agent
+      result: failed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48206506021 (also on rerun)
+    - command: npm run -s smoke
+      result: not_run
+      reason: CI run stopped at the first failing test
+    next: Update or keep the DEV-593 test, then merge again
+- date: 2026-12-09T01:53:21.610469+00:00
+  author: claude
+  text: |-
+    DEV-593's test expects a job killed before its session to fail; DEV-1178 now pauses and reruns it. Update that test to the new behaviour?
+
+    Options:
+    - fix: @fix updates the DEV-593 test (paused, rerun, no job_failed) and runs lotar-lib tests (recommended)
+    - keep: keep failing jobs killed during a job_started rule; @fix narrows the change
+  question:
+    options:
+    - key: fix
+      label: '@fix updates the DEV-593 test (paused, rerun, no job_failed) and runs lotar-lib tests'
+    - key: keep
+      label: keep failing jobs killed during a job_started rule; @fix narrows the change
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfdf52dfef28d535f9bbdca72b13144c8073f0faa3705512dc4d9602c6970259
 description: |-
@@ -143,4 +195,25 @@ history:
     new: '@merge'
   - field: tags
     old: health, agent-jobs, review-passed
+    new: health, agent-jobs
+- at: 2026-12-09T01:53:33.638900+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, live-pending
+- at: 2026-12-09T01:53:34.159461+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-09T01:53:34.552791+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agent-jobs, live-pending
     new: health, agent-jobs

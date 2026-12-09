@@ -1,0 +1,29 @@
+title: 'Load supervisor: pausing a job in a hand-made worktree also stops the owner''s own shells and editors working there'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T01:48:25.092146+00:00
+modified: 2026-12-09T01:48:28.784781+00:00
+relationships:
+  related:
+  - DEV-1241
+  - DEV-581
+description: |-
+  Found in the review of DEV-1241.
+
+  - `job_processes` (`crates/lotar-agent/src/services/agent_job_service/load_pause.rs`) stops every process whose working directory is in the job's `worktree_path`, with all processes below them.
+  - `prepare_worktree` (`agent_job_service/worktree.rs`, DEV-581) runs a job in a worktree made by hand when the ticket's branch is checked out there. `worktree_context_at` does the same for a continued session's folder. The owner's terminal, editor or interactive agent session in that worktree would then be SIGSTOPped along with the job.
+  - Done when: only the job's own processes stop there, for example the runner's and session agent's trees, or processes started after the job, with a test.
+history:
+- at: 2026-12-09T01:48:27.644899+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-581"]}'
+- at: 2026-12-09T01:48:28.784781+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
