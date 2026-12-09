@@ -303,6 +303,104 @@
         }
       }
     },
+    "/api/agent-usage": {
+      "get": {
+        "summary": "Agent usage report",
+        "description": "Agent jobs summed from the usage history (`usage-history.jsonl` in each log folder), which keeps a line per ended job after log cleanup (DEV-1293). `totals` covers every matching job; `rows` holds one group per `key` (and `split`), sorted by them. Unknown parameters and dimensions are a 400.",
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "project",
+                "ticket",
+                "profile",
+                "kind",
+                "runner",
+                "provider",
+                "model",
+                "outcome"
+              ]
+            },
+            "description": "Dimension to group by (default `day`; `week` starts Monday, UTC)."
+          },
+          {
+            "name": "split",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "project",
+                "ticket",
+                "profile",
+                "kind",
+                "runner",
+                "provider",
+                "model",
+                "outcome"
+              ]
+            },
+            "description": "Second dimension dividing each group."
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only this project's tickets."
+          },
+          {
+            "name": "ticket",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only this ticket, with its earlier IDs after a move."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Jobs that ended at or after this day (YYYY-MM-DD) or RFC 3339 time."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Jobs that ended before this RFC 3339 time, or on or before this day."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeAgentUsageReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "post": {
         "summary": "Create agent job",
@@ -10774,6 +10872,227 @@
           "data"
         ]
       },
+      "AgentUsageTotals": {
+        "type": "object",
+        "description": "Agent jobs summed from the usage history: a group's or the whole report's totals.",
+        "properties": {
+          "jobs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cancelled": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "paused": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Paused jobs, for any reason; `usage_limit_pauses` of them on a provider's usage limit."
+          },
+          "usage_limit_pauses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stalled": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jobs lotar marked stalled (no output for `stall_timeout_seconds`)."
+          },
+          "takeovers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jobs that took over a T3 Code thread that ran again without a job."
+          },
+          "review_jobs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "fix_jobs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "merge_jobs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rework_jobs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Fix jobs that ended after a review of the same ticket: its review → fix rounds (a ticket's first fix job is often its implementation)."
+          },
+          "tickets": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Distinct tickets."
+          },
+          "metered_jobs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jobs that reported token counts: the token sums cover only these."
+          },
+          "input_tokens": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "All input tokens, including cached ones and cache writes."
+          },
+          "cached_input_tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "output_tokens": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "turns": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cost_usd": {
+            "type": "number",
+            "description": "USD as the agents reported it."
+          },
+          "list_price_cost_usd": {
+            "type": "number",
+            "description": "USD at the configured list prices, of the `priced_jobs` that had one."
+          },
+          "priced_jobs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queued_secs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Seconds jobs waited in the queue."
+          },
+          "running_secs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Seconds jobs ran."
+          }
+        },
+        "required": [
+          "jobs",
+          "completed",
+          "failed",
+          "cancelled",
+          "paused",
+          "usage_limit_pauses",
+          "stalled",
+          "takeovers",
+          "review_jobs",
+          "fix_jobs",
+          "merge_jobs",
+          "rework_jobs",
+          "tickets",
+          "metered_jobs",
+          "input_tokens",
+          "cached_input_tokens",
+          "cache_write_tokens",
+          "output_tokens",
+          "turns",
+          "cost_usd",
+          "list_price_cost_usd",
+          "priced_jobs",
+          "queued_secs",
+          "running_secs"
+        ]
+      },
+      "AgentUsageRow": {
+        "description": "One group of an agent usage report, with its totals.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AgentUsageTotals"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The group's day, week, project, ticket, profile, round, runner, provider, model or outcome; `(none)` when the job had none."
+              },
+              "split": {
+                "type": "string",
+                "description": "The second grouping's value, when `split` was asked."
+              }
+            },
+            "required": [
+              "key"
+            ]
+          }
+        ]
+      },
+      "AgentUsageReport": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "project",
+              "ticket",
+              "profile",
+              "kind",
+              "runner",
+              "provider",
+              "model",
+              "outcome"
+            ]
+          },
+          "split": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "project",
+              "ticket",
+              "profile",
+              "kind",
+              "runner",
+              "provider",
+              "model",
+              "outcome"
+            ]
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AgentUsageTotals"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentUsageRow"
+            }
+          }
+        },
+        "required": [
+          "group",
+          "totals",
+          "rows"
+        ]
+      },
+      "EnvelopeAgentUsageReport": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AgentUsageReport"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "AgentJob": {
         "type": "object",
         "properties": {
@@ -11946,7 +12265,8 @@
             "type": "string",
             "enum": [
               "new",
-              "resumed"
+              "resumed",
+              "taken_over"
             ]
           },
           "configured": {

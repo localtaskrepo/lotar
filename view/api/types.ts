@@ -1931,6 +1931,72 @@ export interface AgentJobUsage {
     context_size?: number
 }
 
+/** Agent jobs summed from the usage history (DEV-1293): a group's or the whole report's totals. */
+export interface AgentUsageTotals {
+    jobs: number
+    completed: number
+    failed: number
+    cancelled: number
+    /** Paused jobs, for any reason; `usage_limit_pauses` of them on a provider's usage limit. */
+    paused: number
+    usage_limit_pauses: number
+    /** Jobs lotar marked stalled (no output for `stall_timeout_seconds`). */
+    stalled: number
+    /** Jobs that took over a T3 Code thread that ran again without a job. */
+    takeovers: number
+    review_jobs: number
+    fix_jobs: number
+    merge_jobs: number
+    /** Fix jobs that ended after a review of the same ticket: its review → fix rounds (a ticket's first fix job is often its implementation). */
+    rework_jobs: number
+    /** Distinct tickets. */
+    tickets: number
+    /** Jobs that reported token counts: the token sums cover only these. */
+    metered_jobs: number
+    /** All input tokens, including cached ones and cache writes. */
+    input_tokens: number
+    cached_input_tokens: number
+    cache_write_tokens: number
+    output_tokens: number
+    turns: number
+    /** USD as the agents reported it. */
+    cost_usd: number
+    /** USD at the configured list prices, of the `priced_jobs` that had one. */
+    list_price_cost_usd: number
+    priced_jobs: number
+    /** Seconds jobs waited in the queue and ran. */
+    queued_secs: number
+    running_secs: number
+}
+
+/** One group of an agent usage report; `split` is the second grouping's value when one was asked. */
+export interface AgentUsageRow extends AgentUsageTotals {
+    key: string
+    split?: string
+}
+
+export type AgentUsageDimension =
+    'day' | 'week' | 'project' | 'ticket' | 'profile' | 'kind' | 'runner' | 'provider' | 'model' | 'outcome'
+
+/** `GET /api/agent-usage`. */
+export interface AgentUsageReport {
+    group: AgentUsageDimension
+    split?: AgentUsageDimension
+    totals: AgentUsageTotals
+    rows: AgentUsageRow[]
+}
+
+export interface AgentUsageQuery {
+    group?: AgentUsageDimension
+    split?: AgentUsageDimension
+    project?: string
+    ticket?: string
+    /** RFC 3339 time or a day (YYYY-MM-DD). */
+    since?: string
+    /** RFC 3339 time or a day; a day counts in full. */
+    until?: string
+}
+
 export interface AgentJobCreateRequest {
     ticket_id: string
     prompt: string
@@ -2372,7 +2438,7 @@ export interface AgentJobMcpServer {
 
 export interface AgentJobRunSession {
     name: string
-    /** `new` or `resumed`. */
+    /** `new`, `resumed` or `taken_over` (a takeover of a T3 Code thread that ran again). */
     mode: string
     /** The profile's `session`: `new`, `continue` or `fresh`. */
     configured?: string

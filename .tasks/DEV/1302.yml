@@ -1,11 +1,26 @@
 title: Something copies lotar's Cargo.toml and Cargo.lock into $TMPDIR, which breaks every Rust repo's gate
-status: InProgress
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-10T02:39:41.459757+00:00
-modified: 2026-12-10T02:44:58.867716+00:00
+modified: 2026-12-10T02:46:55.829769+00:00
+relationships:
+  related:
+  - DEV-1231
+  - standards:STD-847
+comments:
+- date: 2026-12-10T02:46:36.413919+00:00
+  author: claude
+  text: |-
+    No lotar code writes into $TMPDIR: an agent's own shell command in DEV-1231's job did; the gate fix goes to standards as STD-847.
+
+    - The stray files match `agent/DEV-1231`'s harnessmux 0.6.2 bump (blob of `Cargo.toml` = `0bb890d03` on `agent/DEV-1232`)
+    - `lotar agent logs job-20261210T010640.964Z-8` (DEV-1231, t3): at 01:23:28 UTC (17:23 PST) the agent ran `cp Cargo.toml Cargo.lock "$TMPDIR"/ 2>/dev/null` before a test run, besides its scratchpad copy, and never removed it
+    - No test, script or release step copies the workspace manifest: `grep` over `crates/`, `smoke/`, `scripts/`, workflows finds only small fixture manifests in temp dirs of their own
+    - `$TMPDIR` holds no `Cargo.*` now (chief of staff moved them)
+    - A per-job TMPDIR in lotar wouldn't help: t3 jobs run in T3 Code's process, not lotar's
+    - Durable fix filed in standards: STD-847 (`gate:stray-tmpdir-workspace`), the gate's `gate-*` snapshot is not fooled by a manifest above it
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31775a0eeb8fd6456b4b5385cedff6d6243636577a45ce4b792a6fe59f7e9f49
 description: 'Found 2026-12-09 18:50 PST (chief of staff): $TMPDIR (/private/var/folders/sd/…/T) held lotar''s workspace Cargo.toml and Cargo.lock, written 17:23 PST, without crates/. The standards gate runs cargo in a temp folder under $TMPDIR, so cargo took that file as the workspace root and failed ("failed to read …/T/crates/lotar-lib/Cargo.toml"): staff''s commit and push hooks failed, and STAF-114/115 commits waited unpushed. Done on the spot: moved both files to the chief of staff''s scratchpad (stray-tmpdir-cargo), and staff''s gate passed. Check: find which job, test or script writes Cargo.toml into $TMPDIR (lotar tests, release or merge scripts around 17:23, and lotar agent list-jobs at that time). Done: it writes into a folder of its own and removes it, with a test; the gate could also refuse to run under a stray workspace file in $TMPDIR (standards gate).'
@@ -28,3 +43,21 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31775a0eeb8fd6456b4b5385cedff6d6243636577a45ce4b792a6fe59f7e9f49
+- at: 2026-12-10T02:46:37.090758+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1231"]}'
+- at: 2026-12-10T02:46:38.850083+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-847"]}'
+- at: 2026-12-10T02:46:55.829769+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

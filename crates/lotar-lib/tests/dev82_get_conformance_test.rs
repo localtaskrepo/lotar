@@ -81,6 +81,12 @@ fn seed(api: &ApiServer, root: &Path, tasks_dir: &Path) -> Fixture {
     std::fs::create_dir_all(&logs).unwrap();
     let header = json!({"type": "header", "job_id": JOB_ID, "ticket_id": task, "runner": "t3", "agent_profile": "fix", "created_at": "2026-12-09T10:00:00Z"});
     std::fs::write(logs.join(format!("{JOB_ID}.jsonl")), format!("{header}\n")).unwrap();
+    // DEV-1293: one ended job in the usage history, so /api/agent-usage answers a group.
+    let usage = json!({"job_id": "job-dev1293", "ticket_id": task, "project": "TEST", "finished_at": "2026-12-09T10:05:00Z",
+        "started_at": "2026-12-09T10:00:00Z", "agent_profile": "fix", "round_kind": "fix", "runner": "claude", "provider": "claude",
+        "outcome": "completed", "input_tokens": 1200, "cached_input_tokens": 800, "output_tokens": 300, "cost_usd": 0.12,
+        "list_price_cost_usd": 0.12, "turns": 4, "running_secs": 300});
+    std::fs::write(logs.join("usage-history.jsonl"), format!("{usage}\n")).unwrap();
 
     let reports = tasks_dir.join("@reports");
     std::fs::create_dir_all(&reports).unwrap();
@@ -123,6 +129,7 @@ fn recipe(path: &str, fx: &Fixture) -> Option<(String, Vec<(&'static str, String
         "/api/sync/reports/list" => plain(path),
         "/api/sync/reports/get" => Some((path.into(), q(&[("path", REPORT)]))),
         "/api/sprints/summary" | "/api/sprints/burndown" => Some((path.into(), q(&[("sprint", &fx.sprint)]))),
+        "/api/agent-usage" => Some((path.into(), q(&[("group", "project"), ("split", "outcome")]))),
         "/api/sprints/velocity" => Some((path.into(), q(&[("include_active", "true")]))),
         "/api/activity/feed" | "/api/activity/series" | "/api/activity/authors" | "/api/activity/changed_tasks" => plain(path),
         "/api/status" | "/api/whoami" | "/api/agents/profiles" | "/api/config/inspect" | "/api/branding" => plain(path),

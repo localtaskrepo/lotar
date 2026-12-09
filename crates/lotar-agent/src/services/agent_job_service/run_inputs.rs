@@ -182,7 +182,7 @@ pub(super) fn takeover_inputs(request: &str, agent_profile: Option<String>, prof
         agent_profile,
         model: profile.model.clone(),
         effort: profile.effort.clone(),
-        session: Some(AgentJobRunSession { name: session.to_string(), mode: "resumed".to_string(), configured: Some(session_label(profile).to_string()) }),
+        session: Some(AgentJobRunSession { name: session.to_string(), mode: "taken_over".to_string(), configured: Some(session_label(profile).to_string()) }),
         ..AgentJobRunSettings::default()
     };
     inputs(&prompt, settings, std::iter::empty())

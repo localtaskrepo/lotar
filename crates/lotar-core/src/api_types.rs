@@ -764,6 +764,68 @@ impl AgentJobUsage {
     }
 }
 
+/// Agent jobs summed from the usage history (DEV-1293): a group's or the whole report's totals.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct AgentUsageTotals {
+    pub jobs: u64,
+    pub completed: u64,
+    pub failed: u64,
+    pub cancelled: u64,
+    /// Paused jobs, for any reason; `usage_limit_pauses` of them on a provider's usage limit.
+    pub paused: u64,
+    pub usage_limit_pauses: u64,
+    /// Jobs lotar marked stalled (no output for `stall_timeout_seconds`).
+    pub stalled: u64,
+    /// Jobs that took over a T3 Code thread that ran again without a job.
+    pub takeovers: u64,
+    /// Jobs by round: implement and other jobs count in `jobs` only.
+    pub review_jobs: u64,
+    pub fix_jobs: u64,
+    pub merge_jobs: u64,
+    /// Fix jobs that ended after a review of the same ticket: its review → fix rounds (a ticket's first fix job is
+    /// often its implementation).
+    pub rework_jobs: u64,
+    /// Distinct tickets.
+    pub tickets: u64,
+    /// Jobs that reported token counts: the token sums cover only these (T3 Code jobs often report turns only).
+    pub metered_jobs: u64,
+    /// All input tokens, including cached ones and cache writes.
+    pub input_tokens: u64,
+    pub cached_input_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub output_tokens: u64,
+    pub turns: u64,
+    /// USD as the agents reported it.
+    pub cost_usd: f64,
+    /// USD at the configured list prices, of the `priced_jobs` that had one.
+    pub list_price_cost_usd: f64,
+    pub priced_jobs: u64,
+    /// Seconds jobs waited in the queue and ran.
+    pub queued_secs: u64,
+    pub running_secs: u64,
+}
+
+/// One group of an agent usage report: `key` is the day, week, project, ticket, profile, round, runner, provider,
+/// model or outcome; `split` the second grouping's value when one was asked.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct AgentUsageRow {
+    pub key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<String>,
+    #[serde(flatten)]
+    pub totals: AgentUsageTotals,
+}
+
+/// `GET /api/agent-usage` and `lotar agent usage` (DEV-1293).
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct AgentUsageReport {
+    pub group: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split: Option<String>,
+    pub totals: AgentUsageTotals,
+    pub rows: Vec<AgentUsageRow>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AgentJob {
     pub id: String,
@@ -1750,7 +1812,8 @@ pub struct AgentJobMcpServer {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct AgentJobRunSession {
     pub name: String,
-    /// `new` or `resumed` (the next turn of an existing session).
+    /// `new`, `resumed` (the next turn of an existing session) or `taken_over` (a job that took over a T3 Code
+    /// thread that ran again without one, DEV-1293).
     pub mode: String,
     /// The profile's `session`: `new`, `continue` or `fresh`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -11,6 +11,7 @@ use crate::common::env_mutex::EnvVarGuard;
 use crate::common::fake_t3_code::FakeT3Code;
 use lotar::api_types::TaskCreate;
 use lotar::services::agent_job_service::AgentJobService;
+use lotar::services::agent_log_service::is_job_log;
 use lotar::services::task_service::TaskService;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
@@ -152,7 +153,12 @@ impl Harness {
     /// Every job log, one event per line.
     fn logs(&self) -> String {
         let logs = self.fixtures.tasks_root.join("@agent-logs");
-        std::fs::read_dir(&logs).unwrap().flatten().map(|entry| std::fs::read_to_string(entry.path()).unwrap_or_default()).collect()
+        std::fs::read_dir(&logs)
+            .unwrap()
+            .flatten()
+            .filter(|entry| is_job_log(&entry.path()))
+            .map(|entry| std::fs::read_to_string(entry.path()).unwrap_or_default())
+            .collect()
     }
 
     /// `t3 thread show` of `threads` hangs once a job's end rules ran: in its end work, not while it runs. The T3 Code
@@ -279,7 +285,7 @@ fn the_thread_of_a_cancelled_job_is_left_alone() {
     let harness = harness();
     harness.run_job("fixer", "t1");
     let logs = harness.fixtures.tasks_root.join("@agent-logs");
-    for entry in std::fs::read_dir(&logs).unwrap().flatten() {
+    for entry in std::fs::read_dir(&logs).unwrap().flatten().filter(|entry| is_job_log(&entry.path())) {
         let log = std::fs::read_to_string(entry.path()).unwrap();
         std::fs::write(entry.path(), log.replace("\"status\":\"completed\"", "\"status\":\"cancelled\"")).unwrap();
     }
@@ -524,7 +530,12 @@ fn a_new_job_settles_the_ended_threads_of_the_earlier_jobs_on_the_ticket() {
     let settled: Vec<String> = harness.commands().into_iter().filter(|command| command.starts_with("thread.settle ")).collect();
     assert_eq!(settled, ["thread.settle t1", "thread.settle t2", "thread.settle t3"], "the ended threads, oldest first; t4 still runs");
     let logs = harness.fixtures.tasks_root.join("@agent-logs");
-    let logs: String = std::fs::read_dir(&logs).unwrap().flatten().map(|entry| std::fs::read_to_string(entry.path()).unwrap_or_default()).collect();
+    let logs: String = std::fs::read_dir(&logs)
+        .unwrap()
+        .flatten()
+        .filter(|entry| is_job_log(&entry.path()))
+        .map(|entry| std::fs::read_to_string(entry.path()).unwrap_or_default())
+        .collect();
     for (thread, status) in [("t1", "failed"), ("t2", "completed"), ("t3", "interrupted")] {
         let noted = logs
             .lines()
@@ -653,7 +664,7 @@ impl Harness {
     /// Record the ticket's jobs as ended waiting for an answer: the job handed the ticket back (exit code 2).
     fn jobs_waited_for_an_answer(&self) {
         let logs = self.fixtures.tasks_root.join("@agent-logs");
-        for entry in std::fs::read_dir(&logs).unwrap().flatten().filter(|entry| entry.path().extension().is_some_and(|ext| ext == "jsonl")) {
+        for entry in std::fs::read_dir(&logs).unwrap().flatten().filter(|entry| is_job_log(&entry.path())) {
             let log = std::fs::read_to_string(entry.path()).unwrap();
             let changed = log.replace("\"status\":\"completed\"", "\"status\":\"failed\"").replace("\"exit_code\":0", "\"exit_code\":2");
             assert_ne!(log, changed, "the log has an end status");

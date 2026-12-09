@@ -118,7 +118,7 @@ impl AgentJobRecord {
 }
 
 /// Automation's variant profiles (e.g. review-after-claude) count toward their round.
-pub(super) fn round_kind(profile: Option<&str>) -> &'static str {
+pub fn round_kind(profile: Option<&str>) -> &'static str {
     match profile.unwrap_or_default().split('-').next() {
         Some("fix") => "fix",
         Some("review") => "review",
@@ -152,27 +152,17 @@ pub struct TicketAgentCost {
     pub(super) by_kind: std::collections::BTreeMap<String, AgentCostTotal>,
 }
 
-/// Sum terminal records for this ticket, including its earlier IDs after moves.
+/// Sum the ticket's ended jobs from the usage history (DEV-1293), so the total outlives the job logs, including
+/// jobs under its earlier IDs after moves.
 pub fn ticket_agent_cost(tasks_dir: &std::path::Path, task: &crate::api_types::TaskDTO) -> TicketAgentCost {
-    let root = workspace_root_of(tasks_dir);
     let mut cost = TicketAgentCost::default();
-    let mut seen = std::collections::HashSet::new();
-    for dir in job_log_dirs(tasks_dir) {
-        let Ok(ids) = AgentLogService::list_logs(&root, &dir) else { continue };
-        for id in ids {
-            let Ok(Some(header)) = AgentLogService::load_header(&root, &dir, &id) else { continue };
-            let matches = |id| crate::storage::identity::aliases_match(&header.ticket_id, id);
-            if !matches(&task.id) && !task.moved_from.iter().any(|id| matches(id)) {
-                continue;
-            }
-            let Ok(Some(status)) = AgentLogService::load_status(&root, &dir, &id) else { continue };
-            if matches!(status.status.as_str(), "completed" | "failed" | "cancelled" | "paused") && seen.insert(id) {
-                let kind = status.round_kind.as_deref().unwrap_or_else(|| round_kind(header.agent_profile.as_deref()));
-                let price = status.usage.and_then(|usage| usage.list_price_cost_usd);
-                cost.total.add(price);
-                cost.by_kind.entry(kind.to_string()).or_default().add(price);
-            }
+    let ids: Vec<&str> = std::iter::once(task.id.as_str()).chain(task.moved_from.iter().map(String::as_str)).collect();
+    for record in crate::services::agent_usage_history::records_in(tasks_dir) {
+        if !ids.iter().any(|id| crate::storage::identity::aliases_match(&record.ticket_id, id)) {
+            continue;
         }
+        cost.total.add(record.list_price_cost_usd);
+        cost.by_kind.entry(record.round_kind.clone()).or_default().add(record.list_price_cost_usd);
     }
     cost
 }

@@ -7,7 +7,9 @@
 //! folder (relative to the workspace root, or absolute) or turns logging off
 //! with `off`. The folder gets a `.gitignore` so logs are never committed by
 //! accident. Job logs are kept by age and size ([`prune_job_logs`], DEV-693).
-//! Tickets' event logs live in the same folder (`ticket_event_log`, DEV-1027).
+//! Tickets' event logs live in the same folder (`ticket_event_log`, DEV-1027),
+//! and so does the usage history, which job log cleanup keeps
+//! (`agent_usage_history`, DEV-1293).
 
 use crate::errors::{LoTaRError, LoTaRResult};
 use serde::{Deserialize, Serialize};
@@ -136,7 +138,10 @@ pub(crate) fn prepare_logs_dir(dir: &Path) {
     // an existing folder can't hide its other files from git (DEV-279).
     let ignore = dir.join(".gitignore");
     let only_logs = fs::read_dir(dir).is_ok_and(|entries| {
-        entries.filter_map(Result::ok).all(|entry| is_job_log(&entry.path()) || crate::services::ticket_event_log::is_ticket_event_log(&entry.path()))
+        entries.filter_map(Result::ok).all(|entry| {
+            let path = entry.path();
+            is_job_log(&path) || crate::services::ticket_event_log::is_ticket_event_log(&path) || crate::services::agent_usage_history::is_usage_history(&path)
+        })
     });
     if !ignore.exists() && only_logs {
         let _ = fs::write(&ignore, "# Agent job logs written by LoTaR\n*\n");
@@ -321,6 +326,11 @@ impl AgentLogService {
         let mut file = OpenOptions::new().append(true).open(&path)?;
         let line = serde_json::to_string(&status_line).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
         writeln!(file, "{}", line)?;
+        // The job's line in the usage history, which outlives the log (DEV-1293); a failed write costs only
+        // that line, not the job's end.
+        if let Err(err) = crate::services::agent_usage_history::record_job_end(&path) {
+            eprintln!("lotar: could not add job {job_id} to the agent usage history: {err}");
+        }
         Ok(())
     }
 

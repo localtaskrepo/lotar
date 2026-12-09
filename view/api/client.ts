@@ -6,6 +6,8 @@ import type {
     TaskMoveResponse,
     ActivityFeedItem,
     AgentJobCancelAllResponse,
+    AgentUsageQuery,
+    AgentUsageReport,
     AgentJobAnswerRequest,
     AgentJobCancelResponse,
     AgentJobCreateRequest,
@@ -485,6 +487,9 @@ export const api = {
     // Agent jobs
     listAgentJobs(params: { status?: string; ticket_id?: string } = {}): Promise<AgentJobListResponse> {
         return get('/api/jobs', params)
+    },
+    agentUsage(params: AgentUsageQuery = {}): Promise<AgentUsageReport> {
+        return get('/api/agent-usage', params)
     },
     runAgentJob(payload: AgentJobCreateRequest): Promise<AgentJobCreateResponse> {
         return post('/api/jobs', payload)

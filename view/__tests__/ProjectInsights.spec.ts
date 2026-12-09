@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import type { TaskDTO } from '../api/types'
+import type { AgentUsageTotals, TaskDTO } from '../api/types'
 import { invalidateCompletionPolicies } from '../composables/useCompletionPolicy'
 import { _resetTaskStore } from '../composables/useTaskStore'
 
@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
     activityFeed: vi.fn(),
     listSprints: vi.fn(),
     sprintList: vi.fn(),
+    agentUsage: vi.fn(),
 }))
 vi.mock('../api/client', () => ({ api }))
 vi.mock('../components/toast', () => ({ showToast: vi.fn() }))
@@ -65,6 +66,36 @@ function task(id: string, overrides: Partial<TaskDTO> = {}): TaskDTO {
         releases: [],
         history: [],
         custom_fields: {},
+        ...overrides,
+    }
+}
+
+function usage(overrides: Partial<AgentUsageTotals> = {}): AgentUsageTotals {
+    return {
+        jobs: 0,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+        paused: 0,
+        usage_limit_pauses: 0,
+        stalled: 0,
+        takeovers: 0,
+        review_jobs: 0,
+        fix_jobs: 0,
+        merge_jobs: 0,
+        rework_jobs: 0,
+        tickets: 0,
+        metered_jobs: 0,
+        input_tokens: 0,
+        cached_input_tokens: 0,
+        cache_write_tokens: 0,
+        output_tokens: 0,
+        turns: 0,
+        cost_usd: 0,
+        list_price_cost_usd: 0,
+        priced_jobs: 0,
+        queued_secs: 0,
+        running_secs: 0,
         ...overrides,
     }
 }
@@ -303,5 +334,70 @@ describe('ProjectInsights', () => {
         const legend = wrapper!.findAll('.column-chart__legend li').map((li) => li.text())
         expect(legend).toHaveLength(4)
         expect(legend[3]).toBe('Other')
+    })
+
+    it('shows agent cost, rates and review → fix rounds per done ticket in the Agents view (DEV-1293)', async () => {
+        api.listTasks.mockResolvedValue({
+            total: 2,
+            tasks: ['A-1', 'A-2'].map((id) =>
+                task(id, {
+                    status: 'Done',
+                    history: [{ at: iso(-2), actor: 'ana', changes: [{ field: 'status', old: 'Todo', new: 'Done' }] }],
+                }),
+            ),
+        })
+        const totals = usage({
+            jobs: 4,
+            failed: 1,
+            completed: 3,
+            tickets: 2,
+            metered_jobs: 2,
+            input_tokens: 1000,
+            cached_input_tokens: 750,
+            output_tokens: 100,
+            list_price_cost_usd: 3,
+            priced_jobs: 3,
+        })
+        api.agentUsage.mockImplementation(async ({ group }: { group: string }) =>
+            group === 'ticket'
+                ? {
+                      group,
+                      totals,
+                      rows: [
+                          {
+                              key: 'A-1',
+                              ...usage({
+                                  jobs: 3,
+                                  fix_jobs: 2,
+                                  rework_jobs: 1,
+                                  list_price_cost_usd: 3,
+                                  priced_jobs: 3,
+                              }),
+                          },
+                          { key: 'A-2', ...usage({ jobs: 1, fix_jobs: 1 }) },
+                      ],
+                  }
+                : { group, totals, rows: [{ key: '2026-01-03', ...totals }] },
+        )
+        await mountInsights()
+        await openLens('agents')
+        expect(api.agentUsage).toHaveBeenCalledWith(
+            expect.objectContaining({ group: 'day', since: expect.any(String), until: expect.any(String) }),
+        )
+        expect(tile('Cost')).toBe('$3.00')
+        expect(tile('Jobs')).toBe('4')
+        expect(tile('Failed')).toBe('25%')
+        expect(tile('Cached input')).toBe('75%')
+
+        const rounds = wrapper!
+            .get('[aria-label="Done tickets by review to fix rounds"]')
+            .findAll('.bar-list__row')
+            .map((row) => row.text())
+        expect(rounds[0]).toContain('None')
+        expect(rounds[0]).toContain('1')
+        expect(rounds[1]).toContain('1 round')
+        expect(rounds[1]).toContain('1')
+        // A ticket without priced jobs shows no cost rather than $0.00.
+        expect(wrapper!.text()).toContain('—')
     })
 })

@@ -1,11 +1,11 @@
 title: t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-10T01:26:44.147885+00:00
+modified: 2026-12-10T04:22:04.896986+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
@@ -18,6 +18,9 @@ relationships:
   - DEV-1235
   - DEV-510
   - DEV-626
+  - DEV-467
+  - DEV-1237
+  - DEV-1268
 comments:
 - date: 2026-12-08T19:35:46.552514+00:00
   author: claude
@@ -122,13 +125,175 @@ comments:
 - date: 2026-12-10T01:26:25.489340+00:00
   author: claude
   text: "Hint from DEV-1231: the shared test fake may need `t3_thread_list` too, not only dev503's\n\n- DEV-1231 redid this bump (0.6.2) before finding `0bb890d03`. Besides dev503's fake it added a `t3_thread_list` arm to the shared `crates/lotar-lib/tests/common/fake_t3_code.rs` (used by dev510, dev584, dev626), backed by the script's `thread list --project <p> --json`.\n- Not proven necessary: with both fakes, the same 4 HARN-70 tests still failed, so check after the 0.6.3 bump whether dev510's \"thread id not saved\" case needs it. The patch, so it isn't lost:\n\n```diff\ndiff --git a/crates/lotar-lib/tests/common/fake_t3_code.rs b/crates/lotar-lib/tests/common/fake_t3_code.rs\nindex 00d2e0655..44d7b68cb 100644\n--- a/crates/lotar-lib/tests/common/fake_t3_code.rs\n+++ b/crates/lotar-lib/tests/common/fake_t3_code.rs\n@@ -1,7 +1,9 @@\n //! A fake T3 Code server for a test's fake `t3` script. harnessmux 0.6.1 starts a thread through T3 Code's MCP tool\n-//! `t3_thread_launch`, not `t3 thread start` (DEV-1096); this server signs harnessmux in (the script's\n+//! `t3_thread_launch`, not `t3 thread start` (DEV-1096), and 0.6.2 looks up a thread whose id wasn't saved with\n+//! `t3_thread_list`, not `t3 thread list` (HARN-87, DEV-1231); this server signs harnessmux in (the script's\n //! `auth pairing create` makes the code) and hands the launch to the script's `thread start <project> --title <title> -`\n-//! with the message on stdin, so each test keeps its fake thread behaviour in its script.\n+//! with the message on stdin, and the list to its `thread list`, so each test keeps its fake thread behaviour in its\n+//! script.\n \n use std::collections::HashMap;\n use std::io::{BufRead as _, Read as _, Write as _};\n@@ -28,6 +30,8 @@ impl FakeT3Code {\n     /// - `t3_thread_send` runs the script's `thread send <id> -` with the message on stdin.\n     /// - `t3_thread_read` of the view `activity` answers with what the script's `thread activity <id>` prints, the run's\n     ///   activity items, and fails when it prints nothing.\n+    /// - `t3_thread_list` answers with the threads the script's `thread list --project <project> --json` prints, and\n+    ///   fails with its stderr when it fails or prints no JSON list.\n     /// - `t3_project_list` lists the project.\n     /// - Any other tool (`t3_thread_read` of the messages among them) fails, so harnessmux reads threads with\n     ///   `t3 thread show`, and\n@@ -163,6 +167,15 @@ impl Server {\n                     false => Err(String::from_utf8_lossy(&output.stderr).trim().to_string()),\n                 }\n             }\n+            \"t3_thread_list\" => {\n+                let project = self.project.display().to_string();\n+                let output =\n+                    Command::new(&self.script).args([\"thread\", \"list\", \"--project\", &project, \"--json\"]).output().map_err(|error| error.to_string())?;\n+                match serde_json::from_slice::<serde_json::Value>(&output.stdout) {\n+                    Ok(threads) if output.status.success() && threads.is_array() => Ok(serde_json::json!({\"threads\": threads, \"nextCursor\": null})),\n+                    _ => Err(format!(\"thread list: {}\", String::from_utf8_lossy(&output.stderr).trim())),\n+                }\n+            }\n             \"t3_thread_read\" if arguments[\"view\"] == \"activity\" => {\n                 let thread = arguments[\"threadId\"].as_str().unwrap_or_default();\n                 let output = Command::new(&self.script).args([\"thread\", \"activity\", thread]).output().map_err(|error| error.to_string())?;\n```"
+- date: 2026-12-10T02:47:45.000321+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket") at 2026-12-09T23:26Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-10T02:51:20.237931+00:00
+  author: triage
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): stalled twice at the same step after the prerequisites (HARN-89, HARN-93) were done, no job error; the owner already chose 'follow' (INBOX-3453): bump harnessmux to 0.6.3, follow-only resume in orphans.rs.
+  answer:
+    to: 2026-12-10T02:47:45.000321+00:00
+    choice:
+    - fix-fable
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): stalled twice at the same step after the prerequisites (HARN-89, HARN-93) were done, no job error; the owner already chose ''follow'' (INBOX-3453): bump harnessmux to 0.6.3, follow-only resume in orphans.rs.'
+- date: 2026-12-10T03:27:52.858691+00:00
+  author: claude
+  text: |-
+    Fixed on the branch: lotar links harnessmux 0.6.3, and a failed `t3 thread show` no longer ends a job after three reads.
+
+    - **The fix itself** is harnessmux's (HARN-83, HARN-88, in since 0.6.2): a turn whose thread can't be read waits up to 10 minutes instead of failing after three reads. DEV-872 didn't hold because lotar still linked 0.6.1.
+    - **0.6.3 was not released**: HARN-93 was Done with the version bumped, but nobody pushed the tag. I pushed a signed `v0.6.3` on harnessmux `31b03bc` (agents release harnessmux without asking, owner 2026-11-22); `release.yml` passed and crates.io has 0.6.3.
+    - **Your "follow" choice**: `open_session` takes `Open::{New, Resume, Follow}` instead of a bool. `orphans.rs` (a job whose process stopped) opens with `Follow`, which calls `Session::resume_following`: the job ends with the thread's run, no extra turn (DEV-510, DEV-626). A new job that continues a session still uses `Session::resume`.
+    - **Tests**: the shared fake `crates/lotar-lib/tests/common/fake_t3_code.rs` now answers `t3_thread_list` (the DEV-1231 hint); the 4 tests that failed on 0.6.2 pass.
+    - The earlier commit `0bb890d03` is amended into `5ff7f2786` (unpushed, one commit per ticket).
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 5ff7f2786
+      what: harnessmux 0.6.3; orphaned t3 jobs resume with Session::resume_following; test fakes answer t3_thread_list
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan/)'
+      result: passed
+      reason: 224 of 224
+    - command: cargo nextest run -p lotar-agent -E 'test(/session|hosted/)'
+      result: passed
+      reason: 73 of 73, outside the sandbox (2 fail inside it on the ssh forward and MCP connection)
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; after the next lotar release is installed, a failed t3 thread show no longer ends a job
+- date: 2026-12-10T03:33:20.174874+00:00
+  author: claude
+  text: |-
+    Review: blocking. The fix is right, but no lotar test reproduces the bug, and a missing test is how it came back after DEV-872.
+
+    - **Read:** `5ff7f2786` (the only commit on `main..HEAD`), comments #6 to #13, the owner's answer "follow" (#8, INBOX-3453), DEV-872, and the harnessmux 0.6.1 and 0.6.3 source in `~/.cargo/registry`.
+    - **The fix holds:** in 0.6.3, `src/backend/t3.rs:283-289` and `:369-377` retry an unreadable `t3 thread show` for up to 10 minutes (`READ_WAIT`). 0.6.1 failed after 3 reads in a row, about 6 s (`READ_ATTEMPTS`, `t3.rs:266`). harnessmux has its own test for this (`tests/cli.rs:1856`, HARN-83).
+    - **The owner's "follow" choice is done as he asked:** `orphans.rs:528` opens with `Open::Follow`, which calls `Session::resume_following`. A new job that resumes a session still uses `Open::Resume`. No other owner decision is touched.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` (passed, nothing to install) and `cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan/)'`: 224 of 224 passed. The worktree is clean.
+
+    **Blocking: no test fails without the fix**
+    - The 4 tests the fix agent cites (#6, #13) failed because of the HARN-70 resume change and the missing `t3_thread_list`. None of them reproduces "a failed `t3 thread show` ends the job". With the dependency set back to 0.6.1, every lotar test still passes. DEV-872 had no test either, and that is why nobody noticed lotar was still on the old version.
+    - **What would fix it:** in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`, give the fake `thread show` a failure counter like the `list-fails` one at `:1149`/`:1172`, for example `show-fails`. Add a test where `show-fails` is `3` while the thread is still running, and assert that the job finishes with the thread's reply and doesn't fail with "The t3 runner exited with code 1". On 0.6.1 this test fails in about 6 s; on 0.6.3 it passes.
+
+    No minor findings.
+- date: 2026-12-10T03:33:26.998032+00:00
+  author: claude
+  text: |-
+    Correction to the review above: my claim "with 0.6.1 every lotar test still passes" was not checked, so I withdraw it. The finding itself stands.
+
+    - The branch can't build on 0.6.1 at all, because `Session::resume_following` is new in 0.6.3.
+    - What I did check: no lotar test makes `t3 thread show` fail. Searching for a failure fake for `thread show` (`show-fails`) in `crates/lotar-lib/tests` finds nothing, and the only failure counter the fake has is `list-fails`.
+- date: 2026-12-10T03:43:04.152867+00:00
+  author: claude
+  text: |-
+    Review finding fixed: a lotar test now fails without the fix and passes with it.
+
+    - **New test** `a_t3_job_keeps_following_a_running_thread_through_more_than_three_failed_reads` in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`: the fake `t3 thread show` shows the thread running, then fails 4 times with a plain error, then shows it done. The job must finish with the thread's reply and run its `job_completed` rule.
+    - **The error kind matters**: the existing DEV-467 test fails reads with "Could not reach the T3 Code server", which 0.6.1 already waited out. The ticket's failure is any other error, which 0.6.1 counted (3 in a row, ~6 s). The fake `FAKE_T3_OUTAGE` now takes that error from `$FAKE_DOWN.error`; both tests share one helper.
+    - **Proof it reproduces**: with the commit's non-test files reverted to main (harnessmux 0.6.1), the new test fails with `could not read the T3 Code thread thread-1 with t3 thread show`, the ticket's error. On the branch it passes. Note: the test runs the `lotar` binary, so it needs `--workspace` (with `-p lotar-lib` alone the binary isn't rebuilt).
+    - Amended into `4a8776c37` (signed, unpushed). Diff is 107+/22-; no `small-diff` tag to remove.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 4a8776c37
+      what: harnessmux 0.6.3, follow-only orphans, and a regression test for failed thread show reads
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/loses_the_server|three_failed_reads/)' with main's code (harnessmux 0.6.1)
+      result: failed
+      reason: expected, the new test fails with 'could not read the T3 Code thread thread-1 with t3 thread show'
+    - command: cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan/)'
+      result: passed
+      reason: 225 of 225
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again
+- date: 2026-12-10T03:53:06.304578+00:00
+  author: claude
+  text: |-
+    Review: passed. Read `4a8776c37` (HEAD, the only commit on `main...HEAD`). The previous finding (no test failed without the fix) is fixed.
+
+    - **Read:** the diff, comments #6 to #16, your answer "follow" (#8, INBOX-3453), and what main changed in the touched files since the branch's base `9d154e5b7`.
+    - **The ticket's ask is met:** harnessmux 0.6.3 keeps following a thread whose `t3 thread show` fails, instead of failing the turn after 3 reads. The new test `a_t3_job_keeps_following_a_running_thread_through_more_than_three_failed_reads` (`crates/lotar-lib/tests/dev503_harness_jobs_test.rs:3403`) shows the thread running, then fails 4 reads with a plain error, then expects the job to finish with the thread's reply and run `job_completed`. The fix agent says it fails on 0.6.1 with the ticket's error. That matches how harnessmux 0.6.1 counted failed reads.
+    - **"follow" is done as you decided:** `orphans.rs:528` opens with `Open::Follow` (`Session::resume_following`). A new job that resumes a session still uses `Open::Resume`. No other owner decision is touched.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` passed. `cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan|three_failed_reads/)'` passed, 225 of 225. `npm run lint` passed. The worktree is clean.
+    - **Note for the merge:** rebasing onto main conflicts in `crates/lotar-agent/src/services/agent_runner.rs:~410`. Main's DEV-1237/DEV-1268 changes wrap `Session::resume` with `ending_with_this_process` and `naming_the_agent`. The fix is mechanical: keep both, so the `Open::Follow` branch calls `resume_following(registry, &table, …)` with main's wrapped table and error text.
+    - No minor findings, no tickets filed.
+- date: 2026-12-10T03:59:07.125836+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1232` onto `main` conflicts in `crates/lotar-agent/src/services/agent_runner.rs`; lotar aborted the rebase, `agent/DEV-1232` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-10T04:21:48.091728+00:00
+  author: claude
+  text: |-
+    Merge stopped: one Rust test fails on the branch because of the harnessmux 0.6.3 bump. Main passes it (CI run 48459151181).
+
+    - **Rebase done:** `agent/DEV-1232` is now `4cd02227e` on main `cf453a4d7`. The conflict in `crates/lotar-agent/src/services/agent_runner.rs` kept both sides: main's `ending_with_this_process` / `naming_the_agent` (DEV-1237, DEV-1268) wraps the branch's `Open::Follow` → `resume_following` / `resume` match. `cargo check --workspace --all-targets` passes.
+    - **Failing test:** `dev800_finding_bundle_test::a_finding_joins_an_in_progress_bundle_whose_fix_job_takes_the_message` (`crates/lotar-lib/tests/dev800_finding_bundle_test.rs:224`). It files a new `REPO-2` instead of bundling into `REPO-1`. It fails on CI and locally on every run.
+    - **Cause:** harnessmux 0.6.3's IPC client (`connect` in `ipc.rs`) now calls `Registry::socket_dir`. That refuses a socket directory outside HARNESSMUX_HOME that isn't mode 0700 ("not private to this user"). The test's long temp HARNESSMUX_HOME puts the socket under `/tmp/harnessmux-<hash>/`. Its fake `session_owner` creates that directory with `create_dir_all`, which gives 0755. So `lotar add` can't reach the fix job's owner and files a new ticket.
+    - **Fix:** in `session_owner`, create the socket directory with mode 0700 (`DirBuilder::new().recursive(true).mode(0o700)`). This is a test-only change. Real owners are created by harnessmux itself. No other test builds a fake owner.
+    - **The rest:** locally `cargo nextest run --workspace --no-fail-fast` ran 3222 tests: 3221 passed, 1 failed. The smoke job on CI passed. Lint didn't run.
+    - CI branch `merge/DEV-1232` was deleted.
+  report:
+    commits:
+    - hash: 4cd02227e
+      what: rebased onto main cf453a4d7; agent_runner.rs conflict resolved
+    checks:
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: stopped at the failing test:agent
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'CI run https://github.com/localtaskrepo/lotar/actions/runs/48468828669 on 4cd02227e; local cargo nextest run --workspace --no-fail-fast: 3221 passed, 1 failed'
+    - command: npm run -s smoke
+      result: passed
+      reason: Smoke Tests job of https://github.com/localtaskrepo/lotar/actions/runs/48468828669
+    next: '@fix: make the test''s fake session owner create its socket dir with mode 0700, rerun dev800_finding_bundle_test, amend 4cd02227e'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41c1ba267149b76f5ebdd844e0e62eabf06122743c7ad5135e698f4c85c7f9a2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A234d94e699d9d2215bb8f0ff8fe962ddee5317ebe99347a3afd17acc5e8007a9
 description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
 tags:
 - health
-- waits
+- live-pending
 custom_fields:
   finding: jobs:t3-thread-show-exit
 history:
@@ -242,3 +407,131 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1231"]}'
+- at: 2026-12-10T02:47:46.445468+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-10T02:47:50.401232+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-10T02:51:20.335123+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-10T02:52:39.858950+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, waits
+    new: health, waits, retry-fable
+- at: 2026-12-10T03:00:15.011102+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-10T03:00:16.327241+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41c1ba267149b76f5ebdd844e0e62eabf06122743c7ad5135e698f4c85c7f9a2
+- at: 2026-12-10T03:27:52.689989+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, waits, retry-fable
+    new: health, retry-fable
+- at: 2026-12-10T03:28:14.684568+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-claude'
+- at: 2026-12-10T03:33:21.443077+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, retry-fable
+    new: health, retry-fable, review-blocked
+- at: 2026-12-10T03:33:33.538948+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, retry-fable, review-blocked
+    new: health, retry-fable, review-returned
+- at: 2026-12-10T03:36:04.143095+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T03:36:07.300028+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A234d94e699d9d2215bb8f0ff8fe962ddee5317ebe99347a3afd17acc5e8007a9
+- at: 2026-12-10T03:43:04.843111+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-467"]}'
+- at: 2026-12-10T03:43:27.117598+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T03:53:07.139762+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1237","DEV-1268"]}'
+- at: 2026-12-10T03:53:08.561803+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, retry-fable, review-returned
+    new: health, retry-fable, review-returned, review-passed
+- at: 2026-12-10T03:53:14.629303+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, retry-fable, review-returned, review-passed
+    new: health, retry-fable, review-returned
+- at: 2026-12-10T04:22:04.381036+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, retry-fable, review-returned
+    new: health, live-pending
+- at: 2026-12-10T04:22:04.896986+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'

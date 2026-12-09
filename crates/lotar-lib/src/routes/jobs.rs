@@ -53,6 +53,27 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
     });
 
+    // GET /api/agent-usage?group=&split=&project=&ticket=&since=&until= -> ended jobs' usage summed from the usage
+    // history (DEV-1293)
+
+    api_server.register_handler("GET", "/api/agent-usage", |req: &HttpRequest| {
+        const PARAMS: [&str; 6] = ["group", "split", "project", "ticket", "since", "until"];
+        if let Some(other) = req.query.keys().find(|key| !PARAMS.contains(&key.as_str())) {
+            return bad_request(format!("Unknown parameter '{other}': use {}", PARAMS.join(", ")));
+        }
+        let resolver = try_response!(resolve_tasks_dir());
+        let param = |name: &str| req.query.get(name).map(String::as_str);
+        let mut query =
+            match crate::services::agent_usage_history::UsageQuery::parse(param("group"), param("split"), param("project"), param("since"), param("until")) {
+                Ok(query) => query,
+                Err(err) => return bad_request(err),
+            };
+        if let Some(ticket) = param("ticket").map(str::trim).filter(|ticket| !ticket.is_empty()) {
+            query.tickets = crate::services::agent_usage_history::ticket_and_earlier_ids(&resolver.path, ticket);
+        }
+        data_json(200, &crate::services::agent_usage_history::usage_report(&resolver.path, &query))
+    });
+
     // GET /api/jobs/get -> fetch agent job status
 
     api_server.register_handler("GET", "/api/jobs/get", |req: &HttpRequest| {

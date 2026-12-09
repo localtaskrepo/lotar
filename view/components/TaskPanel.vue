@@ -641,6 +641,8 @@
                     @update:releases="setReleases"
                   />
 
+                  <TaskPanelAgentCostSection v-if="mode === 'edit' && task.id" :task-id="task.id" />
+
                   <TaskPanelCustomFieldsSection
                     :custom-fields="customFields"
                     :custom-field-keys="customFieldKeys"
@@ -1046,6 +1048,7 @@ import TaskPanelRelationshipsTab from './task-panel/TaskPanelRelationshipsTab.vu
 import TaskPanelChildrenSection from './task-panel/TaskPanelChildrenSection.vue'
 import TaskPanelSummarySection from './task-panel/TaskPanelSummarySection.vue'
 import TaskPanelTagEditor from './task-panel/TaskPanelTagEditor.vue'
+import TaskPanelAgentCostSection from './task-panel/TaskPanelAgentCostSection.vue'
 import TaskPanelReleasesSection from './task-panel/TaskPanelReleasesSection.vue'
 import TaskMoveDialog from './TaskMoveDialog.vue'
 import { showToast } from './toast'

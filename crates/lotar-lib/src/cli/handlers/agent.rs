@@ -1,7 +1,7 @@
 use crate::api_types::{AgentJobCreateRequest, AgentQueueMove};
 use crate::cli::args::{
-    AgentAction, AgentCheckArgs, AgentCheckLockArgs, AgentListJobsArgs, AgentListRunningArgs, AgentQueueAction, AgentQueueArgs, AgentRunArgs, AgentWorkerArgs,
-    WorktreeAction, WorktreeCleanupArgs, WorktreeRunArgs,
+    AgentAction, AgentCheckArgs, AgentCheckLockArgs, AgentListJobsArgs, AgentListRunningArgs, AgentQueueAction, AgentQueueArgs, AgentRunArgs, AgentUsageArgs,
+    AgentWorkerArgs, WorktreeAction, WorktreeCleanupArgs, WorktreeRunArgs,
 };
 use crate::config::manager::ConfigManager;
 use crate::output::{OutputFormat, OutputRenderer};
@@ -42,6 +42,7 @@ impl AgentHandler {
             AgentAction::Check(args) => Self::check(&args, project, resolver, renderer),
             AgentAction::ListRunning(args) => Self::list_running(&args, resolver, renderer),
             AgentAction::ListJobs(args) => Self::list_jobs(&args, resolver, renderer),
+            AgentAction::Usage(args) => Self::usage(&args, project, resolver, renderer),
             AgentAction::Queue(args) => Self::queue(args, resolver, renderer),
             AgentAction::Worktree(args) => match args.action {
                 WorktreeAction::List => Self::worktree_list(resolver, renderer),
@@ -393,6 +394,53 @@ impl AgentHandler {
                 job.started_at.as_deref().unwrap_or("-"),
                 job.state()
             ));
+        }
+        Ok(())
+    }
+
+    /// `lotar agent usage` (DEV-1293): the usage history summed like `GET /api/agent-usage`.
+    fn usage(args: &AgentUsageArgs, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+        use crate::services::agent_usage_history::{UsageQuery, ticket_and_earlier_ids, usage_report};
+        let mut query = UsageQuery::parse(Some(&args.by), args.split.as_deref(), project, args.since.as_deref(), args.until.as_deref())?;
+        if let Some(ticket) = args.ticket.as_deref() {
+            query.tickets = ticket_and_earlier_ids(&resolver.path, ticket);
+        }
+        let report = usage_report(&resolver.path, &query);
+        if matches!(renderer.format, OutputFormat::Json) {
+            renderer.emit_json(&report);
+            return Ok(());
+        }
+        if report.rows.is_empty() {
+            renderer.emit_info("No ended agent jobs match.");
+            return Ok(());
+        }
+        let mut header: Vec<String> = vec![report.group.to_uppercase()];
+        if let Some(split) = &report.split {
+            header.push(split.to_uppercase());
+        }
+        header.extend(["JOBS", "FAILED", "TOKENS IN", "CACHED", "OUT", "LIST PRICE"].map(str::to_string));
+        let cells = |key: &str, split: Option<&str>, totals: &crate::api_types::AgentUsageTotals| {
+            let mut row = vec![key.to_string()];
+            if report.split.is_some() {
+                row.push(split.unwrap_or("").to_string());
+            }
+            row.extend([
+                totals.jobs.to_string(),
+                totals.failed.to_string(),
+                totals.input_tokens.to_string(),
+                totals.cached_input_tokens.to_string(),
+                totals.output_tokens.to_string(),
+                format!("${:.2}", totals.list_price_cost_usd),
+            ]);
+            row
+        };
+        let mut rows: Vec<Vec<String>> = report.rows.iter().map(|row| cells(&row.key, row.split.as_deref(), &row.totals)).collect();
+        rows.push(cells("TOTAL", None, &report.totals));
+        let widths: Vec<usize> =
+            (0..header.len()).map(|column| rows.iter().chain([&header]).map(|row| row[column].chars().count()).max().unwrap_or(0)).collect();
+        for line in [&header].into_iter().chain(&rows) {
+            let cells: Vec<String> = line.iter().zip(&widths).map(|(cell, width)| format!("{cell:<width$}")).collect();
+            renderer.emit_raw_stdout(cells.join("  ").trim_end());
         }
         Ok(())
     }

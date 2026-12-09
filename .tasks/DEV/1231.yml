@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T19:17:26.916903+00:00
-modified: 2026-12-10T01:27:17.379024+00:00
+modified: 2026-12-10T02:46:37.090351+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-88
@@ -16,6 +16,7 @@ relationships:
   - DEV-1232
   - DEV-1235
   - DEV-510
+  - DEV-1302
 comments:
 - date: 2026-12-09T07:03:55.136176+00:00
   author: claude
@@ -134,3 +135,8 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-10T02:46:37.090351+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1302"]}'

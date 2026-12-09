@@ -134,6 +134,7 @@ import { api } from '../api/client'
 import type { TaskDTO } from '../api/types'
 import FilterBar from '../components/FilterBar.vue'
 import { fmt, provideInsights, toDay, type PeriodChoice } from '../components/insights/insightsContext'
+import AgentsLens from '../components/insights/lenses/AgentsLens.vue'
 import DeliveryLens from '../components/insights/lenses/DeliveryLens.vue'
 import MyWorkLens from '../components/insights/lenses/MyWorkLens.vue'
 import OverviewLens from '../components/insights/lenses/OverviewLens.vue'
@@ -154,7 +155,7 @@ import { storageGet, storageSet } from '../utils/storage'
 
 defineOptions({ name: 'ProjectInsights' })
 
-type LensKey = 'overview' | 'delivery' | 'team' | 'planning' | 'quality' | 'mine'
+type LensKey = 'overview' | 'delivery' | 'team' | 'planning' | 'quality' | 'agents' | 'mine'
 
 const { projectName, projectLabel } = useProjectNames()
 const LENSES: Array<{ key: LensKey; label: string; note: string; component: Component }> = [
@@ -187,6 +188,12 @@ const LENSES: Array<{ key: LensKey; label: string; note: string; component: Comp
     label: 'Quality',
     note: 'For QA and support: bugs reported against bugs fixed, and how long fixes take.',
     component: QualityLens,
+  },
+  {
+    key: 'agents',
+    label: 'Agents',
+    note: "For whoever pays for the agents: what lotar's agent jobs cost, in tokens and money, and how often they fail, stall or wait.",
+    component: AgentsLens,
   },
   {
     key: 'mine',

@@ -9,6 +9,7 @@ use crate::common::TestFixtures;
 use crate::common::env_mutex::EnvVarGuard;
 use lotar::api_types::{AgentJobCreateRequest, TaskCreate};
 use lotar::services::agent_job_service::{AgentJobService, AgentOrchestratorMode};
+use lotar::services::agent_log_service::is_job_log;
 use lotar::services::agent_queue_service::AgentQueueService;
 use lotar::services::task_service::TaskService;
 use predicates::prelude::*;
@@ -347,7 +348,9 @@ fn log_header(harness: &Harness, job_id: &str) -> serde_json::Value {
     let logs = harness.fixtures.tasks_root.join("@agent-logs");
     let log = std::fs::read_dir(&logs)
         .unwrap()
-        .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap_or_default())
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| is_job_log(path))
+        .map(|path| std::fs::read_to_string(path).unwrap_or_default())
         .find(|log| log.contains(job_id))
         .expect("the job's log");
     serde_json::from_str(log.lines().next().unwrap_or_default()).unwrap()
@@ -927,6 +930,20 @@ agents:
     };
     let json = |args: &[&str]| serde_json::from_slice::<serde_json::Value>(&cli(args)).unwrap();
 
+    // Logs from before the usage history (DEV-1293): the first job end fills the history from them. Old terminal logs
+    // count without a price; a log with no terminal record is excluded.
+    let logs = root.join("project-logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    for (id, terminal) in [("job-old", true), ("job-active", false)] {
+        let mut log = format!(
+            r#"{{"type":"header","job_id":"{id}","ticket_id":"TEST-1","runner":"claude","created_at":"2026-01-01T00:00:00Z","agent_profile":"merge"}}"#
+        );
+        log.push('\n');
+        if terminal {
+            log.push_str("{\"type\":\"status\",\"status\":\"completed\",\"at\":\"2026-01-01T00:01:00Z\"}\n");
+        }
+        std::fs::write(logs.join(format!("{id}.jsonl")), log).unwrap();
+    }
     for profile in ["fix", "review-codex", "triage"] {
         cli(&["agent", "run", "TEST-1", "Test pricing", "--agent", profile, "--wait"]);
     }
@@ -944,18 +961,6 @@ agents:
         assert_eq!(usage["cost_usd"].as_f64(), (runner == "claude").then_some(0.01));
         assert_eq!(json(&["--format", "json", "agent", "status", id])["job"]["usage"], *usage);
         assert!(String::from_utf8_lossy(&cli(&["agent", "status", id])).contains("list price"));
-    }
-    // Old terminal logs count without a price; a log with no terminal record is excluded.
-    let logs = root.join("project-logs");
-    for (id, terminal) in [("job-old", true), ("job-active", false)] {
-        let mut log = format!(
-            r#"{{"type":"header","job_id":"{id}","ticket_id":"TEST-1","runner":"claude","created_at":"2026-01-01T00:00:00Z","agent_profile":"merge"}}"#
-        );
-        log.push('\n');
-        if terminal {
-            log.push_str("{\"type\":\"status\",\"status\":\"completed\",\"at\":\"2026-01-01T00:01:00Z\"}\n");
-        }
-        std::fs::write(logs.join(format!("{id}.jsonl")), log).unwrap();
     }
     // A new CLI process reads the saved prices even after the configuration changes.
     harness.fixtures.create_config_in_dir(tasks, "default: {project: TEST}\n");
@@ -1561,7 +1566,9 @@ fn rev(dir: &Path, rev: &str) -> String {
 fn job_logs(fixtures: &TestFixtures) -> String {
     std::fs::read_dir(fixtures.tasks_root.join("@agent-logs"))
         .unwrap()
-        .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap_or_default())
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| is_job_log(path))
+        .map(|path| std::fs::read_to_string(path).unwrap_or_default())
         .collect()
 }
 
@@ -3205,7 +3212,9 @@ fn a_continued_job_on_another_runner_starts_a_session_of_its_own() {
     assert_eq!(log.lines().count(), 1, "the review sends the fix thread nothing: {log}");
     let review = std::fs::read_dir(fixtures.tasks_root.join("@agent-logs"))
         .unwrap()
-        .map(|entry| std::fs::read_to_string(entry.unwrap().path()).unwrap_or_default())
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| is_job_log(path))
+        .map(|path| std::fs::read_to_string(path).unwrap_or_default())
         .find(|job| job.contains("\"agent_profile\":\"review\""))
         .expect("the review's job log");
     assert!(review.contains("\"runner\":\"claude\""), "the review runs on claude: {review}");
@@ -3315,7 +3324,7 @@ fn a_logged_branch_name_another_ticket_reuses_is_not_the_tickets_work() {
     // As a job before DEV-652 logged it: the thread's branch.
     for entry in std::fs::read_dir(fixtures.tasks_root.join("@agent-logs")).unwrap() {
         let path = entry.unwrap().path();
-        if path.extension().is_some_and(|ext| ext == "jsonl") {
+        if is_job_log(&path) {
             let log = std::fs::read_to_string(&path).unwrap();
             std::fs::write(&path, log.replace("\"worktree_branch\":\"agent/TEST-1\"", "\"worktree_branch\":\"t3/topic-0\"")).unwrap();
         }

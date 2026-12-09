@@ -1,11 +1,11 @@
 title: 'Agent usage history and an Agents lens in Insights: tokens and cost by project, profile, model and outcome'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T20:27:54.665401+00:00
-modified: 2026-12-10T02:35:48.518020+00:00
+modified: 2026-12-10T03:52:00.572913+00:00
 relationships:
   blocks:
   - DEV-1297
@@ -19,6 +19,7 @@ relationships:
   - DEV-1289
   - DEV-1294
   - DEV-1299
+  - DEV-1301
 comments:
 - date: 2026-12-09T21:11:29.680061+00:00
   author: claude
@@ -167,6 +168,103 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review again
+- date: 2026-12-10T03:35:18.382725+00:00
+  author: claude
+  text: |-
+    Review: blocking. The new `usage-history.jsonl` in `@agent-logs` breaks tests that read every file there as a job log. One fails every time, and one fails depending on file order.
+
+    - Read `f650f3d82`, the branch's HEAD. Compared with `d3f6e35aa` (the last review), the only changes are the rebase and the recipe in `dev82_get_conformance_test.rs`, and both are right. It merges cleanly onto main `cf453a4d7` (`git merge-tree`). `worktree.ts create` ran without errors.
+    - **Blocking 1, fails every time:** `crates/lotar-lib/tests/dev626_resumed_t3_threads_test.rs:656-660` (`jobs_waited_for_an_answer`) rewrites each `*.jsonl` in `@agent-logs` and asserts that the file has an end status. `usage-history.jsonl` has `"outcome":"completed"` but no `"status":"completed"`, so this fails: `an_answered_thread_on_a_ticket_assigned_to_a_person_is_taken_over` panics at line 659, `left != right: the log has an end status`, with the usage-history line as both values. It failed in all 3 runs, alone and in the file's run (115 of 116 passed).
+    - **Blocking 2, depends on file order:** `crates/lotar-lib/tests/dev503_harness_jobs_test.rs:3208-3214` (`a_continued_job_on_another_runner_starts_a_session_of_its_own`) picks the first file in `@agent-logs` that contains `"agent_profile":"review"`. When `read_dir` lists `usage-history.jsonl` first, the test picks it and fails ("the job log says why: {usage line}"). It failed once in my targeted run and passed 4 times. The merge's `test:agent` would fail at random.
+    - **Fix:** have these tests, and the other `@agent-logs` scans in those two files (`job_logs` at `dev503…:1563`, `dev626…:155, 282, 527`), read only job logs: `job-*.jsonl`, or what `is_job_log` matches. Then run both test files in full.
+    - **Reran:** the conformance and contract tests (`test(get_conformance) | test(openapi) | test(dev82) | test(agent_usage)`) and `dev503` passed except for the flaky test above. The `lotar-agent` usage-history tests passed, 6 of 6. A wider `lotar-lib` and `lotar-agent` run was stopped by SIGTERM after 1,594 of 2,805 tests under machine load. Its other failures were timeouts at about 300 s, and the one I reran alone (`a_queue_a_usage_hold_keeps_is_looked_at_once_per_change`) passes.
+    - **UI:** I read the attached after screenshots (Insights dark 1920, task light 390). I ran `lotar serve` from this branch on a copy of the backlog and took my own: Insights → Agents in light and dark at 1920, 1440 and 390 px, and the task page's **Agent cost** section in dark at 1440. No visible problems. `GET /api/agent-usage?group=bogus` answers 400.
+- date: 2026-12-10T03:35:36.469100+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-10T03:36:09.125822+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    Third review, owner 2026-12-03 (docs/decisions/2026-12-03-review-rounds.md, STD-534): findings converge, none needs a decision.
+    - Round 1: missing screenshots and a comma (attachments, one character).
+    - Round 2: one missing recipe in a contract test after a rebase.
+    - Round 3: two tests that read every file in @agent-logs must read only job-*.jsonl.
+    Each round is smaller and mechanical; the main goal works. Rework: fix the two test scans (see comment 8), then run both test files in full.
+  answer:
+    to: 2026-12-10T03:35:36.469100+00:00
+    choice:
+    - fix
+    note: |-
+      Third review, owner 2026-12-03 (docs/decisions/2026-12-03-review-rounds.md, STD-534): findings converge, none needs a decision.
+      - Round 1: missing screenshots and a comma (attachments, one character).
+      - Round 2: one missing recipe in a contract test after a rebase.
+      - Round 3: two tests that read every file in @agent-logs must read only job-*.jsonl.
+      Each round is smaller and mechanical; the main goal works. Rework: fix the two test scans (see comment 8), then run both test files in full.
+- date: 2026-12-10T03:39:51.242276+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the tests that scan `@agent-logs` now read only job logs, so `usage-history.jsonl` no longer breaks them.
+
+    - `dev626_resumed_t3_threads_test.rs`: `logs()`, the cancel rewrite (line 282), the settle check (527) and `jobs_waited_for_an_answer` filter with `is_job_log` (`job-*.jsonl`).
+    - `dev503_harness_jobs_test.rs`: `job_logs`, `log_header`, the review-log lookup in `a_continued_job_on_another_runner_starts_a_session_of_its_own` and the worktree-branch rewrite use `is_job_log`. `log_header` had the same order risk: the history line holds job ids too.
+    - Both files in full: 116 of 116 passed, including the two that failed in review.
+    - Amended commit `f34efbd0d` (signed). Diff is large and tagged ui: full review.
+  report:
+    commits:
+    - hash: f34efbd0d
+      what: tests read only job-*.jsonl in @agent-logs (amended)
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev626_resumed_t3_threads_test::|dev503_harness_jobs_test::/)'
+      result: passed
+      reason: 116 of 116 (97 dev503, 19 dev626)
+    - command: cargo clippy -p lotar-lib --tests -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check <2 files>
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: only two Rust test files changed; clippy and rustfmt cover them
+    next: Review, then merge
+- date: 2026-12-10T03:51:49.506491+00:00
+  author: claude
+  text: |-
+    Review: passed. The rework fixes both test scans from review 3, and the tests now pass every time.
+
+    - **Read:** `f34efbd0d`, compared with `f650f3d82` from the last review. Only `dev503_harness_jobs_test.rs` and `dev626_resumed_t3_threads_test.rs` changed. Every scan of `@agent-logs` in them now uses `is_job_log` (`job-*.jsonl`), including `log_header`, which wasn't in the review. `git merge-tree` against main `cf453a4d7` (DEV-1301, `.tasks` and UI files only): no conflicts.
+    - **Other scans:** I searched the rest of the tests and `src` for other reads of the whole `@agent-logs` folder. None remain: `follow.rs` already uses `is_job_log`, and the rest open a named file. `cli_serve_features_test.rs` `tree()` compares every file byte for byte, so the history file doesn't affect it.
+    - **Reran:** `node …/worktree.ts create` ran without errors.
+      - Both test files in full: 116 of 116 passed.
+      - The two tests that failed in review: passed 3 runs of 3 each.
+      - `test(get_conformance) | test(openapi) | test(dev82) | test(agent_usage)`: 19 of 19 passed.
+      - `cargo clippy -p lotar-lib --tests -- -D warnings`: passed.
+      - `rustfmt --check` on the two files: passed.
+    - **UI:** I ran `lotar serve` from a build of this branch on a copy of the backlog. My own screenshots: Insights → Agents in light at 1920 px and dark at 1440 and 390 px, and the task page's **Agent cost** in dark at 1440 px. No visible problems.
+      - `GET /api/agent-usage?group=bogus` answers 400 with the valid groupings.
+      - The attached screenshots were read in the earlier reviews, and the UI code hasn't changed since.
+    - **Not rerun:** `npm run lint`, vitest and smoke. Only Rust test files changed since review 3, which ran them; the merge runs them.
+    - **Filed:** nothing new. [DEV-1297](https://lotar.pyxzl.net/task/DEV-1297) and [DEV-1300](https://lotar.pyxzl.net/task/DEV-1300) are already filed.
 references:
 - file: crates/lotar-agent/src/services/agent_log_service.rs
 - file: view/pages/ProjectInsights.vue
@@ -197,6 +295,7 @@ references:
 - attachment: dev1293-before-task-light-1920.019695f83253f2bc9aedfda182a6f2f5.png
 - attachment: dev1293-before-task-light-390.cdf41721d867c06c476200a2c3cc4c13.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ef1c92de58ab4586bf7d3592128d33d23734be64c6f4bd89bc5dd255bee8383
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5240d13a37c172d5b17d8ae3c415b7fdc7cb6984eb0ec2bdc5d26e7546a571c
 description: |-
   No insight shows agent token use or cost, and lotar keeps no history to chart it from. Each job records its usage (input, cached and output tokens, cache writes, cost, list price, turns, context), shown per job and as a cost total per ticket on the Agents page. But that lives in the job logs, which go after 14 days (`agent.job_history.keep_days`) or once they pass `max_mb`; `usage.json` holds only each provider's latest limit reading (DEV-862).
 
@@ -226,6 +325,7 @@ tags:
 - agent
 - review-returned
 - review-returned-twice
+- review-returned-thrice
 history:
 - at: 2026-12-09T20:27:56.726642+00:00
   actor: claude
@@ -508,3 +608,70 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-10T03:35:20.618773+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, review-returned, review-returned-twice
+    new: ui, agent, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-10T03:35:34.259797+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: ui, agent, review-returned, review-returned-twice, review-blocked
+    new: ui, agent, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-10T03:36:09.159782+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-10T03:36:51.509475+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-10T03:36:54.439293+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5240d13a37c172d5b17d8ae3c415b7fdc7cb6984eb0ec2bdc5d26e7546a571c
+- at: 2026-12-10T03:40:06.053501+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T03:51:50.223423+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1301"]}'
+- at: 2026-12-10T03:51:51.578568+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, review-returned, review-returned-twice, review-returned-thrice
+    new: ui, agent, review-returned, review-returned-twice, review-returned-thrice, review-passed
+- at: 2026-12-10T03:52:00.572913+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, review-returned, review-returned-twice, review-returned-thrice, review-passed
+    new: ui, agent, review-returned, review-returned-twice, review-returned-thrice

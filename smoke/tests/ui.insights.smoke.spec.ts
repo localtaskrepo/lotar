@@ -60,6 +60,27 @@ function trackLists(page: Page) {
     };
 }
 
+/** A saved job log that ended an hour ago, as an earlier server run leaves it (DEV-1293). */
+function endedJobLog(jobId: string, ticketId: string, status: 'completed' | 'failed', usage: Record<string, unknown>) {
+    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    return [
+        {
+            type: 'header',
+            job_id: jobId,
+            ticket_id: ticketId,
+            runner: 'claude',
+            created_at: at(70),
+            queued_at: at(75),
+            model: 'sonnet',
+            agent_profile: status === 'failed' ? 'review' : 'fix',
+        },
+        { type: 'event', kind: 'agent_job_started', at: at(70) },
+        { type: 'status', status, at: at(60), exit_code: status === 'failed' ? 1 : 0, usage },
+    ]
+        .map((line) => JSON.stringify(line))
+        .join('\n');
+}
+
 describe.concurrent('UI Insights (DEV-91)', () => {
     it('stays project-scoped and only widens when the user picks all projects', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create();
@@ -109,10 +130,60 @@ describe.concurrent('UI Insights (DEV-91)', () => {
 
                     await page.getByTestId('insights-tab-delivery').click();
                     await expect.poll(() => tileValue(page, 'Lead time (median)')).not.toBe('—');
-                    for (const lens of ['team', 'planning', 'quality', 'mine']) {
+                    for (const lens of ['team', 'planning', 'quality', 'agents', 'mine']) {
                         await page.getByTestId(`insights-tab-${lens}`).click();
                         await page.locator(`#insights-panel-${lens}`).waitFor();
                     }
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it('shows agent cost in the Agents lens and on the ticket (DEV-1293)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            const done = await seedTask(workspace, { project: 'AGT', title: 'Insights agent ticket', status: 'Done' });
+            await workspace.write(
+                '.tasks/@agent-logs/job-20261201T100000.000Z-1.jsonl',
+                endedJobLog('job-20261201T100000.000Z-1', done.id, 'completed', {
+                    input_tokens: 1000,
+                    cached_input_tokens: 800,
+                    output_tokens: 200,
+                    list_price_cost_usd: 1.25,
+                }),
+            );
+            await workspace.write(
+                '.tasks/@agent-logs/job-20261201T100000.000Z-2.jsonl',
+                endedJobLog('job-20261201T100000.000Z-2', done.id, 'failed', { list_price_cost_usd: 0.25 }),
+            );
+            const server = await startLotarServer(workspace);
+            try {
+                const report = await (await fetch(`${server.url}/api/agent-usage?project=AGT&group=kind`)).json();
+                expect(report.data.totals).toMatchObject({
+                    jobs: 2,
+                    failed: 1,
+                    fix_jobs: 1,
+                    review_jobs: 1,
+                    rework_jobs: 0,
+                });
+                // The first read keeps every ended job in a history that outlives log cleanup.
+                expect(await fs.pathExists(`${workspace.root}/.tasks/@agent-logs/usage-history.jsonl`)).toBe(true);
+
+                await withPage(`${server.url}/insights?project=AGT&view=agents`, async (page) => {
+                    await expect.poll(() => tileValue(page, 'Jobs')).toBe('2');
+                    expect(await tileValue(page, 'Cost')).toBe('$1.50');
+                    expect(await tileValue(page, 'Failed')).toBe('50%');
+                    expect(await tileValue(page, 'Cached input')).toBe('80%');
+                    await expect.poll(() => page.locator('.task-table').textContent()).toContain(done.id);
+
+                    await page.goto(`${server.url}/task/${done.id}`);
+                    await expect
+                        .poll(() => page.getByTestId('task-panel-agent-cost-total').textContent())
+                        .toBe('$1.50');
                 });
             } finally {
                 await server.stop();
