@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:15.749380+00:00
-modified: 2026-12-09T04:22:51.072612+00:00
+modified: 2026-12-09T04:41:16.713471+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1251
+  - DEV-1192
 comments:
 - date: 2026-12-09T02:05:53.799418+00:00
   author: claude
@@ -54,6 +55,30 @@ comments:
     - Reran: `npm ci` passed. `npm run lint` passed. `cargo nextest run -p lotar-agent -E 'test(merge::tests) | test(check_lock)'`: 27/27 on two reruns. `cargo nextest run -p lotar-lib --test integration -E 'test(dev605)'`: 41/41.
     - The first run of the lotar-agent set failed once in `check_lock::tests::a_busy_check_runs_to_its_end` at load average 57. That test isn't touched by this change, and it passed alone 4 times and in the set twice at load 80. Filed as DEV-1251, to move it to the `wall-clock` group.
     - No UI changes, no stray files, no owner decision taken.
+- date: 2026-12-09T04:34:56.214438+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1190` is in `main`.
+
+    - Rebased `agent/DEV-1190` onto `main` (`c57a78b88fde`): `098c1feabc8d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `098c1feabc8d`: https://github.com/localtaskrepo/lotar/actions/runs/48228430881
+    - Fast-forwarded `main` to `098c1feabc8d`
+    - Amended the pending `.tasks` changes into the merged commit: `77f4a8c49212`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 77f4a8c49
+      what: 'DEV-1190 Merge check limits: MAX restarts per check, and checks, install and finding check run unbounded without the lock'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48228430881'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48228430881'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48228430881'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d7f9e2adf470ccdd4d9de387d95d47a931cd48b846c1a5220511eea9f36940
 description: |-
@@ -84,6 +109,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-08T10:25:16.738154+00:00
   actor: claude
@@ -138,3 +164,14 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T04:34:57.340701+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T04:41:16.713471+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1192"]}'

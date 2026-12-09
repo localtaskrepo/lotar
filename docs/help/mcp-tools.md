@@ -282,23 +282,25 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 ### `agent_run`
 - **Params:** `ticket_id` (required, e.g. `PROJ-1`), `prompt` (required), optional `runner` (one of the [runners](agent.md#runners), such as `claude`, `codex` or `t3`), `agent` (profile name from config), and `model` / `effort` / `provider` to override the profile's settings for this run.
 - **Validation:** Supply either `runner` or `agent`. `model`, `effort` and `provider` accept letters, digits and `. _ - : / @ [ ]`. Unknown tickets, unsupported runners, and unknown profiles return explanatory tool-execution `isError` results; malformed argument types still return `-32602`.
-- **Response:** Job details including the job ID used for status tracking.
+- **Behavior:** With a `lotar serve` instance on the folder, the job starts there. Otherwise it is checked as `lotar agent run` checks it and queued for the queue worker, so it outlives the MCP session; a ticket already queued or running for that agent is an `isError` result.
+- **Response:** Job details including the job ID used for status tracking (`status: queued` for a queued job).
 
 ### `agent_status`
 - **Params:** `id` (job ID, required).
-- **Response:** Job details including status, exit code, last message, and timing. Unknown job ids are tool-execution `isError` results.
+- **Response:** Job details including status, exit code, last message, and timing, for a job of this process, the queue, the queue worker or another process, or the job log. Unknown job ids are tool-execution `isError` results.
 
 ### `agent_list_jobs`
 - **Params:** none.
-- **Response:** All agent jobs (running, queued, completed, failed, cancelled; newest first) plus queue statistics.
+- **Response:** All agent jobs of the tasks folder (this process's, the queue worker's and other processes', logged ones, and queued ones that have a job id; running, queued, completed, failed, cancelled; newest first), the queue statistics of every process, and `queue`, the waiting tickets as `GET /api/jobs` returns them.
 
 ### `agent_cancel`
 - **Params:** `id` (job ID, required).
+- **Behavior:** Cancels a job of this process, removes a queued one from the queue, or asks the process that runs it (the queue worker) to stop it; through a running instance when one serves the folder.
 - **Response:** Whether the job was cancelled, plus job details.
 
 ### `agent_send_message`
 - **Params:** `id` (running job ID, required), `message` (required).
-- **Behavior:** Only supported for runners that accept stdin input (currently Claude).
+- **Behavior:** Only supported for runners that accept stdin input (currently Claude). A job another process runs (the queue worker) gets the message through its session.
 - **Response:** Updated job details.
 
 ## Schema Tool

@@ -1768,7 +1768,7 @@ fn multi_value_string_schema() -> Value {
 fn make_agent_run_tool() -> Value {
     json!({
         "name": "agent_run",
-        "description": "Start an agent job for a ticket. The agent will execute the prompt in a worktree (if enabled). Returns job details including the job ID for status tracking.",
+        "description": "Start an agent job for a ticket: in the running lotar serve instance, else queued for the queue worker, so it outlives this session. The agent will execute the prompt in a worktree (if enabled). Returns job details including the job ID for status tracking.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -1804,7 +1804,7 @@ fn make_agent_status_tool() -> Value {
 fn make_agent_list_jobs_tool() -> Value {
     json!({
         "name": "agent_list_jobs",
-        "description": "List all agent jobs with queue statistics. Jobs are sorted newest first. Returns running, queued, completed, failed, and cancelled jobs.",
+        "description": "List all agent jobs of the tasks folder, from every process, the queue and the job logs, with queue statistics. Jobs are sorted newest first. Returns running, queued, completed, failed, and cancelled jobs.",
         "inputSchema": {
             "type": "object",
             "properties": {},

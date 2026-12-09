@@ -1,15 +1,46 @@
 title: A panic anywhere aborts the queue worker silently (panic=abort, no hook, stderr to /dev/null); usage_limit panics on minute > 59
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:22.401043+00:00
-modified: 2026-12-08T10:25:23.479875+00:00
+modified: 2026-12-09T04:41:14.012968+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1074
+comments:
+- date: 2026-12-09T04:40:50.002317+00:00
+  author: claude
+  text: |-
+    Worker panics now show in the queue; `resets 3:75pm` no longer panics.
+
+    - `usage_limit.rs`: an hour outside 1–12 or a minute over 59 names no reset, so the job waits the default time. `civil::Time::new(..).ok()?` replaces the `at()` that panicked. The new test failed with jiff's `invalid time` panic before the fix.
+    - `agent_queue_service.rs`: `lotar agent worker` installs a panic hook that writes `panicked in thread <name> at <file:line>: <message>` as the worker error of each folder (the DEV-1074 file), then runs the default hook. `lotar agent queue` and the status feed then show "the queue worker stopped: …". The in-process `run_worker` used by tests installs no hook.
+    - Left out (optional in the ticket, listed under Done when): a line in the job log and `catch_unwind` around `run_job`. Release keeps `panic = "abort"`.
+    - Builds that unwind (dev, ci) also record a panic in a job thread that the worker survives. That's harmless: the next round clears it.
+  report:
+    commits:
+    - hash: 7f1623782
+      what: usage_limit range check + worker panic hook
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib usage_limit a_panic_in_a_worker_thread
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them (DEV-797)
+    next: Review, then merge
+- date: 2026-12-09T04:40:58.217018+00:00
+  author: claude
+  text: |-
+    Correction to the last bullet: a worker clears the error only after its first round, not after every round.
+
+    - So in dev and ci builds that unwind, a worker that survives a panicked thread shows "stopped" until the next worker starts. Release builds abort, so this doesn't happen there.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6684babdd0db1c66315068f9cf296434c9f405526a018709007ee358dbaba9
 description: |-
   Found by the DEV-1175 review. Severity: medium. Not verified by a run.
 
@@ -36,6 +67,12 @@ description: |-
   - A panic hook at startup that appends message and location to the worker/serve log and, when the thread name carries a job id, to that job's log; the queue shows the last worker exit reason (shared with DEV-1074's done-when).
   - `usage_limit`: build the time with a fallible constructor and fall back to the default wait.
   - Optionally `panic = "unwind"` + `catch_unwind` around `run_job`, failing the job with a `job_failed` event.
+
+  ## Done when
+  - [ ] `usage_limit`: a reset time with a minute over 59 or an hour over 12 (`resets 3:75pm`, `resets 13pm`) builds no time and does not panic; the limit pauses the job for the default wait (`LOTAR_AGENT_USAGE_LIMIT_WAIT_SECONDS`, else 1 hour). Unit test in `usage_limit.rs`.
+  - [ ] The `lotar agent worker` process installs a panic hook at start: a panic in any of its threads (job, output reader, gate) writes `panicked in thread <name> at <file:line>: <message>` as the worker error of each folder it runs (the DEV-1074 file), so `lotar agent queue` and the status feed show it as "the queue worker stopped: …" while entries wait. The default hook still runs after it (stderr when `LOTAR_AGENT_WORKER_VERBOSE` is set).
+  - [ ] If writing the error file fails, the hook ignores it; the process aborts as before (release `panic = "abort"` stays).
+  - [ ] Out of scope here: per-job log line and `catch_unwind` around `run_job` (the ticket marks them optional; job threads have no job-id name today).
 tags:
 - backend
 - agent
@@ -45,3 +82,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T04:37:26.682353+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T04:37:32.914157+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6684babdd0db1c66315068f9cf296434c9f405526a018709007ee358dbaba9
+- at: 2026-12-09T04:38:14.199928+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -0 lines
+- at: 2026-12-09T04:41:14.012968+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

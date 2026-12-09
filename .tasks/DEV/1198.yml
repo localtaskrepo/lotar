@@ -1,14 +1,17 @@
 title: 'Hosted jobs waiting for an answer: a second wait drops the first, a lost bridge is reused on resume, MCP children aren''t reaped'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:26.259794+00:00
-modified: 2026-12-08T10:25:27.317016+00:00
+modified: 2026-12-09T04:39:09.948070+00:00
 relationships:
   related:
   - DEV-1175
+  - DEV-983
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95579641f1c40ccbbc6910efc28d6e6a6e9f6cb29e3b214e39bbb1742c4adf56
 description: |-
   Found by the DEV-1175 review. Severity: medium. Not verified by a run; whether two waits for one ticket happen in practice is not confirmed.
 
@@ -25,6 +28,15 @@ description: |-
 
   ## Suggested fix
   `entry()` instead of `insert`, bringing back and stopping an existing entry first; reopen a lost bridge in `resumed_on_host` (clear the flag) or end the job with a clear note; `try_wait()` bridge children on each accept.
+
+  ## Done when
+  - [ ] `wait_on_host` for a ticket that already has a waiting entry (another job's, alias match) keeps the new entry and ends the earlier one instead of dropping it: its MCP bridge closes and its thread stops on the host (not when it is the same thread as the new entry's).
+  - [ ] Earlier entry in the same worktree on the same host as the new one (the usual case: one worktree per ticket): its commits are not brought back on their own and the host worktree stays, since the new entry's bring-back covers the same branch. In another worktree: it ends like a new job's takeover (`end_wait_on_host`: commits back, then the thread stops).
+  - [ ] A stop that fails is noted in the earlier job's log, and commented on the ticket when the earlier entry knows its tasks folder.
+  - [ ] `resumed_on_host` taking an entry whose bridge broke while it waited reopens the bridge at the same socket path on the host (the thread's settings stay valid), with a lost-connection handler for the resuming job; the job log says so. A thread that then ends well counts as done.
+  - [ ] The reopen fails (host still unreachable): the job log says why and the bridge stays marked lost, so a clean end fails with the lost-connection reason (as DEV-983), and its commits still come back.
+  - [ ] The bridge reaps each `lotar mcp` child that has exited while it runs, not only at `close()`: after many short connections no `<defunct>` children stay.
+  - [ ] Tests in `hosted/tests.rs` for each of the three; `npm run lint` and the hosted tests pass.
 tags:
 - backend
 - agent
@@ -34,3 +46,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T04:37:27.077012+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T04:37:33.687125+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95579641f1c40ccbbc6910efc28d6e6a6e9f6cb29e3b214e39bbb1742c4adf56
+- at: 2026-12-09T04:39:09.210705+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -0 lines
+- at: 2026-12-09T04:39:09.948070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-983"]}'

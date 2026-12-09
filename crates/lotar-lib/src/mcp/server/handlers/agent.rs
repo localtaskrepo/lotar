@@ -3,6 +3,7 @@ use serde_json::json;
 use super::super::{JsonRpcRequest, JsonRpcResponse, domain_service_error, err, text_result};
 use crate::api_types::AgentJobCreateRequest;
 use crate::services::agent_job_service::AgentJobService;
+use crate::services::agent_queue_service::AgentQueueService;
 use crate::workspace::TasksDirectoryResolver;
 
 pub(crate) fn handle_agent_run(req: JsonRpcRequest) -> JsonRpcResponse {
@@ -48,7 +49,9 @@ pub(crate) fn handle_agent_run(req: JsonRpcRequest) -> JsonRpcResponse {
         Some(answer) => answer.and_then(|mut answer| {
             serde_json::from_value(answer["data"]["job"].take()).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))
         }),
-        None => AgentJobService::start_job(create_req, &resolver),
+        // Else the queue worker runs it, so it outlives this MCP session and
+        // every process finds it by its id (DEV-1184).
+        None => AgentJobService::queue_job(create_req, &resolver.path),
     };
     match started {
         Ok(job) => {
@@ -67,7 +70,12 @@ pub(crate) fn handle_agent_status(req: JsonRpcRequest) -> JsonRpcResponse {
         None => return err(req.id, -32602, "Missing required parameter: id", None),
     };
 
-    match AgentJobService::get_job(&id) {
+    // Wherever the job is: this process, the queue, another process or its log (DEV-1184).
+    let found = match TasksDirectoryResolver::resolve(None, None) {
+        Ok(resolver) => AgentJobService::job_with_events_in(&resolver.path, &id).map(|(job, _)| job),
+        Err(_) => AgentJobService::get_job(&id),
+    };
+    match found {
         Some(job) => {
             let payload = serde_json::to_value(&job).unwrap_or(json!({}));
             text_result(req.id, &payload)
@@ -77,14 +85,21 @@ pub(crate) fn handle_agent_status(req: JsonRpcRequest) -> JsonRpcResponse {
 }
 
 pub(crate) fn handle_agent_list_jobs(req: JsonRpcRequest) -> JsonRpcResponse {
-    let mut jobs = AgentJobService::list_jobs();
+    // The jobs, queue and counts of every process, as REST `GET /api/jobs`
+    // lists them, plus the queued jobs that have an id already (DEV-1184).
+    let Ok(resolver) = TasksDirectoryResolver::resolve(None, None) else {
+        let mut jobs = AgentJobService::list_jobs();
+        jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        return text_result(req.id, &json!({"jobs": jobs, "queue_stats": AgentJobService::queue_stats()}));
+    };
+    let mut jobs = AgentJobService::list_jobs_in(&resolver.path);
+    let queued: Vec<_> = AgentJobService::queued_jobs_in(&resolver.path).into_iter().filter(|queued| !jobs.iter().any(|job| job.id == queued.id)).collect();
+    jobs.extend(queued);
     jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
-    let queue_stats = AgentJobService::queue_stats();
-
-    let payload = json!({
-        "jobs": jobs,
-        "queue_stats": queue_stats,
-    });
+    let payload = match AgentQueueService::overview(&resolver.path) {
+        Ok(overview) => json!({"jobs": jobs, "queue_stats": overview.stats, "queue": overview.to_api()}),
+        Err(_) => json!({"jobs": jobs, "queue_stats": AgentJobService::queue_stats()}),
+    };
     text_result(req.id, &payload)
 }
 
@@ -94,12 +109,10 @@ pub(crate) fn handle_agent_cancel(req: JsonRpcRequest) -> JsonRpcResponse {
         None => return err(req.id, -32602, "Missing required parameter: id", None),
     };
 
-    let cancelled = match TasksDirectoryResolver::resolve(None, None)
-        .ok()
-        .and_then(|resolver| crate::cli::handlers::agent::cancel_through_instance(&resolver.path, &id, &|_| {}))
-    {
-        Some(cancelled) => cancelled,
-        None => AgentJobService::cancel_job(&id),
+    let cancelled = match TasksDirectoryResolver::resolve(None, None) {
+        Ok(resolver) => crate::cli::handlers::agent::cancel_through_instance(&resolver.path, &id, &|_| {})
+            .unwrap_or_else(|| AgentJobService::cancel_job_in(&resolver.path, &id)),
+        Err(_) => AgentJobService::cancel_job(&id),
     };
     match cancelled {
         Ok(Some(job)) => {
@@ -121,6 +134,24 @@ pub(crate) fn handle_agent_send_message(req: JsonRpcRequest) -> JsonRpcResponse 
         None => return err(req.id, -32602, "Missing required parameter: message", None),
     };
 
+    // A job another process runs (the queue worker) takes it through its session (DEV-1184).
+    let elsewhere = TasksDirectoryResolver::resolve(None, None)
+        .ok()
+        .and_then(|resolver| crate::services::agent_active_jobs::find(&resolver.path, &id).map(|job| (resolver, job)))
+        .filter(|(_, job)| job.owner_pid != std::process::id());
+    if let Some((resolver, job)) = elsewhere {
+        let trimmed = message.trim();
+        if trimmed.is_empty() {
+            return err(req.id, -32000, "Agent send message failed", Some(json!({"message": "Message cannot be empty"})));
+        }
+        if !crate::services::agent_job_service::tell_running_job(&job, trimmed) {
+            return err(req.id, -32000, "Agent send message failed", Some(json!({"message": "The job's session does not take messages"})));
+        }
+        return match AgentJobService::job_with_events_in(&resolver.path, &id) {
+            Some((job, _)) => text_result(req.id, &job),
+            None => err(req.id, -32000, "Job not found", None),
+        };
+    }
     match AgentJobService::send_message(&id, &message) {
         Ok(job) => {
             let payload = serde_json::to_value(&job).unwrap_or(json!({}));

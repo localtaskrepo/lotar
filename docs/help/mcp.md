@@ -157,7 +157,7 @@ Notes
 
 ### Writes through a running instance
 
-When a `lotar serve` instance serves the tasks folder, the write tools send their change to it (the list is in [serve](serve.md#writes-through-the-instance)), so its automation rules fire once there and the web UI sees the change live, with the author the MCP server resolves. With no instance reachable they write the files as before; the response is the same either way. `agent_run` starts the job in the instance, with its environment, and under a usage hold the instance queues it instead of refusing it.
+When a `lotar serve` instance serves the tasks folder, the write tools send their change to it (the list is in [serve](serve.md#writes-through-the-instance)), so its automation rules fire once there and the web UI sees the change live, with the author the MCP server resolves. With no instance reachable they write the files as before; the response is the same either way. `agent_run` starts the job in the instance, with its environment, and under a usage hold the instance queues it instead of refusing it. With no instance, `agent_run` checks the job and queues it for the [agent queue](agent.md) worker, so it outlives the MCP session; the answer is the queued job with its id. The agent tools find a job wherever it is: in this MCP process, in the queue, run by the queue worker or another process, or in its job log.
 
 ## Response Envelope
 

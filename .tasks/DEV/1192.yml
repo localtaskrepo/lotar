@@ -3,13 +3,14 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-08T10:25:17.213632+00:00
-modified: 2026-12-09T04:33:42.872565+00:00
+modified: 2026-12-09T04:41:25.854577+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1053
+  - DEV-1190
 comments:
 - date: 2026-12-09T04:33:24.907676+00:00
   author: claude
@@ -42,6 +43,21 @@ comments:
       result: not_run
       reason: the merge runs the full suites (DEV-797)
     next: Review, then merge
+- date: 2026-12-09T04:41:15.951996+00:00
+  author: claude
+  text: |-
+    Review: blocking. With two lotar merges queued, the second one's line file can block the first one's checks for up to 90 min.
+
+    Read: `f0afb6120` diff, the ticket, its "Done when", the fix comment, DEV-1175 and DEV-1053, `docs/help/agent.md`, `Entry::place` and `dequeue_startable`. Reran `npm ci` (passed), `cargo nextest run -p lotar-agent check_lock` (26 passed) and `npm run lint` (passed).
+
+    - **Deadlock between two queued merges** (`agent_job_service/api.rs` `merge_waits_for_check_lock`, `check_lock.rs` `queued_merge`/`Entry::adopt`):
+      - `queued_merge(ticket, join=true)` runs first, before the active-merge-job check. While merge X's job runs, the next round's first merge entry Y (`dequeue_startable` only skips X's own ticket) makes `<ms>-0000000000-merge-Y` and touches it every round. Y then waits on "waiting for the merge job X to end".
+      - X's job takes its lock only after rebase and `install` (`merge.rs:379-383`, `npm ci` here takes more than 30 s), so X's own file is usually stale by `for_job`. `Entry::adopt` then fails and X joins at the end, behind Y's fresh file (`Entry::place` = 2), so it never calls `take`.
+      - Y keeps its file fresh until X ends, and X can't go on until Y's file goes away. Result: X waits the full 90 min, then hands off, and the merge agent's `lotar agent check-lock` waits behind Y again.
+      - Fix: check for an active merge job and return early before `queued_merge` joins. More generally, only join when nothing but the lock itself holds the merge. Or have the job keep its file touched from dispatch until `for_job`. Add a test with two queued merges where the first job's file has gone stale.
+    - **Smaller issue, same area:** the doc paragraph in `docs/help/agent.md` (the Merge checks section) now attaches "and the log and the merge comment say `Ran the checks without the machine's check lock: ...`" to the EMFILE/EADDRNOTAVAIL retry clause. That line belongs to the EPERM/EACCES case.
+    - The other points are done as "Done when" asks: probe = bind, a 90 min `TimedOut` in `acquire_in` that hands off in `merge.rs`, the EPERM/EACCES split in Rust and `scripts/check-lock.mjs`, and tests for each.
+    - Main has since gained `77f4a8c49` (DEV-1190), which touches the same files, so the rework rebases onto it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e9abdad3227335f0b644428d5c6e42c6dc13a5f4b52368e8316fe59cf278f0
 description: |-
@@ -73,6 +89,7 @@ description: |-
 tags:
 - backend
 - agent
+- review-returned
 history:
 - at: 2026-12-08T10:25:18.295170+00:00
   actor: claude
@@ -114,3 +131,23 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T04:41:16.713732+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1190"]}'
+- at: 2026-12-09T04:41:17.986641+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-blocked
+- at: 2026-12-09T04:41:25.854577+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, review-blocked
+    new: backend, agent, review-returned

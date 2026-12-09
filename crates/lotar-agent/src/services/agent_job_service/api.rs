@@ -58,6 +58,28 @@ impl AgentJobService {
         Ok(())
     }
 
+    /// Check the job as [`Self::start_job`] would, then queue it with a job id
+    /// for the queue worker (DEV-1184): the job outlives the caller, and its
+    /// id finds it in the queue, the worker's job record and its log. A
+    /// ticket already queued or running for that agent is refused.
+    pub fn queue_job(req: AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<AgentJob> {
+        Self::preflight(&req, tasks_dir)?;
+        let ticket_id = crate::storage::TaskId::parse(req.ticket_id.trim()).map(|id| id.canonical()).unwrap_or_else(|_| req.ticket_id.trim().to_string());
+        let req = AgentJobCreateRequest { ticket_id, ..req };
+        let (job_id, queued_at) = (make_job_id(), time::now_rfc3339());
+        if !AgentQueueService::enqueue_job(tasks_dir, &req, &job_id, &queued_at)? {
+            return Err(LoTaRError::ValidationError(format!("Ticket '{}' is already queued or running for this agent", req.ticket_id)));
+        }
+        if let Some((job, _)) = Self::job_with_events_in(tasks_dir, &job_id) {
+            return Ok(job);
+        }
+        // The worker took it already and has not recorded it yet.
+        let project = crate::storage::TaskId::parse(&req.ticket_id).ok().map(|id| id.project);
+        let config = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
+        let profile = resolve_profile(&config, &req)?;
+        Ok(queued_job(job_id, req, profile, queued_at, None))
+    }
+
     pub fn start_job_with_tasks_dir_mode(req: AgentJobCreateRequest, tasks_dir: &std::path::Path, mode: JobStartMode) -> LoTaRResult<AgentJob> {
         Self::start_job_inner(req, tasks_dir, mode, None)
     }
@@ -486,6 +508,20 @@ impl AgentJobService {
     /// another process. A job this process holds wins over its log.
     pub fn list_jobs_in(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
         Self::add_logged_jobs(tasks_dir, Self::list_jobs())
+    }
+
+    /// The queue entries that carry a job id (queued by [`Self::queue_job`] or
+    /// held by a usage limit), as queued jobs with what they wait for (DEV-1184).
+    pub fn queued_jobs_in(tasks_dir: &std::path::Path) -> Vec<AgentJob> {
+        let Ok(overview) = AgentQueueService::overview(tasks_dir) else {
+            return Vec::new();
+        };
+        overview
+            .pending
+            .into_iter()
+            .filter(|queued| queued.entry.job_id.is_some())
+            .filter_map(|queued| queued_entry_job(tasks_dir, queued.entry, Some(queued.waits_for)))
+            .collect()
     }
 
     /// Job snapshot restricted to a single tasks folder, for the serve hub.
