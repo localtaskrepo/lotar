@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T04:22:47.020334+00:00
-modified: 2026-12-09T12:01:44.654655+00:00
+modified: 2026-12-09T12:02:16.797764+00:00
 relationships:
   related:
   - DEV-1184
@@ -77,6 +77,30 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295739802'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T12:02:11.690114+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `babcf8a0d` on origin.
+
+    - LoTaR had already rebased, run CI and fast-forwarded `main`. It stopped only because `.tasks` had uncommitted changes.
+    - I amended the remaining `.tasks` changes (6 tickets) into the merged commit: `a712cfbea` became `babcf8a0d`. Main checkout is clean.
+    - Pushed `415e9739b..babcf8a0d`. It was the only unpushed commit, so nothing in progress went with it.
+    - No rules or config files changed, so no `lotar trust` was needed.
+    - Checks: lint:agent, test:agent and smoke passed on CI run 48295739802. Not rerun, because the amend changed only `.tasks`.
+  report:
+    commits:
+    - hash: babcf8a0d
+      what: DEV-1252 doc comments on queue_job and queue_run, with the pending .tasks changes
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48295739802 on 578461cdb, same tree
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48295739802
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48295739802
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00cbd33819755453ce8736716ec8e59f2ada9fbf75018be65b738480812f0b66
 description: |-
@@ -99,6 +123,7 @@ tags:
 - backend
 - agent
 - small-diff
+- live-pending
 history:
 - at: 2026-12-09T04:22:49.017453+00:00
   actor: claude
@@ -154,3 +179,9 @@ history:
   - field: tags
     old: backend, agent, small-diff, review-passed
     new: backend, agent, small-diff
+- at: 2026-12-09T12:02:16.797764+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, small-diff
+    new: backend, agent, small-diff, live-pending

@@ -1,11 +1,11 @@
 title: 'Load supervisor: pausing a job in a hand-made worktree also stops the owner''s own shells and editors working there'
-status: Merging
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-09T01:48:25.092146+00:00
-modified: 2026-12-09T11:47:46.998231+00:00
+modified: 2026-12-09T12:03:56.074533+00:00
 relationships:
   related:
   - DEV-1241
@@ -51,6 +51,46 @@ comments:
     - Test fails before the fix: with the start-time rule off, `a_pause_leaves_the_owners_processes_in_the_worktree_running` fails ("the owner's shell runs on"); with the below-the-owner rule off it fails ("what the owner's shell started runs on: TN"); file restored
     - Reran: `npm ci` passed; `cargo nextest run --workspace -E 'test(load_pause) | test(orphan) | test(stopped) | test(paus) | test(takeover) | test(load_supervisor)'` 64 passed; `npm run lint` passed
     - Minor, filed [DEV-1274](https://lotar.pyxzl.net/task/DEV-1274): a T3 thread lotar takes over (`resumed.rs:737`) gets `started_at` = the takeover time, so its agent process from before counts as the owner's and a load pause stops nothing in that job
+- date: 2026-12-09T12:03:09.208501+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/48295058683 failed on `3c3f1a1acf57`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 48295058683 --log-failed`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9149693Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9150329Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 554 filtered out; finished in 0.05s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9151241Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9152027Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9152421Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9154178Z     ^[[0m^[[31;1mthread 'services::agent_job_service::load_pause::tests::a_paused_job_stops_and_resumes_its_processes' (17283) panicked at crates/lotar-agent/src/services/agent_job_service/load_pause.rs:354:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9155807Z     ^[[31;1mstopped: S^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9156283Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9156788Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9157776Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9159294Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9160307Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9162045Z        2: lotar_agent::services::agent_job_service::load_pause::tests::a_paused_job_stops_and_resumes_its_processes\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9163999Z        3: <lotar_agent::services::agent_job_service::load_pause::tests::a_paused_job_stops_and_resumes_its_processes::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9165781Z        4: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9167148Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9168442Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9169400Z     sh: 1: cannot create ticks: Directory nonexistent\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9170129Z     sh: 1: cannot create ticks: Directory nonexistent\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9170844Z     sh: 1: cannot create ticks: Directory nonexistent\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9171883Z     sh: 1: cannot create ticks: Directory nonexistent^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9172305Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:45.9186050Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6357778Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6358994Z ^[[31;1m     Summary^[[0m [  16.498s] ^[[1m130^[[0m/^[[1m3160^[[0m tests run: ^[[1m129^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6361259Z ^[[31;1m FAIL + LEAK^[[0m [   0.259s] ( 127/3160) ^[[35;1mlotar-agent^[[0m ^[[36mservices::agent_job_service::load_pause::tests^[[0m^[[36m::^[[0m^[[34;1ma_paused_job_stops_and_resumes_its_processes^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6362618Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6362910Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6363039Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6363688Z     test services::agent_job_service::load_pause::tests::a_paused_job_stops_and_resumes_its_processes ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6364211Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6364322Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6364477Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6364588Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6365147Z         services::agent_job_service::load_pause::tests::a_paused_job_stops_and_resumes_its_processes\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6365614Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6366041Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 554 filtered out; finished in 0.05s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6366657Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6367038Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6367286Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6368641Z     ^[[0m^[[31;1mthread 'services::agent_job_service::load_pause::tests::a_paused_job_stops_and_resumes_its_processes' (17283) panicked at crates/lotar-agent/src/services/agent_job_service/load_pause.rs:354:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6370300Z     ^[[31;1mstopped: S^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6370617Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6370915Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6371457Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6372363Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6372917Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6373697Z        2: lotar_agent::services::agent_job_service::load_pause::tests::a_paused_job_stops_and_resumes_its_processes\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6374789Z        3: <lotar_agent::services::agent_job_service::load_pause::tests::a_paused_job_stops_and_resumes_its_processes::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6375824Z        4: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6376570Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6377508Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6378037Z     sh: 1: cannot create ticks: Directory nonexistent\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6378459Z     sh: 1: cannot create ticks: Directory nonexistent\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6378848Z     sh: 1: cannot create ticks: Directory nonexistent\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6379341Z     sh: 1: cannot create ticks: Directory nonexistent^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6379586Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6380397Z ^[[33;1mwarning^[[0m: ^[[1m3030^[[0m/^[[1m3160^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6392625Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T12:02:48.6425217Z ##[error]Process completed with exit code 100.\n```.\n\n- Rebased `agent/DEV-1250` onto `main` (`921c7c1abe20`): `3c3f1a1acf57`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295058683'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295058683'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295058683'
+    next: The merge agent takes over in a new session
+- date: 2026-12-09T12:03:47.399151+00:00
+  author: claude
+  text: |-
+    Merge stopped: the fix's start-time rule fails on Linux CI; not landed.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/48295058683 on `3c3f1a1ac` (rebased on main `921c7c1ab`) failed twice: `a_paused_job_stops_and_resumes_its_processes` (`load_pause.rs:354`), the worktree shell is `S`, not stopped
+    - Cause: on Linux, sysinfo's `start_time` is `btime` (whole seconds) + `ticks / HZ` floored (`sysinfo-0.40.5/src/unix/linux/process.rs:1153`), so it reads up to just under 2 s before the real start. A process spawned right after `started_at` then looks older than the job and counts as the owner's. macOS reports it exactly, so local runs pass
+    - Effect beyond the test: a job's worktree processes started in its first ~2 s (outside the runner's tree) aren't paused on Linux; the runner's tree still is
+    - Proposed fix: count a worktree process as the job's when `start_time + 2 >= since` (load_pause.rs `processes_of`), and start the owner's shell in `a_pause_leaves_the_owners_processes_in_the_worktree_running` 3+ s before the job. Cost: an owner's process from the 2 s before the job pauses with it
+    - Ran no checks locally; `merge/DEV-1250` is already gone on origin
+- date: 2026-12-09T12:03:47.802112+00:00
+  author: claude
+  text: |-
+    Merge failed on Linux CI: process start times there read up to 2 s early, so the job's own worktree process looked like the owner's. Fix with a 2 s tolerance (owner processes from 2 s before the job pause too)?
+
+    Options:
+    - fix: Send back to a fix agent with the 2 s tolerance and a wider test gap (recommended)
+    - other: Another approach (say which)
+  question:
+    options:
+    - key: fix
+      label: Send back to a fix agent with the 2 s tolerance and a wider test gap
+    - key: other
+      label: Another approach (say which)
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab96cabc8809f88d01bc4a24e7e7c106e8f38edbdc355bcd6c3956e96b5bf1ebc
 description: |-
@@ -131,4 +171,25 @@ history:
     new: '@merge'
   - field: tags
     old: review-passed
+    new: ''
+- at: 2026-12-09T12:03:55.382450+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-09T12:03:55.658529+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-09T12:03:56.074533+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: live-pending
     new: ''

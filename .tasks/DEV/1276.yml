@@ -1,16 +1,18 @@
 title: 'DEV-1237 fails live in v0.16.13: the Homebrew install has no lotar-agent-wrapper, so ACP agents and command runners still outlive a lotar that dies'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T11:57:27.073592+00:00
-modified: 2026-12-09T11:57:28.408723+00:00
+modified: 2026-12-09T12:02:27.655089+00:00
 relationships:
   related:
   - DEV-1188
   - DEV-1234
   - DEV-1237
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A896279008e9e738e84304733214b394e4cbbed3f2f9a03b6bfe5aa2a3e0f1c7f
 description: |-
   Found 2026-12-09 in the v0.16.13 live check (DEV-1234): /opt/homebrew/opt/lotar/bin holds only lotar, nothing named lotar-agent-wrapper is on PATH and LOTAR_AGENT_WRAPPER is unset. The release archives ship lotar only (docs/help/install.md: 'Release archives contain the lotar binary only'; lotar-v0.16.13-macos-arm64.tar.gz lists just lotar), and the formula installs only lotar. So on this Mac DEV-1237 (ACP agents run under the wrapper and end within a second of their lotar exiting) and the wrapper part of DEV-1188 fall back to starting the agent or runner directly, as before: the 46 orphaned 'antigravity acp' processes of 2026-12-08 can recur.
 
@@ -32,3 +34,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T12:02:25.563627+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T12:02:27.655089+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A896279008e9e738e84304733214b394e4cbbed3f2f9a03b6bfe5aa2a3e0f1c7f

@@ -96,6 +96,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(=services::agent_job_service::tests::jobs::a_hung_t3_thread_show_ends_at_its_limit)
 + test(=services::agent_hosts::tests::hung_ssh_and_t3_calls_end_at_their_limit)
 + test(=services::agent_hosts::tests::a_hung_probe_expires)
++ test(=services::agent_job_service::check_lock::tests::a_busy_check_runs_to_its_end)
 """
 test-group = 'wall-clock'
 priority = 50
