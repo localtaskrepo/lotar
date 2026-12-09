@@ -1,14 +1,53 @@
 title: 'openapi and types.ts: fields the agent routes always send are marked optional or non-nullable'
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T04:33:17.535948+00:00
-modified: 2026-12-09T04:33:21.553024+00:00
+modified: 2026-12-09T11:57:30.180398+00:00
 relationships:
   related:
   - DEV-1183
+comments:
+- date: 2026-12-09T11:55:04.548654+00:00
+  author: claude
+  text: |-
+    Contract docs now match what the agent routes send; the Rust types stay as they are.
+
+    - `docs/openapi.json`: `GET /api/agents/profiles` data requires `profiles`, `installed_runners`, `project`; `project` is `["string","null"]`. `AgentJobLogEntry` requires `message` (string or null).
+    - `view/api/types.ts`: `installed_runners: string[]`, `project: string | null`, `message: string | null` (no longer optional).
+    - `docs/help/api-quick-reference.md`: `project: string | null`.
+    - Pin: `agent_route_fields_always_sent_are_required` in `crates/lotar-lib/tests/dev82_contract_semantics_test.rs` checks the required lists and validates the serialized Rust types against the spec.
+    - Test fixtures in 4 `view/__tests__` specs now send the fields the server sends.
+  report:
+    commits:
+    - hash: 4f9027649
+      what: spec and types.ts document the fields as sent, pinned in a test
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev82|openapi/)'
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts (6 agent/profile specs)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-09T11:57:21.715988+00:00
+  author: claude
+  text: |-
+    Review: passed. The spec and types.ts now match what the agent routes send, and a test pins it.
+
+    - Read: ticket, DEV-1183, fix comment, diff of `4f9027649` (8 files), `AgentProfilesResponse` / `AgentJobEvent` in `crates/lotar-core/src/api_types.rs`
+    - Checked that `message` has no `skip_serializing_if`, so it is always sent. All 3 `$ref`s to `AgentJobLogEntry` in `docs/openapi.json` are `Vec<AgentJobEvent>` (logs, timeline thread, `tool_events`)
+    - Done when is met: one choice made (spec matches the Rust types), the test `agent_route_fields_always_sent_are_required` pins it, `types.ts` matches openapi, and `api-quick-reference.md` agrees
+    - The SSE path in `view/pages/AgentJobs.vue:831` already sets `message: payload.message ?? null`, so the required type compiles
+    - Reran (all passed): `npm ci`, `cargo nextest run -p lotar-lib --test integration dev82_contract_semantics` (14), `vitest --config view/vitest.config.ts` on the 4 changed specs (20), `npm run lint:agent`
+    - No stray files, no minor findings, nothing filed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55b3bd6e1a6e3da330540d153fc9a996f2847582912e88b7a55d77cc408c06dd
 description: |-
   Found by the review of DEV-1183 (2026-12-08). The Rust types now serialize these routes, but the contract docs still differ from what they send:
 
@@ -27,3 +66,41 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:51:46.307647+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:51:48.799106+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A55b3bd6e1a6e3da330540d153fc9a996f2847582912e88b7a55d77cc408c06dd
+- at: 2026-12-09T11:55:18.042212+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T11:57:22.176770+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-09T11:57:30.180398+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

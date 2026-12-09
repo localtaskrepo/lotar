@@ -1,11 +1,11 @@
 title: Release v0.16.13
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T21:00:50.067400+00:00
-modified: 2026-12-09T11:48:19.719042+00:00
+modified: 2026-12-09T12:01:43.119720+00:00
 relationships:
   related:
   - DEV-1142
@@ -68,6 +68,12 @@ relationships:
   - DEV-781
   - DEV-1230
   - DEV-1238
+  - DEV-1276
+  - DEV-1154
+  - DEV-1262
+  - DEV-1239
+  - DEV-1247
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:11:28.214506+00:00
   author: claude
@@ -81,6 +87,57 @@ comments:
 - date: 2026-12-09T11:34:02.655422+00:00
   author: claude
   text: 'Step 3 and 4: QA on 8cd921ccc (bump plus DEV-1182) failed once in smoke, ui.theming ''applies personal and repository themes'' (expected ''Paper · Green ink'', got Classic): the tree equals DEV-1182''s green branch run (1ab77d04) except the version numbers, so a flake as in DEV-781. The failed job re-ran green: https://github.com/localtaskrepo/lotar/actions/runs/48290029314. Signed tag v0.16.13 on 8cd921ccc pushed; lotar release release 0.16.13 done.'
+- date: 2026-12-09T11:53:29.771055+00:00
+  author: claude
+  text: 'Step 5 and 6 (install): Release run https://github.com/localtaskrepo/lotar/actions/runs/48292673318 succeeded, all 21 jobs; GitHub''s latest release is v0.16.13. brew upgrade lotar done: lotar --version prints 0.16.13; codesign shows Developer ID Application: Ravi Gairola (3HKD37M482), Identifier=net.pyxzl.lotar, TeamIdentifier=3HKD37M482. Queue workers and servers not restarted (the chief of staff does that).'
+- date: 2026-12-09T12:01:11.917287+00:00
+  author: claude
+  text: |-
+    Step 6, live checks on the installed 0.16.13 (brew, `lotar --version` 0.16.13, Developer ID signed). Scratch folder for CLI checks. Every ticket has its commit in v0.16.12..v0.16.13. Running workers and servers still run 0.16.12 and were not restarted (the chief of staff does that), so worker-side fixes take effect after the restart; QA on the tag (run 48290029314, green after one smoke flake rerun) and the Release run 48292673318 cover them until then.
+
+    - DEV-1073 d009b79c2: test harness only, covered by QA on the tag.
+    - DEV-1074 5e104a19f: worker-side, after the restart.
+    - DEV-1163 df6f9d2c9: worker-side, after the restart.
+    - DEV-1164 9d154e5b7: in the tag; stays HelpNeeded on the owner's live question.
+    - DEV-1165 494647d4b: ✓ a file with an unknown key warns "rule 2 'Bad rule' skipped" and the good rule still adds its tag.
+    - DEV-1169 a874042ea: test only, covered by QA.
+    - DEV-1170 e086a31be: worker-side, after the restart.
+    - DEV-1171 edf3000ed: in the tag, covered by QA; live with a restarted server.
+    - DEV-1177 e34a24df3: worker-side, after the restart.
+    - DEV-1180 c57a78b88: ✓ `add` and `stats effort` write no /tmp/lotar_ files; no such strings in the binary.
+    - DEV-1182 8cd921ccc: web UI, covered by QA smoke on the tag.
+    - DEV-1183 d910adbc6, DEV-1185 fd390450d: server-side, covered by QA; live with a restarted server.
+    - DEV-1184 c83e462f3: ✓ MCP agent_list_jobs in standards lists the queue worker's running job STD-769.
+    - DEV-1186 c4ddf4842: worker-side, after the restart.
+    - DEV-1188 1ac8f0e7a: ✗ in part: the wrapper half needs lotar-agent-wrapper, which the Homebrew install lacks. Finding DEV-1276.
+    - DEV-1190 77f4a8c49, DEV-1199 aa0c851ad, DEV-1200 aa9530e38, DEV-1223 b6c0f5cbd: merge and check-lock side, after the restart.
+    - DEV-1191 aa0c851ad: refactor, no behaviour change, covered by QA.
+    - DEV-1192 083750d66: in the tag; stays HelpNeeded on the owner's live question.
+    - DEV-1195 8d79b2fe7, DEV-1196 657e57efe, DEV-1197 e99610899, DEV-1198 150ce1ebe, DEV-1201 852e706fd, DEV-1203 61f726ef0: worker-side, after the restart.
+    - DEV-1204 5472be3ba, DEV-1236 40d4722ee, DEV-1244 fb60979a6, DEV-1257 f7f5db893: disk and worktree side, after the restart.
+    - DEV-1220 bad3abae0: ✓ docs in the tag.
+    - DEV-1221 168d05399: ✓ `sprint add '#1'` and bare `1 2` attach to sprint #1; '#9' says "Sprint #9 not found".
+    - DEV-1226 e02cac61b, DEV-1229 b9b7b2129, DEV-1235 f64032bd8: runner side, after the restart.
+    - DEV-1227 31000bbd9: ✓ .tasks/DEV/997.yml at the tag has no personal address.
+    - DEV-1228 61db7f219: ✓ MCP agent_send_message description is the new one.
+    - DEV-1233 c5805af45, DEV-1241 2a7c5236d, DEV-1242 263fbbd34, DEV-1249 4fc801fe0, DEV-1269 2493c84bc: load supervisor, after the restart. DEV-1249 relies partly on the wrapper (DEV-1276).
+    - DEV-1237 15e87a49e: ✗ the Homebrew install has no lotar-agent-wrapper (the release archives ship only lotar), so ACP agents still outlive a dying lotar. Finding DEV-1276 (@fix, tag health).
+    - DEV-1243 0f70d7725: ✓ `queue: first` validates, `queue: bogus` is refused.
+    - DEV-1248 042e76665: ✓ testing.md at the tag has no LOTAR_DEBUG=1 and names --log-level debug.
+    - DEV-1256 395e476ed: ✓ the AUTORELOAD row says the server exits with status 0.
+    - DEV-1258 c9cc8cc50, DEV-1264 b229e6977: tests, covered by QA.
+    - DEV-1260 3df95512f: ✓ `agent queue` names the job worktree volume and the /Volumes/Builds/jobs build root.
+    - DEV-1265 9a7003fbe: not checkable yet: the standards worker (pid 58748) still runs 0.16.12, and `lotar agent queue` in standards hung over 2 minutes just now, the ticket's symptom. Check after the restart.
+    - DEV-1266 a7a28aae0: ✓ in part: `light: true` validates and the help describes it. Standards' triage profiles have no `light` yet: STD-779 sets it. Triage jobs speed up after STD-779 and the restart (standards queue: 122 queued, waiting for a free slot).
+    - DEV-1270 e8d2ea1c9: ✓ the docs name only inbox triage as light.
+
+    Failed live: DEV-1237 (and DEV-1188's wrapper half), finding DEV-1276.
+- date: 2026-12-09T12:01:16.316125+00:00
+  author: claude
+  text: 'Correction to the step 6 list: DEV-1199''s commit is 05d359c33, not aa0c851ad (that one is DEV-1191).'
+- date: 2026-12-09T12:01:42.708938+00:00
+  author: claude
+  text: 'Step 7: DEV-1234 Done. No ticket depends on DEV-1234. Dependents of shipped tickets: DEV-1262 (waits on DEV-1260) stays Blocked until the workers run 0.16.13, commented there. DEV-1164 and DEV-1192 stay HelpNeeded on the owner''s live questions. The live-pending tickets now at Merging (DEV-1247, DEV-1239, ...) merged after the tag and belong to 0.16.14. Step 8: DEV-1275 Release v0.16.14 (assignee mallox) and record #28 0.16.14 exist; DEV-1230 and DEV-1238, which live.ts had put on the released 0.16.13 record after the tag, are moved there. After the worker restart: check DEV-1265 (standards worker idle CPU, queue answers fast) and DEV-1266 with STD-779.'
 releases:
 - 27
 description: |-
@@ -365,3 +422,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1238"]}'
+- at: 2026-12-09T11:57:28.045352+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1276"]}'
+- at: 2026-12-09T12:01:19.376230+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+- at: 2026-12-09T12:01:41.630406+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1154"]}'
+- at: 2026-12-09T12:01:42.327699+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1262"]}'
+- at: 2026-12-09T12:01:43.119720+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1239","DEV-1247","DEV-1275"]}'

@@ -1,11 +1,64 @@
 title: 'Dependencies: land the W50 in-range updates left uncommitted in the sec-2026-W50 worktree'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T11:36:25.548876+00:00
-modified: 2026-12-09T11:37:52.065134+00:00
+modified: 2026-12-09T11:53:50.616743+00:00
+comments:
+- date: 2026-12-09T11:49:29.244225+00:00
+  author: claude
+  text: |-
+    W50 updates redone on current main and committed; the old `sec-2026-W50` worktree and branch are removed.
+
+    - npm: 42 versions (vue 3.5.47, vite 8.4.1, vue-tsc 3.4.0, playwright 1.65.2, prettier 3.10.2); `npm audit` 0
+    - Cargo: 14 crates (rustls 0.23.48, http 1.6.0, cc 1.13.0, blake3 1.8.9)
+    - Held, under 3 days: serde 1.0.230, jiff 1.1.1, rand 0.10.5, getrandom 0.4.4, agent-client-protocol 5.7.0, block-buffer 0.12.2, unicode-segmentation 1.14.0
+    - Held, new publisher (taiki-e/notgull to fogti; Noratrieb to rust-lang trusted publishing): async-process, async-signal, async-task, futures-lite, polling, rustc-hash. These go to next week's pass.
+    - Held: ureq 3.6.0, which switches to aws-lc-rs by default (a C build with cmake) and would affect cross and Windows builds. Needs its own decision.
+    - Note: `serde 1.0.229` on main is yanked; 1.0.230 is under 3 days old, so it stays for now.
+    - Actions: setup-node `v7.2.0`, action-gh-release `v3.0.5`, install-action `v2.90.12` to `v2.90.15` (v2.90.16 is under 3 days old and stays where main already pins it). CodeQL `v4.39.6` and Rust: nothing eligible.
+    - Dockerfile `alpine:3.25` (published 2026-12-04); `.npmrc` `min-release-age=3`
+    - `.config/nextest.toml`: `dev797…a_merge_agent_edits_without_the_lock_and_waits_for_it_before_its_rerun` joins the wall-clock group (`AddrInUse` under load, passes alone)
+  report:
+    commits:
+    - hash: c154206fd
+      what: W50 in-range updates redone on current main
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: passed
+      reason: 'rust 3158/3158, ui 1710/1710 (2nd run; 1st: one dev797 port test failed under load, passed 3x alone, now in wall-clock group)'
+    - command: supply-chain.ts
+      result: passed
+      reason: exit 0 on final lockfiles
+    - command: cargo deny check advisories
+      result: passed
+    - command: npm audit signatures
+      result: failed
+      reason: 404 on chart.js@4.6.2 attestations, unchanged from main, registry side
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it (vue, vite, playwright moved)
+    next: 'Merge: run full suites incl. smoke, push (push: true); then queue lotar''s live release step (Cargo.lock, package-lock.json are live paths)'
+- date: 2026-12-09T11:53:44.774241+00:00
+  author: claude
+  text: |-
+    Review: passed. `c154206fd` redoes the W50 updates on current main, every moved version is at least 3 days old, and no pin goes back a version.
+
+    - Read: the diff against `main` `415e9739b`. Main has had no commits to the touched files since the branch point. I also read the ticket, the fix comment and the `security` skill in standards.
+    - `npm ci` (repos.json install) passed.
+    - `node ~/Development/standards/scripts/supply-chain.ts main` exits 0. It checked 14 Cargo and 42 npm versions and reported nothing (age, integrity, publisher, scripts).
+    - `npm audit` finds 0 vulnerabilities. `cargo deny check advisories` is ok. `npm run lint` passed.
+    - `npm audit signatures` fails with a 404 on the attestation for `chart.js@4.6.2`. That package isn't changed here, and main fails the same way. The fix agent recorded it as a failed check.
+    - The Action SHAs match their release tags (`gh api`). setup-node `v7.2.0` is from 12-02, action-gh-release `v3.0.5` from 11-30, install-action `v2.90.15` from 12-06 03:35Z. `v2.90.16` stays in the one workflow that already pinned it, so nothing goes back a version. CodeQL `v4.39.6` (published today) is correctly left out.
+    - `alpine:3.25` was pushed 2026-12-04. `.npmrc` `min-release-age=3` matches the skill.
+    - The test added to the wall-clock group in `.config/nextest.toml` exists at `crates/lotar-lib/tests/dev797_one_merge_checks_at_a_time_test.rs:254`.
+    - The ticket also asks to remove the old worktree and branch: `~/.t3/worktrees/lotar/sec-2026-W50` and its branch are gone. The push is left to the merge.
+    - Not rerun: `test:agent` and smoke. The merge runs them.
+    - No new findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eecb5269212a63c9ac296a1a7a4008c5254ff523a928766d5c7adc506c3a602
 description: |-
@@ -35,3 +88,30 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eecb5269212a63c9ac296a1a7a4008c5254ff523a928766d5c7adc506c3a602
+- at: 2026-12-09T11:49:49.618282+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T11:53:45.678412+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T11:53:50.616743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

@@ -4,10 +4,17 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-09T07:37:08.652771+00:00
+modified: 2026-12-09T12:01:42.328233+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
   - DEV-1260
+  related:
+  - DEV-1234
+comments:
+- date: 2026-12-09T12:01:42.057299+00:00
+  author: claude
+  text: 'DEV-1260 shipped in v0.16.13 and Homebrew has 0.16.13 installed (DEV-1234, 2026-12-09). Still Blocked: the running queue workers are still 0.16.12, which would make a folder literally named {repo}. Set agent_worktree_dir only after the chief of staff restarts the workers on 0.16.13.'
 description: |-
   After a lotar release with DEV-1260 is installed (/opt/homebrew/opt/lotar/bin/lotar knows {repo} in agent.worktree.dir):
 
@@ -19,3 +26,9 @@ description: |-
 tags:
 - waits
 - agent
+history:
+- at: 2026-12-09T12:01:42.328233+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'

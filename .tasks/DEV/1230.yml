@@ -4,13 +4,14 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-08T17:30:53.450372+00:00
-modified: 2026-12-09T11:48:00.523655+00:00
+modified: 2026-12-09T11:55:11.858076+00:00
 relationships:
   related:
   - DEV-1194
   - DEV-1272
   - DEV-1195
   - DEV-1234
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:15:41.836470+00:00
   author: claude
@@ -91,10 +92,13 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.16.13 (DEV-1234)
+- date: 2026-12-09T11:55:11.600372+00:00
+  author: claude
+  text: 'Correction: merged after the v0.16.13 tag (8cd921ccc), so it ships in v0.16.14; moved to that record. Its live check runs with release ticket DEV-1275.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09ed657069d65a12c7f6e86bbc510548bd3365586f7ef51b893e9a9d155b15aa
 releases:
-- 27
+- 28
 description: |-
   Found by the DEV-1194 review. Read from the code, not run.
 
@@ -203,3 +207,14 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-09T11:55:07.759355+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#27'
+    new: '#28'
+- at: 2026-12-09T11:55:11.858076+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'

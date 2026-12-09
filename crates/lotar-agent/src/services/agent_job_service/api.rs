@@ -62,6 +62,17 @@ impl AgentJobService {
     /// for the queue worker (DEV-1184): the job outlives the caller, and its
     /// id finds it in the queue, the worker's job record and its log. A
     /// ticket already queued or running for that agent is refused.
+    ///
+    /// `lotar agent run` without `--wait` doesn't use this (DEV-1252): it
+    /// queues through [`AgentQueueService::enqueue`], without a job id, like
+    /// an entry automation queued, on purpose. A job id would change what
+    /// that command does: the worker skips the stage and prerequisite checks
+    /// for an entry with a job id (a run asked for now, as MCP's), so a CLI
+    /// job could start after its ticket moved to another agent or while a
+    /// prerequisite is open; the queue refuses it while any job-id entry or
+    /// the same agent's entry for the ticket is queued or taken; and
+    /// "already queued" would be an error, where the CLI prints a notice
+    /// and exits 0.
     pub fn queue_job(req: AgentJobCreateRequest, tasks_dir: &std::path::Path) -> LoTaRResult<AgentJob> {
         Self::preflight(&req, tasks_dir)?;
         let ticket_id = crate::storage::TaskId::parse(req.ticket_id.trim()).map(|id| id.canonical()).unwrap_or_else(|_| req.ticket_id.trim().to_string());

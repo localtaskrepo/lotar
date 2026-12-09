@@ -106,7 +106,9 @@ impl AgentHandler {
 
     /// Without `--wait`, the job cannot run on a thread of this process: the
     /// command exits right away and takes the thread with it (DEV-257).
-    /// Validate it here, then hand it to the detached queue worker.
+    /// Validate it here, then hand it to the detached queue worker, without
+    /// a job id, as automation queues: why not through
+    /// `AgentJobService::queue_job` is said there (DEV-1252).
     fn queue_run(req: AgentJobCreateRequest, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
         AgentJobService::preflight(&req, &resolver.path).map_err(|e| e.to_string())?;
         let ticket = crate::storage::TaskId::parse(req.ticket_id.trim()).map(|id| id.canonical()).unwrap_or_else(|_| req.ticket_id.trim().to_string());

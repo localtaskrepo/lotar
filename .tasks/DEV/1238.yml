@@ -4,11 +4,13 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-08T21:54:05.317833+00:00
-modified: 2026-12-09T11:48:54.086931+00:00
+modified: 2026-12-09T11:55:12.841793+00:00
 relationships:
   related:
   - DEV-1197
   - DEV-1234
+  - DEV-1247
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:13:35.593252+00:00
   author: claude
@@ -79,10 +81,13 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.16.13 (DEV-1234)
+- date: 2026-12-09T11:55:12.553559+00:00
+  author: claude
+  text: 'Correction: merged after the v0.16.13 tag (8cd921ccc), so it ships in v0.16.14; moved to that record. Its live check runs with release ticket DEV-1275.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcdfe0e14bd6a9287ff6b939320ec10df3f655722d10a55d14cd9d049b03861e
 releases:
-- 27
+- 28
 description: |-
   Found by the DEV-1197 review. DEV-1197 bounded every `Ssh::run`, but `Hosted::push`, `fetch` and the side-ref push (`crates/lotar-agent/src/services/agent_job_service/hosted.rs` `push` ~:322, `fetch` ~:333, ~:424) run `git push/fetch` over `core.sshCommand` through the local `git()` helper (~:558) with no limit. ServerAliveInterval ends a dead connection, not a git-receive-pack/upload-pack that hangs on the host, so set-up (before the cancel check) or job end waits on it and keeps the host slot.
 
@@ -174,3 +179,19 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-09T11:49:22.357763+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1247"]}'
+- at: 2026-12-09T11:55:07.926382+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#27'
+    new: '#28'
+- at: 2026-12-09T11:55:12.841793+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'

@@ -1,0 +1,34 @@
+title: 'DEV-1237 fails live in v0.16.13: the Homebrew install has no lotar-agent-wrapper, so ACP agents and command runners still outlive a lotar that dies'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T11:57:27.073592+00:00
+modified: 2026-12-09T11:57:28.408723+00:00
+relationships:
+  related:
+  - DEV-1188
+  - DEV-1234
+  - DEV-1237
+description: |-
+  Found 2026-12-09 in the v0.16.13 live check (DEV-1234): /opt/homebrew/opt/lotar/bin holds only lotar, nothing named lotar-agent-wrapper is on PATH and LOTAR_AGENT_WRAPPER is unset. The release archives ship lotar only (docs/help/install.md: 'Release archives contain the lotar binary only'; lotar-v0.16.13-macos-arm64.tar.gz lists just lotar), and the formula installs only lotar. So on this Mac DEV-1237 (ACP agents run under the wrapper and end within a second of their lotar exiting) and the wrapper part of DEV-1188 fall back to starting the agent or runner directly, as before: the 46 orphaned 'antigravity acp' processes of 2026-12-08 can recur.
+
+  Check: after brew upgrade lotar, `ls $(dirname $(realpath $(command -v lotar)))` lists lotar-agent-wrapper, and a session job's ACP agent runs with lotar-agent-wrapper as its parent (ps -o ppid,command).
+
+  Done when: the release archives (macOS, Linux, Windows) and the Homebrew and Scoop installs ship lotar-agent-wrapper beside lotar, signed and notarized on macOS like lotar (identifier net.pyxzl.lotar-agent-wrapper), npm and Docker too or the docs say why not; docs/help/install.md updated; the Release workflow's checks cover it.
+tags:
+- health
+custom_fields:
+  finding: live:DEV-1237
+history:
+- at: 2026-12-09T11:57:28.046054+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188","DEV-1234","DEV-1237"]}'
+- at: 2026-12-09T11:57:28.408723+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

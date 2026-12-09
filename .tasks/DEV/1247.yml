@@ -5,10 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T01:42:06.012446+00:00
-modified: 2026-12-09T11:48:56.281940+00:00
+modified: 2026-12-09T12:01:43.120453+00:00
 relationships:
   related:
   - DEV-1243
+  - DEV-1238
+  - DEV-1234
 comments:
 - date: 2026-12-09T11:36:46.540989+00:00
   author: claude
@@ -92,6 +94,29 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48293709199, on `d600cb844b33` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T11:49:22.104235+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `415e9739b` on origin.
+
+    - lotar's merge had fast-forwarded `main`; new `.tasks` edits (DEV-1238, 1247, 1252, 1253) appeared after, so I amended them into the merged commit: `2f2cc518c` → `415e9739b`
+    - `git push`: `921c7c1ab..415e9739b`; the main checkout is clean
+    - Checks not rerun: they passed on CI for `d600cb844` and the rebase onto `main` was clean
+    - No rule or config files changed: no `lotar trust` needed
+  report:
+    commits:
+    - hash: 415e9739b
+      what: 'A queue: first claim ends when its entry empties the queue'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48293709199 on d600cb844, rebase clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48293709199 on d600cb844, rebase clean
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48293709199 on d600cb844, rebase clean
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab777268a73def912fe05db7559268e972f336deb84436500fe5eb62e83aef668
 description: |-
@@ -101,6 +126,8 @@ description: |-
 
   - [ ] A folder whose queue is empty drops its worker's `queue: first` claims on the next pass (test: claim made, entry removed so the queue is empty, another folder's job takes the slot on its next pass).
   - [ ] docs/help/agent.md Provider gate matches what happens.
+tags:
+- live-pending
 history:
 - at: 2026-12-09T01:42:09.467391+00:00
   actor: claude
@@ -145,3 +172,19 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T11:49:22.358017+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1238"]}'
+- at: 2026-12-09T11:49:27.371042+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-09T12:01:43.120453+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'

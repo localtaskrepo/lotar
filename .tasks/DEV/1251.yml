@@ -1,11 +1,11 @@
 title: 'check_lock test a_busy_check_runs_to_its_end fails under load: move it to the wall-clock group'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T04:22:16.720857+00:00
-modified: 2026-12-09T11:49:02.736850+00:00
+modified: 2026-12-09T11:52:38.768220+00:00
 relationships:
   related:
   - DEV-1190
@@ -30,6 +30,14 @@ comments:
     - command: npm run lint
       result: passed
     next: Review, then merge
+- date: 2026-12-09T11:52:35.874678+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff vs main (`git diff main...HEAD`): one line in `.config/nextest.toml`, nothing else.
+    - The test id matches `check_lock.rs:1305`; `cargo nextest show-config test-groups` lists it under `wall-clock (max threads = 1)`.
+    - Matches the ticket's "Done when" and AGENTS.md's rule for tests that fail under load. The load failure itself isn't reproduced (the fix agent says so too).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57a8740492747bfbf0c5bba0d1ee7c447ddfec9aa6327470ccbf28988041922c
 description: |-
@@ -68,4 +76,31 @@ history:
   changes:
   - field: tags
     old: backend, agent
+    new: backend, agent, small-diff
+- at: 2026-12-09T11:49:14.677827+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-09T11:52:36.188936+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, small-diff
+    new: backend, agent, small-diff, review-passed
+- at: 2026-12-09T11:52:38.768220+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, small-diff, review-passed
     new: backend, agent, small-diff

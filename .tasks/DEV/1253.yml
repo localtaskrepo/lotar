@@ -1,14 +1,56 @@
 title: 'Sprint delete: a failed reference cleanup says ''Failed to delete sprint'' though the sprint is gone'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T04:23:07.291567+00:00
-modified: 2026-12-09T11:48:55.217539+00:00
+modified: 2026-12-09T11:56:20.354249+00:00
 relationships:
   related:
   - DEV-1185
+comments:
+- date: 2026-12-09T11:53:59.823108+00:00
+  author: claude
+  text: |-
+    A failed reference cleanup after a sprint delete now says `Sprint #N deleted, but cleaning task references failed: …` on CLI, MCP and REST, still as an error.
+
+    - New `LoTaRError::SprintCleanupFailed { sprint, source }` (`crates/lotar-core/src/errors.rs`), returned by `SprintService::delete_with_cleanup` when listing or cleanup fails after the file is gone.
+    - REST: status follows the cause (500 for IO, 400 for validation…), message names the cleanup (`routes/mod.rs`).
+    - MCP: envelope `Sprint #N deleted, but cleaning task references failed`, cause in `data.message`; code follows the cause (`mcp/server.rs`).
+    - CLI: prints the message as is; an instance answer reads back as the same error (`services/instance_writes.rs` `error_from`).
+    - Test `a_failed_cleanup_after_sprint_delete_names_the_cleanup` (`tests/dev1185_task_body_parsing_test.rs`): task file still names the sprint, project folder read-only; checks all three surfaces. Run against the old CLI binary it printed `Failed to delete sprint: IO error: Cannot open storage lock …`.
+    - Help docs updated: `docs/help/sprints.md`, `api-quick-reference.md`, `mcp-tools.md`.
+  report:
+    commits:
+    - hash: 4634c5b82
+      what: typed SprintCleanupFailed error, named on CLI, MCP and REST
+    checks:
+    - command: RUSTC_WRAPPER= cargo nextest run -p lotar-lib --test integration -E 'test(a_failed_cleanup_after_sprint_delete) | test(sprint_delete) | test(dev1171_sprint)'
+      result: passed
+    - command: RUSTC_WRAPPER= cargo nextest run -p lotar-lib --lib -E 'test(a_rest_error_reads_as_the_service_error) | test(map_lotar_error_is_exhaustive)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-09T11:56:12.434828+00:00
+  author: claude
+  text: |-
+    Review: passed. `4634c5b82` does what "Done when" asks on CLI, MCP and REST, still as an error.
+
+    - Read: the ticket, the fix comment, DEV-1185, the diff `main...HEAD` (11 files), recent main commits to the touched files (`fd390450d`, `d910adbc6`, `edf3000ed`): nothing the fix relies on changed. Main is 1 commit ahead (`415e9739b`), no overlap.
+    - `SprintService::delete_with_cleanup` wraps only the steps after the file is gone in `SprintCleanupFailed`; not-found and the delete itself keep their old errors.
+    - REST status follows the cause (400/404/409/500, all statuses `map_lotar_error` returns); MCP code follows the cause, message in `data.message`; CLI prints it as is, and `error_from` reads an instance answer back as the same error.
+    - Test `a_failed_cleanup_after_sprint_delete_names_the_cleanup` covers all three surfaces; on main the CLI and MCP gave `Failed to delete sprint`, so it fails before the fix.
+    - Help docs match; no REST shape change, so no `api_types`/`openapi.json` update needed.
+    - Reran: `npm ci` ok; `cargo nextest run -p lotar-lib --lib --test integration -E 'test(dev1185) | test(dev58) | test(error_from) | test(a_failed_cleanup) | test(sprint_delete)'` 27 passed; `instance_writes::tests` 2 passed; `npm run lint` passed.
+    - No findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4a2ac17e4e9ab4c081cd08741a0e3d1e5798e2ee8b7bf9e09f02b9a1b945b1
 description: |-
@@ -42,3 +84,30 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4a2ac17e4e9ab4c081cd08741a0e3d1e5798e2ee8b7bf9e09f02b9a1b945b1
+- at: 2026-12-09T11:54:15.396848+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T11:56:13.031046+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-09T11:56:20.354249+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

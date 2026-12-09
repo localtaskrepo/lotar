@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-07T22:28:19.078404+00:00
-modified: 2026-12-08T21:01:03.556544+00:00
+modified: 2026-12-09T12:01:41.629929+00:00
 due_date: 2026-12-21
 relationships:
   depends_on:
@@ -12,10 +12,15 @@ relationships:
   related:
   - DEV-1152
   - DEV-1155
+  - DEV-1182
+  - DEV-1234
 comments:
 - date: 2026-12-08T21:01:02.505615+00:00
   author: claude
   text: 'Evidence from Release v0.16.12 (DEV-1155): the version bump ran only `cargo build` locally (2 min), commit `d25e9b90d`, then waited for Quality Assurance run 48142262163 to succeed before tagging. No local lint, test or smoke.'
+- date: 2026-12-09T12:01:41.359811+00:00
+  author: claude
+  text: 'Evidence from Release v0.16.13 (DEV-1234): the bump ran only `cargo build` locally (31 s), commit 724bce387 at 11:12Z. Its QA run was cancelled by DEV-1182''s push, so the tag went on 8cd921ccc (contains the bump) after its QA run 48290029314 succeeded (one smoke flake rerun). Bump to tag: 22 minutes. No local lint, test or smoke.'
 description: |-
   Check: the first release after v0.16.11 (Release v0.16.12): its release ticket comments show a local `cargo build` only, no local `npm run lint`/`npm test`/`npm run smoke`, and the tag was pushed after the QA run for the bump commit succeeded (`gh run list --workflow "Quality Assurance" --commit <sha>`, `rust_checks` and `smoke_tests` ran, not skipped).
 
@@ -35,3 +40,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1155"]}'
+- at: 2026-12-09T12:01:41.629929+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1182","DEV-1234"]}'

@@ -1,11 +1,11 @@
 title: CLI lotar agent run (no --wait) queues through its own check-and-queue, not AgentJobService::queue_job
-status: InProgress
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T04:22:47.020334+00:00
-modified: 2026-12-09T11:48:56.829522+00:00
+modified: 2026-12-09T12:01:44.654655+00:00
 relationships:
   related:
   - DEV-1184
@@ -38,6 +38,45 @@ comments:
       result: not_run
       reason: no frontend change
     next: Review, then merge
+- date: 2026-12-09T11:51:48.615990+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `f8ef55815` (comment-only, 14+/1−) and the ticket's "Done when"; no code behavior changed.
+    - Checked the doc claims against `agent_queue_service.rs`: the worker skips stage and prerequisite checks when `job_id` is set (`:1898,1904`); `enqueue_entry` refuses a job-id entry while any job-id entry or the same agent's entry is queued or taken (`:732-738`). `AgentQueueService::enqueue` exists (`:692`) and is in scope for the doc link.
+    - Not rerun: clippy/doc checks (comments only; the fix agent reported them passing).
+- date: 2026-12-09T12:01:44.654655+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1234.yml
+     M .tasks/DEV/1239.yml
+     M .tasks/DEV/1247.yml
+     M .tasks/DEV/1262.yml
+     M .tasks/DEV/1275.yml
+    ```.
+
+    - Rebased `agent/DEV-1252` onto `main` (`415e9739b141`): `578461cdba2d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `578461cdba2d`: https://github.com/localtaskrepo/lotar/actions/runs/48295739802
+    - Fast-forwarded `main` to `578461cdba2d`
+    - Amended the pending `.tasks` changes into the merged commit: `a712cfbea0ce`
+  report:
+    commits:
+    - hash: 578461cdb
+      what: DEV-1252 CLI lotar agent run (no --wait) queues through its own check-and-queue, not AgentJobService::queue_job
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295739802'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295739802'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48295739802'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00cbd33819755453ce8736716ec8e59f2ada9fbf75018be65b738480812f0b66
 description: |-
@@ -87,4 +126,31 @@ history:
   changes:
   - field: tags
     old: backend, agent
+    new: backend, agent, small-diff
+- at: 2026-12-09T11:49:09.374711+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-09T11:51:49.297661+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, small-diff
+    new: backend, agent, small-diff, review-passed
+- at: 2026-12-09T11:51:52.605401+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, small-diff, review-passed
     new: backend, agent, small-diff
