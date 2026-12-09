@@ -1,11 +1,11 @@
 title: A panic anywhere aborts the queue worker silently (panic=abort, no hook, stderr to /dev/null); usage_limit panics on minute > 59
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T10:25:22.401043+00:00
-modified: 2026-12-09T04:41:14.012968+00:00
+modified: 2026-12-09T04:57:27.588008+00:00
 relationships:
   related:
   - DEV-1175
@@ -39,6 +39,17 @@ comments:
     Correction to the last bullet: a worker clears the error only after its first round, not after every round.
 
     - So in dev and ci builds that unwind, a worker that survives a panicked thread shows "stopped" until the next worker starts. Release builds abort, so this doesn't happen there.
+- date: 2026-12-09T04:57:17.809196+00:00
+  author: claude
+  text: |-
+    Review: passed. `7f1623782` meets every Done when item, and its tests pass.
+
+    - Read: the ticket, its Done when, both fix comments, DEV-1074's worker error file (`worker_error_path`, `record_worker_error`), and the last 5 commits on main to both files. The branch merges cleanly onto main (`git merge-tree`).
+    - `usage_limit.rs`: an hour outside 1–12 is rejected, and `civil::Time::new(..).ok()?` replaces the `at()` that panicked. Both `3:75pm` and `13pm` give `resets_at: None`, so the default wait applies. The test covers both lines.
+    - `agent_queue_service.rs`: the hook goes in only on the `lotar agent worker` path (`login_path`), before any job thread starts. It covers all of the worker's folders and writes the format the ticket asks for. A failed write is ignored (`let _ = fs::write`), and the default hook still runs after it. Release keeps `panic = "abort"`.
+    - Reran: `npm ci` passed; `cargo nextest run -p lotar-agent --lib usage_limit a_panic_in_a_worker_thread` passed (19 tests); `rustfmt --check` on both files and `cargo clippy -p lotar-agent --all-targets` are clean.
+    - Not rerun: the test failing before the fix (I took the fix agent's word: jiff's `at()` panics on a minute out of range); full `npm run lint`, `npm test` and smoke (the merge runs them).
+    - No UI changes. I filed no tickets: the stale error in builds that unwind is already noted in the fix comment and doesn't affect release.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6684babdd0db1c66315068f9cf296434c9f405526a018709007ee358dbaba9
 description: |-
@@ -107,3 +118,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T04:57:18.823516+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T04:57:27.588008+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

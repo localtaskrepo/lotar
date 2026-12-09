@@ -1437,6 +1437,7 @@ impl AgentQueueService {
         let mut waiting: Vec<PathBuf> = folders[1..].to_vec();
         take_free_locks(&mut held, &mut waiting);
         if login_path {
+            install_panic_hook(folders.clone());
             complete_path_from_login_shell();
         }
 
@@ -3035,6 +3036,29 @@ fn record_worker_error(tasks_dir: &Path, error: &str) {
     let _ = std::fs::write(worker_error_path(tasks_dir), error);
 }
 
+/// A panic in any thread aborts the worker process (release `panic =
+/// "abort"`) and its stderr goes nowhere: the hook leaves the panic where the
+/// queue shows why the worker stopped, then runs the default hook (DEV-1196).
+fn install_panic_hook(folders: Vec<PathBuf>) {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let error = panic_error(info);
+        folders.iter().for_each(|folder| record_worker_error(folder, &error));
+        previous(info);
+    }));
+}
+
+fn panic_error(info: &std::panic::PanicHookInfo<'_>) -> String {
+    let payload = info.payload();
+    let message = payload.downcast_ref::<&str>().copied().or_else(|| payload.downcast_ref::<String>().map(String::as_str)).unwrap_or("(no message)");
+    let thread = thread::current();
+    let name = thread.name().unwrap_or("unnamed");
+    match info.location() {
+        Some(at) => format!("panicked in thread {name} at {}:{}: {message}", at.file(), at.line()),
+        None => format!("panicked in thread {name}: {message}"),
+    }
+}
+
 fn clear_worker_error(tasks_dir: &Path) {
     let _ = std::fs::remove_file(worker_error_path(tasks_dir));
 }
@@ -3087,6 +3111,26 @@ mod tests {
         if let Some(cache) = dirs::cache_dir() {
             assert!(!dir.starts_with(cache.join("lotar")), "the test environment uses the real queue dir {}", dir.display());
         }
+    }
+
+    /// DEV-1196: a panic in any worker thread leaves its message and place
+    /// where the queue shows why the worker stopped.
+    #[test]
+    fn a_panic_in_a_worker_thread_is_recorded_as_the_worker_error() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", &dir.path().join("queue").to_string_lossy());
+        std::fs::create_dir_all(queue_dir()).unwrap();
+        let tasks = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks).unwrap();
+        install_panic_hook(vec![tasks.clone()]);
+
+        let joined = thread::Builder::new().name("job-reader".into()).spawn(|| panic!("invalid time")).unwrap().join();
+        let _ = std::panic::take_hook();
+
+        assert!(joined.is_err());
+        let error = AgentQueueService::worker_error(&tasks).expect("worker error");
+        assert!(error.starts_with("panicked in thread job-reader at "), "{error}");
+        assert!(error.contains("agent_queue_service.rs:") && error.ends_with(": invalid time"), "{error}");
     }
 
     struct EnvGuard {

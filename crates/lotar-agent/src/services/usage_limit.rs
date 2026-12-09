@@ -172,11 +172,16 @@ fn reset_time(line: &str, now: Timestamp, zone: &TimeZone) -> Option<Timestamp> 
         };
         let hour: i8 = caps[1].parse().ok()?;
         let minute: i8 = caps.get(2).map_or(Some(0), |m| m.as_str().parse().ok())?;
+        // The agent's own words: a time out of range ("3:75pm", "13pm")
+        // names no reset, the default wait applies (DEV-1196).
+        if !(1..=12).contains(&hour) {
+            return None;
+        }
         let hour = match (hour % 12, caps[3].eq_ignore_ascii_case("pm")) {
             (h, true) => h + 12,
             (h, false) => h,
         };
-        let at = zone.to_datetime(now).date().at(hour, minute, 0, 0);
+        let at = zone.to_datetime(now).date().to_datetime(civil::Time::new(hour, minute, 0, 0).ok()?);
         let reset = zone.to_timestamp(at).ok()?;
         // A time already past today means tomorrow.
         return if reset <= now { zone.to_timestamp(at.tomorrow().ok()?).ok() } else { Some(reset) };
@@ -246,6 +251,14 @@ mod tests {
         assert_eq!(limit.resets_at, Some("2026-11-18T14:00:00Z".parse().expect("timestamp")));
         let limit = find_in(["5-hour limit reached ∙ resets 9am (Europe/Berlin)"], now(), &TimeZone::UTC).expect("limit");
         assert_eq!(limit.resets_at, Some("2026-11-19T08:00:00Z".parse().expect("timestamp")));
+    }
+
+    #[test]
+    fn a_reset_time_out_of_range_waits_the_default_instead_of_panicking() {
+        for line in ["usage limit reached ∙ resets 3:75pm (Europe/Berlin)", "usage limit reached ∙ resets 13pm (Europe/Berlin)"] {
+            let limit = find_in([line], now(), &berlin()).expect("limit");
+            assert_eq!(limit.resets_at, None, "{line}");
+        }
     }
 
     #[test]

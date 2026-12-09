@@ -1,14 +1,65 @@
 title: A git step killed at its 10-minute timeout leaves index.lock in the main checkout, so every later merge fails
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:25:29.751524+00:00
-modified: 2026-12-08T10:25:31.247600+00:00
+modified: 2026-12-09T05:07:09.316855+00:00
 relationships:
   related:
   - DEV-1175
+  - DEV-1087
+  - DEV-1188
+comments:
+- date: 2026-12-09T05:01:28.568387+00:00
+  author: claude
+  text: |-
+    Fixed: a git call past its timeout now gets SIGTERM first, so it removes its own `index.lock`.
+
+    - `crates/lotar-core/src/utils/git.rs`: `GitCommand::output`/`status` now stop a git past its timeout with `stop_git`. That sends SIGTERM to the process group, waits up to 5 s (`GIT_TERM_GRACE`), then runs the existing `kill_process_group` for anything still alive, such as a hook.
+    - Only if git had to be SIGKILLed: `index.lock` in its git dir is removed, but only for subcommands that take that lock and only if the lock wasn't there before the call started.
+    - Non-git `output_within` callers (hosts, T3 CLI) and the other `kill_process_group` callers still kill at once.
+    - Verified in a scratch repo: SIGTERM to `git commit -- f` waiting on a slow hook removes the lock; SIGKILL leaves it.
+    - New test `git_past_its_timeout_leaves_no_index_lock` fails without the fix ("the stopped commit left index.lock") and passes with it. `killed_git_leaves_no_new_lock_behind` covers the forced-kill path.
+    - `rebase` in `merge.rs` is unchanged: its `rebase --abort` after a failure now works, because no lock is left.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 41e6f7260
+      what: SIGTERM with grace before the kill for git calls; stale index.lock removed after a forced kill
+    checks:
+    - command: cargo nextest run -p lotar-core --lib utils::git
+      result: passed
+      reason: 26 tests
+    - command: cargo nextest run -p lotar-agent merge
+      result: passed
+      reason: 30 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-09T05:07:01.121516+00:00
+  author: claude
+  text: |-
+    Review: passed. `41e6f7260` meets all five "Done when" points and touches only `crates/lotar-core/src/utils/git.rs`.
+
+    - **Read:** the ticket, the fix comment, the related ticket DEV-1175, the diff, and the recent commits to `git.rs` on main (DEV-1188, DEV-1087).
+    - **Timeout:** `GitCommand::output` and `status` now call `stop_git`. It sends SIGTERM to the process group, waits up to 5 s (`GIT_TERM_GRACE`), then runs the old `kill_process_group`. The call still returns `TimedOut`.
+    - **Callers:** the merge steps go through `merge.rs` `git()`, which uses `GitCommand::output`: the amend (`merge.rs:880`), `merge --ff-only` (`merge.rs:361`, `merge.rs:454`), and `rebase` / `rebase --abort` (`merge.rs:506-510`). `finalize.rs:241` and `hosted.rs:453-461` use it too. No caller puts `-c` or `-C` before the subcommand, so lock detection finds the subcommand.
+    - **Lock cleanup:** `index.lock` is removed only after a SIGKILL, and only if it wasn't there before the call started. Worktrees use their own git dir through `metadata_dirs`.
+    - **Other callers:** non-git `output_within` callers and the other `kill_process_group` callers still kill at once.
+    - **Test fails without the fix:** in a scratch worktree I put back the immediate kill. `git_past_its_timeout_leaves_no_index_lock` then fails with "the stopped commit left index.lock". With the fix it passes.
+    - **Reran:** `npm ci`, then `cargo nextest run -p lotar-core -E 'test(/git/)'` (31 passed), `cargo nextest run -p lotar-agent -E 'test(/merge/)'` (30 passed), and `cargo clippy -p lotar-core --all-targets` (clean).
+    - **Not run:** the full suites and smoke. The merge runs them.
+    - **Findings:** none. No tickets filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bdb287394d88657e987ab6e211e56e90d98ea3bd0df1de230f06eb4f5b3d37c
 description: |-
   Found by the DEV-1175 review. Severity: medium. **Verified** with a scratch git repo (lotar's own code path not run).
 
@@ -21,6 +72,13 @@ description: |-
 
   ## Suggested fix
   On timeout, SIGTERM and wait a few seconds before SIGKILL (git removes its locks on SIGTERM); after a kill, remove `index.lock` (and `rebase-merge` via `rebase --abort`) when no live git process holds it. Test: a hook that outlasts a short timeout leaves no lock behind.
+
+  ## Done when
+  - [ ] A git call through `GitCommand::output`/`status` (`crates/lotar-core/src/utils/git.rs`) that passes its timeout first gets SIGTERM on its process group, then up to a few seconds to exit, then the existing SIGSTOP/SIGKILL tree kill. It still answers `TimedOut`.
+  - [ ] A git that exits on that SIGTERM removes its own `index.lock`: test with a `pre-commit` hook that outlasts the timeout of `git commit -- <path>` leaves no `index.lock` and a later `git add` works.
+  - [ ] Only when git had to be SIGKILLed: an `index.lock` in its git dir that appeared after the command started is removed (a lock that was there before is left alone; the killed git was its only possible holder).
+  - [ ] `rebase` in the merge worktree: unchanged, `git rebase --abort` after a failed rebase now works because no lock is left.
+  - [ ] Non-git commands through `output_within` (hosts, T3 CLI) and the other `kill_process_group` callers keep the immediate kill.
 tags:
 - backend
 - agent
@@ -30,3 +88,51 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T04:56:50.140032+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T04:56:53.978781+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bdb287394d88657e987ab6e211e56e90d98ea3bd0df1de230f06eb4f5b3d37c
+- at: 2026-12-09T04:57:52.399195+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-09T05:01:47.943567+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T05:07:01.746861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1087","DEV-1188"]}'
+- at: 2026-12-09T05:07:03.304821+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T05:07:09.316855+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

@@ -1,14 +1,48 @@
 title: 'Job end: an early config or ticket read error loses the end rules; a crashing finding check passes; loop guard counts only in-process jobs'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:31.790311+00:00
-modified: 2026-12-08T10:25:33.064047+00:00
+modified: 2026-12-09T05:11:54.974463+00:00
 relationships:
   related:
   - DEV-1175
+comments:
+- date: 2026-12-09T05:11:33.997447+00:00
+  author: claude
+  text: |-
+    Done: job ends survive an unreadable config or ticket, a crashing finding check hands off, the loop guard counts every process's jobs.
+
+    - **Kept job end**: when the ticket, its rules or its strict config can't be read at a job end, the end (and its outcome) is kept under the queue's end-actions dir and replayed every 30 s once they read. Dropped only when the ticket is deleted or its file gone; a half-written ticket file keeps it waiting.
+    - Pending outcomes now read the config strictly, so a broken config.yml no longer applies them against defaults.
+    - **Finding check**: exit 0/1 with output is a result; any other exit, a signal, or empty output fails it as "could not run" and hands off.
+    - **Loop guard** (`max_iterations`, active-job check) uses job logs of all processes, not only this one.
+    - Agent's decision: no ticket comment when a job end is kept (logged only). Say if you want one.
+    - Tests: 3 new automation tests, 1 new dev605 test; each fails on the old code.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 7398d6be0
+      what: kept job ends, finding check exit codes, loop guard over all processes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 556 tests
+    - command: cargo nextest run -p lotar-lib --test integration (dev605, dev320, dev528, agent_automation)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge runs the full checks
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f4b00ab443f1dabd482a3b1ec2c5eb7f05812ebcf59b06f1439154b5281f3a6
 description: |-
   Found by the DEV-1175 review. Severity: medium. Not verified by a run.
 
@@ -26,6 +60,16 @@ description: |-
   1. On an early error, keep the outcome as a deferred `.pending.json` for `apply_pending_outcomes`, and comment on the ticket.
   2. Pass only on exit 0/1 without `[key]`; any other exit or empty output hands off as "could not run".
   3. `list_jobs_in(tasks_dir)` including cancelled; `has_active_job_in` at `:3699`.
+
+  ## Done when
+  - [ ] Job end (completed, failed, cancelled) whose config, ticket or automation can't be read: the whole job end is kept (ticket, event, job, recorded outcome), not only the outcome; the job's log says the end rules wait and why. The next worker or server look (`apply_pending_outcomes`) runs the end rules and the outcome as a normal job end once all three read again. No ticket comment: the ticket or its config is what can't be read then (decided by the agent, not the owner).
+  - [ ] While it waits, the recorded outcome isn't applied without its end rules; a status/assignee change after the job ended applies directly, as for any ended job.
+  - [ ] Ticket gone (not found) at replay: the kept job end is dropped; config still unreadable: it stays for the next look.
+  - [ ] A pending outcome whose config can't be read stays pending instead of being dropped.
+  - [ ] Finding check passes only on exit 0 or 1 with output that doesn't list `[<key>]`. Any other exit, a kill, or empty output: report check `failed` with reason `could not run`, hand off `the finding check ... could not run or finish: ...`, ticket not closed.
+  - [ ] Loop guard counts completed, failed and cancelled jobs of the last 24 h on the ticket from every process of this tasks folder (job logs), not only this process; the "already has a job" reason also sees other processes' jobs.
+  - [ ] Tests: repro 1 (invalid config at job end, then restored → ticket moved, outcome applied); a finding check that exits 127 or prints nothing hands off; the loop guard counts a logged job of another process.
+  - [ ] `docs/help` describes the finding-check exit rule and the kept job end.
 tags:
 - backend
 - agent
@@ -35,3 +79,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T04:57:05.967252+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T04:57:09.902266+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f4b00ab443f1dabd482a3b1ec2c5eb7f05812ebcf59b06f1439154b5281f3a6
+- at: 2026-12-09T04:59:07.546844+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines
+- at: 2026-12-09T05:11:54.974463+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
