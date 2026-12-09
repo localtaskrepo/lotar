@@ -55,6 +55,14 @@ pub fn instance_for(tasks_dir: &Path, project: Option<&str>, note: &dyn Fn(&str)
     reachable.then(|| Instance { url, actor: crate::utils::identity::resolve_current_user_for_project(Some(tasks_dir), project) })
 }
 
+/// Whether a running instance serves `tasks_dir`. It may hold a job for a
+/// ticket queued in its memory, which this process can't see, so a change
+/// back to the current value goes to it to drop what that job recorded
+/// (DEV-1296).
+pub fn served(tasks_dir: &Path) -> bool {
+    crate::services::instance::instance_url(tasks_dir).is_some()
+}
+
 fn reachable(url: &str) -> bool {
     let authority = url.split_once("://").map_or(url, |(_, rest)| rest).split('/').next().unwrap_or_default();
     authority.to_socket_addrs().is_ok_and(|mut addresses| addresses.any(|address| TcpStream::connect_timeout(&address, CONNECT_TIMEOUT).is_ok()))

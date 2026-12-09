@@ -111,9 +111,12 @@ fn handle_set_assignee(
     // A job run by a lotar-agent-wrapper process can't record an outcome
     // (no job record); refuse as before. Other running jobs get the change
     // as their outcome (DEV-320), the current assignee set back included:
-    // it drops a recorded one (DEV-340).
+    // it drops a recorded one (DEV-340), also for a job queued in a serving
+    // instance, which this process can't see (DEV-1296).
     let running_job = running_job_for_ticket(&ctx.tasks_dir.path, full_id);
-    let to_job = !dry_run && running_job.as_ref().is_some_and(|job| job.takes_ticket_changes(&ctx.tasks_dir.path, full_id));
+    let to_job = !dry_run
+        && (running_job.as_ref().is_some_and(|job| job.takes_ticket_changes(&ctx.tasks_dir.path, full_id))
+            || crate::services::instance_writes::served(&ctx.tasks_dir.path));
     if unchanged && !to_job {
         render_assignee_noop(renderer, full_id, previous.as_deref());
         return Ok(());

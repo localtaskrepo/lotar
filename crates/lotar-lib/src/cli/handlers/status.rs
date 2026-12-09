@@ -77,10 +77,13 @@ fn handle_set_status(
     // A running agent job keeps the change for its end (DEV-320); the
     // status alone is its outcome, without an auto-assigned assignee. The
     // current status set back drops a recorded one (DEV-340), so it goes
-    // to the job too.
+    // to the job too, and to a serving instance, whose queued job this
+    // process can't see (DEV-1296).
     let running_job = running_job_for_ticket(&ctx.tasks_dir.path, full_id);
     let old_status = task.status.clone();
-    let to_job = !dry_run && running_job.as_ref().is_some_and(|job| job.takes_ticket_changes(&ctx.tasks_dir.path, full_id));
+    let to_job = !dry_run
+        && (running_job.as_ref().is_some_and(|job| job.takes_ticket_changes(&ctx.tasks_dir.path, full_id))
+            || crate::services::instance_writes::served(&ctx.tasks_dir.path));
     if old_status == validated_status && !to_job {
         renderer.log_info("status: no-op (old == new)");
         render_status_noop(renderer, full_id, &old_status);

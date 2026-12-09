@@ -45,8 +45,9 @@ pub fn clear_task_field(
     }
     .filter(|value| !value.trim().is_empty());
     // A running job records a cleared assignee for its end (DEV-320), also
-    // when the ticket has none now (DEV-340).
-    let mut to_job = false;
+    // when the ticket has none now (DEV-340), as does a job queued in a
+    // serving instance, which this process can't see (DEV-1296).
+    let mut to_job = field == ClearableField::Assignee && !dry_run && crate::services::instance_writes::served(&ctx.tasks_dir.path);
     if field == ClearableField::Assignee
         && let Some(job) = crate::cli::handlers::agent::running_job_for_ticket(&ctx.tasks_dir.path, &full_id)
     {

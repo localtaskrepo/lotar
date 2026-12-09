@@ -1,11 +1,39 @@
 title: 'Ticket changes wait for a job id that has no job record: STD-829 stuck Merging with no agent'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T21:55:28.635142+00:00
-modified: 2026-12-09T22:12:08.520795+00:00
+modified: 2026-12-09T22:43:11.650200+00:00
+comments:
+- date: 2026-12-09T22:42:53.598303+00:00
+  author: claude
+  text: |-
+    The job exists: the standards `lotar serve` holds it queued in memory. `lotar agent status` couldn't find it, so it looked like a phantom. Fixed.
+
+    - Evidence: `GET /api/jobs/get?id=job-20261209T205924.539Z-154` on the serve answers `status: queued`, merge, queued 20:59. The serve wrote `job-…-154.queued` and `.outcome.json` under `~/Library/Caches/lotar/agent-queue/active-29d9…/`. Four more STD merges wait the same way (`-165`, `-168`, `-175`, `-179`).
+    - Why it waits: merges start one at a time and need a free claude slot. `lotar agent queue` showed 12 of 12 claude slots in use across the machine. The check lock was held only briefly, so nothing hung.
+    - Why it looked missing: `agent status` read this process's jobs, running records and logs, but not other processes' `.queued` records. `list-running` and `list-jobs` don't show queued jobs either.
+    - Fix: `lotar agent status <id>` now finds such a job. It prints `queued (in process <pid>)` with the ticket and says `lotar agent cancel <id>` drops it. Cancelling already goes through the serve and runs `job_cancelled`, which applies the held change, so the ticket can be restarted. Changed `crates/lotar-lib/src/cli/handlers/agent.rs` and `docs/help/agent.md`, and added a test to `cli_agent_check_test.rs`.
+    - STD-829 now: no restart needed (INBOX-3439). It merges once a claude slot frees. `lotar agent cancel job-20261209T205924.539Z-154` in standards drops it right away. I didn't run that: the decision is yours.
+  report:
+    commits:
+    - hash: 40eaa2400
+      what: agent status finds a job another process holds queued
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/help|docs/) | test(cli_agent_check_test::)'
+      result: passed
+      reason: 37 tests, new test failed before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e34777c8303a08953f8a5dc96cf73bf7f2eb6b7c9fa2142f020a51b2e4d630c
 description: 'Found 2026-12-09 in LOCA-1102: `lotar status STD-829 InProgress` and `lotar assignee STD-829 --clear` answer ''will be set when job job-20261209T205924.539Z-154 ends'', but that job has no record (`lotar agent status`, `list-jobs`, `list-running --all` don''t know it, STD-829 isn''t queued). The standards `lotar serve` (pid 56508) seems to hold the deferred change, so the merge rule ''Stalled: merge after a passed review'' never matches (assignee stays @merge). Done: a deferred change whose job doesn''t exist is applied at once or dropped, and the ticket can be restarted.'
@@ -30,3 +58,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e34777c8303a08953f8a5dc96cf73bf7f2eb6b7c9fa2142f020a51b2e4d630c
+- at: 2026-12-09T22:43:11.650200+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

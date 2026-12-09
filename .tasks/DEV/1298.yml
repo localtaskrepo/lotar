@@ -1,14 +1,14 @@
 title: 'Hub: a served folder has no instance after another server on it exits, until the hub restarts'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T21:52:59.887857+00:00
-modified: 2026-12-09T22:19:03.889214+00:00
+modified: 2026-12-09T22:41:43.774820+00:00
 relationships:
   related:
   - standards:STD-541
+  - DEV-1275
 comments:
 - date: 2026-12-09T22:12:24.206659+00:00
   author: claude
@@ -47,8 +47,47 @@ comments:
     - Reran: `cargo nextest run -p lotar-agent instance::` (2 passed), `cargo clippy -p lotar-agent -p lotar --all-targets -- -D warnings` (clean), `rustfmt --check` on both Rust files and `prettier --check docs/help/serve.md` (clean). `worktree.ts create` ran.
     - Not run: a live two-server check (it takes the 30-second pass) and the full suites, which the merge runs
     - No stray files; no UI change. No minor findings filed.
+- date: 2026-12-09T22:32:58.279411+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1298` is in `main`.
+
+    - Rebased `agent/DEV-1298` onto `main` (`dd2aa0a77904`): `52e7353e2a43`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `52e7353e2a43`: https://github.com/localtaskrepo/lotar/actions/runs/48419263249
+    - Fast-forwarded `main` to `52e7353e2a43`
+    - Amended the pending `.tasks` changes into the merged commit: `ad2936bbc149`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[instance:record-after-second-server]`
+  report:
+    commits:
+    - hash: ad2936bbc
+      what: 'DEV-1298 Hub: a served folder has no instance after another server on it exits, until the hub restarts'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48419263249'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48419263249'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48419263249'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-09T22:40:37.157019+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: ad2936bbc149b458be2bd21ba9abc044a7058411
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a3c583b66926dee8c79b4ad30cbfe642344876f657528ff2a45c7fabe3b1878
+releases:
+- 28
 description: |-
   A hub loses a served folder for the CLI once another `lotar serve` on that folder has started and exited: commands there write the files directly while the hub still serves the folder.
 
@@ -114,3 +153,36 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T22:33:05.854174+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T22:40:30.965913+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T22:40:37.458151+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T22:41:03.112056+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T22:41:28.553757+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T22:41:43.774820+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

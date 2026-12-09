@@ -54,6 +54,8 @@ fn lotar(ws: &Workspace) -> Command {
 /// A running `lotar serve`, stopped on drop.
 struct Server {
     child: Child,
+    /// `host:port` it listens on.
+    address: String,
 }
 
 impl Drop for Server {
@@ -71,14 +73,29 @@ fn serve(ws: &Workspace) -> Server {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-            if line.contains("URL:") {
-                let _ = tx.send(());
+            if let Some((_, url)) = line.split_once("URL: http://") {
+                let _ = tx.send(url.trim().to_string());
             }
         }
     });
-    let server = Server { child };
-    assert!(rx.recv_timeout(Duration::from_secs(60)).is_ok(), "lotar serve did not start");
+    let mut server = Server { child, address: String::new() };
+    server.address = rx.recv_timeout(Duration::from_secs(60)).expect("lotar serve did not start");
     server
+}
+
+/// POST `body` to the server's `path`: the response's status line and body.
+fn post(server: &Server, path: &str, body: &str) -> String {
+    let mut stream = std::net::TcpStream::connect(&server.address).unwrap();
+    write!(
+        stream,
+        "POST {path} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        server.address,
+        body.len()
+    )
+    .unwrap();
+    let mut response = String::new();
+    std::io::Read::read_to_string(&mut stream, &mut response).unwrap();
+    response
 }
 
 /// `lotar status TEST-1 Done --verbose --format json`: its JSON and stderr.
@@ -306,4 +323,48 @@ fn a_rule_the_agents_comment_fires_applies_at_once_through_the_instance() {
         let said = std::fs::read_to_string(&said).unwrap();
         assert_eq!(said.contains(NOTE), with_instance, "the agent's comment went through the instance only with one: {said}");
     }
+}
+
+/// A job the instance holds queued in its memory has no shared record the
+/// CLI could see (DEV-1296): `lotar status` back to the current value still
+/// reaches it and drops the status it recorded, as REST does.
+#[test]
+fn the_current_status_set_back_clears_a_job_queued_in_the_instance() {
+    let ws = workspace();
+    assert!(lotar(&ws).args(["add", "second"]).status().unwrap().success());
+    let go = ws.root.join("GO");
+    std::fs::write(
+        ws.fixtures.tasks_root.join("config.yml"),
+        format!(
+            "default:\n  project: TEST\nissue:\n  states: [Todo, InProgress, HelpNeeded, Done]\nagent:\n  worktree:\n    max_parallel_jobs: 1\nagents:\n  fix:\n    runner: command\n    command: sh\n    args: ['-c', 'while [ ! -f \"{go}\" ] && {alive}; do sleep 0.1; done']\n",
+            go = go.display(),
+            alive = common::while_this_test_runs(),
+        ),
+    )
+    .unwrap();
+    std::fs::write(ws.fixtures.tasks_root.join("automation.yml"), "automation:\n  rules: []\n").unwrap();
+    let server = serve(&ws);
+    // Lets the jobs end, also when an assertion fails.
+    struct Go(PathBuf);
+    impl Drop for Go {
+        fn drop(&mut self) {
+            let _ = std::fs::write(&self.0, b"");
+        }
+    }
+    let _go = Go(go);
+    let running = post(&server, "/api/jobs", r#"{"ticket_id":"TEST-2","prompt":"go","agent":"fix"}"#);
+    assert!(running.starts_with("HTTP/1.1 201"), "{running}");
+    let queued = post(&server, "/api/jobs", r#"{"ticket_id":"TEST-1","prompt":"go","agent":"fix"}"#);
+    assert!(queued.starts_with("HTTP/1.1 201"), "{queued}");
+
+    let said = |status: &str| {
+        let out = lotar(&ws).args(["status", "TEST-1", status]).output().unwrap();
+        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        assert!(out.status.success(), "{text}");
+        text
+    };
+    assert!(said("HelpNeeded").contains("HelpNeeded will be set when job"), "the queued job recorded the status");
+    let cleared = said("Todo");
+    assert!(cleared.contains("deferred status cleared"), "the current status set back cleared it: {cleared}");
+    assert!(!cleared.contains("already has status"), "{cleared}");
 }
