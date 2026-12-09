@@ -1,15 +1,16 @@
 title: 'Load gate: hold new jobs on actual CPU use, not the load average'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T18:42:47.944672+00:00
-modified: 2026-12-09T20:05:04.226577+00:00
+modified: 2026-12-09T20:08:00.110404+00:00
 relationships:
   related:
   - DEV-1233
   - DEV-1266
+  - DEV-1275
 comments:
 - date: 2026-12-09T19:27:36.360728+00:00
   author: claude
@@ -83,8 +84,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391146329'
+- date: 2026-12-09T20:07:08.593183+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 195a56c3ce0c6aba8a839033f24af9701ad01e5b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4745bf9ac2f223c42010a9862bd20277a4e91545c9425cbbfbb1c4fecbd7ed0a
+releases:
+- 28
 description: |-
   The owner, 2026-12-09, picked "Gate on CPU use (Recommended)" after asking: "Something seems off. There should be lots of activity and I see very little going on on the status page and don't know where there might be potential bottlenecks. Where is all the activity."
 
@@ -101,7 +114,6 @@ description: |-
   - [ ] docs/help/agent.md and config-reference say how the CPU hold works.
 tags:
 - agent
-- live-pending
 history:
 - at: 2026-12-09T18:42:49.170008+00:00
   actor: claude
@@ -167,3 +179,25 @@ history:
   - field: tags
     old: agent
     new: agent, live-pending
+- at: 2026-12-09T20:07:05.125156+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T20:07:08.958264+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T20:07:35.353245+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-pending
+    new: agent
+- at: 2026-12-09T20:08:00.110404+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done

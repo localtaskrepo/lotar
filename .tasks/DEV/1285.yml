@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T19:17:00.628424+00:00
-modified: 2026-12-09T19:30:08.183235+00:00
+modified: 2026-12-09T20:07:06.490702+00:00
 relationships:
   related:
   - standards:STD-808
@@ -53,9 +53,40 @@ comments:
     - Reran: `npm ci` passed. `cargo nextest run --workspace -E 'test(/task_reference|attachment|help/)'` passed (80 tests, including the new `--replace` test). `npm run lint` passed. Not run: `npm test` and smoke, which the merge runs.
     - Not UI work: no screenshots needed.
     - No minor tickets filed.
+- date: 2026-12-09T20:07:04.680148+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1285` is in `main`.
+
+    - Rebased `agent/DEV-1285` onto `main` (`08ebd8cc8e40`): `365bf25730e3`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `365bf25730e3`: https://github.com/localtaskrepo/lotar/actions/runs/48391519096
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1285` onto `main` (`195a56c3ce0c`): `c6ce2f9674af`
+    - The CI run passed on `365bf25730e3`, and the rebase onto `main` was clean: `c6ce2f9674af` landed without a new run
+    - Fast-forwarded `main` to `c6ce2f9674af`
+    - Amended the pending `.tasks` changes into the merged commit: `57a073b985ff`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 195a56c3c
+      what: 'DEV-1284 Load gate: hold new jobs on actual CPU use, not the load average'
+    - hash: 57a073b98
+      what: DEV-1285 Replace or retire a ticket attachment
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391519096, on `365bf25730e3` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391519096, on `365bf25730e3` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391519096, on `365bf25730e3` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08ea20fe60ba35c03682edfc52af53eebf8c741087e3addce74a7db9f932d28a
 description: 'Agreed in retro STD-808 by the LOCA-886 and DEV-1061 stand-ins, the chief of staff and the Gemini role review. Each rework re-uploads the whole screenshot set under a new prefix (after-v2-*, after-v3-*); older sets stay on the ticket and a reader can''t tell which is current (LOCA-886, DEV-1061). Wanted: a way to replace or retire an attachment, for example `lotar task attach --replace <name>`. DEV-1061 stand-in adds: the rework prompt then tells the job to retire the set it replaces.'
+tags:
+- live-pending
 history:
 - at: 2026-12-09T19:17:02.564510+00:00
   actor: claude
@@ -100,3 +131,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T20:07:06.490702+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
