@@ -168,6 +168,27 @@ impl AgentHandler {
             return Ok(());
         }
 
+        // Queued in another process's own queue (`lotar serve` with its
+        // slots full): no log yet, but changes may wait for it (DEV-1299).
+        if let Some(queued) = crate::services::agent_active_jobs::queued_elsewhere(&resolver.path).into_iter().find(|job| job.job_id == id) {
+            if matches!(renderer.format, OutputFormat::Json) {
+                renderer.emit_json(&serde_json::json!({ "job": {
+                    "id": queued.job_id,
+                    "ticket_id": queued.ticket_id,
+                    "status": "queued",
+                    "owner_pid": queued.owner_pid,
+                }}));
+            } else {
+                renderer.emit_success(format!("Job {}: queued (in process {})", queued.job_id, queued.owner_pid));
+                renderer.emit_info(format!("Ticket: {}", queued.ticket_id));
+                renderer.emit_info(format!(
+                    "It waits in that process's queue; `lotar agent cancel {}` drops it and applies the status or assignee held for it",
+                    queued.job_id
+                ));
+            }
+            return Ok(());
+        }
+
         let workspace_root = resolver.path.parent().unwrap_or(&resolver.path);
         let dirs = agent_job_service::job_log_dirs(&resolver.path);
         if dirs.is_empty() {

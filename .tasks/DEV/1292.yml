@@ -1,11 +1,11 @@
 title: Filter tasks by agent job state (running, queued, waiting, paused) in the web UI, CLI and MCP
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T20:27:51.666792+00:00
-modified: 2026-12-09T22:16:31.689273+00:00
+modified: 2026-12-09T23:08:28.939715+00:00
 relationships:
   depends_on:
   - DEV-1291
@@ -14,10 +14,58 @@ relationships:
   - DEV-1291
   - DEV-249
   - DEV-1293
+  - DEV-1301
+comments:
+- date: 2026-12-09T22:54:10.528793+00:00
+  author: claude
+  text: |-
+    Done: `agent:running,queued,waiting,paused` (alias `agents:`, `-agent:` excludes) filters tasks by their agent jobs in lotar list, REST (`agent` param), MCP task_list and the web UI, across projects when no project is set.
+    - One server-side filter in the shared task query; lotar-tasks asks lotar-agent through a new TaskHooks method, so the DEV-1214 dependency direction holds.
+    - States overlap: running = every started job (waiting and paused ones too); queued = queue file entries, jobs waiting for prerequisites, and jobs a process such as lotar serve holds in memory until a slot frees; waiting = a running job with an open question (only the process running the job knows); paused = load-paused running jobs and queued retries (commit_retry or a future not_before).
+    - Web UI: grammar key with value suggestions, an Agent working quick pick (agent:running,queued), a palette command 'Show tasks agents work on'; lists filtered on agent refresh on agent job start/end/pause/question/input and agent_queue_changed events.
+    - Browser-checked on a scratch serve with two projects: the all-projects board filtered to the running and queued tickets, and with agent:running it swapped ALPH-1 for BETA-2 live when the first job was cancelled (screenshots attached). A second CLI process saw the server's running and in-memory queued jobs.
+    - Docs: list.md, api-quick-reference.md, mcp-tools.md, serve.md, openapi.json. No smoke test added; the integration test covers CLI/REST/MCP and vitest covers the store refresh and chip.
+  report:
+    commits:
+    - hash: f72d1802d
+      what: DEV-1292 agent job state filter for CLI, REST, MCP and web UI
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E test(dev230)
+      result: passed
+    - command: cargo nextest run -p lotar-tasks -p lotar-core (parse_agent, search_syntax fixture)
+      result: passed
+    - command: npm run test:ui:agent
+      result: passed
+    - command: browser check of board, list, suggestions, palette
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: full suites run at merge on CI
+    next: Merge f72d1802d from agent/DEV-1292 (full suites run on CI).
+- date: 2026-12-09T23:08:16.031014+00:00
+  author: claude
+  text: |-
+    Review: blocking. The filter works in the CLI, REST, MCP and on the board, but two "Done when" items and the screenshot set are missing.
+
+    **Blocking**
+    - **No smoke for the board filter.** "Done when" asks for "a smoke for the board filter", and the fix comment says none was added. Fix: add a Playwright smoke under `smoke/` that gives a ticket a queued or running job, filters the all-projects board on `agent:running,queued`, checks that only that ticket shows, and checks that it leaves the board when the job ends.
+    - **No vitest for the grammar.** "Done when" asks for "vitest for the grammar", but `view/__tests__/useFilterGrammar.spec.ts` is unchanged. Only the builder, chip and store specs cover `agent`. Fix: add cases for parsing `agent:running,queued`, the `agents:` alias, `-agent:` and the four suggested values (`view/composables/useFilterGrammar.ts:75,131`).
+    - **Screenshots incomplete.** The ticket has two after shots, both dark and about 1400 px wide. A UI review needs before and after shots in light and dark mode at 1920, 1440 and 390 px. Fix: attach the missing set.
+
+    **Checked, no problem found**
+    - `worktree.ts create` ran fine. The dependency direction holds: `crates/lotar-tasks/src/hooks.rs` declares the hook method and `crates/lotar-agent/src/task_hooks.rs` implements it.
+    - Reran: `cargo build` and `cargo nextest run -p lotar-lib --test integration -E test(dev230)` (3 passed); `cargo nextest run -p lotar-tasks -p lotar-core -E 'test(parse_agent) | test(search_syntax)'` (2 passed); `npm run test:ui:agent` on the SmartListChips, useFilterBuilder, useTaskStore and useFilterGrammar specs (329 passed); `npm run lint` passed. The worktree is unchanged.
+    - Scratch `lotar serve` with the demo seed: two stub jobs held by the load hold show under `?agent=running,queued` and `agent=queued` but not under `paused`. On the board, `agent:running,queued` showed only ATLS-31 and ATLS-32. I took my own shots (1920/1440/390, light and dark, filter panel at 390) and saw no visual problem.
+
+    **Filed (minor):** [DEV-1301](https://lotar.pyxzl.net/task/DEV-1301): the Agent working quick pick shows as active for any `agent:` value, and a click clears that value instead of switching to `running,queued` (`view/components/SmartListChips.vue:65`).
 references:
 - file: view/composables/useAgentActivity.ts
 - file: view/composables/useFilterGrammar.ts
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bcc4c68af0febcba724191ef62f67b6af39af30404153f2ff6184e7432533d
+- attachment: dev1292-board-agent-working.ef449352961688f8fa93b298af15eb07.png
+- attachment: dev1292-board-agent-running-live.b6ed0b6815e063103c20ab665752bfe3.png
 description: |-
   Tasks can't be filtered by their agent jobs. The board and list only show a badge for running or queued jobs (`view/composables/useAgentActivity.ts`, DEV-249). A filter would give views like "running and queued tickets across all projects" on the board, the task list and other pages, and from the CLI and MCP.
 
@@ -40,6 +88,7 @@ description: |-
 tags:
 - ui
 - agent
+- review-returned
 history:
 - at: 2026-12-09T20:27:53.562683+00:00
   actor: claude
@@ -82,3 +131,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A49bcc4c68af0febcba724191ef62f67b6af39af30404153f2ff6184e7432533d
+- at: 2026-12-09T22:54:02.231930+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-board-agent-working.ef449352961688f8fa93b298af15eb07.png
+- at: 2026-12-09T22:54:02.316361+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1292-board-agent-running-live.b6ed0b6815e063103c20ab665752bfe3.png
+- at: 2026-12-09T22:54:33.644982+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T23:07:59.975409+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1301"]}'
+- at: 2026-12-09T23:08:18.024295+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, review-blocked
+- at: 2026-12-09T23:08:28.939715+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, review-blocked
+    new: ui, agent, review-returned

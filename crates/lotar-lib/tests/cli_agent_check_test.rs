@@ -180,3 +180,31 @@ fn finished_jobs_can_be_read_back_without_configuring_logs() {
     assert!(logs.join(".gitignore").exists());
     crate::common::lotar_cmd().unwrap().current_dir(root).args(["agent", "status", &job_id]).assert().success().stdout(predicate::str::contains("completed"));
 }
+
+/// A job another process (`lotar serve`) holds in its own queue has no log
+/// yet, but a change held for it names it: `agent status` finds it there
+/// and says how to drop it (DEV-1299).
+#[test]
+fn status_finds_a_job_another_process_holds_queued() {
+    use lotar::services::agent_active_jobs;
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let _tasks = EnvVarGuard::set("LOTAR_TASKS_DIR", fixtures.tasks_root.to_string_lossy().as_ref());
+    let _silent = EnvVarGuard::set("LOTAR_TEST_SILENT", "1");
+    // This test process stands for the serve that queued the job.
+    agent_active_jobs::register_queued(&fixtures.tasks_root, "job-dev1299-held", "TEST-1");
+
+    let text = crate::common::lotar_cmd().unwrap().current_dir(root).args(["agent", "status", "job-dev1299-held"]).output().unwrap();
+    let json = crate::common::lotar_cmd().unwrap().current_dir(root).args(["--format", "json", "agent", "status", "job-dev1299-held"]).output().unwrap();
+    agent_active_jobs::unregister_queued(&fixtures.tasks_root, "job-dev1299-held");
+
+    let said = String::from_utf8_lossy(&text.stdout);
+    assert!(text.status.success(), "{said}{}", String::from_utf8_lossy(&text.stderr));
+    assert!(said.contains(&format!("Job job-dev1299-held: queued (in process {})", std::process::id())), "{said}");
+    assert!(said.contains("Ticket: TEST-1"), "{said}");
+    assert!(said.contains("lotar agent cancel job-dev1299-held"), "{said}");
+    let job: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(job["job"]["status"], "queued");
+    assert_eq!(job["job"]["ticket_id"], "TEST-1");
+    assert_eq!(job["job"]["owner_pid"], std::process::id());
+}

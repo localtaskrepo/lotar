@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T22:22:24.537657+00:00
+modified: 2026-12-09T22:50:37.378519+00:00
 relationships:
   related:
   - DEV-1175
@@ -452,6 +452,17 @@ comments:
       result: not_run
       reason: the merge runs the full suites on CI
     next: 'Review 848b39128, then merge: rebase onto main and rerun CI'
+- date: 2026-12-09T22:50:21.501066+00:00
+  author: claude
+  text: |-
+    Review: passed. `848b39128` meets every "Done when" item, and both new tests fail without the fix.
+
+    - Read: the ticket, comments #1–#28, the diff `main...HEAD` (4 files: `check_lock.rs`, `scripts/check-lock.mjs`, its test, `docs/help/agent.md`). None of these files changed on main since the branch point except `agent.md`, and `git merge-tree` merges cleanly.
+    - Rust `Watch::check` and JS `watch`: an `sccache` process below the root (the root itself excluded) restarts the stall clock. The max limit is checked first, so it still wins. Without a process list nothing changes, and a check with no client still stalls with exit 124.
+    - `cargo nextest run -p lotar-agent check_lock`: 30/30 passed. With `compiling` forced to false, `a_check_that_waits_on_the_compile_cache_runs_to_its_end` fails (`Ok(124)`-type result instead of `Ok(5)`). I put the file back afterwards.
+    - `node --test scripts/tests/check-lock.test.mjs`: 17/17 passed. With main's `scripts/check-lock.mjs` swapped in, the sccache test fails (`Ended this run after 10 s ... LOTAR_CHECK_LOCK_STALL: 8 s`). The file was restored. The `not-sccache` control holds.
+    - `rustfmt --check` and `prettier --check` on the changed files: clean. Not run: clippy, the full suites and the Linux run. The merge's CI runs them.
+    - `worktree.ts create` ran clean. No UI work. No minor findings filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -856,3 +867,21 @@ history:
   - field: assignee
     old: '@fix-fable'
     new: '@review-after-claude'
+- at: 2026-12-09T22:50:23.792609+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-returned
+    new: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-returned, review-passed
+- at: 2026-12-09T22:50:37.378519+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-returned, review-passed
+    new: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-returned

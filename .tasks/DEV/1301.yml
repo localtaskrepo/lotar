@@ -1,0 +1,25 @@
+title: 'Agent working quick pick lights up for any agent: value and clears it instead of switching'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T23:07:57.791676+00:00
+modified: 2026-12-09T23:08:01.517407+00:00
+relationships:
+  related:
+  - DEV-1292
+description: |-
+  Found in the DEV-1292 review: `view/components/SmartListChips.vue` sets `isAgentWorking = !!props.value?.agent`, so with `agent:paused` (or `agent:running` alone) the **Agent working** quick pick looks active, and a click clears the agent filter instead of switching to `agent:running,queued`. The DEV-1292 spec in `view/__tests__/SmartListChips.spec.ts` pins this behaviour.
+
+  ## Done when
+  - [ ] The chip is active only when the filter is `running,queued` (in any order), and a click on another agent: value sets `running,queued`; the vitest case covers both.
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-09T23:08:01.517407+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
