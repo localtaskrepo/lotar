@@ -35,7 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { acquireCheckLock, CHECK_LOCK_HELD_ENV } from './check-lock.mjs';
+import { acquireCheckLock, CHECK_LOCK_HELD_ENV, checkCoresSetting } from './check-lock.mjs';
 
 // Windows child processes require these bootstrap variables (crypto/SSL,
 // console, temp resolution); they are passed through case-insensitively and
@@ -100,9 +100,9 @@ const INVENTORY_SAFE_BARE_FLAGS = new Set([
     '--release',
 ]);
 
-// These nextest options conflict with --no-run.
+// These nextest options conflict with --no-run, or it ignores them with a warning (--test-threads).
 const NO_RUN_CONFLICT_FLAGS = new Set(['--fail-fast', '--ff', '--no-fail-fast', '--nff']);
-const NO_RUN_CONFLICT_VALUE_FLAGS = new Set(['--max-fail', '--debugger', '--tracer']);
+const NO_RUN_CONFLICT_VALUE_FLAGS = new Set(['--max-fail', '--debugger', '--tracer', '--test-threads', '-j']);
 
 // Nextest flags that consume a separate value token. Their value must not be
 // mistaken for a positional test-name filter when deciding whether a detailed
@@ -123,6 +123,7 @@ const NEXTEST_VALUE_FLAGS = new Set([
     '--bin',
     '--example',
     '--test-threads',
+    '-j',
     '--retries',
     '--slow-timeout',
     '--status-level',
@@ -155,6 +156,7 @@ export function parseWrapperArgs(argv) {
         hasIgnoreDefaultFilter: false,
         hasPositionalFilter: false,
         sawSeparator: false,
+        hasTestThreads: false,
     };
     for (let i = 0; i < argv.length; i += 1) {
         const token = argv[i];
@@ -208,6 +210,9 @@ export function parseWrapperArgs(argv) {
         if (/^-P.+/.test(token)) {
             state.explicitProfile = token.slice(2);
             continue;
+        }
+        if (token === '--test-threads' || token.startsWith('--test-threads=') || token.startsWith('-j')) {
+            state.hasTestThreads = true;
         }
         if (token === '-E' || token === '--filterset') {
             state.hasFilterset = true;
@@ -282,12 +287,14 @@ export function resolvePlan({ probe, requireGit, explicitProfile, parsed }) {
     };
 }
 
-export function buildRunArgs(parsed, plan) {
+/** `threads`: the run's share of the check lock (DEV-1223), as many tests at once unless the caller sets its own. */
+export function buildRunArgs(parsed, plan, threads) {
     const agentBase = parsed.agent
         ? ['--cargo-profile', 'dev', '--color', 'never', '--failure-output', 'immediate-final', '--retries', '0']
         : [];
     const inject = plan.injectProfile ? ['--profile', GITLESS_PROFILE] : [];
-    return [...inject, ...agentBase, ...parsed.passthrough];
+    const share = threads !== undefined && !parsed.hasTestThreads ? ['--test-threads', String(threads)] : [];
+    return [...inject, ...agentBase, ...share, ...parsed.passthrough];
 }
 
 export function inventoryAllowed(parsed) {
@@ -598,7 +605,7 @@ export async function runTestsInFreshTemp(runArgs, childEnv, stderr, run = runTe
 // compared.
 const REPO_TASKS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.tasks');
 
-async function readIfFile(file) {
+function readIfFile(file) {
     return fs.readFile(file, 'utf8').catch(() => null);
 }
 
@@ -632,6 +639,7 @@ export async function main({
     env = process.env,
     stdout = process.stdout,
     stderr = process.stderr,
+    checkCores = checkCoresSetting,
 } = {}) {
     const parsed = parseWrapperArgs(argv);
     const requireGit = validateRequireGitEnv(env.LOTAR_REQUIRE_GIT);
@@ -643,7 +651,13 @@ export async function main({
               ? { available: false, reason: 'forced unavailable (dry-run only)' }
               : await probeGitCapability();
     const plan = resolvePlan({ probe, requireGit, explicitProfile, parsed });
-    const runArgs = buildRunArgs(parsed, plan);
+    // A full run takes the repository's share of the check lock (`agent.merge.check_cores`, DEV-1223), the whole
+    // budget without it, and runs that many tests at once. NEXTEST_TEST_THREADS, like --test-threads, sets its own, as
+    // does a profile other than the default and the gitless one (perf runs one test at a time).
+    const share = isFilteredRun(parsed) ? undefined : checkCores();
+    const ownThreads =
+        Boolean(env.NEXTEST_TEST_THREADS) || ![null, 'default', GITLESS_PROFILE].includes(explicitProfile);
+    const runArgs = buildRunArgs(parsed, plan, ownThreads ? undefined : share);
     const childEnv = { ...env };
     if (parsed.agent) {
         childEnv.NO_COLOR = '1';
@@ -697,6 +711,7 @@ export async function main({
         ? async () => {}
         : await acquireCheckLock({
               label: 'the Rust suite (scripts/rust-test-runner.mjs)',
+              cores: share,
               env: childEnv,
               log: (line) => stderr.write(`rust-test-runner: ${line}\n`),
           });

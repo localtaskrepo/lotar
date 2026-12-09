@@ -709,6 +709,18 @@ pub(super) fn merge_settings(tasks_dir: &std::path::Path, ticket_id: &str) -> Op
     crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent_merge
 }
 
+/// The share of the machine's check lock the repository in `dir` gives its
+/// checks (DEV-1223): `agent.merge.check_cores` of its own
+/// `.tasks/config.yml`; `None` without the file, the setting, or when the
+/// file can't be read.
+pub(super) fn repository_check_cores(dir: &std::path::Path) -> Option<usize> {
+    let tasks_dir = dir.join(".tasks");
+    if !tasks_dir.join("config.yml").is_file() {
+        return None;
+    }
+    crate::config::persistence::load_global_config(Some(&tasks_dir)).ok()?.agent_merge?.check_cores
+}
+
 /// Whether a merge job waits for the machine's check lock before it starts
 /// (DEV-1076): not where `agent.merge.ci` runs the checks on GitHub Actions
 /// (DEV-1079); its local full runs take the lock through the repository's

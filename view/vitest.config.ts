@@ -2,8 +2,16 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
 import baseConfig from '../vite.config.mts'
+import { checkCoresSetting } from '../scripts/check-lock.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
+
+// The repository's share of the machine's check lock (`agent.merge.check_cores`, DEV-1223): a full run takes that many
+// cores of it (scripts/check-lock.mjs), so its parallel files use as many workers. No setting: Vitest's default.
+function shareOfCheckLock() {
+    const cores = checkCoresSetting()
+    return cores === undefined ? {} : { maxWorkers: cores }
+}
 
 // One time zone for every UI test on every machine, west of UTC so date-only
 // values that are wrongly parsed as UTC midnight show the day before. It must
@@ -53,6 +61,8 @@ export default mergeConfig(
                         name: 'parallel',
                         include: ['__tests__/**/*.spec.ts'],
                         exclude: [...configDefaults.exclude, ...WALL_CLOCK_SPECS],
+                        // As many files at once as the share of the check lock a full run takes (DEV-1223).
+                        ...shareOfCheckLock(),
                     },
                 },
                 {

@@ -1051,6 +1051,23 @@ fn a_ci_merge_hand_off_reruns_the_checks_on_ci_without_the_lock() {
     assert!(merge_agent_takes_check_lock(None));
 }
 
+/// DEV-1223: `lotar agent check-lock` without `--cores` takes the
+/// share the current folder's `.tasks/config.yml` sets; none without
+/// the file or the setting, or when the file can't be read.
+#[test]
+fn check_lock_takes_the_repository_share_from_its_config() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    assert_eq!(repository_check_cores(dir.path()), None);
+    let tasks = dir.path().join(".tasks");
+    std::fs::create_dir_all(&tasks).expect("tasks dir");
+    std::fs::write(tasks.join("config.yml"), "default:\n  project: DEV\n").expect("config");
+    assert_eq!(repository_check_cores(dir.path()), None);
+    std::fs::write(tasks.join("config.yml"), "agent:\n  merge:\n    check_cores: 10\n").expect("config");
+    assert_eq!(repository_check_cores(dir.path()), Some(10));
+    std::fs::write(tasks.join("config.yml"), "agent: [unclosed\n").expect("config");
+    assert_eq!(repository_check_cores(dir.path()), None);
+}
+
 /// DEV-1077: the merge agent's Check lock note has it take the lock
 /// for each check only, through `lotar agent check-lock`.
 #[test]

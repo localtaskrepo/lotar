@@ -1,6 +1,7 @@
 // The machine's check lock (DEV-784): full runs never overlap, waiters take it in the order they started waiting
 // (DEV-1053), runs whose shares of the cores fit run side by side (DEV-1078), a run under it doesn't wait again,
-// filtered Vitest runs don't take it, a holder past the lock's limits is ended (DEV-1161).
+// filtered Vitest runs don't take it, a holder past the lock's limits is ended (DEV-1161), lotar's own runs take the
+// share its config sets (DEV-1223).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,7 +15,9 @@ import {
     CHECK_LOCK_BUDGET,
     CHECK_LOCK_ENDED,
     CHECK_LOCK_HELD_ENV,
+    checkCoresSetting,
     inLine,
+    REPO_CONFIG,
     isFilteredRun,
     readLimit,
 } from '../check-lock.mjs';
@@ -450,4 +453,44 @@ test('the limits read in minutes or with a unit, 0 for none', () => {
     assert.equal(readLimit('0'), null);
     assert.equal(readLimit('soon'), undefined);
     assert.equal(readLimit(undefined), undefined);
+});
+
+/** A `.tasks/config.yml` of the test's own with `content`. */
+function configFile(t, content) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-lock-config-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const file = path.join(dir, 'config.yml');
+    if (content !== undefined) fs.writeFileSync(file, content);
+    return file;
+}
+
+test("lotar's runs take the share agent.merge.check_cores sets, at most the budget; else the whole budget", (t) => {
+    const share = (content, budget = 14) => checkCoresSetting(configFile(t, content), budget);
+    assert.equal(share('agent:\n  merge:\n    check_cores: 10\n'), 10);
+    assert.equal(share('agent:\n  merge:\n    check_cores: 20\n'), 14);
+    assert.equal(share(undefined), undefined, 'no file');
+    assert.equal(share('agent:\n  merge:\n    checks: [npm test]\n'), undefined, 'no setting');
+    assert.equal(share('agent:\n  merge:\n    check_cores: ten\n'), undefined, 'not a number');
+    assert.equal(share('agent:\n  merge:\n    check_cores: 0\n'), undefined, 'not a share');
+    assert.equal(share('agent: [unclosed\n'), undefined, 'unreadable');
+    // The owner's pick, 2026-12-09.
+    assert.equal(checkCoresSetting(REPO_CONFIG, 14), 10);
+});
+
+test("a run with lotar's share takes the lock at once beside a 2-core holder", async (t) => {
+    const port = await freePort();
+    const options = { port, budget: 4, queueDir: queueDir(t), retryMs: 20 };
+    const holder = await acquireCheckLock({ ...options, label: 'a 2-core check', cores: 2, env: {}, log: () => {} });
+    const logs = [];
+    const cores = checkCoresSetting(configFile(t, 'agent:\n  merge:\n    check_cores: 2\n'), 4);
+    const run = await acquireCheckLock({
+        ...options,
+        label: 'the Rust suite',
+        cores,
+        env: {},
+        log: (l) => logs.push(l),
+    });
+    assert.deepEqual(logs, [], 'it did not wait');
+    await run();
+    await holder();
 });

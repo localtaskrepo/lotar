@@ -50,7 +50,7 @@ pub enum AgentAction {
 
 #[derive(Args)]
 pub struct AgentCheckLockArgs {
-    /// The cores of the lock the check takes (default: all of them); checks whose shares fit run side by side
+    /// The cores of the lock the check takes (default: `agent.merge.check_cores` of the current folder's `.tasks/config.yml`, else all of them); checks whose shares fit run side by side
     #[arg(long, value_parser = clap::builder::TypedValueParser::map(clap::value_parser!(u16).range(1..), usize::from))]
     pub cores: Option<usize>,
     /// The command and its arguments, after `--` (e.g. `-- npm run test:agent`)

@@ -972,12 +972,15 @@ impl AgentJobService {
         lotar_merge_checks_here(merge_settings(tasks_dir, ticket_id).as_ref())
     }
 
-    /// Run `command` under `cores` of the machine's check lock (unset: all
-    /// of it; `lotar agent check-lock`, DEV-1077, DEV-1078): wait in line
-    /// for it, run the command with `LOTAR_CHECK_LOCK_HELD=1` and free the
-    /// lock when it ends. The wait goes to stderr. The command's exit code,
-    /// or why it couldn't start.
+    /// Run `command` under `cores` of the machine's check lock (`lotar agent
+    /// check-lock`, DEV-1077, DEV-1078); unset: the share the current
+    /// folder's `.tasks/config.yml` sets in `agent.merge.check_cores`
+    /// (DEV-1223), else all of it. Wait in line for it, run the command
+    /// with `LOTAR_CHECK_LOCK_HELD=1` and free the lock when it ends. The
+    /// wait goes to stderr. The command's exit code, or why it couldn't
+    /// start.
     pub fn run_in_check_lock(command: &[String], cores: Option<usize>) -> Result<i32, String> {
+        let cores = cores.or_else(|| std::env::current_dir().ok().and_then(|dir| repository_check_cores(&dir)));
         // No panic when stderr went with a closed terminal (SIGHUP, DEV-1188).
         check_lock::run_command(command, cores, |line| {
             let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("{line}\n").as_bytes());

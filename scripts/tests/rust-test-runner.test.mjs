@@ -214,6 +214,31 @@ test('build: available capability injects nothing', () => {
     assert.deepEqual(buildRunArgs(parsed, plan), ['--cargo-profile', 'ci']);
 });
 
+// DEV-1223: a full run runs as many tests at once as its share of the check lock, unless the caller sets its own.
+test("build: the share of the check lock caps the test threads, the caller's own wins", () => {
+    const plan = resolvePlan({
+        probe: AVAILABLE,
+        requireGit: 'off',
+        explicitProfile: null,
+        parsed: parseWrapperArgs([]),
+    });
+    assert.deepEqual(buildRunArgs(parseWrapperArgs(['--cargo-profile', 'dev']), plan, 10), [
+        '--test-threads',
+        '10',
+        '--cargo-profile',
+        'dev',
+    ]);
+    assert.deepEqual(buildRunArgs(parseWrapperArgs(['--cargo-profile', 'dev']), plan, undefined), [
+        '--cargo-profile',
+        'dev',
+    ]);
+    for (const own of [['--test-threads', '3'], ['--test-threads=3'], ['-j', '3'], ['-j3']]) {
+        const parsed = parseWrapperArgs(own);
+        assert.deepEqual(buildRunArgs(parsed, plan, 10), own, own.join(' '));
+        assert.equal(parsed.hasPositionalFilter, false, `${own.join(' ')} selects no tests by name`);
+    }
+});
+
 test('inventory gating: only selector-free runs get the detailed listing', () => {
     assert.equal(inventoryAllowed(parseWrapperArgs(['--cargo-profile', 'ci'])), true);
     assert.equal(inventoryAllowed(parseWrapperArgs(['--cargo-profile', 'ci', '--tests'])), true);
@@ -370,7 +395,7 @@ test('probe: temp directory cleaned up on success and failure', async () => {
     }
 });
 
-async function dryRun({ args, env = {} }) {
+async function dryRun({ args, env = {}, checkCores = () => undefined }) {
     let out = '';
     const stdout = {
         write: (chunk) => {
@@ -382,9 +407,23 @@ async function dryRun({ args, env = {} }) {
         env,
         stdout,
         stderr: { write: () => {} },
+        checkCores,
     });
     return { code, summary: JSON.parse(out) };
 }
+
+// DEV-1223: a full run takes lotar's share of the check lock and runs that many tests at once.
+test('main dry-run: a full run runs as many tests at once as its share of the check lock', async () => {
+    const run = (args, env = {}) =>
+        dryRun({ args: ['--dry-run', '--force-probe', 'available', ...args], env, checkCores: () => 10 });
+    assert.match((await run([])).summary.command, /^cargo nextest run --test-threads 10$/);
+    assert.match((await run(['--test-threads', '4'])).summary.command, /^cargo nextest run --test-threads 4$/);
+    assert.match((await run([], { NEXTEST_TEST_THREADS: '4' })).summary.command, /^cargo nextest run$/);
+    assert.match((await run([], { NEXTEST_PROFILE: 'perf' })).summary.command, /^cargo nextest run$/);
+    assert.match((await run(['-E', 'test(x)'])).summary.command, /^cargo nextest run -E test\(x\)$/);
+    const unset = await dryRun({ args: ['--dry-run', '--force-probe', 'available'] });
+    assert.match(unset.summary.command, /^cargo nextest run$/);
+});
 
 test('main dry-run: unavailable probe injects gitless and reports it', async () => {
     const { code, summary } = await dryRun({
@@ -547,6 +586,8 @@ for (const runOnly of [
     ['--max-fail', '2'],
     ['--debugger', 'rust-gdb'],
     ['--tracer=strace -tt'],
+    ['--test-threads', '10'],
+    ['-j', '3'],
 ]) {
     test(`fresh temp: the build uses the caller temp folder and leaves ${runOnly.join(' ')} for the tests`, async () => {
         const calls = [];

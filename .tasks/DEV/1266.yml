@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T08:27:03.688578+00:00
-modified: 2026-12-09T08:55:38.187352+00:00
+modified: 2026-12-09T08:58:41.966798+00:00
 relationships:
   related:
   - DEV-1265
@@ -51,6 +51,12 @@ comments:
     - Reran: `npm ci` ok; `cargo nextest run -p lotar-agent -E 'test(memory_gate) | test(agent_queue_service) | test(agent_job_service)'` 347 passed; `cargo nextest run -p lotar-lib --test integration -E 'test(dev623) | test(dev881)'` 5 passed, including the new end-to-end test (triage starts, fix stays `waiting for CPU: …`); `cargo clippy -D warnings`, `rustfmt --check` and `prettier --check` on the changed files are clean.
     - The REST shape is unchanged; only the reason strings changed, and `serve.md` matches.
     - Minor, filed: DEV-1269 (the load supervisor still counts light jobs against its allowance and pause count, so fix jobs get paused or held for jobs that add no CPU); DEV-1270 (the docs name review jobs as light, but review jobs build and run tests here); STD-779 (`triage` and `triage-codex` need `light: true` after the release. Until then nothing changes on the machine).
+- date: 2026-12-09T08:58:41.966798+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1266` onto `main` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs`; lotar aborted the rebase, `agent/DEV-1266` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e609b9d340ec6b7b061e5eb1b0e11e1724be55273b7c6406b86d3c88134bcda
 description: 'Found 2026-12-09 (chief of staff): the standards queue held 86 triage and 9 triage-codex jobs (and 23 fix jobs) with ''waiting for memory or CPU: load average 70.8 ... (limit 4 per core: 56)'', held since 08:15Z. The load came from jobs already running in other repos (QIS-310 npm ci and astro check, GLIT-24 headless sim at 165%, GLIT-112 node tests) plus the idle-worker spin in DEV-1265. A triage job is an agent reading and editing one ticket: it adds almost no local CPU, so holding it does not lower the load, and the owner''s answered inbox tickets wait unprocessed. Proposal: a profile setting (for example agent.profiles.<name>.light: true, or a per-profile max_load_per_core) that lets light jobs start under the CPU gate while heavy ones (fix, merge) still wait; the memory and disk gates unchanged. Done when: with the load over the limit, a triage-profile job starts and a fix job stays held; lotar agent queue says which gate each waits for; tests; docs (the queue help).'

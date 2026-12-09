@@ -26,6 +26,9 @@ agent:
     install: npm ci
     push: true
     finding_check: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+    # Owner 2026-12-09 (DEV-1223): "10 (near full speed; two 2-core runs fit)". lotar's full test runs
+    # (scripts/check-lock.mjs) and `lotar agent check-lock` take this share of the check lock and run that many tests at once.
+    check_cores: 10
     # Owner 2026-12-05 (DEV-1079): the checks run on the public repo's free CI,
     # from temporary merge/<ticket> branches, without the Mac's check lock.
     ci:

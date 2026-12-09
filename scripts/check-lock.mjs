@@ -23,6 +23,10 @@
 // with s, m or h; 0 sets no limit. Meanwhile its line says how long it held the lock and, after half the stall time,
 // since when it made no CPU progress; waiters log a holder whose line changed.
 //
+// lotar's own full runs (the Rust runner, the UI and smoke suites) take the share the repository's
+// `agent.merge.check_cores` in .tasks/config.yml sets (DEV-1223), as lotar's merge does, and run that many tests at once;
+// without it, the whole budget.
+//
 // The default export is the Vitest global setup of the UI and smoke suites: full runs take the lock, runs filtered by
 // file or test name don't.
 import { execFileSync } from 'node:child_process';
@@ -32,6 +36,7 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { parse as parseYaml } from 'yaml';
 
 // LOTAR_CHECK_LOCK_PORT moves it, as it does lotar's (tests hold their own).
 export const CHECK_LOCK_PORT = Number(process.env.LOTAR_CHECK_LOCK_PORT) || 47_586;
@@ -52,6 +57,22 @@ const RECHECK_MS = 60_000;
 /** The exit code of a run the lock's limits ended, as `timeout(1)`'s and lotar's. */
 export const CHECK_LOCK_ENDED = 124;
 let sequence = 0;
+/** lotar's own repository config, whose `agent.merge.check_cores` sets the share of its full runs (DEV-1223). */
+export const REPO_CONFIG = path.join(import.meta.dirname, '..', '.tasks', 'config.yml');
+
+/**
+ * The share of the lock `config`'s `agent.merge.check_cores` sets, at most the budget; undefined when the file or the
+ * setting is missing or unreadable, so the run takes the whole budget.
+ */
+export function checkCoresSetting(config = REPO_CONFIG, budget = CHECK_LOCK_BUDGET) {
+    let cores;
+    try {
+        cores = parseYaml(fs.readFileSync(config, 'utf8'))?.agent?.merge?.check_cores;
+    } catch {
+        return undefined;
+    }
+    return Number.isInteger(cores) && cores > 0 ? Math.min(cores, budget) : undefined;
+}
 
 /** A limit's setting in ms: minutes, or a number with s, m or h; null for no limit (0); undefined when unreadable. */
 export function readLimit(value) {
@@ -407,5 +428,5 @@ export default async function setup(project) {
         return undefined;
     }
     const suite = path.basename(project?.config?.root ?? process.cwd());
-    return acquireCheckLock({ label: `the Vitest suite of ${suite}/` });
+    return acquireCheckLock({ label: `the Vitest suite of ${suite}/`, cores: checkCoresSetting() });
 }

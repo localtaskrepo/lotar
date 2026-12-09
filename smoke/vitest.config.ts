@@ -1,9 +1,17 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
+import { checkCoresSetting } from '../scripts/check-lock.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// The repository's share of the machine's check lock (`agent.merge.check_cores`, DEV-1223): a full run takes that many
+// cores of it (scripts/check-lock.mjs), so its parallel files use as many workers. No setting: Vitest's default.
+function shareOfCheckLock() {
+    const cores = checkCoresSetting();
+    return cores === undefined ? {} : { maxWorkers: cores };
+}
 
 // Specs that measure wall-clock time (DEV-785): each failed in a full run under
 // load and passed alone. They run in the `wall-clock` project after every other
@@ -60,6 +68,8 @@ export default defineConfig({
                     name: 'parallel',
                     include: ['tests/**/*.smoke.spec.ts'],
                     exclude: [...configDefaults.exclude, ...LOAD_SENSITIVE_SPECS, ...WALL_CLOCK_SPECS],
+                    // As many files at once as the share of the check lock a full run takes (DEV-1223).
+                    ...shareOfCheckLock(),
                 },
             },
             {

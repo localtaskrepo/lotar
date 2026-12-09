@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T23:19:49.709977+00:00
-modified: 2026-12-09T08:45:22.708153+00:00
+modified: 2026-12-09T09:00:11.232355+00:00
 relationships:
   related:
   - DEV-1233
@@ -55,11 +55,39 @@ comments:
     - Reran: `npm ci` passed; `cargo nextest run -p lotar-agent -E 'test(load_supervisor) | test(two_folders_queues_share_one_allowance) | test(paused) | test(load_pause) | test(agent_active_jobs)'` passed 19 of 19; `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` was clean; `rustfmt --check` and `prettier --check` passed on the changed files
     - Minor, filed as [DEV-1267](https://lotar.pyxzl.net/task/DEV-1267): `lock_mac_slots` (`agent_active_jobs.rs:830`) still locks per folder. The fix comment says "the next step corrects that", but no ticket tracked it. Two repos that start a job at the same moment can both start it
     - Not reviewed: no UI was changed, so there were no screenshots to check
+- date: 2026-12-09T09:00:08.990440+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1242` is in `main`.
+
+    - Rebased `agent/DEV-1242` onto `main` (`e02cac61be85`): `fcb2640d2917`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `fcb2640d2917`: https://github.com/localtaskrepo/lotar/actions/runs/48264655060
+    - Fast-forwarded `main` to `fcb2640d2917`
+    - Amended the pending `.tasks` changes into the merged commit: `263fbbd34598`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review:DEV-1233-per-folder-allowance]`
+  report:
+    commits:
+    - hash: 263fbbd34
+      what: 'DEV-1242 Load supervisor allowance is per worker folder: 7 repo workers on this Mac each add a job a minute'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48264655060'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48264655060'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48264655060'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4aad21289fa446f24703ab9b659872a4627852ba8938071d14319bae5eb828d7
 description: 'Found in the review of DEV-1233 (2026-12-08). `crates/lotar-agent/src/services/load_supervisor.rs` `state_path` keys the allowance by `instance::worker_folder`, and `job_slots_for` counts only that folder''s jobs. This Mac runs one `lotar agent worker` or `lotar serve` per repo (standards, lotar, local, quarter-inch-studio, gairola, staff, foundera: `ps` shows 7+). After a restart each starts 1 job in the first minute and adds one a minute, so the Mac goes up by about 7 jobs a minute, not 1. The load the supervisor reads is the whole Mac''s. Check: `ps -axo command | grep ''bin/lotar''` and the `load-supervisor-*.json` files in the queue dir. Done when the allowance and its running count cover every lotar job on the Mac (one state file for the queue dir, jobs counted from all folders'' records), with a test where two folders'' queues share one allowance.'
 tags:
 - health
+- live-pending
 custom_fields:
   finding: review:DEV-1233-per-folder-allowance
 history:
@@ -116,3 +144,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T09:00:11.232355+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
