@@ -358,6 +358,31 @@ pub fn release(tasks_dir: &Path, ticket_id: &str, taken_by: Option<Timestamp>) {
     let _ = lock.unlock();
 }
 
+/// Drop this process's `queue: first` claims for `tasks_dir` whose ticket
+/// no longer waits in its queue (DEV-1247): a pass that doesn't look at the
+/// queue (it is empty, or this Mac's slots are locked) doesn't make them
+/// again, and they would hold a slot until [`CLAIM_TTL`].
+pub fn drop_left_claims<'a>(tasks_dir: &Path, waiting: impl IntoIterator<Item = &'a str>) {
+    let folder = slot_key(tasks_dir, "");
+    let waiting: HashSet<String> = waiting.into_iter().map(|ticket| slot_key(tasks_dir, ticket)).collect();
+    let pid = std::process::id();
+    let left = |claim: &Reservation| claim.pid == pid && claim.key.starts_with(&folder) && !waiting.contains(&claim.key);
+    // Read without the lock first: most passes have no claim to drop.
+    if !read_ledger().first.iter().any(left) {
+        return;
+    }
+    let Some(lock) = lock_ledger() else {
+        return;
+    };
+    let mut ledger = read_ledger();
+    let before = ledger.first.len();
+    ledger.first.retain(|claim| !left(claim));
+    if ledger.first.len() != before {
+        save_ledger(&ledger);
+    }
+    let _ = lock.unlock();
+}
+
 /// The provider a job record ran on, for records written before they saved
 /// it: its request's provider, its profile's, its model's maker, else its
 /// runner.

@@ -1,14 +1,16 @@
 title: 'Sprint delete: a failed reference cleanup says ''Failed to delete sprint'' though the sprint is gone'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T04:23:07.291567+00:00
-modified: 2026-12-09T04:23:24.305388+00:00
+modified: 2026-12-09T11:48:55.217539+00:00
 relationships:
   related:
   - DEV-1185
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4a2ac17e4e9ab4c081cd08741a0e3d1e5798e2ee8b7bf9e09f02b9a1b945b1
 description: |-
   Found in the review of DEV-1185 (2026-12-08).
 
@@ -29,3 +31,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:48:52.799951+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:48:55.217539+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab4a2ac17e4e9ab4c081cd08741a0e3d1e5798e2ee8b7bf9e09f02b9a1b945b1

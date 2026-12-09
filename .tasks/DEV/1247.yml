@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T01:42:06.012446+00:00
-modified: 2026-12-09T11:39:57.067793+00:00
+modified: 2026-12-09T11:48:56.281940+00:00
 relationships:
   related:
   - DEV-1243
@@ -55,6 +55,43 @@ comments:
     - `npm run lint`: passed
     - Related tests (`first|provider_gate|worker_pass|claim`): 29 passed
     - No stray files; one commit; the ticket branch has no commits beyond HEAD
+- date: 2026-12-09T11:48:56.281940+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1238.yml
+     M .tasks/DEV/1253.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`d600cb844b33`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `d600cb844b33`: https://github.com/localtaskrepo/lotar/actions/runs/48293709199
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1247` onto `main` (`921c7c1abe20`): `ea9d3899ab95`
+    - The CI run passed on `d600cb844b33`, and the rebase onto `main` was clean: `ea9d3899ab95` landed without a new run
+    - Fast-forwarded `main` to `ea9d3899ab95`
+    - Amended the pending `.tasks` changes into the merged commit: `2f2cc518cebf`
+  report:
+    commits:
+    - hash: 5f4b093da
+      what: 'DEV-1238 Hosted push and fetch to an agent host have no time limit: a hung git on the host blocks set-up and job end'
+    - hash: c4d3ed4ce
+      what: DEV-1230 A harnessmux session whose owner pid was reused stays 'in use' for good
+    - hash: 921c7c1ab
+      what: 'DEV-1239 Queue worker error is recorded on every instance folder, also ones their own worker runs: they show stopped'
+    - hash: ea9d3899a
+      what: 'DEV-1247 A queue: first claim outlives its entry by up to 2 minutes when its folder''s queue empties'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48293709199, on `d600cb844b33` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48293709199, on `d600cb844b33` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48293709199, on `d600cb844b33` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab777268a73def912fe05db7559268e972f336deb84436500fe5eb62e83aef668
 description: |-

@@ -1,14 +1,14 @@
 title: 'Hosted push and fetch to an agent host have no time limit: a hung git on the host blocks set-up and job end'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T21:54:05.317833+00:00
-modified: 2026-12-09T11:41:52.272985+00:00
+modified: 2026-12-09T11:48:54.086931+00:00
 relationships:
   related:
   - DEV-1197
+  - DEV-1234
 comments:
 - date: 2026-12-09T11:13:35.593252+00:00
   author: claude
@@ -69,8 +69,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292317194'
+- date: 2026-12-09T11:48:19.381509+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 5f4b093da67e0e1861a29e7825ba34f291c9b8b9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcdfe0e14bd6a9287ff6b939320ec10df3f655722d10a55d14cd9d049b03861e
+releases:
+- 27
 description: |-
   Found by the DEV-1197 review. DEV-1197 bounded every `Ssh::run`, but `Hosted::push`, `fetch` and the side-ref push (`crates/lotar-agent/src/services/agent_job_service/hosted.rs` `push` ~:322, `fetch` ~:333, ~:424) run `git push/fetch` over `core.sshCommand` through the local `git()` helper (~:558) with no limit. ServerAliveInterval ends a dead connection, not a git-receive-pack/upload-pack that hangs on the host, so set-up (before the cancel check) or job end waits on it and keeps the host slot.
 
@@ -80,7 +92,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T21:54:06.051655+00:00
   actor: claude
@@ -136,3 +147,30 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, live-pending
+- at: 2026-12-09T11:48:11.639244+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T11:48:19.719491+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T11:48:22.366274+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T11:48:25.396290+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T11:48:54.086931+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

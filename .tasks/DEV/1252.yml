@@ -5,10 +5,39 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T04:22:47.020334+00:00
-modified: 2026-12-09T11:47:31.781075+00:00
+modified: 2026-12-09T11:48:56.829522+00:00
 relationships:
   related:
   - DEV-1184
+comments:
+- date: 2026-12-09T11:48:56.829522+00:00
+  author: claude
+  text: |-
+    Kept the CLI/MCP split and documented why in `queue_job` (no behavior change).
+
+    - Why not one function: a job id makes the worker skip the stage and prerequisite checks (`agent_queue_service.rs:1898,1904`), makes `enqueue_entry` refuse the ticket while any job-id entry is queued or taken, and turns "already queued" into an error. `lotar agent run` would change on all three.
+    - `crates/lotar-agent/src/services/agent_job_service/api.rs`: `queue_job`'s doc comment says this.
+    - `crates/lotar-lib/src/cli/handlers/agent.rs`: `queue_run`'s doc comment points to it.
+    - "Done when" in the description now lists each point; the ticket allowed either outcome.
+    - Tagged `small-diff` (14+/1−). No other running T3 thread touches these files.
+  report:
+    commits:
+    - hash: f8ef55815
+      what: doc comments on queue_job and queue_run say why the CLI queues without a job id
+    checks:
+    - command: cargo clippy -p lotar-agent -p lotar-lib --lib -- -D warnings
+      result: passed
+    - command: cargo fmt --all --check
+      result: passed
+    - command: cargo doc -p lotar-agent --no-deps (broken intra-doc links denied)
+      result: passed
+    - command: cargo nextest
+      result: not_run
+      reason: comments only, no code changed
+    - command: npm run lint (frontend parts)
+      result: not_run
+      reason: no frontend change
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00cbd33819755453ce8736716ec8e59f2ada9fbf75018be65b738480812f0b66
 description: |-
@@ -30,6 +59,7 @@ description: |-
 tags:
 - backend
 - agent
+- small-diff
 history:
 - at: 2026-12-09T04:22:49.017453+00:00
   actor: claude
@@ -52,3 +82,9 @@ history:
   changes:
   - field: description
     new: +7 -2 lines
+- at: 2026-12-09T11:48:56.681454+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, small-diff

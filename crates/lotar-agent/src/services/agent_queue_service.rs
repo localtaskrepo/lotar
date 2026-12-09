@@ -1570,13 +1570,18 @@ impl AgentQueueService {
             // Threads T3 Code runs again with no job (DEV-626).
             AgentJobService::adopt_resumed_t3_threads(tasks_dir);
         }
+        // The `queue: first` claims of entries that left the queue end now,
+        // also when no look below makes the claims again (DEV-1247); an
+        // upgraded worker takes no entry, so it keeps none.
+        let pending = if upgraded { Vec::new() } else { read_queue(tasks_dir)?.map(|state| state.pending).unwrap_or_default() };
+        crate::services::provider_gate::drop_left_claims(tasks_dir, pending.iter().map(|entry| entry.ticket_id.as_str()));
         // Short of memory, CPU or disk: entries stay queued, unchanged
         // (DEV-623, DEV-837), but while memory or CPU holds the Mac
         // those whose profile has an agent host go there (DEV-978).
         // Under the disk floor, idle builds go first, here and not
         // under the job registry's lock; merge entries still start,
         // as a merge frees its worktree.
-        if !upgraded && pending_count(tasks_dir)? > 0 {
+        if !pending.is_empty() {
             if crate::services::memory_gate::check(tasks_dir).is_none() {
                 crate::services::disk_gate::clean(tasks_dir);
             }
@@ -4473,6 +4478,35 @@ mod tests {
         assert!(dequeue_startable(&other, None, false).unwrap().is_empty(), "the gate is full again");
         crate::services::provider_gate::release(&standards, "TEST-1", None);
         assert_eq!(dequeue_startable(&other, None, false).unwrap().len(), 1, "no claim is left behind");
+    }
+
+    /// DEV-1247: a `queue: first` entry that leaves its folder's queue,
+    /// emptying it, ends its claim on its worker's next pass, though that
+    /// pass looks at no entry.
+    #[test]
+    fn dev1247_a_claim_ends_when_its_entry_empties_the_queue() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let standards = first_queue(dir.path(), "standards", &["Low"]);
+        let other = first_queue(dir.path(), "other", &["High"]);
+        queue_agent(&standards, "TEST-1", "triage");
+        queue_agent(&other, "TEST-1", "fix");
+        let third = dir.path().join("third/.tasks");
+        std::fs::create_dir_all(&third).unwrap();
+        let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+            "job_id": "job-elsewhere", "ticket_id": "OTH-1", "runner": "t3", "provider": "codex",
+            "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+        }))
+        .unwrap();
+        crate::services::agent_active_jobs::register(&third, &record);
+        assert!(dequeue_startable(&standards, None, false).unwrap().is_empty(), "the gate is full: the triage entry claims the next slot");
+        crate::services::agent_active_jobs::unregister(&third, "job-elsewhere");
+        assert!(dequeue_startable(&other, None, false).unwrap().is_empty(), "the slot is kept for the triage entry");
+
+        AgentQueueService::remove(&standards, "TEST-1").unwrap();
+        AgentQueueService::worker_pass(&standards, false).unwrap();
+        assert_eq!(dequeue_startable(&other, None, false).unwrap().len(), 1, "the claim ended with the empty queue's pass");
     }
 
     /// A queue folder whose `fix` profile runs on Claude and falls back to

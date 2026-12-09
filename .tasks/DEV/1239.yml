@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T22:04:26.606064+00:00
-modified: 2026-12-09T11:34:12.001091+00:00
+modified: 2026-12-09T11:48:09.999277+00:00
 relationships:
   related:
   - DEV-1074
@@ -55,6 +55,37 @@ comments:
     - Reran: `cargo nextest run --workspace -E 'test(/agent_queue_service::/) | test(/instance/)'`: 123 passed. `rustfmt --check` and `cargo clippy -p lotar-agent --all-targets -D warnings`: clean.
     - Before the fix: in a scratch copy of `083750d66` with only the new test added, the test fails because `second` got `agents.bad.host: 'nowhere' is not in agent.hosts`. The scratch copy has been removed.
     - `npm ci` ran fine. No stray files, no second branch. No new tickets filed.
+- date: 2026-12-09T11:48:08.343245+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1239` is in `main`.
+
+    - Rebased `agent/DEV-1239` onto `main` (`8cd921ccc1f1`): `5831d000ed37`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `5831d000ed37`: https://github.com/localtaskrepo/lotar/actions/runs/48292736006
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1239` onto `main` (`c4d3ed4ce771`): `357540abe1d0`
+    - The CI run passed on `5831d000ed37`, and the rebase onto `main` was clean: `357540abe1d0` landed without a new run
+    - Fast-forwarded `main` to `357540abe1d0`
+    - Amended the pending `.tasks` changes into the merged commit: `921c7c1abe20`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 5f4b093da
+      what: 'DEV-1238 Hosted push and fetch to an agent host have no time limit: a hung git on the host blocks set-up and job end'
+    - hash: c4d3ed4ce
+      what: DEV-1230 A harnessmux session whose owner pid was reused stays 'in use' for good
+    - hash: 921c7c1ab
+      what: 'DEV-1239 Queue worker error is recorded on every instance folder, also ones their own worker runs: they show stopped'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292736006, on `5831d000ed37` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292736006, on `5831d000ed37` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292736006, on `5831d000ed37` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb1f85347260742c4e1def1948ba7f18c01a41029b88014d207515e937f47b9f
 description: |-
@@ -71,6 +102,8 @@ description: |-
   - [ ] A worker clears an old error only on folders it holds: on its first round, and on a folder it takes over later (its own worker exited), on the first round after that.
   - [ ] A worker that handed its queue on (upgrade) and then fails records the error nowhere: the next worker runs those queues.
   - [ ] Test: instance folders `first` and `second`, `second` locked by its own worker, the instance worker fails on `first`'s config: `first` has the error, `second` has none and an older `second` error stays untouched.
+tags:
+- live-pending
 history:
 - at: 2026-12-08T22:04:28.279980+00:00
   actor: claude
@@ -130,3 +163,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T11:48:09.999277+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

@@ -5,10 +5,31 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T04:22:16.720857+00:00
-modified: 2026-12-09T11:46:38.665775+00:00
+modified: 2026-12-09T11:49:02.736850+00:00
 relationships:
   related:
   - DEV-1190
+comments:
+- date: 2026-12-09T11:49:02.736850+00:00
+  author: claude
+  text: |-
+    `a_busy_check_runs_to_its_end` now runs in the serial `wall-clock` group.
+
+    - One line added to the override filter in `.config/nextest.toml`: `test(=services::agent_job_service::check_lock::tests::a_busy_check_runs_to_its_end)`
+    - `cargo nextest show-config test-groups` lists it under `wall-clock (max threads = 1)`; it passes (2.3 s)
+    - The test itself is unchanged: its 1 s STALL still relies on the busy `sh` loop getting CPU, so running it alone is the fix
+  report:
+    commits:
+    - hash: 58e412cd1
+      what: a_busy_check_runs_to_its_end joins the wall-clock group
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(check_lock)'
+      result: passed
+    - command: cargo nextest show-config test-groups (test listed in wall-clock)
+      result: passed
+    - command: npm run lint
+      result: passed
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57a8740492747bfbf0c5bba0d1ee7c447ddfec9aa6327470ccbf28988041922c
 description: |-
@@ -19,6 +40,7 @@ description: |-
 tags:
 - backend
 - agent
+- small-diff
 history:
 - at: 2026-12-09T04:22:21.498525+00:00
   actor: claude
@@ -41,3 +63,9 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57a8740492747bfbf0c5bba0d1ee7c447ddfec9aa6327470ccbf28988041922c
+- at: 2026-12-09T11:49:02.479140+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, small-diff
