@@ -302,12 +302,14 @@ fn take_over(forget_thread: bool, list_fails: bool, lose_session: bool) -> (Harn
     (harness, job)
 }
 
-/// DEV-593: lotar killed after `agent_job_started`, while a `job_started` rule runs and before the session starts,
-/// leaves the job to the next worker or server, which fails it with that reason and runs its `job_failed` rules
-/// once; `agent status` and `list-jobs` show it failed.
+/// DEV-593, DEV-1178: lotar killed after `agent_job_started`, while a `job_started` rule runs and before the session
+/// starts, leaves the job to the next worker or server, which pauses it with that reason and queues it again first,
+/// without its `job_failed` rules or a thread; `agent status` and `list-jobs` show it paused.
 #[test]
-fn a_t3_job_killed_before_its_session_started_fails_once_taken_over() {
+fn a_t3_job_killed_before_its_session_started_runs_again_once_taken_over() {
     let harness = harness();
+    // The queued rerun stays in the queue, so no worker starts its thread here.
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
     let _trust = EnvVarGuard::set("LOTAR_TRUST_ALL", "1");
     let (started, failed) = (harness.dir.join("rule-started"), harness.dir.join("rule-failed"));
     std::fs::write(
@@ -340,12 +342,14 @@ fn a_t3_job_killed_before_its_session_started_fails_once_taken_over() {
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
     wait_for("the job to end", || AgentJobService::job_settled(&job_id) && AgentJobService::get_job(&job_id).is_some_and(|job| job.status != "running"));
     let job = AgentJobService::get_job(&job_id).unwrap();
-    assert_eq!(job.status, "failed", "{job:?}");
+    assert_eq!(job.status, "paused", "{job:?}");
     let reason = job.summary.or(job.last_message).unwrap_or_default();
-    assert!(reason.contains("exited before the job ended"), "{reason}");
-    wait_for("the job_failed rule", || failed.exists());
+    assert!(reason.contains("exited before the job ended, before it started an agent session"), "{reason}");
+    assert!(reason.contains("runs again in a new session, first in the queue"), "{reason}");
+    let pending = lotar::services::agent_queue_service::AgentQueueService::list_pending(&tasks_dir).unwrap();
+    assert_eq!(pending.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), vec!["TEST-1"], "queued again: {pending:?}");
     AgentJobService::recover_orphaned_jobs(&tasks_dir);
-    assert_eq!(std::fs::read_to_string(&failed).unwrap_or_default(), "x\n", "the job_failed rule ran once");
+    assert!(!failed.exists(), "no job_failed rule ran");
     assert!(!harness.calls().contains("thread"), "no session was started or resumed: {}", harness.calls());
 
     let cli = |args: &[&str]| {
@@ -353,9 +357,9 @@ fn a_t3_job_killed_before_its_session_started_fails_once_taken_over() {
         String::from_utf8_lossy(&output.stdout).to_string()
     };
     let status = cli(&["--format", "json", "agent", "status", &job_id]);
-    assert!(status.contains("\"status\":\"failed\"") && status.contains("exited before the job ended"), "{status}");
+    assert!(status.contains("\"status\":\"paused\"") && status.contains("exited before the job ended"), "{status}");
     let jobs = cli(&["--format", "json", "agent", "list-jobs"]);
-    assert!(jobs.contains("\"status\":\"failed\"") && jobs.contains("exited before the job ended"), "{jobs}");
+    assert!(jobs.contains("\"status\":\"paused\"") && jobs.contains("exited before the job ended"), "{jobs}");
 }
 
 /// Turns on agent worktrees and makes the fixture a git repository, so a job sets up its worktree first.
