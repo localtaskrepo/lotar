@@ -1,0 +1,31 @@
+title: 'Flaky smoke: description preview tap does not open the editor under full-suite load on CI'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T06:24:22.303047+00:00
+modified: 2026-12-09T06:24:27.829810+00:00
+relationships:
+  related:
+  - DEV-575
+  - DEV-1220
+description: |-
+  Found: CI run https://github.com/localtaskrepo/lotar/actions/runs/48240533716 attempt 1 (merge/DEV-1220, docs-only commit c0b415454): ui.description-preview.smoke.spec.ts 'scrolls on a touch drag and opens the editor on a tap' timed out at :199 (textarea.waitFor 30 s after display.tap()). Attempt 2 on the same commit passed. DEV-575 fixed the drag half; the tap half still fails under load.
+  Check: npm run smoke in CI (or the spec in a full parallel run).
+  Done: the spec passes reliably under full-suite load, or joins the serial wall-clock group (smoke/vitest.config.ts) per AGENTS.md.
+tags:
+- health
+custom_fields:
+  finding: smoke:ui.description-preview-touch-tap
+history:
+- at: 2026-12-09T06:24:26.723965+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1220"]}'
+- at: 2026-12-09T06:24:27.829810+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

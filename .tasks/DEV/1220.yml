@@ -1,11 +1,10 @@
 title: 'Docs audit: fix stale lines in the agent instructions and docs'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:36:34.471445+00:00
-modified: 2026-12-09T06:01:17.834414+00:00
+modified: 2026-12-09T06:33:00.228550+00:00
 relationships:
   related:
   - DEV-1027
@@ -19,6 +18,10 @@ relationships:
   - DEV-797
   - DEV-1228
   - DEV-1256
+  - DEV-1203
+  - DEV-575
+  - DEV-1258
+  - DEV-1234
 comments:
 - date: 2026-12-08T16:07:25.151119+00:00
   author: claude
@@ -149,9 +152,46 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1220` onto `main` conflicts in `docs/help/mcp-tools.md`; lotar aborted the rebase, `agent/DEV-1220` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T06:24:09.423900+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `bad3abae0` on `main`
+
+    - Conflict in `docs/help/mcp-tools.md` `agent_send_message` **Behavior**: kept main's line (DEV-1228). It already holds the branch's text plus the queue-worker sentence
+    - `npm ci` passed after the rebase
+    - CI on `c0b415454`: one smoke test failed, `ui.description-preview` "scrolls on a touch drag and opens the editor on a tap": the tap didn't open the editor within 30 s under full-suite load (DEV-575 history). It passed when the failed job was rerun on the same commit (run `48240533716`, attempt 2)
+    - Main moved on (DEV-1203), so I rebased cleanly to `707255c16`. All CI jobs passed on it: https://github.com/localtaskrepo/lotar/actions/runs/48242393395
+    - `--ff-only` landed it. The pending `.tasks` changes were amended in, giving `bad3abae0`, which is pushed. No rule or config files changed, so no `lotar trust` was needed
+    - `merge/DEV-1220` was deleted from origin
+  report:
+    commits:
+    - hash: bad3abae0
+      what: DEV-1220 docs audit, rebased onto main, with the pending .tasks changes
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48242393395 on 707255c16
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48242393395 on 707255c16
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48242393395 on 707255c16
+- date: 2026-12-09T06:32:42.534169+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: bad3abae06dc3b9edb9fc33bb910f0abbcdc280e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2c54f6b162dd48cbdf570f8d415475ffd75f1f4b7ceb3bbc2c177b8c980a083
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae73c4f4842a1b8ba0588ea6b1d025ef37d35db408927c711262549de55d4c5c5
+releases:
+- 27
 description: |-
   From the docs audit in standards STD-749.
 
@@ -1119,8 +1159,6 @@ description: |-
   - [ ] Each changed claim was re-checked against the code or `lotar <cmd> --help` before writing it; no code changes in this ticket.
   - [ ] All relative links and anchors in the changed files resolve; `npx prettier --check` passes on the changed markdown.
   - [ ] Not touched: docs/architecture-decisions.md, docs/research/, docs/developers/harness-tool-design.md.
-tags:
-- retry-fix
 history:
 - at: 2026-12-08T10:36:35.293008+00:00
   actor: claude
@@ -1235,3 +1273,46 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
+- at: 2026-12-09T06:24:10.185187+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1203","DEV-575"]}'
+- at: 2026-12-09T06:24:26.722395+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1258"]}'
+- at: 2026-12-09T06:24:37.057762+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: retry-fix
+    new: live-pending
+- at: 2026-12-09T06:32:37.378593+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T06:32:42.975707+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T06:32:47.019070+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T06:32:50.131299+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T06:33:00.228550+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

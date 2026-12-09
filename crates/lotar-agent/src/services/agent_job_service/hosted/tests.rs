@@ -666,6 +666,108 @@ fn a_ticket_reassigned_while_its_thread_waits_ends_the_wait_before_a_later_job()
     a_dropped_question_ends_the_wait(patch, "job-dev929-reassigned", "thread-reassigned");
 }
 
+/// DEV-1198: a second wait for the ticket in the same worktree ends the
+/// first: its thread stops and its MCP connection closes; the worktree
+/// stays for the second, whose bring-back covers the same branch.
+#[test]
+fn a_second_wait_for_the_ticket_stops_the_first_thread() {
+    use crate::services::agent_job_service::{WAITING_ON_HOST, wait_on_host};
+    let fixture = fixture();
+    let (first, first_local, first_remote) = set_up_with_mcp(&fixture, "job-dev1198-first");
+    agent_hosts::route_thread("thread-first", &first.ssh);
+    wait_on_host("DEV-1", "job-dev1198-first", Some("thread-first".to_string()), first);
+    let (second, second_local, second_remote) = set_up_with_mcp(&fixture, "job-dev1198-second");
+    let server = t3_server_on_host(&fixture);
+
+    wait_on_host("DEV-1", "job-dev1198-second", Some("thread-second".to_string()), second);
+    let request = server.join().expect("the stop reached T3 Code on the host");
+    assert_eq!((request["payload"]["type"].as_str(), request["payload"]["threadId"].as_str()), (Some("thread.stop"), Some("thread-first")));
+    assert!(!first_local.exists() && !first_remote.exists(), "the first MCP connection closed");
+    assert!(second_local.exists() && second_remote.exists(), "the second MCP connection stays open");
+    assert!(fixture.root.join("host/wt").is_dir(), "the shared worktree stays on the host");
+    let mut entry = super::super::take_waiting_on_host("DEV-1").expect("entry");
+    assert_eq!(entry.job_id, "job-dev1198-second");
+    assert!(WAITING_ON_HOST.lock().expect("lock").is_empty());
+    entry.hosted.close();
+}
+
+/// A waiting job whose bridge's ssh connection broke.
+fn waiting_with_a_lost_bridge(fixture: &Fixture, job_id: &str) -> (PathBuf, PathBuf) {
+    use crate::services::agent_job_service::wait_on_host;
+    let (hosted, local, remote) = set_up_with_mcp(fixture, job_id);
+    hosted.bridge.as_ref().expect("bridge").ssh.lock().expect("ssh").kill().expect("kill");
+    let started = std::time::Instant::now();
+    while hosted.lost().is_none() {
+        assert!(started.elapsed() < Duration::from_secs(10), "the watcher marks the bridge lost");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    wait_on_host("DEV-1", job_id, None, hosted);
+    (local, remote)
+}
+
+fn dyson_config() -> crate::config::types::ResolvedConfig {
+    let mut config = crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
+    config.agent_hosts.insert("dyson".to_string(), dyson());
+    config
+}
+
+/// DEV-1198: the answered thread's job opens a bridge that broke while
+/// the thread waited again, at the same socket there, and ends well.
+#[test]
+fn a_bridge_lost_while_the_thread_waits_opens_again_on_resume() {
+    use crate::services::agent_job_service::{RunEnd, finish_on_host, resumed_on_host};
+    let fixture = fixture();
+    let tasks_dir = tasks(&fixture);
+    let (local, remote) = waiting_with_a_lost_bridge(&fixture, "job-dev1198-lost");
+
+    let hosted = resumed_on_host("job-dev1198-resumed", "DEV-1", Some("dyson"), &tasks_dir, &dyson_config(), true, "session").expect("on dyson");
+    assert_eq!(hosted.lost(), None, "the bridge is open again");
+    assert!(hosted.has_mcp() && local.exists() && remote.exists(), "at the same sockets");
+    let end = finish_on_host("job-dev1198-resumed", "DEV-1", hosted, RunEnd::Exited(Some(0)), "session");
+    assert!(matches!(end, RunEnd::Exited(Some(0))), "the job ends well");
+}
+
+/// DEV-1198: a bridge that can't open again stays lost, so a run that
+/// ends well fails: its ticket changes may be missing.
+#[test]
+fn a_bridge_that_cant_open_again_fails_the_resumed_job() {
+    use crate::services::agent_job_service::{RunEnd, finish_on_host, resumed_on_host};
+    let fixture = fixture();
+    let tasks_dir = tasks(&fixture);
+    waiting_with_a_lost_bridge(&fixture, "job-dev1198-gone");
+    std::fs::write(fixture.root.join("host-off"), "").expect("host off");
+
+    let hosted = resumed_on_host("job-dev1198-unopened", "DEV-1", Some("dyson"), &tasks_dir, &dyson_config(), true, "session").expect("on dyson");
+    assert!(hosted.lost().is_some(), "the bridge stays lost");
+    let end = finish_on_host("job-dev1198-unopened", "DEV-1", hosted, RunEnd::Exited(Some(0)), "session");
+    let RunEnd::Failed(message) = end else { panic!("the job fails") };
+    assert!(message.contains("for lotar's MCP server broke"), "{message}");
+}
+
+/// DEV-1198: the bridge reaps each MCP server whose connection ended
+/// while the job runs, not only at its close.
+#[test]
+fn the_bridge_reaps_ended_mcp_servers_as_it_runs() {
+    let dir = tempfile::Builder::new().prefix("dev1198").tempdir_in("/tmp").expect("tempdir");
+    let (server, log, socket) = (dir.path().join("server"), dir.path().join("served"), dir.path().join("s.sock"));
+    script(&server, &format!("#!/bin/sh\necho served >> {}\ncat > /dev/null\n", log.display()));
+    let (stop, servers) = (Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(Vec::new())));
+    accept(listen(&socket).expect("listen"), (server, BTreeMap::new()), Arc::clone(&stop), Arc::clone(&servers));
+    let wait_for = |what: &str, done: &dyn Fn() -> bool| {
+        let started = std::time::Instant::now();
+        while !done() {
+            assert!(started.elapsed() < Duration::from_secs(10), "{what}: {} servers kept", servers.lock().expect("servers").len());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let streams: Vec<_> = (0..30).map(|_| std::os::unix::net::UnixStream::connect(&socket).expect("connect")).collect();
+    let served = || std::fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+    wait_for("all connections served", &|| served() == 30 && servers.lock().expect("servers").len() == 30);
+    drop(streams);
+    wait_for("the ended servers reaped", &|| servers.lock().expect("servers").is_empty());
+    stop.store(true, Ordering::SeqCst);
+}
+
 /// DEV-931: a headless agent's job taken over after lotar restarted goes
 /// on over ssh in the host's worktree, and its commits come back.
 #[test]
@@ -689,7 +791,7 @@ fn a_headless_job_taken_over_after_a_restart_runs_on_the_host_and_brings_its_com
     JOB_REGISTRY.lock().expect("registry").jobs.insert(job_id.to_string(), state);
     let mut config = crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
     config.agent_hosts.insert("dyson".to_string(), dyson());
-    let hosted = resumed_on_host(job_id, "DEV-1", Some("dyson"), &repo.join(".tasks"), &config, false).expect("on dyson");
+    let hosted = resumed_on_host(job_id, "DEV-1", Some("dyson"), &repo.join(".tasks"), &config, false, "session").expect("on dyson");
     assert!(!hosted.thread);
 
     let profile = crate::config::types::AgentProfileDetail { runner: "claude".to_string(), ..Default::default() };

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-06T07:14:43.712740+00:00
-modified: 2026-12-08T21:22:29.728201+00:00
+modified: 2026-12-09T06:34:30.401024+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-55
@@ -462,6 +462,17 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-09T06:34:30.360783+00:00
+  author: triage
+  text: |-
+    Answer: live-verify (I completed the manual steps and verified the result)
+
+    All three Done-when items are met (DEV-1096 #27, rechecked now): lotar 0.16.12 installed; `lotar --format json usage` shows Claude seven_day used_percent 18.0 (read 2026-12-09T06:34:15Z, job-20261209T063407.606Z-123), not null. Commit 02ec75625 is on main and in v0.16.12.
+  answer:
+    to: 2026-12-08T21:22:23.416429+00:00
+    choice:
+    - live-verify
+    note: 'All three Done-when items are met (DEV-1096 #27, rechecked now): lotar 0.16.12 installed; `lotar --format json usage` shows Claude seven_day used_percent 18.0 (read 2026-12-09T06:34:15Z, job-20261209T063407.606Z-123), not null. Commit 02ec75625 is on main and in v0.16.12.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d1ac85fb0fe20fa95f381ce2b10e13c5846cb3e18ce084452d19f4bd1bb28a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039

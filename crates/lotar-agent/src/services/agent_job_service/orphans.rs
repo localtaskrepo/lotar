@@ -505,7 +505,7 @@ pub(super) fn resume_session_to_end(
     // the host's T3 Code; the job attaches its worktree first, so its
     // commits come back also when the thread can't be resumed (DEV-998).
     let headless = runner_kind != AgentRunnerKind::T3;
-    let mut on_host = resumed_on_host(job_id, ticket_id, host, tasks_dir, config, !headless);
+    let mut on_host = resumed_on_host(job_id, ticket_id, host, tasks_dir, config, !headless, name);
     // A job whose work is on a host goes on only with that work attached,
     // so its commits come back at its end: never here without it (DEV-998).
     if let (Some(host_name), None) = (host, on_host.as_ref()) {

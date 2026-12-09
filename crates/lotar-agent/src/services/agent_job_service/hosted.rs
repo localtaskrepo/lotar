@@ -374,6 +374,33 @@ impl Hosted {
         self.bridge.is_some()
     }
 
+    /// Whether `other` runs in the same worktree on the same host.
+    pub fn same_checkout(&self, other: &Self) -> bool {
+        self.name == other.name && self.worktree == other.worktree
+    }
+
+    /// A bridge that broke while the thread waited for an answer opens
+    /// again at the same socket there, so the thread's settings still reach
+    /// lotar's MCP server; `on_lost` takes its next break (DEV-1198).
+    /// `Ok(false)`: none to open again. One that can't open stays marked lost.
+    pub fn reopen_lost_bridge(&mut self, on_lost: Box<dyn Fn(&str) + Send>) -> Result<bool, String> {
+        let Some(mut old) = self.bridge.take_if(|bridge| bridge.lost().is_some()) else {
+            return Ok(false);
+        };
+        old.close(&self.ssh);
+        let server = McpServer { program: old.server.0.clone(), env: old.server.1.clone(), on_lost };
+        match Bridge::open_at(&self.ssh, old.local.clone(), old.remote.clone(), server) {
+            Ok(bridge) => {
+                self.bridge = Some(bridge);
+                Ok(true)
+            }
+            Err(err) => {
+                self.bridge = Some(old);
+                Err(err)
+            }
+        }
+    }
+
     /// A thread (`thread`) or headless agent (DEV-931) that already runs on
     /// the host in a worktree an earlier job set up, taken over after lotar
     /// restarted: no MCP connection, and its commits come back when it ends.
@@ -579,6 +606,8 @@ struct Bridge {
     stop: Arc<AtomicBool>,
     lost: Arc<Mutex<Option<String>>>,
     servers: Arc<Mutex<Vec<Child>>>,
+    /// The program and env of lotar's MCP server, for a reopen.
+    server: (PathBuf, BTreeMap<String, String>),
 }
 
 impl Bridge {
@@ -586,10 +615,17 @@ impl Bridge {
         crate::storage::safety::check_no_storage_lock("ssh bridge");
         let short: String = job_id.chars().filter(char::is_ascii_alphanumeric).rev().take(24).collect::<String>().chars().rev().collect();
         let local = std::env::temp_dir().join(format!("lotar-mcp-{short}.sock"));
+        Self::open_at(ssh, local, format!("/tmp/lotar-mcp-{short}.sock"), server)
+    }
+
+    /// Forward the host's socket `remote` to a listener at `local`.
+    fn open_at(ssh: &Ssh, local: PathBuf, remote: String, server: McpServer) -> Result<Self, String> {
         let _ = std::fs::remove_file(&local);
         let listener = listen(&local)?;
-        let remote = format!("/tmp/lotar-mcp-{short}.sock");
-        ssh.run(&format!("rm -f {}", quote(&remote)))?;
+        if let Err(err) = ssh.run(&format!("rm -f {}", quote(&remote))) {
+            let _ = std::fs::remove_file(&local);
+            return Err(err);
+        }
         let mut child = Command::new(Ssh::program())
             .args(Ssh::options())
             .args(Ssh::own_connection())
@@ -621,7 +657,7 @@ impl Bridge {
         let server = (program, env);
         let stop = Arc::new(AtomicBool::new(false));
         let servers = Arc::new(Mutex::new(Vec::new()));
-        accept(listener, server, Arc::clone(&stop), Arc::clone(&servers));
+        accept(listener, server.clone(), Arc::clone(&stop), Arc::clone(&servers));
         let child = Arc::new(Mutex::new(child));
         let lost = Arc::new(Mutex::new(None));
         let (watching, watched, noted, target) = (Arc::clone(&stop), Arc::clone(&child), Arc::clone(&lost), ssh.target.clone());
@@ -640,7 +676,7 @@ impl Bridge {
                 std::thread::sleep(Duration::from_secs(1));
             }
         });
-        Ok(Self { remote, local, ssh: child, stop, lost, servers })
+        Ok(Self { remote, local, ssh: child, stop, lost, servers, server })
     }
 
     fn lost(&self) -> Option<String> {
@@ -679,11 +715,16 @@ fn listen(_local: &Path) -> Result<UnixListener, String> {
     Err("a job on an agent host needs Unix sockets, which this system lacks".to_string())
 }
 
-/// Start lotar's MCP server for each connection until `stop`.
+/// Start lotar's MCP server for each connection until `stop`; the servers
+/// whose connection ended are reaped as it goes, not only at the close
+/// (DEV-1198).
 #[cfg(unix)]
 fn accept(listener: UnixListener, server: (PathBuf, BTreeMap<String, String>), accepting: Arc<AtomicBool>, kept: Arc<Mutex<Vec<Child>>>) {
     std::thread::spawn(move || {
         while !accepting.load(Ordering::SeqCst) {
+            if let Ok(mut kept) = kept.lock() {
+                kept.retain_mut(|child| matches!(child.try_wait(), Ok(None)));
+            }
             match listener.accept() {
                 Ok((stream, _)) => {
                     if let Some(child) = serve(stream, &server)

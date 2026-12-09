@@ -309,9 +309,38 @@ pub(super) fn hosts_waited_on() -> Vec<String> {
     WAITING_ON_HOST.lock().map(|waiting| waiting.values().map(|entry| entry.hosted.name.clone()).collect()).unwrap_or_default()
 }
 
+/// The job's thread waits on its host for an answer. An earlier job's wait
+/// for the ticket ends (DEV-1198): its thread stops there, so it doesn't
+/// run on without its MCP connection. In this job's worktree its commits
+/// come back with this one's; in another, they come back first.
 pub(super) fn wait_on_host(ticket_id: &str, job_id: &str, thread: Option<String>, hosted: hosted::Hosted) {
-    if let Ok(mut waiting) = WAITING_ON_HOST.lock() {
-        waiting.insert(ticket_id.to_string(), WaitingOnHost { job_id: job_id.to_string(), thread, question: None, hosted });
+    let Ok(mut waiting) = WAITING_ON_HOST.lock() else {
+        return;
+    };
+    let earlier = waiting.keys().find(|key| crate::storage::identity::aliases_match(key, ticket_id)).cloned().and_then(|key| waiting.remove(&key));
+    let shared = earlier.as_ref().is_some_and(|earlier| earlier.hosted.same_checkout(&hosted));
+    let same_thread = earlier.as_ref().is_some_and(|earlier| earlier.thread.is_some() && earlier.thread == thread);
+    waiting.insert(ticket_id.to_string(), WaitingOnHost { job_id: job_id.to_string(), thread, question: None, hosted });
+    drop(waiting);
+    let Some(mut earlier) = earlier else {
+        return;
+    };
+    let why = format!("lotar's job {job_id} of {ticket_id} waits for an answer on {} now", earlier.hosted.name);
+    let waited = earlier.job_id.clone();
+    let tasks_dir = earlier.question.as_ref().map(|(dir, _)| dir.clone());
+    let notes = if shared {
+        earlier.hosted.close();
+        if same_thread {
+            earlier.thread = None;
+        }
+        stop_waiting_thread(&earlier, ticket_id, tasks_dir.as_deref(), &why).into_iter().collect()
+    } else {
+        end_wait_on_host(earlier, ticket_id, tasks_dir.as_deref(), &why)
+    };
+    for note in notes {
+        update_job(&waited, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
     }
 }
 
@@ -341,7 +370,7 @@ pub(super) fn collect_waiting_on_host(job_id: &str, ticket_id: &str, tasks_dir: 
     let Some(entry) = take_waiting_on_host(ticket_id) else {
         return;
     };
-    for note in end_wait_on_host(entry, ticket_id, tasks_dir, &format!("lotar's job {job_id} took {ticket_id} over")) {
+    for note in end_wait_on_host(entry, ticket_id, Some(tasks_dir), &format!("lotar's job {job_id} took {ticket_id} over")) {
         update_job(job_id, |state| {
             record_and_emit(state, "agent_job_progress", Some(note.clone()));
         });
@@ -384,7 +413,7 @@ pub(super) fn close_dropped_waits_on_host(tasks_dir: &std::path::Path) {
             same.then(|| waiting.remove(&ticket_id)).flatten()
         });
         let Some(entry) = entry else { continue };
-        for note in end_wait_on_host(entry, &ticket_id, tasks_dir, &why) {
+        for note in end_wait_on_host(entry, &ticket_id, Some(tasks_dir), &why) {
             update_job(&job_id, |state| {
                 record_and_emit(state, "agent_job_progress", Some(note.clone()));
             });
@@ -397,40 +426,47 @@ pub(super) fn close_dropped_waits_on_host(tasks_dir: &std::path::Path) {
 /// thread stops there (DEV-929), so an answer in it no longer runs it
 /// without its worktree. A stop that fails is also commented on the
 /// ticket. The notes for the job log.
-pub(super) fn end_wait_on_host(entry: WaitingOnHost, ticket_id: &str, tasks_dir: &std::path::Path, why: &str) -> Vec<String> {
-    let WaitingOnHost { mut hosted, thread, job_id: waited, .. } = entry;
-    let mut notes = hosted.bring_back(ticket_id, false).unwrap_or_else(|err| {
+pub(super) fn end_wait_on_host(mut entry: WaitingOnHost, ticket_id: &str, tasks_dir: Option<&std::path::Path>, why: &str) -> Vec<String> {
+    let mut notes = entry.hosted.bring_back(ticket_id, false).unwrap_or_else(|err| {
         vec![format!(
             "What the earlier thread of {ticket_id} committed on {} after its question didn't come back: {err}. Its commits up to the question are here.",
-            hosted.name
+            entry.hosted.name
         )]
     });
-    let Some(thread) = thread else {
-        return notes;
-    };
-    match crate::services::t3_thread_api::stop_thread(&T3Cli::routed(), &thread, why) {
-        Ok(()) => notes.push(format!("Stopped the thread {thread} of the job {waited} that waited for an answer on {}: {why}.", hosted.name)),
+    notes.extend(stop_waiting_thread(&entry, ticket_id, tasks_dir, why));
+    notes
+}
+
+/// Stop the thread of a host job that waited for an answer, `why`; a stop
+/// that fails is also commented on the ticket in `tasks_dir`. The note for
+/// the job log.
+fn stop_waiting_thread(entry: &WaitingOnHost, ticket_id: &str, tasks_dir: Option<&std::path::Path>, why: &str) -> Option<String> {
+    let (thread, waited, host) = (entry.thread.as_ref()?, &entry.job_id, &entry.hosted.name);
+    match crate::services::t3_thread_api::stop_thread(&T3Cli::routed(), thread, why) {
+        Ok(()) => Some(format!("Stopped the thread {thread} of the job {waited} that waited for an answer on {host}: {why}.")),
         Err(err) => {
             let note = format!(
-                "Could not stop the thread {thread} of the job {waited} that waits for an answer on {} ({why}): {err}. Stop it there: an answer in it runs it without its worktree.",
-                hosted.name
+                "Could not stop the thread {thread} of the job {waited} that waits for an answer on {host} ({why}): {err}. Stop it there: an answer in it runs it without its worktree."
             );
-            let _ = TaskService::add_comment_with_context(
-                &mut Storage::new(tasks_dir),
-                ticket_id,
-                &note,
-                crate::services::task_service::CommentContext::automation(),
-            );
-            notes.push(note);
+            if let Some(tasks_dir) = tasks_dir {
+                let _ = TaskService::add_comment_with_context(
+                    &mut Storage::new(tasks_dir),
+                    ticket_id,
+                    &note,
+                    crate::services::task_service::CommentContext::automation(),
+                );
+            }
+            Some(note)
         }
     }
-    notes
 }
 
 /// The host a taken-over job runs on (DEV-901): the waiting job's worktree
 /// and MCP connection there, else (lotar restarted meanwhile) its worktree
 /// alone, for a `t3` thread (`thread`) or a headless agent (DEV-931). The
-/// job holds a slot there and brings the commits back.
+/// job holds a slot there and brings the commits back. A connection that
+/// broke while the thread waited opens again for this job (DEV-1198); one
+/// that can't stays lost, so a run that ends well still fails.
 pub(super) fn resumed_on_host(
     job_id: &str,
     ticket_id: &str,
@@ -438,8 +474,22 @@ pub(super) fn resumed_on_host(
     tasks_dir: &std::path::Path,
     config: &ResolvedConfig,
     thread: bool,
+    session: &str,
 ) -> Option<hosted::Hosted> {
-    let hosted = take_waiting_on_host(ticket_id).map(|entry| entry.hosted).or_else(|| {
+    let waited = take_waiting_on_host(ticket_id).map(|entry| entry.hosted).map(|mut hosted| {
+        if let Some(why) = hosted.lost() {
+            let on_lost = lost_host_connection(job_id, session, hosted.ssh.clone(), hosted.thread);
+            let note = match hosted.reopen_lost_bridge(on_lost) {
+                Ok(_) => format!("{why} while the thread waited; it is open again."),
+                Err(err) => format!("{why} while the thread waited, and it didn't open again: {err}. Its changes to the ticket may be missing, so the job doesn't count as done."),
+            };
+            update_job(job_id, |state| {
+                record_and_emit(state, "agent_job_progress", Some(note.clone()));
+            });
+        }
+        hosted
+    });
+    let hosted = waited.or_else(|| {
         let name = host?;
         let host = config.agent_hosts.get(name)?;
         let (worktree, branch) =
