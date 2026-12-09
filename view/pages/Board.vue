@@ -75,6 +75,7 @@
             <span class="toolbar-field__label">Group by</span>
             <select v-model="groupBy" class="input toolbar-select" data-testid="board-groupby">
               <option value="none">None</option>
+              <option v-if="!project" value="project">Project</option>
               <option value="assignee">Assignee</option>
               <option value="priority">Priority</option>
               <option value="type">Type</option>
@@ -119,7 +120,7 @@
     </div>
 
     <div
-      v-if="project && !initialLoading && hiddenColumns.length"
+      v-if="!initialLoading && hiddenColumns.length"
       class="row board-hidden-note muted"
       data-testid="board-hidden-columns"
     >
@@ -135,7 +136,7 @@
 
     <div v-if="initialLoading" style="margin: 12px 0"><UiLoader>Loading board…</UiLoader></div>
 
-    <div v-else-if="loadError && project && !items.length" style="margin: 12px 0">
+    <div v-else-if="loadError && !items.length" style="margin: 12px 0">
       <UiEmptyState
         title="We couldn't load board tasks"
         :description="loadError"
@@ -144,29 +145,8 @@
       />
     </div>
 
-    <div v-else-if="!project">
-      <UiEmptyState title="Pick a project" description="Choose a project below to open its board.">
-        <template #actions>
-          <div class="col" style="gap: 4px; width: 320px; max-width: 100%">
-            <label for="board-project-select">Project</label>
-            <UiSelect
-              id="board-project-select"
-              :model-value="project"
-              :disabled="loadingProjects || !projects.length"
-              @update:model-value="onFilterUpdate({ ...filter, project: $event })"
-            >
-              <option value="" disabled>
-                {{
-                  loadingProjects ? 'Loading projects…' : projects.length ? 'Choose a project' : 'No projects available'
-                }}
-              </option>
-              <option v-for="item in projects" :key="item.prefix" :value="item.prefix">
-                {{ formatProjectLabel(item) }}
-              </option>
-            </UiSelect>
-          </div>
-        </template>
-      </UiEmptyState>
+    <div v-else-if="!project && !loadingProjects && !projects.length">
+      <UiEmptyState title="No projects yet" description="Add a task to create a project; its board shows here." />
     </div>
 
     <!-- DEV-419: on a phone, one board column at a time; tabs or a sideways swipe change it -->
@@ -286,7 +266,7 @@
       </div>
     </div>
 
-    <div v-else class="board grid" :style="gridStyle">
+    <div v-else class="board grid" :style="gridStyle" @dragend="draggingId = ''">
       <template v-if="groupBy !== 'none'">
         <template v-for="group in allGroupLabels" :key="group">
           <!-- Swimlane header spans all columns -->
@@ -317,7 +297,11 @@
               class="col column-group-cell"
               :data-status="lane.stacked ? undefined : statusAttr(lane.lead)"
               :data-column-kind="lane.stacked ? 'stack' : kindAttr(lane.lead)"
-              :class="{ 'over-limit': laneOverLimit(lane), 'column-group-cell--stacked': lane.stacked }"
+              :class="{
+                'over-limit': laneOverLimit(lane),
+                'column-group-cell--stacked': lane.stacked,
+                'drop-refused': !lane.stacked && dropRefused(lane.lead),
+              }"
               @dragover.prevent="onDragOver"
               @drop.prevent="onLaneDrop(lane, $event)"
             >
@@ -325,7 +309,7 @@
                 v-for="col in lane.columns"
                 :key="col.key"
                 class="column-section"
-                :class="{ 'column-section--stacked': lane.stacked }"
+                :class="{ 'column-section--stacked': lane.stacked, 'drop-refused': lane.stacked && dropRefused(col) }"
                 :data-section-key="col.key"
                 :data-status="lane.stacked ? statusAttr(col) : undefined"
                 :data-column-kind="lane.stacked ? kindAttr(col) : undefined"
@@ -425,7 +409,11 @@
           class="col column"
           :data-status="lane.stacked ? undefined : statusAttr(lane.lead)"
           :data-column-kind="lane.stacked ? 'stack' : kindAttr(lane.lead)"
-          :class="{ 'over-limit': laneOverLimit(lane), 'column--stacked': lane.stacked }"
+          :class="{
+            'over-limit': laneOverLimit(lane),
+            'column--stacked': lane.stacked,
+            'drop-refused': !lane.stacked && dropRefused(lane.lead),
+          }"
           :tabindex="lane.stacked ? undefined : 0"
           @dragover.prevent="onDragOver"
           @drop.prevent="onLaneDrop(lane, $event)"
@@ -490,7 +478,7 @@
             v-for="col in lane.columns"
             :key="col.key"
             class="column-section"
-            :class="{ 'column-section--stacked': lane.stacked }"
+            :class="{ 'column-section--stacked': lane.stacked, 'drop-refused': lane.stacked && dropRefused(col) }"
             :data-section-key="col.key"
             :data-status="lane.stacked ? statusAttr(col) : undefined"
             :data-column-kind="lane.stacked ? kindAttr(col) : undefined"
@@ -568,10 +556,15 @@
             type="button"
             class="card-actions__item"
             :aria-pressed="isCurrentStatus(cardActionsTask, col)"
+            :disabled="!statusAllowed(cardActionsTask.id, col)"
+            :title="statusAllowed(cardActionsTask.id, col) ? undefined : refusedMessage(cardActionsTask.id, col)"
             @click="moveFromSheet(col)"
           >
             <span>{{ col.label }}</span>
             <IconGlyph v-if="isCurrentStatus(cardActionsTask, col)" name="check" aria-hidden="true" />
+            <span v-else-if="!statusAllowed(cardActionsTask.id, col)" class="muted card-actions__refused"
+              >not in {{ projectOf(cardActionsTask.id) }}</span
+            >
             <span v-else class="muted">{{ countOf(col) }}</span>
           </button>
         </div>
@@ -591,7 +584,6 @@
 <script setup lang="ts">
 import { errorMessage } from '../utils/errors'
 import { useProjectNames } from '../composables/useProjectNames'
-import { formatProjectLabel } from '../utils/projectLabels'
 import PageHeader from '../components/PageHeader.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -608,11 +600,16 @@ import UiButton from '../components/UiButton.vue'
 import UiEmptyState from '../components/UiEmptyState.vue'
 import UiLoader from '../components/UiLoader.vue'
 import UiModal from '../components/UiModal.vue'
-import UiSelect from '../components/UiSelect.vue'
 import { BUILTIN_COLUMNS, useColumns, provideColumnStore } from '../composables/useColumns'
 import { useCompactLayout } from '../composables/useCompactLayout'
 import { useBoardSort, type BoardSortKey } from '../composables/useBoardSort'
-import { computeBoardLanes, useBoardLayout, type BoardLane, type BoardLayout } from '../composables/useBoardLayout'
+import {
+  computeBoardLanes,
+  unionStatuses,
+  useBoardLayout,
+  type BoardLane,
+  type BoardLayout,
+} from '../composables/useBoardLayout'
 import BoardColumnsDialog from '../components/BoardColumnsDialog.vue'
 import { useCompletionPolicy, completionStatusKey, normalizeStatusKey } from '../composables/useCompletionPolicy'
 import { useConfig } from '../composables/useConfig'
@@ -638,6 +635,7 @@ import { memberColor, memberInitials } from '../utils/member'
 import { statusEnteredAt } from '../utils/taskHistory'
 import { customFieldValues } from '../utils/customFields'
 import { compareVersionText } from '../utils/versions'
+import { projectOf } from '../utils/text'
 import { useListKeyNavigation } from '../composables/useListKeyNavigation'
 
 const { projectName, projectLabel } = useProjectNames()
@@ -718,13 +716,15 @@ const releaseFilterOptions = useReleaseFilterOptions(releaseList)
 // -- Swimlane group-by (persisted per project) ----------------------------
 // `field:<name>` groups by a custom field (DEV-394).
 // `parent` groups by the parent task (DEV-1061).
-type GroupByMode = 'none' | 'assignee' | 'priority' | 'type' | 'parent' | `field:${string}`
+// `project` groups the all-projects board by project (DEV-1291).
+type GroupByMode = 'none' | 'assignee' | 'priority' | 'type' | 'parent' | 'project' | `field:${string}`
 function groupByKey() {
   return project.value ? `lotar.boardGroupBy::${project.value}` : 'lotar.boardGroupBy'
 }
 function loadGroupBy(): GroupByMode {
   const v = storageGet(groupByKey())
   if (v === 'assignee' || v === 'priority' || v === 'type' || v === 'parent') return v
+  if (v === 'project' && !project.value) return v
   if (v?.startsWith('field:') && v.length > 'field:'.length) return v as GroupByMode
   return 'none'
 }
@@ -880,9 +880,7 @@ function clearFilters() {
 }
 
 async function refreshBoardTasks(snapshot?: Record<string, string>) {
-  if (!project.value) {
-    return
-  }
+  // Without a project the query spans every project (DEV-1291).
   const raw = snapshot ?? filter.value
   const { serverFilter } = buildServerFilter(raw, project.value)
   const query = adoptQuery(store.getQuery(serverFilter))
@@ -891,7 +889,51 @@ async function refreshBoardTasks(snapshot?: Record<string, string>) {
   await query.refresh()
 }
 
+// -- All-projects board (DEV-1291) -------------------------------------------
+// Each project's configured statuses, by prefix; a project whose config
+// failed to load is missing, so its drops are left to the server.
+const projectStatuses = ref<Map<string, string[]>>(new Map())
+let projectStatusesSeq = 0
+async function loadProjectStatuses() {
+  const seq = ++projectStatusesSeq
+  if (project.value) {
+    projectStatuses.value = new Map()
+    return
+  }
+  const prefixes = projects.value.map((item) => item.prefix)
+  const results = await Promise.allSettled(prefixes.map((prefix) => api.showConfig(prefix)))
+  if (seq !== projectStatusesSeq) return
+  const next = new Map<string, string[]>()
+  results.forEach((result, index) => {
+    const prefix = prefixes[index]
+    if (prefix && result.status === 'fulfilled' && Array.isArray(result.value?.issue_states)) {
+      next.set(prefix, result.value.issue_states.map(String))
+    }
+  })
+  projectStatuses.value = next
+}
+
+/** Whether a card may move to a status: its project has it, or its statuses are unknown. */
+function statusAllowed(taskId: string, col: BoardColumnDescriptor): boolean {
+  if (col.synthetic) return false
+  if (project.value) return true
+  const own = projectStatuses.value.get(projectOf(taskId))
+  return !own || own.some((label) => normalizeStatusKey(label) === col.norm)
+}
+
+function refusedMessage(taskId: string, col: BoardColumnDescriptor): string {
+  return `${projectOf(taskId)} has no status ${col.label}`
+}
+
+/** Marks columns the card being dragged can't go to. */
+function dropRefused(col: BoardColumnDescriptor): boolean {
+  return Boolean(draggingId.value) && !col.synthetic && !statusAllowed(draggingId.value, col)
+}
+
 const statusSource = computed(() => {
+  if (!project.value && projectStatuses.value.size) {
+    return unionStatuses(projects.value.map((item) => projectStatuses.value.get(item.prefix) ?? []))
+  }
   if (statuses.value && statuses.value.length) {
     return [...statuses.value]
   }
@@ -950,7 +992,7 @@ const partitionedBoardTasks = computed<{ configured: Record<string, TaskDTO[]>; 
   for (const { label } of columnsData.value) configured[label] = []
   const other: TaskDTO[] = []
   for (const t of sorted) {
-    if (!activeProject || !t.id.startsWith(`${activeProject}-`)) continue
+    if (activeProject && !t.id.startsWith(`${activeProject}-`)) continue
     const key = lookup.get(normalizeStatusKey(t.status))
     if (key) (configured[key] ??= []).push(t)
     else other.push(t)
@@ -1118,6 +1160,7 @@ function groupKeysFor(task: TaskDTO): string[] {
   if (groupBy.value === 'priority') return [(task.priority || '').trim() || '(none)']
   if (groupBy.value === 'type') return [(task.task_type || '').trim() || '(none)']
   if (groupBy.value === 'parent') return parentKeysFor(task)
+  if (groupBy.value === 'project') return [projectOf(task.id) || '(none)']
   if (groupByField.value) {
     const values = customFieldValues(task.custom_fields, groupByField.value)
     return values.length ? [...new Set(values)] : ['(none)']
@@ -1159,6 +1202,7 @@ const allGroupLabels = computed<string[]>(() => {
 
 /** A lane's heading: a parent lane names the parent's title (fetched when the filter hides it). */
 function groupLabel(group: string): string {
+  if (groupBy.value === 'project') return group === '(none)' ? group : projectLabel(group)
   if (groupBy.value !== 'parent' || group === '(none)') return group
   const title = store._map.value.get(group)?.title
   return title ? `${group} ${title}` : group
@@ -1376,6 +1420,10 @@ async function moveTask(id: string, target: BoardColumnDescriptor) {
   // including a legitimate configured literal "__other__", which must keep
   // writing its real status value.
   if (target.synthetic) return
+  if (!statusAllowed(id, target)) {
+    showToast(`Not moved: ${refusedMessage(id, target)}`)
+    return
+  }
   const targetStatus = target.label
   const existing = items.value.find((t) => t.id === id)
   // DEV-102: dropping a card on the column its effective status already
@@ -1433,6 +1481,7 @@ function openCreateInBoard() {
 
 async function refreshAll() {
   await refreshProjects()
+  await loadProjectStatuses()
   await refreshConfig(project.value)
   await refreshSprints(true)
   await refreshBoardTasks()
@@ -1457,6 +1506,7 @@ watch(
 
 onMounted(async () => {
   await refreshProjects()
+  await loadProjectStatuses()
   await refreshSprints(true)
   await refreshConfig(project.value)
   await refreshBoardTasks()
@@ -1466,6 +1516,7 @@ watch(
   () => route.query.project,
   async (value) => {
     project.value = value ? String(value) : ''
+    await loadProjectStatuses()
     await refreshConfig(project.value)
     await refreshBoardTasks()
     boardLayout.load()
@@ -1547,6 +1598,12 @@ onUnmounted(() => {
   flex-direction: column;
   gap: 8px;
   position: relative;
+}
+/* DEV-1291: a status the dragged card's project lacks is not a drop target. */
+.drop-refused {
+  opacity: 0.45;
+  outline: 2px dashed color-mix(in oklab, var(--color-danger) 50%, var(--border));
+  outline-offset: -2px;
 }
 .column:focus {
   outline: 2px solid color-mix(in oklab, var(--fg) 30%, transparent);
@@ -1946,6 +2003,15 @@ onUnmounted(() => {
   cursor: pointer;
 }
 
+/* DEV-1291: a status the card's project lacks stays listed, dimmed, with a note. */
+.card-actions__item:disabled {
+  color: var(--color-muted, var(--fg));
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.card-actions__refused {
+  font-size: var(--text-xs, 0.75rem);
+}
 .card-actions__item[aria-pressed='true'] {
   color: var(--color-accent-strong, var(--color-accent));
   font-weight: 600;

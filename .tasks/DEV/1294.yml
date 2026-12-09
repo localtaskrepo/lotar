@@ -3,9 +3,8 @@ status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T20:45:16.006086+00:00
-modified: 2026-12-09T20:59:26.447451+00:00
+modified: 2026-12-09T22:03:25.869477+00:00
 relationships:
   related:
   - DEV-1289
@@ -43,6 +42,31 @@ comments:
     - Diff is one line: `view/api/types.ts:1165` `status_warnings?:`. Matches the server's `skip_serializing_if` in `sprint_velocity.rs` and `docs/openapi.json`.
     - No code reads velocity-entry `status_warnings`, so no `[]` default is needed (grep of `view/`); the `SprintDetail` reads are DEV-1289's.
     - Not rerun: lint (type-only change, fix agent reported pass; merge runs the full suites).
+- date: 2026-12-09T22:03:23.008884+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1294` is in `main`.
+
+    - Rebased `agent/DEV-1294` onto `main` (`cdcedf75897c`): `5bd23b31fea6`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `5bd23b31fea6`: https://github.com/localtaskrepo/lotar/actions/runs/48413881743
+    - Fast-forwarded `main` to `5bd23b31fea6`
+    - Amended the pending `.tasks` changes into the merged commit: `906d3c25f2a4`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 906d3c25f
+      what: DEV-1294 view/api/types.ts SprintVelocityEntry.status_warnings is required but the server omits it when empty
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48413881743'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48413881743'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48413881743'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A940d2685eead4acb6b2f50b1eccd80747098bdd1a066835e93ae85448e1a93aa
 description: |-
@@ -56,6 +80,7 @@ description: |-
   - [ ] `npm run lint` and the velocity view tests pass.
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-09T20:45:17.795193+00:00
   actor: claude
@@ -111,3 +136,14 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-09T22:03:25.541060+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending
+- at: 2026-12-09T22:03:25.869477+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@merge'

@@ -13,6 +13,8 @@ import {
     projectsStore,
     route,
     routerPushMock,
+    setStatusMock,
+    showConfigMock,
     sprintsStore,
     taskMap,
     taskVersion,
@@ -20,6 +22,7 @@ import {
 } from './boardHarness'
 // After the harness: its mocks must be registered before these load.
 import Board from '../pages/Board.vue'
+import { showToast } from '../components/toast'
 
 describe('Board field visibility', () => {
     beforeEach(() => {
@@ -70,8 +73,7 @@ describe('Board field visibility', () => {
                 expect((wrapper.vm as any).filter.type).toBe(Object.keys(query).length ? undefined : 'Bug')
                 const initialEmissions = (bar.emitted('update:value') || []).length
                 expect(initialEmissions).toBeLessThanOrEqual(1)
-                // Board intentionally requires a project before fetching results.
-                // Selecting one must use the hydrated filters, not just their draft.
+                // Selecting a project must use the hydrated filters, not just their draft.
                 if (!(wrapper.vm as any).project) {
                     await bar.get('[data-testid="filter-toggle"]').trigger('click')
                     await bar.get('[data-testid="filter-project"]').setValue('ACME')
@@ -124,57 +126,145 @@ describe('Board field visibility', () => {
         }
     })
 
-    it('offers an accessible project chooser instead of selecting the first project', async () => {
-        route.state.query = {}
+    it("opens the selected project's own board", async () => {
         const wrapper = mount(Board)
         await flushPromises()
-
-        const selector = wrapper.find<HTMLSelectElement>('#board-project-select')
-        expect(selector.exists()).toBe(true)
-        expect(wrapper.find('label[for="board-project-select"]').text()).toBe('Project')
-        expect(selector.element.value).toBe('')
-        expect(selector.findAll('option').map((option) => option.text())).toEqual([
-            'Choose a project',
-            'Acme Co (ACME)',
-            'Beta Co (BETA)',
-        ])
-        expect(tasksStore.getQuery).not.toHaveBeenCalled()
-        expect(routerPushMock).not.toHaveBeenCalled()
-
-        const filters = wrapper.findComponent({ name: 'FilterBar' })
-        filters.vm.$emit('update:value', { due: 'overdue' })
-        await selector.setValue('BETA')
-        await flushPromises()
-        expect(routerPushMock).toHaveBeenCalledWith({ path: '/boards', query: { project: 'BETA' } })
-        expect(filters.props('value')).toMatchObject({ project: 'BETA', due: 'overdue' })
-        expect(wrapper.find('#board-project-select').exists()).toBe(false)
-        wrapper.unmount()
-    })
-
-    it('keeps an explicitly selected project without showing the chooser', async () => {
-        const wrapper = mount(Board)
-        await flushPromises()
-        expect(wrapper.find('#board-project-select').exists()).toBe(false)
+        expect(wrapper.find('[data-testid="board-groupby"] option[value="project"]').exists()).toBe(false)
         expect(wrapper.find('h1').text()).toContain('Acme Co')
         expect(tasksStore.getQuery).toHaveBeenCalledWith(expect.objectContaining({ project: 'ACME' }))
         wrapper.unmount()
     })
 
-    it('disables the empty-state project chooser when there are no projects', async () => {
-        const previous = projectsStore.projects.value
-        projectsStore.projects.value = []
-        route.state.query = {}
-        const wrapper = mount(Board)
-        try {
-            await flushPromises()
-            const selector = wrapper.find<HTMLSelectElement>('#board-project-select')
-            expect(selector.element.disabled).toBe(true)
-            expect(selector.text()).toContain('No projects available')
-            expect(tasksStore.getQuery).not.toHaveBeenCalled()
-        } finally {
-            wrapper.unmount()
-            projectsStore.projects.value = previous
+    describe('all-projects board (DEV-1291)', () => {
+        const statusesOf: Record<string, string[]> = {
+            ACME: ['Todo', 'Doing', 'Done'],
+            BETA: ['Todo', 'Review', 'Done'],
         }
+        beforeEach(() => {
+            route.state.query = {}
+            showConfigMock.mockReset().mockImplementation(async (prefix?: string) => ({
+                issue_states: statusesOf[prefix ?? ''] ?? [],
+            }))
+            setStatusMock.mockClear()
+            vi.mocked(showToast).mockClear()
+            const tasks = [
+                baseTask({ id: 'ACME-1', title: 'Alpha', status: 'Doing' }),
+                baseTask({ id: 'BETA-1', title: 'Beta one', status: 'Review' }),
+            ]
+            taskMap.value = new Map(tasks.map((t) => [t.id, t]))
+            taskVersion.value++
+        })
+        afterEach(() => {
+            showConfigMock.mockReset().mockResolvedValue({})
+            route.state.query = { project: 'ACME' }
+        })
+
+        const columnStatuses = (wrapper: ReturnType<typeof mount>) =>
+            wrapper.findAll('.board.grid > .col.column').map((col) => col.attributes('data-status'))
+
+        it('shows the tasks of every project in the union of their statuses', async () => {
+            const wrapper = mount(Board)
+            await flushPromises()
+            expect(tasksStore.getQuery).toHaveBeenCalled()
+            expect(tasksStore.getQuery.mock.lastCall?.[0]?.project).toBeUndefined()
+            expect(columnStatuses(wrapper)).toEqual(['Todo', 'Review', 'Doing', 'Done'])
+            expect(wrapper.find('[data-status="Doing"]').text()).toContain('Alpha')
+            expect(wrapper.find('[data-status="Review"]').text()).toContain('Beta one')
+            expect(wrapper.find('.empty').exists()).toBe(false)
+            wrapper.unmount()
+        })
+
+        it('saves the column layout under its own key, apart from each project', async () => {
+            const wrapper = mount(Board)
+            await flushPromises()
+            const vm = wrapper.vm as any
+            vm.applyColumnsLayout({ columns: vm.boardLayout.layout.value.columns, hidden: ['review'] })
+            await flushPromises()
+            expect(columnStatuses(wrapper)).toEqual(['Todo', 'Doing', 'Done'])
+            expect(JSON.parse(localStorage.getItem('lotar.boardColumns::@all') ?? '{}').hidden).toEqual(['review'])
+            expect(localStorage.getItem('lotar.boardColumns::ACME')).toBeNull()
+            expect(localStorage.getItem('lotar.boardColumns')).toBeNull()
+            wrapper.unmount()
+        })
+
+        it('groups by project with named swimlanes', async () => {
+            const wrapper = mount(Board)
+            await flushPromises()
+            const option = wrapper.find('[data-testid="board-groupby"] option[value="project"]')
+            expect(option.exists()).toBe(true)
+            await wrapper.find('[data-testid="board-groupby"]').setValue('project')
+            await flushPromises()
+            expect(wrapper.findAll('.swimlane-label').map((label) => label.text())).toEqual([
+                'Acme Co (ACME)',
+                'Beta Co (BETA)',
+            ])
+            wrapper.unmount()
+        })
+
+        it("refuses a drop into a status the card's project lacks, visibly and without writing", async () => {
+            const wrapper = mount(Board)
+            await flushPromises()
+            const vm = wrapper.vm as any
+            vm.onDragStart(taskMap.value.get('BETA-1'))
+            await flushPromises()
+            expect(wrapper.find('.col.column[data-status="Doing"]').classes()).toContain('drop-refused')
+            expect(wrapper.find('.col.column[data-status="Done"]').classes()).not.toContain('drop-refused')
+            const doing = vm.boardColumns.find((col: { label: string }) => col.label === 'Doing')
+            await vm.onDrop(doing)
+            expect(setStatusMock).not.toHaveBeenCalled()
+            expect(showToast).toHaveBeenCalledWith('Not moved: BETA has no status Doing')
+            expect(taskMap.value.get('BETA-1')?.status).toBe('Review')
+
+            vm.onDragStart(taskMap.value.get('BETA-1'))
+            await vm.onDrop(vm.boardColumns.find((col: { label: string }) => col.label === 'Done'))
+            expect(setStatusMock).toHaveBeenCalledWith('BETA-1', 'Done')
+            wrapper.unmount()
+        })
+
+        it("dims a status the card's project lacks in the Move to list, with a note", async () => {
+            const wrapper = mount(Board, { global: { stubs: { teleport: true } } })
+            await flushPromises()
+            const vm = wrapper.vm as any
+            vm.openCardActions(taskMap.value.get('ACME-1'))
+            await flushPromises()
+            const items = wrapper.findAll('[data-testid="board-card-actions-dialog"] .card-actions__item')
+            const byLabel = (label: string) => items.find((item) => item.find('span').text() === label)!
+            expect(byLabel('Review').attributes('disabled')).toBeDefined()
+            expect(byLabel('Review').text()).toContain('not in ACME')
+            expect(byLabel('Review').attributes('title')).toBe('ACME has no status Review')
+            expect(byLabel('Done').attributes('disabled')).toBeUndefined()
+            expect(byLabel('Done').text()).not.toContain('not in')
+            wrapper.unmount()
+        })
+
+        it('leaves drops to the server for a project whose config failed to load', async () => {
+            showConfigMock.mockImplementation(async (prefix?: string) => {
+                if (prefix === 'BETA') throw new Error('offline')
+                return { issue_states: statusesOf[prefix ?? ''] ?? [] }
+            })
+            const wrapper = mount(Board)
+            await flushPromises()
+            const vm = wrapper.vm as any
+            expect(columnStatuses(wrapper)).toEqual(['Todo', 'Doing', 'Done', '__other__'])
+            vm.onDragStart(taskMap.value.get('BETA-1'))
+            await vm.onDrop(vm.boardColumns.find((col: { label: string }) => col.label === 'Doing'))
+            expect(setStatusMock).toHaveBeenCalledWith('BETA-1', 'Doing')
+            wrapper.unmount()
+        })
+
+        it('shows an empty state when there are no projects', async () => {
+            const previous = projectsStore.projects.value
+            projectsStore.projects.value = []
+            const wrapper = mount(Board)
+            try {
+                await flushPromises()
+                expect(wrapper.find('.empty h3').text()).toBe('No projects yet')
+                expect(wrapper.find('.board.grid').exists()).toBe(false)
+            } finally {
+                wrapper.unmount()
+                projectsStore.projects.value = previous
+            }
+        })
     })
 
     it('opens the create panel with the column status prefilled when the header add button is clicked', async () => {

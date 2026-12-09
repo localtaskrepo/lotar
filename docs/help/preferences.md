@@ -62,7 +62,7 @@ Hide tabs you do not use to reduce clutter in the main navigation. On wide scree
 
 ## Board Columns
 
-The **Columns** button on a board opens one dialog that arranges the board for this project and browser without changing the workflow. It shows the columns side by side, like the board:
+The **Columns** button on a board opens one dialog that arranges the board for this project (or for the board of all projects) and browser without changing the workflow. It shows the columns side by side, like the board:
 
 - **Reorder columns** — drag a column by its header (or focus its ⠿ grip and use the left/right arrow keys).
 - **Stack statuses** — drag a status onto another column (or onto a status to place it before that one), or use the status's **⋯** menu (**Move to …**). For example, put `WontDo` with `Done` or `QA` with `NeedsReview`. Each stacked status keeps its own section with a label, count, add button, and drop target, so dragging a card into a section sets exactly that status. Drop a status on **New column**, or choose **Own column** from its menu, to split it out again.
@@ -73,7 +73,7 @@ The **Columns** button on a board opens one dialog that arranges the board for t
 - **Max cards** — show only the most recently updated cards, per status.
 - **Reset to defaults** — one column per configured status, nothing hidden, no limits.
 
-Changes apply when you press **Apply**. Swimlane grouping (assignee, priority, type) keeps per-status sections inside stacked columns, with a single header row. Settings are stored in `localStorage` (`lotar.boardColumns::<PROJECT>`); WIP limits, Done-column settings, and stacking saved by earlier versions are picked up automatically. Statuses that are renamed or removed are ignored, newly configured statuses appear next to their configured neighbour, and the presentation-only **Other** column for unknown statuses is never hidden or stacked. Card rules are client-side only: hidden cards still exist and remain searchable via `lotar list` or the REST API.
+Changes apply when you press **Apply**. Swimlane grouping (assignee, priority, type) keeps per-status sections inside stacked columns, with a single header row. Settings are stored in `localStorage` (`lotar.boardColumns::<PROJECT>`, and `lotar.boardColumns::@all` for the board of all projects); WIP limits, Done-column settings, and stacking saved by earlier versions are picked up automatically. Statuses that are renamed or removed are ignored, newly configured statuses appear next to their configured neighbour, and the presentation-only **Other** column for unknown statuses is never hidden or stacked. Card rules are client-side only: hidden cards still exist and remain searchable via `lotar list` or the REST API.
 
 ## Storage Notes
 

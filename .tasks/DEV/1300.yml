@@ -1,15 +1,28 @@
 title: 'Agent usage: moved tickets lose earlier-ID jobs in the Agents lens''s cost per done ticket and in review → fix rounds'
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T22:01:58.408728+00:00
-modified: 2026-12-09T22:01:59.997204+00:00
+modified: 2026-12-09T22:04:09.661344+00:00
 relationships:
+  depends_on:
+  - DEV-1293
   related:
   - DEV-1293
   - DEV-183
+comments:
+- date: 2026-12-09T22:03:58.621431+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1293: the code this ticket fixes isn't on main yet.
+
+    - `view/components/insights/lenses/AgentsLens.vue` and `crates/lotar-agent/src/services/agent_usage_history.rs` exist only on `agent/DEV-1293` (`c2065a672`), which is in Reviewing.
+    - Building on that branch would mix two tickets in one review; fixing it after DEV-1293 merges keeps the diff small.
+    - Added depends-on DEV-1293 and tag `waits`; no code changed, no commits on `agent/DEV-1300`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61da4e47f1a800a3dac635178c71c4ab7c1d8c9514c7b26b26497edfe7190f93
 description: |-
   Found in review of DEV-1293.
 
@@ -23,6 +36,7 @@ description: |-
 tags:
 - agent
 - ui
+- waits
 history:
 - at: 2026-12-09T22:01:59.478796+00:00
   actor: claude
@@ -34,3 +48,31 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T22:03:22.565561+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T22:03:27.324750+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61da4e47f1a800a3dac635178c71c4ab7c1d8c9514c7b26b26497edfe7190f93
+- at: 2026-12-09T22:03:46.593487+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1293"]}'
+- at: 2026-12-09T22:03:58.396460+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, ui
+    new: agent, ui, waits
+- at: 2026-12-09T22:04:09.661344+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

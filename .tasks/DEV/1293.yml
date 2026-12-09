@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-09T20:27:54.665401+00:00
-modified: 2026-12-09T22:01:59.478493+00:00
+modified: 2026-12-09T22:03:46.593007+00:00
 relationships:
   blocks:
   - DEV-1297
+  - DEV-1300
   related:
   - DEV-862
   - DEV-1292
@@ -64,6 +65,25 @@ comments:
       result: not_run
       reason: merge runs the full suite
     next: 'review: check the Agents lens and the ticket panel''s Agent cost'
+- date: 2026-12-09T22:02:31.548121+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code works, but the screenshot set the UI review requires is missing.
+
+    **Blocking**
+    - Attached screenshots: only dark mode at 1440 px (`dev1293-{before,after}-{insights,task}`). Missing: light mode, and both modes at 1920 and 390 px, before and after, for Insights → Agents and the task panel's **Agent cost**. Fix: attach that set. In my own set (scratch copy of the backlog, branch build) I saw no visible problem, so only the attachments are missing.
+
+    **Worth fixing in the same pass**
+    - `docs/help/serve.md:102`: the comma before **Agents** is missing (`… Regression) **Agents** (…`). It should read `Regression), **Agents** (…`.
+
+    **What I read and reran (`c2065a672` vs main)**
+    - Read: the history module, the hooks in `write_status_with_usage` and `prepare_logs_dir`, `ticket_agent_cost`, the route and CLI, `api_types.rs` / `types.ts` / `openapi.json` and the help pages, `AgentsLens.vue`, `TaskPanelAgentCostSection.vue`, the smoke test and the vitest. The Done-when list covers what the ticket asked; sprint and release cost moved to DEV-1297.
+    - `worktree.ts create`: ok. `npm run lint:agent`: passed. `vitest view/__tests__/ProjectInsights.spec.ts`: 11 passed. `cargo nextest` on the usage-history tests, `finished_acp_jobs_report_list_price_and_ticket_totals`, round_kind/takeover and the openapi/dev82/dev276 contract tests: 34 passed. Smoke: not run (the merge runs it).
+    - On a scratch copy of the backlog: the first read backfilled 1172 jobs into `usage-history.jsonl`. `?bogus=1` and `?group=nope` both return 400. Queued time adds up to 173.6 days: 41 jobs waited more than a day, which the data supports.
+    - The `resumed` → `taken_over` session mode is read only by the history and the docs; nothing else checks it.
+
+    **Filed (minor)**
+    - [DEV-1300](https://lotar.pyxzl.net/task/DEV-1300): a moved ticket's jobs under its earlier ID are missing from the lens's cost per done ticket and from its review → fix rounds.
 references:
 - file: crates/lotar-agent/src/services/agent_log_service.rs
 - file: view/pages/ProjectInsights.vue
@@ -100,6 +120,7 @@ tags:
 - ui
 - agent
 - review-no-verdict
+- review-blocked
 history:
 - at: 2026-12-09T20:27:56.726642+00:00
   actor: claude
@@ -197,3 +218,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1300"]}'
+- at: 2026-12-09T22:02:32.926271+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, review-no-verdict
+    new: ui, agent, review-no-verdict, review-blocked
+- at: 2026-12-09T22:03:46.593007+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1300"]}'

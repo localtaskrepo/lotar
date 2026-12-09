@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+    boardLayoutKey,
     computeBoardLanes,
     migrateLegacySettings,
     parseBoardLayout,
     reconcileColumns,
+    unionStatuses,
     type BoardColumnConfig,
 } from '../composables/useBoardLayout'
 
@@ -91,5 +93,33 @@ describe('board layout model (DEV-130)', () => {
                 hidden: 'qa',
             }),
         ).toEqual({ columns: [{ statuses: ['done'], maxVisible: 4 }], hidden: [] })
+    })
+})
+
+describe('all-projects board columns (DEV-1291)', () => {
+    it("unions the projects' statuses in the first project's order", () => {
+        expect(
+            unionStatuses([
+                ['Todo', 'InProgress', 'NeedsReview', 'Done'],
+                ['Backlog', 'Todo', 'in_progress', 'Testing', 'Done', 'WontDo'],
+                [],
+                ['todo', 'Blocked', 'done'],
+            ]),
+        ).toEqual(['Backlog', 'Todo', 'Blocked', 'InProgress', 'Testing', 'NeedsReview', 'Done', 'WontDo'])
+    })
+
+    it('skips blank statuses and keeps the first label of a status', () => {
+        expect(
+            unionStatuses([
+                [' Todo ', '', 'Done'],
+                ['TODO', 'done', 'Later'],
+            ]),
+        ).toEqual(['Todo', 'Done', 'Later'])
+        expect(unionStatuses([])).toEqual([])
+    })
+
+    it('keys the all-projects layout apart from every project', () => {
+        expect(boardLayoutKey('lotar.boardColumns', 'ACME')).toBe('lotar.boardColumns::ACME')
+        expect(boardLayoutKey('lotar.boardColumns', '')).toBe('lotar.boardColumns::@all')
     })
 })

@@ -1,5 +1,6 @@
 import { computed, ref, type Ref } from 'vue'
 import { storageGetJson, storageSetJson } from '../utils/storage'
+import { normalizeStatusKey } from './useCompletionPolicy'
 
 /**
  * Board column layout (DEV-130). The board is an ordered list of columns;
@@ -7,7 +8,8 @@ import { storageGetJson, storageSetJson } from '../utils/storage'
  * drop target) and carries its own display settings: an optional name, a
  * WIP limit counted across all of its statuses, and card display rules
  * (hide cards older than N days, show at most N cards per status).
- * Individual statuses can be hidden. Saved per project in browser storage.
+ * Individual statuses can be hidden. Saved per project in browser storage;
+ * the all-projects board (no project selected, DEV-1291) has its own key.
  * Status keys are normalized, so renamed or removed statuses are ignored and
  * newly configured statuses appear next to their configured neighbour.
  */
@@ -53,6 +55,42 @@ export interface LegacyBoardSettings {
 }
 
 const STORAGE_VERSION = 2
+
+/** Key suffix of the all-projects board; `@` never starts a project prefix. */
+export const ALL_PROJECTS_LAYOUT = '@all'
+
+/** Browser-storage key of a board setting: per project, or the all-projects board's own. */
+export function boardLayoutKey(name: string, project: string): string {
+    return `${name}::${project || ALL_PROJECTS_LAYOUT}`
+}
+
+/**
+ * The statuses of several projects as one ordered list (DEV-1291): the first
+ * project's order, then each other project's statuses it lacks right after
+ * their nearest configured predecessor (or first, without one). Statuses that
+ * differ only in case or separators are one status; the first label wins.
+ */
+export function unionStatuses(lists: string[][]): string[] {
+    const result: string[] = []
+    const keys: string[] = []
+    for (const list of lists) {
+        let after = -1
+        for (const raw of list) {
+            const label = raw.trim()
+            const key = normalizeStatusKey(label)
+            if (!key) continue
+            const at = keys.indexOf(key)
+            if (at >= 0) {
+                after = at
+                continue
+            }
+            after += 1
+            result.splice(after, 0, label)
+            keys.splice(after, 0, key)
+        }
+    }
+    return result
+}
 
 /** A stored JSON object, or null when the key is missing or holds something else. */
 function storedObject(key: string): Record<string, unknown> | null {
@@ -210,7 +248,7 @@ export function useBoardLayout(project: Ref<string>, statuses: Ref<LayoutStatus[
     const stored = ref<BoardLayout | null>(null)
     const legacy = ref<LegacyBoardSettings>({})
 
-    const key = (name: string) => (project.value ? `${name}::${project.value}` : name)
+    const key = (name: string) => boardLayoutKey(name, project.value)
 
     function load() {
         stored.value = parseBoardLayout(storageGetJson(key('lotar.boardColumns')))
