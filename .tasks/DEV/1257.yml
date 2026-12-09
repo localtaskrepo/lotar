@@ -1,0 +1,41 @@
+title: 'Job worktrees copy node_modules: a QIS job takes 1.5 GB, about 100 GB across parked tickets'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T06:06:51.616378+00:00
+modified: 2026-12-09T06:06:53.079697+00:00
+relationships:
+  related:
+  - DEV-712
+description: |-
+  Found by the chief of staff 2026-12-08 while looking for where the Mac's disk went (owner: "There should be around 200gb free in total we had like over 300gb just a few days ago. Something seems off or at we really have that many lotar tasks building").
+
+  ## What happens
+  - ~/Development/.lotar-worktrees holds 139 GB: quarter-inch-studio 68 worktrees (53 made 2026-12-08), standards 30, gairola 23, foundera 9, opgate 5, local 5, staff 3.
+  - About 100 of them belong to tickets that wait (HelpNeeded or Blocked), so they stay: QIS 51, gairola 21, standards 23, foundera 9.
+  - A QIS job worktree is 1.66 GB, of which about 6 MB is tracked source. The rest is node_modules installed per worktree: portal/ops 671 MB, website/app 544 MB, portal/nas 214 MB, root 91 MB (workerd alone 151 MB twice).
+  - DEV-712 drops a waiting ticket's build output, not its dependencies, so the node_modules stay for days.
+  - Data and /Volumes/Builds share one APFS container; real free space fell to 38 GB on 2026-12-08 22:00 PST (the disk gate's floor is 30).
+
+  ## Suggested fix
+  Set up a job worktree's node_modules by cloning the main checkout's (APFS clonefile, `cp -c` / `clonefile(2)`) when the lockfile is the same, then run the repo's install as now; clones share blocks until changed, so a job worktree costs about its source. Where the lockfile differs or cloning fails, install as now. Optionally also drop node_modules of a ticket left waiting, as DEV-712 does for build output, reinstalled when the job resumes.
+
+  ## Done when
+  - [ ] A new job worktree in a repo whose lockfile matches the main checkout gets its node_modules as APFS clones; the worktree's own new disk use is under 100 MB for QIS (measure with `df` before and after, not du, which counts clones in full).
+  - [ ] A lockfile that differs, or a clone that fails, falls back to the plain install, and the job log says which ran.
+  - [ ] Test: a worktree setup with a matching lockfile clones, a different lockfile installs.
+tags:
+- agent
+history:
+- at: 2026-12-09T06:06:52.699961+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-712"]}'
+- at: 2026-12-09T06:06:53.079697+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

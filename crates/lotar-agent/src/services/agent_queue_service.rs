@@ -1330,12 +1330,13 @@ impl AgentQueueService {
     /// Check retry eligibility before calling `ready` to place the job and
     /// check its other gates. Take the try only if ready, under the same lock.
     pub fn take_held_try(tasks_dir: &Path, ticket_id: &str, scope: &JobScope, running: impl Fn(&str) -> bool, ready: impl Fn() -> bool) -> bool {
-        let held: Vec<QueuePause> = Self::pauses(tasks_dir).into_iter().filter(|pause| pause.holds(scope)).collect();
-        if held.is_empty() || !held.iter().all(QueuePause::retry_due) {
-            return false;
-        }
-        // The gate's hold applies beside a saved one on the same provider.
-        if crate::services::provider_gate::usage_holds(tasks_dir).iter().any(|hold| hold.holds(scope)) {
+        // The gate's holds apply beside the saved ones (DEV-987).
+        let gate = crate::services::provider_gate::usage_holds(tasks_dir);
+        let held_by = |pauses: &[QueuePause]| -> Vec<usize> { (0..pauses.len()).filter(|&index| pauses[index].holds(scope)).collect() };
+        let quick: Vec<QueuePause> = read_state(tasks_dir).map(|state| state.pauses).unwrap_or_default().into_iter().chain(gate.iter().cloned()).collect();
+        let held = held_by(&quick);
+        let due: Vec<bool> = quick.iter().map(QueuePause::retry_due).collect();
+        if held.is_empty() || try_takes(scope, &quick, &held, &due).is_none() {
             return false;
         }
         // A usage hold's check is one per provider on the machine; the
@@ -1343,33 +1344,35 @@ impl AgentQueueService {
         let mut rechecks = crate::services::provider_gate::ProviderSlots::rechecks();
         let mut taken = false;
         let _ = with_locked_queue(tasks_dir, |state| {
-            let pending = &state.pending;
-            let mut held = state.pauses.iter().filter(|pause| pause.holds(scope)).peekable();
-            if held.peek().is_none()
-                || !held.all(|pause| {
-                    pause.try_free(tasks_dir, Some(ticket_id), &running) && !pending.iter().any(|entry| pause.holds_entry(tasks_dir, entry, &state.pauses))
+            let saved = state.pauses.len();
+            let pauses: Vec<QueuePause> = state.pauses.iter().chain(&gate).cloned().collect();
+            let held = held_by(&pauses);
+            let due: Vec<bool> = pauses
+                .iter()
+                .map(|pause| {
+                    pause.try_free(tasks_dir, Some(ticket_id), &running)
+                        && !state.pending.iter().any(|entry| pause.holds_entry(tasks_dir, entry, &state.pauses))
                 })
-                || !ready()
-            {
+                .collect();
+            let Some(held) = try_takes(scope, &pauses, &held, &due).filter(|held| !held.is_empty()) else {
+                return;
+            };
+            if !ready() {
                 return;
             }
-            let usage: Vec<String> = state
-                .pauses
-                .iter()
-                .filter(|pause| pause.holds(scope) && pause.reason == PauseReason::Usage)
-                .filter_map(|pause| pause.provider.clone())
-                .collect();
-            if let Some(next) = usage.iter().find_map(|provider| rechecks.recheck_wait(provider)) {
-                for pause in state.pauses.iter_mut().filter(|pause| pause.holds(scope) && pause.reason == PauseReason::Usage) {
-                    pause.recheck_at = Some(next.clone());
+            let usage: Vec<usize> = held.iter().copied().filter(|&index| index < saved && pauses[index].reason == PauseReason::Usage).collect();
+            let providers: Vec<String> = usage.iter().filter_map(|&index| pauses[index].provider.clone()).collect();
+            if let Some(next) = providers.iter().find_map(|provider| rechecks.recheck_wait(provider)) {
+                for &index in &usage {
+                    state.pauses[index].recheck_at = Some(next.clone());
                 }
                 return;
             }
-            for provider in &usage {
+            for provider in &providers {
                 rechecks.claim_recheck(provider);
             }
-            for pause in state.pauses.iter_mut().filter(|pause| pause.holds(scope)) {
-                pause.mark_try(ticket_id);
+            for index in held.into_iter().filter(|&index| index < saved) {
+                state.pauses[index].mark_try(ticket_id);
             }
             taken = true;
         });
@@ -2270,7 +2273,7 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
         pauses.extend(gate_holds.iter().cloned());
         let own: HashSet<String> = own_jobs.iter().map(|(ticket, _)| ticket.clone()).chain(state.taken.iter().map(|entry| entry.ticket_id.clone())).collect();
         // Each pause gives one held entry a try when it is due; an entry
-        // two pauses hold takes it only when both are due.
+        // two pauses hold takes it only when both are due ([`try_takes`]).
         let mut retry_due: Vec<bool> = pauses.iter().map(|pause| pause.try_free(tasks_dir, None, |ticket| own.contains(ticket))).collect();
         // Tickets with a job here or in another process: their entries wait
         // without a slot, so the entries after them start meanwhile (DEV-786).
@@ -2320,10 +2323,10 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
                 continue;
             }
             let held: Vec<usize> = pauses.iter().enumerate().filter(|(_, pause)| pause.holds(&scope)).map(|(index, _)| index).collect();
-            if !held.iter().all(|&index| retry_due[index]) {
+            let Some(held) = try_takes(&scope, &pauses, &held, &retry_due) else {
                 keep.push(entry);
                 continue;
-            }
+            };
             // A provider full on the Mac leaves its profile's agent host,
             // whose jobs count against its own `max_jobs` (DEV-1101).
             let provider_full = provider_slots.wait_reason(&scope.provider).is_some();
@@ -2389,6 +2392,47 @@ fn dequeue_startable(tasks_dir: &Path, memory_held: bool, disk_held: bool) -> Lo
     })?;
     drop(provider_slots);
     entries
+}
+
+/// The pauses in `held` (indices into `pauses`) whose try a job of `scope`
+/// takes, or `None` while it waits; `due` says whose try is due (DEV-1203).
+/// - A reading hold of the gate on a provider with a saved usage hold is
+///   due with that hold's recheck once its reading is [`USAGE_RECHECK`]
+///   old: a newer one still keeps the threshold (DEV-987), an older one
+///   says no more than the recheck tests, and would else keep it back
+///   until the reading is stale.
+/// - A job whose T3 Code default is unknown (`t3`) runs on one provider:
+///   it takes the try of the first provider whose usage holds are all due,
+///   with every other pause holding it, which must be due too. The other
+///   providers' holds keep their clocks.
+/// - Any other job takes every held pause's try, once all are due.
+fn try_takes(scope: &JobScope, pauses: &[QueuePause], held: &[usize], due: &[bool]) -> Option<Vec<usize>> {
+    let reading_hold = |pause: &QueuePause| pause.reason == PauseReason::Usage && pause.function.is_none() && !pause.start_failed;
+    let checked_before = jiff::Timestamp::now().checked_sub(USAGE_RECHECK).ok();
+    let due = |index: usize| {
+        let pause = &pauses[index];
+        due[index]
+            || (pause.gate
+                && reading_hold(pause)
+                && time::parse_rfc3339(&pause.since).ok().zip(checked_before).is_some_and(|(read, before)| read <= before)
+                && held.iter().any(|&other| {
+                    let saved = &pauses[other];
+                    !saved.gate && reading_hold(saved) && saved.provider == pause.provider && due[other]
+                }))
+    };
+    if scope.provider != "t3" {
+        return held.iter().all(|&index| due(index)).then(|| held.to_vec());
+    }
+    let (usage, other): (Vec<usize>, Vec<usize>) = held.iter().partition(|&&index| pauses[index].reason == PauseReason::Usage);
+    if !other.iter().all(|&index| due(index)) {
+        return None;
+    }
+    if usage.is_empty() {
+        return Some(other);
+    }
+    let of = |provider: &Option<String>| -> Vec<usize> { usage.iter().copied().filter(|&index| &pauses[index].provider == provider).collect() };
+    let provider = usage.iter().map(|&index| &pauses[index].provider).find(|provider| of(provider).into_iter().all(due))?;
+    Some(other.into_iter().chain(of(provider)).collect())
 }
 
 /// The Mac has no slot for the entry: reserve it a place on its profile's
@@ -4604,6 +4648,70 @@ mod tests {
         assert!(dequeue_startable(&b, false, false).unwrap().is_empty(), "a's job checks codex for both folders");
         let recheck = read_state(&b).unwrap().pauses[0].recheck_at.clone();
         assert!(recheck.as_deref().and_then(|at| time::parse_rfc3339(at).ok()).is_some_and(|at| at > jiff::Timestamp::now()), "{recheck:?}");
+    }
+
+    /// DEV-1203: a job whose T3 Code default is unknown runs on one
+    /// provider, so the first provider whose recheck is due gives it a try;
+    /// the other provider's hold keeps its clock.
+    #[test]
+    fn dev1203_a_t3_job_takes_the_first_due_providers_recheck() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        AgentQueueService::hold_providers(&tasks_dir, [("claude", "2099-12-08T19:23:00Z"), ("codex", "2099-12-08T19:23:00Z")]).unwrap();
+        let now = jiff::Timestamp::now();
+        let at = |mins: i64| now.checked_add(jiff::SignedDuration::from_mins(mins)).unwrap().to_rfc3339();
+        let codex_recheck = at(120);
+        with_locked_queue(&tasks_dir, |state| {
+            for pause in &mut state.pauses {
+                pause.recheck_at = Some(if pause.provider.as_deref() == Some("claude") { at(-1) } else { codex_recheck.clone() });
+            }
+        })
+        .unwrap();
+        assert!(AgentQueueService::take_held_try(&tasks_dir, "TEST-1", &scope(false, "t3"), |_| false, || true));
+        let pauses = read_state(&tasks_dir).unwrap().pauses;
+        let of = |provider: &str| pauses.iter().find(|pause| pause.provider.as_deref() == Some(provider)).unwrap().clone();
+        assert_eq!(of("claude").trying.as_deref(), Some("TEST-1"));
+        assert!(!of("claude").retry_due(), "claude's next recheck moved on");
+        assert_eq!((of("codex").trying, of("codex").recheck_at), (None, Some(codex_recheck)), "codex keeps its clock");
+        // Neither due now: the next t3 job waits.
+        assert!(!AgentQueueService::take_held_try(&tasks_dir, "TEST-2", &scope(false, "t3"), |_| false, || panic!("nothing is due")));
+        // A codex job still needs codex's own recheck.
+        assert!(!AgentQueueService::take_held_try(&tasks_dir, "TEST-3", &scope(false, "codex"), |_| false, || panic!("codex isn't due")));
+    }
+
+    /// DEV-1203: the gate's hold from a reading as old as the recheck
+    /// interval no longer keeps a saved hold's recheck back until the
+    /// reading is stale; a newer one still does (DEV-987, above).
+    #[test]
+    fn dev1203_an_old_threshold_reading_lets_the_saved_holds_recheck_through() {
+        use crate::services::provider_usage::{UsageReading, record};
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 1, "  provider_gate:\n    max_parallel_jobs: 3\n");
+        enqueue_as(&tasks_dir, "review", "TEST-1");
+        let hours_ago = |hours: i64| jiff::Timestamp::now().checked_sub(jiff::SignedDuration::from_hours(hours)).unwrap().to_rfc3339();
+        AgentQueueService::hold_provider(&tasks_dir, "codex", "2099-12-08T19:23:00Z").unwrap();
+        with_locked_queue(&tasks_dir, |state| state.pauses[0].since = hours_ago(4)).unwrap();
+        record(UsageReading {
+            provider: "codex".into(),
+            account: None,
+            window: Some("seven_day".into()),
+            status: "allowed".into(),
+            used_percent: Some(95.0),
+            resets_at: Some("2099-12-08T19:23:00Z".into()),
+            read_at: hours_ago(4),
+            job_id: None,
+        });
+        assert!(
+            crate::services::provider_gate::usage_holds(&tasks_dir).iter().any(|hold| hold.provider.as_deref() == Some("codex")),
+            "the gate still holds codex"
+        );
+        assert_eq!(dequeue_startable(&tasks_dir, false, false).unwrap().len(), 1, "the saved hold's recheck is due");
+        assert!(read_state(&tasks_dir).unwrap().pauses[0].trying.as_deref() == Some("TEST-1"));
     }
 
     /// DEV-987 review #17: a saved hold that ends before the gate's

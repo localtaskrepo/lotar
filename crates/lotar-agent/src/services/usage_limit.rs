@@ -139,8 +139,12 @@ static TRY_AT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)try again at ([A-Za-z]{3})[a-z]* (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}),? (\d{1,2}):(\d{2}) ?([AP]M)").expect("try-again-at pattern")
 });
 #[expect(clippy::expect_used, reason = "literal patterns, covered by the tests")]
-static RESETS: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)resets (?:at )?(\d{1,2})(?::(\d{2}))? ?([ap]m)(?: \(([A-Za-z_]+/[A-Za-z_/]+)\))?").expect("resets pattern"));
+static RESETS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)resets (?:at )?(?:([A-Za-z]{3})[a-z]* (\d{1,2})(?:st|nd|rd|th)?,? (?:at )?)?(\d{1,2})(?::(\d{2}))? ?([ap]m)(?: \(([A-Za-z_]+/[A-Za-z_/]+)\))?",
+    )
+    .expect("resets pattern")
+});
 #[expect(clippy::expect_used, reason = "literal patterns, covered by the tests")]
 static TRY_IN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -166,22 +170,32 @@ fn reset_time(line: &str, now: Timestamp, zone: &TimeZone) -> Option<Timestamp> 
         return zone.to_timestamp(at).ok();
     }
     if let Some(caps) = RESETS.captures(line) {
-        let zone = match caps.get(4) {
+        let zone = match caps.get(6) {
             Some(name) => TimeZone::get(name.as_str()).ok()?,
             None => zone.clone(),
         };
-        let hour: i8 = caps[1].parse().ok()?;
-        let minute: i8 = caps.get(2).map_or(Some(0), |m| m.as_str().parse().ok())?;
+        let hour: i8 = caps[3].parse().ok()?;
+        let minute: i8 = caps.get(4).map_or(Some(0), |m| m.as_str().parse().ok())?;
         // The agent's own words: a time out of range ("3:75pm", "13pm")
         // names no reset, the default wait applies (DEV-1196).
         if !(1..=12).contains(&hour) {
             return None;
         }
-        let hour = match (hour % 12, caps[3].eq_ignore_ascii_case("pm")) {
+        let hour = match (hour % 12, caps[5].eq_ignore_ascii_case("pm")) {
             (h, true) => h + 12,
             (h, false) => h,
         };
-        let at = zone.to_datetime(now).date().to_datetime(civil::Time::new(hour, minute, 0, 0).ok()?);
+        let time = civil::Time::new(hour, minute, 0, 0).ok()?;
+        let today = zone.to_datetime(now).date();
+        // A weekly limit names its day, "resets Dec 10, 3pm": a date
+        // already past this year means next year's (DEV-1203).
+        if let (Some(month), Some(day)) = (caps.get(1), caps.get(2)) {
+            let on = |year: i16| civil::Date::strptime("%b %d %Y", format!("{} {} {year}", month.as_str(), day.as_str())).ok();
+            let at = on(today.year())?.to_datetime(time);
+            let reset = zone.to_timestamp(at).ok()?;
+            return if reset <= now { zone.to_timestamp(on(today.year().checked_add(1)?)?.to_datetime(time)).ok() } else { Some(reset) };
+        }
+        let at = today.to_datetime(time);
         let reset = zone.to_timestamp(at).ok()?;
         // A time already past today means tomorrow.
         return if reset <= now { zone.to_timestamp(at.tomorrow().ok()?).ok() } else { Some(reset) };
@@ -251,6 +265,19 @@ mod tests {
         assert_eq!(limit.resets_at, Some("2026-11-18T14:00:00Z".parse().expect("timestamp")));
         let limit = find_in(["5-hour limit reached ∙ resets 9am (Europe/Berlin)"], now(), &TimeZone::UTC).expect("limit");
         assert_eq!(limit.resets_at, Some("2026-11-19T08:00:00Z".parse().expect("timestamp")));
+    }
+
+    /// DEV-1203: a weekly limit names its day; without it the job retried hourly for days.
+    #[test]
+    fn dev1203_claude_resets_on_a_named_day() {
+        let at = |text: &str| find_in([text], now(), &TimeZone::UTC).and_then(|limit| limit.resets_at);
+        let expected = Some("2026-12-10T14:00:00Z".parse().expect("timestamp"));
+        assert_eq!(at("Claude usage limit reached ∙ resets Dec 10, 3pm (Europe/Berlin)"), expected);
+        assert_eq!(at("weekly limit reached · resets dec 10 at 3:00pm (Europe/Berlin)"), expected);
+        // A day already past this year is next year's.
+        assert_eq!(at("weekly limit reached ∙ resets Nov 1, 3pm (Europe/Berlin)"), Some("2027-11-01T14:00:00Z".parse().expect("timestamp")));
+        // A day that doesn't exist names no reset.
+        assert_eq!(at("weekly limit reached ∙ resets Feb 30, 3pm (Europe/Berlin)"), None);
     }
 
     #[test]

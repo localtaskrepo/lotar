@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T16:07:23.150871+00:00
-modified: 2026-12-09T05:50:48.182441+00:00
+modified: 2026-12-09T05:59:57.692562+00:00
 relationships:
   related:
   - DEV-1220
@@ -46,6 +46,35 @@ comments:
     - Verified against `crates/lotar-agent/src/services/agent_job_service/api.rs` `running_session`: Session runtimes take messages, only `Process` (command) refuses.
     - No other "via stdin / currently Claude" text left for this tool.
     - Reran no tests: description-string change only; merge runs the suites.
+- date: 2026-12-09T05:59:55.481068+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1228` is in `main`.
+
+    - Rebased `agent/DEV-1228` onto `main` (`aa9530e383fa`): `260a62555b30`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `260a62555b30`: https://github.com/localtaskrepo/lotar/actions/runs/48239210759
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1228` onto `main` (`852e706fdac1`): `b0cf3837b7fe`
+    - The CI run passed on `260a62555b30`, and the rebase onto `main` was clean: `b0cf3837b7fe` landed without a new run
+    - Fast-forwarded `main` to `b0cf3837b7fe`
+    - Amended the pending `.tasks` changes into the merged commit: `61db7f219d46`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 852e706fd
+      what: 'DEV-1201 Job end: an early config or ticket read error loses the end rules; a crashing finding check passes; loop guard counts only in-process jobs'
+    - hash: 61db7f219
+      what: DEV-1228 MCP agent_job_send_message description still says only Claude takes messages
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48239210759, on `260a62555b30` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48239210759, on `260a62555b30` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48239210759, on `260a62555b30` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac283684c753544e038736d9e201f7627271c6686db3284a4ac07cbde5ed98f40
 description: |-
@@ -55,6 +84,7 @@ description: |-
   - [ ] The tool description says it works for running jobs of every runner except `command`, matching docs/help/mcp-tools.md.
 tags:
 - small-diff
+- live-pending
 history:
 - at: 2026-12-08T16:07:24.603185+00:00
   actor: claude
@@ -110,3 +140,9 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-09T05:59:57.692562+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending

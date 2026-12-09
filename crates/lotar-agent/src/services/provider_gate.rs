@@ -52,9 +52,15 @@ fn room_threshold(tasks_dir: &Path) -> u8 {
     }
 }
 
+/// A reading at the limit holds until its reset; one without a reset time
+/// (a paused job's rejection) only until it is [`STALE_AFTER`] old: else a
+/// window no newer reading reports stays at its limit for good (DEV-1203).
 fn at_limit(reading: &UsageReading, threshold: u8, now: Timestamp) -> bool {
-    (reading.status == "rejected" || reading.used_percent.is_some_and(|used| used >= f64::from(threshold)))
-        && reading.resets_at.as_deref().and_then(|at| at.parse::<Timestamp>().ok()).is_none_or(|at| at > now)
+    let full = reading.status == "rejected" || reading.used_percent.is_some_and(|used| used >= f64::from(threshold));
+    full && match reading.resets_at.as_deref().and_then(|at| at.parse::<Timestamp>().ok()) {
+        Some(resets) => resets > now,
+        None => reading.read_at.parse::<Timestamp>().is_ok_and(|read| now.duration_since(read) <= STALE_AFTER),
+    }
 }
 
 /// The provider's newest reading at its limit, which a usage hold set now
@@ -739,6 +745,27 @@ mod tests {
         // A reading at the limit from after the hold began isn't the one it began on.
         let late = reading("codex", "seven_day", Some(95.0), "2026-12-08T21:15:00Z", "2026-12-01T23:00:00Z");
         assert!(lifted_from(&[late, room], std::slice::from_ref(&legacy), 90, now).is_empty());
+    }
+
+    /// DEV-1203: a rejection without a reset time stops blocking a legacy
+    /// hold's lift once it is stale; fresh, it still holds.
+    #[test]
+    fn dev1203_a_stale_rejection_without_a_reset_lets_a_legacy_hold_lift() {
+        let now: Timestamp = "2026-12-02T06:00:00Z".parse().unwrap();
+        let rejected = |read_at: &str| UsageReading { status: "rejected".into(), window: None, resets_at: None, ..reading("codex", "x", None, "-", read_at) };
+        let legacy: QueuePause = serde_json::from_value(serde_json::json!({
+            "reason": "usage", "provider": "codex", "message": "codex usage limit",
+            "since": "2026-12-01T21:15:30Z", "next_try_at": "2026-12-08T21:15:00Z",
+        }))
+        .unwrap();
+        let room = reading("codex", "five_hour", Some(4.0), "2026-12-02T10:00:00Z", "2026-12-02T05:50:00Z");
+        let stale = rejected("2026-12-01T21:15:00Z");
+        assert_eq!(limit_of(std::slice::from_ref(&stale), "codex", 90, now), None);
+        assert_eq!(lifted_from(&[stale, room.clone()], std::slice::from_ref(&legacy), 90, now), HashSet::from(["codex".to_string()]));
+        // Read an hour ago, it is still the limit: no lift.
+        let fresh = rejected("2026-12-02T05:00:00Z");
+        assert!(limit_of(std::slice::from_ref(&fresh), "codex", 90, now).is_some());
+        assert!(lifted_from(&[fresh, room], std::slice::from_ref(&legacy), 90, now).is_empty());
     }
 
     #[test]

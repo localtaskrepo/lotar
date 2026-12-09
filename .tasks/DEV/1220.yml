@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:36:34.471445+00:00
-modified: 2026-12-09T05:57:01.121+00:00
+modified: 2026-12-09T06:01:17.834414+00:00
 relationships:
   related:
   - DEV-1027
@@ -143,6 +143,12 @@ comments:
       - `npx prettier --check`: fails on the same 6 root and skill markdown files as on main. `fmt:js:check` doesn't cover markdown, so the "Done when" Prettier item is unmet only because of formatting that was already on main.
     - **Merge note:** the branch is 27 commits behind `main`. `git merge-tree` shows one conflict, in `docs/help/mcp-tools.md` (`agent_send_message` Behavior). Keep both sides, as comment #4 says.
     - **Minor, filed:** DEV-1256. `docs/help/environment.md:138` still says the MCP server "restarts"; only the developers copy was fixed.
+- date: 2026-12-09T06:01:17.834414+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1220` onto `main` conflicts in `docs/help/mcp-tools.md`; lotar aborted the rebase, `agent/DEV-1220` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2c54f6b162dd48cbdf570f8d415475ffd75f1f4b7ceb3bbc2c177b8c980a083
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae73c4f4842a1b8ba0588ea6b1d025ef37d35db408927c711262549de55d4c5c5
