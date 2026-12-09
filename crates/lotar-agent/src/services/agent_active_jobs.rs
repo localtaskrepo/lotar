@@ -594,17 +594,31 @@ pub fn list_still_running(tasks_dir: &Path) -> Vec<(ActiveJob, bool)> {
 /// with its tasks folder (`None`: written before DEV-763), with
 /// [`list_still_running`]'s orphans.
 pub fn list_all_still_running() -> Vec<(Option<PathBuf>, ActiveJob, bool)> {
+    let mut jobs: Vec<_> = all_dirs()
+        .iter()
+        .flat_map(|dir| records_in(dir))
+        .filter_map(|record| still_running(record.job).map(|(job, orphaned)| (record.tasks_dir.map(PathBuf::from), job, orphaned)))
+        .collect();
+    jobs.sort_by(|a, b| a.1.started_at.cmp(&b.1.started_at));
+    jobs
+}
+
+/// Records of running jobs of every tasks folder on this machine: their
+/// owning process is alive (DEV-1242).
+pub fn list_all() -> Vec<ActiveJob> {
+    all_dirs().iter().flat_map(|dir| records_in(dir)).map(|record| record.job).filter(job_owner_alive).collect()
+}
+
+/// The record directories of every tasks folder on this machine.
+fn all_dirs() -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(crate::services::agent_queue_service::queue_dir()) else {
         return Vec::new();
     };
-    let records = entries
+    entries
         .flatten()
         .filter(|entry| entry.file_name().to_str().is_some_and(|name| name.starts_with("active-")) && entry.path().is_dir())
-        .flat_map(|entry| records_in(&entry.path()))
-        .filter_map(|record| still_running(record.job).map(|(job, orphaned)| (record.tasks_dir.map(PathBuf::from), job, orphaned)));
-    let mut jobs: Vec<_> = records.collect();
-    jobs.sort_by(|a, b| a.1.started_at.cmp(&b.1.started_at));
-    jobs
+        .map(|entry| entry.path())
+        .collect()
 }
 
 /// The job with whether its owner exited, unless it no longer runs.
@@ -759,7 +773,16 @@ pub fn clear_mac_waiting(tasks_dir: &Path, job_id: &str) {
 /// The jobs of every live process that wait for a slot on this Mac
 /// ([`mark_mac_waiting`]). Records of processes that are gone are removed.
 pub fn mac_waiting(tasks_dir: &Path) -> std::collections::HashSet<String> {
-    let Ok(entries) = std::fs::read_dir(dir(tasks_dir)) else {
+    mac_waiting_in(&dir(tasks_dir))
+}
+
+/// [`mac_waiting`] for every tasks folder on this machine (DEV-1242).
+pub fn mac_waiting_all() -> std::collections::HashSet<String> {
+    all_dirs().iter().flat_map(|dir| mac_waiting_in(dir)).collect()
+}
+
+fn mac_waiting_in(dir: &Path) -> std::collections::HashSet<String> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
         return std::collections::HashSet::new();
     };
     let mut jobs = std::collections::HashSet::new();

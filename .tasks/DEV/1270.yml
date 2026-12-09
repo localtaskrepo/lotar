@@ -1,0 +1,25 @@
+title: 'Docs suggest light: true for review jobs, which compile and run checks here'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T08:54:29.629958+00:00
+modified: 2026-12-09T08:54:31.061386+00:00
+relationships:
+  related:
+  - DEV-1266
+description: |-
+  Found 2026-12-09 in the DEV-1266 review.
+
+  - `docs/help/config-reference.md` (`agents.<name>.light`: "triage, reviews") and `docs/help/agent.md` ("triage or review jobs whose agent runs on the provider's servers") name review jobs as light. A review job reruns the targeted checks on this Mac (the DEV-1266 review compiled lotar-agent and ran nextest), so marking it light would start builds under a CPU load hold.
+
+  Done when: the docs name only jobs that run no local builds or tests (such as inbox triage) as light.
+tags:
+- health
+history:
+- at: 2026-12-09T08:54:31.061386+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

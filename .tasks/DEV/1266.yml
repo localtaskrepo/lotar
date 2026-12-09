@@ -1,0 +1,122 @@
+title: 'CPU gate holds jobs that use almost no local CPU: 95 inbox triage jobs waited behind other repos'' builds'
+status: Merging
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-09T08:27:03.688578+00:00
+modified: 2026-12-09T08:55:38.187352+00:00
+relationships:
+  related:
+  - DEV-1265
+  - DEV-1269
+  - DEV-1270
+  - DEV-1243
+comments:
+- date: 2026-12-09T08:45:53.399833+00:00
+  author: claude
+  text: |-
+    Done: profiles with `light: true` start under a CPU load hold; fix and merge jobs still wait.
+
+    - `agent.profiles.<name>.light` (`crates/lotar-core/src/config/types.rs`). The CPU load hold and the load supervisor (allowance and pause) skip these jobs. Memory, swap and disk still hold them. A merge job is never light.
+    - The gate records which reason holds: memory, CPU, or both (`memory_gate.rs` `Gate`). A state file from before this change counts as memory, so it holds every job.
+    - `lotar agent queue`, `list-jobs`, the status feed and job logs name the gate: `waiting for CPU: …`, `waiting for memory: …`, `waiting for memory and CPU: …`. The REST shape is unchanged.
+    - Tests: `a_light_profile_starts_under_the_cpu_hold_and_a_fix_job_waits` (dev623), plus unit tests in `memory_gate` and `agent_queue_service`.
+    - Docs: `docs/help/agent.md` (queue help, memory gate), `config-reference.md`, `serve.md`.
+    - Nothing changes until a profile sets `light: true`; the triage profile doesn't yet.
+  report:
+    commits:
+    - hash: 0b470bf21
+      what: light profiles start under a CPU-only hold; queue names the gate
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -E 'test(/dev623|dev881|agent_queue_service|agent_job_service|memory_gate|load_supervisor|placement/)'
+      result: passed
+      reason: 363 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: 'Merge, then set light: true on the triage profile in the config that defines it'
+- date: 2026-12-09T08:55:28.042317+00:00
+  author: claude
+  text: |-
+    Review: passed. `0b470bf21` does what "Done when" asks; three minor follow-ups filed.
+
+    - Read: the diff (15 files), the ticket, DEV-1265, DEV-1243 (the `queue: first` precedent), `load_supervisor.rs`, the standards triage profiles (`configs/lotar/agents.yml`).
+    - The memory gate records which gate holds (`Gate`: memory, CPU, or both). A `light` profile passes only a CPU-only hold, also while the hold settles. A state file without `gate` counts as memory. Merge jobs are never light. Every start path (`dequeue_startable`, `claim_mac_slot`, `api.rs`, `dispatch.rs`) uses the same rule.
+    - Reran: `npm ci` ok; `cargo nextest run -p lotar-agent -E 'test(memory_gate) | test(agent_queue_service) | test(agent_job_service)'` 347 passed; `cargo nextest run -p lotar-lib --test integration -E 'test(dev623) | test(dev881)'` 5 passed, including the new end-to-end test (triage starts, fix stays `waiting for CPU: …`); `cargo clippy -D warnings`, `rustfmt --check` and `prettier --check` on the changed files are clean.
+    - The REST shape is unchanged; only the reason strings changed, and `serve.md` matches.
+    - Minor, filed: DEV-1269 (the load supervisor still counts light jobs against its allowance and pause count, so fix jobs get paused or held for jobs that add no CPU); DEV-1270 (the docs name review jobs as light, but review jobs build and run tests here); STD-779 (`triage` and `triage-codex` need `light: true` after the release. Until then nothing changes on the machine).
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e609b9d340ec6b7b061e5eb1b0e11e1724be55273b7c6406b86d3c88134bcda
+description: 'Found 2026-12-09 (chief of staff): the standards queue held 86 triage and 9 triage-codex jobs (and 23 fix jobs) with ''waiting for memory or CPU: load average 70.8 ... (limit 4 per core: 56)'', held since 08:15Z. The load came from jobs already running in other repos (QIS-310 npm ci and astro check, GLIT-24 headless sim at 165%, GLIT-112 node tests) plus the idle-worker spin in DEV-1265. A triage job is an agent reading and editing one ticket: it adds almost no local CPU, so holding it does not lower the load, and the owner''s answered inbox tickets wait unprocessed. Proposal: a profile setting (for example agent.profiles.<name>.light: true, or a per-profile max_load_per_core) that lets light jobs start under the CPU gate while heavy ones (fix, merge) still wait; the memory and disk gates unchanged. Done when: with the load over the limit, a triage-profile job starts and a fix job stays held; lotar agent queue says which gate each waits for; tests; docs (the queue help).'
+tags:
+- health
+history:
+- at: 2026-12-09T08:27:04.892277+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1265"]}'
+- at: 2026-12-09T08:27:05.325646+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T08:35:21.573983+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T08:35:29.934147+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6e609b9d340ec6b7b061e5eb1b0e11e1724be55273b7c6406b86d3c88134bcda
+- at: 2026-12-09T08:46:13.012394+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T08:54:27.997036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1269"]}'
+- at: 2026-12-09T08:54:30.233532+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1270"]}'
+- at: 2026-12-09T08:55:28.471410+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1243"]}'
+- at: 2026-12-09T08:55:29.017376+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T08:55:38.187352+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

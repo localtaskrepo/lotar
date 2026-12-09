@@ -1,16 +1,107 @@
 title: 'Standards agent worker burns 2-3 cores with no job running: the server answers in 30+ s and lock waits lose automation runs'
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T08:17:27.617507+00:00
-modified: 2026-12-09T08:25:31.340913+00:00
+modified: 2026-12-09T08:54:22.044434+00:00
 relationships:
   related:
   - DEV-1205
   - DEV-815
   - DEV-996
+  - DEV-1266
+comments:
+- date: 2026-12-09T08:35:42.717418+00:00
+  author: claude
+  text: |-
+    Fixed both halves: a held queue no longer re-reads every entry each poll, and a rule run that meets a busy lock runs again.
+
+    - **Cause:** `worker_pass` in `crates/lotar-agent/src/services/agent_queue_service.rs` ran `dequeue_startable` every 300 ms. With the gate holding, that call still read each entry's ticket, profile, merge state and agent host: 116 entries, 3 times a second.
+    - **Worker fix:** while the memory/load or disk gate holds, a look that took nothing is skipped until the gate state, the queue file or the job counts change. Otherwise it looks again every 30 s, or sooner when a pause's retry interval is shorter.
+    - **Test:** `a_held_queue_is_looked_at_once_per_change_not_each_poll` holds 100 entries for 20 polls: 1 look, and 1 more after a new entry. Without the fix it counts 20.
+    - **Not covered:** a queue held only by a usage hold (a pause) still looks at every entry on each poll. Pauses and usage readings change on their own clock, so I left that path alone.
+    - **Run fix:** `execute_run_action` in `automation_service.rs` runs a waited-for `run` again when its stderr says `still busy after … mutation was not run`: up to 4 more times, after 2/4/8/16 s.
+    - **When every run fails:** the ticket gets the comment `Automation rule '<name>' ran its command on <ID> 5 times; …`. It is posted with `retry_while_busy`, so it waits for the lock to free.
+    - **Tests:** two in `crates/lotar-lib/tests/dev278_automation_runner_test.rs`: busy once then success, and busy every time then the comment.
+    - **Caveat:** a rerun repeats the whole command, so a script that already made one write before the busy one makes that write again. The inbox relay script is safe: it writes only once its earlier step succeeded. This is documented in `docs/help/automation.md`.
+    - **Docs:** `docs/help/agent.md` (memory gate) and `docs/help/automation.md` (run).
+  report:
+    commits:
+    - hash: 247693c3a
+      what: held queue looked at once per change; busy-lock runs rerun and leave a comment
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 577 tests
+    - command: cargo nextest run --cargo-profile dev -E 'test(/memory_gate|disk_gate|dev837|automation|queue/)'
+      result: passed
+      reason: 401 tests
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev278_automation_runner_test::/) | test(/dev55_transactional/)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    - command: live CPU of the standards worker
+      result: not_run
+      reason: needs the released build; next step
+    next: After release, check that the standards worker (lotar agent worker) stays under 5% CPU while the load gate holds its queue
+- date: 2026-12-09T08:40:09.128781+00:00
+  author: claude
+  text: |-
+    Review: blocking. The worker fix works for the load, memory and disk gates, but it skips the usage hold that "Done when" names, and a rerun can send the owner's answer to the source ticket twice.
+
+    Read: `247693c3a` (diff against `main`), the ticket and fix comment, DEV-1266, standards `.tasks/INBOX/automation.yml` (the relay rule) and `scripts/repos.ts` (`inboxTo`, `answeredFirst`). Reran: `npm ci`, `npm run lint` (passed), `cargo nextest run --cargo-profile dev -E 'test(a_held_queue_is_looked_at_once_per_change_not_each_poll) | test(/^dev278_automation_runner_test::/) | test(/memory_gate|disk_gate/)'` (45 passed). The worktree was clean afterwards.
+
+    - **"Done when" #1 is only partly met:** it asks for under 5% CPU while the queue is held by "load, memory, disk or usage". `crates/lotar-agent/src/services/agent_queue_service.rs:1579` only skips repeat looks when `memory_held || disk_held`. A queue held by a usage pause (`provider_gate::usage_holds`, line 2352) still reads every entry every 300 ms. The fix comment says this case isn't covered, but no follow-up ticket was filed and the owner made no exception. "Done when" allows "one with a backoff", and `held_looks` already caps a look at 30 s or the pause's `retry_interval`. **Fix:** use the same skip whenever a look took nothing and a usage hold applies, and extend the test to cover a usage hold.
+    - **A rerun can relay the owner's answer twice:** `automation_service.rs:2423` reruns the whole command. In the standards relay (`INBOX/automation.yml:281-288`), the relay to the source can succeed and then `lotar status <INBOX> Done` can fail on the busy `INBOX/.task.lock`, the lock from this incident. The shell then exits with that error, so the command runs again.
+      - On that rerun, `inboxTo` returns `answered` only for a choice-only answer. A plain comment, or an answer with a note (`answeredFirst` in `repos.ts` returns the date when `his.note` is set), is relayed a second time. Rule "Comments: the owner's comment reaches the agent" then hands it to the agent again.
+      - The fix comment says "The inbox relay script is safe"; it isn't. **Fix:** before this ships, make the relay idempotent in standards, for example by having `inboxTo` return `answered` when the source already has a comment from mallox ending in `(answered in <INBOX-ID>)`. Name that change, or its ticket, in the fix comment.
+    - Not checked: the worker's CPU on a real build (the fix agent's next step after release). The new test counts calls to `dequeue_startable`, not ticket-file reads. The code shows those reads happen only inside it, so the count stands in for them.
+- date: 2026-12-09T08:54:03.916524+00:00
+  author: claude
+  text: |-
+    **Review fixes** (review read 247693c3a = HEAD)
+
+    **1. Skip ignored usage holds:** fixed.
+    - The held-look skip now covers a provider usage hold and a saved pause, not only memory/disk.
+    - A look also changes when the holds sidecar (`*.holds.json`, an operator's `hold --until`) changes.
+    - A pause's next try, a hold's end or an entry's `not_before` brings the next look early.
+    - Each poll reads only cheap state; the queue file is parsed only after a real look.
+    - New test: `a_queue_a_usage_hold_keeps_is_looked_at_once_per_change`.
+    - `dev959_api_holds_both_providers_before_dispatch` caught the missing sidecar; it passes now.
+
+    **2. Rerun can double-relay:** right, my earlier "relay is safe" was wrong.
+    - lotar side: a run command's own lotar writes now wait 30 s for a busy lock, not 2 s (an explicitly set `LOTAR_STORAGE_LOCK_WAIT_MS` is kept). The relay's `lotar status Done` failing after a good comment is now rare.
+    - New test: `a_run_commands_writes_wait_longer_for_a_busy_lock`.
+    - Docs say a run command must be safe to repeat.
+    - Standards side: filed [STD-778](https://standards.pyxzl.net/task/STD-778): `--inbox-to` says `answered` when the source already has the `(answered in <INBOX-ID>)` comment.
+  report:
+    commits:
+    - hash: 785856ede
+      what: held-look skip covers usage holds, pauses, holds sidecar and deadlines; run commands wait 30 s for locks
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 578 tests
+    - command: cargo nextest run --cargo-profile dev -E 'test(/^dev278_automation_runner_test::/) | test(/memory_gate|disk_gate|queue|automation|dev55|looked_at_once/)'
+      result: passed
+      reason: 418 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review 785856ede; STD-778 makes the inbox relay idempotent in standards
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b631897a36fbb736b307f08ba72f00e560fc47b9d8409158c56f74529341c6f
 description: |-
@@ -31,6 +122,7 @@ description: |-
   - [ ] Test: a held queue of 100 entries over N polls reads the ticket files at most once per change. Test: a rule's run that meets a busy lock runs again and succeeds.
 tags:
 - agent
+- review-returned
 history:
 - at: 2026-12-09T08:17:28.616375+00:00
   actor: claude
@@ -53,3 +145,47 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b631897a36fbb736b307f08ba72f00e560fc47b9d8409158c56f74529341c6f
+- at: 2026-12-09T08:27:04.891735+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1266"]}'
+- at: 2026-12-09T08:36:03.402102+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T08:40:09.749263+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, review-blocked
+- at: 2026-12-09T08:40:19.037269+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: agent, review-blocked
+    new: agent, review-returned
+- at: 2026-12-09T08:41:20.367941+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T08:54:22.044434+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

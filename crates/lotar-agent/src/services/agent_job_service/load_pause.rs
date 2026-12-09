@@ -96,7 +96,7 @@ impl LoadPause {
             self.next_supervise = now + SUPERVISE_EVERY;
             crate::services::agent_queue_service::AgentQueueService::supervise_load(&self.tasks_dir);
         }
-        let wanted = crate::services::load_supervisor::paused(&self.tasks_dir).into_iter().find(|paused| paused.job_id == self.job_id);
+        let wanted = crate::services::load_supervisor::paused().into_iter().find(|paused| paused.job_id == self.job_id);
         match wanted {
             Some(paused) => self.pause(&paused),
             None if self.stopped.is_some() => self.resume("as the load fell"),
@@ -264,7 +264,7 @@ mod tests {
             "jobs": 1, "why": "halved", "adjusted_at": "2026-12-08T20:00:00Z",
             "paused": [{ "job_id": id, "ticket_id": "TEST-1", "since": "2026-12-08T20:00:00Z", "why": "1-minute load 80.0 over 56 on 14 cores for 5 min" }]
         });
-        let path = crate::services::load_supervisor::state_path(&tasks_dir);
+        let path = crate::services::load_supervisor::state_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, allowance.to_string()).unwrap();
 

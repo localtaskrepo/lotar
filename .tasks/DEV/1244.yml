@@ -1,17 +1,18 @@
 title: 'Live job worktrees'' target links point to deleted build root folders: nextest fails with File exists'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T01:18:57.692439+00:00
-modified: 2026-12-09T08:03:28.869200+00:00
+modified: 2026-12-09T08:45:02.163084+00:00
 relationships:
   related:
   - DEV-1171
   - DEV-1236
   - DEV-1243
   - DEV-1096
+  - DEV-1260
 comments:
 - date: 2026-12-09T08:03:08.750788+00:00
   author: claude
@@ -40,6 +41,19 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review, then merge
+- date: 2026-12-09T08:44:52.470949+00:00
+  author: claude
+  text: |-
+    Review: passed. A reused job worktree now remakes a missing build root folder, and the test covers it.
+
+    - Read the ticket, the fix comment and `git diff main...HEAD` (`a299f42b7`): `restore_build_root_dir` in `build_root.rs`, called on both reuse paths in `worktree.rs`. `build_root_dir` works as before
+    - The branch merges into main (`e02cac61b`, with DEV-1260's `worktree.rs` change) without conflicts (`git merge-tree`)
+    - `cargo nextest run -p lotar-lib --test integration -E 'test(build_root) | test(build_output) | test(recreates)'`: 12 passed
+    - `rustfmt --check` on the changed files: passed. `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings`: no warnings
+    - Without the fix, the new test fails: the job's `test -d target` follows the dangling link. I checked this by reading the code, not by rerunning it
+    - Live check: every `target` link in `git worktree list` points to a folder that exists
+    - The cause is still unknown. The fix agent found no lotar path that deletes these folders, which matches "Done" ("if a lotar path deleted them")
+    - No minor findings to file
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a26c9b33ea1188c7bde4d10ae28779766bd4449b778952d268b32c3e4faf211
 description: 'Found 2026-12-08 reviewing DEV-1236: of 29 listed lotar job worktrees, only DEV-1171 and DEV-1243 still have their folder in /Volumes/Builds/jobs/lotar; the others'' target links (e.g. DEV-1236 -> /Volumes/Builds/jobs/lotar/DEV-1236) dangle. cargo nextest then stops: ''failed to create store dir … target/nextest/default: File exists (os error 17)''. Who deleted them is unknown (the DEV-1236 sweep isn''t deployed yet; a hand cleanup or another path). relink_build_root_dir only handles a deleted link, not a deleted folder. Check: for each worktree in git worktree list whose target is a link, the link''s folder exists. Done: a job (or the gate) recreates a missing build root folder before it runs, with a test; and if a lotar path deleted them, that path is fixed.'
@@ -81,3 +95,26 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T08:44:53.388898+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1260"]}'
+- at: 2026-12-09T08:44:55.506662+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T08:45:02.163084+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

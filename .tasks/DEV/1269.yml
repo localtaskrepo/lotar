@@ -1,0 +1,27 @@
+title: 'Load supervisor counts light jobs against its allowance: fix jobs wait and get paused for jobs that add no CPU'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T08:54:26.573507+00:00
+modified: 2026-12-09T08:54:29.077393+00:00
+relationships:
+  related:
+  - DEV-1266
+description: |-
+  Found 2026-12-09 in the DEV-1266 review. DEV-1266 lets `light` profiles' jobs pass the allowance and makes them unpausable, but they still count in `running`.
+
+  - `crates/lotar-agent/src/services/load_supervisor.rs` `step`: `unpaused = running - paused` includes light jobs. Under sustained overload with several light jobs running, `unpaused > allowed` stays true, so it pauses every pausable (heavy) job, also the ones within the allowance.
+  - `crates/lotar-agent/src/services/agent_queue_service.rs` `JobSlots::wait_reason`: `self.total.running >= allowance.jobs` counts light jobs, so after the load drops a fix job waits until the allowance (one more per minute) grows past the light jobs.
+
+  Check: unit test in `load_supervisor` with light (unpausable, non-counted) jobs running under overload: only heavy jobs over the allowance pause, and a fix job starts once heavy jobs are under the allowance.
+  Done when: light jobs don't count against the allowance or the pause count; test; docs (`docs/help/agent.md` load supervisor) if the behaviour changes.
+tags:
+- health
+history:
+- at: 2026-12-09T08:54:29.077393+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

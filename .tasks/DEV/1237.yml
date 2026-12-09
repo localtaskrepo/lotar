@@ -1,17 +1,19 @@
 title: 'A session runner''s ACP agent process outlives the lotar worker that started it: 46 orphaned ''antigravity acp'' (ppid 1) on 2026-12-08'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T21:52:52.365687+00:00
-modified: 2026-12-09T08:06:22.107931+00:00
+modified: 2026-12-09T08:50:52.078683+00:00
 relationships:
   related:
   - DEV-1176
   - DEV-1188
   - DEV-1195
   - DEV-1229
+  - DEV-1268
+  - DEV-1226
 comments:
 - date: 2026-12-09T08:06:02.657816+00:00
   author: claude
@@ -43,6 +45,17 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review, then merge
+- date: 2026-12-09T08:50:42.539635+00:00
+  author: claude
+  text: |-
+    Review: passed. `ecf2977a1` does what "Done when" asks; one minor finding filed as DEV-1268.
+
+    - **Read:** the diff, the ticket and its fix comment, DEV-1188's wrapper (`src/bin/lotar_agent_wrapper.rs`), harnessmux 0.6.1 `backend/acp.rs` (`launch_command`, the Antigravity sandbox args), agent-client-protocol 5.6.1 (`process_group(0)` plus SIGTERM/SIGKILL to the group), the hosted ssh table (`hosted.rs` `agent_table`), and main's newer `e02cac61b` (DEV-1226). `git merge-tree` shows no conflicts with main.
+    - **Holds:** the wrapper stays in the agent's process group, so close, start timeout and stall/cancel still kill both. The sandbox flags are appended after `--`, so they still reach the agent. Hosted jobs wrap the local `ssh`. `list_wrapper_processes` is the only code that scans for wrappers, and it now skips `--session` wrappers.
+    - **Test failed before the fix:** with main's `agent_runner.rs` in a scratch worktree, `dev1237_…` fails with `timed out waiting for the wrapper to end the agent`. I killed the `sleep 600` it orphaned.
+    - **Reran:** `npm ci` passed. `cargo nextest run --workspace -E 'test(dev1237) | test(a_session_agents_wrapper_is_no_job) | test(dev1188) | test(dev503_) | test(parse_wrapper_args) | test(wrapper_runs_in) | test(wrapper_rows)'`: 105/105 passed. `npm run lint` passed.
+    - **Minor (DEV-1268):** harnessmux puts the program's path in a failed agent's error, which is now the wrapper's: `lotar-agent-wrapper: …`. The agent also gets `LOTAR_WRAPPER=1`, which nothing reads.
+    - **Not run:** full suites and smoke, which the merge runs. No UI changed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc789eab1b11e3605ed6f4cd822b1a53aa73006ad3c01b84da272634663af87
 description: |-
@@ -102,3 +115,31 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T08:50:33.779283+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1268"]}'
+- at: 2026-12-09T08:50:42.822533+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1226"]}'
+- at: 2026-12-09T08:50:43.372063+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T08:50:52.078683+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

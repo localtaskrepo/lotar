@@ -2,13 +2,14 @@
 //! load, the way TCP adapts its send rate. Each minute it reads the 1-minute
 //! load average and the memory gate: while both are fine it allows one job
 //! more than run now, else half of them, at least one.
-//! `agent.worktree.max_parallel_jobs` stays the ceiling and the memory gate
-//! the hard limit. As the allowance grows from the jobs that run, a cold
-//! start or a quiet spell starts one job a minute, not the whole queue at
-//! once on a 5-minute average that still reads low.
+//! `agent.worktree.max_parallel_jobs` stays each folder's ceiling and the
+//! memory gate the hard limit. As the allowance grows from the jobs that
+//! run, a cold start or a quiet spell starts one job a minute, not the
+//! whole queue at once on a 5-minute average that still reads low.
 //!
-//! The allowance is kept next to the queue file, so every process that
-//! starts jobs for the folder reads the same one.
+//! The load is the whole Mac's, so is the allowance (DEV-1242): one state
+//! file in the queue directory, which every process that starts jobs, for
+//! any tasks folder, reads; it counts every folder's running jobs.
 //!
 //! Under sustained overload (DEV-1241) it also pauses running jobs: after
 //! [`PAUSE_AFTER_SECS`] of halved steps with more jobs running unpaused
@@ -60,13 +61,12 @@ pub struct Running {
     pub pausable: bool,
 }
 
-/// The allowance for this Mac with `running` jobs, of which `jobs` have
-/// records, under `ceiling` (`agent.worktree.max_parallel_jobs`); `None`
-/// while the memory gate or its load reading is off, or the load can't be
-/// read: then only the ceiling counts, and no job stays paused. Reads the
-/// load once a minute.
-pub fn allowance(tasks_dir: &Path, running: usize, jobs: &[Running], ceiling: Option<usize>) -> Option<Allowance> {
-    let path = state_path(tasks_dir);
+/// The allowance for this Mac with `running` jobs of every tasks folder, of
+/// which `jobs` have records; `None` while `tasks_dir`'s memory gate or its
+/// load reading is off, or the load can't be read: then only the ceilings
+/// count, and no job stays paused. Reads the load once a minute.
+pub fn allowance(tasks_dir: &Path, running: usize, jobs: &[Running]) -> Option<Allowance> {
+    let path = state_path();
     let previous = read(&path);
     let now = Timestamp::now();
     if let Some(previous) = previous.as_ref().filter(|previous| adjusted_at(previous).is_some_and(|at| now - at < SignedDuration::from_secs(STEP_SECS))) {
@@ -82,14 +82,14 @@ pub fn allowance(tasks_dir: &Path, running: usize, jobs: &[Running], ceiling: Op
         Some(hold) => Some(hold.reason),
         None => (load.one_minute > limit).then(|| format!("1-minute load {:.1} over {limit:.0} on {} cores", load.one_minute, load.cores)),
     };
-    let next = step(previous.as_ref(), running, jobs, ceiling, overloaded.as_deref(), &format!("1-minute load {:.1} of {limit:.0}", load.one_minute), now);
+    let next = step(previous.as_ref(), running, jobs, overloaded.as_deref(), &format!("1-minute load {:.1} of {limit:.0}", load.one_minute), now);
     let _ = write(&path, &next);
     Some(next)
 }
 
 /// The jobs the supervisor has paused, as its last step left them.
-pub fn paused(tasks_dir: &Path) -> Vec<Paused> {
-    read(&state_path(tasks_dir)).map(|allowance| allowance.paused).unwrap_or_default()
+pub fn paused() -> Vec<Paused> {
+    read(&state_path()).map(|allowance| allowance.paused).unwrap_or_default()
 }
 
 fn read(path: &Path) -> Option<Allowance> {
@@ -101,27 +101,19 @@ fn write(path: &Path, allowance: &Allowance) -> std::io::Result<()> {
 }
 
 /// The next allowance: half of the jobs it let run when `overloaded` says
-/// why, else one more than they; never more than `ceiling`, at least one.
+/// why, else one more than they, at least one. Each folder's ceiling
+/// applies where it starts jobs: here one folder's would cap them all.
 /// Overloaded for [`PAUSE_AFTER_SECS`] with more `jobs` running unpaused
 /// than that, it pauses the newest pausable one; with a normal load it
 /// resumes the paused job that started first. Jobs that ended leave the
 /// paused list.
-fn step(
-    previous: Option<&Allowance>,
-    running: usize,
-    jobs: &[Running],
-    ceiling: Option<usize>,
-    overloaded: Option<&str>,
-    load: &str,
-    now: Timestamp,
-) -> Allowance {
+fn step(previous: Option<&Allowance>, running: usize, jobs: &[Running], overloaded: Option<&str>, load: &str, now: Timestamp) -> Allowance {
     let used = previous.map_or(running, |previous| previous.jobs.min(running));
     let overloaded_since = overloaded.as_ref().map(|_| previous.and_then(|previous| previous.overloaded_since.clone()).unwrap_or_else(|| now.to_rfc3339_z()));
     let (allowed, why) = match &overloaded {
         Some(reason) => ((used / 2).max(1), format!("halved: {reason}")),
         None => (used + 1, format!("one more each minute while load and memory are normal; {load}")),
     };
-    let allowed = allowed.min(ceiling.unwrap_or(usize::MAX));
     let started = |job_id: &str| jobs.iter().find(|job| job.job_id == job_id).map(|job| job.started_at.clone());
     let mut paused: Vec<Paused> =
         previous.map(|previous| previous.paused.iter().filter(|paused| started(&paused.job_id).is_some()).cloned().collect()).unwrap_or_default();
@@ -152,11 +144,8 @@ fn adjusted_at(allowance: &Allowance) -> Option<Timestamp> {
     time::parse_rfc3339(&allowance.adjusted_at).ok()
 }
 
-pub(crate) fn state_path(tasks_dir: &Path) -> PathBuf {
-    use crate::services::agent_queue_service::{canonical_tasks_dir, queue_dir, queue_hash};
-    // A `lotar serve` instance's folders share one Mac (DEV-1145).
-    let folder = crate::services::instance::worker_folder(tasks_dir);
-    queue_dir().join(format!("load-supervisor-{}.json", queue_hash(&canonical_tasks_dir(&folder))))
+pub(crate) fn state_path() -> PathBuf {
+    crate::services::agent_queue_service::queue_dir().join("load-supervisor.json")
 }
 
 #[cfg(test)]
@@ -182,7 +171,7 @@ mod tests {
 
     /// A minute of the supervisor: the queue starts what the allowance lets.
     fn minute(previous: Option<&Allowance>, running: &mut usize, queued: &mut usize, overloaded: Option<&str>, now: i64) -> Allowance {
-        let next = step(previous, *running, &[], Some(9), overloaded, "1-minute load 10.0 of 56", at(now));
+        let next = step(previous, *running, &[], overloaded, "1-minute load 10.0 of 56", at(now));
         let starts = next.jobs.saturating_sub(*running).min(*queued);
         *running += starts;
         *queued -= starts;
@@ -200,21 +189,21 @@ mod tests {
             assert_eq!(running, now as usize + 1, "minute {now}");
         }
         assert_eq!((running, queued), (9, 0));
-        // max_parallel_jobs stays the ceiling.
-        assert_eq!(minute(Some(&allowance), &mut running, &mut queued, None, 9).jobs, 9);
+        // One more than run; max_parallel_jobs caps each folder where it starts jobs.
+        assert_eq!(minute(Some(&allowance), &mut running, &mut queued, None, 9).jobs, 10);
     }
 
     #[test]
     fn overload_halves_the_allowance_and_it_grows_back_one_a_minute() {
         let full = allowed(8, at(0));
-        let halved = step(Some(&full), 8, &[], Some(9), Some("1-minute load 80.0 over 56 on 14 cores"), "", at(1));
+        let halved = step(Some(&full), 8, &[], Some("1-minute load 80.0 over 56 on 14 cores"), "", at(1));
         assert_eq!(halved.jobs, 4);
         assert_eq!(halved.why, "halved: 1-minute load 80.0 over 56 on 14 cores");
-        let again = step(Some(&halved), 8, &[], Some(9), Some("macOS reports memory pressure warn"), "", at(2));
-        let floor = step(Some(&again), 8, &[], Some(9), Some("still"), "", at(3));
+        let again = step(Some(&halved), 8, &[], Some("macOS reports memory pressure warn"), "", at(2));
+        let floor = step(Some(&again), 8, &[], Some("still"), "", at(3));
         assert_eq!((again.jobs, floor.jobs), (2, 1));
         // The 8 running jobs go on; none starts until fewer run than allowed.
-        let grows = step(Some(&floor), 8, &[], Some(9), None, "1-minute load 30.0 of 56", at(4));
+        let grows = step(Some(&floor), 8, &[], None, "1-minute load 30.0 of 56", at(4));
         assert_eq!(grows.jobs, 2);
         assert_eq!(grows.why, "one more each minute while load and memory are normal; 1-minute load 30.0 of 56");
     }
@@ -223,9 +212,9 @@ mod tests {
     fn a_quiet_spell_does_not_let_the_whole_queue_start() {
         // An allowance of 9 left from busy hours; 1 job runs after a quiet spell.
         let busy = allowed(9, at(0));
-        assert_eq!(step(Some(&busy), 1, &[], Some(9), None, "", at(60)).jobs, 2);
-        // Without a ceiling the allowance still follows the running jobs.
-        assert_eq!(step(None, 20, &[], None, None, "", at(0)).jobs, 21);
+        assert_eq!(step(Some(&busy), 1, &[], None, "", at(60)).jobs, 2);
+        // The allowance follows the running jobs.
+        assert_eq!(step(None, 20, &[], None, "", at(0)).jobs, 21);
     }
 
     /// DEV-1241: on 2026-12-08 the load stayed at 60-70 on 14 cores for
@@ -238,19 +227,19 @@ mod tests {
         let over = || Some("1-minute load 80.0 over 56 on 14 cores");
         let mut allowance = allowed(4, at(0));
         for minute in 1..=5 {
-            allowance = step(Some(&allowance), 4, &jobs, Some(9), over(), "", at(minute));
+            allowance = step(Some(&allowance), 4, &jobs, over(), "", at(minute));
             assert!(allowance.paused.is_empty(), "minute {minute}: not yet sustained");
         }
         assert_eq!(allowance.overloaded_since.as_deref(), Some(at(1).to_rfc3339_z().as_str()));
-        allowance = step(Some(&allowance), 4, &jobs, Some(9), over(), "", at(6));
+        allowance = step(Some(&allowance), 4, &jobs, over(), "", at(6));
         assert_eq!(paused_ids(&allowance), ["job-3"], "the newest pausable job; job-4 is a merge");
         assert_eq!(allowance.paused[0].why, "1-minute load 80.0 over 56 on 14 cores for 5 min; it allows 1 jobs and 4 ran");
         assert_eq!(allowance.paused[0].ticket_id, "T-3");
-        allowance = step(Some(&allowance), 4, &jobs, Some(9), over(), "", at(7));
-        allowance = step(Some(&allowance), 4, &jobs, Some(9), over(), "", at(8));
+        allowance = step(Some(&allowance), 4, &jobs, over(), "", at(7));
+        allowance = step(Some(&allowance), 4, &jobs, over(), "", at(8));
         assert_eq!(paused_ids(&allowance), ["job-3", "job-2", "job-1"]);
         // Nothing left to pause: the merge runs on.
-        allowance = step(Some(&allowance), 4, &jobs, Some(9), over(), "", at(9));
+        allowance = step(Some(&allowance), 4, &jobs, over(), "", at(9));
         assert_eq!(paused_ids(&allowance).len(), 3);
     }
 
@@ -259,9 +248,9 @@ mod tests {
     fn overload_pauses_only_down_to_the_allowance() {
         let jobs = [job(1, true), job(2, true)];
         let mut allowance = Allowance { overloaded_since: Some(at(0).to_rfc3339_z()), ..allowed(4, at(5)) };
-        allowance = step(Some(&allowance), 2, &jobs, Some(9), Some("over"), "", at(6));
+        allowance = step(Some(&allowance), 2, &jobs, Some("over"), "", at(6));
         assert_eq!((allowance.jobs, paused_ids(&allowance)), (1, vec!["job-2"]));
-        allowance = step(Some(&allowance), 2, &jobs, Some(9), Some("over"), "", at(7));
+        allowance = step(Some(&allowance), 2, &jobs, Some("over"), "", at(7));
         assert_eq!(paused_ids(&allowance), ["job-2"], "one runs unpaused, as allowed");
     }
 
@@ -274,12 +263,12 @@ mod tests {
         let pause = |job: &Running| Paused { job_id: job.job_id.clone(), ticket_id: job.ticket_id.clone(), since: at(0).to_rfc3339_z(), why: String::new() };
         let previous =
             Allowance { overloaded_since: Some(at(0).to_rfc3339_z()), paused: vec![pause(&jobs[2]), pause(&jobs[1]), pause(&jobs[0])], ..allowed(1, at(10)) };
-        let normal = step(Some(&previous), 3, &jobs, Some(9), None, "1-minute load 30.0 of 56", at(11));
+        let normal = step(Some(&previous), 3, &jobs, None, "1-minute load 30.0 of 56", at(11));
         assert_eq!(paused_ids(&normal), ["job-3", "job-2"]);
         assert_eq!(normal.overloaded_since, None);
-        let gone = step(Some(&normal), 2, &jobs[..2], Some(9), Some("over"), "", at(12));
+        let gone = step(Some(&normal), 2, &jobs[..2], Some("over"), "", at(12));
         assert_eq!(paused_ids(&gone), ["job-2"], "job-3 ended; overloaded again, but not for 5 minutes");
-        assert!(step(Some(&gone), 2, &jobs[..2], Some(9), None, "", at(13)).paused.is_empty());
+        assert!(step(Some(&gone), 2, &jobs[..2], None, "", at(13)).paused.is_empty());
     }
 
     /// The state written before DEV-1241 still reads.

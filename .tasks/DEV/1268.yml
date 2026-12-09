@@ -1,0 +1,34 @@
+title: A session agent's start or turn failure names lotar-agent-wrapper, not the agent's program (DEV-1237)
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T08:50:32.799342+00:00
+modified: 2026-12-09T08:50:34.456896+00:00
+relationships:
+  related:
+  - DEV-1237
+description: |-
+  Found by the DEV-1237 review. Not reproduced (read from the code).
+
+  ## Found
+  - Since DEV-1237 an ACP session agent's command is `lotar-agent-wrapper --session <name> -- <program> <args>` (`crates/lotar-agent/src/services/agent_runner.rs` `ending_with_this_process`).
+  - harnessmux 0.6.1 `src/backend/acp.rs` `run` prefixes a failed agent's error with `program.display()`: that is now the wrapper's path, so a job's failure reads `/…/lotar-agent-wrapper: <detail>` instead of `/…/antigravity: <detail>` (or the adapter's path).
+  - The wrapper also sets `LOTAR_WRAPPER=1` in the agent's env and, on parent death, writes "ended the job's command" (wording for `command` runners).
+
+  ## Check
+  - Start an ACP session job whose agent exits at once with a message on stderr; read the job's failure reason.
+
+  ## Done when
+  - [ ] A session agent's start or turn failure names the agent's program (as before DEV-1237), not `lotar-agent-wrapper`.
+  - [ ] A session wrapper's parent-death message fits a session agent; the agent's env is the same as without the wrapper (no `LOTAR_WRAPPER`), or the ticket says why it stays.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-09T08:50:34.456896+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

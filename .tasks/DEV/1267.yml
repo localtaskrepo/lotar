@@ -1,0 +1,22 @@
+title: 'Mac slot lock is per worker folder: two repo workers can both start a job under the shared load-supervisor allowance'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T08:44:49.640823+00:00
+modified: 2026-12-09T08:44:57.977245+00:00
+relationships:
+  related:
+  - DEV-1242
+description: 'Found in the review of DEV-1242 (2026-12-09). DEV-1242 made the load-supervisor allowance Mac-wide (`load-supervisor.json`, jobs counted from every folder''s records), but `agent_active_jobs::lock_mac_slots` (`crates/lotar-agent/src/services/agent_active_jobs.rs:830`) still locks `dir(worker_folder(tasks_dir))`. Workers of different repos can read the same Mac count before either job has its record, and both start: after a restart, up to one job per repo worker in the first minute, which the allowance meant to stop. Check: two folders'' queues each take a job while the other''s slot check runs (`dequeue_startable` from two threads with different folders). Done when the slot check and the record are under one Mac-wide lock in the queue dir (also `dispatch.rs` `process_pending_queue`, `placement.rs`, `api.rs`), with a test where two folders racing start only the allowed job.'
+tags:
+- health
+custom_fields:
+  finding: review:DEV-1242-per-folder-slot-lock
+history:
+- at: 2026-12-09T08:44:57.977245+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

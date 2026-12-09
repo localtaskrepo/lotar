@@ -1,15 +1,16 @@
 title: Stop what a job runner or merge check leaves in its process group after it exits normally, without killing the shared sccache server
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T13:46:40.011294+00:00
-modified: 2026-12-09T08:25:39.788819+00:00
+modified: 2026-12-09T08:50:42.822176+00:00
 relationships:
   related:
   - DEV-1187
   - DEV-1264
+  - DEV-1234
+  - DEV-1237
 comments:
 - date: 2026-12-08T13:46:47.317092+00:00
   author: claude
@@ -113,9 +114,45 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48259286887'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T08:26:36.621110+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `e02cac61b`.
+
+    - LoTaR had rebased, run the checks on CI (passed, run 48259286887) and fast-forwarded `main`; it stopped only because `.tasks/DEV/1265.yml` was uncommitted.
+    - Amended the pending `.tasks` changes (`DEV/1226.yml`, `DEV/1265.yml`) into the merged commit: `e02cac61b`. Main checkout clean.
+    - Pushed `main` (`f64032bd8..e02cac61b`); only this commit was unpushed.
+    - No rule or config files changed: `lotar trust` not needed.
+    - Checks not rerun: the code is unchanged since CI passed; only `.tasks` files were amended.
+  report:
+    commits:
+    - hash: e02cac61b
+      what: DEV-1226 sweep leftovers after a normal exit, sparing sccache (on main, pushed)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48259286887 on 73c479829 (lotar's merge)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48259286887 on 73c479829 (lotar's merge)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48259286887 on 73c479829 (lotar's merge)
+- date: 2026-12-09T08:40:20.798257+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: e02cac61be854c18ebc79a1be6e3f8c1a1832ccd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96176059d0d82d8ab98b0c229875210f35c948290b4c7217703a4d5679e0b6d1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6f8b6b70083aad76345f6ff216c7e51832fc848aefe74d3d10b0758ce56fab1
+releases:
+- 27
 description: |-
   Split from DEV-1187 (its review finding: `sh -c 'sleep 600 & exit 0'` leaves the sleep running after the job; a merge check's `server > log 2>&1 &` is never stopped).
 
@@ -219,3 +256,41 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T08:26:43.182834+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T08:40:14.951128+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T08:40:21.324096+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T08:40:24.424372+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T08:40:26.802422+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T08:40:36.868787+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-09T08:50:42.822176+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1237"]}'

@@ -3,14 +3,24 @@ status: Todo
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T10:27:20.835893+00:00
-modified: 2026-12-09T08:14:17.444977+00:00
+modified: 2026-12-09T08:36:16.868919+00:00
 due_date: 2027-02-15
 relationships:
   related:
   - DEV-1174
   - DEV-1171
+  - DEV-1216
+  - DEV-1193
+  - DEV-1205
+  - DEV-1206
+  - DEV-1208
+  - DEV-1209
+  - DEV-1210
+  - DEV-1211
+  - DEV-1215
+  - DEV-1217
 comments:
 - date: 2026-12-08T16:29:36.299893+00:00
   author: claude
@@ -53,6 +63,17 @@ comments:
     choice:
     - later
     note: (answered in INBOX-3181)
+- date: 2026-12-09T08:35:52.074534+00:00
+  author: claude
+  text: |-
+    Approved for later: not started now, waits for the earlier refactor steps; due 2027-02-15.
+
+    - Owner's answer (INBOX-3181, 2026-12-09): "later (Approve, start by 2027-02-15 after the earlier steps)"
+    - Earlier steps still open: DEV-1193, DEV-1205, DEV-1206, DEV-1208, DEV-1209, DEV-1211–DEV-1215, DEV-1217 in `Todo`; DEV-1210, DEV-1216 in progress. Steps run one after another, so starting now would conflict.
+    - `proposal` tag already removed, due date `2027-02-15` set. No code changed, no commit.
+    - Back to `Todo`, assigned to mallox until its turn comes.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e2a733d49601d87b8090cba7acc684635c60c9cb9ae5475198375456afe08ef
 description: |-
   Step 15 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). Any time. Waits for the owner's go-ahead (tag proposal).
 
@@ -97,3 +118,33 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T08:35:23.035240+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T08:35:35.660762+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e2a733d49601d87b8090cba7acc684635c60c9cb9ae5475198375456afe08ef
+- at: 2026-12-09T08:35:52.590212+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1216"]}'
+- at: 2026-12-09T08:35:54.447878+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1193","DEV-1205","DEV-1206","DEV-1208","DEV-1209","DEV-1210","DEV-1211","DEV-1215","DEV-1217"]}'
+- at: 2026-12-09T08:36:16.868919+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox

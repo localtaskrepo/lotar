@@ -2485,6 +2485,9 @@ struct JobSlots {
     hosts: HashMap<String, usize>,
     /// How many jobs the load supervisor lets this Mac run now (DEV-1233).
     supervised: Option<crate::services::load_supervisor::Allowance>,
+    /// The jobs every tasks folder runs on this Mac, which the allowance
+    /// counts (DEV-1242).
+    mac_running: usize,
 }
 
 impl JobSlots {
@@ -2496,6 +2499,7 @@ impl JobSlots {
             return false;
         }
         self.total.running += 1;
+        self.mac_running += 1;
         if let Some(slot) = project.and_then(|project| self.projects.get_mut(&project)) {
             slot.running += 1;
         }
@@ -2524,14 +2528,14 @@ impl JobSlots {
         if let Some(allowance) = self.supervised.as_ref().filter(|allowance| !allowance.paused.is_empty()) {
             return Some(format!(
                 "waiting for a free slot ({} running, {} paused by the load supervisor resume first)",
-                self.total.running,
+                self.mac_running,
                 allowance.paused.len()
             ));
         }
-        if let Some(allowance) = self.supervised.as_ref().filter(|allowance| self.total.running >= allowance.jobs) {
+        if let Some(allowance) = self.supervised.as_ref().filter(|allowance| self.mac_running >= allowance.jobs) {
             return Some(format!(
                 "waiting for a free slot ({} running, the load supervisor allows {} now: {})",
-                self.total.running, allowance.jobs, allowance.why
+                self.mac_running, allowance.jobs, allowance.why
             ));
         }
         let project = project?;
@@ -2553,7 +2557,7 @@ fn job_slots(tasks_dir: &Path, entries: &[AgentQueueEntry], own_jobs: Vec<(Strin
 /// `lotar serve`, `agent run --wait` and taken-over jobs. A job back from
 /// its agent host holds none until it claims one (DEV-978).
 fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_jobs: Vec<(String, String)>, except: Option<&str>) -> LoTaRResult<JobSlots> {
-    let mut jobs: HashSet<(String, String)> = own_jobs.into_iter().collect();
+    let mut jobs: HashSet<(String, String)> = own_jobs.iter().cloned().collect();
     // A `lotar serve` instance's folders share its folder's global limit (DEV-1145).
     let folders = crate::services::instance::worker_folders(tasks_dir);
     let others: Vec<_> = folders.iter().flat_map(|folder| crate::services::agent_active_jobs::list(folder)).collect();
@@ -2563,9 +2567,14 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     jobs.retain(|(_, job)| !crate::services::agent_hosts::on_host(job, &others) && !waiting.contains(job) && Some(job.as_str()) != except);
     let global = ConfigManager::new_manager_with_tasks_dir_readonly(&folders[0]).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
     let total = Slot { running: jobs.len(), limit: global.get_resolved_config().agent_worktree.max_parallel_jobs };
-    let records: Vec<_> = others
+    // The load is the whole Mac's: the allowance counts every folder's jobs (DEV-1242).
+    let mac_others = crate::services::agent_active_jobs::list_all();
+    let mac_waiting = crate::services::agent_active_jobs::mac_waiting_all();
+    let mut mac_jobs: HashSet<String> = own_jobs.into_iter().map(|(_, job)| job).chain(mac_others.iter().map(|job| job.job_id.clone())).collect();
+    mac_jobs.retain(|job| !crate::services::agent_hosts::on_host(job, &mac_others) && !mac_waiting.contains(job) && Some(job.as_str()) != except);
+    let records: Vec<_> = mac_others
         .iter()
-        .filter(|job| jobs.iter().any(|(_, id)| *id == job.job_id))
+        .filter(|job| mac_jobs.contains(&job.job_id))
         .map(|job| crate::services::load_supervisor::Running {
             job_id: job.job_id.clone(),
             ticket_id: job.ticket_id.clone(),
@@ -2574,7 +2583,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
             pausable: !job.merge && job.check.is_none() && job.host.is_none() && job.starting_since.is_none() && !job.in_setup,
         })
         .collect();
-    let supervised = crate::services::load_supervisor::allowance(tasks_dir, total.running, &records, total.limit);
+    let supervised = crate::services::load_supervisor::allowance(tasks_dir, mac_jobs.len(), &records);
     let mut slots = HashMap::new();
     for project in projects {
         if slots.contains_key(&project) {
@@ -2584,7 +2593,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
         let running = jobs.iter().filter(|(ticket, _)| ticket_project(ticket).as_deref() == Some(project.as_str())).count();
         slots.insert(project, Slot { running, limit: config.agent_worktree.max_parallel_jobs });
     }
-    Ok(JobSlots { total, projects: slots, hosts: HashMap::new(), supervised })
+    Ok(JobSlots { total, projects: slots, hosts: HashMap::new(), supervised, mac_running: mac_jobs.len() })
 }
 
 /// `open` and the gate's usage holds. A saved usage hold on the same
@@ -5250,6 +5259,70 @@ mod tests {
         );
     }
 
+    /// DEV-1242: this Mac ran a worker per repo, each with an allowance of
+    /// its own, so 7 workers added 7 jobs a minute. Two folders' queues share
+    /// one allowance, and it counts both folders' jobs.
+    #[test]
+    fn two_folders_queues_share_one_allowance() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _reading = EnvGuard::set("LOTAR_MEMORY_READING", "load=10/14");
+        let config = "agent:\n  memory_gate:\n    enabled: true\n  worktree:\n    max_parallel_jobs: 9\n";
+        let [first, second] = ["first", "second"].map(|name| dir.path().join(name).join(".tasks"));
+        for folder in [&first, &second] {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join("config.yml"), config).unwrap();
+            let req = AgentJobCreateRequest { ticket_id: "SHA-1".into(), prompt: "hello".into(), agent: Some("implement".into()), ..Default::default() };
+            let _ = AgentQueueService::enqueue(folder, req).unwrap();
+        }
+
+        let started = dequeue_startable(&first, false, false).unwrap();
+        assert_eq!(started.len(), 1, "the first minute's one job");
+        // Its job runs in another live process (pid 1), recorded under the first folder.
+        let job = crate::services::agent_active_jobs::ActiveJob {
+            job_id: "job-first".into(),
+            ticket_id: "SHA-1".into(),
+            runner: "command".into(),
+            agent: None,
+            owner_pid: 1,
+            owner_started: None,
+            child_pid: 1,
+            started_at: time::now_rfc3339(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            fallback_not_before: None,
+            fallback_limited: Vec::new(),
+            host: Default::default(),
+            provider: None,
+            starting_since: None,
+            child_started: None,
+            check: None,
+        };
+        crate::services::agent_active_jobs::register(&first, &job);
+
+        assert!(dequeue_startable(&second, false, false).unwrap().is_empty(), "the second folder's queue waits for the same allowance");
+        assert_eq!(pending_count(&second).unwrap(), 1);
+        let reason = AgentQueueService::slot_wait_reason(&second, "SHA-2", Vec::new()).unwrap();
+        assert_eq!(
+            reason.as_deref(),
+            Some(
+                "waiting for a free slot (1 running, the load supervisor allows 1 now: one more each minute while load and memory are normal; 1-minute load 10.0 of 56)"
+            )
+        );
+        let states: Vec<_> = std::fs::read_dir(queue_dir())
+            .unwrap()
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| name.starts_with("load-supervisor"))
+            .collect();
+        assert_eq!(states, ["load-supervisor.json"], "one state file for the queue directory");
+    }
+
     /// DEV-1241: while the load supervisor keeps a job paused, no queued job
     /// starts: the paused ones resume first.
     #[test]
@@ -5264,7 +5337,7 @@ mod tests {
             "jobs": 1, "why": "halved: 1-minute load 80.0 over 56 on 14 cores", "adjusted_at": time::now_rfc3339(),
             "paused": [{ "job_id": "job-1", "ticket_id": "PSD-1", "since": time::now_rfc3339(), "why": "over" }]
         });
-        let path = crate::services::load_supervisor::state_path(&tasks_dir);
+        let path = crate::services::load_supervisor::state_path();
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, state.to_string()).unwrap();
         let running = vec![("PSD-1".to_string(), "job-1".to_string())];

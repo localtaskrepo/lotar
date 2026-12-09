@@ -1,14 +1,15 @@
 title: 'Load supervisor allowance is per worker folder: 7 repo workers on this Mac each add a job a minute'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T23:19:49.709977+00:00
-modified: 2026-12-09T08:04:26.014911+00:00
+modified: 2026-12-09T08:45:22.708153+00:00
 relationships:
   related:
   - DEV-1233
+  - DEV-1267
 comments:
 - date: 2026-12-09T08:03:57.109173+00:00
   author: claude
@@ -42,6 +43,18 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review, then merge
+- date: 2026-12-09T08:45:09.122613+00:00
+  author: claude
+  text: |-
+    Review: passed. One Mac-wide allowance that counts every folder's jobs, as "Done when" asks.
+
+    - Reviewed `77df5929d` (only commit in `main..HEAD`; the ticket branch has nothing newer). It merges into `main` without conflicts (`git merge-tree`)
+    - `load_supervisor::state_path()` is now `load-supervisor.json` in the queue dir. `job_slots_for` counts jobs with `agent_active_jobs::list_all` and `mac_waiting_all`, so the count covers all folders. Each folder's `max_parallel_jobs` still uses only its own jobs
+    - Taking `max_parallel_jobs` out of `step` is sound: the allowance follows `min(previous, running)`, and each folder's own limit still applies where it starts jobs
+    - The test `two_folders_queues_share_one_allowance` would fail before this commit: folder 2 had its own state file, so it started a job too
+    - Reran: `npm ci` passed; `cargo nextest run -p lotar-agent -E 'test(load_supervisor) | test(two_folders_queues_share_one_allowance) | test(paused) | test(load_pause) | test(agent_active_jobs)'` passed 19 of 19; `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` was clean; `rustfmt --check` and `prettier --check` passed on the changed files
+    - Minor, filed as [DEV-1267](https://lotar.pyxzl.net/task/DEV-1267): `lock_mac_slots` (`agent_active_jobs.rs:830`) still locks per folder. The fix comment says "the next step corrects that", but no ticket tracked it. Two repos that start a job at the same moment can both start it
+    - Not reviewed: no UI was changed, so there were no screenshots to check
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4aad21289fa446f24703ab9b659872a4627852ba8938071d14319bae5eb828d7
 description: 'Found in the review of DEV-1233 (2026-12-08). `crates/lotar-agent/src/services/load_supervisor.rs` `state_path` keys the allowance by `instance::worker_folder`, and `job_slots_for` counts only that folder''s jobs. This Mac runs one `lotar agent worker` or `lotar serve` per repo (standards, lotar, local, quarter-inch-studio, gairola, staff, foundera: `ps` shows 7+). After a restart each starts 1 job in the first minute and adds one a minute, so the Mac goes up by about 7 jobs a minute, not 1. The load the supervisor reads is the whole Mac''s. Check: `ps -axo command | grep ''bin/lotar''` and the `load-supervisor-*.json` files in the queue dir. Done when the allowance and its running count cover every lotar job on the Mac (one state file for the queue dir, jobs counted from all folders'' records), with a test where two folders'' queues share one allowance.'
@@ -80,3 +93,26 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T08:44:52.273457+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1267"]}'
+- at: 2026-12-09T08:45:11.375140+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T08:45:22.708153+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

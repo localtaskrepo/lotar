@@ -584,7 +584,7 @@ impl AgentHandler {
                 // Default: list pending entries + worker status
                 let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
                 let (stats, state, reason, memory) = (&overview.stats, overview.state, &overview.reason, &overview.memory);
-                let load_paused = crate::services::load_supervisor::paused(tasks_dir);
+                let load_paused = crate::services::load_supervisor::paused();
 
                 if matches!(renderer.format, OutputFormat::Json) {
                     let queue = overview.to_api();
