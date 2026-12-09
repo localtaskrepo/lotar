@@ -3074,6 +3074,12 @@ fn save_state(file: &mut File, state: &AgentQueueState, queue_path: &Path) -> Lo
     save_sidecar(state, queue_path)?;
     let mut state = state.clone();
     state.pauses.retain(|pause| pause.reason != PauseReason::Usage);
+    // A worker pass runs every 300 ms while entries wait: one that changed
+    // nothing leaves the queue and its copy alone, sparing two full fsyncs
+    // (DEV-1240). The copy must exist, so a cut write can still fall back.
+    if backup_path(queue_path).exists() && unchanged_on_disk(file, &state)? {
+        return Ok(());
+    }
     state.updated_at = time::now_rfc3339();
     let payload = serde_json::to_string_pretty(&state).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
     // The queue is rewritten in place: its lock is on this file, which older
@@ -3086,6 +3092,23 @@ fn save_state(file: &mut File, state: &AgentQueueState, queue_path: &Path) -> Lo
     file.write_all(payload.as_bytes()).map_err(LoTaRError::IoError)?;
     file.sync_data().map_err(LoTaRError::IoError)?;
     Ok(())
+}
+
+/// Whether the queue file already holds `state`, apart from `updated_at`.
+fn unchanged_on_disk(file: &mut File, state: &AgentQueueState) -> LoTaRResult<bool> {
+    file.seek(SeekFrom::Start(0)).map_err(LoTaRError::IoError)?;
+    let mut buf = String::new();
+    file.read_to_string(&mut buf).map_err(LoTaRError::IoError)?;
+    let Ok(mut on_disk) = serde_json::from_str::<serde_json::Value>(&buf) else {
+        return Ok(false);
+    };
+    let mut wanted = serde_json::to_value(state).map_err(|e| LoTaRError::SerializationError(e.to_string()))?;
+    for value in [&mut on_disk, &mut wanted] {
+        if let Some(object) = value.as_object_mut() {
+            object.remove("updated_at");
+        }
+    }
+    Ok(on_disk == wanted)
 }
 
 /// The last whole queue `save_state` wrote, beside the queue.
@@ -6969,5 +6992,27 @@ mod tests {
         assert!(starts_next_worker(&folders, false, [Duration::ZERO; 4]), "the first worker's exit retries");
         assert!(!starts_next_worker(&folders, true, [Duration::ZERO; 4]), "the retry starts no further worker");
         assert!(AgentQueueService::flush(&tasks_dir).is_err(), "nothing overwrites a queue it can't read");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn dev1240_a_pass_that_changes_nothing_leaves_the_queue_and_its_copy_untouched() {
+        use std::os::unix::fs::MetadataExt;
+        let dir = tempdir().unwrap();
+        let (_queue, _worker, tasks_dir) = dev1186_queue(&dir);
+        let path = queue_file_path(&tasks_dir);
+        let stamp = |path: &Path| std::fs::metadata(path).map(|meta| (meta.ino(), meta.mtime(), meta.mtime_nsec())).unwrap();
+        let before = (stamp(&path), stamp(&backup_path(&path)), std::fs::read(&path).unwrap());
+        std::thread::sleep(Duration::from_millis(20));
+
+        with_locked_queue(&tasks_dir, |_| {}).unwrap();
+        assert_eq!((stamp(&path), stamp(&backup_path(&path))), (before.0, before.1));
+        assert!(std::fs::read(&path).unwrap() == before.2, "the queue's content is unchanged");
+
+        // A change still writes both.
+        assert!(AgentQueueService::remove(&tasks_dir, "TEST-1").unwrap());
+        assert_ne!(stamp(&path), before.0);
+        assert_ne!(stamp(&backup_path(&path)), before.1);
+        assert_eq!(dev1186_pending(&tasks_dir), ["TEST-2"]);
     }
 }

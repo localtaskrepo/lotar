@@ -1,11 +1,11 @@
 title: 'Queue and runner small findings: instant retries, queue remove ignores aliases, silent slot-lock wait, per-folder memory gate, registry lock, stall noise'
-status: InProgress
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix-retry'
+assignee: '@review-retry-after-claude'
 created: 2026-12-08T10:25:39.144493+00:00
-modified: 2026-12-09T12:31:37.987901+00:00
+modified: 2026-12-09T12:56:02.223+00:00
 relationships:
   related:
   - DEV-1175
@@ -13,6 +13,36 @@ comments:
 - date: 2026-12-09T11:09:53.389507+00:00
   author: automation
   text: The fix agent's job job-20261209T105843.177Z-159 failed (lotar agent logs job-20261209T105843.177Z-159); @fix-retry retries it on branch agent/DEV-1207.
+- date: 2026-12-09T12:55:41.049104+00:00
+  author: claude
+  text: |-
+    All six findings fixed in `11fd71c58`, with a test for each and the docs updated.
+
+    - 1: a failed start waits 30, 60, then 120 s in the new `failed_start {retry_at, error}` field, kept apart from `not_before`; `agent queue` says `waiting to try again at <time> after a failed start: <error>`
+    - 2: `agent queue remove` matches with `aliases_match` (pending, taken and parked entries)
+    - 3: a pass that misses the machine slot lock writes `slot-lock-<hash>.wait`; startable entries say `waiting for the machine slot lock: …`; the next pass that gets the lock clears it
+    - 4: one `memory-gate.json` and one `memory-gate-holds.jsonl` per machine, decided under a storage lock (2 s, else the saved state answers)
+    - 5: the `command` runner spawns outside `JOB_REGISTRY`; `publish_process` stops a process whose job was cancelled meanwhile. The `unregister_queued` file removals run after the lock is released (dispatch and cancel). Covered by review plus a publish unit test
+    - 6: only agent signs reset the stall timer (`agent_signs`, and session events other than `Usage`/`ConfigChanged`); new `max_runtime_minutes` fails the job with `Ran too long: …`. Paused time and a waiting question don't count. Documented in `docs/help/agent.md` and `config-reference.md`
+    - One existing test now expects PRQ-2 to wait for its retry (`a_busy_tickets_entry_leaves_its_slot_to_the_next_one`)
+    - Guidance: no lasting findings
+  report:
+    commits:
+    - hash: 11fd71c58
+      what: all six findings, tests and docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -p lotar-core
+      result: passed
+      reason: 824 of 824
+    - command: cargo nextest run -p lotar-lib -E queue|memory|gate|stall|holds|retry|serve|agent
+      result: passed
+      reason: 598 of 605 at first; 6 dev503 harness failures came from a stale target/debug, pass after cargo build
+    - command: dev1237_session_agent_ends_with_lotar_test::a_session_agent_ends_when_its_lotar_process_is_killed
+      result: failed
+      reason: fails on base 083750d66 too (load 40), not this change
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0340d1e50b296efeab129d61a329e82ba01cc842436935518b7a75566cbb51ee
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2aa72c5391d23197a8a5da09e31e184030f95cf77fcad8d5d7d4aacfd974990a
@@ -80,3 +110,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2aa72c5391d23197a8a5da09e31e184030f95cf77fcad8d5d7d4aacfd974990a
+- at: 2026-12-09T12:56:02.223+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'

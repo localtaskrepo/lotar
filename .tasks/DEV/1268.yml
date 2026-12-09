@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T08:50:32.799342+00:00
-modified: 2026-12-09T12:36:56.798935+00:00
+modified: 2026-12-09T12:54:40.746604+00:00
 relationships:
   related:
   - DEV-1237
@@ -51,6 +51,36 @@ comments:
     - Not rerun: the full suites and smoke, which the merge runs.
     - Known limit, not blocking: harnessmux's own event log and `harnessmux attach` still show the wrapper's path, as the fix comment says. The ticket asks only about the job's failure text.
     - Findings: none. No tickets filed.
+- date: 2026-12-09T12:54:39.394229+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1268` is in `main`.
+
+    - Rebased `agent/DEV-1268` onto `main` (`f34f86cf19f7`): `b71eee843302`
+    - Waited 5 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `b71eee843302`: https://github.com/localtaskrepo/lotar/actions/runs/48304265127
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1268` onto `main` (`a08fccc13bfd`): `69c42f3fc745`
+    - The CI run passed on `b71eee843302`, and the rebase onto `main` was clean: `69c42f3fc745` landed without a new run
+    - Fast-forwarded `main` to `69c42f3fc745`
+    - Amended the pending `.tasks` changes into the merged commit: `6deee1e14e81`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: a08fccc13
+      what: DEV-1271 Load supervisor judges other tasks folders' jobs light by its own folder's profiles
+    - hash: 6deee1e14
+      what: DEV-1268 A session agent's start or turn failure names lotar-agent-wrapper, not the agent's program (DEV-1237)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48304265127, on `b71eee843302` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48304265127, on `b71eee843302` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48304265127, on `b71eee843302` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A055a57fcda4c6a0120f6c4f521136015f5e071172117cbaeeb07abbff03d7606
 description: |-
@@ -70,6 +100,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-09T08:50:34.456896+00:00
   actor: claude
@@ -114,3 +145,9 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T12:54:40.746604+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
