@@ -5961,7 +5961,8 @@ mod tests {
             status: "allowed_warning".into(),
             used_percent: Some(used),
             resets_at: Some("2099-12-08T19:23:00Z".into()),
-            read_at: "2026-12-09T10:00:00Z".into(),
+            // Now: a reading over 6 h old holds nothing (STALE_AFTER).
+            read_at: time::now_rfc3339(),
             job_id: Some("job-1".into()),
         };
         record(reading(92.0));

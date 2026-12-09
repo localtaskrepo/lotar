@@ -1,0 +1,32 @@
+title: 'Flaky smoke on CI: a smoke workspace (lotar-smoke--<pid>-…) left in the temp folder fails the run after all 426 tests pass'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T19:24:50.442201+00:00
+modified: 2026-12-09T19:24:55.325646+00:00
+relationships:
+  related:
+  - DEV-1178
+description: |-
+  **Found** (DEV-1178 merge, 2026-12-09): CI run https://github.com/localtaskrepo/lotar/actions/runs/48382483224 smoke job: 122 files / 426 tests passed, then `scripts/vitest-temp-guard.mjs` failed: "Tests left 1 entries in the temp folder: lotar-smoke--3212-eoZ4dvMDZXnl". The rerun of the same commit passed. The name comes from `smoke/helpers/workspace.ts:57` (`tmp-promise dir({ prefix: 'lotar-smoke-' })`, no custom name), so some test's TestWorkspace isn't cleaned up, or its cleanup races a process still writing into it.
+
+  **Check:** the CI smoke job's log has no "Tests left" line over several runs.
+
+  **Done:** the spec that leaves its workspace is found (log the workspace's creating test, or the guard prints the folder's contents) and it cleans up.
+tags:
+- health
+custom_fields:
+  finding: ci-smoke:temp-leftover-lotar-smoke-workspace
+history:
+- at: 2026-12-09T19:24:54.057644+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1178"]}'
+- at: 2026-12-09T19:24:55.325646+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

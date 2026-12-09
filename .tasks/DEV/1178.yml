@@ -1,11 +1,11 @@
 title: 'A job whose lotar process exits while it waits for the check lock or CI fails instead of waiting again: 36 merges from 12-04 to 12-07'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-08T10:23:14.770016+00:00
-modified: 2026-12-09T11:32:17.966360+00:00
+modified: 2026-12-09T19:24:54.056860+00:00
 relationships:
   blocks:
   - DEV-1246
@@ -19,6 +19,11 @@ relationships:
   - DEV-738
   - DEV-1245
   - DEV-1246
+  - DEV-1192
+  - DEV-1207
+  - DEV-1249
+  - DEV-1274
+  - DEV-1286
 comments:
 - date: 2026-12-08T23:36:32.251011+00:00
   author: claude
@@ -115,8 +120,74 @@ comments:
     - key: keep
       label: keep failing jobs killed during a job_started rule; @fix narrows the change
     recommended: fix
+- date: 2026-12-09T18:10:41.694718+00:00
+  author: mallox
+  text: |-
+    Answer: fix (@fix updates the DEV-593 test (paused, rerun, no job_failed) and runs lotar-lib tests)
+
+    (answered in INBOX-3274)
+  answer:
+    to: 2026-12-09T01:53:21.610469+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-3274)
+- date: 2026-12-09T18:16:40.144017+00:00
+  author: claude
+  text: |-
+    DEV-593's test now expects the new behaviour (owner's answer `fix`); all lotar-lib tests pass.
+
+    - `crates/lotar-lib/tests/dev510_t3_session_test.rs`: renamed to `a_t3_job_killed_before_its_session_started_runs_again_once_taken_over`. It asserts `paused`, the reason "before it started an agent session" + "runs again in a new session, first in the queue", TEST-1 queued again, no `job_failed` rule, no thread; `agent status`/`list-jobs` show `paused`. The queue worker is off in the test so the rerun stays queued.
+    - `cargo nextest run -p lotar-lib --no-fail-fast`: 2128/2128 passed. (It needs `cargo build` first: `-p lotar-lib` alone doesn't build the `lotar` binary its CLI tests spawn.)
+    - No other lotar-lib test expected the old failure.
+    - Commit `1bf079931` on `agent/DEV-1178`; not pushed or merged.
+  report:
+    commits:
+    - hash: 1bf079931
+      what: DEV-593 test expects the paused rerun
+    checks:
+    - command: cargo nextest run -p lotar-lib --no-fail-fast
+      result: passed
+      reason: 2128/2128 after cargo build
+    - command: cargo clippy -p lotar-lib --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check dev510_t3_session_test.rs
+      result: passed
+    - command: npm run lint, npm run smoke, full workspace suites
+      result: not_run
+      reason: the merge runs them
+    next: 'Merge: CI reruns on the new head'
+- date: 2026-12-09T18:27:26.821911+00:00
+  author: claude
+  text: |-
+    Review: passed. The DEV-593 test now expects the pause and rerun, as the owner chose (`fix`), and the branch still works on top of today's main.
+
+    - Reviewed `1bf079931` (the test update) on top of `ac6f88991`, which the last review passed. `ac6f88991` hasn't changed since then.
+    - `crates/lotar-lib/tests/dev510_t3_session_test.rs` now checks that the job is `paused` with the new reason, TEST-1 is queued again, no `job_failed` rule ran and no thread started. That matches the owner's answer (INBOX-3274). The old code failed the job, so this test fails without the fix.
+    - Main moved 72 commits since the fix, 8 of them in the touched files (DEV-1274, DEV-1249/1250, DEV-1207, DEV-1192 and others). `git merge-tree` merges it cleanly. The new main code (continuing SIGSTOPped processes) runs before `finish_orphaned_job` and doesn't change the no-session branch.
+    - Reran on main merged into the branch, in a scratch worktree (removed afterwards):
+      - `cargo nextest run -p lotar-agent -E 'test(/taken_over|before_its_session|orphan|takeover/)'`: 24/24 passed
+      - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev510|t3_job|taken_over|orphan/)'`: 43/43 passed, including the renamed test
+      - `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings`: clean
+    - `npm ci` passed. Not run: the full suites and smoke. The merge runs them.
+    - No new findings and no new tickets. The two follow-ups from the last review still apply.
+- date: 2026-12-09T19:04:08.170971+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/48377511587 failed on `f8ce06dbe3d7`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 48377511587 --log-failed`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4803023Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4803303Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4803479Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4804191Z     ^[[0m^[[31;1mthread 'services::agent_queue_service::tests::a_queue_a_usage_hold_keeps_is_looked_at_once_per_change' (18722) panicked at crates/lotar-agent/src/services/agent_queue_service.rs:5974:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4805121Z     ^[[31;1massertion `left == right` failed: 20 polls of a queue an unchanged usage hold keeps look at it once^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4805750Z       left: 2\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4805946Z      right: 1\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4806157Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4806761Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4807206Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4807623Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4808050Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4808481Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4808920Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4809369Z        3: core::panicking::assert_failed::<usize, usize>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4809829Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:407:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4810596Z        4: <lotar_agent::services::agent_queue_service::tests::a_queue_a_usage_hold_keeps_is_looked_at_once_per_change::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4811340Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4811912Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4812548Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4812826Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T18:59:56.4813129Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3593269Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3594661Z ^[[31;1m     Summary^[[0m [ 227.762s] ^[[1m342^[[0m/^[[1m3201^[[0m tests run: ^[[1m341^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3596404Z ^[[31;1m        FAIL^[[0m [   0.065s] ( 339/3201) ^[[35;1mlotar-agent^[[0m ^[[36mservices::agent_queue_service::tests^[[0m^[[36m::^[[0m^[[34;1ma_queue_a_usage_hold_keeps_is_looked_at_once_per_change^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3597427Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3597602Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3597699Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3598135Z     test services::agent_queue_service::tests::a_queue_a_usage_hold_keeps_is_looked_at_once_per_change ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3598462Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3598545Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3598658Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3598737Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3599103Z         services::agent_queue_service::tests::a_queue_a_usage_hold_keeps_is_looked_at_once_per_change\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3599392Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3599654Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 571 filtered out; finished in 0.06s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3600045Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3600330Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3600504Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3601169Z     ^[[0m^[[31;1mthread 'services::agent_queue_service::tests::a_queue_a_usage_hold_keeps_is_looked_at_once_per_change' (18722) panicked at crates/lotar-agent/src/services/agent_queue_service.rs:5974:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3602056Z     ^[[31;1massertion `left == right` failed: 20 polls of a queue an unchanged usage hold keeps look at it once^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3602452Z       left: 2\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3602633Z      right: 1\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3602831Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3603072Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3603488Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3603894Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3604304Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3604729Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3605299Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3606008Z        3: core::panicking::assert_failed::<usize, usize>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3606451Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:407:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3607195Z        4: <lotar_agent::services::agent_queue_service::tests::a_queue_a_usage_hold_keeps_is_looked_at_once_per_change::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3607908Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3608474Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3609094Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3609371Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3609975Z ^[[33;1mwarning^[[0m: ^[[1m2859^[[0m/^[[1m3201^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3638905Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-09T19:03:12.3680598Z ##[error]Process completed with exit code 100.\n```.\n\n- Rebased `agent/DEV-1178` onto `main` (`880371f2ae48`): `f8ce06dbe3d7`\n- The install `npm ci` passed"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48377511587'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48377511587'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48377511587'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adfdf52dfef28d535f9bbdca72b13144c8073f0faa3705512dc4d9602c6970259
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d1cab1acf7164d4ad54c9fc04d314fe651c4a08f8f0732bc61175f2ae8f996
 description: |-
   **Found** (standards STD-748): 36 jobs failed with "The lotar process running the job exited before the job ended, before it started the claude session." 28 of them failed at once on 2026-12-04 23:06 UTC, 6 on 12-06 (all at 19:57 UTC, when T3 Code and lotar restarted) and 2 on 12-07. The ones I read were merge jobs that hadn't reached an agent:
   - DEV-1045 (`job-20261206T121701.094Z-105`, lotar repo) had waited 7 hours in line for the machine's check lock (18th in line, then 7th, ...).
@@ -230,3 +301,57 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1245"]}'
+- at: 2026-12-09T18:10:43.265110+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-09T18:11:03.570620+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T18:11:05.890994+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d1cab1acf7164d4ad54c9fc04d314fe651c4a08f8f0732bc61175f2ae8f996
+- at: 2026-12-09T18:17:10.061527+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T18:27:27.207429+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1192","DEV-1207","DEV-1249","DEV-1274"]}'
+- at: 2026-12-09T18:27:27.801581+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, review-passed
+- at: 2026-12-09T18:27:33.182773+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, agent-jobs, review-passed
+    new: health, agent-jobs
+- at: 2026-12-09T19:24:54.056860+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1286"]}'

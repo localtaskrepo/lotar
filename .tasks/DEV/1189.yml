@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T15:03:58.486690+00:00
+modified: 2026-12-09T18:14:10.814890+00:00
 relationships:
   related:
   - DEV-1175
@@ -300,11 +300,88 @@ comments:
 - date: 2026-12-09T15:03:58.486690+00:00
   author: claude
   text: 'Stalled since 2026-12-09T14:31Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-09T16:08:02.770336+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review") at 2026-12-09T15:03Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-09T16:08:31.664212+00:00
+  author: triage
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the step stalled twice with no job error; already retried with tag retry-fix, so now @fix-fable. No decision of yours needed.
+  answer:
+    to: 2026-12-09T16:08:02.770336+00:00
+    choice:
+    - fix-fable
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the step stalled twice with no job error; already retried with tag retry-fix, so now @fix-fable. No decision of yours needed.'
+- date: 2026-12-09T17:10:25.158215+00:00
+  author: claude
+  text: 'Stalled since 2026-12-09T16:08Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-09T17:12:16.908736+00:00
+  author: claude
+  text: |-
+    Nothing new to fix: `02ccc80cb` on `agent/DEV-1189` is the finished work and still waits for its review, which stalled twice.
+
+    - This restart changed no file; the branch is clean and holds one signed commit beyond `main`.
+    - Both targeted checks pass again on that commit.
+    - `main` moved to `880371f2a` since. It changed `docs/help/agent.md` too, but `git merge-tree main HEAD` reports no conflict, and no check-lock file changed there.
+    - The Linux fix of comment #16 (fake `sccache` is a link to bash) has not run on CI yet: the merge's CI run is its first proof on ubuntu-26.04; so far only Docker `node:24` and `rust:latest`.
+    - No guidance finding.
+  report:
+    commits:
+    - hash: 02ccc80cb
+      what: stall limit counts a live sccache client as progress; tests use a bash link named sccache
+    checks:
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 17/17 on macOS, rerun now
+    - command: cargo nextest run -p lotar-agent check_lock
+      result: passed
+      reason: 30/30 on macOS, rerun now
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites on CI
+    next: 'Review 02ccc80cb, then merge: rebase onto main and rerun CI'
+- date: 2026-12-09T17:18:27.347543+00:00
+  author: claude
+  text: |-
+    Review: blocking. The new JS sccache test passes without the fix too, so `scripts/check-lock.mjs` has no test that fails before it (the same finding as comment #2, back since the client changes).
+
+    - **Reviewed:** `02ccc80cb`, the only commit beyond `main` `880371f2a`. It rebases cleanly (`git merge-tree` shows no conflict). The Rust and JS logic meet every "Done when" item: an `sccache` below the root restarts the stall clock, the max limit is checked after the stall and still wins, and with no process list nothing changes. The docs and the script header say the rule.
+    - **Reran on macOS (load 15):** `npm ci` ok; `node --test scripts/tests/check-lock.test.mjs` 17/17; `cargo nextest run -p lotar-agent check_lock` 30/30; `rustfmt --check`, `prettier --check` and `oxlint` on the changed files ok.
+    - **Rust test proves the fix:** with `compiling` forced to `false`, `a_check_that_waits_on_the_compile_cache_runs_to_its_end` fails (`Ok(124)` instead of `Ok(5)`).
+    - **Blocking, `scripts/tests/check-lock.test.mjs:449-482`:** with `main`'s `scripts/check-lock.mjs` swapped in, the test passed 4 of 4 runs. A trace of `watch` shows why: the fake check's own node process, which runs `ps` every `sampleMs: 1000`, gains 240→270 ms CPU in 3 s. That is exactly `stallMs / 100` = 30 ms, so the old code already counts it as progress. The comment at `:463` ("the check's own ps calls must stay under the 1%") doesn't hold.
+    - **Fix:** give it the existing stall test's ratio (`stallMs: 8000, sampleMs: 2000`, `:422`, whose note measures ps at 10-20 ms per 8 s) and stretch the client, daemon and wait past 8 s. Or add a control: the same setup with the client under another name must end with 124. Then confirm it fails with `main`'s `check-lock.mjs`. "Done when" asks for a 1–2 s stall; the test uses 3 s, and either 8 s or a "Done when" edit with the reason works.
+    - No other findings, no tickets filed. Not run: full `npm run lint`, `npm test`, smoke (the merge runs them).
+- date: 2026-12-09T18:14:10.814890+00:00
+  author: claude
+  text: 'Stalled since 2026-12-09T17:18Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af822483cba908e8f6ef07ac4117813e44b0bc81f81ec27f25efce93ee341da06
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A013c5f4b143be59a7260418acf8b4086b2b727aea73b6e39d4495037d3e71449
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A009e4cfbed89d34be6eb1f4cfcaf63fd0b3e2c013a798ecdc24a5bfc7113b3ec
 description: |-
   Found by the DEV-1175 review. Severity: high. **Verified** (live `ps` and a JS repro of the same logic); the Rust `tree_cpu` not run.
 
@@ -331,6 +408,8 @@ tags:
 - agent
 - retry-fix
 - automation-limit-reached
+- retry-fable
+- review-returned
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -574,3 +653,81 @@ history:
   - field: tags
     old: backend, agent, retry-fix
     new: backend, agent, retry-fix, automation-limit-reached
+- at: 2026-12-09T16:08:04.335711+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+- at: 2026-12-09T16:08:08.464558+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+- at: 2026-12-09T16:08:31.679914+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-09T16:08:39.767001+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: backend, agent, retry-fix, automation-limit-reached
+    new: backend, agent, retry-fix, automation-limit-reached, retry-fable
+- at: 2026-12-09T17:10:21.089024+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T17:11:11.980304+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A009e4cfbed89d34be6eb1f4cfcaf63fd0b3e2c013a798ecdc24a5bfc7113b3ec
+- at: 2026-12-09T17:13:38.244611+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-claude'
+- at: 2026-12-09T17:18:28.718131+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, retry-fix, automation-limit-reached, retry-fable
+    new: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-blocked
+- at: 2026-12-09T17:18:41.909554+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-blocked
+    new: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-returned
+- at: 2026-12-09T18:14:03.111080+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T18:14:04.228141+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-09T18:14:06.040322+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'

@@ -1,0 +1,62 @@
+title: 'Load gate: hold new jobs on actual CPU use, not the load average'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T18:42:47.944672+00:00
+modified: 2026-12-09T19:19:32.126526+00:00
+relationships:
+  related:
+  - DEV-1233
+  - DEV-1266
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4745bf9ac2f223c42010a9862bd20277a4e91545c9425cbbfbb1c4fecbd7ed0a
+description: |-
+  The owner, 2026-12-09, picked "Gate on CPU use (Recommended)" after asking: "Something seems off. There should be lots of activity and I see very little going on on the status page and don't know where there might be potential bottlenecks. Where is all the activity."
+
+  Found: crates/lotar-agent/src/services/memory_gate.rs reads vm.loadavg and holds new jobs at 4 per core (56 on 14 cores). On macOS the load average also counts threads waiting on disk. On 2026-12-09 a Time Machine deep scan and copy plus test suites pushed it to 57-74, while top showed the CPU 46-60% idle. The standards log shows 15 "memory hold started: load average" holds today (07:07Z to 18:32Z), each pausing every repo's queue.
+
+  ## Done when
+  - [ ] The gate reads the CPU's measured use: cumulative CPU ticks (macOS `host_statistics` HOST_CPU_LOAD_INFO; Linux `/proc/stat`, where iowait counts as idle), kept as samples in `memory-gate.json`, busy % = the difference to a sample up to 5 minutes old.
+  - [ ] CPU hold: the 5-minute load is over `max_load_per_core` x cores AND the CPU was at least 80% busy over that span. High load with the CPU under 80% busy holds nothing. When the CPU use is unknown (no earlier sample yet, or it can't be read) the load alone decides, as before.
+  - [ ] The hold message names the CPU reading, e.g. `load average 74.0 over 5 minutes on 14 cores (limit 4 per core: 56), CPU 92% busy over 5 min (holds from 80%)`.
+  - [ ] The load supervisor (DEV-1233) halves only when the 1-minute load is over the limit and the CPU was at least 80% busy over the last minute (unknown: the load alone); its one-slot-per-minute ramp stays; its reason names the CPU reading.
+  - [ ] Memory pressure and swap holds unchanged; `light` profiles (DEV-1266) unchanged.
+  - [ ] `LOTAR_MEMORY_READING` takes `cpu=<busy percent>`.
+  - [ ] Tests: high load with an idle CPU (no hold), with a busy CPU (hold), from ticks and from the fake reading; tick parsing; supervisor not overloaded with an idle CPU.
+  - [ ] docs/help/agent.md and config-reference say how the CPU hold works.
+tags:
+- agent
+history:
+- at: 2026-12-09T18:42:49.170008+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1233"]}'
+- at: 2026-12-09T18:42:49.551760+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T19:18:00.295350+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T19:18:05.356725+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4745bf9ac2f223c42010a9862bd20277a4e91545c9425cbbfbb1c4fecbd7ed0a
+- at: 2026-12-09T19:19:31.428456+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -1 lines
+- at: 2026-12-09T19:19:32.126526+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1266"]}'

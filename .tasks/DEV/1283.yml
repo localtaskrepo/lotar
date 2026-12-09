@@ -1,0 +1,158 @@
+title: 'Web UI phone top nav: the Preferences and Activity icons sit out of line with the text links'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-09T18:20:23.049482+00:00
+modified: 2026-12-09T19:15:36.158047+00:00
+relationships:
+  related:
+  - DEV-1149
+  - DEV-1160
+comments:
+- date: 2026-12-09T18:37:10.182792+00:00
+  author: claude
+  text: |-
+    Fixed: on phones the icons and text links now share one center line, and the row is back to its pre-DEV-1160 height.
+
+    - Cause: `.nav__link` is `content-box`, so Preferences got `min-height: 2.25rem` **plus** 8px padding = 52px tall. That stretched every text link to 52px with its label at the top: the "padding underneath".
+    - Fix: `box-sizing: border-box` on `.nav__item--icon` in the phone media query, `view/App.vue` (+3 lines).
+    - Measured at 390px: row 60px → 45px, items 52px → 37px; label center 74.25px, icon center 74.5px (was 74.3 vs 82).
+    - Preferences was 52px wide and is now 36px, the same as Activity.
+    - Focus ring on Preferences still shows uncut (the 4px top padding from DEV-1149 is unchanged).
+    - Screenshots: `DEV-1283-nav-390-before-light`, `-after-light`, `-before-dark`, `-after-dark` (attached; after-light shows the focus ring).
+  report:
+    commits:
+    - hash: 1b9a276a7
+      what: phone nav icon items use border-box
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts __tests__/App.spec.ts
+      result: passed
+      reason: 16/16
+    - command: browser check at 390px, light and dark (Vite + scratch lotar serve)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it; no smoke spec covers nav row geometry
+    next: 'Review: compare the before/after screenshots, then merge'
+- date: 2026-12-09T19:14:06.775548+00:00
+  author: claude
+  text: 'Stalled since 2026-12-09T18:37Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-09T19:15:28.954302+00:00
+  author: claude
+  text: |-
+    Review: passed. The icons and text labels share one center line at 390 px, and the row is back to 45 px.
+
+    - Read: `1b9a276a7` (`box-sizing: border-box` on `.nav__item--icon`, only inside `@media (max-width: 900px)` in `view/App.vue`), the ticket and its "Done when", DEV-1149/DEV-1160 context in `view/styles.css`, `git log -5 main -- view/App.vue view/styles.css`
+    - Reran: `npm ci` ok, `npm run lint:frontend`, `npm run lint:js`, `npx prettier --check view/App.vue`, `npm run test:ui:agent -- view/__tests__/App.spec.ts` (16/16): all passed. Rust lint and the full suites were not rerun because the change is CSS only and the merge runs them.
+    - My measurements (Playwright, vite dev, 390 px, light and dark):
+      - The row is 45 px tall and each text link is 37 px.
+      - Preferences and Activity are both 36×37.
+      - Label and icon centers are 74.5 and 74.49 px.
+    - At 1440 px the sidebar is unchanged: icons hidden, text links full width.
+    - The focus ring on Preferences shows uncut in light and dark.
+    - The fix agent's before/after screenshots (390 px, light and dark) are on the ticket and show no problem. There are none at 1920 or 1440 px, which is acceptable because the rule applies only at phone widths and my 1440 px shot confirms the sidebar is unchanged.
+    - Findings: none. No tickets filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0634448bbff4cdd92740bdf770171ce3163e3a39bdde8e253843b3abaca25e55
+- attachment: DEV-1283-nav-390-before-light.c469b51649cb3992f45fce78e9c23d32.png
+- attachment: DEV-1283-nav-390-after-light.17a7d680afd6cc58e210f2f29b118110.png
+- attachment: DEV-1283-nav-390-before-dark.1d14ce08ae2a342fada643bbf46a9f71.png
+- attachment: DEV-1283-nav-390-after-dark.be7f322c27fcbc56ded8ae546772bb04.png
+description: |-
+  The owner, 2026-12-09: "I see that preferences and activity are now buttons again on mobile, but the alignment with the text options is wrong vertically because the text buttons now have more padding underneath".
+
+  Where: view/App.vue, phone layout. DEV-1160 (810b3c921) made Preferences and Activity icon buttons (.nav__item--icon: inline-flex, centered, min-height 2.25rem). The text links (.nav__link) keep their own padding, and since DEV-1149 (a0d1c9706, view/styles.css ~line 730) the scrolling row has padding on both top and bottom. Together the text links' labels sit lower than the icons' centers.
+
+  Cause (found 2026-12-09): the Preferences link is content-box, so min-height 2.25rem plus its 8px padding made it 52px tall; the row stretched every text link to 52px with its label at the top.
+
+  ## Done when
+  - [ ] At 390px width, light and dark: the Preferences and Activity icons and the text labels share one vertical center line (within 1px).
+  - [ ] The nav row is no taller than before DEV-1160: text links 37px, row 45px.
+  - [ ] Preferences and Activity are the same size (36x37px), both still at least 36px wide.
+  - [ ] Keyboard focus on Preferences shows the DEV-1149 focus ring uncut.
+  - [ ] Desktop sidebar is unchanged (the rule sits only in the phone media query).
+  - [ ] Before/after screenshots at 390px, light and dark, on the ticket (visual fix, no failing test needed).
+tags:
+- web
+- ui
+history:
+- at: 2026-12-09T18:20:30.781784+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1149","DEV-1160"]}'
+- at: 2026-12-09T18:20:32.156885+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T18:32:10.491460+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T18:33:01.854078+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0634448bbff4cdd92740bdf770171ce3163e3a39bdde8e253843b3abaca25e55
+- at: 2026-12-09T18:36:52.149876+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -1 lines
+- at: 2026-12-09T18:36:52.495768+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1283-nav-390-before-light.c469b51649cb3992f45fce78e9c23d32.png
+- at: 2026-12-09T18:36:52.588925+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1283-nav-390-after-light.17a7d680afd6cc58e210f2f29b118110.png
+- at: 2026-12-09T18:36:52.683081+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1283-nav-390-before-dark.1d14ce08ae2a342fada643bbf46a9f71.png
+- at: 2026-12-09T18:36:52.774792+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1283-nav-390-after-dark.be7f322c27fcbc56ded8ae546772bb04.png
+- at: 2026-12-09T18:37:28.260126+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T19:15:29.924834+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web, ui
+    new: web, ui, review-passed
+- at: 2026-12-09T19:15:36.158047+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web, ui, review-passed
+    new: web, ui

@@ -1,15 +1,15 @@
 title: 'Tests write their temp workspaces into the real trust file: ~/.lotar.trust.yml holds 18k records, 5.9 MB'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T14:37:11.738756+00:00
-modified: 2026-12-09T14:54:43.505608+00:00
+modified: 2026-12-09T15:13:14.334390+00:00
 relationships:
   related:
   - DEV-1280
   - DEV-1255
+  - DEV-1275
 comments:
 - date: 2026-12-09T14:38:41.492716+00:00
   author: claude
@@ -60,8 +60,47 @@ comments:
     - `~/.lotar.trust.yml` size and modified time stayed the same across these runs (`stat -f '%m %z'`)
     - No stray files, no second branch. Nothing for the owner to decide: the existing file shrinks on its next write
     - No new tickets filed
+- date: 2026-12-09T15:07:18.849663+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1282` is in `main`.
+
+    - Rebased `agent/DEV-1282` onto `main` (`13264014690a`): `911414ff2df1`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `911414ff2df1`: https://github.com/localtaskrepo/lotar/actions/runs/48329703243
+    - Fast-forwarded `main` to `911414ff2df1`
+    - Amended the pending `.tasks` changes into the merged commit: `880371f2ae48`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[test-isolation:trust-file]`
+  report:
+    commits:
+    - hash: 880371f2a
+      what: 'DEV-1282 Tests write their temp workspaces into the real trust file: ~/.lotar.trust.yml holds 18k records, 5.9 MB'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48329703243'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48329703243'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48329703243'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-09T15:13:04.061160+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 880371f2ae48ce596432ead5d863658fc13a5612
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5e328b46654b068efec8608e9cd01736f8fa942a796085ffaf4466b75a63e3a1
+releases:
+- 28
 description: 'Found 2026-12-09 in DEV-1280: `~/.lotar.trust.yml` is 5.9 MB with about 18,000 workspace records, almost all temp test folders (`/private/var/folders/.../T/.lotar-test-scratch/...`, `~/.t3/userdata/antigravity-tmp/.../lotar-rust-temp-*`). Some test (or a path it runs, such as `TrustService::trust` or `rewrite`) writes the real trust file because `LOTAR_TRUST_FILE` isn''t set for it. Every trust check parsed that file: with DEV-1280 the worker parses it once per change, but each `lotar` process still parses 5.9 MB on its first check. Check: `ls -la ~/.lotar.trust.yml` and `grep -c ''^  [^ ]'' ~/.lotar.trust.yml` stay small after `npm test`. Done when: tests never write the real trust file (the test harness points `LOTAR_TRUST_FILE` at a scratch file, or a guard fails a test that writes it), and records of folders that no longer exist are pruned, or the owner decides to clear the file.'
 tags:
 - health
@@ -121,3 +160,36 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T15:07:20.167506+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T15:13:02.092194+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T15:13:04.289096+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T15:13:05.714576+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T15:13:07.551496+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T15:13:14.334390+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
