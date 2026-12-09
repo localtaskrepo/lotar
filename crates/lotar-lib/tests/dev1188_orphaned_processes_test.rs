@@ -2,7 +2,8 @@
 //! lotar process that owns it dies or stops waiting: the wrapper ends its
 //! command when lotar dies, a takeover ends the runner a dead process left,
 //! `agent run --wait --timeout-seconds` cancels its job, and `check-lock`
-//! ends its check on SIGTERM.
+//! ends its check on SIGTERM. A takeover first continues what the load
+//! supervisor stopped for the job (DEV-1249).
 #![cfg(unix)]
 
 use crate::common::{self, TestFixtures};
@@ -150,6 +151,60 @@ fn a_takeover_ends_the_runner_the_dead_process_left_and_not_a_reused_pid() {
     assert!(reused.try_wait().unwrap().is_none(), "a process whose start time differs is left alone");
     reused.kill().unwrap();
     reused.wait().unwrap();
+}
+
+/// DEV-1249: a takeover continues what the load supervisor stopped
+/// (SIGSTOP) for a job whose lotar process died, before it ends the job: a
+/// process in the job's worktree outside the runner's tree runs on.
+#[test]
+fn a_takeover_continues_the_stopped_processes_of_the_jobs_worktree() {
+    let (fixture, ticket) = setup("exit 0");
+    let tasks_dir: PathBuf = fixture.tasks_root.clone();
+    let worktree = fixture.get_temp_path().join("job-worktree");
+    std::fs::create_dir_all(&worktree).unwrap();
+    // A build the agent left in the worktree, stopped with the paused job.
+    let mut build = Command::new("sh")
+        .args(["-c", "i=0; while [ $i -lt 10 ]; do i=$((i+1)); echo $i > ticks; sleep 0.05; done"])
+        .current_dir(&worktree)
+        .process_group(0)
+        .spawn()
+        .unwrap();
+    // SAFETY: stops only the process this test started.
+    unsafe { libc::kill(-(build.id() as i32), libc::SIGSTOP) };
+    wait_until("the build to stop", || state(build.id()).starts_with('T'));
+    let mut dead = Command::new("true").spawn().unwrap();
+    dead.wait().unwrap();
+    let job_id = "job-paused";
+    lotar::services::agent_log_service::AgentLogService::init_log(
+        fixture.get_temp_path(),
+        lotar::services::agent_log_service::effective_logs_dir(&tasks_dir, None).as_deref(),
+        lotar::services::agent_log_service::JobLogHeader {
+            job_id: job_id.to_string(),
+            ticket_id: ticket.clone(),
+            runner: "command".to_string(),
+            created_at: "2026-12-08T10:00:00Z".to_string(),
+            queued_at: None,
+            worktree_path: Some(worktree.to_string_lossy().into_owned()),
+            worktree_branch: None,
+            model: None,
+            effort: None,
+            agent_profile: Some("safety".to_string()),
+            host: None,
+        },
+    )
+    .unwrap();
+    agent_active_jobs::register(&tasks_dir, &record(job_id, &ticket, dead.id(), 0, None));
+
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+
+    wait_until("the build to run to its end", || build.try_wait().unwrap().is_some());
+    assert_eq!(std::fs::read_to_string(worktree.join("ticks")).unwrap().trim(), "10");
+}
+
+/// The `ps` state of `pid` (`T`: stopped).
+fn state(pid: u32) -> String {
+    let out = Command::new("ps").args(["-o", "stat=", "-p", &pid.to_string()]).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
 
 /// A free lock port and the one after it, below the ephemeral ranges.

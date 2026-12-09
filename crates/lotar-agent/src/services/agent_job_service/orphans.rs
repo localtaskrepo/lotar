@@ -297,11 +297,13 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
     let Some(job) = crate::services::agent_active_jobs::claim(tasks_dir, &orphan.job_id) else {
         return;
     };
-    let ended_processes = end_orphaned_processes(&job);
-    let ticket_id = parsed.canonical();
-    let runner_kind = job.runner.parse::<AgentRunnerKind>().unwrap_or(AgentRunnerKind::Command);
     let workspace_root = tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf());
     let agent_logs_dir = crate::services::agent_log_service::effective_logs_dir(tasks_dir, config.agent_logs_dir.as_deref());
+    let mut header = agent_logs_dir.as_deref().and_then(|dir| AgentLogService::load_header(&workspace_root, dir, &job.job_id).ok().flatten());
+    let mut ended_processes = continue_orphaned_processes(&job, header.as_ref().and_then(|header| header.worktree_path.as_deref()));
+    ended_processes.extend(end_orphaned_processes(&job));
+    let ticket_id = parsed.canonical();
+    let runner_kind = job.runner.parse::<AgentRunnerKind>().unwrap_or(AgentRunnerKind::Command);
     // A job whose log has its final status ended; its process exited after
     // that, before it dropped the record (DEV-544).
     let ended = agent_logs_dir.as_deref().is_some_and(|dir| AgentLogService::load_status(&workspace_root, dir, &job.job_id).ok().flatten().is_some());
@@ -314,7 +316,6 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
         .as_deref()
         .and_then(|name| config.agent_profiles.get(name).cloned())
         .unwrap_or_else(|| AgentProfileDetail { runner: job.runner.clone(), ..Default::default() });
-    let mut header = agent_logs_dir.as_deref().and_then(|dir| AgentLogService::load_header(&workspace_root, dir, &job.job_id).ok().flatten());
     // Killed during its worktree setup, it has no log yet; the takeover
     // writes one with what the record knows (DEV-598).
     if job.in_setup && header.is_none() {
@@ -420,6 +421,24 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
     });
     let tasks_dir = tasks_dir.to_path_buf();
     thread::spawn(move || finish_orphaned_job(&job, runner_kind, &profile, &tasks_dir, &ticket_id, &config));
+}
+
+/// Continue what the load supervisor paused for an orphaned job (DEV-1249):
+/// the stopped processes working in its worktree and below the runner and
+/// merge step it recorded, so a SIGTERM reaches them and none stays stopped
+/// for good. The note for the job log, none when nothing was stopped.
+fn continue_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJob, worktree: Option<&str>) -> Vec<String> {
+    let runner = job.child_started.map(|started| crate::services::agent_active_jobs::OwnedProcess { pid: job.child_pid, started });
+    let roots = [runner, job.check]
+        .into_iter()
+        .flatten()
+        .filter(|process| process.pid != 0 && crate::services::agent_active_jobs::process_started(process.pid) == Some(process.started))
+        .map(|process| process.pid)
+        .collect();
+    match super::load_pause::continue_stopped(roots, worktree.map(std::path::Path::new)) {
+        0 => Vec::new(),
+        count => vec![format!("Continued {count} of the job's processes the exited lotar process had left stopped (SIGSTOP) by the load supervisor.")],
+    }
 }
 
 /// End the runner and the merge step an orphaned job's process left running

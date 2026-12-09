@@ -1,14 +1,43 @@
 title: A command runner's call to sweep_leftovers has no test through run_command
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T08:01:00.078785+00:00
-modified: 2026-12-09T08:01:04.337467+00:00
+modified: 2026-12-09T10:24:50.692896+00:00
 relationships:
   related:
   - DEV-1226
+comments:
+- date: 2026-12-09T10:23:48.393777+00:00
+  author: claude
+  text: |-
+    Added a job test that runs a `command` runner through `run_command` and checks its background sleep is gone.
+
+    - New test `a_command_runner_that_exits_leaves_no_background_process` in `crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs`: runner `sleep 600 & echo $! > pidfile; exit 0`, run with `lotar agent run --wait`, then asserts the sleep no longer runs (and kills it if it does, so nothing leaks)
+    - With `sweep_leftovers(root, exited)` in `process.rs` replaced by a no-op it fails; restored, it passes
+    - Gotcha: `cargo nextest run -p lotar-lib` doesn't rebuild `target/debug/lotar`; a stale binary from Dec 8 made all 5 tests in this file fail until `cargo build` ran
+    - Not done: listing T3 threads before the edit (test-only change, one file)
+  report:
+    commits:
+    - hash: 9cd32affb
+      what: job test for a command runner's leftover sleep
+    checks:
+    - command: cargo nextest run --test integration -E 'test(dev1188_orphaned_processes_test)'
+      result: passed
+      reason: 5 of 5
+    - command: same test with the sweep_leftovers call in run_command removed
+      result: failed
+      reason: as intended, the sleep outlived its job
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02eb1ec9ff2ca1fbf91f41fb8a41ec121ff813da0f67ff98d05f24f6d068c20b
 description: |-
   Found in the DEV-1226 review.
 
@@ -25,3 +54,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T10:16:45.245063+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T10:16:51.129170+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02eb1ec9ff2ca1fbf91f41fb8a41ec121ff813da0f67ff98d05f24f6d068c20b
+- at: 2026-12-09T10:24:50.692896+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

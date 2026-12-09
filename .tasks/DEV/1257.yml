@@ -1,15 +1,59 @@
 title: 'Job worktrees copy node_modules: a QIS job takes 1.5 GB, about 100 GB across parked tickets'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T06:06:51.616378+00:00
-modified: 2026-12-09T10:12:59.393200+00:00
+modified: 2026-12-09T10:22:27.469657+00:00
 relationships:
   related:
   - DEV-712
   - DEV-1260
+comments:
+- date: 2026-12-09T10:16:07.433277+00:00
+  author: claude
+  text: |-
+    New job worktrees now get `node_modules` as APFS clones of the main checkout's where the lockfile matches.
+
+    - `clone_dependencies` in `crates/lotar-agent/src/services/agent_job_service/build_root.rs` runs right after the `target/` clone in `prepare_worktree` (fix, review and merge jobs; a reused worktree is left alone).
+    - Per folder with a tracked lockfile (`package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`): clone when every lockfile there equals the main checkout's. Differs, no `node_modules` in the main checkout, one there already, or clone failed (partial one removed): nothing, the install fills it as now.
+    - Job log: `Cloned node_modules from the main checkout (copy-on-write) in `.`, …` plus `No node_modules cloned, the install fills them: `app` (its package-lock.json differs …)`.
+    - Test `a_new_worktree_clones_node_modules_where_the_lockfile_matches` in `crates/lotar-lib/tests/agent_safety_test.rs`: matching root clones, changed `app/` lockfile doesn't.
+    - Disk: cloning QIS `portal/ops/node_modules` (du 2.5 GB) took about 15 MB of `df` free space.
+    - Caveat: `npm ci` deletes `node_modules` first, so QIS's `agent.merge.install` (runs on a fresh merge worktree or a lockfile change) still makes a full copy there. Fix jobs keep the clones unless the agent runs `npm ci`. Documented in `docs/help/agent.md`.
+    - Description's "Done when" sharpened to say which install fills what (no owner decision changed).
+  report:
+    commits:
+    - hash: dacd922d8
+      what: new job worktrees clone the main checkout's node_modules where the lockfile matches
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/agent_safety_test::.*(clone|leftover|build_output|build_root)/) | test(/merge/)'
+      result: passed
+      reason: 99 tests, new one included
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings
+      result: passed
+    - command: cargo fmt --check -p lotar-agent -p lotar-lib
+      result: passed
+    - command: npx prettier --check docs/help/agent.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: targeted checks only; the merge runs the full suites
+    - command: df on a real QIS job worktree
+      result: not_run
+      reason: shown on a clone of portal/ops/node_modules instead (below)
+    next: Review; after release, check the next new QIS job worktree's df change (under 100 MB)
+- date: 2026-12-09T10:22:15.324486+00:00
+  author: claude
+  text: |-
+    Review: passed. `dacd922d8` clones `node_modules` where the lockfiles match and meets "Done when"; one minor follow-up is filed.
+
+    - Read: the diff (`build_root.rs` `clone_dependencies`, `worktree.rs` `prepare_worktree`, the test, `docs/help/agent.md`), the ticket and the fix comment, and both callers of `prepare_worktree` (`run.rs:314` for fix and review jobs, `merge.rs:499` for a fresh merge worktree). A reused worktree and a branch checked out elsewhere return early, so they get no clone, as the ticket asks.
+    - Cases: lockfile differs, main checkout has no `node_modules`, `node_modules` already there, clone failed (the partial clone is removed). Each one leaves the folder for the install, and the job log names the reason. Lockfiles inside `node_modules` are ignored.
+    - Reran (all passed): `npm ci`; `cargo nextest run -p lotar-lib --test integration -E 'test(/agent_safety_test::.*(clone|cold_build)/)'` (4 tests, including the new `a_new_worktree_clones_node_modules_where_the_lockfile_matches`); `cargo clippy -p lotar-agent --all-targets -- -D warnings`; `rustfmt --check` and `prettier --check` on the changed files.
+    - Not rerun: the under-100 MB `df` check on a real QIS job. The fix comment measured 15 MB for `portal/ops`.
+    - Minor, filed as STD-780: the shared review prompt (`standards/configs/lotar/automation.yml`) has every review job run the repo's install. QIS's install is `npm ci`, which deletes `node_modules` first, so a reviewed QIS ticket gets its full ~1.5 GB copy back. The saving holds for fix jobs. For reviewed tickets it only holds once that prompt changes.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e31f6359cf355b5373c0a23458874d3bc9e53be6c1d13fb255631e3851d48d9
 description: |-
@@ -64,3 +108,30 @@ history:
   changes:
   - field: description
     new: +4 -3 lines
+- at: 2026-12-09T10:16:28.460921+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T10:22:17.448465+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, review-passed
+- at: 2026-12-09T10:22:27.469657+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, review-passed
+    new: agent

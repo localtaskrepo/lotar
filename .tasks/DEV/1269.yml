@@ -1,14 +1,38 @@
 title: 'Load supervisor counts light jobs against its allowance: fix jobs wait and get paused for jobs that add no CPU'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T08:54:26.573507+00:00
-modified: 2026-12-09T08:54:29.077393+00:00
+modified: 2026-12-09T10:19:44.058605+00:00
 relationships:
   related:
   - DEV-1266
+comments:
+- date: 2026-12-09T10:19:26.278763+00:00
+  author: claude
+  text: |-
+    Fixed: light jobs no longer count against the load supervisor's allowance or its pause count.
+
+    - `load_supervisor.rs`: `Running` gets `light`; new `counted()` subtracts light jobs; `step` uses it, so only heavy jobs over the allowance pause
+    - `agent_queue_service.rs`: `JobSlots.mac_running` is the heavy count; `take` of a light entry doesn't raise it, so a fix job starts once heavy jobs are under the allowance
+    - Test `light_jobs_count_in_neither_the_allowance_nor_the_pauses`: 3 light + 2 heavy under overload pause only `job-5`; failed before the fix (it also paused `job-4`)
+    - `docs/help/agent.md` light-profile line says so
+  report:
+    commits:
+    - hash: 98b3fcdfe
+      what: light jobs count in neither the load supervisor's allowance nor its pauses
+    checks:
+    - command: cargo nextest run -p lotar-agent load_supervisor agent_queue_service
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: new test fails without the fix
+      result: passed
+    next: review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A990fea53f083fd8ae844c8b2c3a86be7dee97c8dcd9baf42764b6aabbf107a13
 description: |-
   Found 2026-12-09 in the DEV-1266 review. DEV-1266 lets `light` profiles' jobs pass the allowance and makes them unpausable, but they still count in `running`.
 
@@ -25,3 +49,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T10:16:45.895959+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T10:16:52.313930+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A990fea53f083fd8ae844c8b2c3a86be7dee97c8dcd9baf42764b6aabbf107a13
+- at: 2026-12-09T10:19:44.058605+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

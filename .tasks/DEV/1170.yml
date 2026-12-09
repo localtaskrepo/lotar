@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T06:53:34.330359+00:00
-modified: 2026-12-09T06:42:56.380048+00:00
+modified: 2026-12-09T10:20:55.802619+00:00
 relationships:
   related:
   - DEV-1168
@@ -122,9 +122,39 @@ comments:
     2. **The warning's hint points to a check that passes.** `persistence.rs:74` says "Run lotar config validate", but `crates/lotar-lib/src/cli/handlers/config/validate.rs:44` only reports `ParseError`, so validate passes for an unreadable home config. Fix: make validate report `IoError` too, or give a hint for this case ("rerun outside the sandbox", as the doc says).
 
     Not blocking: the ticket's own check ("in a job, `lotar config show` lists the home profiles") only holds once HARN-64 fixes the sandbox. The branch makes the failure visible, which is fair for "Done".
+- date: 2026-12-09T10:20:35.629219+00:00
+  author: claude
+  text: |-
+    Both review findings fixed: edits fail closed on an unreadable home config, with a "can't read" error that says what to do.
+
+    - Finding 1, decided fail closed (the reviewer's first option): it matches DEV-265 for a config that doesn't parse, and it stops the `@triage` rewrite.
+      - `config_for_project_strict` (`crates/lotar-core/src/config/resolution.rs`) now reports `IoError` as `Can't read home config (~/.lotar): … Rerun outside the agent's sandbox or fix the file's permissions`, not `Parse Error: Invalid …`.
+      - `docs/help/config.md` now says reads skip it with a warning, and edits such as `lotar status` fail.
+      - The test, now `test_unreadable_home_config_warns_and_blocks_edits`, covers `config show` (warning), `status` (fails, task file unchanged) and `config validate` (fails).
+    - Finding 2: `config validate` (`validate.rs`) and `lotar verify` (`verify_service.rs`, check `home`/`unreadable`) now report an unreadable home config. The load warning's hint now depends on the cause: `Run lotar config validate` for a parse error, the sandbox hint for a read error.
+    - Commit amended to `03bd24276` (signed). Diff: 6 files, +103/−23, so no `small-diff` tag.
+  report:
+    commits:
+    - hash: 03bd24276
+      what: unreadable home config fails edits closed, validate and verify report it, warning hints the sandbox
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/config|home|verify/)'
+      result: passed
+      reason: 392 tests
+    - command: npm run lint
+      result: passed
+      reason: first run exited 134 without an error line, rerun passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b665d9267ef6362e745a17bc432eb07efbd67e22fce9c9d0d71c0cb7d601f9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62279e710183218c75979d78783ee30d30ee05a226a4d128087f9786bbd242d9
 description: 'Found (DEV-1168 review, 2026-12-08): from 03:57Z, lotar run by job agents (triage edits on INBOX tickets) normalized ''@triage'' to ''triage'', which only happens when the home config''s agent profiles aren''t loaded (reproduced with LOTAR_IGNORE_HOME_CONFIG=1). DEV-1168 stops edits from rewriting an untouched assignee, but the cause is unknown: profile-dependent CLI behavior in jobs (assigning or reading ''@profile'' values, the DTO projection) still differs from the shell. Check: in a job, lotar config show lists the home config''s agent profiles. Done: the cause is found and fixed, or documented as intended, with a test if code changes.'
 tags:
 - health
@@ -231,3 +261,23 @@ history:
   - field: tags
     old: health, review-blocked
     new: health, review-returned
+- at: 2026-12-09T10:16:23.379669+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T10:16:29.964576+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62279e710183218c75979d78783ee30d30ee05a226a4d128087f9786bbd242d9
+- at: 2026-12-09T10:20:55.802619+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

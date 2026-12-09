@@ -188,7 +188,41 @@ fn job_processes(job_id: &str) -> Option<Found> {
         };
         Some((runner, state.record.worktree_path.as_deref().map(PathBuf::from)))
     })?;
-    let worktree = worktree.map(|dir| dir.canonicalize().unwrap_or(dir));
+    let (system, pids) = processes_of(runner.into_iter().collect(), worktree.as_deref())?;
+    let check_lock = pids.iter().any(|pid| {
+        system.process(sysinfo::Pid::from_u32(*pid)).is_some_and(|process| process.cmd().iter().any(|arg| arg.to_string_lossy().contains("check-lock")))
+    });
+    Some(Found { pids, check_lock })
+}
+
+/// Continue the stopped processes of a job whose lotar process died
+/// (DEV-1249): only that process continues what the load supervisor paused,
+/// so a takeover sends SIGCONT to `roots` and every process working in
+/// `worktree`, each with every process below it, before it ends the job's
+/// processes. A stopped process would hold a SIGTERM pending, and one that
+/// left the runner's tree would stay stopped for good. How many it
+/// continued; none without a process list.
+pub(super) fn continue_stopped(roots: Vec<u32>, worktree: Option<&Path>) -> usize {
+    if cfg!(not(unix)) {
+        return 0;
+    }
+    let Some((system, pids)) = processes_of(roots, worktree) else { return 0 };
+    let stopped: Vec<u32> = pids
+        .into_iter()
+        .filter(|pid| system.process(sysinfo::Pid::from_u32(*pid)).is_some_and(|process| process.status() == sysinfo::ProcessStatus::Stop))
+        .collect();
+    for pid in &stopped {
+        signal(*pid, false);
+    }
+    stopped.len()
+}
+
+/// `roots` and every process working in `worktree`, each with every process
+/// below it; never this process nor its parents. With the process list
+/// read for them (working directory and command line), `None` when it
+/// can't be read.
+fn processes_of(mut roots: Vec<u32>, worktree: Option<&Path>) -> Option<(sysinfo::System, HashSet<u32>)> {
+    let worktree = worktree.map(|dir| dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()));
     let mut system = sysinfo::System::new().ok()?;
     system.refresh_processes_specifics(
         sysinfo::ProcessesToUpdate::All,
@@ -201,7 +235,6 @@ fn job_processes(job_id: &str) -> Option<Found> {
         next = system.process(sysinfo::Pid::from_u32(pid)).and_then(|process| process.parent()).map(|parent| parent.as_u32());
     }
     let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
-    let mut roots: Vec<u32> = runner.into_iter().collect();
     for (pid, process) in system.processes() {
         if let Some(parent) = process.parent() {
             children.entry(parent.as_u32()).or_default().push(pid.as_u32());
@@ -219,10 +252,7 @@ fn job_processes(job_id: &str) -> Option<Found> {
         }
         roots.extend(children.get(&pid).into_iter().flatten());
     }
-    let check_lock = pids.iter().any(|pid| {
-        system.process(sysinfo::Pid::from_u32(*pid)).is_some_and(|process| process.cmd().iter().any(|arg| arg.to_string_lossy().contains("check-lock")))
-    });
-    Some(Found { pids, check_lock })
+    Some((system, pids))
 }
 
 #[cfg(all(test, unix))]
