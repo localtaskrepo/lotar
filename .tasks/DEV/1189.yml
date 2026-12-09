@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T13:26:35.741242+00:00
+modified: 2026-12-09T14:31:15.048112+00:00
 relationships:
   related:
   - DEV-1175
@@ -265,6 +265,38 @@ comments:
     choice:
     - fix
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI on Linux fails the new sccache tests (node''s process shows no sccache name in ps); the diagnosis in comment #13 needs no decision of yours.'
+- date: 2026-12-09T14:30:58.597304+00:00
+  author: claude
+  text: |-
+    Fixed the Linux CI failure: the fake `sccache` client is now a link to bash, whose process name stays `sccache`.
+
+    - Confirmed in Docker `node:24` (Linux): Node 24 renames its main thread, so `/proc/<pid>/comm` and `ps -o comm=` read `MainThread`, not `sccache`. The diagnosis in the merge comment was right.
+    - A bash link named `sccache` shows as `sccache` in ubuntu:26.04 and on macOS; bash ignores argv[0], unlike uutils `sleep`. It runs `-c 'sleep N; :'` (the `:` keeps bash from exec'ing sleep).
+    - `scripts/tests/check-lock.test.mjs` and the Rust test `a_check_that_waits_on_the_compile_cache_runs_to_its_end` changed; no product code changed. The Rust test still exits 7 if the client didn't wait.
+    - Side note: in a bare `rust:latest` container, 2 unrelated tests in `agent_queue_service` that the `check_lock` filter also matches failed (`a_merge_on_the_agent_host_does_not_wait_for_the_macs_check_lock`, `a_merge_entry_waits_queued_while_the_check_lock_is_taken`). They passed on CI run 48292407194, so it's that container's environment, not this change.
+    - Amended into `02ccc80cb` (signed). No guidance finding.
+  report:
+    commits:
+    - hash: 02ccc80cb
+      what: the fake sccache client in both tests is a link to bash, not node
+    checks:
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 17/17 on macOS and in node:24 (Linux, v24.23.0)
+    - command: cargo nextest run -p lotar-agent check_lock
+      result: passed
+      reason: 30/30 on macOS
+    - command: cargo test -p lotar-agent check_lock::tests (rust:latest, Linux)
+      result: passed
+      reason: 23/23, the new test included
+    - command: cargo clippy -p lotar-agent --all-targets
+      result: passed
+    - command: prettier --check, rustfmt --check on changed files
+      result: passed
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites on CI
+    next: 'Merge: rerun CI on 02ccc80cb'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -295,6 +327,7 @@ tags:
 - backend
 - agent
 - retry-fix
+- automation-limit-reached
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -523,3 +556,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A013c5f4b143be59a7260418acf8b4086b2b727aea73b6e39d4495037d3e71449
+- at: 2026-12-09T14:31:14.941989+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T14:31:15.048112+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, retry-fix
+    new: backend, agent, retry-fix, automation-limit-reached

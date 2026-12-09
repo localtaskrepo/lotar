@@ -782,6 +782,44 @@ mod tests {
         assert_eq!(parse_sort_by("FIELD:other"), Ok(SortSpec::Custom("other".to_string())));
     }
 
+    /// A new `SortKey` breaks this match until it is listed here, and then
+    /// fails the test until `SortKey::ALL` holds it at that index (DEV-1278).
+    #[test]
+    fn sort_key_all_lists_every_variant_in_order() {
+        macro_rules! check_all {
+            ($($variant:ident => $index:literal,)*) => {
+                fn index_in_all(key: SortKey) -> usize {
+                    match key {
+                        $(SortKey::$variant => $index,)*
+                    }
+                }
+                let variants = [$(SortKey::$variant,)*];
+                assert_eq!(SortKey::ALL.len(), variants.len());
+                for key in variants {
+                    assert_eq!(SortKey::ALL[index_in_all(key)], key);
+                }
+            };
+        }
+        check_all! {
+            Priority => 0,
+            Status => 1,
+            Effort => 2,
+            DueDate => 3,
+            Created => 4,
+            Modified => 5,
+            Assignee => 6,
+            Reporter => 7,
+            Title => 8,
+            Type => 9,
+            Project => 10,
+            Id => 11,
+            Tags => 12,
+            Sprints => 13,
+            Releases => 14,
+            Relevance => 15,
+        }
+    }
+
     #[test]
     fn parse_sort_by_accepts_every_listed_key_and_alias() {
         for key in SortKey::ALL {
