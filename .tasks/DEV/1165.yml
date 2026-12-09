@@ -1,17 +1,17 @@
 title: 'Automation: one unknown key in an automation file switches off every rule in it, with only a warning'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T02:05:44.167304+00:00
-modified: 2026-12-09T07:51:37.319762+00:00
+modified: 2026-12-09T08:07:56.118766+00:00
 relationships:
   related:
   - DEV-993
   - DEV-1166
   - DEV-1160
   - DEV-1261
+  - DEV-1234
 comments:
 - date: 2026-12-08T02:42:39.943219+00:00
   author: claude
@@ -192,10 +192,22 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48254214600 on 7ba6196d7
+- date: 2026-12-09T08:06:51.913882+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 494647d4bbd5d77d679d838b0ec638f1e5120ce7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0632e87cd369c1f923d318e0cbdfbb4dcd8299abf2dd393aa0a7375080b1a92e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acb0a01970637b8f4a03fe40acb1aafdce10739a07e826aee25e2e2213ffe8054
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11c4d5015e343f45c423aed351c2cb95d351580bfdf2f5400a51f5b44ef5c49b
+releases:
+- 27
 description: |-
   Found by STD-739 (regression check of last week's changes).
 
@@ -218,7 +230,6 @@ description: |-
   - [ ] Tests cover a file with one good and one bad rule, a stray key beside `rules:`, and validate staying strict.
 tags:
 - regression
-- live-pending
 history:
 - at: 2026-12-08T02:05:45.694252+00:00
   actor: claude
@@ -368,3 +379,30 @@ history:
   - field: tags
     old: regression, review-returned
     new: regression, live-pending
+- at: 2026-12-09T08:06:45.928052+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T08:06:52.512066+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T08:07:01.936684+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: regression, live-pending
+    new: regression
+- at: 2026-12-09T08:07:26.238519+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T08:07:56.118766+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

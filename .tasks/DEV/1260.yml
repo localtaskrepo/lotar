@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T07:22:26.699526+00:00
-modified: 2026-12-09T07:44:44.984924+00:00
+modified: 2026-12-09T08:06:55.430833+00:00
 relationships:
   blocks:
   - DEV-1262
@@ -58,6 +58,30 @@ comments:
     - Reran: `npm ci` (ok), `cargo nextest run -E 'test(/dev837|a_queued_worktree_job_waits|worktree|build_root|agent_queue/)'` (143 passed), the targeted DEV-1260 tests (18 passed), `cargo clippy --workspace --all-targets -D warnings` (clean), rustfmt and prettier `--check` on the changed files (clean).
     - Minor, filed [DEV-1263](https://lotar.pyxzl.net/task/DEV-1263): `prompt.rs:98` builds the `agent.worktree_path` template variable from the configured `dir`. So after a `dir` change, a resumed job's prompt gets the path of a worktree that doesn't exist. No config uses the variable today.
     - No UI change, so no screenshots were needed.
+- date: 2026-12-09T08:06:53.658853+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1260` is in `main`.
+
+    - Rebased `agent/DEV-1260` onto `main` (`df6f9d2c9dad`): `caf9b2b463aa`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `caf9b2b463aa`: https://github.com/localtaskrepo/lotar/actions/runs/48256464251
+    - Fast-forwarded `main` to `caf9b2b463aa`
+    - Amended the pending `.tasks` changes into the merged commit: `3df95512f1b9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 3df95512f
+      what: 'DEV-1260 Job worktrees on the build volume: Time Machine snapshots keep every removed worktree on the main disk'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48256464251'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48256464251'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48256464251'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10fa9ba63e1f0ab957c1915aa67a6e83039abc5d4ef33898d61a876d66035b6f
 description: |-
@@ -76,6 +100,7 @@ description: |-
   - [ ] docs/help/agent.md says where job worktrees go and why.
 tags:
 - agent
+- live-pending
 history:
 - at: 2026-12-09T07:22:27.951987+00:00
   actor: claude
@@ -140,3 +165,9 @@ history:
   - field: tags
     old: agent, review-passed
     new: agent
+- at: 2026-12-09T08:06:55.430833+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent
+    new: agent, live-pending

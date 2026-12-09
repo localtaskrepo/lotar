@@ -452,11 +452,25 @@ fn t3_within(cli: &T3Cli, args: &[&str], timeout: Duration) -> Result<Vec<u8>, S
         ErrorKind::TimedOut => format!("`t3 {}` did not finish within {}s and was stopped", args.join(" "), timeout.as_secs()),
         _ => format!("could not run `t3 {}`: {err}", args.join(" ")),
     })?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(format!("`t3 {}` failed: {}", args[..3.min(args.len())].join(" "), String::from_utf8_lossy(&output.stderr).trim()))
+    if output.status.success() { Ok(output.stdout) } else { Err(format!("`t3 {}` failed: {}", args[..3.min(args.len())].join(" "), failure_text(&output))) }
+}
+
+/// What a failed `t3` call said: stderr without Electron's node_main.cc
+/// warning, printed on every call, else stdout, else the exit status (DEV-1235).
+fn failure_text(output: &std::process::Output) -> String {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr: Vec<&str> = stderr.lines().filter(|line| !line.trim().is_empty() && !is_electron_warning(line)).collect();
+    if !stderr.is_empty() {
+        return stderr.join("\n").trim().to_string();
     }
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if stdout.is_empty() { format!("{}, no output", output.status) } else { stdout }
+}
+
+/// Electron's note that the t3 launcher runs Node with app defaults
+/// (ELECTRON_RUN_AS_NODE), printed on every `t3` call: not its error.
+fn is_electron_warning(line: &str) -> bool {
+    line.contains(":ERROR:electron/") && line.contains("Node.js environment variables are disabled")
 }
 
 type Socket = tungstenite::WebSocket<TcpStream>;
@@ -569,6 +583,25 @@ mod tests {
             .expect_err("a hanging call times out");
         assert!(err.contains("did not finish within"), "{err}");
         assert!(started.elapsed() < Duration::from_secs(20), "stopped long before the command ends: {:?}", started.elapsed());
+    }
+
+    /// DEV-1235: Electron prints its node_main.cc warning on every `t3` call;
+    /// a failure shows the real error, from stdout when stderr has only that.
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_t3_call_shows_its_error_not_electrons_warning() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let warning = "[1208/173400.1:ERROR:electron/shell/app/node_main.cc:154] Node.js environment variables are disabled because this process is invoked by other apps.";
+        let t3 = dir.path().join("t3");
+        std::fs::write(&t3, format!("#!/bin/sh\necho '{warning}' >&2\n[ \"$1\" = stderr ] && echo 'unknown scope bogus:scope' >&2\n[ \"$1\" = stdout ] && echo '{{\"error\": \"unknown scope\"}}'\nexit 1\n"))
+            .expect("t3");
+        std::fs::set_permissions(&t3, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        let cli = T3Cli { program: t3, ..T3Cli::routed() };
+        let failed = |arg: &str| t3_within(&cli, &[arg, "session", "issue"], Duration::from_secs(20)).expect_err("t3 exits 1");
+        assert_eq!(failed("stderr"), "`t3 stderr session issue` failed: unknown scope bogus:scope");
+        assert_eq!(failed("stdout"), "`t3 stdout session issue` failed: {\"error\": \"unknown scope\"}");
+        assert_eq!(failed("none"), "`t3 none session issue` failed: exit status: 1, no output");
     }
 
     /// DEV-969: a thread on an agent host is settled over ssh; a host that
