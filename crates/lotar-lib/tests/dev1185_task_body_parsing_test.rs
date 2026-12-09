@@ -137,3 +137,64 @@ fn sprint_delete_answers_the_same_on_rest_and_mcp() {
     let (status, _) = rest(&ws.server, "/api/sprints/delete", &json!({"sprint": 1}));
     assert_eq!(status, 404);
 }
+
+/// DEV-1253: a sprint whose file is gone but whose task reference cleanup
+/// failed. A task file still names the sprint and its project folder is
+/// read-only, so the cleanup cannot lock or write it.
+#[cfg(unix)]
+fn workspace_with_stuck_reference() -> (Workspace, std::path::PathBuf) {
+    use std::os::unix::fs::PermissionsExt;
+    let ws = workspace();
+    let root = std::path::PathBuf::from(std::env::var("LOTAR_TASKS_DIR").unwrap());
+    let (status, body) = rest(&ws.server, "/api/sprints/create", &json!({"label": "Stuck"}));
+    assert_eq!(status, 200, "{body}");
+    let project = root.join("PB");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(project.join("1.yml"), "title: Member\nstatus: Todo\nsprints: [1]\n").unwrap();
+    std::fs::set_permissions(&project, std::fs::Permissions::from_mode(0o555)).unwrap();
+    (ws, project)
+}
+
+#[cfg(unix)]
+fn writable(project: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(project, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_cleanup_after_sprint_delete_names_the_cleanup() {
+    const CLEANUP: &str = "Sprint #1 deleted, but cleaning task references failed: ";
+
+    let (ws, project) = workspace_with_stuck_reference();
+    let (status, body) = rest(&ws.server, "/api/sprints/delete", &json!({"sprint": 1, "cleanup_missing": true}));
+    writable(&project);
+    assert_eq!(status, 500, "{body}");
+    assert!(body["error"]["message"].as_str().unwrap().starts_with(CLEANUP), "{body}");
+    assert!(!project.parent().unwrap().join("@sprints/1.yml").exists());
+    drop(ws);
+
+    let (ws, project) = workspace_with_stuck_reference();
+    let response = mcp("sprint_delete", json!({"sprint_id": 1, "cleanup_missing": true}));
+    writable(&project);
+    let text = response.to_string();
+    assert!(text.contains(CLEANUP.trim_end_matches(": ")), "{response}");
+    assert!(text.contains(CLEANUP), "{response}");
+    assert!(!text.contains("Failed to delete sprint"), "{response}");
+    drop(ws);
+
+    let (ws, project) = workspace_with_stuck_reference();
+    let root = project.parent().unwrap().to_path_buf();
+    let output = crate::common::cargo_bin_silent()
+        .current_dir(root.parent().unwrap())
+        .env("LOTAR_TASKS_DIR", &root)
+        .args(["sprint", "delete", "1", "--force", "--cleanup-missing"])
+        .output()
+        .unwrap();
+    writable(&project);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains(CLEANUP), "{stderr}");
+    assert!(!stderr.contains("Failed to delete sprint"), "{stderr}");
+    drop(ws);
+}

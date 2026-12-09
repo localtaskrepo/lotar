@@ -205,6 +205,16 @@ pub(super) fn map_lotar_error(err: LoTaRError) -> HttpResponse {
         }
         err @ (LoTaRError::SerializationError(_) | LoTaRError::IndexError(_)) => internal_error(err.to_string()),
         LoTaRError::Conflict(msg) => conflict(&msg),
+        // The whole message names the cleanup; the status is the cause's.
+        LoTaRError::SprintCleanupFailed { sprint, source } => {
+            let message = format!("Sprint #{sprint}{}{source}", crate::errors::SPRINT_CLEANUP_FAILED);
+            match map_lotar_error(*source).status {
+                400 => bad_request(message),
+                404 => not_found(message),
+                409 => conflict(&message),
+                _ => internal_error(message),
+            }
+        }
         LoTaRError::IoError(io_err) => {
             let coordination_refusal = io_err.kind() == std::io::ErrorKind::WouldBlock
                 || io_err.get_ref().is_some_and(|inner| inner.downcast_ref::<crate::storage::safety::PendingJournalRefusal>().is_some());
@@ -275,6 +285,15 @@ mod dev58_error_mapping_cases {
         assert_envelope(&map_lotar_error(LoTaRError::SerializationError("bad yaml".into())), 500, "INTERNAL", "Serialization error: bad yaml");
         assert_envelope(&map_lotar_error(LoTaRError::IndexError("stale".into())), 500, "INTERNAL", "Index error: stale");
         assert_envelope(&map_lotar_error(LoTaRError::IoError(std::io::Error::other("disk on fire"))), 500, "INTERNAL", "IO error: disk on fire");
+        // A failed cleanup after a sprint delete keeps its cause's status (DEV-1253).
+        let cleanup = |source| LoTaRError::SprintCleanupFailed { sprint: 7, source: Box::new(source) };
+        assert_envelope(
+            &map_lotar_error(cleanup(LoTaRError::IoError(std::io::Error::other("read-only")))),
+            500,
+            "INTERNAL",
+            "Sprint #7 deleted, but cleaning task references failed: IO error: read-only",
+        );
+        assert_envelope(&map_lotar_error(cleanup(LoTaRError::ValidationError("bad".into()))), 400, "INVALID_ARGUMENT", "Sprint #7 deleted, but cleaning");
         // Lock contention (io WouldBlock) stays a client-side retryable
         // refusal with its production diagnostics preserved.
         assert_envelope(

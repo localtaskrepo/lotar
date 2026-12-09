@@ -1,14 +1,16 @@
 title: A bridge that breaks while a hosted thread waits for an answer still stops that thread (the parked job's on_lost)
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T06:24:44.233549+00:00
-modified: 2026-12-09T06:24:46.610036+00:00
+modified: 2026-12-09T12:07:13.220258+00:00
 relationships:
   related:
   - DEV-1198
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4236439080cd6ae72bb88a0536dd631185b7036d94960547bc5726f1b4cb0310
 description: |-
   Found by the DEV-1198 review; the DEV-1198 fix comment names it as unchanged. Not verified by a run.
 
@@ -32,3 +34,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T12:07:10.060034+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T12:07:13.220258+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4236439080cd6ae72bb88a0536dd631185b7036d94960547bc5726f1b4cb0310

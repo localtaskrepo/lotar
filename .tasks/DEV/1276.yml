@@ -5,12 +5,49 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T11:57:27.073592+00:00
-modified: 2026-12-09T12:02:27.655089+00:00
+modified: 2026-12-09T12:07:43.502595+00:00
 relationships:
   related:
   - DEV-1188
   - DEV-1234
   - DEV-1237
+comments:
+- date: 2026-12-09T12:07:43.502595+00:00
+  author: claude
+  text: |-
+    Release archives and every install now ship `lotar-agent-wrapper` beside `lotar`.
+
+    - `release.yml`: archives (macOS, Linux, Windows) pack both binaries and check their contents; `sign-macos` signs both (`net.pyxzl.lotar`, `net.pyxzl.lotar-agent-wrapper`), notarizes both in one submission and checks each with `spctl`; formula does `bin.install "lotar", "lotar-agent-wrapper"` and its `brew test` checks the wrapper
+    - Scoop unpacks the whole zip, so the manifest needs no change; `scoop-verify.yml` now checks the wrapper
+    - `packaging/nfpm.yaml`: `.deb`/`.rpm` install `/usr/bin/lotar-agent-wrapper`; `Dockerfile` copies it; `scripts/npm-packages.mjs` puts it in each platform package's `bin/` (lotar looks in its own folder)
+    - `site/install.sh`, `site/install.ps1` install it when the archive has it (releases up to v0.16.13 don't)
+    - `homebrew-verify.yml`, `install-verify.yml` check the wrapper (and its macOS signature) on manual runs
+    - Docs: `docs/help/install.md`, `docs/release-guide.md`
+    - The live check needs the next release; it can't pass before then
+  report:
+    commits:
+    - hash: 76b31002c
+      what: ship lotar-agent-wrapper beside lotar in every release archive and install
+    checks:
+    - command: node --test scripts/tests/npm-packages.test.mjs
+      result: passed
+    - command: npm run test:release
+      result: passed
+      reason: 60/60
+    - command: npm run lint
+      result: passed
+    - command: actionlint (release, install-verify, homebrew-verify, scoop-verify)
+      result: passed
+    - command: shellcheck site/install.sh
+      result: passed
+    - command: site/install.sh against fake file:// releases (with and without wrapper)
+      result: passed
+    - command: Homebrew formula template rendered + ruby -c
+      result: passed
+    - command: Release workflow, macOS signing/notarization, nfpm, Docker, install.ps1, Scoop
+      result: not_run
+      reason: need a tagged release on GitHub Actions
+    next: 'After the next release: brew upgrade lotar, then ls $(dirname $(realpath $(command -v lotar))) lists lotar-agent-wrapper and codesign -dvv shows net.pyxzl.lotar-agent-wrapper; run homebrew-verify, scoop-verify, install-verify (workflow_dispatch)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A896279008e9e738e84304733214b394e4cbbed3f2f9a03b6bfe5aa2a3e0f1c7f
 description: |-

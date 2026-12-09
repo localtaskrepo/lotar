@@ -116,6 +116,12 @@ fn json_error(err: serde_json::Error) -> LoTaRError {
 
 /// The error a REST answer names, as the service here would have returned it.
 fn error_from(status: u16, message: String) -> LoTaRError {
+    let cleanup = message.strip_prefix("Sprint #").and_then(|rest| rest.split_once(crate::errors::SPRINT_CLEANUP_FAILED));
+    if let Some((sprint, cause)) = cleanup
+        && let Ok(sprint) = sprint.parse()
+    {
+        return LoTaRError::SprintCleanupFailed { sprint, source: Box::new(error_from(status, cause.to_string())) };
+    }
     let strip = |prefix: &str| message.strip_prefix(prefix).map(str::to_string);
     match status {
         404 => strip("Project not found: ")
@@ -357,6 +363,9 @@ mod tests {
         assert_eq!(error_from(404, "Project not found: NOPE".into()).to_string(), "Project not found: NOPE");
         assert_eq!(error_from(409, "changed".into()).to_string(), "Conflict: changed");
         assert_eq!(error_from(500, "IO error: disk full".into()).to_string(), "IO error: disk full");
+        let cleanup = error_from(500, "Sprint #3 deleted, but cleaning task references failed: IO error: read-only".into());
+        assert!(matches!(&cleanup, LoTaRError::SprintCleanupFailed { sprint: 3, source } if matches!(**source, LoTaRError::IoError(_))), "{cleanup:?}");
+        assert_eq!(cleanup.to_string(), "Sprint #3 deleted, but cleaning task references failed: IO error: read-only");
     }
 
     #[test]

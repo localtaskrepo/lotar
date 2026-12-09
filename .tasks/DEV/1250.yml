@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-09T01:48:25.092146+00:00
-modified: 2026-12-09T12:03:56.074533+00:00
+modified: 2026-12-09T12:07:49.788524+00:00
 relationships:
   related:
   - DEV-1241
@@ -91,6 +91,17 @@ comments:
     - key: other
       label: Another approach (say which)
     recommended: fix
+- date: 2026-12-09T12:07:47.519806+00:00
+  author: triage
+  text: |-
+    Answer: fix (Send back to a fix agent with the 2 s tolerance and a wider test gap)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI test `a_paused_job_stops_and_resumes_its_processes` failed on Linux, where start times read up to 2 s early; the agent's proposed 2 s tolerance with a wider test gap is a small fix. Prefer an exact start if sysinfo allows.
+  answer:
+    to: 2026-12-09T12:03:47.802112+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): CI test `a_paused_job_stops_and_resumes_its_processes` failed on Linux, where start times read up to 2 s early; the agent''s proposed 2 s tolerance with a wider test gap is a small fix. Prefer an exact start if sysinfo allows.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab96cabc8809f88d01bc4a24e7e7c106e8f38edbdc355bcd6c3956e96b5bf1ebc
 description: |-
@@ -193,3 +204,9 @@ history:
   - field: tags
     old: live-pending
     new: ''
+- at: 2026-12-09T12:07:49.788524+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

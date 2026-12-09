@@ -1,6 +1,10 @@
 use std::error::Error;
 use std::fmt;
 
+/// What follows `Sprint #N` in a `SprintCleanupFailed` message, so a REST
+/// answer reads back as the same error (DEV-1253).
+pub const SPRINT_CLEANUP_FAILED: &str = " deleted, but cleaning task references failed: ";
+
 /// Error types for LoTaR operations
 #[derive(Debug)]
 pub enum LoTaRError {
@@ -16,6 +20,13 @@ pub enum LoTaRError {
     /// The task changed since the caller read it (`expected_modified` no
     /// longer matches, DEV-301). Nothing was written.
     Conflict(String),
+    /// The sprint file is gone but the task reference check or cleanup
+    /// after it failed (DEV-1253): a retry finds no sprint, so callers name
+    /// the cleanup, not the delete. `source` classifies the failure.
+    SprintCleanupFailed {
+        sprint: u32,
+        source: Box<LoTaRError>,
+    },
 }
 
 impl fmt::Display for LoTaRError {
@@ -31,11 +42,21 @@ impl fmt::Display for LoTaRError {
             LoTaRError::ValidationError(msg) => write!(f, "Validation error: {}", msg),
             LoTaRError::IndexError(msg) => write!(f, "Index error: {}", msg),
             LoTaRError::Conflict(msg) => write!(f, "Conflict: {}", msg),
+            LoTaRError::SprintCleanupFailed { sprint, source } => {
+                write!(f, "Sprint #{sprint}{SPRINT_CLEANUP_FAILED}{source}")
+            }
         }
     }
 }
 
-impl Error for LoTaRError {}
+impl Error for LoTaRError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            LoTaRError::SprintCleanupFailed { source, .. } => Some(source.as_ref()),
+            _ => None,
+        }
+    }
+}
 
 impl From<std::io::Error> for LoTaRError {
     fn from(error: std::io::Error) -> Self {

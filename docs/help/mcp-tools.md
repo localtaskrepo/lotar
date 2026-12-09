@@ -196,7 +196,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 ### `sprint_delete`
 - **Params:** `sprint` (reference like `#1`) or `sprint_id` (numeric id), plus optional `cleanup_missing` to scrub dangling references.
 - **Behavior:** `force` is not a parameter of this tool — it was previously advertised but ignored, and the schema now rejects it as an unknown property (`-32602`).
-- **Response:** Two content items: a summary sentence and a JSON object containing `deleted`, `sprint_id`, `sprint_label`, `removed_references`, `updated_tasks`, and optional `integrity` data.
+- **Response:** Two content items: a summary sentence and a JSON object containing `deleted`, `sprint_id`, `sprint_label`, `removed_references`, `updated_tasks`, and optional `integrity` data. A failed reference cleanup after the sprint file is gone is an error whose message is `Sprint #N deleted, but cleaning task references failed`, with the cause in `data.message`.
 
 ### `sprint_backlog`
 - **Params:** `project`, `status` list, `tag` filter, `assignee`, `query` (the web search-box syntax, same as `task_list`), `limit` (default 20, max 100), `cursor` (<= 5000), and `cleanup_missing`. Tasks are selected with the shared task query, so invalid values are `-32602` errors with enum hints, as in `task_list`.

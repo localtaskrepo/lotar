@@ -1,14 +1,44 @@
 title: lotar-lib integration tests run a stale lotar binary after cargo nextest -p lotar-lib
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T04:33:22.624837+00:00
-modified: 2026-12-09T12:04:09.381552+00:00
+modified: 2026-12-09T12:08:37.470396+00:00
 relationships:
   related:
   - DEV-1183
+comments:
+- date: 2026-12-09T12:08:21.134633+00:00
+  author: claude
+  text: |-
+    Tests that run the CLI now fail on a stale `lotar` binary and say to run `cargo build`.
+
+    - `workspace_bin()` in `crates/lotar-lib/tests/common/mod.rs` reads cargo's dep-info `target/debug/lotar.d`. It fails when an input there changed after the binary was built, or when the binary was built in another checkout. Test-only modules are not in the dep-info, so they don't trigger it.
+    - Reproduced in this worktree: `-p lotar-lib` ran the main checkout's binary, and `dev1074_worker_config_error_test` failed with `... is stale (built as .../lotar/target/debug/lotar, in another checkout)`. It passed after `cargo build`, then failed again after `touch crates/lotar-core/src/lib.rs`.
+    - New `crates/lotar-lib/tests/workspace_bin_test.rs` has 4 cases: current, source newer, other checkout, no dep-info.
+    - Updated one line in the testing-strategy skill.
+    - Predicts: a targeted `-p lotar-lib` run no longer passes or fails because of old code. The stale message appears instead.
+    - Must not change: workspace runs and CI still pass, because cargo rebuilds the binary first.
+    - Check on: the next merge's CI run of `test:agent`, which should show no `is stale` failures.
+  report:
+    commits:
+    - hash: 60b5b65ee
+      what: lotar_bin() fails on a stale binary, per cargo's dep-info
+    checks:
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib -E workspace_bin_test + dev1074
+      result: passed
+      reason: after cargo build; stale binary failed with the message before
+    - command: cargo nextest run --cargo-profile dev -E workspace_bin_test + dev1074 (workspace run)
+      result: passed
+      reason: no false stale
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A685e4bf0f1f2e8fa628c1367dadcebe87a11c8fc96d264d117f57f1bbbf051e4
 description: |-
@@ -36,3 +66,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A685e4bf0f1f2e8fa628c1367dadcebe87a11c8fc96d264d117f57f1bbbf051e4
+- at: 2026-12-09T12:08:37.470396+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

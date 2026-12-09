@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T11:36:25.548876+00:00
-modified: 2026-12-09T11:53:50.616743+00:00
+modified: 2026-12-09T12:08:56.310810+00:00
 comments:
 - date: 2026-12-09T11:49:29.244225+00:00
   author: claude
@@ -59,6 +59,40 @@ comments:
     - The ticket also asks to remove the old worktree and branch: `~/.t3/worktrees/lotar/sec-2026-W50` and its branch are gone. The push is left to the merge.
     - Not rerun: `test:agent` and smoke. The merge runs them.
     - No new findings, no tickets filed.
+- date: 2026-12-09T12:08:54.450920+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1273` is in `main`.
+
+    - Rebased `agent/DEV-1273` onto `main` (`415e9739b141`): `cb2ab9730393`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `cb2ab9730393`: https://github.com/localtaskrepo/lotar/actions/runs/48296144124
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1273` onto `main` (`8e418e13e9ec`): `b2507b080614`
+    - The CI run passed on `cb2ab9730393`, and the rebase onto `main` was clean: `b2507b080614` landed without a new run
+    - Fast-forwarded `main` to `b2507b080614`
+    - Amended the pending `.tasks` changes into the merged commit: `229bbe0f38ec`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[sec:2026-W50-lotar]`
+  report:
+    commits:
+    - hash: babcf8a0d
+      what: DEV-1252 CLI lotar agent run (no --wait) queues through its own check-and-queue, not AgentJobService::queue_job
+    - hash: 8e418e13e
+      what: 'DEV-1251 check_lock test a_busy_check_runs_to_its_end fails under load: move it to the wall-clock group'
+    - hash: 229bbe0f3
+      what: 'DEV-1273 Dependencies: land the W50 in-range updates left uncommitted in the sec-2026-W50 worktree'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296144124, on `cb2ab9730393` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296144124, on `cb2ab9730393` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48296144124, on `cb2ab9730393` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eecb5269212a63c9ac296a1a7a4008c5254ff523a928766d5c7adc506c3a602
 description: |-
@@ -69,6 +103,7 @@ description: |-
   Done: redo the in-range updates on current main (keep newer pins, 3-day release age, skill security in ~/Development/standards), run the full suite, commit 'Dependencies: updates within ranges (2026-W50)' and push (repos.json push: true); then remove the sec-2026-W50 worktree and branch. Related: STD-723.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: sec:2026-W50-lotar
 history:
@@ -115,3 +150,9 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T12:08:56.310810+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

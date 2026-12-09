@@ -680,6 +680,10 @@ pub(crate) fn handle_sprint_delete(req: JsonRpcRequest) -> JsonRpcResponse {
     let response = match answer {
         Ok(response) => response,
         Err(LoTaRError::SprintNotFound(_)) => return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None),
+        Err(error @ LoTaRError::SprintCleanupFailed { .. }) => {
+            let envelope = format!("Sprint #{sprint_id} deleted, but cleaning task references failed");
+            return domain_service_error(req.id, &envelope, &error);
+        }
         Err(error) => return domain_service_error(req.id, "Failed to delete sprint", &error),
     };
     let (removed_references, updated_tasks) = (response.removed_references, response.updated_tasks);

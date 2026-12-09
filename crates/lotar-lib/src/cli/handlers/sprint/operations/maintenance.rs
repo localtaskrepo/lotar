@@ -47,6 +47,7 @@ pub(crate) fn handle_delete(delete_args: &SprintDeleteArgs, tasks_root: &Path, r
     };
     let response: SprintDeleteResponse = answer.map_err(|err| match err {
         LoTaRError::SprintNotFound(_) => format!("Sprint #{} not found.", sprint_id),
+        err @ LoTaRError::SprintCleanupFailed { .. } => err.to_string(),
         err => format!("Failed to delete sprint: {}", err),
     })?;
     let (after, cleanup) = reports_from_diagnostics(response.integrity.as_ref());

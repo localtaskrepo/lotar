@@ -153,6 +153,14 @@ fn domain_service_error(id: Option<Value>, envelope: &str, error: &crate::errors
         | LoTaRError::ProjectNotFound(_)
         | LoTaRError::IndexError(_)
         | LoTaRError::Conflict(_) => err(id, -32000, envelope, Some(json!({ "message": error.to_string() }))),
+        // Classified by its cause, with the whole message (DEV-1253).
+        LoTaRError::SprintCleanupFailed { source, .. } => {
+            let mut response = domain_service_error(id, envelope, source);
+            if let Some(error_body) = response.error.as_mut() {
+                error_body.data = Some(json!({ "message": error.to_string() }));
+            }
+            response
+        }
         _ => err(id, -32603, envelope, Some(json!({ "message": error.to_string() }))),
     }
 }
