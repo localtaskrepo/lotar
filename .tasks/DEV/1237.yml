@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T21:52:52.365687+00:00
-modified: 2026-12-09T08:50:52.078683+00:00
+modified: 2026-12-09T09:38:48.588437+00:00
 relationships:
   related:
   - DEV-1176
@@ -56,6 +56,44 @@ comments:
     - **Reran:** `npm ci` passed. `cargo nextest run --workspace -E 'test(dev1237) | test(a_session_agents_wrapper_is_no_job) | test(dev1188) | test(dev503_) | test(parse_wrapper_args) | test(wrapper_runs_in) | test(wrapper_rows)'`: 105/105 passed. `npm run lint` passed.
     - **Minor (DEV-1268):** harnessmux puts the program's path in a failed agent's error, which is now the wrapper's: `lotar-agent-wrapper: …`. The agent also gets `LOTAR_WRAPPER=1`, which nothing reads.
     - **Not run:** full suites and smoke, which the merge runs. No UI changed.
+- date: 2026-12-09T09:38:46.107210+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1237` is in `main`.
+
+    - Rebased `agent/DEV-1237` onto `main` (`e02cac61be85`): `d2ba9d809694`
+    - Waited 35 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `d2ba9d809694`: https://github.com/localtaskrepo/lotar/actions/runs/48265336916
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1237` onto `main` (`fb60979a6273`): `a4f1d208820b`
+    - The CI run passed on `d2ba9d809694`, and the rebase onto `main` was clean: `a4f1d208820b` landed without a new run
+    - Fast-forwarded `main` to `a4f1d208820b`
+    - Amended the pending `.tasks` changes into the merged commit: `15e87a49ecd0`
+    - Pushed 6 commits to `origin/main`
+  report:
+    commits:
+    - hash: 263fbbd34
+      what: 'DEV-1242 Load supervisor allowance is per worker folder: 7 repo workers on this Mac each add a job a minute'
+    - hash: b6c0f5cbd
+      what: 'DEV-1223 Check lock: lotar''s full test runs take all 14 cores, so they wait behind a 2-core holder'
+    - hash: a7a28aae0
+      what: 'DEV-1266 CPU gate holds jobs that use almost no local CPU: 95 inbox triage jobs waited behind other repos'' builds'
+    - hash: 9a7003fbe
+      what: 'DEV-1265 Standards agent worker burns 2-3 cores with no job running: the server answers in 30+ s and lock waits lose automation runs'
+    - hash: fb60979a6
+      what: 'DEV-1244 Live job worktrees'' target links point to deleted build root folders: nextest fails with File exists'
+    - hash: 15e87a49e
+      what: 'DEV-1237 A session runner''s ACP agent process outlives the lotar worker that started it: 46 orphaned ''antigravity acp'' (ppid 1) on 2026-12-08'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48265336916, on `d2ba9d809694` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48265336916, on `d2ba9d809694` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48265336916, on `d2ba9d809694` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc789eab1b11e3605ed6f4cd822b1a53aa73006ad3c01b84da272634663af87
 description: |-
@@ -79,6 +117,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-08T21:52:55.603177+00:00
   actor: claude
@@ -143,3 +182,9 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T09:38:48.588437+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending

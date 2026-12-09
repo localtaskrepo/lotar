@@ -40,7 +40,7 @@ Git hooks are opt-in (`npm run hooks:install`) and take seconds; see [.githooks/
 
 ## Troubleshooting tips
 
-- Use `RUST_LOG=debug` or `LOTAR_DEBUG=1` when a failing test needs more context; most suites respect these env vars.
+- Add `--log-level debug` to the `lotar` command when a failing test needs more context. `RUST_LOG` does nothing (lotar has no Rust logger), and `LOTAR_DEBUG` only reports mentions that could not be linked (see [Environment variables](./environment.md)).
 - Smoke tests assume Playwright dependencies are installed (`npm run playwright:install` installs Chromium + system deps).
 - Nextest reports live under `target/nextest`; compiled artifacts live in Cargo's target directories. Nextest archives package test binaries for reuse, not cache pruning.
 

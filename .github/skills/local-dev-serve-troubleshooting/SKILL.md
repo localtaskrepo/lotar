@@ -34,7 +34,7 @@ Notes:
 
 - If the UI isn’t updating, confirm SSE is connected (`GET /api/events`). See `docs/help/sse.md`.
 - If you’re working on REST handlers, use `docs/help/api-quick-reference.md` and keep `docs/openapi.json` in sync for contract changes.
-- The server has no debug log level (`RUST_LOG` does nothing); `LOTAR_DEBUG=1` adds a few debug lines (task writes, stats effort).
+- The server has no debug log level (`RUST_LOG` does nothing); `LOTAR_DEBUG=1` only reports mentions that could not be linked. CLI commands print debug output with `--log-level debug`.
 
 ## Visual verification (browser + vision)
 

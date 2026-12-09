@@ -232,7 +232,6 @@ mod git_required {
         let output = crate::common::lotar_cmd()
             .unwrap()
             .current_dir(root)
-            .env("LOTAR_DEBUG", "1")
             .args([
                 "--format",
                 "json",
