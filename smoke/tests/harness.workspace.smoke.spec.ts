@@ -1,4 +1,5 @@
 import fs from 'fs-extra';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { resolveBinaryPath } from '../helpers/binary.js';
@@ -12,6 +13,15 @@ describe('smoke workspace helper contracts', () => {
             expect(resolveBinaryPath()).not.toBe('/opt/homebrew/bin/lotar');
         } finally {
             vi.unstubAllEnvs();
+        }
+    });
+
+    it("names its temp folder after the spec, so the temp guard's report points at it (DEV-1286)", async () => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            expect(path.basename(workspace.root)).toMatch(/^lotar-smoke-harness\.workspace-/);
+        } finally {
+            await workspace.dispose();
         }
     });
 

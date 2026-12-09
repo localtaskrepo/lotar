@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T01:19:37.274269+00:00
-modified: 2026-12-09T19:34:52.380121+00:00
+modified: 2026-12-09T20:08:13.626437+00:00
 relationships:
   depends_on:
   - DEV-1178
@@ -68,6 +68,37 @@ comments:
       - Only docs changed, so lint and tests are not needed.
     - **Scope:** nothing beyond the ticket and no stray files. It's not UI work.
     - No minor findings and no tickets filed.
+- date: 2026-12-09T20:08:11.805032+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1245` is in `main`.
+
+    - Rebased `agent/DEV-1245` onto `main` (`08ebd8cc8e40`): `2c865ce444dc`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `2c865ce444dc`: https://github.com/localtaskrepo/lotar/actions/runs/48391943338
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1245` onto `main` (`57a073b985ff`): `59d250c8699f`
+    - The CI run passed on `2c865ce444dc`, and the rebase onto `main` was clean: `59d250c8699f` landed without a new run
+    - Fast-forwarded `main` to `59d250c8699f`
+    - Amended the pending `.tasks` changes into the merged commit: `994f11665f65`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 195a56c3c
+      what: 'DEV-1284 Load gate: hold new jobs on actual CPU use, not the load average'
+    - hash: 57a073b98
+      what: DEV-1285 Replace or retire a ticket attachment
+    - hash: 994f11665
+      what: DEV-1245 automation.md job_paused still says only a taken-over job that can't resume its session pauses, and that a t3 job fails there
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391943338, on `2c865ce444dc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391943338, on `2c865ce444dc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48391943338, on `2c865ce444dc` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d0e848ce456a171f2e22336d59251a1f7e98d1a1b7887f78e96052d1080bec
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11d24096f80eb388308290956b28a1cce9707586d2c288f4c53e67f0e604cb17
@@ -75,6 +106,7 @@ description: 'Found in review of DEV-1178: docs/help/automation.md:281 (job_paus
 tags:
 - health
 - agent-jobs
+- live-pending
 history:
 - at: 2026-12-09T01:19:39.359155+00:00
   actor: claude
@@ -150,3 +182,9 @@ history:
   - field: tags
     old: health, agent-jobs, review-passed
     new: health, agent-jobs
+- at: 2026-12-09T20:08:13.626437+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, live-pending

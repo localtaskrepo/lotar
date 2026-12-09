@@ -33,6 +33,14 @@ test('fails on an entry a test left', () => {
     assert.equal(existsSync(root), false);
 });
 
+test('lists what a left folder holds, two levels deep', () => {
+    const { teardown } = withGuard((dir) => {
+        mkdirSync(path.join(dir, 'lotar-smoke-ui.agent-jobs-1-abc', '.agent-queue', 'jobs'), { recursive: true });
+        writeFileSync(path.join(dir, 'lotar-smoke-ui.agent-jobs-1-abc', '.agent-queue', 'jobs', 'job.json'), '');
+    });
+    assert.throws(teardown, /: lotar-smoke-ui\.agent-jobs-1-abc \[\.agent-queue, \.agent-queue\/jobs\]$/);
+});
+
 test("ignores Chromium's own leftovers", () => {
     const { root, teardown } = withGuard((dir) => {
         mkdirSync(path.join(dir, '.org.chromium.Chromium.fnw9Zj'));

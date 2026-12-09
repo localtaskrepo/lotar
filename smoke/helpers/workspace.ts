@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { dir, DirectoryResult } from 'tmp-promise';
+import { expect } from 'vitest';
 import type { CliRunResult } from './cli.js';
 import { runLotar } from './cli.js';
 import { initGitRepository, runGitCommand, type GitCommandOptions } from './git.js';
@@ -46,7 +47,7 @@ export class SmokeWorkspace {
             // repo-anchored workspaces create their directory directly and
             // clean it up with fs.remove.
             await fs.ensureDir(options.parentDir);
-            const root = await mkdtemp(path.join(options.parentDir, options.name ?? 'lotar-smoke-'));
+            const root = await mkdtemp(path.join(options.parentDir, options.name ?? defaultPrefix()));
             const workspace = new SmokeWorkspace(
                 { path: root, cleanup: async () => removeWorkspaceDir(root) },
                 options,
@@ -54,7 +55,7 @@ export class SmokeWorkspace {
             await workspace.bootstrap(options.seedFiles ?? {});
             return workspace;
         }
-        const tmp = await dir({ prefix: options.name ?? 'lotar-smoke-', unsafeCleanup: true });
+        const tmp = await dir({ prefix: options.name ?? defaultPrefix(), unsafeCleanup: true });
         const workspace = new SmokeWorkspace(tmp, options);
         await workspace.bootstrap(options.seedFiles ?? {});
         return workspace;
@@ -290,6 +291,13 @@ export class SmokeWorkspace {
         const sequence = trimmed.slice(lastDash + 1);
         return { project, sequence };
     }
+}
+
+/// Names the spec that creates the workspace, so the temp guard's report of a
+/// left-over folder points at it (DEV-1286).
+function defaultPrefix(): string {
+    const spec = path.basename(expect.getState().testPath ?? '').replace(/\.smoke\.spec\.ts$|\.[cm]?[jt]s$/, '');
+    return spec ? `lotar-smoke-${spec}-` : 'lotar-smoke-';
 }
 
 /**

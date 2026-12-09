@@ -1,0 +1,30 @@
+title: Major upgrades 2026-12
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T20:09:46.143901+00:00
+modified: 2026-12-09T20:09:48.763835+00:00
+description: |-
+  Majors behind on 2026-12-09 (releases at least 3 days old):
+
+  - Crate `notify` 8.2.2 -> 9.0.0 (2026-11-21) in `crates/lotar-lib`. https://github.com/notify-rs/notify/blob/main/CHANGELOG.md
+  - `typescript` ~6.0.3 -> 7.0.2 (2026-07-08). https://devblogs.microsoft.com/typescript/
+  - Node in CI: `node-version: '24'` in `.github/workflows/release.yml` (publish job) -> 26, the current LTS (Lithium). `install-verify.yml` on 24 tests the lowest Node `engines` allows (`^24.15.0 || >=26.0.0`): keep it unless the owner drops 24 (his decision for a published package).
+
+  Check: `cargo outdated --root-deps-only --workspace`; `npm outdated --json`; `grep -n "node-version: '24'" .github/workflows/*.yml`.
+
+  Done when each is upgraded or held with its reason in this ticket.
+
+  Follow .agents/skills/major-upgrades/SKILL.md in ~/Development/standards, Per repo.
+tags:
+- health
+custom_fields:
+  finding: major:2026-12
+history:
+- at: 2026-12-09T20:09:48.763835+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
