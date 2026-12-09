@@ -444,8 +444,7 @@ pub fn open_session(
             return resume(registry.clone()).await;
         }
         if let Ok(existing) = registry.load(name)
-            && existing.state != harnessmux::SessionState::Ended
-            && let Some(pid) = existing.owner_pid.filter(|pid| *pid != std::process::id() && crate::services::agent_active_jobs::process_alive(*pid))
+            && let Some(pid) = session_owner(&registry, &existing)
         {
             return Err(OpenSessionError::Other(format!("the session {name} is in use by process {pid}; close it with `harnessmux close {name}`")));
         }
@@ -478,6 +477,20 @@ const SESSION_END_LIMIT: Duration = Duration::from_secs(15);
 /// queues behind that turn. Closing ends the agent's process; the session stays resumable, as at its idle TTL, so a
 /// later job continues it in a new agent process. The session leaves this process's own sessions either way. Returns
 /// a note for the job log when the close didn't finish in time.
+/// The other process that still owns the session, if one does. harnessmux saves the record when an owner claims it, so
+/// an owner pid whose process started after the record's last write was reused by another process (DEV-1230).
+fn session_owner(registry: &harnessmux::Registry, record: &harnessmux::SessionRecord) -> Option<u32> {
+    if record.state == harnessmux::SessionState::Ended {
+        return None;
+    }
+    let written = std::fs::metadata(registry.record_path(&record.name))
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|since| since.as_secs());
+    record.owner_pid.filter(|pid| *pid != std::process::id() && crate::services::agent_active_jobs::owner_alive_since(*pid, written))
+}
+
 pub fn end_session(session: &harnessmux::Session) -> Option<String> {
     let name = session.name();
     if let Ok(mut owned) = OWNED.lock() {
@@ -797,6 +810,22 @@ mod tests {
             std::thread::sleep(Duration::from_millis(100));
         }
         assert!(!running(), "the agent process {pid} still runs after its start timed out");
+    }
+
+    /// DEV-1230: an owner pid that now names a process started after the record's last write doesn't hold the session.
+    #[test]
+    fn a_session_owner_whose_pid_was_reused_does_not_hold_it() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let registry = harnessmux::Registry::new(dir.path().to_path_buf());
+        let mut record = harnessmux::SessionRecord::new("lotar-DEV-1230-fix", "claude", dir.path(), harnessmux::Profile::default()).expect("record");
+        record.owner_pid = Some(1);
+        registry.save(&record).expect("save");
+        assert_eq!(session_owner(&registry, &record), Some(1), "an owner that started before the record's write holds it");
+        let before_boot = std::time::UNIX_EPOCH + Duration::from_secs(946_684_800);
+        std::fs::File::options().write(true).open(registry.record_path(&record.name)).and_then(|file| file.set_modified(before_boot)).expect("mtime");
+        assert_eq!(session_owner(&registry, &record), None, "pid 1 started after the record's last write: another process");
+        std::fs::remove_file(registry.record_path(&record.name)).expect("remove");
+        assert_eq!(session_owner(&registry, &record), Some(1), "no write time: judged by pid");
     }
 
     /// DEV-969: harnessmux's settle of a T3 Code thread has no time limit, and a job's end work waits on it.

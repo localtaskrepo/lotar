@@ -187,6 +187,15 @@ pub fn owner_alive(pid: u32, started: Option<u64>) -> bool {
 
 const OWNER_START_TOLERANCE_SECS: u64 = 5;
 
+/// The process `pid` that claimed a record at `claimed` (seconds since the
+/// epoch) still runs: its pid is alive and, when both times are known, the
+/// process started no later than the claim. For records that store no
+/// start time, such as harnessmux sessions (DEV-1230); unknown counts as
+/// alive, as in [`owner_alive`].
+pub fn owner_alive_since(pid: u32, claimed: Option<u64>) -> bool {
+    process_alive(pid) && claimed.is_none_or(|claimed| process_started(pid).is_none_or(|now| now <= claimed.saturating_add(OWNER_START_TOLERANCE_SECS)))
+}
+
 /// When this process started ([`process_started`]), read once.
 pub fn own_started() -> Option<u64> {
     static STARTED: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();

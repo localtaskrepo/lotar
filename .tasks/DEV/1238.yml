@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T21:54:05.317833+00:00
-modified: 2026-12-09T11:24:08.372320+00:00
+modified: 2026-12-09T11:41:52.272985+00:00
 relationships:
   related:
   - DEV-1197
@@ -45,6 +45,30 @@ comments:
     - Done when 2: `a_push_or_fetch_that_hangs_on_the_host_ends_at_its_limit` uses a fake ssh with `exec sleep 600` and finishes in about 1s. Before the fix it would fail: the old 120s limit and the "could not run git" message.
     - Reran: `npm ci` (ok), `cargo nextest run -p lotar-agent -E 'test(/hosted|agent_host/)'`: 65 passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings` is clean, and so is `rustfmt --check` on the 2 files.
     - No stray files, no owner decisions touched, no UI. No findings filed.
+- date: 2026-12-09T11:41:50.948132+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1238` is in `main`.
+
+    - Rebased `agent/DEV-1238` onto `main` (`8cd921ccc1f1`): `3d66be2f4230`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `3d66be2f4230`: https://github.com/localtaskrepo/lotar/actions/runs/48292317194
+    - Fast-forwarded `main` to `3d66be2f4230`
+    - Amended the pending `.tasks` changes into the merged commit: `5f4b093da67e`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 5f4b093da
+      what: 'DEV-1238 Hosted push and fetch to an agent host have no time limit: a hung git on the host blocks set-up and job end'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292317194'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292317194'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292317194'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcdfe0e14bd6a9287ff6b939320ec10df3f655722d10a55d14cd9d049b03861e
 description: |-
@@ -56,6 +80,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-08T21:54:06.051655+00:00
   actor: claude
@@ -105,3 +130,9 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T11:41:52.272985+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
