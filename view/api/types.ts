@@ -1052,7 +1052,7 @@ export interface SprintDetail {
     ends_at?: string | null
     computed_end?: string | null
     has_warnings?: boolean
-    status_warnings: SprintStatusWarningPayload[]
+    status_warnings?: SprintStatusWarningPayload[]
     sprint: Record<string, unknown>
 }
 

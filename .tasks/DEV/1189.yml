@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: Reviewing
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T19:31:31.161437+00:00
+modified: 2026-12-09T20:57:56.340845+00:00
 relationships:
   related:
   - DEV-1175
@@ -379,6 +379,29 @@ comments:
 - date: 2026-12-09T19:31:31.161437+00:00
   author: claude
   text: 'Stalled since 2026-12-09T18:14Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-09T20:57:38.481932+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review") at 2026-12-09T19:30Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -734,3 +757,15 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-09T20:57:42.773769+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+- at: 2026-12-09T20:57:56.340845+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox

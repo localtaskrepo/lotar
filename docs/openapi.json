@@ -3737,7 +3737,15 @@
         "description": "Tasks in no sprint, selected with the shared task query: every /api/tasks/list filter is accepted, including `query` in the web search syntax (`tag` is an alias of `tags`). Ordered by .tasks/@sprints/backlog.yml, followed by unlisted canonical IDs, unless `sort_by` is given; then the limit applies. Invalid filter values return 400. Does not change task files or sprint membership.",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "Backlog tasks",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EnvelopeSprintBacklog" }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -3874,7 +3882,15 @@
         "summary": "Diff a task against a git commit",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "The task file's diff in that commit, as `git show` prints it",
+            "content": {
+              "application/json": {
+                "schema": { "type": "object", "properties": { "data": { "type": "string" } }, "required": ["data"] }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -3908,7 +3924,15 @@
         "description": "Export tasks as CSV using the exact /api/tasks/list query grammar (DEV-57): status, priority, type, tags, q, sprints, assignee (incl. @me and __none__), declared custom fields, the due/recent/needs smart filters, sort_by, and order. The export applies the complete filter set and the requested global order (default modified desc, canonical-ID ascending tiebreak); pagination parameters are ignored (no page slicing). Invalid explicit filter/sort values return 400, matching list.",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "CSV with the header id,title,status,priority,type,assignee,due_date,tags (attachment tasks.csv)",
+            "content": {
+              "text/csv": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -5688,45 +5712,36 @@
             "description": "Required; blank titles are rejected."
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "status": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Initial status validated against the project's issue_states. Stored atomically with creation; when omitted, branch inference or the project default applies."
           },
           "priority": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Validated against the project's issue_priorities."
           },
           "task_type": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Validated against the project's issue_types. Accepts task_type or type in the request body."
           },
           "reporter": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Supports @me to resolve to current user"
           },
           "assignee": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Supports @me to resolve to current user"
           },
           "due_date": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "effort": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "description": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "tags": {
             "type": "array",
@@ -5744,13 +5759,11 @@
             "description": "Initial acceptance criteria entries; empty entries are dropped."
           },
           "relationships": {
-            "type": "object",
-            "nullable": true,
+            "type": ["object", "null"],
             "additionalProperties": true
           },
           "custom_fields": {
-            "type": "object",
-            "nullable": true,
+            "type": ["object", "null"],
             "additionalProperties": true,
             "description": "Custom field map; wins per key over legacy fields key/value payloads."
           },
@@ -5785,95 +5798,80 @@
         "description": "Patch payload with explicit null semantics: omitted = no-op, null = clear (where clearing is allowed), value = set. Empty string clears clearable scalars; empty array/object clears collections. title/status/priority/task_type treat null as omitted because they cannot be cleared. Enum strings are validated against the task's project configuration. tags/acceptance_criteria/relationships/custom_fields/sprints replace the whole value.",
         "properties": {
           "title": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null is treated as omitted; blank values are rejected."
           },
           "status": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Applied by /api/tasks/update and validated against the project's issue_states; /api/tasks/status remains available for status-only transitions."
           },
           "priority": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null is treated as omitted; validated against the project's issue_priorities."
           },
           "task_type": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null is treated as omitted; accepts task_type or type. Validated against the project's issue_types."
           },
           "reporter": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Supports @me; null or empty string clears."
           },
           "assignee": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Supports @me; null or empty string clears."
           },
           "due_date": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null or empty string clears."
           },
           "effort": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null or empty string clears."
           },
           "description": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null or empty string clears."
           },
           "tags": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "string"
             },
-            "nullable": true,
             "description": "Replaces the list; null or [] clears."
           },
           "acceptance_criteria": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "string"
             },
-            "nullable": true,
             "description": "Replaces the list; null or [] clears."
           },
           "relationships": {
-            "type": "object",
-            "nullable": true,
+            "type": ["object", "null"],
             "additionalProperties": true,
             "description": "Replaces the map; null or {} clears."
           },
           "custom_fields": {
-            "type": "object",
-            "nullable": true,
+            "type": ["object", "null"],
             "additionalProperties": true,
             "description": "Replaces the whole map; null or {} clears all fields. Keys already on the task pass through unchanged even if removed from project config; configured keys are canonicalized to their configured spelling; new keys must be declared in the project config (or wildcard)."
           },
           "sprints": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "integer",
               "format": "int32"
             },
-            "nullable": true,
             "description": "Replaces sprint memberships; null or [] clears them. Entries must be positive integers; invalid entries are rejected."
           },
           "releases": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "integer",
               "format": "int32"
             },
-            "description": "Replaces release memberships; null or [] clears them. Entries must be existing release ids.",
-            "nullable": true
+            "description": "Replaces release memberships; null or [] clears them. Entries must be existing release ids."
           }
         }
       },
@@ -5886,99 +5884,83 @@
             "description": "Fully qualified task id (e.g., DEV-54)."
           },
           "title": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null is treated as omitted."
           },
           "status": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Applied by /api/tasks/update and validated against the project's issue_states; /api/tasks/status remains available for status-only transitions."
           },
           "priority": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null is treated as omitted; validated against the project's issue_priorities."
           },
           "task_type": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null is treated as omitted; accepts task_type or type. Validated against the project's issue_types."
           },
           "reporter": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Supports @me; null or empty string clears."
           },
           "assignee": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Supports @me; null or empty string clears."
           },
           "due_date": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null or empty string clears."
           },
           "effort": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null or empty string clears."
           },
           "description": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "null or empty string clears."
           },
           "tags": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "string"
             },
-            "nullable": true,
             "description": "Replaces the list; null or [] clears."
           },
           "acceptance_criteria": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "string"
             },
-            "nullable": true,
             "description": "Replaces the list; null or [] clears."
           },
           "relationships": {
-            "type": "object",
-            "nullable": true,
+            "type": ["object", "null"],
             "additionalProperties": true,
             "description": "Replaces the map; null or {} clears."
           },
           "custom_fields": {
-            "type": "object",
-            "nullable": true,
+            "type": ["object", "null"],
             "additionalProperties": true,
             "description": "Replaces the whole map; null or {} clears all fields."
           },
           "sprints": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "integer",
               "format": "int32"
             },
-            "nullable": true,
             "description": "Replaces sprint memberships; null or [] clears them."
           },
           "releases": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "integer",
               "format": "int32"
             },
-            "description": "Replaces release memberships; null or [] clears them.",
-            "nullable": true
+            "description": "Replaces release memberships; null or [] clears them."
           },
           "expected_modified": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Optional precondition: the task's `modified` value the caller loaded, exactly as task responses show it. If the task changed since, the update is refused with 409 CONFLICT and nothing is written."
           }
         },
@@ -7291,8 +7273,7 @@
             "default": false
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         }
       },
@@ -7974,8 +7955,7 @@
             }
           },
           "integrity": {
-            "$ref": "#/components/schemas/SprintIntegrityDiagnostics",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/SprintIntegrityDiagnostics" }, { "type": "null" }]
           }
         },
         "required": [
@@ -8178,15 +8158,15 @@
         "description": "Move one task relative to one current anchor. Omitted/null sprint selects backlog; a positive sprint ID selects an existing sprint. Exactly one non-null before/after anchor is required. Current metadata is loaded under lock so hidden filtered/paged tasks are preserved; this is not a replacement-list API.",
         "properties": {
           "task": {"type": "string", "minLength": 1},
-          "sprint": {"type": "integer", "format": "int64", "minimum": 1, "maximum": 4294967295, "nullable": true},
-          "before": {"type": "string", "minLength": 1, "nullable": true},
-          "after": {"type": "string", "minLength": 1, "nullable": true},
+          "sprint": {"type": ["integer", "null"], "format": "int64", "minimum": 1, "maximum": 4294967295},
+          "before": {"type": ["string", "null"], "minLength": 1},
+          "after": {"type": ["string", "null"], "minLength": 1},
           "allow_closed": {"type": "boolean", "default": false}
         },
         "required": ["task"],
         "oneOf": [
-          {"required": ["before"], "properties": {"before": {"type": "string", "minLength": 1}, "after": {"type": "string", "nullable": true, "enum": [null]}}},
-          {"required": ["after"], "properties": {"after": {"type": "string", "minLength": 1}, "before": {"type": "string", "nullable": true, "enum": [null]}}}
+          {"required": ["before"], "properties": {"before": {"type": "string", "minLength": 1}, "after": {"type": ["string", "null"], "enum": [null]}}},
+          {"required": ["after"], "properties": {"after": {"type": "string", "minLength": 1}, "before": {"type": ["string", "null"], "enum": [null]}}}
         ]
       },
       "TaskOrderResponse": {
@@ -8215,12 +8195,10 @@
             "type": "string"
           },
           "assignee": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "due_date": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "tags": {
             "type": "array",
@@ -8263,8 +8241,7 @@
             }
           },
           "integrity": {
-            "$ref": "#/components/schemas/SprintIntegrityDiagnostics",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/SprintIntegrityDiagnostics" }, { "type": "null" }]
           }
         },
         "required": [
@@ -8413,24 +8390,19 @@
             "type": "string"
           },
           "planned_start": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "planned_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "actual_start": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "actual_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "computed_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -8446,27 +8418,22 @@
             "format": "int32"
           },
           "label": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "status": {
             "type": "string"
           },
           "goal": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "starts_at": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "ends_at": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "computed_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "has_warnings": {
             "type": "boolean"
@@ -8489,24 +8456,19 @@
             "type": "string"
           },
           "label": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "goal": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "starts_at": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "ends_at": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "computed_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "has_warnings": {
             "type": "boolean"
@@ -8526,7 +8488,6 @@
         "required": [
           "id",
           "status",
-          "has_warnings",
           "sprint"
         ]
       },
@@ -8543,8 +8504,7 @@
             "type": "string"
           },
           "assignee": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -8592,16 +8552,13 @@
             "type": "number"
           },
           "capacity": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "capacity_commitment_ratio": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "capacity_consumed_ratio": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           }
         },
         "required": [
@@ -8618,17 +8575,14 @@
             "$ref": "#/components/schemas/SprintStatsCountsPayload"
           },
           "hours": {
-            "$ref": "#/components/schemas/SprintStatsEffortPayload",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/SprintStatsEffortPayload" }, { "type": "null" }]
           },
           "points": {
-            "$ref": "#/components/schemas/SprintStatsEffortPayload",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/SprintStatsEffortPayload" }, { "type": "null" }]
           },
           "blocked": {
-            "type": "integer",
-            "format": "int32",
-            "nullable": true
+            "type": ["integer", "null"],
+            "format": "int32"
           }
         },
         "required": [
@@ -8639,44 +8593,34 @@
         "type": "object",
         "properties": {
           "planned_start": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "actual_start": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "planned_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "computed_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "actual_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "planned_duration_days": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "actual_duration_days": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "elapsed_days": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "remaining_days": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "overdue_days": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           }
         }
       },
@@ -8721,12 +8665,10 @@
             "format": "int32"
           },
           "points": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "hours": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           }
         },
         "required": [
@@ -8747,20 +8689,16 @@
             "type": "number"
           },
           "remaining_points": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "ideal_points": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "remaining_hours": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "ideal_hours": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           }
         },
         "required": [
@@ -8808,28 +8746,22 @@
             "$ref": "#/components/schemas/SprintReviewLifecyclePayload"
           },
           "start": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "actual_start": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "actual_end": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "duration_days": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "window": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "committed": {
             "type": "number"
@@ -8838,20 +8770,16 @@
             "type": "number"
           },
           "completion_ratio": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "capacity": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "capacity_commitment_ratio": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "capacity_consumed_ratio": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "relative": {
             "type": "string"
@@ -8896,12 +8824,10 @@
             "default": false
           },
           "average_velocity": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "average_completion_ratio": {
-            "type": "number",
-            "nullable": true
+            "type": ["number", "null"]
           },
           "entries": {
             "type": "array",
@@ -8950,8 +8876,7 @@
             "format": "int32"
           },
           "sprint_label": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "modified": {
             "type": "array",
@@ -8978,8 +8903,7 @@
             }
           },
           "integrity": {
-            "$ref": "#/components/schemas/SprintIntegrityDiagnostics",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/SprintIntegrityDiagnostics" }, { "type": "null" }]
           }
         },
         "required": [
@@ -9043,12 +8967,10 @@
             "type": "string"
           },
           "old": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "new": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -9063,8 +8985,7 @@
             "type": "string"
           },
           "actor": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "changes": {
             "type": "array",
@@ -9101,8 +9022,7 @@
             "type": "string"
           },
           "task_title": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "history": {
             "type": "array",
@@ -9321,15 +9241,13 @@
             "type": "string"
           },
           "prefix": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "values": {
-            "type": "object",
+            "type": ["object", "null"],
             "additionalProperties": {
               "type": "string"
-            },
-            "nullable": true
+            }
           }
         },
         "required": [
@@ -9399,8 +9317,7 @@
             "format": "int64"
           },
           "recent_modified": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "tags_top": {
             "type": "array",
@@ -9427,20 +9344,16 @@
             ]
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "repo": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "filter": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "auth_profile": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "mapping": {
             "type": "object",
@@ -9455,32 +9368,27 @@
         "type": "object",
         "properties": {
           "provider": {
-            "type": "string",
+            "type": ["string", "null"],
             "enum": [
               "jira",
-              "github"
-            ],
-            "nullable": true
+              "github",
+              null
+            ]
           },
           "method": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "token_env": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "email_env": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "base_url": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "api_url": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         }
       },
@@ -9491,31 +9399,25 @@
             "type": "string"
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "task_id": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "auth_profile": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "dry_run": {
             "type": "boolean"
           },
           "include_report": {
-            "type": "boolean",
-            "nullable": true
+            "type": ["boolean", "null"]
           },
           "write_report": {
-            "type": "boolean",
-            "nullable": true
+            "type": ["boolean", "null"]
           },
           "client_run_id": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -9526,20 +9428,16 @@
         "type": "object",
         "properties": {
           "remote": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "auth_profile": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "remote_config": {
-            "$ref": "#/components/schemas/SyncRemoteConfig",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/SyncRemoteConfig" }, { "type": "null" }]
           }
         }
       },
@@ -9556,16 +9454,13 @@
             "type": "string"
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "repo": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "filter": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "checked_at": {
             "type": "string"
@@ -9628,15 +9523,13 @@
             }
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "dry_run": {
             "type": "boolean"
           },
           "strip_attributes": {
-            "type": "boolean",
-            "nullable": true
+            "type": ["boolean", "null"]
           },
           "reanchor": {
             "type": "boolean",
@@ -9706,24 +9599,19 @@
             "type": "string"
           },
           "existing_key": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "task_id": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "original_line": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "updated_line": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "message": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -9746,8 +9634,7 @@
             "type": "boolean"
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "summary": {
             "$ref": "#/components/schemas/ScanSummary"
@@ -9815,20 +9702,16 @@
             "type": "string"
           },
           "task_id": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "reference": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "title": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "message": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "fields": {
             "type": "array",
@@ -9864,8 +9747,7 @@
             "type": "string"
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "dry_run": {
             "type": "boolean"
@@ -9890,8 +9772,7 @@
             "format": "int64"
           },
           "stored_path": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -9928,8 +9809,7 @@
             "type": "string"
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "dry_run": {
             "type": "boolean"
@@ -10015,8 +9895,7 @@
             "type": "string"
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "dry_run": {
             "type": "boolean"
@@ -10040,8 +9919,7 @@
             "type": "string"
           },
           "report": {
-            "$ref": "#/components/schemas/SyncReportMeta",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/SyncReportMeta" }, { "type": "null" }]
           },
           "report_entries": {
             "type": "array",
@@ -10469,8 +10347,7 @@
             "type": "string"
           },
           "project": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -10895,8 +10772,7 @@
             "type": "string"
           },
           "agent": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "status": {
             "type": "string"
@@ -10905,8 +10781,7 @@
             "type": "string"
           },
           "queued_at": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "When the job was queued, for a job that waited in the queue."
           },
           "orphaned_since": {
@@ -10920,50 +10795,39 @@
             "description": "When the job's inactivity timeout fired. Omitted while orphaned."
           },
           "started_at": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "finished_at": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "exit_code": {
-            "type": "integer",
-            "nullable": true
+            "type": ["integer", "null"]
           },
           "last_message": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "summary": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "session_id": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "worktree_path": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "worktree_branch": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "model": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Model the run was asked to use, when one was set."
           },
           "effort": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Reasoning effort the run was asked to use, when one was set."
           },
           "usage": {
-            "type": "object",
-            "nullable": true,
+            "type": ["object", "null"],
             "description": "Runner-reported usage and, when a configured rate applies, the saved list-price estimate.",
             "properties": {
               "input_tokens": { "type": "integer", "description": "All input tokens, including cached ones" },
@@ -11008,37 +10872,30 @@
             "type": "string"
           },
           "runner": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "agent": {
-            "type": "string",
-            "nullable": true
+            "type": ["string", "null"]
           },
           "model": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Overrides the profile's model for this run. Letters, digits and . _ - : / @ [ ] only."
           },
           "effort": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Overrides the profile's reasoning effort for this run (for example low, medium, high)."
           },
           "provider": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Overrides the profile's provider for this run (t3 runner: a T3 Code provider instance such as claudeAgent or codex). Same characters as model."
           },
           "session": {
-            "type": "string",
-            "enum": ["new", "continue", "fresh"],
-            "nullable": true,
+            "type": ["string", "null"],
+            "enum": ["new", "continue", "fresh", null],
             "description": "Overrides the profile's session for this run: continue runs the job as the next turn of the ticket's last T3 Code thread (t3 runner); fresh starts a new thread on that thread's branch when it holds unmerged work, whatever its provider and model."
           },
           "thread_name": {
-            "type": "string",
-            "nullable": true,
+            "type": ["string", "null"],
             "description": "Overrides the profile's thread_name for this run (t3 runner): the T3 Code thread's title, with the ticket's ${{...}} templates filled in when the job starts. Empty keeps the profile's, else <ID> <title>."
           }
         },
@@ -11073,8 +10930,7 @@
         "type": "object",
         "properties": {
           "queue_stats": {
-            "$ref": "#/components/schemas/AgentQueueStats",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/AgentQueueStats" }, { "type": "null" }]
           },
           "queues": {
             "type": "object",
@@ -11082,8 +10938,7 @@
             "additionalProperties": {"$ref": "#/components/schemas/AgentFolderQueue"}
           },
           "queue": {
-            "$ref": "#/components/schemas/AgentQueueOverview",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/AgentQueueOverview" }, { "type": "null" }]
           },
           "jobs": {
             "type": "array",
@@ -11163,7 +11018,7 @@
         "properties": {
           "running": {"type": "integer"},
           "queued": {"type": "integer"},
-          "max_parallel": {"type": "integer", "nullable": true}
+          "max_parallel": {"type": ["integer", "null"]}
         },
         "required": ["running", "queued"]
       },
@@ -11172,7 +11027,7 @@
         "description": "The agent queue as `lotar agent queue` shows it.",
         "properties": {
           "worker_state": {"type": "string", "enum": ["active", "stopped", "idle"]},
-          "reason": {"type": "string", "nullable": true, "description": "What the waiting tickets wait for."},
+          "reason": {"type": ["string", "null"], "description": "What the waiting tickets wait for."},
           "provider_holds": {"type": "array", "description": "Active provider usage holds.", "items": {"$ref": "#/components/schemas/AgentProviderHold"}},
           "memory_hold": {"$ref": "#/components/schemas/AgentMemoryHold"},
           "pending": {"type": "array", "description": "The waiting tickets in start order: priority, kind, arrival; moved entries keep their place. Entries being started come first.", "items": {"$ref": "#/components/schemas/AgentQueuedTicket"}},
@@ -11195,12 +11050,12 @@
           "project": {"type": "string", "description": "Project prefix from the ticket ID, when known."},
           "ticket_id": {"type": "string"},
           "agent": {"type": "string", "description": "Agent profile; empty for a bare runner."},
-          "runner": {"type": "string", "nullable": true},
+          "runner": {"type": ["string", "null"]},
           "queued_at": {"type": "string", "format": "date-time"},
           "attempts": {"type": "integer"},
-          "not_before": {"type": "string", "format": "date-time", "nullable": true},
+          "not_before": {"type": ["string", "null"], "format": "date-time"},
           "kind": {"type": "string", "description": "What the job does: release, merge, review, fix, another profile's name, or run for a bare runner."},
-          "priority": {"type": "string", "nullable": true, "description": "The ticket's priority when the entry was queued."},
+          "priority": {"type": ["string", "null"], "description": "The ticket's priority when the entry was queued."},
           "pinned": {"type": "boolean", "description": "Moved by hand, or a paused job's retry: it keeps its place."},
           "starting": {"type": "boolean", "description": "A worker is starting its job: it can't be moved."},
           "waits_for": {"type": "string", "description": "What the ticket waits for: a queue worker, memory, a usage limit's reset, a provider usage hold, a paused queue, a free slot, its ticket's running job, or `starting`."}
@@ -11214,7 +11069,7 @@
           "ticket_id": {"type": "string"},
           "agent": {"type": "string"},
           "parked_at": {"type": "string", "format": "date-time"},
-          "status": {"type": "string", "nullable": true, "description": "The ticket's status before it was set to Blocked."}
+          "status": {"type": ["string", "null"], "description": "The ticket's status before it was set to Blocked."}
         },
         "required": ["ticket_id", "agent", "parked_at"]
       },
@@ -11365,8 +11220,7 @@
             "type": "boolean"
           },
           "job": {
-            "$ref": "#/components/schemas/AgentJob",
-            "nullable": true
+            "anyOf": [{ "$ref": "#/components/schemas/AgentJob" }, { "type": "null" }]
           }
         },
         "required": [
@@ -11631,8 +11485,7 @@
         "type": "object",
         "properties": {
           "inputs": {
-            "$ref": "#/components/schemas/AgentJobRunInputs",
-            "nullable": true,
+            "anyOf": [{ "$ref": "#/components/schemas/AgentJobRunInputs" }, { "type": "null" }],
             "description": "Null when the job's log has no record."
           }
         },

@@ -8,7 +8,7 @@
 //!   `"null"` unions); `properties`/`required`/`additionalProperties` apply
 //!   to object instances and `items` to array instances regardless of how
 //!   the `type` keyword is spelled.
-//! - `enum`, `minimum`, `anyOf` (>= 1 branch), `oneOf` (exactly 1 branch),
+//! - `enum`, `const`, `minimum`, `anyOf` (>= 1 branch), `oneOf` (exactly 1 branch),
 //!   and `allOf` (every branch) are enforced.
 //! - The 3.0 `nullable` keyword is inert in 3.1; encountering it is an
 //!   error rather than a silent pass, so the dialect debt stays visible.
@@ -28,6 +28,7 @@ const SUPPORTED_KEYWORDS: &[&str] = &[
     "$ref",
     "type",
     "enum",
+    "const",
     "required",
     "properties",
     "items",
@@ -127,6 +128,12 @@ impl SpecValidator {
             && !allowed.contains(value)
         {
             return Err(format!("{path}: {value} not in enum [{}]", allowed.iter().map(Value::to_string).collect::<Vec<_>>().join(", ")));
+        }
+
+        if let Some(constant) = obj.get("const")
+            && constant != value
+        {
+            return Err(format!("{path}: {value} is not the const {constant}"));
         }
 
         if let Some(minimum) = obj.get("minimum").and_then(Value::as_f64)

@@ -379,56 +379,29 @@ fn agent_route_fields_always_sent_are_required() {
     assert_valid(&spec, entry, &sent, "AgentJobEvent without a message");
 }
 
-/// Scoped dialect guard: the transitive closure reachable from the seven
-/// in-scope operations (request bodies, all response statuses, and the
-/// shared ApiError) must carry no inert OpenAPI 3.0 `nullable` keywords.
-/// The remaining ~200 occurrences outside this closure are tracked as
-/// DEV-83 dialect debt and are deliberately untouched.
+/// Dialect guard: the published spec declares OpenAPI 3.1, where the 3.0
+/// `nullable` keyword is inert; nullable values use `"type": [T, "null"]` or
+/// `anyOf` with `{"type": "null"}` (the DEV-83 debt was migrated in DEV-1289).
 #[test]
-fn in_scope_closure_carries_no_legacy_nullable() {
-    let spec = SpecValidator::load_published();
-    let root = spec.root();
-
-    let mut closure: HashSet<String> = HashSet::new();
-    let mut offenders: Vec<String> = Vec::new();
-
-    fn walk(node: &Value, root: &Value, closure: &mut HashSet<String>, offenders: &mut Vec<String>, trail: &str) {
+fn spec_carries_no_legacy_nullable() {
+    fn walk(node: &Value, trail: &str, offenders: &mut Vec<String>) {
         if let Value::Object(obj) = node {
             if obj.contains_key("nullable") {
                 offenders.push(trail.to_string());
             }
-            if let Some(Value::String(reference)) = obj.get("$ref") {
-                let name = reference.strip_prefix("#/components/schemas/").unwrap_or_default().to_string();
-                if !name.is_empty()
-                    && closure.insert(name.clone())
-                    && let Some(component) = root.pointer(&format!("/components/schemas/{name}"))
-                {
-                    walk(component, root, closure, offenders, &mut format!("schema:{name}"));
-                }
-            }
             for (key, value) in obj {
-                walk(value, root, closure, offenders, &format!("{trail}.{key}"));
+                walk(value, &format!("{trail}/{key}"), offenders);
             }
         } else if let Value::Array(items) = node {
             for (index, item) in items.iter().enumerate() {
-                walk(item, root, closure, offenders, &format!("{trail}[{index}]"));
+                walk(item, &format!("{trail}/{index}"), offenders);
             }
         }
     }
-
-    for &(method, path) in IN_SCOPE {
-        let op = operation(&spec, method, path);
-        walk(op, root, &mut closure, &mut offenders, &format!("{method} {path}"));
-    }
-    for (name, response) in root.pointer("/components/responses").and_then(Value::as_object).unwrap() {
-        // Shared error responses referenced by the in-scope operations.
-        if ["BadRequest", "NotFound", "InternalError"].contains(&name.as_str()) {
-            walk(response, root, &mut closure, &mut offenders, &mut format!("response:{name}"));
-        }
-    }
-
-    assert!(offenders.is_empty(), "inert 3.0 nullable keywords inside the DEV-82 closure (DEV-83 debt is outside it): {offenders:#?}");
-    assert!(closure.contains("TaskDTO") && closure.contains("ApiError"), "closure computation unexpectedly thin: {closure:?}");
+    let spec = SpecValidator::load_published();
+    let mut offenders = Vec::new();
+    walk(spec.root(), "", &mut offenders);
+    assert!(offenders.is_empty(), "inert 3.0 nullable keywords in docs/openapi.json: {offenders:#?}");
 }
 
 // ---------------------------------------------------------------------------
@@ -577,6 +550,11 @@ fn validator_enforces_the_declared_subset() {
     // The inert 3.0 `nullable` keyword is rejected (this spec declares 3.1).
     let err = spec.validate(&json!({"type": "string", "nullable": true}), &json!(null)).unwrap_err();
     assert!(err.contains("nullable"), "{err}");
+
+    // `const` pins one value.
+    let err = spec.validate(&json!({"type": "string", "const": "comment"}), &json!("commit")).unwrap_err();
+    assert!(err.contains("const"), "{err}");
+    spec.validate(&json!({"type": "string", "const": "comment"}), &json!("comment")).unwrap();
 
     // $ref composes with siblings: both the target and the extra sibling
     // requirement apply.

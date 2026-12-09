@@ -210,6 +210,7 @@ mod dev800_finding_bundle_test;
 mod dev809_comment_delete_test;
 mod dev811_config_set_comments_test;
 mod dev82_contract_semantics_test;
+mod dev82_get_conformance_test;
 mod dev837_disk_gate_test;
 mod dev842_description_from_stdin_test;
 mod dev852_rule_question_comment_test;

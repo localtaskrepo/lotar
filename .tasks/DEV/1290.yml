@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T20:09:46.143901+00:00
-modified: 2026-12-09T20:44:27.635109+00:00
+modified: 2026-12-09T20:58:49.748680+00:00
 relationships:
   related:
   - DEV-123
@@ -47,6 +47,38 @@ comments:
     - Diff is 3 files: `crates/lotar-lib/Cargo.toml` (notify 9.0.0), `Cargo.lock`, `release.yml` publish-npm Node 24 -> 26. `install-verify.yml` stays on 24, as the ticket says.
     - TypeScript 7 held with reason (typescript-eslint peer `<6.1.0`, DEV-123), matching AGENTS.md.
     - Reran `cargo check -p lotar-lib`: clean. The fix agent's targeted tests and smoke were not rerun; the merge runs the full suites.
+- date: 2026-12-09T20:58:47.888382+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1290` is in `main`.
+
+    - Rebased `agent/DEV-1290` onto `main` (`1a7146a04708`): `ec56de8f4d6c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `ec56de8f4d6c`: https://github.com/localtaskrepo/lotar/actions/runs/48401154064
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1290` onto `main` (`7d2c9b2b30db`): `8653ec47b5c6`
+    - The CI run passed on `ec56de8f4d6c`, and the rebase onto `main` was clean: `8653ec47b5c6` landed without a new run
+    - Fast-forwarded `main` to `8653ec47b5c6`
+    - Amended the pending `.tasks` changes into the merged commit: `70cebeb2c84b`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[major:2026-12]`
+  report:
+    commits:
+    - hash: 7d2c9b2b3
+      what: 'DEV-1287 Repo health 2026-12-09: Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 and 6 more'
+    - hash: 70cebeb2c
+      what: DEV-1290 Major upgrades 2026-12
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48401154064, on `ec56de8f4d6c` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48401154064, on `ec56de8f4d6c` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48401154064, on `ec56de8f4d6c` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A255b826fe64eb44ec89646b6d46d398d341a9e210ce2c55a8d0fffcacda754b8
 description: |-
@@ -64,6 +96,7 @@ description: |-
 tags:
 - health
 - small-diff
+- live-pending
 custom_fields:
   finding: major:2026-12
 history:
@@ -121,3 +154,9 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-09T20:58:49.748680+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
