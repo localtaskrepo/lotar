@@ -77,7 +77,7 @@ automation:
                  docs/decisions/2026-11-11-repo-health.md).
                  He answers in this thread, also while your job still runs: finish steps 4 to 6, then start the
                  review with lotar automation run "Answered in the thread: review after Claude" --select 'id:${{ticket.id}}'
-                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"). The rule skips a ticket
+                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"). The rule skips a ticket
                  an agent still holds; then the job's end moves it on.
               4. When you changed files: commit them on your worktree's branch, signed, never with --no-verify, message
                  "${{ticket.id}} ${{ticket.title}}". Don't merge or push your commits (step 3's push is of commits
@@ -131,7 +131,8 @@ automation:
               - reporter: codex
           - not: { assignee: "@any" }
           # Tag flaky: the repo's flaky list (skill lotar-workflow), fixed in one batch (owner 2026-11-22, STD-299).
-          - not: { tags: { any: [health, proposal, owner, recurring, flaky] } }
+          # Tag live-pending: filed for live.ts --request, which queues it; a fix job took HARN-63 out of the queue (STD-733).
+          - not: { tags: { any: [health, proposal, owner, recurring, flaky, live-pending] } }
           - not: { type: Change }
           - not: { type: Research }
           - not: { status: Blocked }
@@ -175,7 +176,7 @@ automation:
                  ("you can run lotar trust for me", docs/decisions/2026-11-11-repo-health.md): do them.
                  He answers in this thread, also while your job still runs: finish steps 3 to 6, then start the
                  review with lotar automation run "Answered in the thread: review after Claude" --select 'id:${{ticket.id}}'
-                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"). The rule skips a ticket
+                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"). The rule skips a ticket
                  an agent still holds; then the job's end moves it on.
               3. Commit your changes on your worktree's branch, signed, never with --no-verify, message
                  "${{ticket.id}} ${{ticket.title}}". Don't merge or push your commits (step 2's push is of commits
@@ -290,10 +291,12 @@ automation:
           run: &review-author 'node "$HOME/Development/standards/scripts/repos.ts" --review-author ${{agent.profile}} ${{agent.provider}}'
         job_completed:
           run: *review-author
-    # A fix job that committed nothing (no agent/<ID> commits or hand-off commits beyond main) goes Done here instead
+    # A fix job that committed nothing (no agent/<ID> commits or hand-off commits beyond main, here or in another repo
+    # the ticket names by path, whose agent/<ID> the merge lands: STD-701, lotar DEV-1138) goes Done here instead
     # of to a review and a merge that fails with "no commit named after <ID>": the job wrapper's "Finished: leave
     # status and assignee" beat the fix prompt's step 5 four times (STD-699). The review rules below skip such work;
-    # when git fails, work matches neither, and the review runs as before. A hand-back still replaces this status.
+    # when git fails here, work matches neither, and the review runs as before; git failing in another repo leaves
+    # this repo's answer. A hand-back still replaces this status.
     - name: "Fix done without commits: Done"
       when:
         all:
@@ -357,8 +360,9 @@ automation:
                  what the fix agent claims), its related tickets, the owner decisions it touches (docs/decisions, the
                  ticket's quotes), this repo's AGENTS.md, and the recent commits to the touched files on main
                  (git log -5 <main> -- <file>), which may have changed what the fix relies on.
-                 Before you rerun checks: when ~/Development/standards/repos.json gives this repo an "install"
-                 (npm ci), run it in your worktree, without asking; it fails: say so in the outcome.
+                 Before you rerun checks: run node ~/Development/standards/scripts/worktree.ts create in your
+                 worktree, without asking, not the bare "install" from repos.json: it installs only where the
+                 lockfiles changed and keeps lotar's cloned node_modules (STD-780); it fails: say so in the outcome.
               3. Check: it does all that "Done when" asks and nothing the ticket didn't ask (a "Done when" the fix
                  agent wrote must cover what the ticket asked, not only what it built); each claim that relies on
                  something outside the change holds (another check, a config or rule that uses the code, "still
@@ -476,7 +480,7 @@ automation:
             status: Blocked
     - name: "Review lifecycle"
       when:
-        assignee: &reviewers { matches: '^@review(-claude|-light)?$|^@review(-retry|-light)?-after-(claude|codex)$' }
+        assignee: &reviewers { matches: '^@review(-claude|-light)?$|^@review(-retry|-light)?-after-(claude|codex|antigravity)$' }
       on:
         job_started:
           set:
@@ -529,12 +533,16 @@ automation:
               2. Rebase onto main. Resolve a conflict only when you are certain both sides' intent is kept (for
                  example separate hunks in a list); otherwise git rebase --abort, comment the conflicting files and
                  what each side wanted, and hand back.
-                 Then, when ~/Development/standards/repos.json gives this repo an "install" (npm ci), run it in your
-                 worktree, without asking, so the checks run on the rebased lockfile (lotar DEV-556). It fails: hand
-                 back.
+                 Then run node ~/Development/standards/scripts/worktree.ts create in your worktree, without asking,
+                 not the bare "install" from repos.json, so the checks run on the rebased lockfile (lotar DEV-556):
+                 it installs only where the lockfiles changed and keeps lotar's cloned node_modules (STD-780). It
+                 fails: hand back.
               3. Run the checks this repo's AGENTS.md names (agent.merge checks in .tasks/config.yml, where set), in
                  your worktree: the full suites, which only the merge runs (owner 2026-11-22, lotar DEV-797). One
-                 fails: hand back. Each in the foreground, timeout up to an hour, its exit code unpiped (no | tail).
+                 fails because of the branch (it passes on main): comment the failure and its cause, set the status to
+                 InProgress and the assignee to the fix profile that made the commits (@fix when unclear) and stop;
+                 the second time on this ticket, or one that fails on main too: hand back (owner 2026-12-09,
+                 STD-777). Each in the foreground, timeout up to an hour, its exit code unpiped (no | tail).
                  One still running at the timeout moves to the background: wait for it in foreground until loops on
                  its output file, never by ending your turn: the job ends with it (STD-330).
                  Skip a check the fix or rework comment says passed on the commit that is still HEAD (the rebase
@@ -586,7 +594,7 @@ automation:
             status: Reviewing
     - name: "Docs-only check lifecycle"
       when:
-        assignee: &docs-check { matches: '^@review-docs-after-(claude|codex)$' }
+        assignee: &docs-check { matches: '^@review-docs-after-(claude|codex|antigravity)$' }
       on:
         job_started:
           set:
@@ -635,6 +643,21 @@ automation:
             tags: [docs-only]
           agent: *review
         job_failed: *docs-review-codex
+    # A docs-only fix that ran on Gemini, Claude's second usage fallback (STD-661), gets its full review on Claude.
+    - name: "Docs-only check failed: review after Gemini"
+      when:
+        all:
+          - assignee: "@review-docs-after-antigravity"
+          - not: { tags: { any: [review-passed] } }
+      on:
+        job_completed: &docs-review-gemini
+          set:
+            assignee: "@review-after-antigravity"
+            status: Reviewing
+          remove:
+            tags: [docs-only]
+          agent: *review
+        job_failed: *docs-review-gemini
     # A review job that ends without a verdict (neither review-passed nor review-blocked) gets its prompt once more as the
     # next turn of the same reviewer's session (an unchanged assignee starts no job, so tell_agent), then mallox decides
     # (STD-567, STD-133: "no merges without review").
@@ -756,8 +779,8 @@ automation:
       when:
         all:
           - any:
-              - assignee: { matches: '^@review(-after-(claude|codex))?$' }
-              - all: [{ assignee: { matches: '^@review-light(-after-(claude|codex))?$' } }, { tags: { any: [small-diff] } }]
+              - assignee: { matches: '^@review(-after-(claude|codex|antigravity))?$' }
+              - all: [{ assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' } }, { tags: { any: [small-diff] } }]
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
       on:
@@ -793,7 +816,7 @@ automation:
                  questions); set the status to HelpNeeded, assign the ticket to mallox and stop.
                  He answers in this thread, also while your job still runs: finish steps 2 and 3, then start the
                  review with lotar automation run "Answered in the thread: review after Claude" --select 'id:${{ticket.id}}'
-                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"). The rule skips a ticket
+                 (you on Claude Sonnet: "... light review"; on Codex: "... review on Claude"; on Gemini: "... review after Gemini"). The rule skips a ticket
                  an agent still holds; then the job's end moves it on.
               2. Amend the earlier commit (it isn't pushed), signed, never with --no-verify, message
                  "${{ticket.id}} ${{ticket.title}}". Don't merge or push.
@@ -807,7 +830,7 @@ automation:
     - name: "Review blocked: back to @fix-retry"
       when:
         all:
-          - assignee: { matches: '^@review(-claude|-retry-after-(claude|codex))$' }
+          - assignee: { matches: '^@review(-claude|-retry-after-(claude|codex|antigravity))$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
       on:
@@ -821,7 +844,7 @@ automation:
     - name: "Review blocked: back to @fix-light"
       when:
         all:
-          - assignee: { matches: '^@review-light(-after-(claude|codex))?$' }
+          - assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
           - not: { tags: { any: [small-diff] } }
@@ -839,7 +862,7 @@ automation:
     - name: "Research check blocked: back to @research"
       when:
         all:
-          - assignee: { matches: '^@review-light(-after-(claude|codex))?$' }
+          - assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' }
           - tags: { any: [review-blocked] }
           - not: { tags: { any: [review-returned] } }
           - type: Research
@@ -870,7 +893,7 @@ automation:
                  question, set the status to HelpNeeded, assign the ticket to mallox and stop.
                  He answers in this thread, also while your job still runs: finish steps 2 and 3, then start the
                  check with lotar automation run "Answered in the thread: source check" --select 'id:${{ticket.id}}'
-                 (on Codex, use "... source check on Claude"). The rule skips a ticket an agent still holds; then the job's end moves it on.
+                 (on Codex or Gemini, use "... source check on Claude"). The rule skips a ticket an agent still holds; then the job's end moves it on.
               2. Amend the write-up commit (it isn't pushed), signed, never with --no-verify, message
                  "${{ticket.id}} ${{ticket.title}}". Don't merge or push.
               3. Comment the outcome: what you did about each finding, the commit hash. Leave status and assignee:
@@ -880,8 +903,8 @@ automation:
       when:
         all:
           - any:
-              - assignee: { matches: '^@review(-after-(claude|codex))?$' }
-              - all: [{ assignee: { matches: '^@review-light(-after-(claude|codex))?$' } }, { tags: { any: [small-diff] } }]
+              - assignee: { matches: '^@review(-after-(claude|codex|antigravity))?$' }
+              - all: [{ assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' } }, { tags: { any: [small-diff] } }]
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
           - not: { tags: { any: [review-returned-twice] } }
@@ -897,7 +920,7 @@ automation:
     - name: "Review blocked again: rework on @fix-retry"
       when:
         all:
-          - assignee: { matches: '^@review(-claude|-retry-after-(claude|codex))$' }
+          - assignee: { matches: '^@review(-claude|-retry-after-(claude|codex|antigravity))$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
           - not: { tags: { any: [review-returned-twice] } }
@@ -912,7 +935,7 @@ automation:
     - name: "Review blocked again: rework on @fix-light"
       when:
         all:
-          - assignee: { matches: '^@review-light(-after-(claude|codex))?$' }
+          - assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
           - not: { tags: { any: [review-returned-twice] } }
@@ -929,7 +952,7 @@ automation:
     - name: "Research check blocked again: rework on @research"
       when:
         all:
-          - assignee: { matches: '^@review-light(-after-(claude|codex))?$' }
+          - assignee: { matches: '^@review-light(-after-(claude|codex|antigravity))?$' }
           - tags: { any: [review-blocked] }
           - tags: { any: [review-returned] }
           - not: { tags: { any: [review-returned-twice] } }
@@ -1619,7 +1642,8 @@ automation:
     # Manual: the owner answered in the agent's T3 thread after its job had ended (it handed the ticket back), and the
     # agent finished the work there. No job ends then, so no "Fix done" rule fires (STD-109, LOCA-319). The agent runs
     # the one for its own model, as its prompt says: after Claude, "on Claude" after Codex (named for the profile it
-    # assigns; every review runs on Gemini first, STD-666), light after Sonnet.
+    # assigns; every review runs on Gemini first, STD-666), after Gemini (that review runs on Claude, STD-661), light
+    # after Sonnet.
     # Always pass --select.
     - name: "Answered in the thread: review after Claude"
       when: &answered
@@ -1663,6 +1687,25 @@ automation:
             status: Reviewing
           agent: *review
           run: *inbox
+    # A fix that ran on Gemini, Claude's second usage fallback after Codex (STD-661): its review runs on Claude.
+    - name: "Answered in the thread: review after Gemini"
+      when: *answered
+      on:
+        manual:
+          set:
+            assignee: "@review-after-antigravity"
+            status: Reviewing
+          agent: *review
+          run: *inbox
+    - name: "Answered in the thread: light review after Gemini"
+      when: *answered
+      on:
+        manual:
+          set:
+            assignee: "@review-light-after-antigravity"
+            status: Reviewing
+          agent: *review
+          run: *inbox
     # A Research write-up reworked after his answer in the thread gets the source check, not a code review (STD-307).
     - name: "Answered in the thread: source check"
       when: &answered-research
@@ -1691,7 +1734,7 @@ automation:
     - name: "Stalled: restart the pinned review"
       when:
         all:
-          - assignee: &pinned-review { matches: '^@review(-retry|-light)?-after-(claude|codex)$' }
+          - assignee: &pinned-review { matches: '^@review(-retry|-light)?-after-(claude|codex|antigravity)$' }
           - not: { type: Research }
       on:
         manual:
