@@ -300,7 +300,7 @@ or journal data. Unavailable locks and pending recovery are reported explicitly.
 
 ### `agent_send_message`
 - **Params:** `id` (running job ID, required), `message` (required).
-- **Behavior:** Only supported for runners that accept stdin input (currently Claude). A job another process runs (the queue worker) gets the message through its session.
+- **Behavior:** Works for a running job of every runner except `command`, which does not take messages. A job another process runs (the queue worker) gets the message through its session.
 - **Response:** Updated job details.
 
 ## Schema Tool

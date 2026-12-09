@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:31.790311+00:00
-modified: 2026-12-09T05:38:35.140903+00:00
+modified: 2026-12-09T05:59:39.678925+00:00
 relationships:
   related:
   - DEV-1175
@@ -55,8 +55,34 @@ comments:
     - **Main**: the commits main has gained since (`aa9530e38`, `657e57efe`) don't touch these files; `git merge-tree` merges cleanly.
     - No UI or instruction changes; no stray files. The "no ticket comment while a job end waits" choice is in the ticket's "Done when" as an agent decision, not the owner's.
     - No minor findings filed.
+- date: 2026-12-09T05:57:38.317671+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1201` is in `main`.
+
+    - Rebased `agent/DEV-1201` onto `main` (`aa9530e383fa`): `cf7757e4b692`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `cf7757e4b692`: https://github.com/localtaskrepo/lotar/actions/runs/48238898124
+    - Fast-forwarded `main` to `cf7757e4b692`
+    - Amended the pending `.tasks` changes into the merged commit: `852e706fdac1`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 852e706fd
+      what: 'DEV-1201 Job end: an early config or ticket read error loses the end rules; a crashing finding check passes; loop guard counts only in-process jobs'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48238898124'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48238898124'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48238898124'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f4b00ab443f1dabd482a3b1ec2c5eb7f05812ebcf59b06f1439154b5281f3a6
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: medium. Not verified by a run.
 
@@ -87,6 +113,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-08T10:25:33.064047+00:00
   actor: claude
@@ -136,3 +163,14 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T05:57:40.125160+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T05:59:39.678925+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'

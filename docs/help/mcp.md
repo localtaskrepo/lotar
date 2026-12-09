@@ -133,7 +133,7 @@ The registry binds every advertised tool to its handler; `tools/list` returns ex
 | `agent_status` | Get an agent job's status by id. |
 | `agent_list_jobs` | List agent jobs with queue statistics. |
 | `agent_cancel` | Cancel a running or queued agent job. |
-| `agent_send_message` | Send a follow-up stdin message to a running agent job. |
+| `agent_send_message` | Send a follow-up message to a running agent job (every runner except `command`). |
 
 Handshake/control methods include:
 - initialize(params: { protocolVersion, capabilities, clientInfo }) -> { protocolVersion, capabilities, serverInfo, instructions }; malformed params return `-32602` Invalid params

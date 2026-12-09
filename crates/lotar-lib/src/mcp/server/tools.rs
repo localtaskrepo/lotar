@@ -1862,7 +1862,7 @@ fn make_agent_cancel_tool() -> Value {
 fn make_agent_send_message_tool() -> Value {
     json!({
         "name": "agent_send_message",
-        "description": "Send a follow-up message to a running agent job via stdin. Only supported for runners that accept stdin input (currently Claude). Returns updated job details.",
+        "description": "Send a follow-up message to a running agent job, as the next turn of its session. Works for a running job of every runner except `command`, which does not take messages; a job another process runs (the queue worker) gets it through its session. Returns updated job details.",
         "inputSchema": {
             "type": "object",
             "properties": {
