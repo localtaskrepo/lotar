@@ -1,25 +1,32 @@
 title: CLI lotar agent run (no --wait) queues through its own check-and-queue, not AgentJobService::queue_job
-status: Todo
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T04:22:47.020334+00:00
-modified: 2026-12-09T04:22:49.017453+00:00
+modified: 2026-12-09T11:47:31.781075+00:00
 relationships:
   related:
   - DEV-1184
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00cbd33819755453ce8736716ec8e59f2ada9fbf75018be65b738480812f0b66
 description: |-
   Found by the review of DEV-1184 (2026-12-08).
 
   ## What
-  DEV-1184's ticket asked for "One 'start a job' entry in lotar-agent for all three surfaces". The fix added `AgentJobService::queue_job` (`crates/lotar-agent/src/services/agent_job_service/api.rs:65`) for MCP only; the CLI `queue_run` (`crates/lotar-lib/src/cli/handlers/agent.rs:111`) still does its own `preflight` + canonical id + `AgentQueueService::enqueue`, without a job id. The two differ on purpose today: an entry with a job id skips the worker's stage and prerequisite checks (`agent_queue_service.rs:1848,1854`), and the CLI treats "already queued" as a notice, MCP as an error.
+  DEV-1184's ticket asked for "One 'start a job' entry in lotar-agent for all three surfaces". The fix added `AgentJobService::queue_job` (`crates/lotar-agent/src/services/agent_job_service/api.rs:65`) for MCP only; the CLI `queue_run` (`crates/lotar-lib/src/cli/handlers/agent.rs:111`) still does its own `preflight` + canonical id + `AgentQueueService::enqueue`, without a job id. The two differ on purpose today: an entry with a job id skips the worker's stage and prerequisite checks (`agent_queue_service.rs:1898,1904`), and the CLI treats "already queued" as a notice, MCP as an error.
 
   ## Fix
   Decide whether CLI-queued jobs should carry a job id (then `lotar agent run` can print it and `queue_job` serves both), or keep the split and say why in `queue_job`'s doc comment.
 
+  Decision (fix agent, 2026-12-09): keep the split. A job id would change what `lotar agent run` does (skip the worker's stage and prerequisite checks, refuse a ticket another agent's job holds, fail on "already queued"); the ticket accepts either outcome, so the behavior-preserving one is taken.
+
   ## Done when
-  - [ ] One check-and-queue function in lotar-agent serves CLI and MCP, or the doc comment on `queue_job` says why the CLI queues without a job id.
+  - [ ] The doc comment on `AgentJobService::queue_job` says why the CLI queues without a job id: what a job id changes at the worker (stage and prerequisite checks skipped), at enqueue (refused while any job-id entry or the same agent's entry for the ticket is queued or taken) and for the caller (MCP error vs CLI notice).
+  - [ ] The doc comment on the CLI's `queue_run` points to `queue_job` and says it queues like an automation-queued entry on purpose.
+  - [ ] No behavior change: `lotar agent run` without `--wait` still prints `Queued <TICKET> for <agent>` or the "already queued" notice (exit 0), JSON `queued`/`ticket`/`agent` unchanged; a failed check still exits non-zero with nothing queued. MCP `agent_run` unchanged.
+  - [ ] `cargo clippy`/lint clean for the changed files.
 tags:
 - backend
 - agent
@@ -29,3 +36,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:46:39.865016+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:46:42.324550+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00cbd33819755453ce8736716ec8e59f2ada9fbf75018be65b738480812f0b66
+- at: 2026-12-09T11:47:31.781075+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -2 lines

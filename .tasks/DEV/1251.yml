@@ -1,14 +1,16 @@
 title: 'check_lock test a_busy_check_runs_to_its_end fails under load: move it to the wall-clock group'
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T04:22:16.720857+00:00
-modified: 2026-12-09T04:22:22.620998+00:00
+modified: 2026-12-09T11:46:38.665775+00:00
 relationships:
   related:
   - DEV-1190
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57a8740492747bfbf0c5bba0d1ee7c447ddfec9aa6327470ccbf28988041922c
 description: |-
   Found by the DEV-1190 review. `cargo nextest run -p lotar-agent -E 'test(merge::tests) | test(check_lock)'` failed once in `services::agent_job_service::check_lock::tests::a_busy_check_runs_to_its_end` (4.1 s) at load average 57, right after a build; it passed alone 4 times and in the same set twice at load 80. It relies on a busy `sh` loop getting 1% of a core within a 1 s STALL. DEV-1190 didn't change its path (one check per watch).
 
@@ -28,3 +30,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:46:35.802255+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:46:38.665775+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57a8740492747bfbf0c5bba0d1ee7c447ddfec9aa6327470ccbf28988041922c

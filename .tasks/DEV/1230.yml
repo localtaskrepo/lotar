@@ -1,16 +1,17 @@
 title: A harnessmux session whose owner pid was reused stays 'in use' for good
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T17:30:53.450372+00:00
-modified: 2026-12-09T11:32:58.369217+00:00
+modified: 2026-12-09T11:47:37.100507+00:00
 relationships:
   related:
   - DEV-1194
   - DEV-1272
   - DEV-1195
+  - DEV-1234
 comments:
 - date: 2026-12-09T11:15:41.836470+00:00
   author: claude
@@ -52,8 +53,49 @@ comments:
     - No commits to the touched files on `main` since `8507ba022` was branched. No stray files.
     - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent a_session_owner_whose_pid_was_reused` passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed. `rustfmt --check` on both files passed.
     - Minor, filed as [DEV-1272](https://lotar.pyxzl.net/task/DEV-1272): `session_owner` was inserted between `end_session`'s doc comment and the function (`agent_runner.rs:474-480`), so the DEV-1195 text now documents `session_owner` and `end_session` has none.
+- date: 2026-12-09T11:43:35.535732+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1230` is in `main`.
+
+    - Rebased `agent/DEV-1230` onto `main` (`8cd921ccc1f1`): `b5a9edbd9bf2`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `b5a9edbd9bf2`: https://github.com/localtaskrepo/lotar/actions/runs/48292539977
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1230` onto `main` (`5f4b093da67e`): `4e629e99f3b3`
+    - The CI run passed on `b5a9edbd9bf2`, and the rebase onto `main` was clean: `4e629e99f3b3` landed without a new run
+    - Fast-forwarded `main` to `4e629e99f3b3`
+    - Amended the pending `.tasks` changes into the merged commit: `c4d3ed4ce771`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 5f4b093da
+      what: 'DEV-1238 Hosted push and fetch to an agent host have no time limit: a hung git on the host blocks set-up and job end'
+    - hash: c4d3ed4ce
+      what: DEV-1230 A harnessmux session whose owner pid was reused stays 'in use' for good
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292539977, on `b5a9edbd9bf2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292539977, on `b5a9edbd9bf2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48292539977, on `b5a9edbd9bf2` before a clean rebase'
+- date: 2026-12-09T11:47:32.795351+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: c4d3ed4ce7719f8944ae9e86415245c3cd8e734a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09ed657069d65a12c7f6e86bbc510548bd3365586f7ef51b893e9a9d155b15aa
+releases:
+- 27
 description: |-
   Found by the DEV-1194 review. Read from the code, not run.
 
@@ -129,3 +171,31 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T11:43:37.079832+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T11:47:31.001881+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T11:47:33.125716+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T11:47:35.049557+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T11:47:37.100507+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done

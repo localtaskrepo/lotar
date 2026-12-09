@@ -1,0 +1,29 @@
+title: 'Load supervisor: a T3 thread lotar takes over can''t be paused, its agent started before the job''s started_at'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T11:47:17.285502+00:00
+modified: 2026-12-09T11:47:26.058570+00:00
+relationships:
+  related:
+  - DEV-1250
+  - DEV-1241
+description: |-
+  Found in the review of DEV-1250.
+
+  - DEV-1250 (`processes_of`, `crates/lotar-agent/src/services/agent_job_service/load_pause.rs`) spares every process working in the job's worktree that started before the job's `started_at`, and everything below it.
+  - A T3 thread lotar takes over (`crates/lotar-agent/src/services/agent_job_service/resumed.rs:737`) gets `started_at` = the takeover time. A T3 job has no runner process, so a pause relies on the worktree alone. The thread's agent process likely works in the worktree and started before the takeover, so it and every build it starts later count as the owner's: a load pause of that job stops nothing.
+  - Same, smaller: a process that `prepare_worktree` leaves running in a worktree the job made (before `started_at` is set in `run.rs`) is no longer paused.
+
+  ## Done when
+
+  - [ ] A load pause of a taken-over T3 job stops the thread's agent processes in its worktree (e.g. the process start bound is the resumed thread's own start, or the agent process is a root), while the owner's processes from before the original job stay running.
+  - [ ] A unit test covers a taken-over job's pause.
+history:
+- at: 2026-12-09T11:47:26.058570+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

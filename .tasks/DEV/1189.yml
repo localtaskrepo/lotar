@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T11:31:59.390533+00:00
+modified: 2026-12-09T11:43:35.006304+00:00
 relationships:
   related:
   - DEV-1175
@@ -213,6 +213,47 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1189` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1189` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T11:43:25.998719+00:00
+  author: claude
+  text: |-
+    Merge stopped: the new sccache tests fail on CI (Linux), so the branch isn't landed.
+
+    - Rebased onto main `8cd921ccc` → `82a50b92e`. The `docs/help/agent.md:24` conflict was resolved as the review said: main's line plus the DEV-1189 sccache parenthetical. `npm ci` ran.
+    - CI run [48292407194](https://github.com/localtaskrepo/lotar/actions/runs/48292407194): lint and smoke pass, but both new tests fail:
+      - Rust `check_lock::tests::a_check_that_waits_on_the_compile_cache_runs_to_its_end`: `Ok(124)` instead of `Ok(5)`. The client did wait (no exit 7), so the stall rule never saw an `sccache` process.
+      - JS `scripts/tests/check-lock.test.mjs:449`: "Ended this run after 3 s … no CPU progress".
+    - Likely cause (not verified): on Linux, `ps -o comm=` reads `/proc/<pid>/comm`. Node 24 (CI runs v24.22.3) seems to rename its main thread, so the link to node named `sccache` doesn't show up as `sccache`. macOS shows the link's name, which is why the review's reruns there passed. A possible fix: a client whose comm stays `sccache` on Linux, such as a copied `sleep` binary instead of a link, or a small compiled program.
+    - Deleted `merge/DEV-1189`. Nothing landed on main and nothing was pushed.
+  report:
+    commits:
+    - hash: 82a50b92e
+      what: DEV-1189 rebased onto main 8cd921ccc, not landed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48292407194 lint jobs passed
+    - command: npm run -s test:agent
+      result: failed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48292407194, both new sccache tests fail on Linux
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48292407194
+    next: 'Fix agent: make the fake sccache client show as sccache on Linux, rerun CI'
+- date: 2026-12-09T11:43:26.712150+00:00
+  author: claude
+  text: |-
+    The new sccache tests fail on CI's Linux (node's process doesn't show as sccache in ps). Send it back to a fix agent?
+
+    Options:
+    - fix: Back to a fix agent with this diagnosis (recommended)
+    - owner: You fix it yourself
+  question:
+    options:
+    - key: fix
+      label: Back to a fix agent with this diagnosis
+    - key: owner
+      label: You fix it yourself
+    recommended: fix
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -241,8 +282,6 @@ description: |-
 tags:
 - backend
 - agent
-- retry-fix
-- fix-retried
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -427,3 +466,24 @@ history:
   - field: tags
     old: backend, agent, retry-fix, fix-retried, review-passed
     new: backend, agent, retry-fix, fix-retried
+- at: 2026-12-09T11:43:34.614490+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, retry-fix, fix-retried
+    new: backend, agent, live-pending
+- at: 2026-12-09T11:43:34.798349+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-09T11:43:35.006304+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent

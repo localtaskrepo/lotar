@@ -17,8 +17,8 @@ use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -1447,8 +1447,11 @@ impl AgentQueueService {
         // until it exits; this worker takes the folder over then.
         let mut waiting: Vec<PathBuf> = folders[1..].to_vec();
         take_free_locks(&mut held, &mut waiting);
+        // The folders it runs now: only their queues show its error and have
+        // it cleared, not those their own worker still runs (DEV-1239).
+        let running = Arc::new(Mutex::new(held_folders(&held)));
         if login_path {
-            install_panic_hook(folders.clone());
+            install_panic_hook(Arc::clone(&running));
             complete_path_from_login_shell();
         }
 
@@ -1466,7 +1469,7 @@ impl AgentQueueService {
                 restore_taken(folder)?;
             }
             let mut exhausted_error = None;
-            let mut passed = false;
+            let mut cleared: HashSet<PathBuf> = HashSet::new();
             loop {
                 let upgraded = upgraded.load(Ordering::SeqCst);
                 if upgraded && !handed_off {
@@ -1479,15 +1482,18 @@ impl AgentQueueService {
                     join_new_folders(&own, &held, &mut waiting);
                     take_free_locks(&mut held, &mut waiting);
                 }
+                *running.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = held_folders(&held);
                 for (folder, _) in &held {
                     if let Some(err) = Self::worker_pass(folder, upgraded)? {
                         exhausted_error = Some(err);
                     }
                 }
-                // A worker that runs a round clears what the last one failed on (DEV-1074).
-                if !passed {
-                    passed = true;
-                    folders.iter().for_each(|folder| clear_worker_error(folder));
+                // A worker that runs a round clears what the last one failed
+                // on (DEV-1074), also on a folder it took over since.
+                for (folder, _) in &held {
+                    if cleared.insert(folder.clone()) {
+                        clear_worker_error(folder);
+                    }
                 }
 
                 let stats = AgentJobService::queue_stats();
@@ -1512,7 +1518,7 @@ impl AgentQueueService {
         })();
         // Its stderr goes nowhere: the queue shows why it stopped (DEV-1074).
         if let Err(err) = &result {
-            folders.iter().for_each(|folder| record_worker_error(folder, &err.to_string()));
+            held.iter().for_each(|(folder, _)| record_worker_error(folder, &err.to_string()));
         }
         // Even a queue/config I/O failure must not kill dispatched job threads.
         loop {
@@ -1524,7 +1530,7 @@ impl AgentQueueService {
         }
         // A worker that handed the queue on leaves the taken entries to the
         // next one: they may be that worker's, mid-start.
-        let mut ran: Vec<PathBuf> = held.iter().map(|(folder, _)| folder.clone()).collect();
+        let mut ran = held_folders(&held);
         for (folder, lock) in held {
             // Entries a failed queue write left taken go back for the next worker.
             let _ = restore_taken(&folder);
@@ -1845,6 +1851,10 @@ fn try_worker_lock(tasks_dir: &Path) -> LoTaRResult<Option<std::fs::File>> {
         return Ok(None);
     }
     Ok(Some(file))
+}
+
+fn held_folders(held: &[(PathBuf, std::fs::File)]) -> Vec<PathBuf> {
+    held.iter().map(|(folder, _)| folder.clone()).collect()
 }
 
 /// Add to `waiting` the folders an instance serves with `own` now that this
@@ -3263,10 +3273,12 @@ fn record_worker_error(tasks_dir: &Path, error: &str) {
 /// A panic in any thread aborts the worker process (release `panic =
 /// "abort"`) and its stderr goes nowhere: the hook leaves the panic where the
 /// queue shows why the worker stopped, then runs the default hook (DEV-1196).
-fn install_panic_hook(folders: Vec<PathBuf>) {
+/// `running`: the folders the worker runs at the time (DEV-1239).
+fn install_panic_hook(running: Arc<Mutex<Vec<PathBuf>>>) {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let error = panic_error(info);
+        let folders = running.lock().map_or_else(|poisoned| poisoned.into_inner().clone(), |folders| folders.clone());
         folders.iter().for_each(|folder| record_worker_error(folder, &error));
         previous(info);
     }));
@@ -3347,7 +3359,7 @@ mod tests {
         std::fs::create_dir_all(queue_dir()).unwrap();
         let tasks = dir.path().join(".tasks");
         std::fs::create_dir_all(&tasks).unwrap();
-        install_panic_hook(vec![tasks.clone()]);
+        install_panic_hook(Arc::new(Mutex::new(vec![tasks.clone()])));
 
         let joined = thread::Builder::new().name("job-reader".into()).spawn(|| panic!("invalid time")).unwrap().join();
         let _ = std::panic::take_hook();
@@ -5748,6 +5760,37 @@ mod tests {
         lock.unlock().unwrap();
         drop(lock);
         assert!(worker_slot_free(&second).unwrap());
+    }
+
+    /// DEV-1239: an instance worker that fails shows its error only on the
+    /// queues it ran; a folder its own worker still runs stays active.
+    #[test]
+    fn a_failed_instance_worker_leaves_a_folder_its_own_worker_runs_active() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let _home = EnvGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1");
+        let first = prioritized_queue(&dir.path().join("first"), &[("PRQ-1", "high")]);
+        let second = prioritized_queue(&dir.path().join("second"), &[("PRQ-2", "high")]);
+        queue(&first, "PRQ-1", "local");
+        queue(&second, "PRQ-2", "local");
+        crate::services::instance::record_instance(&[first.clone(), second.clone()], None).unwrap();
+        // A policy error the config load refuses: the profile's host isn't in `agent.hosts`.
+        std::fs::write(first.join("config.yml"), "agents:\n  bad:\n    runner: claude\n    host: nowhere\n").unwrap();
+        // The second folder's own worker runs; an older error of its stays its own.
+        let own = try_worker_lock(&second).unwrap().expect("second lock");
+        record_worker_error(&second, "its own worker's old error");
+
+        let failed = AgentQueueService::run_worker_with(&first, false).expect_err("the instance worker fails on its config");
+
+        assert!(AgentQueueService::worker_error(&first).is_some_and(|error| error == failed.to_string()), "{failed}");
+        assert_eq!(AgentQueueService::worker_error(&second).as_deref(), Some("its own worker's old error"), "neither recorded nor cleared");
+        clear_worker_error(&second);
+        let pending = AgentQueueService::list_pending(&second).unwrap();
+        assert_eq!(AgentQueueService::worker_state(&second, &pending, None, None).0, WorkerState::Active);
+        let pending = AgentQueueService::list_pending(&first).unwrap();
+        assert_eq!(AgentQueueService::worker_state(&first, &pending, None, None).0, WorkerState::Stopped);
+        own.unlock().unwrap();
     }
 
     /// DEV-865: this process's queued jobs and the queue file's tickets are
