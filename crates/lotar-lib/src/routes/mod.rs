@@ -74,6 +74,24 @@ pub(super) fn sprint_patch_from_request(payload: &SprintUpdateRequest) -> crate:
     crate::services::sprint_service::SprintMetadataPatch::from_request(payload)
 }
 
+/// `{"data": <body>}` for a typed `api_types` response.
+pub(super) fn data_json(status: u16, body: &impl serde::Serialize) -> HttpResponse {
+    envelope_json(status, "data", body)
+}
+
+/// `{"error": ApiErrorPayload}`, the body of every error response.
+fn error_json(status: u16, code: &str, message: String) -> HttpResponse {
+    envelope_json(status, "error", &crate::api_types::ApiErrorPayload { code: code.to_string(), message, details: None })
+}
+
+/// Goes through a JSON value, so the keys come out sorted as with `json!`.
+fn envelope_json(status: u16, key: &str, body: &impl serde::Serialize) -> HttpResponse {
+    match serde_json::to_value(body) {
+        Ok(value) => ok_json(status, json!({ key: value })),
+        Err(e) => json_serialize_error(e),
+    }
+}
+
 #[expect(clippy::needless_pass_by_value, reason = "callers pass owned JSON values")]
 pub(super) fn ok_json(status: u16, v: serde_json::Value) -> HttpResponse {
     json_response(status, &v).unwrap_or_else(json_serialize_error)
@@ -93,18 +111,13 @@ pub(super) fn resolve_repo_tasks_paths() -> Result<(std::path::PathBuf, std::pat
     Ok((repo_root, tasks_rel))
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "callers pass owned temporaries (format!/json!/errors), so taking ownership keeps call sites simple")]
 pub(super) fn bad_request(msg: String) -> HttpResponse {
-    ok_json(400, json!({"error": {"code": "INVALID_ARGUMENT", "message": msg}}))
-}
-
-pub(super) fn internal(v: serde_json::Value) -> HttpResponse {
-    ok_json(500, v)
+    error_json(400, "INVALID_ARGUMENT", msg)
 }
 
 /// 500 response in the shared `{"error": {"code": "INTERNAL", ...}}` envelope.
 pub(super) fn internal_error(message: impl std::fmt::Display) -> HttpResponse {
-    internal(json!({"error": {"code": "INTERNAL", "message": message.to_string()}}))
+    error_json(500, "INTERNAL", message.to_string())
 }
 
 /// Resolve the tasks directory for a request, or the 500 response to return.
@@ -145,16 +158,14 @@ pub(super) fn config_write_response(
         crate::api_events::emit_config_updated(actor.as_deref());
     }
     let strings = |items: &[crate::config::validation::errors::ValidationError]| items.iter().map(ToString::to_string).collect::<Vec<_>>();
-    ok_json(
+    data_json(
         200,
-        json!({
-            "data": {
-                "updated": updated,
-                "warnings": strings(&validation.warnings),
-                "info": strings(&validation.info),
-                "errors": strings(&validation.errors),
-            }
-        }),
+        &crate::api_types::AutomationSetResponse {
+            updated,
+            warnings: strings(&validation.warnings),
+            info: strings(&validation.info),
+            errors: strings(&validation.errors),
+        },
     )
 }
 
@@ -166,12 +177,11 @@ pub(super) fn load_merged_config(resolver: &TasksDirectoryResolver) -> Result<cr
 
 /// 409: the resource changed since the caller read it (DEV-301).
 pub(super) fn conflict(msg: &str) -> HttpResponse {
-    ok_json(409, json!({"error": {"code": "CONFLICT", "message": msg}}))
+    error_json(409, "CONFLICT", msg.to_string())
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "callers pass owned temporaries (format!/json!/errors), so taking ownership keeps call sites simple")]
 pub(super) fn not_found(msg: String) -> HttpResponse {
-    ok_json(404, json!({"error": {"code": "NOT_FOUND", "message": msg}}))
+    error_json(404, "NOT_FOUND", msg)
 }
 
 /// Map a typed service error onto the canonical REST error envelope

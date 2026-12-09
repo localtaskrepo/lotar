@@ -39,9 +39,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 .to_string(),
             })
             .collect();
-        let installed = crate::services::agent_runner::installed_agent_clis();
+        let installed = crate::services::agent_runner::installed_agent_clis().into_iter().map(str::to_string).collect();
 
-        ok_json(200, json!({"data": {"profiles": profiles, "installed_runners": installed, "project": project}}))
+        data_json(200, &crate::api_types::AgentProfilesResponse { profiles, installed_runners: installed, project })
     });
 
     // POST /api/agents/profiles — add one agent profile to the config.

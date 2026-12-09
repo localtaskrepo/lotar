@@ -11,7 +11,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         payload.quota_function = None;
 
         match crate::services::agent_job_service::AgentJobService::start_api_job(payload, &resolver) {
-            Ok(job) => ok_json(201, json!({"data": {"job": job}})),
+            Ok(job) => data_json(201, &crate::api_types::AgentJobCreateResponse { job }),
             Err(err) => bad_request(err.to_string()),
         }
     });
@@ -61,7 +61,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             _ => return bad_request("Missing job id".into()),
         };
         match try_response!(job_with_events(&id)) {
-            Some((job, _)) => ok_json(200, json!({"data": {"job": job}})),
+            Some((job, _)) => data_json(200, &crate::api_types::AgentJobStatusResponse { job }),
             None => not_found(format!("Job '{}' not found", id)),
         }
     });
@@ -74,7 +74,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             _ => return bad_request("Missing job id".into()),
         };
         match try_response!(job_with_events(&id)) {
-            Some((job, events)) => ok_json(200, json!({"data": {"job": job, "events": events}})),
+            Some((job, events)) => data_json(200, &crate::api_types::AgentJobLogsResponse { job, events }),
             None => not_found(format!("Job '{}' not found", id)),
         }
     });
@@ -88,7 +88,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         let resolver = try_response!(job_resolver(&id));
         match crate::services::agent_job_service::AgentJobService::run_inputs_in(&resolver.path, &id) {
-            Some(inputs) => ok_json(200, json!({"data": {"inputs": inputs}})),
+            Some(inputs) => data_json(200, &crate::api_types::AgentJobInputsResponse { inputs }),
             None => not_found(format!("Job '{}' not found", id)),
         }
     });
@@ -130,7 +130,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         let resolver = try_response!(job_resolver(&id));
         match crate::services::agent_job_service::AgentJobService::t3_thread_in(&resolver.path, &id) {
-            Some(Ok(thread)) => ok_json(200, json!({"data": {"thread": thread}})),
+            Some(Ok(thread)) => data_json(200, &crate::api_types::AgentJobT3ThreadResponse { thread }),
             Some(Err(err)) => bad_request(err),
             None => not_found(format!("Job '{}' not found", id)),
         }
@@ -145,7 +145,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(_) => AgentJobService::cancel_job(&payload.id),
         };
         match cancelled {
-            Ok(Some(job)) => ok_json(200, json!({"data": {"cancelled": true, "job": job}})),
+            Ok(Some(job)) => data_json(200, &crate::api_types::AgentJobCancelResponse { cancelled: true, job: Some(job) }),
             Ok(None) => not_found(format!("Job '{}' not found", payload.id)),
             Err(err) => bad_request(err.to_string()),
         }
@@ -157,7 +157,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         "POST",
         "/api/jobs/cancel-all",
         |_req: &HttpRequest| match crate::services::agent_job_service::AgentJobService::cancel_all_jobs() {
-            Ok(jobs) => ok_json(200, json!({"data": {"cancelled": jobs.len(), "jobs": jobs}})),
+            Ok(jobs) => data_json(200, &crate::api_types::AgentJobCancelAllResponse { cancelled: jobs.len(), jobs }),
             Err(err) => bad_request(err.to_string()),
         },
     );
@@ -204,7 +204,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/jobs/message", |req: &HttpRequest| {
         let payload: crate::api_types::AgentJobMessageRequest = try_response!(parse_body(req));
         match crate::services::agent_job_service::AgentJobService::send_message(&payload.id, &payload.message) {
-            Ok(job) => ok_json(200, json!({"data": {"accepted": true, "job": job}})),
+            Ok(job) => data_json(200, &crate::api_types::AgentJobMessageResponse { accepted: true, job }),
             Err(err) => bad_request(err.to_string()),
         }
     });
@@ -214,7 +214,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("POST", "/api/jobs/answer", |req: &HttpRequest| {
         let payload: crate::api_types::AgentJobAnswerRequest = try_response!(parse_body(req));
         match crate::services::agent_job_service::AgentJobService::answer_question(&payload.id, &payload.request, &payload.option) {
-            Ok(job) => ok_json(200, json!({"data": {"accepted": true, "job": job}})),
+            Ok(job) => data_json(200, &crate::api_types::AgentJobMessageResponse { accepted: true, job }),
             Err(err) => bad_request(err.to_string()),
         }
     });

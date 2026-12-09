@@ -5,17 +5,15 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
         let project = req.query.get("project").map(|s| s.as_str());
         match AutomationService::inspect(resolver.path.as_path(), project) {
-            Ok(val) => ok_json(
+            Ok(val) => data_json(
                 200,
-                json!({
-                    "data": {
-                        "scope": val.scope.as_str(),
-                        "source": val.source.as_str(),
-                        "scope_exists": val.scope_exists,
-                        "scope_yaml": val.scope_yaml,
-                        "effective_yaml": val.effective_yaml,
-                    }
-                }),
+                &crate::api_types::AutomationInspectResponse {
+                    scope: val.scope.as_str().to_string(),
+                    source: val.source.as_str().to_string(),
+                    scope_exists: val.scope_exists,
+                    scope_yaml: val.scope_yaml,
+                    effective_yaml: val.effective_yaml,
+                },
             ),
             Err(e) => internal_error(e.to_string()),
         }
@@ -25,16 +23,14 @@ pub(super) fn register(api_server: &mut ApiServer) {
 
     api_server.register_handler("POST", "/api/automation/set", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
-        let body: serde_json::Value = match parse_body_or_empty(req) {
+        let body: crate::api_types::AutomationSetRequest = match parse_body_or_empty(req) {
             Ok(body) => body,
             Err(response) => return response,
         };
-        let yaml = match body.get("yaml").and_then(|v| v.as_str()) {
-            Some(value) => value,
-            None => return bad_request("Missing yaml payload".to_string()),
+        let Some(yaml) = body.yaml.as_deref() else {
+            return bad_request("Missing yaml payload".to_string());
         };
-        let project = body.get("project").and_then(|v| v.as_str());
-        match AutomationService::set(resolver.path.as_path(), project, yaml) {
+        match AutomationService::set(resolver.path.as_path(), body.project.as_deref(), yaml) {
             Ok(outcome) => config_write_response(&resolver, outcome.updated, &outcome.validation),
             Err(e) => bad_request(e.to_string()),
         }

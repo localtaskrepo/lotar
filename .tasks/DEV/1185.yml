@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:24:49.646252+00:00
-modified: 2026-12-09T04:47:17.663112+00:00
+modified: 2026-12-09T04:56:03.055873+00:00
 relationships:
   related:
   - DEV-1174
@@ -84,6 +84,30 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48229823692'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T04:55:55.317726+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1185 is on `main` as `fd390450d`.
+
+    - Rebase conflict in `crates/lotar-lib/tests/integration.rs`: both sides added a `mod` line (`dev1184_mcp_agent_jobs_test`, `dev1185_task_body_parsing_test`); kept both.
+    - `npm ci` ran in the worktree after the rebase.
+    - Lint, test:agent and smoke passed on CI run `48231140310` for rebased `0e646e32f`; `merge/DEV-1185` deleted.
+    - Fast-forwarded main, amended the `.tasks` changes (1184, 1185, 1190, 1234) into the commit, pushed `c83e462f3..fd390450d`.
+    - No rules or config files changed: no `lotar trust` needed.
+  report:
+    commits:
+    - hash: fd390450d
+      what: DEV-1185 task body parser shared by REST and MCP, one sprint delete
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48231140310 on 0e646e32f (same tree as fd390450d)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48231140310
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48231140310
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4a97263c2b09081358e5414a4d1778558448ca991b42e64ab747f820dd5e8c4
 description: |-
@@ -115,6 +139,7 @@ description: |-
   - [ ] `docs/help/mcp-tools.md`, the REST help and the changelog say MCP callers that send unknown keys now get errors.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-08T10:24:51.218757+00:00
   actor: claude
@@ -179,3 +204,9 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-09T04:56:03.055873+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending

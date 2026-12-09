@@ -1248,7 +1248,7 @@ pub struct AgentJobCancelResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentJobCancelAllResponse {
     pub cancelled: usize,
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    #[serde(default)]
     pub jobs: Vec<AgentJob>,
 }
 
@@ -1263,7 +1263,9 @@ pub struct AutomationInspectResponse {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AutomationSetRequest {
-    pub yaml: String,
+    /// Required: `None` only so the route can answer "Missing yaml payload".
+    #[serde(default)]
+    pub yaml: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub project: Option<String>,
 }
@@ -1551,6 +1553,12 @@ pub struct AgentQueueMoveResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentProfilesResponse {
     pub profiles: Vec<AgentProfileInfo>,
+    /// Agent CLIs found on the server's PATH.
+    #[serde(default)]
+    pub installed_runners: Vec<String>,
+    /// Project the profiles were resolved for (the default project when none was asked for).
+    #[serde(default)]
+    pub project: Option<String>,
 }
 
 /// Basic info about an agent profile
@@ -1599,31 +1607,9 @@ pub struct AgentProfileCreateRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AgentJobLogEntry {
-    pub kind: String,
-    /// Stable per-job event identity: positive, starts at 1, strictly
-    /// monotonic for the job's lifetime, and never reused after in-memory
-    /// log truncation. Matches the `sequence` sent on SSE `agent_job_*`
-    /// events for lossless REST/SSE cache joins.
-    pub sequence: u64,
-    pub at: String,
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub message: Option<String>,
-    /// The tool call of an `agent_job_tool` entry (DEV-766).
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub tool: Option<AgentJobTool>,
-    /// The whole plan of an `agent_job_plan` entry (DEV-774); empty when the agent cleared it.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub plan: Option<Vec<AgentJobPlanEntry>>,
-    /// The turn of an `agent_job_transcript` entry (DEV-909).
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub transcript: Option<AgentJobTranscriptRef>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AgentJobLogsResponse {
     pub job: AgentJob,
-    pub events: Vec<AgentJobLogEntry>,
+    pub events: Vec<AgentJobEvent>,
 }
 
 /// `GET /api/jobs/inputs`: what the job's run went in with, `null` when its log has no record (jobs from before
@@ -2967,6 +2953,64 @@ pub struct SyncResponse {
     pub report_entries: Vec<SyncReportEntry>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectCreateRequest {
+    /// Required: empty only so the route can answer "Project name is required".
+    #[serde(default)]
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub prefix: Option<String>,
+    /// A non-string value is kept as its JSON text.
+    #[serde(skip_serializing_if = "Option::is_none", default, deserialize_with = "deserialize_text_values")]
+    pub values: Option<BTreeMap<String, String>>,
+}
+
+fn deserialize_text_values<'de, D>(deserializer: D) -> Result<Option<BTreeMap<String, String>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let values = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match values {
+        Some(serde_json::Value::Object(map)) => Some(
+            map.into_iter()
+                .map(|(key, value)| match value {
+                    serde_json::Value::String(text) => (key, text),
+                    other => (key, other.to_string()),
+                })
+                .collect(),
+        ),
+        _ => None,
+    })
+}
+
+/// The `error` object of every REST error response: `{"error": ApiErrorPayload}`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ApiErrorPayload {
+    pub code: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReferenceSnippetLineDTO {
+    pub number: usize,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReferenceSnippetDTO {
+    pub path: String,
+    pub start_line: usize,
+    pub end_line: usize,
+    pub highlight_start: usize,
+    pub highlight_end: usize,
+    pub lines: Vec<ReferenceSnippetLineDTO>,
+    pub has_more_before: bool,
+    pub has_more_after: bool,
+    pub total_lines: usize,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3088,40 +3132,67 @@ mod tests {
         .unwrap();
         assert!(matches!(payload.capacity_points, Some(None)));
     }
-}
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ProjectCreateRequest {
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub prefix: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub values: Option<BTreeMap<String, String>>,
-}
+    // DEV-1183: the agent, automation and project routes serialize through these types; they must keep the JSON the
+    // routes built by hand before.
+    #[test]
+    fn job_cancel_all_response_sends_an_empty_jobs_list() {
+        let body = serde_json::to_value(AgentJobCancelAllResponse { cancelled: 0, jobs: Vec::new() }).unwrap();
+        assert_eq!(body, json!({"cancelled": 0, "jobs": []}));
+    }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ReferenceSnippetLineDTO {
-    pub number: usize,
-    pub text: String,
-}
+    #[test]
+    fn job_cancel_and_message_responses_carry_the_job() {
+        let job = AgentJob { id: "job-1".into(), ..AgentJob::default() };
+        let cancel = serde_json::to_value(AgentJobCancelResponse { cancelled: true, job: Some(job.clone()) }).unwrap();
+        assert_eq!(cancel["cancelled"], json!(true));
+        assert_eq!(cancel["job"]["id"], json!("job-1"));
+        let message = serde_json::to_value(AgentJobMessageResponse { accepted: true, job }).unwrap();
+        assert_eq!(message["accepted"], json!(true));
+        assert_eq!(message["job"]["id"], json!("job-1"));
+    }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ReferenceSnippetDTO {
-    pub path: String,
-    pub start_line: usize,
-    pub end_line: usize,
-    pub highlight_start: usize,
-    pub highlight_end: usize,
-    pub lines: Vec<ReferenceSnippetLineDTO>,
-    pub has_more_before: bool,
-    pub has_more_after: bool,
-    pub total_lines: usize,
-}
+    #[test]
+    fn job_logs_response_keeps_null_event_messages() {
+        let event = AgentJobEvent { kind: "agent_job_started".into(), sequence: 1, at: "2026-12-08T00:00:00Z".into(), ..AgentJobEvent::default() };
+        let body = serde_json::to_value(AgentJobLogsResponse { job: AgentJob::default(), events: vec![event] }).unwrap();
+        assert_eq!(body["events"], json!([{"kind": "agent_job_started", "sequence": 1, "at": "2026-12-08T00:00:00Z", "message": null}]));
+    }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ApiErrorPayload {
-    pub code: String,
-    pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub details: Option<serde_json::Value>,
+    #[test]
+    fn job_inputs_response_sends_null_without_a_record() {
+        assert_eq!(serde_json::to_value(AgentJobInputsResponse { inputs: None }).unwrap(), json!({"inputs": null}));
+    }
+
+    #[test]
+    fn agent_profiles_response_sends_runners_and_a_null_project() {
+        let body = serde_json::to_value(AgentProfilesResponse { profiles: Vec::new(), installed_runners: vec!["claude".into()], project: None }).unwrap();
+        assert_eq!(body, json!({"profiles": [], "installed_runners": ["claude"], "project": null}));
+    }
+
+    #[test]
+    fn automation_set_request_tells_a_missing_yaml_apart() {
+        let missing: AutomationSetRequest = serde_json::from_value(json!({"project": "DEV"})).unwrap();
+        assert!(missing.yaml.is_none());
+        let empty: AutomationSetRequest = serde_json::from_value(json!({"yaml": ""})).unwrap();
+        assert_eq!(empty.yaml.as_deref(), Some(""));
+    }
+
+    #[test]
+    fn project_create_request_keeps_non_string_values_as_json_text() {
+        let body: ProjectCreateRequest = serde_json::from_value(json!({"values": {"a": "x", "b": 3, "c": true}})).unwrap();
+        assert!(body.name.is_empty());
+        let values = body.values.unwrap();
+        assert_eq!(values.get("a").map(String::as_str), Some("x"));
+        assert_eq!(values.get("b").map(String::as_str), Some("3"));
+        assert_eq!(values.get("c").map(String::as_str), Some("true"));
+        let ignored: ProjectCreateRequest = serde_json::from_value(json!({"name": "P", "values": "nope"})).unwrap();
+        assert!(ignored.values.is_none());
+    }
+
+    #[test]
+    fn api_error_payload_leaves_out_missing_details() {
+        let body = serde_json::to_value(ApiErrorPayload { code: "NOT_FOUND".into(), message: "gone".into(), details: None }).unwrap();
+        assert_eq!(body, json!({"code": "NOT_FOUND", "message": "gone"}));
+    }
 }
