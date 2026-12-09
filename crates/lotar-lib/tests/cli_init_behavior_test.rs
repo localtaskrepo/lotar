@@ -240,7 +240,7 @@ fn agent_templates_produce_a_project_their_automation_can_drive() {
         common::reset_lotar_test_environment();
         let tmp = TempDir::new().unwrap();
         let project = format!("--project={prefix}");
-        let template_arg = format!("--template={template}");
+        let template_arg = format!("--workflow={template}");
         run_ok(&["init", "--yes", &project, &template_arg], tmp.path());
 
         let project_dir = tmp.path().join(".tasks").join(prefix);
@@ -302,7 +302,7 @@ fn agent_templates_produce_a_project_their_automation_can_drive() {
 fn agent_team_template_validates_and_names_only_its_own_statuses_and_agents() {
     common::reset_lotar_test_environment();
     let tmp = TempDir::new().unwrap();
-    run_ok(&["init", "--yes", "--project=TEAM", "--template=agent-team"], tmp.path());
+    run_ok(&["init", "--yes", "--project=TEAM", "--workflow=agent-team"], tmp.path());
     let validated = run_ok(&["config", "validate", "--project=TEAM"], tmp.path());
     assert!(validated.contains("Automation (TEAM) rules are valid"), "{validated}");
 
@@ -409,4 +409,16 @@ fn walkdir(root: &Path) -> Vec<std::path::PathBuf> {
         }
     }
     out
+}
+
+#[test]
+fn init_template_flag_is_removed_with_a_hint() {
+    // DEV-1181: `--template` was an alias of `--workflow`.
+    common::reset_lotar_test_environment();
+    let tmp = TempDir::new().unwrap();
+    let out = run(&["config", "init", "--template", "agile"], tmp.path());
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("'--template' was removed; write `--workflow`"), "{stderr}");
+    assert!(!tmp.path().join(".tasks").exists());
 }

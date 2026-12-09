@@ -71,7 +71,7 @@ These flags work with every command:
 | --- | --- |
 | `--format text\|json` | Output style. Use `json` for scripts; `table`, `markdown`, and `md` are aliases for text, not separate renderers. |
 | `--tasks-dir <PATH>` | Use a different `.tasks` workspace (created if missing). |
-| `--project, -p <PREFIX>` | Force the project context. `lotar serve` ignores it; use `--port` there. |
+| `--project, -p <PREFIX>` | Force the project context. `lotar serve` refuses it (it serves every project); `-p` there is the port. |
 | `--log-level <level>`, `--verbose` | Diagnostic output. |
 
 ```bash
@@ -99,7 +99,7 @@ No configuration is needed to start: LoTaR writes defaults on first use. Change 
 lotar config show                       # merged configuration
 lotar config show --project=backend     # including project overrides
 lotar config templates                  # default, agile, kanban
-lotar init --template=agile --project=mobile   # same as `lotar config init`
+lotar init --workflow=agile --project=mobile   # same as `lotar config init`
 
 lotar config set server_port 9000
 lotar config set issue_states Todo,InProgress,Review,Done --project=backend

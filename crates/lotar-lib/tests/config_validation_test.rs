@@ -17,7 +17,6 @@ fn base_project_config() -> ProjectConfig {
     config.agent_context_enabled = Some(true);
     config.agent_instructions = None;
     config.agents = None;
-    config.agent_automation = None;
     config.agent_worktree = None;
     config
 }
@@ -78,7 +77,6 @@ fn test_global_config_validation_valid() {
         agent_logs_dir: None,
         agent_instructions: None,
         agents: Default::default(),
-        agent_automation: Default::default(),
         agent_worktree: Default::default(),
         agent_merge: None,
         agent_memory_gate: Default::default(),
@@ -160,7 +158,6 @@ fn test_global_config_validation_privileged_port_warning() {
         agent_logs_dir: None,
         agent_instructions: None,
         agents: Default::default(),
-        agent_automation: Default::default(),
         agent_worktree: Default::default(),
         agent_merge: None,
         agent_memory_gate: Default::default(),
@@ -255,7 +252,6 @@ fn test_global_config_validation_empty_lists_error() {
         agent_logs_dir: None,
         agent_instructions: None,
         agents: Default::default(),
-        agent_automation: Default::default(),
         agent_worktree: Default::default(),
         agent_merge: None,
         agent_memory_gate: Default::default(),
@@ -346,7 +342,6 @@ fn test_global_config_validation_invalid_defaults() {
         agent_logs_dir: None,
         agent_instructions: None,
         agents: Default::default(),
-        agent_automation: Default::default(),
         agent_worktree: Default::default(),
         agent_merge: None,
         agent_memory_gate: Default::default(),
@@ -432,7 +427,6 @@ fn test_global_config_duplicate_entries_warning() {
         agent_logs_dir: None,
         agent_instructions: None,
         agents: Default::default(),
-        agent_automation: Default::default(),
         agent_worktree: Default::default(),
         agent_merge: None,
         agent_memory_gate: Default::default(),

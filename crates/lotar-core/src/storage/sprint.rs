@@ -6,7 +6,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::types::{TaskChange, TaskChangeLogEntry};
+use crate::types::TaskChangeLogEntry;
 
 /// Warning raised during sprint canonicalization.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -421,4 +421,3 @@ impl SprintActual {
 }
 
 pub type SprintHistoryEntry = TaskChangeLogEntry;
-pub type SprintHistoryChange = TaskChange;

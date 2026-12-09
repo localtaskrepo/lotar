@@ -89,7 +89,7 @@ fn status_formats_report_the_exact_transition() {
 fn config_show_formats_expose_resolved_configuration() {
     let fixtures = TestFixtures::new();
     let temp_dir = fixtures.temp_dir.path();
-    run(temp_dir, &["config", "init", "--template=default"]);
+    run(temp_dir, &["config", "init", "--workflow=default"]);
     run(temp_dir, &["config", "set", "default_project", "DEMO", "--global"]);
 
     let json = stdout_of(&run(temp_dir, &["config", "show", "--format=json"]));

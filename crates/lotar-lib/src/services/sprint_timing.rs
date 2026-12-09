@@ -222,7 +222,3 @@ pub fn resolve_burndown_window(
 
     Ok((start, end))
 }
-
-pub fn format_calendar_date_basic(value: Timestamp) -> String {
-    value.strftime("%Y-%m-%d").to_string()
-}

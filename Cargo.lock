@@ -1601,7 +1601,6 @@ dependencies = [
  "blake3",
  "clap",
  "ctor",
- "dirs",
  "dtor",
  "fs2",
  "ignore",

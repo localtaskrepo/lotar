@@ -4,8 +4,6 @@ use crate::output::{LogLevel, OutputFormat, OutputRenderer};
 use crate::storage::identity::{TaskId, TaskLocation};
 use crate::storage::safety::{atomic_write_file, validate_project_prefix, with_storage_lock};
 use crate::storage::task::Task;
-#[cfg(test)]
-use crate::utils::project::generate_project_prefix;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -579,61 +577,6 @@ impl StorageOperations {
 
     fn is_safe_folder_name(name: &str) -> bool {
         crate::storage::safety::is_valid_project_prefix(name) || name.eq_ignore_ascii_case("default")
-    }
-
-    /// Get or create a project prefix, ensuring it's unique and consistent
-    #[cfg(test)]
-    pub fn get_or_create_project_prefix(root_path: &Path, project_name: &str) -> Result<String, String> {
-        // Check if we already have a folder for this exact project name
-        let direct_path = root_path.join(project_name);
-        if direct_path.exists() && direct_path.is_dir() {
-            return Ok(project_name.to_string());
-        }
-
-        // Generate the expected prefix for this project name
-        let expected_prefix = generate_project_prefix(project_name);
-
-        // Check if a folder with this prefix already exists
-        let prefix_path = root_path.join(&expected_prefix);
-        if prefix_path.exists() && prefix_path.is_dir() {
-            // Verify this is for the same project by checking config
-            let config_path = crate::utils::paths::project_config_path(root_path, &expected_prefix);
-            if config_path.exists()
-                && let Ok(content) = fs::read_to_string(&config_path)
-                && let Ok(config) = serde_yaml_ng::from_str::<crate::config::types::ProjectConfig>(&content)
-            {
-                // Check if the project name in config matches (either exact or prefix)
-                if config.project_name == project_name || config.project_name == expected_prefix {
-                    return Ok(expected_prefix);
-                }
-            }
-        }
-
-        // If no existing folder found, generate a new unique prefix
-        Self::generate_unique_folder_prefix(root_path, project_name)
-    }
-
-    /// Generate a unique folder name (prefix) for a project
-    #[cfg(test)]
-    pub fn generate_unique_folder_prefix(root_path: &Path, project_name: &str) -> Result<String, String> {
-        // Generate candidate prefix using the shared utility
-        let candidate = generate_project_prefix(project_name);
-
-        // Check if this folder name is available
-        if !root_path.join(&candidate).exists() {
-            return Ok(candidate);
-        }
-
-        // If collision, try variations with numbers
-        for i in 1..=99 {
-            let candidate_with_number = if candidate.len() >= 4 { format!("{}{:02}", &candidate[..2], i) } else { format!("{}{}", candidate, i) };
-
-            if !root_path.join(&candidate_with_number).exists() {
-                return Ok(candidate_with_number);
-            }
-        }
-
-        Err(format!("Could not generate unique prefix for project '{}'", project_name))
     }
 }
 

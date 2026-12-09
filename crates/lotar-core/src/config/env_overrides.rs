@@ -152,7 +152,3 @@ pub fn env_signature() -> String {
         .collect::<Vec<_>>()
         .join("|")
 }
-
-pub fn env_vars_for_key(key: &str) -> Option<&'static [&'static str]> {
-    ENV_OVERRIDE_DEFINITIONS.iter().find(|definition| definition.key == key).map(|definition| definition.env_vars)
-}

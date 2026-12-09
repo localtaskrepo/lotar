@@ -1,12 +1,7 @@
-use crate::storage::task::Task;
-use crate::types::{Priority, TaskStatus, TaskType};
 use clap::ValueEnum;
 use serde::Serialize;
-use std::fmt::{self, Write as FmtWrite};
+use std::fmt;
 use std::io::{self, IsTerminal, Write};
-
-mod json;
-mod text;
 
 #[derive(Debug, Clone, ValueEnum, Default)]
 pub enum OutputFormat {
@@ -84,90 +79,6 @@ pub struct TaskDisplayInfo {
     pub child_progress: Option<crate::api_types::ChildProgressDTO>,
 }
 
-pub trait Outputable {
-    fn to_text(&self) -> String;
-    fn to_table_row(&self) -> Vec<String>;
-    fn table_headers() -> Vec<&'static str>;
-}
-
-// Implement Outputable for Task
-impl Outputable for Task {
-    fn to_text(&self) -> String {
-        let status_key = self.status.as_str().trim().to_ascii_lowercase().replace([' ', '_', '-'], "");
-        let status_emoji = match status_key.as_str() {
-            "todo" => "📋",
-            "inprogress" => "🚧",
-            "verify" => "🔍",
-            "blocked" => "🚫",
-            "done" => "✅",
-            _ => "•",
-        };
-
-        let priority_str = self.priority.to_string();
-        let priority_color = priority_str;
-
-        let type_str = self.task_type.to_string();
-        let type_styled = type_str;
-
-        let mut output = format!("{} {} [{}] - {} ({})", status_emoji, self.title.clone(), type_styled, priority_color, self.status);
-
-        if let Some(assignee) = &self.assignee {
-            let _ = write!(output, " - 👤 {}", assignee);
-        }
-
-        if let Some(due_date) = &self.due_date {
-            let _ = write!(output, " - 📅 {}", due_date);
-        }
-
-        if !self.tags.is_empty() {
-            let _ = write!(output, " - 🏷️  {}", self.tags.join(", "));
-        }
-
-        output
-    }
-
-    fn to_table_row(&self) -> Vec<String> {
-        vec![
-            self.title.clone(),
-            self.status.to_string(),
-            self.priority.to_string(),
-            self.task_type.to_string(),
-            self.assignee.as_deref().unwrap_or("-").to_owned(),
-            self.due_date.as_deref().unwrap_or("-").to_owned(),
-            self.effort.as_deref().unwrap_or("-").to_owned(),
-            if self.tags.is_empty() { String::from("-") } else { self.tags.join(", ") },
-        ]
-    }
-
-    fn table_headers() -> Vec<&'static str> {
-        vec!["Title", "Status", "Priority", "Type", "Assignee", "Due Date", "Effort", "Tags"]
-    }
-}
-
-// Implement Outputable for a simple task summary struct
-#[derive(Debug, Serialize)]
-pub struct TaskSummary {
-    pub id: String,
-    pub title: String,
-    pub status: TaskStatus,
-    pub priority: Priority,
-    pub task_type: TaskType,
-}
-
-impl Outputable for TaskSummary {
-    fn to_text(&self) -> String {
-        format!("[{}] {} - {} ({}, {})", self.id, self.title, self.status, self.priority, self.task_type)
-    }
-
-    fn to_table_row(&self) -> Vec<String> {
-        vec![self.id.clone(), self.title.clone(), self.status.to_string(), self.priority.to_string(), self.task_type.to_string()]
-    }
-
-    fn table_headers() -> Vec<&'static str> {
-        vec!["ID", "Title", "Status", "Priority", "Type"]
-    }
-}
-
 pub struct OutputRenderer {
     pub format: OutputFormat,
     log_level: LogLevel,
@@ -191,20 +102,6 @@ impl OutputRenderer {
     }
 
     // removed unused transitional helper to satisfy clippy dead_code
-
-    pub fn render_single<T: Outputable + Serialize>(&self, item: &T) -> String {
-        match self.format {
-            OutputFormat::Text => self.render_text_single(item),
-            OutputFormat::Json => self.render_json_single(item),
-        }
-    }
-
-    pub fn render_list<T: Outputable + Serialize>(&self, items: &[T], title: Option<&str>) -> String {
-        match self.format {
-            OutputFormat::Text => self.render_text_list(items, title),
-            OutputFormat::Json => self.render_json_list(items),
-        }
-    }
 
     pub fn render_success(&self, message: impl fmt::Display) -> String {
         let message = message.to_string();
@@ -288,29 +185,7 @@ impl OutputRenderer {
         };
         self.emit_raw_stdout(&body);
     }
-
-    // Private implementation methods
-    fn render_text_single<T: Outputable>(&self, item: &T) -> String {
-        text::render_text_single(item)
-    }
-
-    fn render_text_list<T: Outputable>(&self, items: &[T], title: Option<&str>) -> String {
-        // use pretty_json as a proxy for verbosity in text mode as well for now
-        text::render_text_list(items, title, self.pretty_json)
-    }
-
-    fn render_json_single<T: Serialize>(&self, item: &T) -> String {
-        json::render_json_single(item, self.pretty_json)
-    }
-
-    fn render_json_list<T: Serialize>(&self, items: &[T]) -> String {
-        json::render_json_list(items, self.pretty_json)
-    }
-
-    // Markdown/Table output removed
 }
-
-// ProgressIndicator removed as unused; reintroduce if interactive progress becomes necessary.
 
 // Thin logging helpers: gated by log level and routed to stderr to avoid corrupting stdout payloads.
 impl OutputRenderer {
@@ -341,12 +216,6 @@ impl OutputRenderer {
     pub fn log_debug(&self, message: impl fmt::Display) {
         if self.log_level.allows(LogLevel::Debug) {
             let _ = writeln!(io::stderr(), "🐞 {}", message);
-        }
-    }
-
-    pub fn log_trace(&self, message: impl fmt::Display) {
-        if self.log_level.allows(LogLevel::Trace) {
-            let _ = writeln!(io::stderr(), "🔎 {}", message);
         }
     }
 }

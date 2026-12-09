@@ -53,7 +53,7 @@
       <p>
         Profiles can also set <code>model</code>, <code>effort</code>, <code>permissions</code> and
         <code>instructions</code>. For a full implement → test → merge workflow, start a project from the
-        <code>agent-pipeline</code> template: <code>lotar init --template agent-pipeline</code>.
+        <code>agent-pipeline</code> template: <code>lotar init --workflow agent-pipeline</code>.
       </p>
     </details>
   </UiCard>

@@ -753,9 +753,6 @@ pub fn merge_global_config_with(base: &mut GlobalConfig, override_config: Global
     if !override_config.agents.is_empty() {
         base.agents.extend(override_config.agents);
     }
-    if keys.has("agent_automation") || override_config.agent_automation != defaults.agent_automation {
-        base.agent_automation = override_config.agent_automation;
-    }
     merge_agent_worktree(&mut base.agent_worktree, override_config.agent_worktree, keys);
     if override_config.agent_merge.is_some() {
         base.agent_merge = override_config.agent_merge;

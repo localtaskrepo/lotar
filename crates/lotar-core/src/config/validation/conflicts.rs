@@ -87,37 +87,6 @@ impl PrefixConflictDetector {
         result
     }
 
-    pub fn suggest_alternatives(&self, base_prefix: &str) -> Vec<String> {
-        let mut suggestions = Vec::new();
-        let base_upper = base_prefix.to_uppercase();
-
-        // Try numbered variants
-        for i in 1..=9 {
-            let candidate = format!("{}{}", base_upper, i);
-            if !self.existing_prefixes.contains(&candidate) {
-                suggestions.push(candidate);
-                if suggestions.len() >= 3 {
-                    break;
-                }
-            }
-        }
-
-        // Try character variations
-        if suggestions.len() < 3 {
-            for suffix in ["X", "V2", "NEW"] {
-                let candidate = format!("{}{}", base_upper, suffix);
-                if !self.existing_prefixes.contains(&candidate) {
-                    suggestions.push(candidate);
-                    if suggestions.len() >= 3 {
-                        break;
-                    }
-                }
-            }
-        }
-
-        suggestions
-    }
-
     fn are_similar(&self, a: &str, b: &str) -> bool {
         if a.len() != b.len() {
             return false;

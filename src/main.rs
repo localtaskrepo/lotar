@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use std::env;
 
 use lotar::cli::handlers::assignee::{AssigneeArgs, AssigneeHandler};
@@ -26,47 +26,11 @@ fn resolve_tasks_directory_with_override(override_path: Option<&str>) -> Result<
     )
 }
 
-/// Check if a string is a valid command name
+/// Whether `command` names a subcommand or one of its aliases.
 fn is_valid_command(command: &str) -> bool {
-    matches!(
-        command,
-        "add"
-            | "list"
-            | "ls"
-            | "show"
-            | "view"
-            | "edit"
-            | "update"
-            | "automation"
-            | "status"
-            | "priority"
-            | "assignee"
-            | "due-date"
-            | "effort"
-            | "comment"
-            | "task"
-            | "tasks"
-            | "config"
-            | "scan"
-            | "pull"
-            | "push"
-            | "serve"
-            | "whoami"
-            | "trust"
-            | "usage"
-            | "verify"
-            | "stats"
-            | "sprint"
-            | "release"
-            | "changelog"
-            | "mcp"
-            | "git"
-            | "completions"
-            | "init"
-            | "sync"
-            | "agent"
-    )
+    Cli::command().find_subcommand(command).is_some()
 }
+
 fn main() {
     // Automation and agent jobs react to task changes through these (DEV-634).
     lotar::install_hooks();
@@ -152,34 +116,32 @@ fn main() {
     // Archived tasks are read-only unless the command was forced (DEV-4).
     let _archived_writes = lotar::storage::operations::allow_archived_writes(cli.force_archived);
 
-    // Machine-wide, so no tasks directory (DEV-862).
-    if let Commands::Usage { refresh } = cli.command {
-        let renderer = output::OutputRenderer::new(cli.format, if cli.verbose { output::LogLevel::Info } else { cli.log_level });
-        if let Err(error) = lotar::cli::handlers::usage::UsageHandler::execute(refresh, &renderer) {
-            renderer.emit_error(&error);
-            std::process::exit(1);
-        }
-        return;
-    }
-
     // Resolve tasks directory
     let relationship_command = matches!(&cli.command, Commands::Task { action: Some(TaskAction::Relationships(_)) } | Commands::Verify(_));
-    let resolved = if relationship_command {
-        TasksDirectoryResolver::resolve_read_only(cli.tasks_dir.as_deref(), None)
-    } else {
-        resolve_tasks_directory_with_override(cli.tasks_dir.as_deref())
-    };
-    let resolver = match resolved {
-        Ok(resolver) => {
-            lotar::utils::task_intel::set_workspace_root(&resolver.path);
-            resolver
+    let verify_command = matches!(cli.command, Commands::Verify(_));
+    let tasks_dir = cli.tasks_dir.clone();
+    let resolver = std::cell::LazyCell::new(move || {
+        let resolved = if relationship_command {
+            TasksDirectoryResolver::resolve_read_only(tasks_dir.as_deref(), None)
+        } else {
+            resolve_tasks_directory_with_override(tasks_dir.as_deref())
+        };
+        match resolved {
+            Ok(resolver) => {
+                lotar::utils::task_intel::set_workspace_root(&resolver.path);
+                resolver
+            }
+            Err(error) => {
+                let renderer = output::OutputRenderer::new(output::OutputFormat::Text, output::LogLevel::Warn);
+                renderer.emit_error(format_args!("Error resolving tasks directory: {}", error));
+                std::process::exit(if verify_command { lotar::cli::handlers::verify::EXIT_FAILED } else { 1 });
+            }
         }
-        Err(error) => {
-            let renderer = output::OutputRenderer::new(output::OutputFormat::Text, output::LogLevel::Warn);
-            renderer.emit_error(format_args!("Error resolving tasks directory: {}", error));
-            std::process::exit(if matches!(cli.command, Commands::Verify(_)) { lotar::cli::handlers::verify::EXIT_FAILED } else { 1 });
-        }
-    };
+    });
+    // `usage` is machine-wide, so it runs without a tasks directory (DEV-862).
+    if !matches!(cli.command, Commands::Usage { .. }) {
+        std::cell::LazyCell::force(&resolver);
+    }
 
     // Create output renderer
     let effective_level = if cli.verbose { output::LogLevel::Info } else { cli.log_level };
@@ -878,7 +840,7 @@ fn main() {
         Commands::Trust { status, revoke } => {
             lotar::cli::handlers::trust::TrustHandler::execute(status, revoke, &resolver, &renderer).inspect_err(|e| renderer.emit_error(e))
         }
-        Commands::Usage { .. } => Ok(()),
+        Commands::Usage { refresh } => lotar::cli::handlers::usage::UsageHandler::execute(refresh, &renderer).inspect_err(|e| renderer.emit_error(e)),
         Commands::Verify(args) => {
             // Its own exit codes: 1 blocking findings, 2 could not verify (DEV-138).
             let code = lotar::cli::handlers::verify::VerifyHandler::execute(args, &resolver, &renderer);

@@ -387,7 +387,7 @@ mod integration {
 
         // Step 2: Initialize project configuration
         let mut cmd = crate::common::lotar_cmd().unwrap();
-        cmd.current_dir(temp_dir).arg("config").arg("init").arg("--template=default").arg("--project=WorkflowTest").assert().success();
+        cmd.current_dir(temp_dir).arg("config").arg("init").arg("--workflow=default").arg("--project=WorkflowTest").assert().success();
 
         // Step 3: Scan and verify it works
         let mut cmd = crate::common::lotar_cmd().unwrap();

@@ -9,7 +9,7 @@
 # - a job with nothing to commit closes the ticket itself; a paused job says so once.
 # Every phase works in the ticket's own git worktree and branch.
 #
-# `lotar init --template agent-team` writes the `config:` block below into the
+# `lotar init --workflow agent-team` writes the `config:` block below into the
 # project config and the `automation:` block into the project's automation.yml.
 # Assign a ticket to @implement to start. Questions to the reporter come with
 # options: answering one (web UI, `lotar comment <ID> --answer <key>`) sends

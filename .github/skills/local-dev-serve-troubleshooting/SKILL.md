@@ -17,7 +17,7 @@ Notes:
 - `lotar serve` port flags: `-p <PORT>` and `--port <PORT>` both set the port. `serve` is the deliberate exception where `-p` means the port.
   - Correct: `lotar serve -p 9000` or `lotar serve --port 9000`
   - Also accepted: `lotar serve 9000` (positional port; kept for backward compatibility)
-  - `serve --project X` is accepted and ignored; `-p` before the subcommand (e.g. `lotar -p web serve`) still selects the global project.
+  - `serve --project X` fails with a hint that the flag was removed (the server serves every project); `-p` before the subcommand (e.g. `lotar -p web serve`) still selects the global project.
   - Running `serve` with no port configured anywhere prefers 8080 and moves to an OS-assigned port (with a warning) when it is busy; explicitly configured ports never move.
   - See: `docs/help/serve.md`
 

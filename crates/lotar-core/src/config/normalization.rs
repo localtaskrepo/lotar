@@ -2,7 +2,6 @@ use serde::de::DeserializeOwned;
 use serde_yaml_ng::Value;
 
 use crate::config::types::{ConfigError, GlobalConfig, ProjectConfig};
-use crate::types::TaskStatus;
 
 pub(crate) fn expand_dotted_keys(value: Value) -> Result<Value, ConfigError> {
     match value {
@@ -65,78 +64,6 @@ fn merge_values(a: Value, b: Value) -> Result<Value, ConfigError> {
         // Do not silently discard a malformed or conflicting representation.
         _ => Err(ConfigError::ParseError("Conflicting dotted and nested config keys".into())),
     }
-}
-
-// Normalize token strings to a tolerant, comparable form: camelCase/PascalCase -> snake, hyphens/spaces -> underscores, lowercased
-fn normalize_token(s: &str) -> String {
-    let mut out = String::with_capacity(s.len() + 4);
-    let mut prev_is_sep = false;
-    for (i, ch) in s.chars().enumerate() {
-        if ch == '-' || ch == ' ' || ch == '_' {
-            if !prev_is_sep {
-                out.push('_');
-                prev_is_sep = true;
-            }
-            continue;
-        }
-        prev_is_sep = false;
-        if ch.is_ascii_uppercase() {
-            if i > 0 {
-                // insert underscore for camel boundary if previous isn't sep or underscore
-                if !out.ends_with('_') {
-                    out.push('_');
-                }
-            }
-            out.push(ch.to_ascii_lowercase());
-        } else {
-            out.push(ch);
-        }
-    }
-    // collapse multiple underscores possibly introduced
-    let mut collapsed = String::with_capacity(out.len());
-    let mut last_us = false;
-    for c in out.chars() {
-        if c == '_' {
-            if !last_us {
-                collapsed.push('_');
-                last_us = true;
-            }
-        } else {
-            last_us = false;
-            collapsed.push(c);
-        }
-    }
-    collapsed.trim_matches('_').to_string()
-}
-
-fn parse_task_status_tolerant(s: &str) -> Option<TaskStatus> {
-    let original = s.trim();
-    if original.is_empty() {
-        return None;
-    }
-    match normalize_token(s).as_str() {
-        "todo" => Some(TaskStatus::from("Todo")),
-        "in_progress" | "inprogress" => Some(TaskStatus::from("InProgress")),
-        "verify" => Some(TaskStatus::from("Verify")),
-        "blocked" => Some(TaskStatus::from("Blocked")),
-        "done" => Some(TaskStatus::from("Done")),
-        _ => Some(TaskStatus::from(original)),
-    }
-}
-
-pub fn parse_issue_states_tolerant(v: Value) -> Option<crate::config::types::ConfigurableField<TaskStatus>> {
-    // Try strict first
-    if let Ok(cf) = serde_yaml_ng::from_value::<crate::config::types::ConfigurableField<TaskStatus>>(v.clone()) {
-        return Some(cf);
-    }
-    // Fallback vector of strings
-    if let Ok(list) = serde_yaml_ng::from_value::<Vec<String>>(v) {
-        let mapped: Vec<TaskStatus> = list.into_iter().filter_map(|s| parse_task_status_tolerant(&s)).collect();
-        if !mapped.is_empty() {
-            return Some(crate::config::types::ConfigurableField { values: mapped });
-        }
-    }
-    None
 }
 
 // Dotted aliases come from the field catalog (`crate::config::fields`) and
@@ -311,6 +238,20 @@ fn invalid_field_path<T: DeserializeOwned>(defaults: &serde_yaml_ng::Mapping, in
     (!path.is_empty()).then(|| path.iter().map(|key| key.as_str().map_or_else(|| "?".to_string(), str::to_string)).collect::<Vec<_>>().join("."))
 }
 
+/// Config fields that were removed: a file that still has one is refused,
+/// with what replaced it (`agent.automation`, DEV-152 and DEV-1181).
+fn refuse_removed_fields(input: &serde_yaml_ng::Mapping) -> Result<(), ConfigError> {
+    let nested = input.get("agent").and_then(Value::as_mapping).is_some_and(|agent| agent.contains_key("automation"));
+    if nested || input.contains_key("agent_automation") {
+        return Err(ConfigError::ParseError(
+            "Config field 'agent.automation' was removed: agent job status changes and reassignment are automation rules \
+             (on.job_started, on.job_completed, on.job_failed, on.job_cancelled). Remove the block; see `lotar help automation`"
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
 fn parse_config<T: DeserializeOwned>(content: &str, defaults: Value) -> Result<T, ConfigError> {
     let raw: Value = serde_yaml_ng::from_str(content).map_err(|_| ConfigError::ParseError("Invalid config YAML".into()))?;
     let raw = if raw.is_null()
@@ -325,6 +266,7 @@ fn parse_config<T: DeserializeOwned>(content: &str, defaults: Value) -> Result<T
     let mut data = expand_dotted_keys(raw)?;
     split_named_objects(&mut data)?;
     let input = data.as_mapping().ok_or_else(|| ConfigError::ParseError("Config root must be a mapping".into()))?;
+    refuse_removed_fields(input)?;
     let Value::Mapping(defaults) = defaults else {
         return Err(ConfigError::ParseError("Config defaults must be a mapping".into()));
     };
@@ -543,7 +485,7 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
     if cfg.scan_signal_words != defaults.scan_signal_words {
         scan.insert(Y::String("signal_words".into()), serde_yaml_ng::to_value(&cfg.scan_signal_words).unwrap_or(Y::Null));
     }
-    if let Some(patterns) = crate::config::types::maybe_scan_ticket_patterns(cfg) {
+    if let Some(patterns) = &cfg.scan_ticket_patterns {
         scan.insert(Y::String("ticket_patterns".into()), serde_yaml_ng::to_value(patterns).unwrap_or(Y::Null));
     }
     if cfg.scan_enable_ticket_words != defaults.scan_enable_ticket_words {
@@ -599,9 +541,6 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
     }
     if let Some(instructions) = &cfg.agent_instructions {
         agent.insert(Y::String("instructions".into()), serde_yaml_ng::to_value(instructions).unwrap_or(Y::Null));
-    }
-    if cfg.agent_automation != defaults.agent_automation {
-        agent.insert(Y::String("automation".into()), serde_yaml_ng::to_value(&cfg.agent_automation).unwrap_or(Y::Null));
     }
     if cfg.agent_worktree != defaults.agent_worktree {
         agent.insert(Y::String("worktree".into()), serde_yaml_ng::to_value(&cfg.agent_worktree).unwrap_or(Y::Null));
@@ -924,7 +863,7 @@ pub fn to_canonical_project_yaml(cfg: &ProjectConfig) -> String {
     if let Some(v) = &cfg.scan_signal_words {
         scan.insert(Y::String("signal_words".into()), serde_yaml_ng::to_value(v).unwrap_or(Y::Null));
     }
-    if let Some(patterns) = crate::config::types::maybe_project_scan_ticket_patterns(cfg) {
+    if let Some(patterns) = &cfg.scan_ticket_patterns {
         scan.insert(Y::String("ticket_patterns".into()), serde_yaml_ng::to_value(patterns).unwrap_or(Y::Null));
     }
     if let Some(enabled) = cfg.scan_enable_ticket_words {
@@ -989,12 +928,6 @@ pub fn to_canonical_project_yaml(cfg: &ProjectConfig) -> String {
         let entry = root.entry(Y::String("agent".into())).or_insert_with(|| Y::Mapping(serde_yaml_ng::Mapping::new()));
         if let Y::Mapping(map) = entry {
             map.insert(Y::String("instructions".into()), serde_yaml_ng::to_value(instructions).unwrap_or(Y::Null));
-        }
-    }
-    if let Some(automation) = &cfg.agent_automation {
-        let entry = root.entry(Y::String("agent".into())).or_insert_with(|| Y::Mapping(serde_yaml_ng::Mapping::new()));
-        if let Y::Mapping(map) = entry {
-            map.insert(Y::String("automation".into()), serde_yaml_ng::to_value(automation).unwrap_or(Y::Null));
         }
     }
     if let Some(worktree) = &cfg.agent_worktree {

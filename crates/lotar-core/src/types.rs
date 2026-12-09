@@ -506,11 +506,6 @@ pub struct ReviewFinding {
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
 }
 
-/// The newest review comment that is not deleted, if any.
-pub fn latest_review(comments: &[TaskComment]) -> Option<&TaskComment> {
-    comments.iter().rev().find(|comment| comment.review.is_some() && !comment.is_deleted())
-}
-
 /// Indexes of the question comments no answer points to, oldest first.
 /// Deleted comments count for nothing (DEV-809): a deleted question is
 /// withdrawn, and a deleted answer leaves its question open again.

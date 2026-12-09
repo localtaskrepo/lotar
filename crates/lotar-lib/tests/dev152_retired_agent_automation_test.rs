@@ -1,16 +1,7 @@
-//! DEV-152: `agent.automation` never changed anything and was retired. Agent
-//! job lifecycle is automation rules (`on.job_started` and friends). Config
-//! files that still have the block keep loading and keep it as written, but
-//! validation warns and shows the equivalent rule; the `agent_on_*` keys of
-//! `config set` are gone with a hint.
-//!
-//! These tests go together with the compatibility code they guard (the
-//! `agent_automation` field kept as written in `lotar-core/src/config/types.rs`
-//! and `normalization.rs`, the warning and `legacy_agent_automation_rule` in
-//! `config/validation/validator.rs`, `retired_field_hint` in
-//! `config/operations.rs`), once lotar refuses the retired block instead of
-//! warning, i.e. when no config still carries it. None of the owner's
-//! checkouts' `.tasks/config.yml` carries it (checked 2026-12-06).
+//! DEV-152 retired `agent.automation`; DEV-1181 removed it. Agent job
+//! lifecycle is automation rules (`on.job_started` and friends). A config file
+//! that still has the block is refused like any invalid field, and the
+//! `agent_on_*` keys of `config set` are gone with a hint.
 
 use std::path::{Path, PathBuf};
 
@@ -36,41 +27,38 @@ fn run(tasks: &Path, args: &[&str]) -> (bool, String) {
     (out.status.success(), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
 }
 
-#[test]
-fn old_blocks_load_and_validate_with_a_warning_showing_the_rule() {
-    let (_tmp, tasks) = workspace();
-
-    let (ok, out) = run(&tasks, &["config", "validate"]);
-    assert!(ok, "a warning is not an error: {out}");
-    assert!(out.contains("agent.automation is no longer used"), "{out}");
-    assert!(out.contains("job_started:"), "{out}");
-    assert!(out.contains("status: InProgress"), "{out}");
-    assert!(out.contains("job_completed:"), "{out}");
-    assert!(out.contains("assignee: \"@assignee_or_reporter\""), "{out}");
-
-    let (ok, out) = run(&tasks, &["config", "validate", "--project", "AB"]);
-    assert!(ok, "{out}");
-    assert!(out.contains("job_failed:"), "{out}");
-    assert!(out.contains("status: Blocked"), "{out}");
-
-    // Tasks still work, and nothing else in the workspace minds the block.
-    let (ok, out) = run(&tasks, &["add", "Still works"]);
-    assert!(ok, "{out}");
+fn assert_refused(out: &str) {
+    assert!(out.contains("'agent.automation' was removed"), "{out}");
+    assert!(out.contains("on.job_started"), "{out}");
+    assert!(out.contains("lotar help automation"), "{out}");
 }
 
 #[test]
-fn saving_other_settings_keeps_the_old_block_as_written() {
+fn a_global_config_with_the_block_is_refused() {
     let (_tmp, tasks) = workspace();
-    let (ok, out) = run(&tasks, &["config", "set", "default_priority", "High", "--global"]);
-    assert!(ok, "{out}");
-    let global = std::fs::read_to_string(tasks.join("config.yml")).unwrap();
-    assert!(global.contains("priority: High"), "{global}");
-    assert!(global.contains("reassign_to: assignee_or_reporter"), "{global}");
+    std::fs::remove_file(tasks.join("AB/config.yml")).unwrap();
+    let (ok, out) = run(&tasks, &["config", "validate"]);
+    assert!(!ok, "{out}");
+    assert_refused(&out);
+    let (ok, out) = run(&tasks, &["add", "Refused"]);
+    assert!(!ok, "{out}");
+    assert_refused(&out);
+}
 
-    let (ok, out) = run(&tasks, &["config", "set", "default_priority", "Low", "--project", "AB"]);
-    assert!(ok, "{out}");
-    let project = std::fs::read_to_string(tasks.join("AB/config.yml")).unwrap();
-    assert!(project.contains("set_status: Blocked"), "{project}");
+#[test]
+fn a_project_config_with_the_block_is_refused() {
+    let (_tmp, tasks) = workspace();
+    std::fs::write(tasks.join("config.yml"), "default:\n  project: AB\n").unwrap();
+    let (ok, out) = run(&tasks, &["config", "validate", "--project", "AB"]);
+    assert!(!ok, "{out}");
+    assert_refused(&out);
+}
+
+#[test]
+fn the_flat_key_is_refused_too() {
+    let parsed = lotar::config::normalization::parse_global_from_yaml_str("agent_automation: {on_start: {set_status: Doing}}\n");
+    let Err(error) = parsed else { panic!("agent_automation parsed") };
+    assert_refused(&error.to_string());
 }
 
 #[test]
@@ -83,16 +71,4 @@ fn the_old_config_set_keys_are_removed_with_a_hint() {
         assert!(out.contains("job_started"), "{out}");
         assert!(!out.contains("Valid flat fields"), "the hint replaces the list: {out}");
     }
-}
-
-#[test]
-fn the_suggested_rule_skips_empty_actions() {
-    let legacy: lotar::types::CustomFieldValue = serde_yaml_ng::from_str("on_start: {set_status: ''}\non_cancel: {reassign_to: bob}\n").unwrap();
-    let rule = lotar::config::validation::validator::legacy_agent_automation_rule(&legacy);
-    assert!(!rule.contains("job_started"), "{rule}");
-    assert!(rule.contains("job_cancelled:\n          set:\n            assignee: \"bob\""), "{rule}");
-
-    let empty: lotar::types::CustomFieldValue = serde_yaml_ng::from_str("{}").unwrap();
-    let rule = lotar::config::validation::validator::legacy_agent_automation_rule(&empty);
-    assert!(rule.contains("no rule is needed"), "{rule}");
 }

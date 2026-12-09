@@ -32,7 +32,7 @@ Initialize project configuration interactively or non-interactively.
 
 ```bash
 lotar init [--project=NAME] [--prefix=PREFIX] [--workflow=WORKFLOW]
-           [--template=LEGACY] [--yes|-y] [--with=SCAFFOLDS]
+           [--yes|-y] [--with=SCAFFOLDS]
            [--default-assignee|--default-reporter|--default-priority|--default-status=VALUE]
            [--states=...] [--types=...] [--priorities=...] [--tags=...]
            [--copy-from=SOURCE] [--global] [--dry-run] [--force]
@@ -45,7 +45,7 @@ Behavior:
   - `.tasks/<PREFIX>/config.yml` with just `project.name`.
   Built-in global defaults are inherited — the saved files stay small.
 - `--workflow` picks a preset vocabulary (`default`, `agile`, `kanban`). Presets are composed dynamically in code; no static template file is written verbatim.
-- `--template` accepts the same values for back-compat, plus scaffold aliases: `agent-pipeline`, `agent-reviewed`, `agent-team`, `jira`, `github`, `jira-github`. Each resolves to the `default` workflow plus the relevant scaffolds; the agent templates also bring their own statuses (see [Templates](templates.md)).
+- `--workflow` also takes the templates `agent-pipeline`, `agent-reviewed`, `agent-team`, `jira`, `github`, `jira-github`. Each resolves to the `default` workflow plus the relevant scaffolds; the agent templates also bring their own statuses (see [Templates](templates.md)). The old `--template` flag was removed: it fails with a hint to use `--workflow`.
 - `--with` is a comma-separated list of opt-in scaffolds:
   - `automation` / `automation:pipeline` / `automation:reviewed` / `automation:team` — writes `<project>/automation.yml`.
   - `agents` — appends a commented example agent profile to the project config.
@@ -79,13 +79,13 @@ Details:
 - Writes are lockless and atomic per file: the candidate is validated first and the whole change lands in one atomic file replace. This is not a cross-writer transaction — a concurrent external editor can still race the final replace. Accepted writes rewrite only the keys whose value changed: comments, key order, spelling and the formatting of other keys stay (a changed flow list such as `[a, b]` stays a flow list), and a new key joins its section or the end of the file. Comment lines inside a section, also at column 0, stay where they are; a block list that only loses items or gains them at its end keeps its other item lines and the comments between them. When the file can't be patched into exactly the new configuration (a field spelled two ways, say `project.id` next to `project.name`), the write falls back to canonical form, which drops comments and unknown keys. Rejected changes leave the bytes untouched.
 
 ### templates
-List available workflow presets and legacy template aliases.
+List available workflow presets and templates.
 
 ```bash
 lotar config templates
 ```
 
-Prints the built-in workflow presets (`default`, `agile`, `kanban`) and the legacy aliases (`agent-pipeline`, `agent-reviewed`, `agent-team`, `jira`, `github`, `jira-github`) along with the scaffolds each one implies.
+Prints the built-in workflow presets (`default`, `agile`, `kanban`) and the templates (`agent-pipeline`, `agent-reviewed`, `agent-team`, `jira`, `github`, `jira-github`) along with the scaffolds each one implies.
 
 ### validate
 Validate configuration files for errors and warnings.
@@ -129,19 +129,19 @@ lotar config show --full
 lotar config show --tasks-dir=/custom/path
 
 # Initialize new project with agile template
-lotar config init --project=backend --template=agile
+lotar config init --project=backend --workflow=agile
 
 # Preview config initialization (dry-run)
-lotar config init --project=my-awesome-project --template=default --dry-run
+lotar config init --project=my-awesome-project --workflow=default --dry-run
 
 # Initialize with custom prefix
-lotar config init --project="Long Project Name" --prefix=LPN --template=kanban
+lotar config init --project="Long Project Name" --prefix=LPN --workflow=kanban
 
 # Copy configuration from another project (use its prefix)
-lotar config init --project=frontend --copy-from=BACK --template=agile
+lotar config init --project=frontend --copy-from=BACK --workflow=agile
 
 # Force overwrite existing configuration
-lotar config init --project=backend --template=default --force
+lotar config init --project=backend --workflow=default --force
 
 # Set a project-level value with validation preview (use dotted canonical keys and the global --project flag)
 lotar --project=BACK config set default.priority HIGH --dry-run

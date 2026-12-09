@@ -3,13 +3,6 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ProjectTemplate {
-    pub name: String,
-    pub description: String,
-    pub config: ProjectConfig,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct SprintDefaultsConfig {
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -1100,10 +1093,6 @@ impl StringConfigField {
         Self { values: vec!["*".to_string()] }
     }
 
-    pub fn new_strict(values: Vec<String>) -> Self {
-        Self { values }
-    }
-
     pub fn has_wildcard(&self) -> bool {
         self.values.contains(&"*".to_string())
     }
@@ -1231,10 +1220,6 @@ pub struct ProjectConfig {
     pub agent_instructions: Option<AgentInstructionsConfig>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub agents: Option<IndexMap<String, AgentProfileConfig>>,
-    /// Retired `agent.automation` block (DEV-152): still read and kept as
-    /// written, but ignored; agent job lifecycle comes from automation rules.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub agent_automation: Option<crate::types::CustomFieldValue>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub agent_worktree: Option<AgentWorktreeConfigOverride>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -1297,7 +1282,6 @@ impl ProjectConfig {
             agent_logs_dir: None,
             agent_instructions: None,
             agents: None,
-            agent_automation: None,
             agent_worktree: None,
             agent_merge: None,
             remotes: BTreeMap::new(),
@@ -1466,10 +1450,6 @@ pub struct GlobalConfig {
     pub agent_instructions: Option<AgentInstructionsConfig>,
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub agents: IndexMap<String, AgentProfileConfig>,
-    /// Retired `agent.automation` block (DEV-152): still read and kept as
-    /// written, but ignored; agent job lifecycle comes from automation rules.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub agent_automation: Option<crate::types::CustomFieldValue>,
     #[serde(default)]
     pub agent_worktree: AgentWorktreeConfig,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -1870,7 +1850,6 @@ impl Default for GlobalConfig {
             agent_logs_dir: None,
             agent_instructions: None,
             agents: IndexMap::new(),
-            agent_automation: None,
             agent_worktree: AgentWorktreeConfig::default(),
             agent_merge: None,
             agent_memory_gate: AgentMemoryGateConfig::default(),
@@ -1895,25 +1874,4 @@ impl Default for GlobalConfig {
 
 fn default_true() -> bool {
     true
-}
-
-// Helper accessors for optional fields used by normalization without exposing internals
-pub fn maybe_scan_ticket_patterns(cfg: &GlobalConfig) -> Option<&Vec<String>> {
-    cfg.scan_ticket_patterns.as_ref()
-}
-
-pub fn maybe_project_scan_ticket_patterns(cfg: &ProjectConfig) -> Option<&Vec<String>> {
-    cfg.scan_ticket_patterns.as_ref()
-}
-
-// Constants that are actually used would go here if needed
-
-// Helper accessor for project-level enable flag
-pub fn maybe_project_scan_enable_ticket_words(cfg: &ProjectConfig) -> Option<bool> {
-    cfg.scan_enable_ticket_words
-}
-
-// Helper accessor for project-level mentions flag
-pub fn maybe_project_scan_enable_mentions(cfg: &ProjectConfig) -> Option<bool> {
-    cfg.scan_enable_mentions
 }

@@ -950,59 +950,6 @@ impl AuditService {
         }
     }
 
-    /// Compute last change info for each task across full history (no time filter)
-    pub fn list_last_change_per_task(repo_root: &Path, tasks_rel: &Path, project_filter: Option<&str>) -> Result<Vec<ChangedTaskSummary>, String> {
-        let tasks_abs = repo_root.join(tasks_rel);
-        let files = Self::all_task_files(&tasks_abs, project_filter);
-
-        let mut items: Vec<ChangedTaskSummary> = Vec::new();
-        for abs_path in files {
-            if abs_path.extension().and_then(|e| e.to_str()) != Some("yml") {
-                continue;
-            }
-
-            let rel_path = match abs_path.strip_prefix(repo_root) {
-                Ok(r) => r.to_path_buf(),
-                Err(_) => continue,
-            };
-            if !rel_path.starts_with(tasks_rel) {
-                continue;
-            }
-
-            let Some((id, project)) = Self::task_id_from_path(tasks_rel, &rel_path) else {
-                continue;
-            };
-
-            let log1_out = match Self::run_git_log(repo_root, None, None, false, false, 1, std::slice::from_ref(&rel_path)) {
-                Ok(out) => out,
-                Err(_) => continue,
-            };
-            let Some(header) = log1_out.lines().find_map(|l| Self::parse_commit_header(l.trim())) else {
-                continue;
-            };
-            let last_commit = header.sha;
-            let last_author = header.author;
-            let last_date = header.date;
-
-            let commits: usize = {
-                let mut rev = crate::utils::git::git_command(repo_root);
-                rev.arg("rev-list");
-                rev.arg("--count");
-                rev.arg("HEAD");
-                rev.arg("--");
-                rev.arg(&rel_path);
-                match rev.output() {
-                    Ok(output) if output.status.success() => String::from_utf8_lossy(&output.stdout).trim().parse::<usize>().unwrap_or(1),
-                    _ => 1,
-                }
-            };
-
-            items.push(ChangedTaskSummary { id, project, file: rel_path.to_string_lossy().to_string(), last_commit, last_author, last_date, commits });
-        }
-        items.sort_by_key(|item| std::cmp::Reverse(item.last_date));
-        Ok(items)
-    }
-
     /// Show file contents at a specific commit (binary-safe as String lossily)
     pub fn show_file_at(repo_root: &Path, commit: &str, file_rel: &Path) -> Result<String, String> {
         Self::ensure_safe_git_rev(commit)?;

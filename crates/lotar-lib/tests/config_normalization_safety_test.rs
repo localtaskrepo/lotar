@@ -48,7 +48,6 @@ agent_context_extension: .notes
 agent_logs_dir: debug-logs
 agent_instructions: Review carefully
 agents: {worker: codex}
-agent_automation: {on_start: {set_status: Doing}}
 agent_worktree: {enabled: true, dir: custom-worktrees}
 web_ui_path: custom-ui
 sprints:

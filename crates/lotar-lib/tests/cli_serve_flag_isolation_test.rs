@@ -63,18 +63,15 @@ fn global_project_short_keeps_meaning_inside_other_subcommands() {
 }
 
 #[test]
-fn serve_accepts_and_ignores_long_project() {
-    // `serve --project X` parsed before through the propagated global; the
-    // serve-scoped shadow keeps it accepted (and ignored) without letting
-    // the global `-p` short clash with the port short.
-    let cli = parse_direct(&["lotar", "serve", "--project", "X", "-p", "9090"]);
-    match cli.command {
-        Commands::Serve(serve_args) => {
-            assert_eq!(serve_args.port, Some(9090));
-            assert_eq!(serve_args.project.as_deref(), Some("X"));
-        }
-        _ => panic!("expected serve command"),
-    }
+fn serve_refuses_long_project_with_a_hint() {
+    // The serve-scoped shadow keeps the global `-p` short from clashing with
+    // the port short; the server serves every project, so the long form is
+    // refused (DEV-1181).
+    let Err(error) = Cli::try_parse_from(["lotar", "serve", "--project", "X", "-p", "9090"]) else {
+        panic!("serve --project parsed");
+    };
+    let message = error.to_string();
+    assert!(message.contains("'--project' was removed from `serve`"), "{message}");
 }
 
 fn run_binary(cwd: &std::path::Path, args: &[&str]) -> (bool, String, String) {
@@ -87,6 +84,18 @@ fn run_binary(cwd: &std::path::Path, args: &[&str]) -> (bool, String, String) {
         .output()
         .expect("run lotar binary");
     (output.status.success(), String::from_utf8_lossy(&output.stdout).into_owned(), String::from_utf8_lossy(&output.stderr).into_owned())
+}
+
+#[test]
+fn serve_binary_refuses_project_after_serve_but_not_the_global_before_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    for args in [&["serve", "--project", "X"][..], &["serve", "-p", "9090", "--project=X"]] {
+        let (ok, _stdout, stderr) = run_binary(tmp.path(), args);
+        assert!(!ok, "{args:?} must fail");
+        assert!(stderr.contains("'--project' was removed from `serve`"), "{args:?}: {stderr}");
+    }
+    let (ok, stdout, stderr) = run_binary(tmp.path(), &["--project", "X", "serve", "--help"]);
+    assert!(ok && stdout.contains("lotar serve"), "{stdout}{stderr}");
 }
 
 #[test]

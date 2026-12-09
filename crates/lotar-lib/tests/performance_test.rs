@@ -584,7 +584,7 @@ mod experimental_features {
 
         // Invalid template
         let mut cmd = crate::common::lotar_cmd().unwrap();
-        cmd.current_dir(temp_dir).arg("config").arg("init").arg("--template=invalid").assert().failure();
+        cmd.current_dir(temp_dir).arg("config").arg("init").arg("--workflow=invalid").assert().failure();
 
         // Valid operation after errors
         let mut cmd = crate::common::lotar_cmd().unwrap();

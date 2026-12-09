@@ -67,13 +67,6 @@ impl AutomationRuleSet {
         }
     }
 
-    pub fn into_rules(self) -> Vec<AutomationRule> {
-        match self {
-            AutomationRuleSet::List(rules) => rules,
-            AutomationRuleSet::Rules { rules, .. } => rules,
-        }
-    }
-
     pub fn max_iterations(&self) -> Option<u32> {
         match self {
             AutomationRuleSet::List(_) => None,
@@ -668,13 +661,6 @@ impl PartialEq for StringOrVec {
 }
 
 impl StringOrVec {
-    pub fn into_vec(self) -> Vec<String> {
-        match self {
-            StringOrVec::Scalar(value) => vec![value],
-            StringOrVec::List(values) => values,
-        }
-    }
-
     pub fn as_vec(&self) -> Vec<String> {
         match self {
             StringOrVec::Scalar(value) => vec![value.clone()],

@@ -51,3 +51,16 @@ fn dash_leading_values_are_not_global_flags() {
     let out = run(&fixtures, &["-fjson", "list"]);
     assert!(String::from_utf8_lossy(&out.stdout).trim_start().starts_with('{'));
 }
+
+#[test]
+fn help_flag_asks_clap_which_commands_exist() {
+    // DEV-1181: `<command> --help` shows that command's page when clap knows
+    // the command or alias, else the overview; `help <unknown>` still errors.
+    let fixtures = TestFixtures::new();
+    for (args, expected) in [(&["ls", "--help"][..], "lotar list"), (&["usage", "--help"], "lotar usage"), (&["nosuchcmd", "--help"], "LoTaR Overview")] {
+        let out = run(&fixtures, args);
+        assert!(text(&out).contains(expected), "{args:?}: {}", text(&out));
+    }
+    let out = run(&fixtures, &["help", "nosuchcmd"]);
+    assert!(text(&out).contains("No help available for command 'nosuchcmd'"), "{}", text(&out));
+}

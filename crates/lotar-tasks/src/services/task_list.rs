@@ -445,11 +445,6 @@ impl TaskQuery {
     pub fn order_results(&self, tasks: &mut [(String, TaskDTO)]) {
         task_query::order_tasks(tasks, &self.options);
     }
-
-    /// Whether the query orders by search relevance.
-    pub fn sorts_by_relevance(&self) -> bool {
-        self.options.sort == SortSpec::Builtin(SortKey::Relevance)
-    }
 }
 
 /// The spelling of `raw` as some stored task's status, when the status is

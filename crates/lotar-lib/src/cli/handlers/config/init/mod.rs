@@ -7,8 +7,6 @@ mod wizard;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde_yaml_ng::Value as Yaml;
-
 use super::ConfigHandler;
 use crate::config::manager::ConfigManager;
 use crate::config::types::{GlobalConfig, ProjectConfig};
@@ -25,8 +23,8 @@ impl ConfigHandler {
     pub(crate) fn handle_config_init(resolver: &TasksDirectoryResolver, renderer: &OutputRenderer, args: &crate::cli::ConfigInitArgs) -> Result<(), String> {
         let tasks_root = resolver.path.clone();
 
-        // Resolve workflow / legacy template alias → workflow + implicit scaffolds.
-        let raw_workflow = args.workflow.as_deref().or(args.template.as_deref()).unwrap_or("default").to_string();
+        // Resolve workflow / template alias → workflow + implicit scaffolds.
+        let raw_workflow = args.workflow.as_deref().unwrap_or("default").to_string();
         let (workflow, implicit_scaffolds) = resolve_template_alias(&raw_workflow)?;
 
         // Parse --with.
@@ -396,6 +394,3 @@ fn copy_from_project(tasks_root: &Path, source_prefix: &str, target: &mut Projec
     target.custom_fields = parsed.custom_fields.clone().or(target.custom_fields.take());
     Ok(())
 }
-
-// Silence unused-import warnings by exposing Yaml via `super` when tests need it.
-pub(crate) fn _yaml_phantom(_: Yaml) {}

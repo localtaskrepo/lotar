@@ -213,14 +213,6 @@ pub fn parse_effort(input: &str) -> Result<EffortParsed, String> {
     }
 }
 
-/// Return hours if the input represents a time effort; otherwise None.
-pub fn effort_hours(input: &str) -> Option<f64> {
-    match parse_effort(input) {
-        Ok(EffortParsed { kind: EffortKind::TimeHours(h), .. }) => Some(h),
-        _ => None,
-    }
-}
-
 fn trim_float(n: f64) -> String {
     // Render without trailing .0 if integer; otherwise keep up to 2 decimals
     if (n.fract() - 0.0).abs() < f64::EPSILON { format!("{}", n as i64) } else { format!("{:.2}", n) }

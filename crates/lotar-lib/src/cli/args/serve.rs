@@ -13,15 +13,14 @@ pub struct ServeArgs {
     #[arg(short = 'p', long = "port", value_name = "PORT")]
     pub port: Option<u16>,
 
-    /// Accept-and-ignore shadow of the global `--project` option.
+    /// Shadow of the global `--project` option, which `serve` refuses.
     ///
     /// `serve` is the deliberate exception where `-p` selects the port, so
     /// the global project argument (whose own `-p` short would otherwise be
     /// propagated into this subcommand and clash with the port short) is
-    /// scoped out here by declaring an argument with the same id. The long
-    /// form stays accepted for compatibility and, like the global form
-    /// before it, has no effect on the server.
-    #[arg(long = "project", hide = true)]
+    /// scoped out here by declaring an argument with the same id. The server
+    /// serves every project, so `serve --project` fails with a hint.
+    #[arg(long = "project", hide = true, value_parser = refuse_project)]
     pub project: Option<String>,
 
     /// Host to bind to
@@ -66,4 +65,8 @@ pub struct ServeArgs {
         default_value_t = false
     )]
     pub exit_on_upgrade: bool,
+}
+
+fn refuse_project(_: &str) -> Result<String, String> {
+    Err("'--project' was removed from `serve`: the server serves every project (pick one in the UI or with `?project=` in the API)".to_string())
 }

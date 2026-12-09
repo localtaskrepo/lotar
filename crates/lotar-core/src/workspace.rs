@@ -28,19 +28,6 @@ impl TasksDirectoryResolver {
         Self::resolve_internal(explicit_path, global_config_tasks_folder, None, false)
     }
 
-    /// Resolve with home directory override (primarily for testing)
-    ///
-    /// Allows tests to specify a custom home directory path for configuration loading,
-    /// enabling isolated testing of home config functionality.
-    #[cfg(test)] // Used in integration tests
-    pub fn resolve_with_home_override(
-        explicit_path: Option<&str>,
-        global_config_tasks_folder: Option<&str>,
-        home_config_override: Option<PathBuf>,
-    ) -> Result<Self, String> {
-        Self::resolve_internal(explicit_path, global_config_tasks_folder, home_config_override, true)
-    }
-
     /// Internal resolve with optional home config override (used in tests)
     #[expect(clippy::needless_pass_by_value, reason = "the caller hands this value over and does not use it afterwards")]
     fn resolve_internal(

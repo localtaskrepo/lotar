@@ -69,7 +69,7 @@ fn init_git_repository(root: &Path) {
     assert!(commit_status.success(), "git commit should succeed");
 }
 
-/// Set up a project the way users do, with `lotar init --template`, then
+/// Set up a project the way users do, with `lotar init --workflow`, then
 /// point each agent profile at a stub script.
 #[cfg(unix)]
 fn install_template_workflow(fixtures: &TestFixtures, prefix: &str, template: &str, agent_commands: &[(&str, &Path)]) {
@@ -77,7 +77,7 @@ fn install_template_workflow(fixtures: &TestFixtures, prefix: &str, template: &s
         .expect("lotar cmd")
         .current_dir(fixtures.get_temp_path())
         .env("LOTAR_TEST_SILENT", "1")
-        .args(["init", "--yes", &format!("--project={prefix}"), &format!("--prefix={prefix}"), &format!("--template={template}")])
+        .args(["init", "--yes", &format!("--project={prefix}"), &format!("--prefix={prefix}"), &format!("--workflow={template}")])
         .output()
         .expect("run lotar init");
     assert!(output.status.success(), "init failed: {}", String::from_utf8_lossy(&output.stderr));

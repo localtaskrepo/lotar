@@ -83,7 +83,7 @@ Changes apply when you press **Apply**. Swimlane grouping (assignee, priority, t
 
 ## Related CLI Options
 
-Use `lotar serve` to launch the workspace-wide UI. Port selection uses `--port` or `-p` (configured `server.port`, default 8080). Serve accepts a hidden `--project` compatibility flag but ignores it; select/filter projects inside the UI, not by using `-p` for a project.
+Use `lotar serve` to launch the workspace-wide UI. Port selection uses `--port` or `-p` (configured `server.port`, default 8080). `serve --project` fails with a hint; select/filter projects inside the UI, not by using `-p` for a project.
 
 ```bash
 lotar serve -p 3090 --tasks-dir=/work/.tasks

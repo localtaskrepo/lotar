@@ -32,11 +32,6 @@ pub fn save_project_automation(tasks_dir: &Path, project: &str, file: &Automatio
     crate::config::trust::TrustService::rewrite(tasks_dir, || write_automation_file(&path, file))
 }
 
-pub fn save_home_automation(file: &AutomationFile) -> LoTaRResult<()> {
-    let path = resolve_home_automation_path()?;
-    write_automation_file(&path, file)
-}
-
 pub fn to_canonical_yaml(file: &AutomationFile) -> LoTaRResult<String> {
     #[derive(serde::Serialize)]
     struct AutomationFileOutput {
@@ -191,10 +186,6 @@ fn resolve_home_automation_path() -> LoTaRResult<PathBuf> {
         return Ok(legacy_file.join("automation.yml"));
     }
     Ok(home_dir.join(".lotar.automation.yml"))
-}
-
-pub fn empty_file() -> AutomationFile {
-    AutomationFile { automation: AutomationRuleSet::Rules { rules: Vec::new(), max_iterations: None } }
 }
 
 #[cfg(test)]

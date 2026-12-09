@@ -26,7 +26,7 @@ fn config_init_dry_run_previews_without_writing() {
 
     cargo_bin_silent()
         .current_dir(temp_dir)
-        .args(["config", "init", "--dry-run", "--template=agile"])
+        .args(["config", "init", "--dry-run", "--workflow=agile"])
         .assert()
         .success()
         .stdout(predicates::str::contains("DRY RUN"))
@@ -41,7 +41,7 @@ fn config_set_dry_run_previews_without_modifying_config() {
     let fixtures = TestFixtures::new();
     let temp_dir = fixtures.temp_dir.path();
 
-    cargo_bin_silent().current_dir(temp_dir).args(["config", "init", "--template=default"]).assert().success();
+    cargo_bin_silent().current_dir(temp_dir).args(["config", "init", "--workflow=default"]).assert().success();
 
     cargo_bin_silent()
         .current_dir(temp_dir)
@@ -61,9 +61,9 @@ fn config_force_overwrites_project_config_with_agile_workflow() {
     let fixtures = TestFixtures::new();
     let temp_dir = fixtures.temp_dir.path();
 
-    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--template=default"]).assert().success();
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--workflow=default"]).assert().success();
 
-    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--force", "--template=agile"]).assert().success();
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--force", "--workflow=agile"]).assert().success();
 
     let tasks_dir = temp_dir.join(".tasks");
     assert!(tasks_dir.join("config.yml").exists(), "force init must leave the global config in place");
@@ -100,7 +100,7 @@ fn config_copy_from_merges_source_project_settings() {
     let fixtures = TestFixtures::new();
     let temp_dir = fixtures.temp_dir.path();
 
-    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--template=agile"]).assert().success();
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--workflow=agile"]).assert().success();
 
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "set", "default_project", "DEMO", "--global"]).assert().success();
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--project", "DEMO"]).assert().success();
@@ -127,7 +127,7 @@ fn config_set_rejects_invalid_and_unknown_fields() {
     let fixtures = TestFixtures::new();
     let temp_dir = fixtures.temp_dir.path();
 
-    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--template=default"]).assert().success();
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--workflow=default"]).assert().success();
 
     crate::common::lotar_cmd()
         .unwrap()
@@ -151,7 +151,7 @@ fn config_set_persists_project_name_in_project_config() {
     let fixtures = TestFixtures::new();
     let temp_dir = fixtures.temp_dir.path();
 
-    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--template=default"]).assert().success();
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--workflow=default"]).assert().success();
 
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "set", "default_project", "DEMO", "--global"]).assert().success();
 
@@ -170,7 +170,7 @@ fn config_show_json_reports_resolved_defaults_and_sources() {
     let fixtures = TestFixtures::new();
     let temp_dir = fixtures.temp_dir.path();
 
-    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--template=default"]).assert().success();
+    crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "init", "--workflow=default"]).assert().success();
 
     crate::common::lotar_cmd().unwrap().current_dir(temp_dir).args(["config", "set", "default_project", "DEMO", "--global"]).assert().success();
 
@@ -192,7 +192,7 @@ fn config_init_accepts_documented_templates() {
         crate::common::lotar_cmd()
             .unwrap()
             .current_dir(temp_dir)
-            .args(["config", "init", format!("--template={template}").as_str(), "--force"])
+            .args(["config", "init", format!("--workflow={template}").as_str(), "--force"])
             .assert()
             .success();
     }
@@ -208,7 +208,7 @@ fn config_init_rejects_unknown_template() {
     crate::common::lotar_cmd()
         .unwrap()
         .current_dir(temp_dir)
-        .args(["config", "init", "--template=nonexistent"])
+        .args(["config", "init", "--workflow=nonexistent"])
         .assert()
         .failure()
         .stderr(predicates::str::contains("Unknown workflow/template"));

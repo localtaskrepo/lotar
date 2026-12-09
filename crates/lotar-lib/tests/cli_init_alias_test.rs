@@ -8,7 +8,7 @@ fn lotar_init_alias_matches_config_init() {
     common::reset_lotar_test_environment();
     let temp_dir = TempDir::new().expect("Failed to create temp directory");
 
-    let shared_args = ["--project=alias-init", "--template=agile", "--dry-run"];
+    let shared_args = ["--project=alias-init", "--workflow=agile", "--dry-run"];
     let mut config_args = vec!["config", "init"];
     config_args.extend(shared_args);
 

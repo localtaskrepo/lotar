@@ -179,7 +179,7 @@ lotar stats authors --since 90d      # who changed tasks
 Define your own states, types, priorities, tags, and custom fields per project, or start from the `default`, `agile`, or `kanban` template. Every surface validates against the same config. See [Configuration](docs/help/config.md) and [Templates](docs/help/templates.md).
 
 ```bash
-lotar init --template=agile --project=mobile
+lotar init --workflow=agile --project=mobile
 lotar config set custom_fields component,team --project=mobile
 lotar add "Offline mode for the editor" --project=mobile --field component=editor
 lotar list component=editor

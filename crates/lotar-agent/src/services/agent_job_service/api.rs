@@ -953,19 +953,6 @@ impl AgentJobService {
             None => Err(LoTaRError::ValidationError("Job is not accepting messages".to_string())),
         }
     }
-
-    #[cfg(test)]
-    pub fn reset_for_tests() {
-        if let Ok(mut registry) = JOB_REGISTRY.lock() {
-            registry.jobs.clear();
-            registry.active_by_ticket.clear();
-            for pending in registry.pending_queue.drain(..) {
-                crate::services::agent_active_jobs::unregister_queued(&pending.tasks_dir, &pending.job_id);
-            }
-            registry.running_count = 0;
-            registry.max_parallel_jobs = None;
-        }
-    }
 }
 
 impl AgentJobService {

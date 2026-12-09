@@ -23,27 +23,6 @@ pub fn list_visible_subdirs(dir: &Path) -> Vec<(String, PathBuf)> {
     result
 }
 
-/// List files under a directory that have the given extension (case-insensitive).
-/// Returns a Vec of full paths.
-pub fn list_files_with_ext(dir: &Path, ext: &str) -> Vec<PathBuf> {
-    let mut result = Vec::new();
-    let ext_lc = ext.to_ascii_lowercase();
-
-    if let Ok(entries) = fs::read_dir(dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_file()
-                && let Some(e) = path.extension().and_then(|s| s.to_str())
-                && e.to_ascii_lowercase() == ext_lc
-            {
-                result.push(path);
-            }
-        }
-    }
-
-    result
-}
-
 /// Recursively list files with the given extension (case-insensitive) under a
 /// directory and all of its subdirectories.
 pub fn list_files_with_ext_recursive(dir: &Path, ext: &str) -> Vec<PathBuf> {

@@ -508,9 +508,9 @@ function waitFor(seconds, condition) {
     return false;
 }
 
-/** `lotar init --template agent-pipeline` with every phase on `runner`. */
+/** `lotar init --workflow agent-pipeline` with every phase on `runner`. */
 function setUpTemplate(dir, runner) {
-    const init = lotar(dir, ['init', '--yes', '--project=LIVE', '--prefix=LIVE', '--template=agent-pipeline']);
+    const init = lotar(dir, ['init', '--yes', '--project=LIVE', '--prefix=LIVE', '--workflow=agent-pipeline']);
     if (init.status !== 0) return `init failed: ${init.stderr}`;
     const configFile = path.join(dir, '.tasks', 'LIVE', 'config.yml');
     const config = parse(fs.readFileSync(configFile, 'utf8'));

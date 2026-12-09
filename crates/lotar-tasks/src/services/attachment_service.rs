@@ -178,19 +178,6 @@ impl AttachmentService {
         STORE_LOCKS_HELD.with(|cell| cell.get())
     }
 
-    /// Take the store coordination lock for the configured attachments
-    /// store so managed attachment reference attach/detach from any
-    /// surface (MCP, CLI) serializes with blob creation, dedup, and
-    /// reclamation exactly like the REST upload/remove flows. The lock is
-    /// taken unconditionally: managed operations always target the store
-    /// (DEV-61 keeps store blobs reachable only through the typed
-    /// `attachment` kind), unlike repository `file` references which can
-    /// never resolve inside the store.
-    pub fn lock_store_for_attachments(tasks_root: &Path, config: &crate::config::types::ResolvedConfig) -> LoTaRResult<AttachmentStoreGuard> {
-        let store_root = Self::resolve_attachments_root(tasks_root, config)?;
-        Self::lock_store(&store_root)
-    }
-
     /// Detach a MANAGED attachment reference (typed `attachment` entry).
     /// Returns whether this task actually carried the reference so callers
     /// can gate blob cleanup on typed membership: a task that never held
@@ -334,34 +321,6 @@ impl AttachmentService {
             }
         }
         deleted
-    }
-
-    pub fn find_attachment_by_hash(root: &Path, hash_tag: &str) -> Option<PathBuf> {
-        if hash_tag.len() != 32 || !hash_tag.bytes().all(|b: u8| b.is_ascii_hexdigit()) {
-            return None;
-        }
-
-        let dot_suffix = format!(".{hash_tag}");
-        let dash_suffix = format!("-{hash_tag}");
-        let mut dot_match: Option<PathBuf> = None;
-        let mut dash_match: Option<PathBuf> = None;
-
-        if let Ok(entries) = fs::read_dir(root) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if !path.is_file() {
-                    continue;
-                }
-                let file_stem = path.file_stem().and_then(OsStr::to_str).unwrap_or("");
-                if file_stem.ends_with(&dot_suffix) {
-                    dot_match = Some(path);
-                } else if file_stem.ends_with(&dash_suffix) {
-                    dash_match = Some(path);
-                }
-            }
-        }
-
-        dot_match.or(dash_match)
     }
 
     pub fn download_filename(stored_filename: &str) -> String {

@@ -111,6 +111,11 @@ fn hoist_global_flags(raw_args: &[String]) -> Result<Vec<String>, String> {
 fn try_hoist_global_flag(args: &[String], idx: usize) -> Result<Option<(usize, Vec<String>)>, String> {
     let token = &args[idx];
 
+    // `serve --project` stays with `serve`, whose own `--project` refuses it (DEV-1181).
+    if (token == "--project" || token.starts_with("--project=")) && find_serve_index(args).is_some_and(|serve| serve < idx) {
+        return Ok(None);
+    }
+
     match token.as_str() {
         "--format" => {
             let value = args.get(idx + 1).ok_or_else(|| "Option '--format' requires a value".to_string())?.clone();
@@ -359,8 +364,9 @@ fn find_serve_index(raw_args: &[String]) -> Option<usize> {
     None
 }
 
-/// What to write instead of a flag removed by DEV-231, for the error shown
-/// when Clap rejects it. Values now come from the configuration.
+/// What to write instead of a removed flag, for the error shown when Clap
+/// rejects it: the filter flags of DEV-231 (values now come from the
+/// configuration) and `init --template` (DEV-1181).
 pub fn removed_flag_hint(args: &[String]) -> Option<String> {
     args.iter().skip(1).find_map(|arg| {
         let flag = arg.split('=').next().unwrap_or(arg);
@@ -375,6 +381,7 @@ pub fn removed_flag_hint(args: &[String]) -> Option<String> {
             "--due-soon" => "`due_within:<days>` (or `--due-within <days>`)",
             "--where" => "`key=value` or `field:name=value` in the search syntax: the `lotar list` query, `--filter` in `stats effort`",
             "--select-where" | "--select-query" => "`--select '<query>'` in the search syntax",
+            "--template" => return Some("'--template' was removed; write `--workflow` (it takes the same names). See `lotar help config`.".to_string()),
             _ => return None,
         };
         Some(format!("'{flag}' was removed; write {instead}. See `lotar help list`."))
@@ -522,6 +529,8 @@ mod tests {
         let hint = crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "list", "--due-soon=3"])).unwrap();
         assert!(hint.contains("due_within"), "{hint}");
         assert!(crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "list", "--status", "todo"])).is_none());
+        let hint = crate::cli::preprocess::removed_flag_hint(&to_vec(&["lotar", "init", "--template=agile"])).unwrap();
+        assert!(hint.contains("write `--workflow`"), "{hint}");
     }
 
     #[test]

@@ -54,13 +54,10 @@ pub struct ConfigSetArgs {
 
 #[derive(Args)]
 pub struct ConfigInitArgs {
-    /// Workflow preset: default | agile | kanban
+    /// Workflow preset: default | agile | kanban, or a template that adds
+    /// scaffolds: agent-pipeline | agent-reviewed | agent-team | jira | github | jira-github
     #[arg(long)]
     pub workflow: Option<String>,
-
-    /// Alias for --workflow (also accepts legacy scaffold names like agent-pipeline)
-    #[arg(long)]
-    pub template: Option<String>,
 
     /// Project prefix (e.g., 'PROJ' for PROJ-1, PROJ-2, etc.)
     #[arg(long)]

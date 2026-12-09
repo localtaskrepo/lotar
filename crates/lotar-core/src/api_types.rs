@@ -333,11 +333,6 @@ pub struct TaskCommentResponse {
     pub open_question: Option<String>,
 }
 
-// Helper to allow skipping empty maps for custom_fields
-pub fn map_is_empty(map: &crate::types::CustomFields) -> bool {
-    map.is_empty()
-}
-
 /// Due classification for [`TaskStateDTO`], matching the shared query
 /// executor's due-bucket vocabulary. Only the `overdue` bucket excludes
 /// terminal tasks; a task due today stays `today` even when done, and a

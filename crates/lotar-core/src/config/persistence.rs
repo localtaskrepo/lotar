@@ -164,11 +164,6 @@ pub fn home_config_server_port() -> Result<Option<u16>, String> {
     config_file_server_port(&home_dir.join(".lotar"), "home config")
 }
 
-/// Load project configuration from .tasks/{project}/config.yml
-pub fn load_project_config(project_name: &str) -> Result<ProjectConfig, ConfigError> {
-    load_project_config_from_dir(project_name, Path::new(".tasks"))
-}
-
 /// Load project configuration from specified directory
 pub fn load_project_config_from_dir(project_name: &str, tasks_dir: &Path) -> Result<ProjectConfig, ConfigError> {
     let path = crate::utils::paths::project_config_path(tasks_dir, project_name);

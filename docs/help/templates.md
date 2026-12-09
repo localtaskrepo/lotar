@@ -59,7 +59,7 @@ The agent templates are YAML files with metadata (`name`, `description`), a `con
 
 ## Initializing from a template
 
-Run `lotar config init --template=<name>` to materialize one of the templates.
+Run `lotar config init --workflow=<name>` to materialize one of the templates.
 
 - `--project <NAME>` sets the project name (and the `{{project_name}}` placeholder of the agent templates) and is used when deriving a prefix. If omitted, an interactive run asks for it; otherwise lotar uses the detected project name, then `default`.
 - `--prefix <PREFIX>` forces the output directory (`.tasks/<PREFIX>/config.yml`). Without it, the CLI derives a unique prefix from the project name and refuses to overwrite an existing project unless `--force` is provided.
@@ -78,7 +78,7 @@ Every `init` call serializes the merged YAML, validates it, and writes the canon
 
 ## Agent templates
 
-`lotar init --template agent-pipeline` (or `agent-reviewed`, `agent-team`) sets up a project the agent workflow can run in:
+`lotar init --workflow agent-pipeline` (or `agent-reviewed`, `agent-team`) sets up a project the agent workflow can run in:
 
 - The project config gets the template's statuses, types, priorities, agent profiles and `agent.worktree` settings, and `issue.done_states: [Done]` (agent-team: `[Done, WontDo]`) so a handed-back `HelpNeeded` ticket doesn't count as finished. `--states`, `--types`, `--priorities` and `--tags` still override the vocabularies; with `--states` the done states are inferred from your list (see [Done States](config.md#done-states)).
 - `.tasks/<PREFIX>/automation.yml` gets the phase rules.
@@ -134,19 +134,19 @@ Add an `auto.*` key only if you need to override one of those booleans for a spe
 Create a sprint-ready project:
 
 ```bash
-lotar config init --project=backend --template=agile
+lotar config init --project=backend --workflow=agile
 ```
 
 Reuse another project's vocabularies and defaults (where BACK sets states or types, they replace kanban's):
 
 ```bash
-lotar config init --project=frontend --template=kanban --copy-from=BACK
+lotar config init --project=frontend --workflow=kanban --copy-from=BACK
 ```
 
 Preview a default bootstrap without touching disk:
 
 ```bash
-lotar config init --project=data-platform --template=default --dry-run
+lotar config init --project=data-platform --workflow=default --dry-run
 ```
 
 The default template writes only the project name; states (Todo, InProgress, NeedsReview, Done), types (Feature, Bug, Chore, Epic), priorities (Low, Medium, High) and tags (any) come from the built-in defaults:

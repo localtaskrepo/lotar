@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T11:47:17.285502+00:00
-modified: 2026-12-09T13:21:44.691836+00:00
+modified: 2026-12-09T13:37:39.312132+00:00
 relationships:
   related:
   - DEV-1250
@@ -50,6 +50,36 @@ comments:
     - Done when: the bound is the earlier of `started_at` and the `created_at` of the thread's first saved `t3` job. It applies only to `t3`, is read once per `LoadPause` (cached in `thread_since`), and falls back to `started_at` when there is no session or saved job. The orphan takeover's `continue_orphaned_processes` uses the same bound. The new test covers a taken-over job's pause and can't pass without the fix: the agent starts before the takeover's `started_at`.
     - Reran: `npm ci` ok; `cargo nextest run -p lotar-agent load_pause orphan` 7/7 passed (the new test takes 8.4 s); `cargo clippy -p lotar-agent --all-targets -- -D warnings` clean; `rustfmt --check` on both files ok.
     - No stray files, no second branch. No new tickets filed.
+- date: 2026-12-09T13:37:38.006575+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1274` is in `main`.
+
+    - Rebased `agent/DEV-1274` onto `main` (`9c03d0ec7735`): `4949ff22e91a`
+    - Waited 7 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `4949ff22e91a`: https://github.com/localtaskrepo/lotar/actions/runs/48311509421
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1274` onto `main` (`68f316b62238`): `5465750ecb87`
+    - The CI run passed on `4949ff22e91a`, and the rebase onto `main` was clean: `5465750ecb87` landed without a new run
+    - Fast-forwarded `main` to `5465750ecb87`
+    - Amended the pending `.tasks` changes into the merged commit: `42c475b44583`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 68f316b62
+      what: 'DEV-1207 Queue and runner small findings: instant retries, queue remove ignores aliases, silent slot-lock wait, per-folder memory gate, registry lock, stall noise'
+    - hash: 42c475b44
+      what: 'DEV-1274 Load supervisor: a T3 thread lotar takes over can''t be paused, its agent started before the job''s started_at'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48311509421, on `4949ff22e91a` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48311509421, on `4949ff22e91a` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48311509421, on `4949ff22e91a` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04767d223d2addf3801324befa3521d4f8bfbffeebadc1c7fdcdcc5afbfe7c03
 description: |-
@@ -67,6 +97,8 @@ description: |-
   - [ ] The bound is read once per pause (the job logs are not scanned every 5 s look); no session record or no saved job: `started_at` as before.
   - [ ] A unit test covers a taken-over job's pause.
   - Not in scope: processes `prepare_worktree` leaves running before `started_at` (third bullet above); a follow-up ticket if it matters.
+tags:
+- live-pending
 history:
 - at: 2026-12-09T11:47:26.058570+00:00
   actor: claude
@@ -121,3 +153,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T13:37:39.312132+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

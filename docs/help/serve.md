@@ -57,7 +57,7 @@ lotar serve --web-ui-embedded
 
 Assets are served with compression: clients that send `Accept-Encoding: gzip` receive pre-compressed variants (~70% smaller transfer), and content-hashed asset files carry `Cache-Control: immutable` so repeat visits load from browser cache. The HTML entry points always revalidate (`no-cache`). JSON API responses of 1 KB or more are gzip-compressed for the same clients, and say `Vary: Accept-Encoding`.
 
-> Tip: `lotar serve` ignores the `--project/-p` global flag on purpose—project defaults are resolved dynamically per request inside the REST handlers—so passing `-p` before the command only changes the CLI project context, not the server port.
+> Tip: the server serves every project—project defaults are resolved per request inside the REST handlers—so `lotar serve --project` fails with that hint, and `-p` before the command (`lotar -p web serve`) only changes the CLI project context, not the server port.
 
 ### Readiness and bind semantics
 

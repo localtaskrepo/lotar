@@ -86,14 +86,6 @@ impl ValidationResult {
         !self.warnings.is_empty()
     }
 
-    pub fn has_issues(&self) -> bool {
-        self.has_errors() || self.has_warnings()
-    }
-
-    pub fn total_issues(&self) -> usize {
-        self.errors.len() + self.warnings.len()
-    }
-
     pub fn merge(&mut self, other: ValidationResult) {
         self.errors.extend(other.errors);
         self.warnings.extend(other.warnings);

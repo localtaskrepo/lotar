@@ -368,7 +368,7 @@ mod templates {
         cmd.current_dir(temp_dir)
             .arg("config")
             .arg("init")
-            .arg("--template=default")
+            .arg("--workflow=default")
             .arg("--project=SimpleProject")
             .assert()
             .success()
@@ -385,7 +385,7 @@ mod templates {
         cmd.current_dir(temp_dir)
             .arg("config")
             .arg("init")
-            .arg("--template=agile")
+            .arg("--workflow=agile")
             .arg("--project=AgileProject")
             .assert()
             .success()
@@ -483,7 +483,7 @@ mod config_operations {
 
         // Initialize a project with custom settings
         let mut cmd = crate::common::lotar_cmd().unwrap();
-        cmd.current_dir(temp_dir).arg("config").arg("init").arg("--template=default").arg("--project=ShowTest").assert().success();
+        cmd.current_dir(temp_dir).arg("config").arg("init").arg("--workflow=default").arg("--project=ShowTest").assert().success();
 
         // Show the configuration
         let mut cmd = crate::common::lotar_cmd().unwrap();
@@ -710,7 +710,7 @@ mod error_handling {
         cmd.current_dir(temp_dir)
             .arg("config")
             .arg("init")
-            .arg("--template=invalid")
+            .arg("--workflow=invalid")
             .arg("--project=ErrorTest")
             .assert()
             .failure()
