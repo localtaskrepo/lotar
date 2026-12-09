@@ -278,6 +278,7 @@ mod task_storage_error_paths_test;
 mod task_suggestion_ranking_test;
 mod task_yaml_tolerance_unit_test;
 mod web_api_integration_test;
+mod workspace_bin_test;
 mod workspace_unit_test;
 
 // The ctor in common installs the agent hooks (DEV-634); without them the

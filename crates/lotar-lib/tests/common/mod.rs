@@ -34,12 +34,39 @@ pub struct TestFixtures {
 /// binaries land in the profile directory, an ancestor of this test binary
 /// (`target/<profile>/deps/` up to Rust 1.99, `target/<profile>/build/<pkg>/<hash>/out/`
 /// from 1.100 on). Cargo builds them when the tests run for the whole workspace
-/// (the default); with `-p lotar-lib` alone they may be stale or missing.
+/// (the default); with `-p lotar-lib` alone they may be stale or missing, so a
+/// stale one fails the test instead of running old code (DEV-1255).
 pub fn workspace_bin(name: &str) -> PathBuf {
     let test_exe = std::env::current_exe().expect("path of the test binary");
     let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let bin = test_exe.ancestors().skip(1).map(|dir| dir.join(&file)).find(|bin| bin.is_file());
-    bin.unwrap_or_else(|| panic!("{file} is missing next to {}: build the whole workspace (cargo build, or run the tests without -p)", test_exe.display()))
+    let bin =
+        bin.unwrap_or_else(|| panic!("{file} is missing next to {}: build the whole workspace (cargo build, or run the tests without -p)", test_exe.display()));
+    if let Some(reason) = stale_bin_reason(&bin) {
+        panic!("{} is stale ({reason}): build the whole workspace (cargo build, or run the tests without -p)", bin.display());
+    }
+    bin
+}
+
+/// Why `bin` is older than the code it was built from, per the dep-info file
+/// cargo writes next to it (`<bin>.d`: `<bin>: <input> <input> ...`). Its
+/// inputs are the files the build read, so test-only modules don't count.
+/// `None` when it is current or there is no dep-info to tell.
+pub fn stale_bin_reason(bin: &std::path::Path) -> Option<String> {
+    let dep_info = fs::read_to_string(bin.with_extension("d")).ok()?;
+    let built = fs::metadata(bin).and_then(|meta| meta.modified()).ok()?;
+    // Paths in dep-info escape spaces as `\ `; split on the unescaped ones.
+    let escaped = dep_info.lines().next()?.replace("\\ ", "\u{0}");
+    let (output, inputs) = escaped.split_once(": ")?;
+    let path = |token: &str| PathBuf::from(token.replace('\u{0}', " "));
+    let output = path(output);
+    if output.canonicalize().ok() != bin.canonicalize().ok() {
+        return Some(format!("built as {}, in another checkout", output.display()));
+    }
+    inputs.split_whitespace().map(path).find_map(|input| {
+        let changed = fs::metadata(&input).and_then(|meta| meta.modified()).ok()?;
+        (changed > built).then(|| format!("{} changed after it was built", input.display()))
+    })
 }
 
 /// The `lotar` binary of the root package.

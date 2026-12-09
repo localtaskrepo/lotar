@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T06:24:44.233549+00:00
-modified: 2026-12-09T12:13:58.756993+00:00
+modified: 2026-12-09T12:29:56.843347+00:00
 relationships:
   related:
   - DEV-1198
@@ -45,6 +45,38 @@ comments:
     - Reran: `cargo nextest run -p lotar-agent hosted::` passed (43/43), `rustfmt --edition 2024 --check` on the 3 files passed, `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed.
     - No lock problem: `on_lost` takes the `WAITING_ON_HOST` lock on the watcher thread, and no code holds that lock while closing a bridge.
     - No findings, no tickets filed. The gap the fix agent left (a break between the turn's end and `wait_on_host`) behaves like a break during a run, which is the intended DEV-901 behavior.
+- date: 2026-12-09T12:29:55.266503+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1259` is in `main`.
+
+    - Rebased `agent/DEV-1259` onto `main` (`605f2dba77bd`): `ecfb2f677d45`
+    - Waited 14 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `ecfb2f677d45`: https://github.com/localtaskrepo/lotar/actions/runs/48300214260
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1259` onto `main` (`288054240c47`): `757c7b4e11f2`
+    - The CI run passed on `ecfb2f677d45`, and the rebase onto `main` was clean: `757c7b4e11f2` landed without a new run
+    - Fast-forwarded `main` to `757c7b4e11f2`
+    - Amended the pending `.tasks` changes into the merged commit: `2cc731b1ffd6`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: bef7e47b4
+      what: DEV-1263 agent.worktree_path in templates names the configured dir, not the worktree a resumed job runs in
+    - hash: '288054240'
+      what: DEV-1261 Automation docs name a 'lotar automation show' command that doesn't exist
+    - hash: 2cc731b1f
+      what: DEV-1259 A bridge that breaks while a hosted thread waits for an answer still stops that thread (the parked job's on_lost)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48300214260, on `ecfb2f677d45` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48300214260, on `ecfb2f677d45` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48300214260, on `ecfb2f677d45` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4236439080cd6ae72bb88a0536dd631185b7036d94960547bc5726f1b4cb0310
 description: |-
@@ -59,6 +91,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-09T06:24:45.668442+00:00
   actor: claude
@@ -113,3 +146,9 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T12:29:56.843347+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
