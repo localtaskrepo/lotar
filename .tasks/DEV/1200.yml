@@ -1,16 +1,16 @@
 title: A git step killed at its 10-minute timeout leaves index.lock in the main checkout, so every later merge fails
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:29.751524+00:00
-modified: 2026-12-09T05:07:09.316855+00:00
+modified: 2026-12-09T05:40:01.589546+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1087
   - DEV-1188
+  - DEV-1234
 comments:
 - date: 2026-12-09T05:01:28.568387+00:00
   author: claude
@@ -58,8 +58,44 @@ comments:
     - **Reran:** `npm ci`, then `cargo nextest run -p lotar-core -E 'test(/git/)'` (31 passed), `cargo nextest run -p lotar-agent -E 'test(/merge/)'` (30 passed), and `cargo clippy -p lotar-core --all-targets` (clean).
     - **Not run:** the full suites and smoke. The merge runs them.
     - **Findings:** none. No tickets filed.
+- date: 2026-12-09T05:30:51.834460+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1200` is in `main`.
+
+    - Rebased `agent/DEV-1200` onto `main` (`657e57efe412`): `10ee37435bb1`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `10ee37435bb1`: https://github.com/localtaskrepo/lotar/actions/runs/48235254164
+    - Fast-forwarded `main` to `10ee37435bb1`
+    - Amended the pending `.tasks` changes into the merged commit: `aa9530e383fa`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: aa9530e38
+      what: DEV-1200 A git step killed at its 10-minute timeout leaves index.lock in the main checkout, so every later merge fails
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48235254164'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48235254164'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48235254164'
+- date: 2026-12-09T05:39:46.530714+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: aa9530e383fa257b889de3a54821867269e05db2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bdb287394d88657e987ab6e211e56e90d98ea3bd0df1de230f06eb4f5b3d37c
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: medium. **Verified** with a scratch git repo (lotar's own code path not run).
 
@@ -136,3 +172,36 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T05:30:54.249220+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T05:39:41.240046+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T05:39:47.364651+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T05:39:49.723649+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T05:39:51.383249+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T05:40:01.589546+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

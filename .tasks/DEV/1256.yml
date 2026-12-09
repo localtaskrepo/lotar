@@ -1,0 +1,23 @@
+title: 'docs/help/environment.md: LOTAR_MCP_AUTORELOAD row says the MCP server restarts; it exits for the host to relaunch it'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T05:56:36.029784+00:00
+modified: 2026-12-09T05:56:39.495514+00:00
+relationships:
+  related:
+  - DEV-1220
+description: |-
+  Found in the DEV-1220 review: `docs/help/environment.md:138` says LOTAR_MCP_AUTORELOAD "controls whether the MCP stdio server restarts when the binary changes". The server exits (status 0) so the host relaunches it (`crates/lotar-lib/src/mcp/server.rs`, `AgentJobService::exit_when_binary_replaced`); `docs/help/mcp.md:18,244` and, after DEV-1220, `docs/developers/environment.md` say so. The DEV-1220 audit fixed only the developers copy.
+
+  Done when: the help row says the server exits (status 0) for the host to relaunch it, `LOTAR_MCP_AUTORELOAD=0` turns that off.
+tags:
+- small-diff
+history:
+- at: 2026-12-09T05:56:39.495514+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

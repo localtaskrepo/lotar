@@ -1,11 +1,11 @@
 title: 'Docs audit: fix stale lines in the agent instructions and docs'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-08T10:36:34.471445+00:00
-modified: 2026-12-08T19:47:57.450248+00:00
+modified: 2026-12-09T05:57:01.121+00:00
 relationships:
   related:
   - DEV-1027
@@ -18,6 +18,7 @@ relationships:
   - DEV-784
   - DEV-797
   - DEV-1228
+  - DEV-1256
 comments:
 - date: 2026-12-08T16:07:25.151119+00:00
   author: claude
@@ -76,8 +77,75 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-09T05:42:10.770272+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent checks the branch and sends it to review again)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job stalled (no output for 3900s while waiting on a background nextest run) and LoTaR stopped it; the docs work itself was not faulted.
+  answer:
+    to: 2026-12-08T19:47:57.450248+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review job stalled (no output for 3900s while waiting on a background nextest run) and LoTaR stopped it; the docs work itself was not faulted.'
+- date: 2026-12-09T05:49:51.771277+00:00
+  author: claude
+  text: |-
+    Branch checked after the stalled review: the work stands, ready for review again
+
+    - The review job stalled on a background nextest run, not on the docs (triage 2026-12-09). Commit `7da770a88` is unchanged; no new commit
+    - Branch is 27 commits behind `main`. `git merge-tree main HEAD` shows one conflict, in `docs/help/mcp-tools.md` `agent_send_message` **Behavior**. Not rebased here (this job doesn't rewrite history)
+    - Resolution for the merge: keep both changes: "Works for a running job of every runner except `command`, which does not take messages. A job another process runs (the queue worker) gets the message through its session."
+    - The other 9 files changed on both sides merge cleanly
+
+    Predicts: agents stop reading that merges take the Mac's check lock or that `RUST_LOG` gives server logs; no stale-doc findings for these lines.
+    Must not change: targeted checks for fix jobs, full suites only at the merge, the local check lock for full runs.
+    Check on: next lotar merge job (checks on CI per AGENTS.md); nothing to wait for here.
+  report:
+    commits:
+    - hash: 7da770a88
+      what: docs audit edits (45 files), unchanged
+    checks:
+    - command: relative links and anchors in the 45 changed files
+      result: passed
+      reason: one hit, attachment:<name> in docs/help/task.md, is search syntax, not a link, and is on main too
+    - command: npx prettier --check on changed files
+      result: passed
+      reason: docs/ is in .prettierignore; the 6 root/.github/crates markdown files fail on main too, and markdown is not in the repo's fmt:js scope
+    - command: git merge-tree main HEAD
+      result: failed
+      reason: one conflict in docs/help/mcp-tools.md
+    - command: npm run lint
+      result: not_run
+      reason: no code changed
+    next: Review the branch; at the merge, resolve the mcp-tools.md conflict as described
+- date: 2026-12-09T05:56:49.629753+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `7da770a88` applies the audit and is ready to merge; one known conflict needs resolving at the merge.
+
+    - **Read:** the full diff of 45 files, comments #1 and #4, `AGENTS.md`, `.tasks/config.yml` `agent.merge.ci`, and DEV-1228 (follow-up, now Merging).
+    - **Spot checks against the code hold:**
+      - sprint notifications are global only (`fields.rs:158`)
+      - `LOTAR_ISSUE_DONE_STATES` exists (`env_overrides.rs:28`)
+      - sort keys include `releases` (`task_query.rs:225`)
+      - `agent_job_init` and `agent_job_question` are streamed (`agent_job_service.rs:7242,7323`)
+      - MCP domain errors come back as `isError` results (`registry.rs:12-16`)
+      - 60 MCP tools (`mcp_wire_lifecycle_test.rs:298`)
+      - pre-push clippy covers lib and bins only (`.githooks/pre-push:67`)
+      - `test:rust` uses profile `dev`, and `build:smoke` matches the new smoke README
+    - **Instruction changes keep the "Must not change" items:** fix jobs still run targeted checks, the full suites still run only at the merge, and full runs still take the local check lock (`AGENTS.md`, `testing-strategy/SKILL.md`). The Predicts, Must not change and Check on lines are present.
+    - **Scope:** `docs/developers/config-reference.md` is now a stub. There are no code changes, and nothing under `architecture-decisions.md`, `docs/research/` or `harness-tool-design.md` was touched.
+    - **Reran:**
+      - `npm ci`: passed
+      - `cargo nextest run -p lotar-lib --lib --test integration -E 'test(/help_module|dev280_mcp_docs/)'`: 9 tests passed
+      - relative link and anchor check on the changed markdown: all resolve. The one hit, `attachment:<name>` in `docs/help/task.md`, is search syntax and is on main too.
+      - `npx prettier --check`: fails on the same 6 root and skill markdown files as on main. `fmt:js:check` doesn't cover markdown, so the "Done when" Prettier item is unmet only because of formatting that was already on main.
+    - **Merge note:** the branch is 27 commits behind `main`. `git merge-tree` shows one conflict, in `docs/help/mcp-tools.md` (`agent_send_message` Behavior). Keep both sides, as comment #4 says.
+    - **Minor, filed:** DEV-1256. `docs/help/environment.md:138` still says the MCP server "restarts"; only the developers copy was fixed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa2c54f6b162dd48cbdf570f8d415475ffd75f1f4b7ceb3bbc2c177b8c980a083
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae73c4f4842a1b8ba0588ea6b1d025ef37d35db408927c711262549de55d4c5c5
 description: |-
   From the docs audit in standards STD-749.
 
@@ -1045,6 +1113,8 @@ description: |-
   - [ ] Each changed claim was re-checked against the code or `lotar <cmd> --help` before writing it; no code changes in this ticket.
   - [ ] All relative links and anchors in the changed files resolve; `npx prettier --check` passes on the changed markdown.
   - [ ] Not touched: docs/architecture-decisions.md, docs/research/, docs/developers/harness-tool-design.md.
+tags:
+- retry-fix
 history:
 - at: 2026-12-08T10:36:35.293008+00:00
   actor: claude
@@ -1104,3 +1174,58 @@ history:
   - field: tags
     old: review-start-retried
     new: ''
+- at: 2026-12-09T05:42:10.814377+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-09T05:43:14.593406+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ''
+    new: retry-fix
+- at: 2026-12-09T05:49:02.071944+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T05:49:06.009819+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae73c4f4842a1b8ba0588ea6b1d025ef37d35db408927c711262549de55d4c5c5
+- at: 2026-12-09T05:50:13.077540+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T05:56:37.994388+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1256"]}'
+- at: 2026-12-09T05:56:51.283025+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: retry-fix
+    new: retry-fix, review-passed
+- at: 2026-12-09T05:57:01.121+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: retry-fix, review-passed
+    new: retry-fix

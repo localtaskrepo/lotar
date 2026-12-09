@@ -1,15 +1,15 @@
 title: A panic anywhere aborts the queue worker silently (panic=abort, no hook, stderr to /dev/null); usage_limit panics on minute > 59
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:22.401043+00:00
-modified: 2026-12-09T05:12:52.546981+00:00
+modified: 2026-12-09T05:31:24.513621+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1074
+  - DEV-1234
 comments:
 - date: 2026-12-09T04:40:50.002317+00:00
   author: claude
@@ -74,8 +74,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48232902228'
+- date: 2026-12-09T05:30:50.056291+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 657e57efe4127611d1aa36ef11ff5797af9bd58c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5c6684babdd0db1c66315068f9cf296434c9f405526a018709007ee358dbaba9
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: medium. Not verified by a run.
 
@@ -111,7 +123,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T10:25:23.479875+00:00
   actor: claude
@@ -167,3 +178,30 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, live-pending
+- at: 2026-12-09T05:30:39.938625+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T05:30:50.863931+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T05:30:53.947212+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T05:30:57.947994+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T05:31:24.513621+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

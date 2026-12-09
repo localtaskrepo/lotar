@@ -1,14 +1,51 @@
 title: MCP agent_job_send_message description still says only Claude takes messages
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T16:07:23.150871+00:00
-modified: 2026-12-09T05:26:43.094162+00:00
+modified: 2026-12-09T05:50:48.182441+00:00
 relationships:
   related:
   - DEV-1220
+  - DEV-1184
+comments:
+- date: 2026-12-09T05:30:29.134829+00:00
+  author: claude
+  text: |-
+    agent_send_message now says it works for every runner except `command`.
+
+    - `crates/lotar-lib/src/mcp/server/tools.rs`: description drops "via stdin, currently Claude"; says `command` refuses and a queue-worker job gets it through its session (true since DEV-1184, `handlers/agent.rs`)
+    - `docs/help/mcp-tools.md`: same line as DEV-1220's fix (DEV-1220 isn't on main yet; identical text, so its rebase merges cleanly)
+    - `docs/help/mcp.md`: tool table no longer says "stdin message"
+    - Checked against `agent_job_service/api.rs` `running_session`: every session runner takes messages, only `Process` (command) refuses
+  report:
+    commits:
+    - hash: 01923da99
+      what: agent_send_message description and help say every runner but command
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --lib mcp::server
+      result: passed
+      reason: 74 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev64|dev280|mcp_server_unit|mcp_wire/)'
+      result: passed
+      reason: 53 tests
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs them (DEV-797)
+    next: Review, then merge
+- date: 2026-12-09T05:50:43.808534+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff is 3 lines: `tools.rs` description, `docs/help/mcp-tools.md`, `docs/help/mcp.md`; they agree with each other.
+    - Verified against `crates/lotar-agent/src/services/agent_job_service/api.rs` `running_session`: Session runtimes take messages, only `Process` (command) refuses.
+    - No other "via stdin / currently Claude" text left for this tool.
+    - Reran no tests: description-string change only; merge runs the suites.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac283684c753544e038736d9e201f7627271c6686db3284a4ac07cbde5ed98f40
 description: |-
@@ -16,6 +53,8 @@ description: |-
 
   ## Done when
   - [ ] The tool description says it works for running jobs of every runner except `command`, matching docs/help/mcp-tools.md.
+tags:
+- small-diff
 history:
 - at: 2026-12-08T16:07:24.603185+00:00
   actor: claude
@@ -33,3 +72,41 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac283684c753544e038736d9e201f7627271c6686db3284a4ac07cbde5ed98f40
+- at: 2026-12-09T05:30:28.869572+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-09T05:30:29.775338+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1184"]}'
+- at: 2026-12-09T05:30:47.420930+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-09T05:50:44.661200+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, review-passed
+- at: 2026-12-09T05:50:48.182441+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: small-diff, review-passed
+    new: small-diff

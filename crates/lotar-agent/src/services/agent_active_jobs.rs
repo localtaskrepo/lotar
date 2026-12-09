@@ -425,6 +425,34 @@ pub fn end_and_take_outcome(tasks_dir: &Path, job_id: &str, ticket_id: &str, kee
     Some(outcome)
 }
 
+/// End the job's guard and take its recorded outcome off disk for a job end
+/// that keeps it itself, to run later (DEV-1201): its config or ticket
+/// couldn't be read. A change after this applies directly, as for any
+/// ended job; [`restore_outcome`] puts it back for the end's replay.
+pub fn end_and_hold_outcome(tasks_dir: &Path, job_id: &str) -> Option<JobOutcome> {
+    let name = safe_name(job_id)?;
+    let dir = dir(tasks_dir);
+    let _ = std::fs::remove_file(dir.join(format!("{name}.json")));
+    let _lock = lock_outcome(&dir, name);
+    mark_ended(&dir, name);
+    let path = dir.join(format!("{name}.outcome.json"));
+    let outcome = read_outcome(&path);
+    let _ = std::fs::remove_file(&path);
+    outcome
+}
+
+/// Put back an outcome [`end_and_hold_outcome`] took, for its job end's replay.
+pub fn restore_outcome(tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Result<()> {
+    let Some(name) = safe_name(&outcome.job_id) else {
+        return Err(std::io::Error::other(format!("invalid job id '{}'", outcome.job_id)));
+    };
+    let dir = dir(tasks_dir);
+    std::fs::create_dir_all(&dir)?;
+    let _lock = lock_outcome(&dir, name)?;
+    let json = serde_json::to_string(outcome).map_err(std::io::Error::other)?;
+    crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.outcome.json")), &json)
+}
+
 /// An outcome its job's end took but hasn't applied yet (DEV-467).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PendingOutcome {

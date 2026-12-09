@@ -787,18 +787,32 @@ impl AutomationService {
     }
 
     pub fn apply_job_event(tasks_dir: &Path, ticket_id: &str, event: AutomationEvent, job_context: Option<AutomationJobContext>) -> LoTaRResult<()> {
-        let project_prefix = crate::storage::TaskId::parse(ticket_id).map(|parsed| parsed.project).unwrap_or_default();
-        let config = resolve_config_for_project(tasks_dir, Some(&project_prefix))?;
-        let mut storage = Storage::new(tasks_dir);
-        let task = TaskService::get(&storage, ticket_id, None)?;
-        let (automation, _) = load_effective_automation(tasks_dir, Some(project_prefix.as_str()), Some(&config))?;
+        match job_event_inputs(tasks_dir, ticket_id, is_job_end(event)) {
+            Ok(inputs) => Self::apply_job_event_with(tasks_dir, ticket_id, event, job_context, inputs),
+            // A job end whose config or ticket can't be read yet is kept,
+            // with its outcome, and runs at a later look (DEV-1201).
+            Err(err) => match job_context.filter(|_| is_job_end(event)) {
+                Some(job) => Err(match keep_job_end(tasks_dir, ticket_id, event, job) {
+                    Ok(()) => LoTaRError::ValidationError(format!("{err}; the end rules wait and run once the ticket and its config can be read")),
+                    Err(keep) => LoTaRError::ValidationError(format!("{err}; keeping the job end failed too: {keep}")),
+                }),
+                None => Err(err),
+            },
+        }
+    }
 
+    fn apply_job_event_with(
+        tasks_dir: &Path,
+        ticket_id: &str,
+        event: AutomationEvent,
+        job_context: Option<AutomationJobContext>,
+        inputs: JobEventInputs,
+    ) -> LoTaRResult<()> {
+        let JobEventInputs { config, task, automation } = inputs;
+        let mut storage = Storage::new(tasks_dir);
         // A status/assignee set while the job ran is the job's outcome
         // (DEV-320): it replaces those fields of the end rules' `set`.
-        let ending_job = job_context
-            .as_ref()
-            .filter(|_| matches!(event, AutomationEvent::JobCompleted | AutomationEvent::JobFailed | AutomationEvent::JobCancelled))
-            .map(|job| job.job_id.clone());
+        let ending_job = job_context.as_ref().filter(|_| is_job_end(event)).map(|job| job.job_id.clone());
         let mut action_context =
             AutomationActionContext { event, job: job_context, previous: None, comment: None, unblocked_by: Vec::new(), rule: String::new(), vars: Vec::new() };
         let mut failures: Vec<String> = Vec::new();
@@ -886,15 +900,59 @@ impl AutomationService {
     /// server looks for orphaned jobs; a lock still busy waits for the next look.
     pub fn apply_pending_outcomes(tasks_dir: &Path) {
         replay_end_actions(tasks_dir);
+        Self::replay_kept_job_ends(tasks_dir);
         for pending in crate::services::agent_active_jobs::pending_outcomes(tasks_dir) {
             if end_action_path(tasks_dir, &pending.outcome.job_id).exists() || is_unsaved_end_action(tasks_dir, &pending.outcome.job_id) {
                 continue;
             }
             let project = crate::storage::TaskId::parse(&pending.ticket_id).map(|parsed| parsed.project).unwrap_or_default();
-            let result = resolve_config_for_project(tasks_dir, Some(&project))
-                .and_then(|config| apply_job_outcome(&mut Storage::new(tasks_dir), &pending.ticket_id, &config, &pending.outcome));
+            // A config that can't be read yet keeps the outcome for the next look (DEV-1201).
+            let Ok(config) = resolve_config_strict(tasks_dir, &project) else {
+                continue;
+            };
+            let result = apply_job_outcome(&mut Storage::new(tasks_dir), &pending.ticket_id, &config, &pending.outcome);
             if !result.as_ref().is_err_and(is_busy) {
                 crate::services::agent_active_jobs::settle_outcome(tasks_dir, &pending.outcome.job_id);
+            }
+        }
+    }
+
+    /// Run the job ends kept because their config or ticket couldn't be read
+    /// (DEV-1201), once all of it reads again: their end rules, then their
+    /// outcome, as the job's end would have. A ticket gone drops its end.
+    fn replay_kept_job_ends(tasks_dir: &Path) {
+        let dir = kept_job_ends_dir(tasks_dir);
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            return;
+        };
+        for path in entries.flatten().map(|entry| entry.path()) {
+            let Some(name) = path.file_stem().and_then(|name| name.to_str()).filter(|_| path.extension().is_some_and(|ext| ext == "json")) else {
+                continue;
+            };
+            let Ok(_lock) = crate::storage::safety::acquire_storage_lock(&dir, name) else {
+                continue;
+            };
+            let Some(kept) = std::fs::read_to_string(&path).ok().and_then(|json| serde_json::from_str::<KeptJobEnd>(&json).ok()) else {
+                continue;
+            };
+            let inputs = match job_event_inputs(tasks_dir, &kept.ticket_id, true) {
+                Ok(inputs) => inputs,
+                Err(LoTaRError::TaskNotFound(_)) if ticket_gone(tasks_dir, &kept.ticket_id) => {
+                    eprintln!("End rules of job {} dropped: {} no longer exists", kept.job.job_id, kept.ticket_id);
+                    let _ = std::fs::remove_file(&path);
+                    continue;
+                }
+                Err(_) => continue,
+            };
+            if let Some(outcome) = &kept.outcome
+                && let Err(err) = crate::services::agent_active_jobs::restore_outcome(tasks_dir, outcome)
+            {
+                eprintln!("End rules for {}: restoring the outcome of job {} failed: {err}", kept.ticket_id, kept.job.job_id);
+                continue;
+            }
+            let _ = std::fs::remove_file(&path);
+            if let Err(err) = Self::apply_job_event_with(tasks_dir, &kept.ticket_id, kept.event, Some(kept.job), inputs) {
+                eprintln!("End rules for {}: {err}", kept.ticket_id);
             }
         }
     }
@@ -1759,6 +1817,11 @@ fn resolve_action_for_event_with_fallback(on: &crate::automation::types::Automat
 
 fn resolve_config_for_project(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<ResolvedConfig> {
     crate::config::resolution::config_for_project(tasks_dir, project).map_err(|e| LoTaRError::ValidationError(e.to_string()))
+}
+
+/// [`resolve_config_for_project`] that refuses a config file that doesn't parse, as ticket writes do.
+fn resolve_config_strict(tasks_dir: &Path, project: &str) -> LoTaRResult<ResolvedConfig> {
+    crate::config::resolution::config_for_project_strict(tasks_dir, Some(project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))
 }
 
 /// The `updating` rules that refuse (DEV-955).
@@ -2752,6 +2815,64 @@ mod checkpoint_fault {
     }
 }
 
+/// What a job event's rules read before they run.
+struct JobEventInputs {
+    config: ResolvedConfig,
+    task: TaskDTO,
+    automation: AutomationFile,
+}
+
+/// `strict` for a job end (DEV-1201): a config file that doesn't parse is
+/// an error, not the defaults, whose ticket writes would fail anyway and
+/// lose the end rules and outcome.
+fn job_event_inputs(tasks_dir: &Path, ticket_id: &str, strict: bool) -> LoTaRResult<JobEventInputs> {
+    let project_prefix = crate::storage::TaskId::parse(ticket_id).map(|parsed| parsed.project).unwrap_or_default();
+    let config = if strict { resolve_config_strict(tasks_dir, &project_prefix)? } else { resolve_config_for_project(tasks_dir, Some(&project_prefix))? };
+    let task = TaskService::get(&Storage::new(tasks_dir), ticket_id, None)?;
+    let (automation, _) = load_effective_automation(tasks_dir, Some(project_prefix.as_str()), Some(&config))?;
+    Ok(JobEventInputs { config, task, automation })
+}
+
+/// Whether the ticket was deleted or its file is gone: a file that doesn't
+/// parse (half-written) reads as not found too, and its job end waits.
+fn ticket_gone(tasks_dir: &Path, ticket_id: &str) -> bool {
+    let storage = Storage::new(tasks_dir);
+    TaskService::get_including_deleted(&storage, ticket_id, None).is_ok() || storage.resolve_task_location(ticket_id).is_err()
+}
+
+fn is_job_end(event: AutomationEvent) -> bool {
+    matches!(event, AutomationEvent::JobCompleted | AutomationEvent::JobFailed | AutomationEvent::JobCancelled)
+}
+
+/// A job end whose config or ticket couldn't be read (DEV-1201), with the
+/// outcome recorded while the job ran.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct KeptJobEnd {
+    ticket_id: String,
+    event: AutomationEvent,
+    job: AutomationJobContext,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    outcome: Option<crate::api_types::JobOutcome>,
+}
+
+fn kept_job_ends_dir(tasks_dir: &Path) -> std::path::PathBuf {
+    end_actions_dir(tasks_dir).join("jobs")
+}
+
+/// Keep the job's end, with its outcome taken off the job, for
+/// [`AutomationService::apply_pending_outcomes`] to run.
+fn keep_job_end(tasks_dir: &Path, ticket_id: &str, event: AutomationEvent, job: AutomationJobContext) -> LoTaRResult<()> {
+    let dir = kept_job_ends_dir(tasks_dir);
+    std::fs::create_dir_all(&dir)?;
+    let name = crate::services::agent_queue_service::queue_hash(Path::new(&job.job_id));
+    let _lock = crate::storage::safety::acquire_storage_lock(&dir, &name)?;
+    let outcome = crate::services::agent_active_jobs::end_and_hold_outcome(tasks_dir, &job.job_id);
+    let kept = KeptJobEnd { ticket_id: ticket_id.to_string(), event, job, outcome };
+    let json = serde_json::to_string(&kept).map_err(|err| LoTaRError::ValidationError(err.to_string()))?;
+    crate::storage::safety::atomic_write_file(&dir.join(format!("{name}.json")), &json)?;
+    Ok(())
+}
+
 // Each checkpoint contains the uncompleted steps of one job-end dispatch. Keep
 // its original template inputs even if a preceding part changed the ticket.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -3690,7 +3811,7 @@ fn maybe_queue_agent_on_assignment(
     }
 
     // Don't queue if there's already an active job for this ticket
-    if AgentJobService::has_active_job(&task.id) {
+    if AgentJobService::has_active_job_in(tasks_dir, &task.id) {
         return Some(format!("{} already has a job; it reads the ticket when it starts", task.id));
     }
 
@@ -3698,7 +3819,7 @@ fn maybe_queue_agent_on_assignment(
     let project_prefix = crate::storage::TaskId::parse(&task.id).ok().map(|parsed| parsed.project).unwrap_or_default();
     if let Ok((automation, _)) = load_effective_automation(tasks_dir, Some(project_prefix.as_str()), Some(config)) {
         let limit = automation.automation.max_iterations().unwrap_or(DEFAULT_MAX_ITERATIONS);
-        let terminal_count = count_terminal_jobs_for_ticket(&task.id);
+        let terminal_count = count_terminal_jobs_for_ticket(tasks_dir, &task.id);
         if terminal_count >= limit as usize {
             let mut storage = Storage::new(tasks_dir);
             let _ = TaskService::update_with_context(
@@ -3890,17 +4011,18 @@ fn ticket_agent(task: &TaskDTO, config: &ResolvedConfig, rule_agent: Option<&str
     })
 }
 
-/// Count how many jobs have reached a terminal state (completed/failed) for the given ticket.
-/// Terminal jobs on this ticket that finished in the last day. A window
-/// keeps the loop guard from blocking a ticket forever in a long-running
-/// server (DEV-279); loops run within minutes.
-fn count_terminal_jobs_for_ticket(ticket_id: &str) -> usize {
+/// Jobs on this ticket that ended (completed, failed or cancelled, which
+/// includes stall and timeout ends) in the last day, in any process of this
+/// tasks folder: their logs keep them (DEV-1201). A window keeps the loop
+/// guard from blocking a ticket forever in a long-running server (DEV-279);
+/// loops run within minutes.
+fn count_terminal_jobs_for_ticket(tasks_dir: &Path, ticket_id: &str) -> usize {
     let since = Timestamp::now() - SignedDuration::from_hours(24);
-    AgentJobService::list_jobs()
+    AgentJobService::folder_jobs(tasks_dir)
         .iter()
         .filter(|j| {
             crate::storage::identity::aliases_match(&j.ticket_id, ticket_id)
-                && (j.status == "completed" || j.status == "failed")
+                && matches!(j.status.as_str(), "completed" | "failed" | "cancelled")
                 && j.finished_at.as_deref().and_then(|at| time::parse_rfc3339(at).ok()).is_none_or(|at| at >= since)
         })
         .count()
@@ -5243,6 +5365,153 @@ mod pending_outcome_tests {
         assert!(err.to_string().contains("PX-2 waits for its live step"), "{err}");
         AutomationService::apply_pending_outcomes(&tasks_dir);
         assert_eq!(refusals("PX-2"), 1);
+    }
+
+    /// DEV-1201: a job that ends while its config can't be read keeps its
+    /// end, with the outcome recorded while it ran, past the job's
+    /// unregister; the next look once the config reads runs both, once.
+    #[test]
+    fn a_job_end_with_an_unreadable_config_runs_once_the_config_reads() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let temp = tempfile::tempdir().unwrap();
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        let config = "issue:\n  states: [Todo, InProgress, Reviewing]\n";
+        std::fs::write(tasks_dir.join("config.yml"), config).unwrap();
+        std::fs::write(
+            tasks_dir.join("PX/1.yml"),
+            "title: t1\nstatus: InProgress\npriority: medium\ntype: task\nassignee: fixer\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\ntags: []\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tasks_dir.join("automation.yml"),
+            "automation:\n  rules:\n    - name: Review\n      on:\n        job_completed:\n          set:\n            status: Reviewing\n          comment: finished ${{agent.job_id}}\n",
+        )
+        .unwrap();
+        let outcome = crate::api_types::JobOutcome { job_id: "broken".into(), assignee: Some("bob".into()), ..Default::default() };
+        crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
+        let job = AutomationJobContext {
+            job_id: "broken".into(),
+            runner: "t3".into(),
+            agent: None,
+            worktree_path: None,
+            worktree_branch: None,
+            usage: None,
+            assignee_at_start: Some("fixer".into()),
+            error: None,
+            provider: None,
+            pause: None,
+        };
+
+        std::fs::write(tasks_dir.join("config.yml"), "issue: [\n").unwrap();
+        let err = AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job)).unwrap_err();
+        assert!(err.to_string().contains("the end rules wait"), "{err}");
+        crate::services::agent_active_jobs::unregister(&tasks_dir, "broken");
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        let ticket = || TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap();
+        assert_eq!(
+            (ticket().status.as_str().to_string(), ticket().assignee),
+            ("InProgress".to_string(), Some("fixer".to_string())),
+            "waits while the config is broken"
+        );
+
+        std::fs::write(tasks_dir.join("config.yml"), config).unwrap();
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        let task = ticket();
+        assert_eq!((task.status.as_str(), task.assignee.as_deref()), ("Reviewing", Some("bob")));
+        assert_eq!(task.comments.iter().filter(|comment| comment.text == "finished broken").count(), 1);
+        assert!(
+            !std::fs::read_dir(kept_job_ends_dir(&tasks_dir)).unwrap().any(|entry| entry.unwrap().path().extension().is_some_and(|ext| ext == "json")),
+            "the kept end is gone"
+        );
+    }
+
+    /// DEV-1201: a job end whose ticket file doesn't parse waits; once the
+    /// ticket is gone it is dropped, not kept forever.
+    #[test]
+    fn a_kept_job_end_waits_for_its_ticket_and_drops_once_it_is_gone() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let temp = tempfile::tempdir().unwrap();
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "issue:\n  states: [Todo, Done]\n").unwrap();
+        let job = AutomationJobContext {
+            job_id: "gone".into(),
+            runner: "t3".into(),
+            agent: None,
+            worktree_path: None,
+            worktree_branch: None,
+            usage: None,
+            assignee_at_start: None,
+            error: None,
+            provider: None,
+            pause: None,
+        };
+        std::fs::write(tasks_dir.join("PX/9.yml"), "title: [half-writ").unwrap();
+        assert!(AutomationService::apply_job_event(&tasks_dir, "PX-9", AutomationEvent::JobFailed, Some(job)).is_err());
+        let kept = || {
+            std::fs::read_dir(kept_job_ends_dir(&tasks_dir))
+                .unwrap()
+                .filter(|entry| entry.as_ref().unwrap().path().extension().is_some_and(|ext| ext == "json"))
+                .count()
+        };
+        assert_eq!(kept(), 1);
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        assert_eq!(kept(), 1, "a ticket file that doesn't parse keeps its job end");
+        std::fs::remove_file(tasks_dir.join("PX/9.yml")).unwrap();
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        assert_eq!(kept(), 0);
+    }
+
+    /// DEV-1201: the loop guard counts the ended jobs other processes logged
+    /// for this tasks folder, cancelled ones too.
+    #[test]
+    fn the_loop_guard_counts_jobs_other_processes_logged() {
+        use crate::services::agent_log_service::{AgentLogService, JobLogHeader, JobStatusLine};
+        let temp = tempfile::tempdir().unwrap();
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "issue:\n  states: [Todo, Done]\n").unwrap();
+        let logs = crate::services::agent_log_service::effective_logs_dir(&tasks_dir, None).unwrap();
+        for (job_id, ticket, status) in
+            [("job-1", "PX-1", "completed"), ("job-2", "PX-1", "cancelled"), ("job-3", "PX-1", "running"), ("job-4", "PX-2", "failed")]
+        {
+            let header = JobLogHeader {
+                job_id: job_id.to_string(),
+                ticket_id: ticket.to_string(),
+                runner: "t3".to_string(),
+                created_at: time::now_rfc3339(),
+                queued_at: None,
+                worktree_path: None,
+                worktree_branch: None,
+                model: None,
+                effort: None,
+                agent_profile: None,
+                host: None,
+            };
+            AgentLogService::init_log(temp.path(), Some(&logs), header).unwrap();
+            let line = JobStatusLine {
+                status: status.to_string(),
+                at: time::now_rfc3339(),
+                exit_code: None,
+                summary: None,
+                usage: None,
+                round_kind: None,
+                session_id: None,
+                worktree_path: None,
+                worktree_branch: None,
+                ticket_commit: None,
+                agent_session: None,
+                resumes_at: None,
+            };
+            AgentLogService::write_status_with_usage(temp.path(), Some(&logs), job_id, line).unwrap();
+        }
+        assert_eq!(count_terminal_jobs_for_ticket(&tasks_dir, "PX-1"), 2);
     }
 
     /// DEV-528 on a kept outcome: a hand-back to an agent reporter that an

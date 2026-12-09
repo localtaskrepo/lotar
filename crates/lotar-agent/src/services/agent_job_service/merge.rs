@@ -954,14 +954,23 @@ impl Merge<'_> {
         for key in keys.iter().map(|key| key.trim()).filter(|key| !key.is_empty()) {
             self.progress(&format!("Running the finding check `{command}` for `[{key}]`"));
             let mut watch = check_lock::Watch::without_lock(check_lock::Limits::machine());
-            let ran = run_shell(self.job_id, command, &root, &[("LOTAR_FINDING", key)], Some(&mut watch))?;
+            let ran = run_process_status(Some(self.job_id), shell_command(command, &root, &[("LOTAR_FINDING", key)]), None, Some(&mut watch))?;
             let listed = format!("[{key}]");
+            // A health check exits 0 or 1 (findings left) and prints its
+            // findings; any other exit, or no output, is a check that didn't
+            // run, never a fixed finding (DEV-1201).
+            let ran = ran.and_then(|(status, output)| match status.code() {
+                Some(0 | 1) if !output.trim().is_empty() => Ok(output),
+                Some(code @ (0 | 1)) => Err(format!("it exited with {code} without output")),
+                Some(code) => Err(format!("it exited with {code}:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES))),
+                None => Err(format!("it was ended by a signal:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES))),
+            });
             match ran {
-                Ok((_, output)) if !output.contains(&listed) => {
+                Ok(output) if !output.contains(&listed) => {
                     self.checks.push(ReportCheck { command: command.to_string(), result: "passed".to_string(), ..ReportCheck::default() });
                     self.done.push(format!("The finding check `{command}` no longer lists `{listed}`"));
                 }
-                Ok((_, output)) => {
+                Ok(output) => {
                     self.checks.push(ReportCheck {
                         command: command.to_string(),
                         result: "failed".to_string(),
@@ -971,7 +980,15 @@ impl Merge<'_> {
                     let line = output.lines().find(|line| line.contains(&listed)).unwrap_or_default().trim();
                     return Err(hand_off(format!("the finding check `{command}` still lists `{listed}`: {line}")));
                 }
-                Err(err) => return Err(hand_off(format!("the finding check `{command}` could not run or finish: {err}"))),
+                Err(err) => {
+                    self.checks.push(ReportCheck {
+                        command: command.to_string(),
+                        result: "failed".to_string(),
+                        reason: Some("could not run".to_string()),
+                        ..ReportCheck::default()
+                    });
+                    return Err(hand_off(format!("the finding check `{command}` could not run or finish: {err}")));
+                }
             }
         }
         Ok(())
@@ -1191,6 +1208,11 @@ fn run_shell(
     env: &[(&str, &str)],
     watch: Option<&mut check_lock::Watch>,
 ) -> Result<Result<(bool, String), String>, Stop> {
+    run_process(Some(job_id), shell_command(command, dir, env), None, watch)
+}
+
+/// `command` for [`run_shell`]: through the shell in `dir`, without LoTaR's own environment.
+fn shell_command(command: &str, dir: &Path, env: &[(&str, &str)]) -> Command {
     crate::storage::safety::check_no_storage_lock("a merge check");
     let mut cmd = if cfg!(windows) {
         let mut cmd = Command::new("cmd");
@@ -1209,7 +1231,7 @@ fn run_shell(
         }
     }
     cmd.envs(env.iter().copied());
-    run_process(Some(job_id), cmd, None, watch)
+    cmd
 }
 
 /// Run `cmd` until it exits, `job_id` (when given) is cancelled, `limit`
@@ -1217,10 +1239,20 @@ fn run_shell(
 /// stdout and stderr's tail, or why it couldn't start or finish.
 fn run_process(
     job_id: Option<&str>,
+    cmd: Command,
+    limit: Option<Duration>,
+    watch: Option<&mut check_lock::Watch>,
+) -> Result<Result<(bool, String), String>, Stop> {
+    Ok(run_process_status(job_id, cmd, limit, watch)?.map(|(status, output)| (status.success(), output)))
+}
+
+/// [`run_process`] with the exit status, for a step that tells exit codes apart.
+fn run_process_status(
+    job_id: Option<&str>,
     mut cmd: Command,
     limit: Option<Duration>,
     mut watch: Option<&mut check_lock::Watch>,
-) -> Result<Result<(bool, String), String>, Stop> {
+) -> Result<Result<(std::process::ExitStatus, String), String>, Stop> {
     let started = std::time::Instant::now();
     let mut watched = started;
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -1294,7 +1326,7 @@ fn run_process(
         terminate_child(&mut child);
     }
     let output = tail.lock().map(|tail| String::from_utf8_lossy(&tail).to_string()).unwrap_or_default();
-    Ok(Ok((status.success(), output)))
+    Ok(Ok((status, output)))
 }
 
 /// A merge step's process in its job's record, until dropped.

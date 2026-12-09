@@ -1,14 +1,46 @@
 title: 'Provider holds wait longer than needed: t3 jobs need every recheck due at once, gate holds block rechecks, rejected readings never expire'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:35.286323+00:00
-modified: 2026-12-09T05:28:02.735362+00:00
+modified: 2026-12-09T05:35:01.954882+00:00
 relationships:
   related:
   - DEV-1175
+  - DEV-987
+comments:
+- date: 2026-12-09T05:34:44.540800+00:00
+  author: claude
+  text: |-
+    All four hold delays fixed; one point narrowed so it doesn't undo DEV-987's review.
+
+    - **t3 jobs** (`try_takes` in `agent_queue_service.rs`, used by `dequeue_startable` and `take_held_try`): take the try of the first provider whose holds are all due; only that provider's `recheck_at` moves. Not pinned: a `t3` job has no model to pin, it runs on T3 Code's default.
+    - **Gate hold vs saved recheck**: the gate's reading hold follows the saved hold's due recheck once its reading is ≥ 3 h old (`USAGE_RECHECK`), was 6 h. A fresher reading over the threshold still blocks, as DEV-987 review #4 decided (`dev987_a_recheck_keeps_the_threshold_and_is_one_per_provider` unchanged). The ticket's "skip always" would have reversed that.
+    - **Rejected readings without `resets_at`** (`at_limit`, `provider_gate.rs`): at the limit only while < 6 h old (`STALE_AFTER`).
+    - **Dated resets** (`usage_limit.rs`): `resets Dec 10, 3pm (Europe/Berlin)` → 2026-12-10T14:00Z; past date → next year; `Feb 30` → no reset.
+    - Tests: `dev1203_*` in all three files; docs in `docs/help/agent.md` (Provider gate, usage limits).
+  report:
+    commits:
+    - hash: 1c510ca40
+      what: t3 jobs take the first due provider's recheck, old gate readings no longer block a saved recheck, rejected readings without reset expire after 6 h, dated weekly reset texts parse
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent agent_queue_service provider_gate usage_limit agent_job_service
+      result: passed
+      reason: 346 tests
+    - command: new dev1203 queue tests fail on the old rule
+      result: passed
+      reason: both failed with try_takes reverted
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf89452477e1fd805df9f52bd132dfd25783ec5fde0fda106b36feaa95b94ccd
 description: |-
@@ -31,7 +63,7 @@ description: |-
   1. Let a t3 job through when any provider it can run on is free or due, pinned to it. 2. Skip same-provider gate holds when checking a saved hold's recheck. 3. Give rejected readings without a reset a maximum age. 4. Optional `Mon DD,` in RESETS.
   ## Done when
   - [ ] **t3 job (T3 Code's default provider unreadable, scope `t3`)**: with usage holds on several providers, the queue (`dequeue_startable`) and `lotar serve` (`take_held_try`) give it a try as soon as every hold of **one** provider is due (its saved recheck due, its gate holds following that saved hold), and every non-usage pause holding it is due. The try counts against that provider's holds only (their `recheck_at` moves, the machine-wide recheck claim is that provider's); the other providers' holds keep their clocks. When no provider's holds are all due, it waits as before. Not pinned to that provider: a `t3` job has no model to pin (T3 Code needs provider and model), it runs on T3 Code's default; if that is still limited, the job's own usage pause applies as today.
-  - [ ] **Gate hold beside a saved hold, same provider**: a reading hold (`gate`, not a failed start) on a provider that also has a saved usage hold (no quota function) no longer blocks that saved hold's due recheck, in both paths. A gate hold alone still never gives a try; a failed-start hold still blocks.
+  - [ ] **Gate hold beside a saved hold, same provider**: a reading hold (`gate`, not a failed start) on a provider that also has a saved usage hold (no quota function) no longer blocks that saved hold's due recheck once its reading is at least `USAGE_RECHECK` (3 h) old, in both paths (was: until 6 h stale). A newer reading over the threshold still blocks the recheck, as DEV-987's review decided (`dev987_a_recheck_keeps_the_threshold_and_is_one_per_provider` stays). A gate hold alone still never gives a try; a failed-start hold still blocks.
   - [ ] **Rejected or at-threshold reading without `resets_at`**: counts as at the limit only while read within `STALE_AFTER` (6 h), in `limit_of`/`hold_limit`, `limit_before` and `lifted_from`. Older, it neither blocks a legacy hold's lift nor becomes a new hold's limit. Readings with a reset time keep the current rule (at the limit until the reset).
   - [ ] **Limit text with a date** `resets Dec 10, 3pm (Europe/Berlin)` (also `resets Dec 10 at 3pm`) parses to that date and time in the named zone (2026-12-10T14:00Z); a date already past means the next year; an invalid date names no reset (default wait, as today). Texts without a date parse as before.
   - [ ] Tests for each case above (the four sketched in the description) pass; `npm run lint` passes.
@@ -60,3 +92,22 @@ history:
   changes:
   - field: description
     new: +6 -0 lines
+- at: 2026-12-09T05:31:59.967570+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-09T05:32:00.559464+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-987"]}'
+- at: 2026-12-09T05:35:01.954882+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

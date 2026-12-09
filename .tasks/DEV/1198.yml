@@ -1,15 +1,43 @@
 title: 'Hosted jobs waiting for an answer: a second wait drops the first, a lost bridge is reused on resume, MCP children aren''t reaped'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:26.259794+00:00
-modified: 2026-12-09T04:39:09.948070+00:00
+modified: 2026-12-09T05:44:12.313860+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-983
+comments:
+- date: 2026-12-09T05:43:55.280245+00:00
+  author: claude
+  text: |-
+    All three fixed, each with a test that fails without its fix.
+
+    - **Second wait** (`placement.rs` `wait_on_host`): the earlier entry is ended, not dropped. Its thread stops on the host and its bridge closes. The usual case is that both jobs share one worktree on the host. Then the worktree stays and the new entry's bring-back covers the shared branch. In another worktree, it ends like a takeover (`end_wait_on_host`). A stop that fails is noted in the earlier job's log, and also on the ticket when that job's tasks folder is known.
+    - **Lost bridge** (`resumed_on_host`, `Hosted::reopen_lost_bridge`): the bridge reopens at the same socket path, so the thread's settings stay valid, and it gets a lost-handler for the resuming job. If it can't reopen, it stays marked lost and a clean end fails with the reason (as DEV-983). `resumed_on_host` now takes the session name.
+    - **Zombies** (`hosted.rs` `accept`): exited `lotar mcp` children are reaped on each pass of the accept loop.
+    - Not changed: when the bridge breaks during a wait, the old job's `on_lost` still tries to stop the waiting thread (pre-existing).
+    - Instructions: no durable finding.
+  report:
+    commits:
+    - hash: b04d53e79
+      what: end an earlier wait, reopen a lost bridge on resume, reap MCP children
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/hosted::tests::|orphans|placement/)'
+      result: passed
+      reason: 41 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95579641f1c40ccbbc6910efc28d6e6a6e9f6cb29e3b214e39bbb1742c4adf56
 description: |-
@@ -67,3 +95,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-983"]}'
+- at: 2026-12-09T05:44:12.313860+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

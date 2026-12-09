@@ -833,6 +833,27 @@ fn a_finding_check_that_still_lists_the_second_key_hands_off_naming_it() {
     assert_eq!(finding_checks(hand_off.report.as_ref().expect("a report")), vec![("passed", None), ("failed", Some("still lists [b:y]"))]);
 }
 
+/// DEV-1201: a finding check that crashes (exit 127) or prints nothing
+/// hands off as not run, never as a fixed finding.
+#[test]
+fn a_finding_check_that_crashes_or_prints_nothing_hands_off() {
+    for (check, why) in [("echo node: not found >&2; exit 127", "it exited with 127"), ("exit 0", "it exited with 0 without output")] {
+        let repo = Repo::new(&format!("  merge:\n    checks: ['test -f feature.txt']\n    finding_check: '{check}'\n"));
+        set_findings(&repo, &["a:x"]);
+        repo.commit_fix("feature.txt", "feature\n");
+
+        let (_, prompt) = repo.merge();
+
+        let prompt = prompt.expect("the merge agent ran");
+        assert!(prompt.contains("could not run or finish") && prompt.contains(why), "{prompt}");
+        let comments = repo.comments();
+        let hand_off = comments.iter().find(|comment| comment.text.starts_with("lotar's merge needs the merge agent")).expect("the hand-off comment");
+        let report = hand_off.report.as_ref().expect("a report");
+        let finding = report.checks.iter().filter(|ran| ran.command == check).map(|ran| (ran.result.as_str(), ran.reason.as_deref())).collect::<Vec<_>>();
+        assert_eq!(finding, vec![("failed", Some("could not run"))]);
+    }
+}
+
 /// DEV-863: a ticket without a finding key skips the finding check.
 #[test]
 fn a_ticket_without_a_finding_key_skips_the_finding_check() {

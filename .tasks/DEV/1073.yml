@@ -1,11 +1,11 @@
 title: Rust tests under nextest read the developer's ~/.lotar again (DEV-339 regressed)
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-05T17:45:18.101023+00:00
-modified: 2026-12-09T05:26:45.092222+00:00
+modified: 2026-12-09T05:39:55.516614+00:00
 relationships:
   related:
   - DEV-1017
@@ -13,6 +13,37 @@ comments:
 - date: 2026-12-08T16:32:30.093390+00:00
   author: claude
   text: 'Queued for @fix (fresh-credits triage, STD-404): the assignee was `fix` without the @, which no queue runs.'
+- date: 2026-12-09T05:39:37.903488+00:00
+  author: claude
+  text: |-
+    Fixed: tests under nextest no longer read the developer's home config.
+
+    - Cause: only binaries with the test-env ctor set `LOTAR_IGNORE_HOME_CONFIG=1`; `windows_regressions` (lotar-lib, lotar-agent) has none, and nextest sets no `RUST_TEST_THREADS`.
+    - `home_config_honored()` (`crates/lotar-core/src/config/persistence.rs`) now also skips home when `NEXTEST` is set; an explicit `LOTAR_IGNORE_HOME_CONFIG=0` opts back in (what 8 home tests already set).
+    - The duplicate checks in `crates/lotar-core/src/workspace.rs` and `crates/lotar-agent/src/automation/persistence.rs` now call it.
+    - 6 tests that read a fake home by unsetting the variable now set `0` instead.
+    - New test `nextest_alone_keeps_the_home_config_out` fails on the old code (it returned true with the other guards cleared).
+    - Docs: `docs/help/environment.md`, `docs/developers/environment.md`.
+  report:
+    commits:
+    - hash: 495b17cc3
+      what: home config skipped under nextest; tests opt in with LOTAR_IGNORE_HOME_CONFIG=0
+    checks:
+    - command: cargo nextest run -p lotar-lib -p lotar-agent --test windows_regressions (HOME with a broken .lotar)
+      result: passed
+      reason: 31/31; before the fix 4/12 utils_scan_test failed
+    - command: cargo nextest run -p lotar-core -p lotar-agent -p lotar-tasks -p lotar-lib --lib
+      result: passed
+      reason: 742 + 426
+    - command: cargo nextest run -p lotar-lib --test integration (10 home-config modules)
+      result: passed
+      reason: 183/183
+    - command: npm run lint
+      result: passed
+    - command: full test:agent and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bb605e0c169e55aa8a0d0ac9b8a6d90d49fb108eb5514fadc431598d5df6a55
 description: 'Found: DEV-1017''s merge, 2026-12-05. An invalid ~/.lotar (standards STD-555 commit 043d0554: host on antigravity profile review-gemini) failed 4 utils_scan_test tests in the windows_regressions target: ''Failed to load config: Invalid configuration policy: agents.review-gemini.host''. home_config_honored() (crates/lotar-core/src/config/persistence.rs:41) skips the home config only when RUST_TEST_THREADS or LOTAR_TEST_MODE/LOTAR_IGNORE_HOME_CONFIG is set; nextest sets none of them. Check: with a broken ~/.lotar, ''cargo nextest run -p lotar-lib --test windows_regressions utils_scan_test'' fails; with LOTAR_IGNORE_HOME_CONFIG=1 12 of 12 pass. Done: Rust tests never read the developer''s home config under nextest (test runner or nextest config sets the guard), with a test that fails before the fix.'
@@ -48,3 +79,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bb605e0c169e55aa8a0d0ac9b8a6d90d49fb108eb5514fadc431598d5df6a55
+- at: 2026-12-09T05:39:55.516614+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
