@@ -1,15 +1,49 @@
 title: 'Check lock: queued merges never join the line, a wildcard listener makes the queue think the lock is held, Rust waits have no limit'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:17.213632+00:00
-modified: 2026-12-08T10:25:18.709143+00:00
+modified: 2026-12-09T04:33:42.872565+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1053
+comments:
+- date: 2026-12-09T04:33:24.907676+00:00
+  author: claude
+  text: |-
+    Fixed all four check-lock problems; "Done when" added to the description.
+
+    - **Queued merge joins the line:** the queue worker (and the in-process pending dispatch) keeps a file `<ms>-0000000000-merge-<TICKET>` in `/tmp/lotar-check-lock-<port>/` and touches it each round. Later runs wait behind it, and `waits_for` names only runs ahead of it. `for_job` takes the file over while it is still fresh (`check_lock.rs` `queued_merge`, `Entry::adopt`).
+    - **Probe = bind:** `taken_on` binds and drops each port, as `take()` does, so a `*:47586` listener no longer holds the queue on macOS.
+    - **Waits end:** `acquire_in` gives up after 90 min with `... stayed held for 90 min by <holder>; find it with lsof -i :<port>`. `lotar agent check-lock` then exits non-zero; lotar's merge hands off to the merge agent.
+    - **Only EPERM/EACCES run without the lock** (Rust `bind_failed`, `scripts/check-lock.mjs` `listen`). Other bind errors count as busy and are retried.
+    - 4 new Rust tests. `docs/help/agent.md` is updated.
+    - Slip: my first `task edit -D` emptied the description (a helper script failed). I restored it from git at once and added "Done when".
+  report:
+    commits:
+    - hash: f0afb6120
+      what: queued merges keep a place in the check lock's line, bind probe, 90 min wait limit, only EPERM/EACCES run without the lock
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/lock|merge|queue/)'
+      result: passed
+      reason: 146/146
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev605|dev797|dev1188|dev503/)'
+      result: passed
+      reason: 147/147 after cargo build --bins (a stale target/debug/lotar failed 3 dev1188 tests, on main's code too)
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 14/14
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e9abdad3227335f0b644428d5c6e42c6dc13a5f4b52368e8316fe59cf278f0
 description: |-
   Found by the DEV-1175 review. Severity: medium. Port behaviour **verified** with node; Rust paths and starvation not run.
 
@@ -28,6 +62,14 @@ description: |-
   - `taken_on`: try a bind and drop it, as `take()` does.
   - Max wait in `run_command`/`for_job` like the JS, ending with the holder line and an `lsof -i :PORT` hint.
   - Treat only EPERM/EACCES as "can't be opened"; retry other errors.
+
+  ## Done when
+  - [ ] **Queued merge joins the line.** On each worker round where the first lock-taking merge entry reaches its check-lock test, the queue worker keeps a file for it in `/tmp/lotar-check-lock-<port>/` (`<ms>-merge-<TICKET>`, made once, touched each round). Runs that join after it wait behind it; its `waits_for` names only runs ahead of it (`<run> waits for it first`), never its own file.
+  - [ ] **The job takes it over.** lotar's merge job adopts its ticket's file in `for_job` while it is fresh (< 30 s) and keeps its place; a stale or missing file: it joins at the end, as now. A merge whose agent runs the checks (`lotar agent check-lock`) doesn't adopt it; the file goes stale within 30 s.
+  - [ ] **Probe = bind.** `taken_on` tests each port by binding it on 127.0.0.1 and dropping it, as `take()` does: a wildcard (`*`) listener doesn't count as held on macOS; a 127.0.0.1 listener does. Naming the holder still connects.
+  - [ ] **Rust waits end.** `acquire` gives up after 90 min (as `MAX_WAIT_MS` in `scripts/check-lock.mjs`) with `The machine's check lock (port <P>) stayed held for 90 min by <holder>; find it with lsof -i :<P>`. `lotar agent check-lock` exits non-zero with it; lotar's merge hands off to the merge agent with it. Cancel and signals still end the wait first.
+  - [ ] **Only a refused listen runs without the lock.** Rust and `scripts/check-lock.mjs`: EPERM/EACCES (a sandbox) run without it; any other bind error (EMFILE, EADDRNOTAVAIL, ...) counts as busy and is retried up to the max wait.
+  - [ ] Rust unit tests cover each point (queued merge ahead of a later waiter, wildcard listener, max wait, a non-permission error retried); `docs/help/agent.md` says the new behaviour.
 tags:
 - backend
 - agent
@@ -42,3 +84,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T04:19:26.609236+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T04:19:32.790701+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e9abdad3227335f0b644428d5c6e42c6dc13a5f4b52368e8316fe59cf278f0
+- at: 2026-12-09T04:21:30.565483+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +0 -17 lines
+- at: 2026-12-09T04:21:46.056212+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +25 -0 lines
+- at: 2026-12-09T04:33:42.872565+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

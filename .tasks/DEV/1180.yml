@@ -1,16 +1,16 @@
 title: Debug code writes to /tmp from lotar add and lotar stats effort
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:24:04.266374+00:00
-modified: 2026-12-09T01:48:29.248625+00:00
+modified: 2026-12-09T02:10:45.600950+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1248
   - DEV-1171
+  - DEV-1234
 comments:
 - date: 2026-12-09T01:19:39.828159+00:00
   author: claude
@@ -51,8 +51,51 @@ comments:
     - The new stderr assertion in `stats_git_test.rs` covers the moved debug lines; results unchanged
     - Minor, filed: [DEV-1248](https://lotar.pyxzl.net/task/DEV-1248): `docs/developers/testing.md:42` still recommends `LOTAR_DEBUG=1`, and the test keeps an unneeded `LOTAR_DEBUG` env
     - Not rerun: `npm run lint` in full, `npm test`, smoke (the merge runs them)
+- date: 2026-12-09T02:05:11.960856+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1180` is in `main`.
+
+    - Rebased `agent/DEV-1180` onto `main` (`40d4722eecff`): `7cff1e390e11`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `7cff1e390e11`: https://github.com/localtaskrepo/lotar/actions/runs/48208697388
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1180` onto `main` (`2a7c5236d2a5`): `7587d4f85368`
+    - The CI run passed on `7cff1e390e11`, and the rebase onto `main` was clean: `7587d4f85368` landed without a new run
+    - Fast-forwarded `main` to `7587d4f85368`
+    - Amended the pending `.tasks` changes into the merged commit: `c57a78b88fde`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 0f70d7725
+      what: 'DEV-1243 Agent queue: a profile that starts first across the machine (inbox triage before fixes)'
+    - hash: 2a7c5236d
+      what: 'DEV-1241 Load supervisor: pause the newest running job under sustained overload, resume it when the load falls'
+    - hash: c57a78b88
+      what: DEV-1180 Debug code writes to /tmp from lotar add and lotar stats effort
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48208697388, on `7cff1e390e11` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48208697388, on `7cff1e390e11` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48208697388, on `7cff1e390e11` before a clean rebase'
+- date: 2026-12-09T02:10:31.938694+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: c57a78b88fdeb2b99bd5a6033c43111f8188f03c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aedd2138af9a5323a13b8f7dd2cff8f3bc7b1d4abc0d295b3ae6b7d45ce431a61
+releases:
+- 27
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08).
 
@@ -136,3 +179,36 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-09T02:05:14.200203+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-09T02:10:27.855136+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T02:10:32.208889+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T02:10:35.275999+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-09T02:10:38.780906+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T02:10:45.600950+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

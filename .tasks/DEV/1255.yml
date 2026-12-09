@@ -1,0 +1,25 @@
+title: lotar-lib integration tests run a stale lotar binary after cargo nextest -p lotar-lib
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T04:33:22.624837+00:00
+modified: 2026-12-09T04:33:25.190923+00:00
+relationships:
+  related:
+  - DEV-1183
+description: |-
+  Found by the review of DEV-1183 (2026-12-08). `cargo nextest run -p lotar-lib` does not rebuild `target/debug/lotar`. `common::lotar_bin()` (`crates/lotar-lib/tests/common/mod.rs:42`) only fails when the binary is missing, so tests that start the CLI ran a binary built hours before the branch base. `dev1074_worker_config_error_test` then failed on the branch and passed after `cargo build`. Targeted runs can fail or pass because of old code.
+
+  ## Done when
+  - [ ] A test that starts the CLI with a binary older than the current sources fails with a message that says to run `cargo build`, or the testing-strategy skill's targeted command builds the binary first.
+tags:
+- health
+- backend
+history:
+- at: 2026-12-09T04:33:25.190923+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

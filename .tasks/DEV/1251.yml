@@ -1,0 +1,30 @@
+title: 'check_lock test a_busy_check_runs_to_its_end fails under load: move it to the wall-clock group'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T04:22:16.720857+00:00
+modified: 2026-12-09T04:22:22.620998+00:00
+relationships:
+  related:
+  - DEV-1190
+description: |-
+  Found by the DEV-1190 review. `cargo nextest run -p lotar-agent -E 'test(merge::tests) | test(check_lock)'` failed once in `services::agent_job_service::check_lock::tests::a_busy_check_runs_to_its_end` (4.1 s) at load average 57, right after a build; it passed alone 4 times and in the same set twice at load 80. It relies on a busy `sh` loop getting 1% of a core within a 1 s STALL. DEV-1190 didn't change its path (one check per watch).
+
+  ## Done when
+  - [ ] The test is in the serial `wall-clock` group in `.config/nextest.toml`, as AGENTS.md says for tests that fail under load and pass alone (or its STALL budget no longer depends on load).
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-09T04:22:21.498525+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1190"]}'
+- at: 2026-12-09T04:22:22.620998+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

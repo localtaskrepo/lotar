@@ -700,6 +700,44 @@ fn a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge() {
     assert!(repo.on_main("feature.txt"));
 }
 
+/// DEV-1190: a hung install is ended at `LOTAR_CHECK_LOCK_MAX` and hands
+/// off, instead of holding the merge slot.
+#[test]
+fn a_hung_install_is_ended_and_hands_off() {
+    use crate::common::env_mutex::EnvVarGuard;
+    let _env = EnvVarGuard::set("LOTAR_CHECK_LOCK_MAX", "1s");
+    let repo = Repo::new("  merge:\n    install: 'sleep 600'\n    checks: ['true']\n");
+    repo.commit_fix("feature.txt", "feature\n");
+    // The rebase brings a lockfile change, so the install runs.
+    repo.commit_main("package-lock.json", "{}\n");
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    // The watch looks every 10 s, so the end comes at the first look past MAX.
+    let ended = prompt.split("the install `sleep 600` could not run or finish: it was ended after ").nth(1).expect("the install was ended");
+    assert!(ended.split('\n').next().is_some_and(|why| why.ends_with(" s: it ran past LOTAR_CHECK_LOCK_MAX (1 s).")), "{prompt}");
+}
+
+/// DEV-1190: under a lotar run that holds the check lock already, the
+/// checks keep its limits.
+#[test]
+fn checks_under_a_lock_held_above_keep_its_limits() {
+    use crate::common::env_mutex::EnvVarGuard;
+    let _env = [EnvVarGuard::set("LOTAR_CHECK_LOCK_MAX", "1s"), EnvVarGuard::set("LOTAR_CHECK_LOCK_HELD", "1")];
+    let repo = Repo::new("  merge:\n    checks: ['sleep 600']\n");
+    repo.commit_fix("feature.txt", "feature\n");
+
+    let (_, prompt) = repo.merge();
+
+    let prompt = prompt.expect("the merge agent ran");
+    let ended = prompt.split("the check `sleep 600` could not run or finish: it was ended after ").nth(1).expect("the check was ended");
+    assert!(
+        ended.split('\n').next().is_some_and(|why| why.ends_with(" s, which held the machine's check lock: it ran past LOTAR_CHECK_LOCK_MAX (1 s).")),
+        "{prompt}"
+    );
+}
+
 #[test]
 fn an_untrusted_repository_leaves_the_merge_to_the_agent() {
     use crate::common::env_mutex::EnvVarGuard;

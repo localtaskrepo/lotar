@@ -1,15 +1,69 @@
 title: REST and MCP parse task create and update JSON with different rules; sprint delete is written three times
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:24:49.646252+00:00
-modified: 2026-12-09T02:02:52.487556+00:00
+modified: 2026-12-09T04:23:53.223338+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1171
+  - DEV-1183
+  - DEV-1221
+  - DEV-1253
+comments:
+- date: 2026-12-09T02:13:31.510202+00:00
+  author: claude
+  text: |-
+    Done. REST and MCP now share one body parser: `TaskCreate::from_json` / `TaskUpdate::from_json` in lotar-core (`api_types/task_body.rs`). Sprint delete is one service call, `SprintService::delete_with_cleanup`, used by REST, MCP and the CLI.
+
+    **Changed behaviour**
+    - REST create rejects unknown keys (400 naming the key), like update.
+    - REST now lets a non-null `type` win over `task_type`, as MCP documents. The UI only sends `task_type`, so it is unaffected.
+    - MCP create/update/bulk accept `due` and legacy `fields`; the bulk patch schema gained the missing `task_type`.
+    - MCP `sprint_delete` omits `sprint_label` when the sprint has none (was `null`).
+
+    **Differs from the ticket**
+    - A hand-written parser instead of serde aliases: serde can't say "both given, `type` wins".
+    - MCP already rejected unknown keys through the tool schema, so the ticket's MCP repro didn't reproduce. No changelog file exists; mcp-tools.md and api-quick-reference.md say it.
+    - Invalid status/priority/type on MCP still get `error.data.suggestions`, now built from the service's message.
+
+    Note: integration tests spawn `target/debug/lotar`, which `cargo nextest -p lotar-lib` doesn't rebuild; a stale binary made DEV-1171/DEV-1221 tests fail until `cargo build --bin lotar`.
+  report:
+    commits:
+    - hash: 2e18e043c
+      what: shared task body parser for REST and MCP; one sprint delete service
+    checks:
+    - command: cargo nextest run -p lotar-lib -p lotar-core -p lotar-tasks (mcp|sprint|task_body|update|create|dev1171|… filter, 652 tests)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: targeted checks only, the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it; mcp.noop-mutations expectation 'Status validation failed' kept and covered by a new test
+    next: Merge runs the full suites and smoke
+- date: 2026-12-09T04:23:43.919345+00:00
+  author: claude
+  text: |-
+    Review: passed. The parser and sprint-delete merge do what "Done when" asks; targeted tests, fmt and clippy are green.
+
+    - Reviewed `2e18e043c` (the only commit on the branch; `main` has no newer commits to the touched files, and it merges cleanly with `git merge-tree`).
+    - Parsing: `TaskCreate::from_json` and `TaskUpdate::from_json` (`crates/lotar-core/src/api_types/task_body.rs`) are now the only body parsers. REST add and update, and MCP `task_create`, `task_update` and `task_bulk_update`, all use them.
+    - Precedence matches the ticket: a non-null `type` wins over `task_type`, `due_date` over `due`, and `custom_fields` over `fields` key by key. Wrong value types are errors.
+    - Unknown keys: the fix agent said MCP already rejected them, and that holds. `registry.rs:210` `validate_arguments` checks the schema (`additionalProperties: false`) on both direct and `tools/call` calls. So only REST create changed, and `api-quick-reference.md` says so.
+    - Callers: the UI's `TaskCreate` (`view/api/types.ts:514`), `instance_writes::create_body` and `report_finding` (`finding`) send only keys the parser allows. I found no other repo under `~/Development` that calls `/api/tasks/add`.
+    - MCP suggestions: `RequestedEnums::error` keys on the service's `Status `/`Priority `/`Type ` prefix. That still holds when the write goes through the instance, because REST passes the raw `ValidationError` message (`routes/mod.rs:191`).
+    - Failing-first test: `type_wins_over_task_type_on_rest_and_mcp` fails on main (REST preferred `task_type`). The MCP unknown-key repro could not fail on main, as the fix comment says.
+    - Changelog: the ticket asks for one, but none exists. `docs/help/changelog.md` documents the `lotar changelog` command, not releases, so the fix agent's claim holds.
+    - Reran: `npm ci` (ok), `cargo build --bin lotar`, then `cargo nextest run -p lotar-core -p lotar-lib -E 'test(task_body) | test(dev1185) | test(/mcp/) | test(/sprint/) | test(/task_update/) | test(/task_create/) | test(/tasks_update/) | test(/tasks_add/)'` (278 passed), `rustfmt --check` on the changed files, `prettier --check` on the docs, and `cargo clippy -p lotar-core -p lotar-tasks -p lotar-lib --all-targets -D warnings` (all clean).
+    - Not run: `npm test` and `npm run smoke`; the merge runs them.
+    - UI review: skipped, since the work is backend only and no pages changed.
+    - Minor, filed as [DEV-1253](https://lotar.pyxzl.net/task/DEV-1253): when the reference cleanup fails after the sprint is deleted, CLI and MCP now say "Failed to delete sprint" (`maintenance.rs:47`, `mcp/server/handlers/sprints.rs:683`), though the sprint is gone.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4a97263c2b09081358e5414a4d1778558448ca991b42e64ab747f820dd5e8c4
 description: |-
@@ -63,3 +117,45 @@ history:
   changes:
   - field: description
     new: +10 -0 lines
+- at: 2026-12-09T02:06:19.736871+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1183"]}'
+- at: 2026-12-09T02:13:31.775584+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1221"]}'
+- at: 2026-12-09T02:13:51.154867+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T04:23:13.742769+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1253"]}'
+- at: 2026-12-09T04:23:44.749574+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-09T04:23:53.223338+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

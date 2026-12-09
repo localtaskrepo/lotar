@@ -375,30 +375,43 @@ fn run_in(lock: Option<CheckLock>, command: &[String], limits: Limits, progress:
     Ok(status)
 }
 
-/// The limits of a check that holds the lock (DEV-1153, DEV-1161): looked at
-/// every [`Limits::every`], it says when the check ran too long or made no
-/// CPU progress, and puts how long it held the lock and since when it made
-/// none in the holder's line, so waiters can tell.
+/// The limits of a hold of the lock (DEV-1153, DEV-1161): looked at every
+/// [`Limits::every`], it says when the hold ran past [`Limits::max`], counted
+/// from the watch's start across every check it watches (DEV-1190), or the
+/// check it looks at made no CPU progress for [`Limits::stall`], counted per
+/// check; it puts how long the lock was held and since when the check made
+/// no progress in the holder's line, so waiters can tell.
 pub(super) struct Watch {
     limits: Limits,
     system: Option<sysinfo::System>,
     started: Instant,
+    /// The check last looked at, and its progress.
+    pid: Option<u32>,
     last: Progress,
     /// The holder's line and the line its lock answers with.
     line: Option<(String, Arc<Mutex<String>>)>,
+    /// What the ending says the watched run held.
+    held: &'static str,
 }
 
 impl Watch {
-    /// Watch a check that runs under `lock` (`None`: a lock held above, or none).
+    /// Watch the checks that run under `lock` (`None`: a lock held above, or none).
     pub(super) fn new(limits: Limits, lock: Option<&CheckLock>) -> Self {
         let started = Instant::now();
         Self {
             limits,
             system: sysinfo::System::new().ok(),
             started,
+            pid: None,
             last: Progress { at: started, at_wall: jiff::Timestamp::now(), cpu: 0 },
             line: lock.map(|lock| (lock.holder.clone(), Arc::clone(&lock.line))),
+            held: ", which held the machine's check lock",
         }
+    }
+
+    /// Watch a step that holds no lock, such as a merge's install (DEV-1190).
+    pub(super) fn without_lock(limits: Limits) -> Self {
+        Self { held: "", ..Self::new(limits, None) }
     }
 
     /// How often [`Watch::check`] is to be called.
@@ -406,10 +419,15 @@ impl Watch {
         self.limits.every
     }
 
-    /// Look at the check whose root process is `pid`: `Some("after <N>,
-    /// which held the machine's check lock: <why>")` when it is to be ended.
+    /// Look at the check whose root process is `pid` (another than last
+    /// time starts its stall clock): `Some("after <N>, which held the
+    /// machine's check lock: <why>")` when it is to be ended.
     pub(super) fn check(&mut self, pid: u32) -> Option<String> {
         let held = self.started.elapsed();
+        if self.pid != Some(pid) {
+            self.pid = Some(pid);
+            self.last = Progress { at: Instant::now(), at_wall: jiff::Timestamp::now(), cpu: 0 };
+        }
         if let Some(stall) = self.limits.stall {
             let last = &mut self.last;
             match self.system.as_mut().and_then(|system| tree_cpu(system, pid)) {
@@ -440,7 +458,7 @@ impl Watch {
                 *answer = note;
             }
         }
-        reason.map(|reason| format!("after {}, which held the machine's check lock: {reason}", duration_text(held)))
+        reason.map(|reason| format!("after {}{}: {reason}", duration_text(held), self.held))
     }
 }
 

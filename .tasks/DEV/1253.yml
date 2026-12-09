@@ -1,0 +1,31 @@
+title: 'Sprint delete: a failed reference cleanup says ''Failed to delete sprint'' though the sprint is gone'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T04:23:07.291567+00:00
+modified: 2026-12-09T04:23:24.305388+00:00
+relationships:
+  related:
+  - DEV-1185
+description: |-
+  Found in the review of DEV-1185 (2026-12-08).
+
+  ## What
+  `SprintService::delete_with_cleanup` (`crates/lotar-tasks/src/services/sprint_service.rs:441`) deletes the sprint file, then runs the missing-reference check. When that check fails, all three callers now say the delete failed:
+  - CLI: `crates/lotar-lib/src/cli/handlers/sprint/operations/maintenance.rs:47` prints `Failed to delete sprint: …` (before: `Failed to clean up missing sprint references: …`).
+  - MCP: `crates/lotar-lib/src/mcp/server/handlers/sprints.rs:683` answers `Failed to delete sprint` (before: -32603 `Failed to clean sprint references`).
+  The sprint is already gone, so a caller that retries gets "Sprint #N not found".
+
+  ## Done when
+  - [ ] A failed cleanup after the delete names the cleanup (for example `Sprint #N deleted, but cleaning task references failed: …`) on CLI, MCP and REST, still as an error.
+  - [ ] A test makes the cleanup fail after the delete and checks the message on each surface.
+tags:
+- backend
+history:
+- at: 2026-12-09T04:23:24.305388+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

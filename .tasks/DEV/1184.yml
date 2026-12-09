@@ -1,15 +1,62 @@
 title: 'MCP agent tools see only jobs of their own process: agent_status, agent_list_jobs and agent_cancel miss CLI, queue and server jobs'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:24:47.384076+00:00
-modified: 2026-12-09T02:01:20.633465+00:00
+modified: 2026-12-09T04:23:14.529130+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1171
+  - DEV-1183
+  - DEV-1252
+comments:
+- date: 2026-12-09T02:08:23.569975+00:00
+  author: claude
+  text: |-
+    MCP agent tools now see every job of the tasks folder; MCP `agent_run` without an instance queues the job for the worker.
+
+    - Failing first: new `crates/lotar-lib/tests/dev1184_mcp_agent_jobs_test.rs` answered `Job not found` from a second `lotar mcp` for an MCP-queued job and for a `lotar agent run --wait` job; passes now.
+    - `agent_status` → `job_with_events_in`; `agent_cancel` → instance, else `cancel_job_in`; `agent_list_jobs` → `list_jobs_in` plus queued jobs that have an id, with `queue_stats` and `queue` from `AgentQueueService::overview`, as `GET /api/jobs`.
+    - `agent_run`: through the instance as before (DEV-1171); else new `AgentJobService::queue_job` (preflight, queue with a job id), so the job outlives the MCP session. Duplicate ticket+agent: tool error.
+    - `agent_send_message`: a job another process runs gets the message via `tell_running_job` (not covered by a test: needs a live harness session).
+    - The CLI `lotar agent run` (no `--wait`) still queues without a job id, unchanged; REST unchanged.
+    - Docs: `docs/help/mcp.md`, `docs/help/mcp-tools.md`, tool descriptions in `tools.rs`.
+    - Guidance: `-p lotar-lib` runs a stale `lotar` binary, as testing-strategy already says; no durable finding.
+  report:
+    commits:
+    - hash: 7be83ff52
+      what: MCP agent tools use folder-aware lookups; agent_run queues for the worker without an instance
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/mcp/) | test(/^dev1184_/) | test(/^dev1171_/) | (package(lotar-agent) & test(/queue|agent_job_service/))'
+      result: passed
+      reason: 483 tests
+    - command: npm run test:smoke:quick:agent -- smoke/tests/mcp.agent-tools.smoke.spec.ts
+      result: passed
+      reason: 9 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it (DEV-797)
+    next: Review, then merge
+- date: 2026-12-09T04:22:57.071870+00:00
+  author: claude
+  text: |-
+    Review: passed. `7be83ff52` does what "Done when" asks; the new test fails without the fix and passes with it.
+
+    - Read: the diff, the ticket, DEV-1171/1174/1183, `routes/jobs.rs` (REST `GET /api/jobs`, cancel), `job_with_events_in`, `cancel_job_in`, `enqueue_job`, the worker's `start_entry`, and the smoke spec `mcp.agent-tools`.
+    - Failing first: with main's `handlers/agent.rs` and `api.rs` put back, both `dev1184_mcp_agent_jobs_test` tests fail (`Job not found`, lines 105 and 128). The files were restored afterwards and the worktree is clean.
+    - Reran: `npm ci` (ok); `cargo nextest run --cargo-profile dev -E 'test(/dev1184|mcp/) | …queue tests'`: 166 passed; `npm run test:smoke:quick -- smoke/tests/mcp.agent-tools.smoke.spec.ts`: 9 passed; `cargo clippy --all-targets --all-features -D warnings` and `cargo fmt --check`: clean.
+    - Checked: the worker starts an entry with a job id under that id (sidecar `job_ids`) and skips the stage and prerequisite checks for it, the same as REST's usage-held jobs. A direct MCP start skipped them before too, so nothing changes there. Smoke isolates the queue with `LOTAR_AGENT_QUEUE_DIR`, so the worker that `agent_run` now spawns stays inside the workspace.
+    - MCP `agent_list_jobs` also lists queued entries that have a job id in `jobs`. REST lists them only under `queue`, but "Done when" asks for this, so it is not a finding.
+    - Not tested: the `agent_send_message` path to another process (needs a live harness session), as the fix comment says.
+    - Minor, filed: [DEV-1252](https://lotar.pyxzl.net/task/DEV-1252). The ticket asked for one start entry for all surfaces, but the CLI `queue_run` still queues by itself without a job id.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07287a3e55755b5ac7f78014cab36a54689db2fd8f1f38a896f367384fb31cce
 description: |-
@@ -67,3 +114,40 @@ history:
   changes:
   - field: description
     new: +21 -8 lines
+- at: 2026-12-09T02:06:19.736651+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1183"]}'
+- at: 2026-12-09T02:08:42.696872+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T04:22:48.060197+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1252"]}'
+- at: 2026-12-09T04:22:57.657140+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T04:23:14.529130+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

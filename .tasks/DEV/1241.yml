@@ -1,11 +1,10 @@
 title: 'Load supervisor: pause the newest running job under sustained overload, resume it when the load falls'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T22:58:04.167950+00:00
-modified: 2026-12-09T02:00:00.794005+00:00
+modified: 2026-12-09T04:24:30.328007+00:00
 relationships:
   depends_on:
   - DEV-1233
@@ -17,6 +16,7 @@ relationships:
   - DEV-1250
   - DEV-1046
   - DEV-581
+  - DEV-1234
 comments:
 - date: 2026-12-08T23:31:33.417663+00:00
   author: claude
@@ -132,9 +132,24 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48208206999, on `4c698a9d243f` before a clean rebase'
+- date: 2026-12-09T04:13:54.069345+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-1241 is assigned to @merge now.'
+- date: 2026-12-09T04:24:10.979620+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 2a7c5236d2a56b5cbf42a7de7f28ef24acb1a637
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d628a07c70f7e40af4382e86fb36b9693c80bc0598c1b390e6dfe6bba7395e8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0073bb2364bade23243916e634b856039c1cb82636a1706ca50eec0026b8a778
+releases:
+- 27
 description: |-
   Split from DEV-1233 (part 2 of the owner's supervisor design, 2026-12-08). DEV-1233 adapts how many jobs start (1-minute load, halve under overload, one more a minute); running jobs still go on when the load stays over the limit, as on 2026-12-08 when it stayed at 60-70 on 14 cores for hours before watchdogd restarted the Mac. Owner's words (DEV-1233, 2026-12-08): "under sustained overload pause the newest running job's process tree (SIGSTOP) and resume it (SIGCONT) once the load falls, so nothing is lost; the job log and lotar agent queue say it is paused and why". Must not trip the stall detectors (DEV-1195 session stall, DEV-1188 owner-death) or job timeouts while stopped, nor pause merge jobs holding the check lock.
 
@@ -149,8 +164,6 @@ description: |-
   - [ ] A job cancelled, stalled or ending in any way while paused resumes its processes first, so SIGTERM reaches them
   - [ ] Tests: the step decisions (sustained, one per minute, exclusions, resume order); a real process tree stops and continues; a paused job resumes and finishes; no stall while paused
   - [ ] Docs: `docs/help/agent.md` load supervisor bullet
-tags:
-- live-pending
 history:
 - at: 2026-12-08T22:58:05.516948+00:00
   actor: claude
@@ -287,3 +300,30 @@ history:
   - field: tags
     old: review-returned
     new: live-pending
+- at: 2026-12-09T04:24:04.574033+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T04:24:11.653192+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T04:24:14.551676+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T04:24:18.640138+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T04:24:30.328007+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

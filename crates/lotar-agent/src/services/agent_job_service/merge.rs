@@ -74,6 +74,7 @@ pub(super) struct Summary {
 }
 
 /// Why the merge stopped before its end.
+#[derive(Debug)]
 enum Stop {
     Nothing(String),
     HandOff(String),
@@ -108,6 +109,7 @@ pub(super) fn run(job_id: &str, tasks_dir: &Path, ticket_id: &str, config: &Reso
         checks: Vec::new(),
         landed: Vec::new(),
         lock: None,
+        watch: None,
     };
     let result = merge.land();
     let steps = merge.done.iter().map(|step| format!("\n- {step}")).collect::<String>();
@@ -159,6 +161,7 @@ pub(super) fn after_fast_forward(
         checks: Vec::new(),
         landed: Vec::new(),
         lock: None,
+        watch: None,
     };
     let root = merge.repo_root.clone();
     merge.main = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_else(|_| "HEAD".to_string());
@@ -310,6 +313,8 @@ struct Merge<'a> {
     landed: Vec<ReportCommit>,
     /// The check lock while a round's checks run.
     lock: Option<check_lock::CheckLock>,
+    /// The limits of a round's checks, from when it took the lock (DEV-1190).
+    watch: Option<check_lock::Watch>,
 }
 
 impl Merge<'_> {
@@ -437,6 +442,7 @@ impl Merge<'_> {
             }
             // A check that hands off frees the lock with the merge, before the agent starts.
             self.lock = None;
+            self.watch = None;
             let changes = git(&worktree, &["status", "--porcelain"]).map_err(hand_off)?;
             if !changes.is_empty() {
                 return Err(hand_off(format!("the checks left changes in `{}`:\n```\n{}\n```", worktree.display(), first_lines(&changes, 10))));
@@ -514,13 +520,14 @@ impl Merge<'_> {
     /// its output's tail.
     fn install(&mut self, command: &str, dir: &Path) -> Result<(), Stop> {
         self.progress(&format!("Running the install `{command}` in {}", dir.display()));
-        match run_shell(self.job_id, command, dir, &[], None)? {
+        let mut watch = check_lock::Watch::without_lock(check_lock::Limits::machine());
+        match run_shell(self.job_id, command, dir, &[], Some(&mut watch))? {
             Ok((true, _)) => {
                 self.done.push(format!("The install `{command}` passed"));
                 Ok(())
             }
             Ok((false, output)) => Err(hand_off(format!("the install `{command}` failed:\n```\n{}\n```", last_lines(&output, OUTPUT_TAIL_LINES)))),
-            Err(err) => Err(hand_off(format!("the install `{command}` could not run: {err}"))),
+            Err(err) => Err(hand_off(format!("the install `{command}` could not run or finish: {err}"))),
         }
     }
 
@@ -529,7 +536,7 @@ impl Merge<'_> {
     /// failures of lotar's own merge were tests that pass alone (DEV-783).
     fn check(&mut self, command: &str, dir: &Path, env: &[(&str, &str)]) -> Result<(), Stop> {
         self.progress(&format!("Running the check `{command}` in {}", dir.display()));
-        let output = match run_shell(self.job_id, command, dir, env, self.watch().as_mut())? {
+        let output = match run_shell(self.job_id, command, dir, env, self.watch.as_mut())? {
             Ok((true, _)) => {
                 self.checks.push(ReportCheck { command: command.to_string(), result: "passed".to_string(), ..ReportCheck::default() });
                 self.done.push(format!("The check `{command}` passed"));
@@ -543,7 +550,7 @@ impl Merge<'_> {
         };
         let first = last_lines(&output, OUTPUT_TAIL_LINES);
         self.progress(&format!("Rerunning the check `{command}` once on its own: its first run failed"));
-        let rerun = run_shell(self.job_id, command, dir, env, self.watch().as_mut())?;
+        let rerun = run_shell(self.job_id, command, dir, env, self.watch.as_mut())?;
         let passed = matches!(rerun, Ok((true, _)));
         self.checks.push(ReportCheck {
             command: command.to_string(),
@@ -814,19 +821,23 @@ impl Merge<'_> {
         Ok(())
     }
 
-    /// The limits of a check under this merge's check lock (DEV-1161), as
-    /// `lotar agent check-lock`'s; `None` without a lock of its own.
-    fn watch(&self) -> Option<check_lock::Watch> {
-        self.lock.as_ref().map(|lock| check_lock::Watch::new(check_lock::Limits::machine(), Some(lock)))
-    }
-
     /// Take the machine's check lock for this round's checks (DEV-784),
     /// `agent.merge.check_cores` of it (DEV-1078);
     /// whether the checks' own scripts are to be told it is held. Under a
     /// run that holds it already (`LOTAR_CHECK_LOCK_HELD=1`) the checks run
     /// in it; when the port can't be opened, without it. The merge comment
     /// says how long the merge waited, or that it ran without it (DEV-797).
+    /// The round's checks get the limits of `lotar agent check-lock`
+    /// (DEV-1161), one hold from now, also without a lock of their own (DEV-1190).
     fn check_lock(&mut self, worktree: &Path) -> Result<bool, Stop> {
+        let held = self.take_check_lock(worktree);
+        if !matches!(held, Err(Stop::Cancelled)) {
+            self.watch = Some(check_lock::Watch::new(check_lock::Limits::machine(), self.lock.as_ref()));
+        }
+        held
+    }
+
+    fn take_check_lock(&mut self, worktree: &Path) -> Result<bool, Stop> {
         let holder = format!(
             "lotar's merge checks of {} in {} (pid {}), since {}",
             self.ticket_id,
@@ -942,7 +953,8 @@ impl Merge<'_> {
         let root = self.repo_root.clone();
         for key in keys.iter().map(|key| key.trim()).filter(|key| !key.is_empty()) {
             self.progress(&format!("Running the finding check `{command}` for `[{key}]`"));
-            let ran = run_shell(self.job_id, command, &root, &[("LOTAR_FINDING", key)], None)?;
+            let mut watch = check_lock::Watch::without_lock(check_lock::Limits::machine());
+            let ran = run_shell(self.job_id, command, &root, &[("LOTAR_FINDING", key)], Some(&mut watch))?;
             let listed = format!("[{key}]");
             match ran {
                 Ok((_, output)) if !output.contains(&listed) => {
@@ -959,7 +971,7 @@ impl Merge<'_> {
                     let line = output.lines().find(|line| line.contains(&listed)).unwrap_or_default().trim();
                     return Err(hand_off(format!("the finding check `{command}` still lists `{listed}`: {line}")));
                 }
-                Err(err) => return Err(hand_off(format!("the finding check `{command}` could not run: {err}"))),
+                Err(err) => return Err(hand_off(format!("the finding check `{command}` could not run or finish: {err}"))),
             }
         }
         Ok(())
@@ -1348,6 +1360,45 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(30), "ended at its limit, not when it finished");
         let sleep = std::fs::read_to_string(&pid).expect("the check started its sleep");
         assert!(!process_alive(sleep.trim()), "the check's child that ignores SIGTERM was killed too");
+    }
+
+    /// DEV-1190: a round's checks share one MAX, counted from when the
+    /// round took the lock, not one per check.
+    #[test]
+    #[cfg(unix)]
+    fn the_checks_of_a_round_share_one_max() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut watch = check_lock::Watch::new(check_lock::Limits::new(Some(Duration::from_secs(2)), None, Duration::from_millis(50)), None);
+        let first = run_shell("DEV-1190-test", "sleep 1.5", dir.path(), &[], Some(&mut watch));
+        assert!(matches!(first, Ok(Ok((true, _)))), "the first check passed within MAX");
+        let started = std::time::Instant::now();
+        let second = run_shell("DEV-1190-test", "sleep 60", dir.path(), &[], Some(&mut watch));
+        assert!(matches!(second, Ok(Err(ref why)) if why.contains("it ran past LOTAR_CHECK_LOCK_MAX (2 s)")), "{second:?}");
+        assert!(started.elapsed() < Duration::from_millis(1500), "the second check got only what was left of MAX");
+    }
+
+    /// DEV-1190: STALL counts per check: a new check starts its own clock.
+    #[test]
+    #[cfg(unix)]
+    fn each_check_of_a_round_has_its_own_stall_time() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut watch = check_lock::Watch::new(check_lock::Limits::new(None, Some(Duration::from_secs(2)), Duration::from_millis(50)), None);
+        for _ in 0..2 {
+            let ran = run_shell("DEV-1190-test", "sleep 1.2", dir.path(), &[], Some(&mut watch));
+            assert!(matches!(ran, Ok(Ok((true, _)))), "{ran:?}");
+        }
+    }
+
+    /// DEV-1190: an install or finding check that hangs is ended at MAX,
+    /// without claiming it held the check lock.
+    #[test]
+    #[cfg(unix)]
+    fn a_step_without_the_lock_is_ended_at_max() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut watch = check_lock::Watch::without_lock(check_lock::Limits::new(Some(Duration::from_secs(1)), None, Duration::from_millis(50)));
+        let ran = run_shell("DEV-1190-test", "sleep 60", dir.path(), &[], Some(&mut watch));
+        let Ok(Err(why)) = ran else { panic!("the step was not ended: {ran:?}") };
+        assert_eq!(why, "it was ended after 1 s: it ran past LOTAR_CHECK_LOCK_MAX (1 s)");
     }
 
     /// Whether `pid` still runs, giving launchd a moment to reap a killed orphan.

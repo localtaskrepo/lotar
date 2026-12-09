@@ -1,16 +1,16 @@
 title: 'Agent queue: a profile that starts first across the machine (inbox triage before fixes)'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T23:55:40.123023+00:00
-modified: 2026-12-09T01:55:29.148336+00:00
+modified: 2026-12-09T02:11:09.983471+00:00
 relationships:
   related:
   - DEV-1244
   - DEV-1247
   - DEV-1171
+  - DEV-1234
 comments:
 - date: 2026-12-09T01:19:35.138878+00:00
   author: claude
@@ -76,8 +76,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48207562715'
+- date: 2026-12-09T02:10:55.814662+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 0f70d7725e8da4ea684f3e810271d744777b94bb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f1d35a71451413b5bbf81f14a74c1f8109b49820d7552f7250fbbed14d836ef
+releases:
+- 27
 description: |-
   Owner 2026-12-08 (standards docs/decisions/2026-12-08-inbox-first.md): asked "Should inbox sorting always start first in the queue?", he chose "Yes, inbox first".
 
@@ -92,8 +104,6 @@ description: |-
   - [ ] Across the machine: with a provider's `agent.provider_gate.max_parallel_jobs` full and a first entry waiting for that provider in one tasks folder, a worker of another folder doesn't give the next free slot of that provider to a job not of a first profile; the first entry takes it (test). Its `waits_for` says it waits for the first job's slot.
   - [ ] A first entry's claim on the slot ends when it starts, leaves the queue, or its worker is gone / didn't renew it (no stuck block); a first entry that waits for anything else (usage hold, its project's slots, memory) claims nothing.
   - [ ] Docs: agent.md Queue order and Provider gate, config-reference.md `agents.<name>.queue`.
-tags:
-- live-pending
 history:
 - at: 2026-12-08T23:55:41.355138+00:00
   actor: claude
@@ -164,3 +174,30 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-09T02:10:53.477265+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T02:10:56.180008+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T02:10:58.065016+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T02:11:00.372359+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T02:11:09.983471+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

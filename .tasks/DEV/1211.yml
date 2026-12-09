@@ -3,13 +3,20 @@ status: Todo
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T10:26:14.154211+00:00
-modified: 2026-12-09T01:55:23.964619+00:00
+modified: 2026-12-09T04:14:40.922845+00:00
 due_date: 2027-01-15
 relationships:
   related:
   - DEV-1174
+  - DEV-1191
+  - DEV-1193
+  - DEV-1205
+  - DEV-1206
+  - DEV-1208
+  - DEV-1209
+  - DEV-1210
 comments:
 - date: 2026-12-08T16:28:53.704891+00:00
   author: claude
@@ -52,6 +59,16 @@ comments:
     choice:
     - later
     note: (answered in INBOX-3174)
+- date: 2026-12-09T04:14:22.752801+00:00
+  author: claude
+  text: |-
+    Approved for later: no work now; it waits for the earlier refactor steps, start by 2027-01-15.
+
+    - Earlier steps still open: only step 1 (DEV-1191) is Done; steps 2-7 (DEV-1193, DEV-1205, DEV-1206, DEV-1208, DEV-1209, DEV-1210) are Todo or HelpNeeded.
+    - Steps run one after another since parallel ones conflict, so starting step 8 now would clash with them.
+    - Due date `2027-01-15` is set from the answer; no `proposal` tag left. Back to Todo, no code changed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08c9292778d44bbc7fa1843396c5c00368406fffb41785468082679f050be2af
 description: |-
   Step 8 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After step 7. Waits for the owner's go-ahead (tag proposal).
 
@@ -93,3 +110,28 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-09T04:14:02.703026+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T04:14:05.130605+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08c9292778d44bbc7fa1843396c5c00368406fffb41785468082679f050be2af
+- at: 2026-12-09T04:14:23.952213+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1191","DEV-1193","DEV-1205","DEV-1206","DEV-1208","DEV-1209","DEV-1210"]}'
+- at: 2026-12-09T04:14:40.922845+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+  - field: assignee
+    old: '@fix'
+    new: mallox

@@ -1,15 +1,72 @@
 title: 'REST response types in api_types.rs that no route uses: the agent and automation routes build their JSON by hand'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:24:26.351175+00:00
-modified: 2026-12-09T02:00:45.974843+00:00
+modified: 2026-12-09T04:33:42.427136+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1210
+  - DEV-1184
+  - DEV-1185
+  - DEV-1254
+  - DEV-1255
+comments:
+- date: 2026-12-09T02:06:18.730656+00:00
+  author: claude
+  text: |-
+    The routes now build their JSON from the api_types structs. The response JSON is unchanged.
+
+    - `routes/jobs.rs`: create, get, logs, inputs, t3-thread, cancel, cancel-all, message and answer use `AgentJob*Response` through a new `data_json` helper (`routes/mod.rs`). It goes through `serde_json::Value`, so keys stay sorted as with `json!`.
+    - `automation/show` uses `AutomationInspectResponse`. `automation/set` parses `AutomationSetRequest`, and `config_write_response` uses `AutomationSetResponse`.
+    - `agents/profiles` uses `AgentProfilesResponse`. Its Rust struct was missing `installed_runners` and `project`; types.ts and openapi already had them.
+    - `projects/create` parses `ProjectCreateRequest`. `bad_request`, `not_found`, `conflict` and `internal_error` build their error from `ApiErrorPayload`. I removed the unused `internal()` helper.
+    - I fixed three places where the Rust type disagreed with the hand-built JSON:
+      - The cancel-all `jobs` list was left out when empty, so I dropped that `skip`. openapi already marks the field required.
+      - Log events now use `AgentJobEvent`, which sends `message: null`. The duplicate `AgentJobLogEntry` struct is gone from Rust only; TS and openapi keep the name.
+      - `name` and `yaml` default to empty or absent, so the routes still answer "Project name is required" and "Missing yaml payload".
+    - Non-string `values` are still stored as their JSON text.
+    - Behavior change: `projects/create` with a non-string `name` or `prefix` now gets a 400 "Invalid body" error. Before, a non-string `name` got "Project name is required" and a non-string `prefix` was ignored.
+    - `mod tests` moved to the end of `api_types.rs`. No change was needed in `view/api/types.ts` or `docs/openapi.json`.
+    - I told the DEV-1184 and DEV-1185 threads which files I'm changing. DEV-1185 edits other lines of `api_types.rs`.
+    - No guidance correction, no durable finding.
+  report:
+    commits:
+    - hash: 821b5c038
+      what: job, automation, profile and project routes serialize through api_types; error helpers use ApiErrorPayload
+    checks:
+    - command: cargo nextest run -p lotar-core api_types
+      result: passed
+      reason: 16 tests, 8 new shape tests
+    - command: cargo nextest run -p lotar-lib (jobs, automation, profiles, projects, routes, serve tests)
+      result: passed
+      reason: 382 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-09T04:33:33.958258+00:00
+  author: claude
+  text: |-
+    Review: passed. `821b5c038` serializes the agent, automation, profile and project routes through the `api_types` structs, and the JSON shapes stay the same.
+
+    - Read: the ticket's "Done when", fix comment #1, the diff (6 files), `view/api/types.ts`, the `docs/openapi.json` schemas and AGENTS.md.
+    - Every "Done when" item is in the diff. No route in `jobs.rs` builds a `json!` body. The automation, profile and project routes and the error helpers use their types. `ProjectCreateRequest` and `ApiErrorPayload` now sit before `mod tests`. Tests pin the empty `jobs: []`, `project: null` and `message: null`.
+    - Logs: `job_with_events` already returned `AgentJobEvent`, so removing `AgentJobLogEntry` from Rust changes nothing on the wire.
+    - Behavior change, which the fix comment states: a non-string `name`, `prefix` or `yaml` now gets the 400 parse error instead of "required"/"Missing" or being ignored. This follows from parsing through the types; the UI sends strings.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-core api_types`: 16/16 passed. Targeted lotar-lib routes (`jobs|automation|profile|project|routes|serve|error`): 797/797 passed. `npm run lint` passed.
+    - The first lotar-lib run failed `dev1074_worker_config_error_test` because `target/debug/lotar` was stale, built at 11:27. After `cargo build` it passed, as it does on `main`.
+    - Minor, filed: [DEV-1254](https://lotar.pyxzl.net/task/DEV-1254). openapi `project` is not nullable, and `installed_runners` and `message` are marked optional even though the routes always send them. The fix comment said "no change needed".
+    - Minor, filed: [DEV-1255](https://lotar.pyxzl.net/task/DEV-1255). `-p lotar-lib` tests run a stale CLI binary without warning.
+    - Not run: `npm test` and smoke (the merge runs them).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1563f055980c66dbe24f87d4d4f354b8e5319e8a7b4eaac4a994bf04062af07
 description: |-
@@ -67,3 +124,45 @@ history:
   changes:
   - field: description
     new: +13 -0 lines
+- at: 2026-12-09T02:06:19.736232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1184","DEV-1185"]}'
+- at: 2026-12-09T02:06:42.276525+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T04:33:20.030254+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1254"]}'
+- at: 2026-12-09T04:33:23.784523+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1255"]}'
+- at: 2026-12-09T04:33:34.793513+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-09T04:33:42.427136+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

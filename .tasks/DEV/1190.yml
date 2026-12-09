@@ -1,14 +1,59 @@
 title: 'Merge check limits: MAX restarts per check, and checks, install and finding check run unbounded without the lock'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:25:15.749380+00:00
-modified: 2026-12-09T02:00:20.834856+00:00
+modified: 2026-12-09T04:22:51.072612+00:00
 relationships:
   related:
   - DEV-1175
+  - DEV-1251
+comments:
+- date: 2026-12-09T02:05:53.799418+00:00
+  author: claude
+  text: |-
+    Merge limits fixed: MAX counts per round's hold, STALL per check; install, finding check and checks without the lock are limited too.
+
+    - `merge.rs`: one `Watch` per round, made in `check_lock()` also for `HeldAbove` and `Unavailable`, shared by every check and rerun; cleared with the lock.
+    - `check_lock.rs`: `Watch` resets the stall clock when the pid changes (new check); `Watch::without_lock` for install and finding check, whose ending doesn't claim the lock.
+    - Install and finding check errors now say `could not run or finish`.
+    - New tests: shared MAX, per-check STALL, step without lock (unit); a hung `install: 'sleep 600'` and a hung check under `LOTAR_CHECK_LOCK_HELD=1` hand off (`dev605_merge_without_agent_test.rs`).
+    - Ending lands at the first 10 s sample past MAX, as before.
+    - `docs/help/agent.md` updated. Note: lint + `test:agent` + smoke plus reruns now share 90 min by default.
+  report:
+    commits:
+    - hash: 171ea3bf3
+      what: one watch per round, limits for install, finding check and checks without the lock
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(merge::tests) | test(check_lock)'
+      result: passed
+      reason: 27 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev605)'
+      result: passed
+      reason: 41 tests, incl. 2 new
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-09T04:22:35.597469+00:00
+  author: claude
+  text: |-
+    Review: passed. Commit `171ea3bf3` does what "Done when" asks; filed one minor ticket (DEV-1251).
+
+    - Read: the ticket, the fix comment, the diff (`merge.rs`, `check_lock.rs`, `dev605_merge_without_agent_test.rs`, `docs/help/agent.md`), AGENTS.md, and main's recent commits to the touched files. None changed what the fix relies on.
+    - One `Watch` per round, made in `check_lock()` after the lock is taken (the wait isn't counted), also for `HeldAbove` and `Unavailable`. Checks and reruns share it, and it is cleared with the lock. The holder line's `held N min` uses the same start.
+    - STALL is per check: `Watch::check` resets its clock when the pid changes. Install and finding check each get their own `Watch::without_lock`. `0` is still handled by `Limits::machine()`, which this change doesn't touch.
+    - Tests that fail without the fix: the per-check stall unit test (with one shared watch, the old clock runs past 2 s), the hung `install: 'sleep 600'` test, and the check under `LOTAR_CHECK_LOCK_HELD=1`. Not blocking: the shared-MAX unit test exercises `Watch` alone, which already shared MAX before the fix, so no test covers the merge giving all of a round's checks one watch. The code is plain to read there.
+    - Reran: `npm ci` passed. `npm run lint` passed. `cargo nextest run -p lotar-agent -E 'test(merge::tests) | test(check_lock)'`: 27/27 on two reruns. `cargo nextest run -p lotar-lib --test integration -E 'test(dev605)'`: 41/41.
+    - The first run of the lotar-agent set failed once in `check_lock::tests::a_busy_check_runs_to_its_end` at load average 57. That test isn't touched by this change, and it passed alone 4 times and in the set twice at load 80. Filed as DEV-1251, to move it to the `wall-clock` group.
+    - No UI changes, no stray files, no owner decision taken.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d7f9e2adf470ccdd4d9de387d95d47a931cd48b846c1a5220511eea9f36940
 description: |-
@@ -61,3 +106,35 @@ history:
   changes:
   - field: description
     new: +10 -0 lines
+- at: 2026-12-09T02:06:14.392908+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T04:22:21.497707+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1251"]}'
+- at: 2026-12-09T04:22:36.147654+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T04:22:51.072612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

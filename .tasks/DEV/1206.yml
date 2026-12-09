@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:25:38.816358+00:00
-modified: 2026-12-08T21:50:48.377876+00:00
+modified: 2026-12-09T04:14:23.949572+00:00
 due_date: 2026-12-22
 relationships:
   related:
@@ -16,6 +16,7 @@ relationships:
   - DEV-1191
   - DEV-1193
   - DEV-1205
+  - DEV-1211
 comments:
 - date: 2026-12-08T16:28:29.062560+00:00
   author: claude
@@ -149,3 +150,8 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-09T04:14:23.949572+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1211"]}'

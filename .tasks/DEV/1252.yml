@@ -1,0 +1,31 @@
+title: CLI lotar agent run (no --wait) queues through its own check-and-queue, not AgentJobService::queue_job
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T04:22:47.020334+00:00
+modified: 2026-12-09T04:22:49.017453+00:00
+relationships:
+  related:
+  - DEV-1184
+description: |-
+  Found by the review of DEV-1184 (2026-12-08).
+
+  ## What
+  DEV-1184's ticket asked for "One 'start a job' entry in lotar-agent for all three surfaces". The fix added `AgentJobService::queue_job` (`crates/lotar-agent/src/services/agent_job_service/api.rs:65`) for MCP only; the CLI `queue_run` (`crates/lotar-lib/src/cli/handlers/agent.rs:111`) still does its own `preflight` + canonical id + `AgentQueueService::enqueue`, without a job id. The two differ on purpose today: an entry with a job id skips the worker's stage and prerequisite checks (`agent_queue_service.rs:1848,1854`), and the CLI treats "already queued" as a notice, MCP as an error.
+
+  ## Fix
+  Decide whether CLI-queued jobs should carry a job id (then `lotar agent run` can print it and `queue_job` serves both), or keep the split and say why in `queue_job`'s doc comment.
+
+  ## Done when
+  - [ ] One check-and-queue function in lotar-agent serves CLI and MCP, or the doc comment on `queue_job` says why the CLI queues without a job id.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-09T04:22:49.017453+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
