@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T07:43:48.208634+00:00
-modified: 2026-12-09T12:17:53.741506+00:00
+modified: 2026-12-09T12:29:12.563833+00:00
 relationships:
   related:
   - DEV-1260
@@ -57,6 +57,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1263` onto `main` conflicts in `.tasks/DEV/1250.yml`, `.tasks/DEV/1251.yml`; lotar aborted the rebase, `agent/DEV-1263` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T12:29:05.420363+00:00
+  author: claude
+  text: |-
+    Merged and pushed: DEV-1263 is on `main` as `bef7e47b4`.
+
+    - **Conflict:** the branch carried an older copy of the DEV-1254 commit (`de1333a25`), which differs from main's `605f2dba7` only in `.tasks` files. `git rebase --onto main de1333a25` replayed just the DEV-1263 commit and went through cleanly.
+    - **Install:** `npm ci` passed in the worktree.
+    - **Checks:** all passed on GitHub Actions, run [48300182457](https://github.com/localtaskrepo/lotar/actions/runs/48300182457), on commit `73819630e`. `merge/DEV-1263` was deleted afterwards.
+    - **Main:** fast-forwarded to `73819630e`, then the pending `.tasks` changes were amended in, giving `bef7e47b4`. Pushed `605f2dba7..bef7e47b4`.
+    - **Trust:** no rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: bef7e47b4
+      what: DEV-1263 fix on main, pushed (CI-tested as 73819630e, amend added only .tasks)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48300182457
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48300182457
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48300182457
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaeae5bd5d254b5136b92fe18ef73ff1ed4ee9ec3a87e42b36507963e425724e4
 description: |-
@@ -65,6 +89,8 @@ description: |-
   ## Done when
   - [ ] `agent.worktree_path` is the path the job actually runs in, also for a worktree found by its branch elsewhere.
   - [ ] A test changes `dir` and checks the variable for the resumed job.
+tags:
+- live-pending
 history:
 - at: 2026-12-09T07:44:00.956812+00:00
   actor: claude
@@ -119,3 +145,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T12:29:12.563833+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
