@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix-fable'
+assignee: '@review-after-claude'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T22:17:50.587904+00:00
+modified: 2026-12-09T22:22:24.537657+00:00
 relationships:
   related:
   - DEV-1175
@@ -416,6 +416,42 @@ comments:
 - date: 2026-12-09T21:51:48.759271+00:00
   author: claude
   text: 'Stalled since 2026-12-09T21:15Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-09T22:21:38.150036+00:00
+  author: claude
+  text: |-
+    Fixed the review finding of comment #22: the JS sccache test now fails without the fix.
+
+    - Only `scripts/tests/check-lock.test.mjs` changed; product code, Rust test and docs are as reviewed.
+    - The test takes the stalled-holder test's limits (`stallMs: 8000, sampleMs: 2000`), as the review asked: at 3 s the watcher's own `ps` calls reached the 1% CPU that counts as progress.
+    - It holds a control now: the same check with its client named `not-sccache` must end with 124. The `sccache` one, which took its lock first, must still run two samples later.
+    - Proof: with `main`'s `scripts/check-lock.mjs` swapped in it failed 3 of 3 runs (`Ended this run after 10 s ... LOTAR_CHECK_LOCK_STALL: 8 s`); with the fix it passed 3 of 3 (14 s each).
+    - The busy daemon is killed after the test now; before, it ran on to its own end.
+    - "Done when" test line edited: 1–2 s stall in Rust, 8 s in JS with the reason, plus the control.
+    - My mistake: a failed step in a chained command emptied the ticket description for about a minute. Restored from git (`git show HEAD:.tasks/DEV/1189.yml` in the main checkout); the diff shows only the edited line.
+    - Amended into the one signed commit, `848b39128`. No guidance finding.
+  report:
+    commits:
+    - hash: 848b39128
+      what: stall limit counts a live sccache client as progress; the JS test now fails without the fix (amended from 02ccc80cb)
+    checks:
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 17/17 on macOS, load 57
+    - command: the JS sccache test with main's scripts/check-lock.mjs swapped in
+      result: passed
+      reason: fails 3 of 3 (exit 124), passes 3 of 3 with the fix
+    - command: oxlint, prettier --check on scripts/tests/check-lock.test.mjs
+      result: passed
+    - command: cargo nextest run -p lotar-agent check_lock
+      result: not_run
+      reason: no Rust change since the review ran it 30/30 on 02ccc80cb
+    - command: the JS test on Linux (Docker node:24)
+      result: not_run
+      reason: the Docker daemon is not running; CI's run is its first proof
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites on CI
+    next: 'Review 848b39128, then merge: rebase onto main and rerun CI'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -442,7 +478,7 @@ description: |-
   - [ ] A check with no `sccache` client and no CPU gain still ends after `LOTAR_CHECK_LOCK_STALL` with exit 124, as before.
   - [ ] `LOTAR_CHECK_LOCK_MAX` still ends a check that only waits on a hung sccache client (the max limit wins over the sccache rule).
   - [ ] No process list (`ps`/sysinfo unavailable): unchanged, no stall.
-  - [ ] Tests in Rust and `scripts/tests/check-lock.test.mjs`: a check whose only child is a sleeping `sccache`-named process, while a launchd-parented busy worker (a daemon outside the tree) does the work, runs to its end under a 1–2 s stall limit.
+  - [ ] Tests in Rust and `scripts/tests/check-lock.test.mjs`: a check whose only child is a sleeping `sccache`-named process, while a launchd-parented busy worker (a daemon outside the tree) does the work, runs to its end under a short stall limit: 1–2 s in Rust, 8 s at one sample per 2 s in JS (as the stalled-holder test: at 3 s the watcher's own `ps` calls reach the 1% CPU that counts as progress, so the test passed without the fix, review comment #22). The JS test holds a control: the same check with its client under another name ends with 124. Both tests fail without the fix.
   - [ ] `docs/help/agent.md` and the header of `scripts/check-lock.mjs` say the sccache rule.
 tags:
 - backend
@@ -801,3 +837,22 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acef5196ae4412a6203b943911921e667d8900ac6d73255afbfe8ef33bdd181ae
+- at: 2026-12-09T22:21:11.149161+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +0 -20 lines
+- at: 2026-12-09T22:21:25.307368+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +20 -0 lines
+- at: 2026-12-09T22:22:24.537657+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-claude'

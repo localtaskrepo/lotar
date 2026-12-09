@@ -328,12 +328,17 @@ impl CommandHandler for ServeHandler {
             crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(tasks_dir);
         }
         let watched = folders.clone();
+        let url = local_url(&host, actual_port);
         std::thread::spawn(move || {
             loop {
                 for tasks_dir in &watched {
                     crate::services::agent_job_service::AgentJobService::adopt_resumed_t3_threads(tasks_dir);
                 }
                 std::thread::sleep(std::time::Duration::from_secs(30));
+                // A folder another server took over and left (DEV-1298).
+                if let Err(err) = crate::services::instance::reclaim_instance(&watched, Some(&url)) {
+                    eprintln!("Cannot record the served folders again: {err}");
+                }
                 for tasks_dir in &watched {
                     crate::services::agent_job_service::AgentJobService::recover_orphaned_jobs(tasks_dir);
                     // A worker that died leaves its entries waiting: the next

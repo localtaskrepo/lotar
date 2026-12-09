@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T21:20:34.380996+00:00
-modified: 2026-12-09T21:54:56.761668+00:00
+modified: 2026-12-09T22:19:42.713601+00:00
 comments:
 - date: 2026-12-09T21:45:01.097913+00:00
   author: claude
@@ -47,6 +47,30 @@ comments:
     - Reran `cargo nextest run -p lotar-lib --test integration -E 'test(/dev605_merge_without_agent/)'`: 46 passed. Reran `npm run lint`: passed. The worktree is clean.
     - `worktree.ts create` ran without error and printed nothing.
     - No minor findings filed.
+- date: 2026-12-09T22:19:40.959278+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1295` is in `main`.
+
+    - Rebased `agent/DEV-1295` onto `main` (`0fbce32c709c`): `fe23e9f06d27`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `fe23e9f06d27`: https://github.com/localtaskrepo/lotar/actions/runs/48416941552
+    - Fast-forwarded `main` to `fe23e9f06d27`
+    - Amended the pending `.tasks` changes into the merged commit: `dd2aa0a77904`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: dd2aa0a77
+      what: 'DEV-1295 Merge: after a fast-forward that changes lockfiles, the .tasks amend fails the repo''s commit gate on the main checkout''s stale node_modules'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48416941552'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48416941552'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48416941552'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f88d41717b30e69f0b7a4942a74d8a93cd9576f24391c2bf628b6e3b1cc1572
 description: |-
@@ -64,6 +88,8 @@ description: |-
   - [ ] No lockfile in the landed range, or no `install`: nothing runs in the main checkout.
   - [ ] The install fails or hangs (same limits as the worktree install): no amend, no trust, no push. lotar's own merge hands off to the merge agent with the output's tail; the fast-forward for the merge agent completes the job and its comment says why main stays unpushed (as a failed amend does today). The fast-forward for the merge agent still runs the finding check, as today.
   - [ ] `docs/help/agent.md` and `docs/help/config-reference.md` say so; tests in `dev605_merge_without_agent_test.rs` cover both paths and the failure.
+tags:
+- live-pending
 history:
 - at: 2026-12-09T21:20:51.826463+00:00
   actor: claude
@@ -113,3 +139,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T22:19:42.713601+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending

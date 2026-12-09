@@ -28,12 +28,26 @@ fn record_path(tasks_dir: &Path) -> PathBuf {
 /// processes write through the instance. A record outlives the process;
 /// readers skip it once the process is gone.
 pub fn record_instance(folders: &[PathBuf], url: Option<&str>) -> std::io::Result<()> {
+    write_records(folders, url, false)
+}
+
+/// Record again each of `folders` whose record no running process holds:
+/// another server that started on one of them replaced this instance's
+/// record and has exited since (DEV-1298). A folder another running server
+/// holds stays with it.
+pub fn reclaim_instance(folders: &[PathBuf], url: Option<&str>) -> std::io::Result<()> {
+    write_records(folders, url, true)
+}
+
+fn write_records(folders: &[PathBuf], url: Option<&str>, only_unheld: bool) -> std::io::Result<()> {
     let pid = std::process::id();
     let folders: Vec<PathBuf> = folders.iter().map(|folder| crate::services::agent_queue_service::canonical_tasks_dir(folder)).collect();
-    let record =
-        InstanceRecord { pid, started: crate::services::agent_active_jobs::process_started(pid), folders: folders.clone(), url: url.map(str::to_string) };
+    let record = InstanceRecord { pid, started: crate::services::agent_active_jobs::own_started(), folders: folders.clone(), url: url.map(str::to_string) };
     let text = serde_json::to_vec(&record).map_err(std::io::Error::other)?;
     for folder in &folders {
+        if only_unheld && live_record(folder).is_some() {
+            continue;
+        }
         let path = record_path(folder);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -105,6 +119,46 @@ mod tests {
         std::fs::write(record_path(&second), serde_json::to_vec(&gone).unwrap()).unwrap();
         assert_eq!(worker_folders(&second), std::slice::from_ref(&second), "its instance is gone");
         assert_eq!(instance_url(&second), None, "its instance is gone");
+        unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
+    }
+
+    /// DEV-1298: a hub serves two folders, another server starts on one of
+    /// them and exits; the hub's recovery pass records the folder again.
+    #[test]
+    fn a_folder_another_server_held_returns_to_the_hub_once_it_exits() {
+        let dir = tempfile::tempdir().unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", dir.path()) };
+        let a = dir.path().join("a");
+        let b = dir.path().join("b");
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        let hub = "http://127.0.0.1:48541";
+        let folders = [a.clone(), b.clone()];
+
+        // 1. The hub serves a and b.
+        record_instance(&folders, Some(hub)).unwrap();
+        assert_eq!(live_record(&a).map(|record| record.pid), Some(std::process::id()));
+
+        // 2. Another server starts on a: its record replaces the hub's.
+        let mut other = std::process::Command::new("sleep").arg("30").spawn().unwrap();
+        let other_pid = other.id();
+        let started = crate::services::agent_active_jobs::process_started(other_pid);
+        let record = InstanceRecord { pid: other_pid, started, folders: vec![a.canonicalize().unwrap()], url: Some("http://127.0.0.1:48542".into()) };
+        std::fs::write(record_path(&a), serde_json::to_vec(&record).unwrap()).unwrap();
+        assert_eq!(instance_url(&a).as_deref(), Some("http://127.0.0.1:48542"));
+        reclaim_instance(&folders, Some(hub)).unwrap();
+        assert_eq!(instance_url(&a).as_deref(), Some("http://127.0.0.1:48542"), "a running server keeps its folder");
+
+        // 3. It exits: the hub's next pass records a again.
+        other.kill().unwrap();
+        other.wait().unwrap();
+        assert!(live_record(&a).is_none(), "the other server is gone");
+        reclaim_instance(&folders, Some(hub)).unwrap();
+        let record = live_record(&a).expect("the hub serves a again");
+        assert_eq!((record.pid, record.url.as_deref()), (std::process::id(), Some(hub)));
+        assert_eq!(worker_folder(&a), a.canonicalize().unwrap());
+        assert_eq!(worker_folders(&b), [a.canonicalize().unwrap(), b.canonicalize().unwrap()]);
         unsafe { std::env::remove_var("LOTAR_AGENT_QUEUE_DIR") };
     }
 }

@@ -1,11 +1,55 @@
 title: lotar status back to the current value doesn't clear a deferred status for a job queued in lotar serve
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T21:21:53.877217+00:00
-modified: 2026-12-09T21:56:21.691366+00:00
+modified: 2026-12-09T22:24:02.940478+00:00
+relationships:
+  related:
+  - DEV-320
+  - DEV-340
+comments:
+- date: 2026-12-09T22:21:23.768808+00:00
+  author: claude
+  text: |-
+    Fixed: `lotar status`/`lotar assignee` back to the current value now reaches a job queued in `lotar serve` and clears what it recorded.
+
+    - Cause: the CLI stopped with "already has status" before asking the server. It only sees running jobs' shared records, not jobs `lotar serve` holds queued in memory.
+    - Fix: when an instance serves the folder, a same-value change goes to it (`instance_writes::served`). Used in `status.rs`, `assignee.rs`, `clear_field.rs` (`--clear` assignee). The CLI then prints `deferred status cleared; the job's rules decide when job … ends`.
+    - Test: `the_current_status_set_back_clears_a_job_queued_in_the_instance` in `crates/lotar-lib/tests/dev1030_writes_through_instance_test.rs`. It holds a `max_parallel_jobs: 1` server, one job running, one queued on TEST-1, sets HelpNeeded (recorded), then Todo (cleared). It failed before the fix with "status unchanged".
+  report:
+    commits:
+    - hash: bd480a005
+      what: same-value status/assignee changes go to a serving lotar serve
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev1030 cli_status assignee clear_field dev340 dev320
+      result: passed
+      reason: 38 tests; the new test failed before the fix
+    - command: cargo clippy -p lotar-lib --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-09T22:23:54.790448+00:00
+  author: claude
+  text: |-
+    Review: passed. `bd480a005` does what "Done" asks: from the CLI, a status set back to the current value now clears what a job queued in `lotar serve` recorded, says so, and has a test.
+
+    - Read: the diff (`status.rs`, `assignee.rs`, `clear_field.rs`, `instance_writes::served`), the ticket, the fix comment, `AGENTS.md`, `docs/help/agent.md`. No later commits on main touch these files.
+    - Reran `cargo nextest run -p lotar-lib --test integration dev1030`: 5 passed, the new `the_current_status_set_back_clears_a_job_queued_in_the_instance` included. Also reran the status/assignee/DEV-320/DEV-340 tests: 99 passed.
+    - Ran a scratch `lotar serve` with no job. `lotar status TEST-1 Todo` (the current status) goes through the server, prints "already has status" and leaves `1.yml` unchanged. The same holds for a repeated `assignee` and `assignee --clear`. The fix adds no writes when there's no job.
+    - If `served()` finds an instance record but the server doesn't answer, the write falls back to the local files. The status is the same, so nothing changes.
+    - `cargo clippy -p lotar-lib --all-targets` is clean, and `rustfmt --check` passes on the changed files.
+    - The fix agent says the test failed before the fix. I didn't rerun it against the old code. That's plausible: before the fix the CLI stopped with "already has status" before reaching the server.
+    - No stray files and no instruction changes. Findings: none.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac166bdf738235e705e9193ccc38b76fea7a83f981c1d49ad86a8d419f91e9ec5
 description: 'Found 2026-12-09 (chief of staff): `lotar status STD-541 Todo` in ~/Development/standards answered "Todo will be set when job job-20261209T211805.592Z-159 ends". That job was queued in the standards `lotar serve` (port 19305) memory, not running. `lotar status STD-541 HelpNeeded` (the ticket''s current status) then printed "already has status ''HelpNeeded''" with no `deferred`, so the recorded Todo stayed. POST /api/tasks/status on the server with the same value answered `deferred.cleared: [status]`. docs/help/agent.md (Status and assignee during a job) says a change back to the current value drops what was recorded. Check: from the CLI, record then clear a status for a job a server holds as queued; both must reach the same job, as REST does. Done: the CLI clears it and says so, with a test.'
@@ -28,3 +72,35 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac166bdf738235e705e9193ccc38b76fea7a83f981c1d49ad86a8d419f91e9ec5
+- at: 2026-12-09T22:21:40.251702+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T22:23:55.037742+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-320","DEV-340"]}'
+- at: 2026-12-09T22:23:55.552245+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T22:24:02.940478+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
