@@ -1,20 +1,53 @@
 title: Switch job worktrees to /Volumes/Builds/worktrees/{repo} once DEV-1260 is released
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-09T07:37:08.652771+00:00
-modified: 2026-12-09T12:01:42.328233+00:00
+modified: 2026-12-09T14:07:38.102158+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
   - DEV-1260
+  blocks:
+  - DEV-1281
   related:
   - DEV-1234
 comments:
 - date: 2026-12-09T12:01:42.057299+00:00
   author: claude
   text: 'DEV-1260 shipped in v0.16.13 and Homebrew has 0.16.13 installed (DEV-1234, 2026-12-09). Still Blocked: the running queue workers are still 0.16.12, which would make a folder literally named {repo}. Set agent_worktree_dir only after the chief of staff restarts the workers on 0.16.13.'
+- date: 2026-12-09T14:03:49.073392+00:00
+  author: claude
+  text: 'Chief of staff 2026-12-09 14:10Z: every lotar process now runs 0.16.13 (servers for lotar, local, foundera, QIS, gairola, standards; workers for standards and local). The 0.16.12 workers are gone. Unblocked: go ahead with Done when.'
+- date: 2026-12-09T14:07:24.833533+00:00
+  author: claude
+  text: |-
+    Job worktrees now go to /Volumes/Builds/worktrees/{repo}: set in ~/.lotar via standards, not in lotar.
+
+    - `lotar config set ... --global` writes the repo's `.tasks/config.yml`, not `~/.lotar`. The home block comes from standards `configs/lotar/agents.yml`, so `dir: /Volumes/Builds/worktrees/{repo}` went there, installed with `node scripts/global.ts install` (backup `~/.lotar.bak-20261209`).
+    - `lotar config show --explain`: `dir: /Volumes/Builds/worktrees/{repo} # (home)`.
+    - `lotar agent queue`: `Disk gate reads free space on: job worktrees: /Volumes/Builds/worktrees/lotar, build root: /Volumes/Builds/jobs`.
+    - standards `d189415a` (ff-merged to standards main, not pushed: the main checkout has other sessions' uncommitted `.tasks` edits): `scripts/repos.ts` leftover-worktree check counts `/Volumes/Builds/worktrees/<repo>`, `scripts/sessions.ts` `projectOf` maps those paths (test added), reliability skill measures the folder, `configs/lotar/README.md` names it.
+    - No lotar file changed; this branch has no commits.
+    - Predicts: new job worktrees appear under `/Volumes/Builds/worktrees/<repo>/<ID>`, and `.lotar-worktrees` on the Data volume shrinks as old tickets finish.
+    - Must not change: running tickets keep their worktree; repos.ts still reports leftovers in `.lotar-worktrees`.
+    - Check on: 2026-12-10, [DEV-1281](https://lotar.pyxzl.net/task/DEV-1281).
+  report:
+    commits:
+    - hash: d189415a
+      what: 'standards: agent.worktree.dir in configs/lotar/agents.yml, repos.ts/sessions.ts/reliability skill/README cover /Volumes/Builds/worktrees'
+    checks:
+    - command: standards npm run -s check
+      result: passed
+    - command: lotar agent queue disk gate line
+      result: passed
+      reason: 'job worktrees: /Volumes/Builds/worktrees/lotar (and .../standards)'
+    - command: new job worktree lands there
+      result: not_run
+      reason: no job started yet, DEV-1281 checks 2026-12-10
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af2f18a6819687baa9ada6e63891140daaafe1d58e908f38ecda3f431fe32387b
 description: |-
   After a lotar release with DEV-1260 is installed (/opt/homebrew/opt/lotar/bin/lotar knows {repo} in agent.worktree.dir):
 
@@ -32,3 +65,38 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T14:03:49.819532+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-09T14:03:50.615884+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T14:04:04.268541+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T14:04:06.337860+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af2f18a6819687baa9ada6e63891140daaafe1d58e908f38ecda3f431fe32387b
+- at: 2026-12-09T14:07:10.500595+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1281"]}'
+- at: 2026-12-09T14:07:38.102158+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

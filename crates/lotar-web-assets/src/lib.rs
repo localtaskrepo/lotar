@@ -1,5 +1,6 @@
-//! The web UI, embedded from `target/web-embed` (DEV-497). Only the `lotar`
-//! binary depends on this crate, so a web build rebuilds this crate and the
+//! The web UI, embedded from `target/web-embed` (DEV-497), and the help
+//! pages from `docs/help` (DEV-1225). Only the `lotar` binary depends on
+//! this crate, so a web build or a help edit rebuilds this crate and the
 //! binary but not the library and its tests.
 
 use include_dir::{Dir, include_dir};
@@ -12,4 +13,12 @@ static FILES: Dir<'_> = include_dir!("$LOTAR_WEB_EMBED_DIR");
 /// (text assets carry a `.gz` suffix).
 pub fn get(path: &str) -> Option<&'static [u8]> {
     FILES.get_file(path).map(|file| file.contents())
+}
+
+// docs/help, gzip-compressed by build.rs (DEV-221).
+include!(concat!(env!("OUT_DIR"), "/help_docs.rs"));
+
+/// The help pages: (path relative to `docs/help`, gzip bytes).
+pub fn help_docs() -> &'static [(&'static str, &'static [u8])] {
+    HELP_DOCS
 }

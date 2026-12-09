@@ -1,18 +1,22 @@
 [package]
 name = "lotar-web-assets"
-description = "The LoTaR web UI, embedded for the lotar binary"
+description = "The LoTaR web UI and help pages, embedded for the lotar binary"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
-# web-embed/ is the copy of target/web-embed that scripts/stage-crates.mjs
-# makes for cargo package (DEV-507).
-include = ["/src/**", "/build.rs", "/web-embed/**"]
+# web-embed/ and docs/help/ are the copies of target/web-embed and docs/help
+# that scripts/stage-crates.mjs makes for cargo package (DEV-507, DEV-1225).
+include = ["/src/**", "/build.rs", "/web-embed/**", "/docs/**"]
 
 [lints]
 workspace = true
+
+[build-dependencies]
+# build.rs compresses the embedded help pages (DEV-221).
+flate2 = { version = "1.1.10", default-features = false, features = ["rust_backend"] }
 
 [dependencies]
 include_dir = "0.7.4"

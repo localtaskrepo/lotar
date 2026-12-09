@@ -28,7 +28,11 @@ test('copies the docs and the web embed into the crate folders', (t) => {
 
     stageCrates(root);
 
-    assert.equal(readFileSync(join(root, 'crates', 'lotar-lib', 'docs', 'help', 'main.md'), 'utf8'), '# main');
+    assert.equal(readFileSync(join(root, 'crates', 'lotar-web-assets', 'docs', 'help', 'main.md'), 'utf8'), '# main');
+    assert.ok(
+        !existsSync(join(root, 'crates', 'lotar-lib', 'docs', 'help')),
+        'the library no longer embeds the help pages',
+    );
     assert.equal(readFileSync(join(root, 'crates', 'lotar-lib', 'docs', 'openapi.json'), 'utf8'), '{}');
     assert.equal(
         readFileSync(join(root, 'crates', 'lotar-agent', 'docs', 'help', 'agent-instructions.md'), 'utf8'),

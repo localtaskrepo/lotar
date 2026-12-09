@@ -1,11 +1,11 @@
 title: scan --detailed prints a bare 📄 path line before each finding's 📄 path:line header
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T13:30:46.291511+00:00
-modified: 2026-12-09T13:37:07.912045+00:00
+modified: 2026-12-09T14:14:20.334130+00:00
 relationships:
   depends_on:
   - DEV-1222
@@ -21,6 +21,32 @@ comments:
     - Coding on main now would conflict with that commit; building on `agent/DEV-1222` would carry its commit into this branch if its merge fails
     - Added `## Done when` to the description (one header per finding, existing-key findings get a `path:line` header plus the comment, JSON and non-detailed output unchanged, a header-counting test)
     - Next: once DEV-1222 is Done, drop the bare header line in `scan_handler.rs` and add the test
+- date: 2026-12-09T14:14:06.217078+00:00
+  author: claude
+  text: |-
+    Fixed: `scan --detailed` prints one `📄 path:line` header per finding, no bare `📄 path` line.
+
+    - `crates/lotar-lib/src/cli/handlers/scan_handler.rs`: removed the per-entry bare header; a finding that already has a key now prints `📄 path:line` plus its comment line under `--detailed` (it used to show only the bare path)
+    - Skipped findings still print only their warning; output without `--detailed` and JSON output are unchanged
+    - New tests in `crates/lotar-lib/tests/scanner_integration_test.rs`: the repro has exactly two `📄` lines, in a dry run and when applying; a keyed finding has one header plus its comment
+    - Hand check of the repro plus a keyed line: the new build prints 3 headers for 3 findings; the installed v0.16.13 prints 5
+    - Branch was empty, so I moved it onto main after DEV-1222 landed (`72c524243`)
+  report:
+    commits:
+    - hash: ae5b0d512
+      what: one 📄 path:line header per finding; keyed findings show header plus comment under --detailed
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(/detailed_context|test_scan_with_detailed_flag|scanner_integration/)'
+      result: passed
+      reason: 20 tests
+    - command: cargo clippy -p lotar-lib --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 --check <changed .rs>
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review the branch
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ffcca0e4981819ec490743cf61693ccd99d72da6d50ba6dc36f77f76ab07fc0
 description: |-
@@ -37,8 +63,6 @@ description: |-
   - [ ] A skipped finding (unsafe boundary or insertion) prints only its existing warning, no header.
   - [ ] Without `--detailed`, and with `--format json`, output is unchanged.
   - [ ] A test runs the repro and counts the headers: two findings, two `📄` lines.
-tags:
-- waits
 history:
 - at: 2026-12-09T13:30:47.958761+00:00
   actor: claude
@@ -78,3 +102,21 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-09T14:10:17.490919+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-09T14:14:20.334130+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

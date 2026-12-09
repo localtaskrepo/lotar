@@ -12,8 +12,18 @@
 //                       be recompressed still ship inside the binary while
 //                       each text asset is carried only once (compressed).
 import { gzipSync } from 'node:zlib';
-import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+    existsSync,
+    mkdirSync,
+    readdirSync,
+    readFileSync,
+    realpathSync,
+    rmdirSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const compressible = new Set(['.js', '.css', '.svg', '.html']);
@@ -44,14 +54,19 @@ function invokedAsScript() {
 // every other dist file is copied into the embed tree byte-exact with no
 // recompression. `.gz` files already in dist are mirrors from a previous
 // run, never sources, so they are skipped to avoid duplicating assets. The
-// embed tree is rebuilt from scratch, so stale entries cannot survive. Pure
-// with respect to this checkout: both roots are caller-supplied, so tests
-// drive it entirely with temp dirs.
+// embed tree is synced, not rebuilt: a file is written only when its bytes
+// differ and only entries no longer produced are deleted, so an unchanged
+// build keeps every mtime and cargo doesn't rerun lotar-web-assets' build
+// script or relink the binary (DEV-1225). Pure with respect to this
+// checkout: both roots are caller-supplied, so tests drive it entirely with
+// temp dirs.
 export function packAssets(dist, embed) {
     let total = 0;
     let compressed = 0;
-    const gzFiles = [];
-    const rawFiles = [];
+    let gzCount = 0;
+    let rawCount = 0;
+    // Embed-relative path (with `/` separators) -> the bytes it must hold.
+    const wanted = new Map();
 
     function walk(dir) {
         for (const entry of readdirSync(dir)) {
@@ -61,40 +76,55 @@ export function packAssets(dist, embed) {
                 continue;
             }
             if (entry.endsWith('.gz')) continue;
+            const rel = relative(dist, full).split(sep).join('/');
+            const raw = readFileSync(full);
             if (compressible.has(entry.slice(entry.lastIndexOf('.')))) {
-                const raw = readFileSync(full);
                 total += raw.length;
                 const gz = gzipSync(raw, { level: 9 });
                 writeFileSync(`${full}.gz`, gz);
                 compressed += gz.length;
-                gzFiles.push(full.slice(dist.length + 1));
+                wanted.set(`${rel}.gz`, gz);
+                gzCount += 1;
             } else {
-                rawFiles.push(full.slice(dist.length + 1));
+                wanted.set(rel, raw);
+                rawCount += 1;
             }
         }
     }
 
     walk(dist);
-
-    rmSync(embed, { recursive: true, force: true });
-    mkdirSync(embed, { recursive: true });
-    for (const rel of gzFiles) {
-        const dest = join(embed, `${rel}.gz`);
-        mkdirSync(join(dest, '..'), { recursive: true });
-        cpSync(join(dist, `${rel}.gz`), dest);
-    }
-    for (const rel of rawFiles) {
-        const dest = join(embed, rel);
-        mkdirSync(join(dest, '..'), { recursive: true });
-        cpSync(join(dist, rel), dest);
-    }
+    syncTree(embed, wanted);
 
     return {
-        gzCount: gzFiles.length,
-        rawCount: rawFiles.length,
+        gzCount,
+        rawCount,
         totalBytes: total,
         compressedBytes: compressed,
     };
+}
+
+// Make `root` hold exactly `wanted` (relative path -> bytes): delete files
+// and folders not wanted, write only files whose bytes differ.
+function syncTree(root, wanted) {
+    function prune(dir) {
+        for (const entry of readdirSync(dir)) {
+            const full = join(dir, entry);
+            const rel = relative(root, full).split(sep).join('/');
+            if (statSync(full).isDirectory()) {
+                prune(full);
+                if (readdirSync(full).length === 0) rmdirSync(full);
+            } else if (!wanted.has(rel)) {
+                rmSync(full);
+            }
+        }
+    }
+    if (existsSync(root)) prune(root);
+    for (const [rel, bytes] of wanted) {
+        const dest = join(root, ...rel.split('/'));
+        if (existsSync(dest) && readFileSync(dest).equals(bytes)) continue;
+        mkdirSync(dirname(dest), { recursive: true });
+        writeFileSync(dest, bytes);
+    }
 }
 
 function run() {

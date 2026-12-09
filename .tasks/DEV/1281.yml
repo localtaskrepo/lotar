@@ -1,0 +1,13 @@
+title: 'Check: new job worktrees land under /Volumes/Builds/worktrees/<repo> (DEV-1262)'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-09T14:07:10.033604+00:00
+due_date: 2026-12-10
+relationships:
+  depends_on:
+  - DEV-1262
+description: 'DEV-1262 set agent.worktree.dir to /Volumes/Builds/worktrees/{repo} in ~/.lotar on 2026-12-09. Check: `ls /Volumes/Builds/worktrees/*/` lists job worktrees of tickets started after that, and `git -C <repo> worktree list` shows running older tickets still in .lotar-worktrees. Done when both hold; else reopen DEV-1262.'
+tags:
+- waits

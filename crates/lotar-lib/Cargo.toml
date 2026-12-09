@@ -25,7 +25,7 @@ name = "lotar"
 workspace = true
 
 [build-dependencies]
-# build.rs compresses the embedded help docs and OpenAPI spec (DEV-221).
+# build.rs compresses the embedded OpenAPI spec (DEV-221).
 flate2 = { version = "1.1.10", default-features = false, features = ["rust_backend"] }
 
 [dependencies]

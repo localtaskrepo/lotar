@@ -307,8 +307,8 @@ publisher matching this repository and `release.yml`, or its configuration expir
    - `publish-crates`: publishes `lotar-web-assets`, `lotar-core`, `lotar-tasks`, `lotar-agent`, `lotar-lib` and `lotar` to crates.io
      through trusted publishing in the GitHub `release` environment (restricted to `v*` tags),
      with `id-token: write` and the pinned `rust-lang/crates-io-auth-action`. `lotar-lib`, `lotar-agent` and `lotar-web-assets` read files outside their folder, which
-     `cargo package` leaves out, so `node scripts/stage-crates.mjs` first copies `docs/help`,
-     `docs/openapi.json`, `docs/help/agent-instructions.md` and `target/web-embed` (after `npm run build:web`) into them. Versions
+     `cargo package` leaves out, so `node scripts/stage-crates.mjs` first copies `docs/openapi.json`,
+     `docs/help/agent-instructions.md`, `target/web-embed` (after `npm run build:web`) and `docs/help` into them. Versions
      already on crates.io are skipped. To check the packages locally:
      `npm run build:web && node scripts/stage-crates.mjs && cargo package --allow-dirty -p lotar-web-assets -p lotar-core -p lotar-tasks -p lotar-agent -p lotar-lib -p lotar`.
    - `update-release-page`: injects quick download links and snapshot-linked

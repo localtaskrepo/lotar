@@ -1,11 +1,10 @@
 title: 'Small code bugs from the docs audit: duplicate validate errors, dead SKILL help topic, scan context output, pre-push fmt hint, sort-key help'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:36:37.349094+00:00
-modified: 2026-12-09T13:38:01.333714+00:00
+modified: 2026-12-09T14:10:36.959139+00:00
 relationships:
   blocks:
   - DEV-1279
@@ -14,6 +13,9 @@ relationships:
   - DEV-1225
   - DEV-1278
   - DEV-1279
+  - DEV-1181
+  - DEV-1272
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:07:09.518233+00:00
   author: claude
@@ -134,9 +136,45 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1222` onto `main` conflicts in `crates/lotar-core/src/config/validation/errors.rs`; lotar aborted the rebase, `agent/DEV-1222` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-09T14:01:54.234363+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `72c524243` on main.
+
+    - **Conflict resolved** in `crates/lotar-core/src/config/validation/errors.rs`: main (DEV-1181) removed the unused `has_issues`/`total_issues` functions, and this branch rewrote `merge` next to them. I kept both changes: the two functions stay removed and the new deduping `merge` is in. Nothing else used them.
+    - **Rebased twice:** main moved on with DEV-1272 (a doc comment in `agent_runner.rs`) during the first CI run.
+    - **Checks:** `npm ci` passed. The `lotar-core` validation tests pass. CI passed on the final rebased commit `fe9299f49` (lint, Rust tests, UI tests, smoke, Windows): [run 48316599630](https://github.com/localtaskrepo/lotar/actions/runs/48316599630). The earlier run on `039f316a0` also passed. Both `merge/DEV-1222` branches are deleted.
+    - **`.tasks` changes** in the main checkout were added to the commit by amending it. No rule or config files changed, so `lotar trust` wasn't needed.
+    - **Pushed** `6c8c80eaa..72c524243`. No other commits were waiting to be pushed.
+  report:
+    commits:
+    - hash: 72c524243
+      what: DEV-1222 fixes, rebased onto main
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48316599630 on fe9299f49 (the commit before the .tasks amend)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48316599630
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48316599630
+- date: 2026-12-09T14:10:03.601459+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 72c524243bf8eaa9fdb1fe3f2c1f56719cb6bcbe
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A655c462ac8505902f3d5ffa21c23db7471966edeacce46fdfdd3a50287c8d8e5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb5bb8987979fda7276b4dbf0e6ec34b3b55958061bd5c29e8ebaa21c9538fa2
+releases:
+- 28
 description: |-
   From the docs audit in standards STD-749. Small code bugs found while checking the docs against main (f4e799fb7); each is low severity.
 
@@ -160,8 +198,6 @@ description: |-
   - [ ] `.githooks/pre-push` failure hint names `rustfmt --edition 2024 <files>` / `npx prettier --write <files>` on the changed files, not `npm run fmt`.
   - [ ] `lotar task search --help` lists every builtin sort key `parse_sort_by` accepts, taken from one list in `task_query` that the parser's error message also uses; a test fails when a `SortKey` is added without it.
   - [ ] Comments fixed: `rerun_skipped_runs` (comment for `failed`, note otherwise) and `Scanner::enable_ticket_words` (issue types as triggers). No behaviour change.
-tags:
-- retry-fix
 history:
 - at: 2026-12-08T10:36:37.928682+00:00
   actor: claude
@@ -277,3 +313,41 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1278"]}'
+- at: 2026-12-09T14:01:54.519595+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1181","DEV-1272"]}'
+- at: 2026-12-09T14:02:01.442403+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: retry-fix
+    new: live-pending
+- at: 2026-12-09T14:09:55.253973+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T14:10:03.955267+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T14:10:07.260799+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T14:10:09.587355+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T14:10:36.959139+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

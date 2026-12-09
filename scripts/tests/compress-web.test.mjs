@@ -12,7 +12,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+    cpSync,
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    utimesSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix, relative, resolve, sep, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -166,7 +177,7 @@ test('script packs a gz-for-text, raw-for-everything-else embed tree end to end'
     }
 });
 
-test('packAssets rebuilds the embed tree exactly: stale entries removed, no dist asset lost', () => {
+test('packAssets syncs the embed tree exactly: stale entries removed, no dist asset lost', () => {
     const root = mkdtempSync(join(tmpdir(), 'pack-assets stale-'));
     try {
         const web = join(root, 'target', 'web');
@@ -184,6 +195,46 @@ test('packAssets rebuilds the embed tree exactly: stale entries removed, no dist
         for (const rel of RAW_ASSETS) {
             assert.deepEqual(readFileSync(join(embed, ...rel.split('/'))), readFileSync(join(web, ...rel.split('/'))));
         }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('packAssets rewrites only changed embed files, so an unchanged build keeps every mtime (DEV-1225)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'pack-assets sync-'));
+    try {
+        const web = join(root, 'web');
+        const embed = join(root, 'embed');
+        mkdirSync(join(web, 'assets', 'old'), { recursive: true });
+        writeFileSync(join(web, 'index.html'), '<html></html>');
+        writeFileSync(join(web, 'assets', 'app.js'), 'console.log(1)');
+        writeFileSync(join(web, 'assets', 'logo.png'), Buffer.from([0x89, 0x50]));
+        writeFileSync(join(web, 'assets', 'old', 'gone.bin'), Buffer.from([0xff]));
+        packAssets(web, embed);
+
+        const past = new Date('2020-01-01T00:00:00Z');
+        for (const rel of listTree(embed)) utimesSync(join(embed, ...rel.split('/')), past, past);
+        const mtime = (rel) => statSync(join(embed, ...rel.split('/'))).mtimeMs;
+
+        packAssets(web, embed);
+        for (const rel of listTree(embed)) assert.equal(mtime(rel), past.getTime(), `${rel} was rewritten`);
+
+        writeFileSync(join(web, 'assets', 'app.js'), 'console.log(2)');
+        writeFileSync(join(web, 'assets', 'new.svg'), '<svg/>');
+        rmSync(join(web, 'assets', 'old'), { recursive: true });
+        packAssets(web, embed);
+
+        assert.deepEqual(listTree(embed), [
+            'assets/app.js.gz',
+            'assets/logo.png',
+            'assets/new.svg.gz',
+            'index.html.gz',
+        ]);
+        assert.ok(!existsSync(join(embed, 'assets', 'old')), 'the emptied folder is removed');
+        assert.deepEqual(gunzipSync(readFileSync(join(embed, 'assets', 'app.js.gz'))), Buffer.from('console.log(2)'));
+        assert.notEqual(mtime('assets/app.js.gz'), past.getTime());
+        assert.equal(mtime('assets/logo.png'), past.getTime());
+        assert.equal(mtime('index.html.gz'), past.getTime());
     } finally {
         rmSync(root, { recursive: true, force: true });
     }

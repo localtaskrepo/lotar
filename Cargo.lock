@@ -1618,6 +1618,7 @@ dependencies = [
 name = "lotar-web-assets"
 version = "0.16.13"
 dependencies = [
+ "flate2",
  "include_dir",
 ]
 

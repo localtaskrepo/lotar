@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:44:26.576403+00:00
-modified: 2026-12-09T13:40:23.948456+00:00
+modified: 2026-12-09T14:02:14.187243+00:00
 relationships:
   related:
   - DEV-1173
@@ -130,6 +130,12 @@ comments:
     - **Not run:** `npm test` and `npm run smoke`. The merge runs them.
     - **Docs:** `docs/developers/testing.md` (worktree for full runs, sync behaviour), `docs/developers/main.md` and `docs/release-guide.md` match the code.
     - **Not UI work:** no page, component or style changed, so no screenshot review.
+- date: 2026-12-09T14:02:14.187243+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1225` onto `main` conflicts in `crates/lotar-lib/src/help/mod.rs`; lotar aborted the rebase, `agent/DEV-1225` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3280c4963d80cc8cbe5358dafe7e06d239d77e1f6182faa5d30eb9827c039ba
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa990705052b1c3db338743e6f991a8470965529bba04896449937a6c5f029d9b

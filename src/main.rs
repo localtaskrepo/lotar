@@ -35,6 +35,7 @@ fn main() {
     // Automation and agent jobs react to task changes through these (DEV-634).
     lotar::install_hooks();
     lotar::web_server::set_embedded_assets(lotar_web_assets::get);
+    lotar::help::set_help_docs(lotar_web_assets::help_docs());
     let args: Vec<String> = env::args().collect();
 
     // No arguments: print usage/help to stderr and exit with failure (tests expect "Usage")

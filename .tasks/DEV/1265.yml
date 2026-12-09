@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-09T08:17:27.617507+00:00
-modified: 2026-12-09T10:01:33.718955+00:00
+modified: 2026-12-09T14:05:13.444388+00:00
 relationships:
   related:
   - DEV-1205
@@ -13,6 +13,7 @@ relationships:
   - DEV-1266
   - DEV-1242
   - DEV-1234
+  - DEV-1280
 comments:
 - date: 2026-12-09T08:35:42.717418+00:00
   author: claude
@@ -161,6 +162,9 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.16.13 (DEV-1234)
+- date: 2026-12-09T14:05:03.247378+00:00
+  author: claude
+  text: 'Chief of staff 2026-12-09 14:15Z, live on 0.16.13: the standards server answers /api/status in 0.7 s (was 30-45 s). The standards queue drained: ~180 jobs completed 12:00-14:00Z, 0 queued. Still high while busy: the standards worker (pid 26365, 0.16.13) used 183 min of CPU in its 105 min while dispatching that burst, about 1.7 cores on average; it has exited now that the queue is empty. The local worker, with 1 job running and none queued, used 10% of a core over 60 s. Not measured yet: a worker held by a gate with a full queue (the case Done when #1 names).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b631897a36fbb736b307f08ba72f00e560fc47b9d8409158c56f74529341c6f
 releases:
@@ -305,3 +309,8 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-09T14:05:13.444388+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1280"]}'

@@ -30,3 +30,4 @@ __pycache__/
 /crates/lotar-lib/docs/
 /crates/lotar-agent/docs/
 /crates/lotar-web-assets/web-embed/
+/crates/lotar-web-assets/docs/

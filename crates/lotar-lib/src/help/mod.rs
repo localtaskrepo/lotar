@@ -3,18 +3,59 @@ use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
 use std::collections::HashMap;
 use std::fmt::Write as FmtWrite;
 use std::io::IsTerminal;
-use std::sync::LazyLock;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, OnceLock};
 
-// docs/help, embedded gzip-compressed by build.rs (DEV-221).
-include!(concat!(env!("OUT_DIR"), "/help_docs.rs"));
+/// The help pages: (path relative to docs/help, gzip bytes).
+pub type HelpDocs = &'static [(&'static str, &'static [u8])];
+
+static EMBEDDED_HELP: OnceLock<HelpDocs> = OnceLock::new();
+
+/// Give the library the help pages the binary embeds (crates/lotar-web-assets,
+/// DEV-1225), so a docs/help edit doesn't recompile the library. `main` calls
+/// it first; the first call wins.
+pub fn set_help_docs(docs: HelpDocs) {
+    let _ = EMBEDDED_HELP.set(docs);
+}
+
+/// Without injected pages (the library's own tests) help reads docs/help
+/// from the checkout the library was built in.
+fn help_dir() -> PathBuf {
+    Path::new(env!("LOTAR_DOCS_DIR")).join("help")
+}
 
 /// The text of a help file (path relative to docs/help), decompressed.
 fn help_doc(path: &str) -> Option<String> {
     use std::io::Read;
-    let (_, compressed) = HELP_DOCS.iter().find(|(name, _)| *name == path)?;
+    let Some(docs) = EMBEDDED_HELP.get() else {
+        return std::fs::read_to_string(help_dir().join(path)).ok();
+    };
+    let (_, compressed) = docs.iter().find(|(name, _)| *name == path)?;
     let mut text = String::new();
     flate2::read::GzDecoder::new(*compressed).read_to_string(&mut text).ok()?;
     Some(text)
+}
+
+/// Every help file's path relative to docs/help, `/`-separated.
+fn help_paths() -> Vec<String> {
+    if let Some(docs) = EMBEDDED_HELP.get() {
+        return docs.iter().map(|(path, _)| (*path).to_string()).collect();
+    }
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else if let Ok(relative) = path.strip_prefix(root) {
+                out.push(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let root = help_dir();
+    let mut out = Vec::new();
+    walk(&root, &root, &mut out);
+    out
 }
 const ROOT_DIR: &str = env!("REPO_ROOT");
 // Default to version-pinned docs on GitHub (e.g., v0.3.0); override with LOTAR_DOCS_BASE_URL
@@ -124,9 +165,9 @@ impl HelpSystem {
     fn collect_help_files(&self, files: &mut Vec<String>) {
         // Topics are the top-level pages; nested files such as the agent
         // skill's SKILL.md are no `lotar help <topic>` (DEV-1222).
-        for (path, _) in HELP_DOCS {
+        for path in help_paths() {
             if path.ends_with(".md") && !path.contains('/') {
-                files.push(path.to_string());
+                files.push(path);
             }
         }
     }
@@ -314,8 +355,6 @@ impl HelpSystem {
     }
 
     fn resolve_link_target(&self, target: &str, base_dir: &str) -> String {
-        use std::path::{Path, PathBuf};
-
         // If target is an absolute URL or file, return as-is.
         if target.starts_with("http://") || target.starts_with("https://") || target.starts_with("file://") || target.starts_with("mailto:") {
             return target.to_string();
