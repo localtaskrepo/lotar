@@ -1,16 +1,47 @@
 title: 'Live job worktrees'' target links point to deleted build root folders: nextest fails with File exists'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T01:18:57.692439+00:00
-modified: 2026-12-09T01:19:02.510969+00:00
+modified: 2026-12-09T08:03:28.869200+00:00
 relationships:
   related:
   - DEV-1171
   - DEV-1236
   - DEV-1243
+  - DEV-1096
+comments:
+- date: 2026-12-09T08:03:08.750788+00:00
+  author: claude
+  text: |-
+    A job that reuses a worktree now remakes the build root folder its `target` link points to, if the folder is gone.
+
+    - `restore_build_root_dir` in `build_root.rs` runs in `prepare_worktree`, on both reuse paths. It writes "Made the missing build root folder …" to the job log
+    - New test `a_job_recreates_the_deleted_build_root_folder_its_target_links_to` in `agent_safety_test.rs`. It fails without the fix and passes with it
+    - Who deleted the folders: not found. `cargo clean` only removes the link (tried with cargo 1.100.1). The DEV-1236 sweep and `remove_build_output` keep the folders of worktrees that are still listed. The standards disk finding says "clearing it is re-creating it" for `/Volumes/Builds`, so a cleanup by hand or by an agent is the likely cause
+    - Made the 14 missing folders by hand (DEV-1096, 1167, 1189, 1193, 1206, 1208, 1209, 1212, 1213, 1214, 1217, 1223, 988, 991). Check: every `target` link in `git worktree list` now points to a folder that exists
+  report:
+    commits:
+    - hash: a299f42b7
+      what: a reused job worktree remakes its missing build root folder
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration agent_safety_test
+      result: passed
+    - command: cargo nextest run -p lotar-agent disk_gate worktree
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a26c9b33ea1188c7bde4d10ae28779766bd4449b778952d268b32c3e4faf211
 description: 'Found 2026-12-08 reviewing DEV-1236: of 29 listed lotar job worktrees, only DEV-1171 and DEV-1243 still have their folder in /Volumes/Builds/jobs/lotar; the others'' target links (e.g. DEV-1236 -> /Volumes/Builds/jobs/lotar/DEV-1236) dangle. cargo nextest then stops: ''failed to create store dir … target/nextest/default: File exists (os error 17)''. Who deleted them is unknown (the DEV-1236 sweep isn''t deployed yet; a hand cleanup or another path). relink_build_root_dir only handles a deleted link, not a deleted folder. Check: for each worktree in git worktree list whose target is a link, the link''s folder exists. Done: a job (or the gate) recreates a missing build root folder before it runs, with a test; and if a lotar path deleted them, that path is fixed.'
 tags:
 - health
@@ -25,3 +56,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T07:58:10.026278+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T07:58:21.264683+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a26c9b33ea1188c7bde4d10ae28779766bd4449b778952d268b32c3e4faf211
+- at: 2026-12-09T08:03:09.538497+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1096"]}'
+- at: 2026-12-09T08:03:28.869200+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

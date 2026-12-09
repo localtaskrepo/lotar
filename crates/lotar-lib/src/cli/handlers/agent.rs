@@ -597,6 +597,7 @@ impl AgentHandler {
                         "memory_hold": memory.hold.as_ref().map(crate::services::memory_gate::MemoryHold::to_json),
                         "memory_error": memory.error,
                         "disk_hold": overview.disk.as_ref().map(crate::services::disk_gate::DiskHold::to_json),
+                        "disk_volumes": crate::services::disk_gate::volumes(tasks_dir),
                         "pauses": overview.pauses,
                         "provider_holds": queue.provider_holds,
                         "load_paused": load_paused,
@@ -609,6 +610,10 @@ impl AgentHandler {
                 renderer.emit_info(format_args!("Worker: {}  |  Running: {}  |  Queued: {}", state.as_str(), stats.running, stats.queued));
                 if let Some(reason) = reason {
                     renderer.emit_info(format_args!("Queue: {reason}"));
+                }
+                let disk_volumes = crate::services::disk_gate::volumes(tasks_dir);
+                if !disk_volumes.is_empty() {
+                    renderer.emit_info(format_args!("Disk gate reads free space on: {}", disk_volumes.join(", ")));
                 }
                 for pause in overview.pauses.iter().filter(|pause| pause.reason == crate::services::agent_queue_service::PauseReason::Usage) {
                     renderer.emit_info(pause.summary());

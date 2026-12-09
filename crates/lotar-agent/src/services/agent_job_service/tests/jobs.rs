@@ -18,6 +18,16 @@ fn resolve_worktree_root_defaults_to_parent_dir() {
     assert!(display.contains(".lotar-worktrees"));
 }
 
+/// DEV-1260: `{repo}` in `agent.worktree.dir` is the repository's folder
+/// name, so one home setting keeps each repository's worktrees apart.
+#[test]
+fn worktree_dir_puts_the_repo_name_for_its_placeholder() {
+    let repo_root = std::path::Path::new("/work/lotar");
+    assert_eq!(resolve_worktree_root(repo_root, Some("/Volumes/Builds/worktrees/{repo}")).unwrap(), std::path::Path::new("/Volumes/Builds/worktrees/lotar"));
+    assert_eq!(resolve_worktree_root(repo_root, Some("trees/{repo}")).unwrap(), std::path::Path::new("/work/trees/lotar"));
+    assert_eq!(resolve_worktree_root(repo_root, Some("/Volumes/Builds/worktrees")).unwrap(), std::path::Path::new("/Volumes/Builds/worktrees"));
+}
+
 #[test]
 fn a_worktree_job_may_write_the_git_dir_of_a_checkout_whose_git_is_a_file() {
     let tmp = tempdir().unwrap();

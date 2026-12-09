@@ -39,7 +39,7 @@ CLI > env > project > home > global > defaults (commands without a project skip 
 - agent.instructions: string | { file: string } (default: built-in) — prepended to agent prompts. Inline strings are used directly; file paths can be absolute or relative to the tasks directory.
 - `agent.worktree` merges key by key: a layer's section replaces only the keys it sets, in the usual precedence (CLI > env > project > home > global). A `build_root` in the repository's `.tasks/config.yml` stays when your home config sets other `agent.worktree` keys; a `build_root` set in the home config, a project's config or the environment wins over it.
 - agent.worktree.enabled: boolean (default false) — when true, agent jobs run inside a git worktree.
-- agent.worktree.dir: string (default computed) — optional worktree root directory; relative paths resolve from the repo’s parent directory.
+- agent.worktree.dir: string (default `.lotar-worktrees/<repo>` in the repo’s parent directory) — worktree root directory; `{repo}` in it is the repo’s folder name (`/Volumes/Builds/worktrees/{repo}`); relative paths resolve from the repo’s parent directory. The disk gate reads its volume; see [Agent Jobs](./agent.md).
 - agent.worktree.build_root: string (default none) — folder for the worktrees' build output: a new worktree's `target` links to `<build_root>/<repo>/<ticket-id>`, which cleanup removes with the worktree; relative paths resolve from the repo’s parent directory. Needs `target` ignored as `/target`; see [Agent Jobs](./agent.md).
 - agent.worktree.branch_prefix: string (default "agent/") — prefix used when creating agent branches.
 - agent.worktree.max_parallel_jobs: optional whole number (unset means unlimited). Further jobs wait in the queue; `0` pauses new jobs.

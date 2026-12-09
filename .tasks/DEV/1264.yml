@@ -1,0 +1,27 @@
+title: A command runner's call to sweep_leftovers has no test through run_command
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T08:01:00.078785+00:00
+modified: 2026-12-09T08:01:04.337467+00:00
+relationships:
+  related:
+  - DEV-1226
+description: |-
+  Found in the DEV-1226 review.
+
+  - `run_command` (`crates/lotar-agent/src/services/agent_job_service/process.rs`, `exited_by_itself` and the `sweep_leftovers` call after the readers join) is not exercised by any test: `sweep_leftovers_stops_what_a_runner_left_but_spares_sccache` calls `sweep_leftovers` directly, so deleting the call in `run_command` fails no test.
+  - DEV-1226's "Done when" asks that a `command` runner running `sleep 600 & exit 0` leaves nothing.
+
+  Done when: a job test runs a `command` runner `sh -c 'sleep 600 & echo $! > pidfile; exit 0'` through `run_command` and asserts the sleep is gone after the job ends; it fails with the call removed.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-09T08:01:04.337467+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

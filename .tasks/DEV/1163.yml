@@ -1,11 +1,10 @@
 title: 'Shared queue worker keeps the served folders it started with: a folder added later or a worker started before lotar serve leaves its entries waiting'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T01:57:47.982253+00:00
-modified: 2026-12-09T07:38:32.836962+00:00
+modified: 2026-12-09T08:06:32.566741+00:00
 relationships:
   depends_on:
   - DEV-1145
@@ -16,6 +15,7 @@ relationships:
   - DEV-1074
   - DEV-1186
   - DEV-1164
+  - DEV-1234
 comments:
 - date: 2026-12-08T02:17:25.248762+00:00
   author: claude
@@ -153,10 +153,52 @@ comments:
     - command: npm run smoke
       result: not_run
       reason: the merge runs it
+- date: 2026-12-09T07:52:02.863645+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1163` is in `main`.
+
+    - Rebased `agent/DEV-1163` onto `main` (`9d154e5b7943`): `ade2be457960`
+    - Waited 52 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `ade2be457960`: https://github.com/localtaskrepo/lotar/actions/runs/48254141375
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1163` onto `main` (`494647d4bbd5`): `4c51c2c42afa`
+    - The CI run passed on `ade2be457960`, and the rebase onto `main` was clean: `4c51c2c42afa` landed without a new run
+    - Fast-forwarded `main` to `4c51c2c42afa`
+    - Amended the pending `.tasks` changes into the merged commit: `df6f9d2c9dad`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 494647d4b
+      what: 'DEV-1165 Automation: one unknown key in an automation file switches off every rule in it, with only a warning'
+    - hash: df6f9d2c9
+      what: 'DEV-1163 Shared queue worker keeps the served folders it started with: a folder added later or a worker started before lotar serve leaves its entries waiting'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48254141375, on `ade2be457960` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48254141375, on `ade2be457960` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48254141375, on `ade2be457960` before a clean rebase'
+- date: 2026-12-09T08:06:05.403159+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: df6f9d2c9dadf094f23c45514020fb02dca8929d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc456034c67ca60cd719c910c319d0b259b88ef7e4bf88245dd2f0c255c1205
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d32e93747223b0d32d29c8adc36723b6fd8698bdebf6a269bbd0b90f220adbd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A967d6652e9c68d606b1016b75132127fdb5659b47b124cefe43ce79a4cb3c4e7
+releases:
+- 27
 description: |-
   Found in the DEV-1145 review.
 
@@ -303,3 +345,36 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T07:52:05.503177+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T08:05:55.295277+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T08:06:05.980574+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T08:06:12.882153+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T08:06:16.309737+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T08:06:32.566741+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

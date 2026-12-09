@@ -123,14 +123,19 @@ pub(crate) fn resolve_repo_root(tasks_dir: &std::path::Path) -> Option<std::path
     crate::utils::git::find_repo_root(tasks_dir)
 }
 
+/// `agent.worktree.dir` resolved for a repository: `{repo}` in it is the
+/// repository's folder name (DEV-1260), so one home config setting such as
+/// `/Volumes/Builds/worktrees/{repo}` keeps each repository's worktrees apart.
 pub(crate) fn resolve_worktree_root(repo_root: &std::path::Path, configured: Option<&str>) -> LoTaRResult<std::path::PathBuf> {
     let base = repo_root.parent().unwrap_or(repo_root);
+    let repo_name = repo_root.file_name().and_then(|name| name.to_str()).unwrap_or("repo");
     if let Some(raw) = configured {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
             return Err(LoTaRError::ValidationError("agent.worktree.dir cannot be empty".to_string()));
         }
-        let path = std::path::Path::new(trimmed);
+        let expanded = trimmed.replace("{repo}", repo_name);
+        let path = std::path::Path::new(&expanded);
         if path.is_absolute() {
             return Ok(path.to_path_buf());
         }
@@ -140,7 +145,6 @@ pub(crate) fn resolve_worktree_root(repo_root: &std::path::Path, configured: Opt
         return Ok(base.join(path));
     }
 
-    let repo_name = repo_root.file_name().and_then(|name| name.to_str()).unwrap_or("repo");
     Ok(base.join(".lotar-worktrees").join(repo_name))
 }
 

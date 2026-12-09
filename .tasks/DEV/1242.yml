@@ -1,14 +1,49 @@
 title: 'Load supervisor allowance is per worker folder: 7 repo workers on this Mac each add a job a minute'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T23:19:49.709977+00:00
-modified: 2026-12-08T23:19:52.648953+00:00
+modified: 2026-12-09T08:04:26.014911+00:00
 relationships:
   related:
   - DEV-1233
+comments:
+- date: 2026-12-09T08:03:57.109173+00:00
+  author: claude
+  text: |-
+    Fixed: the load supervisor keeps one allowance per Mac and counts every folder's jobs.
+
+    - `load_supervisor::state_path()` is now `load-supervisor.json` in the queue dir, not `load-supervisor-<hash>.json` per worker folder
+    - `job_slots_for` counts running jobs from every folder's records (`agent_active_jobs::list_all`, `mac_waiting_all`) for the allowance and its `waiting for a free slot (N running, …)` check; each folder's `max_parallel_jobs` still uses only its own jobs
+    - The per-folder ceiling no longer caps the shared step: otherwise one folder's low `max_parallel_jobs` would cap every folder. It still applies where each folder starts jobs
+    - Pauses now cover jobs of every folder, because the paused list is checked against jobs from the whole Mac
+    - New test `two_folders_queues_share_one_allowance`: folder 1 starts its one job, and folder 2's queue waits for the same allowance
+    - `docs/help/agent.md` updated
+    - Check: `ps -axo command | grep bin/lotar` shows 14 processes; the queue dir has no `load-supervisor-*` files yet (the installed build predates DEV-1233)
+    - Not changed: `lock_mac_slots` is still per worker folder, so two folders that start a job in the same instant can go one over the allowance. The next step corrects that
+  report:
+    commits:
+    - hash: 77df5929d
+      what: one Mac-wide load-supervisor allowance counting every folder's jobs
+    checks:
+    - command: cargo nextest run -p lotar-agent load_supervisor two_folders_queues_share a_burst_after_a_restart no_job_starts_while load_pause agent_active_jobs served_folders
+      result: passed
+      reason: 18 tests
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check and prettier --check on changed files
+      result: passed
+    - command: npm run lint (frontend, js parts)
+      result: not_run
+      reason: only Rust and docs/help changed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4aad21289fa446f24703ab9b659872a4627852ba8938071d14319bae5eb828d7
 description: 'Found in the review of DEV-1233 (2026-12-08). `crates/lotar-agent/src/services/load_supervisor.rs` `state_path` keys the allowance by `instance::worker_folder`, and `job_slots_for` counts only that folder''s jobs. This Mac runs one `lotar agent worker` or `lotar serve` per repo (standards, lotar, local, quarter-inch-studio, gairola, staff, foundera: `ps` shows 7+). After a restart each starts 1 job in the first minute and adds one a minute, so the Mac goes up by about 7 jobs a minute, not 1. The load the supervisor reads is the whole Mac''s. Check: `ps -axo command | grep ''bin/lotar''` and the `load-supervisor-*.json` files in the queue dir. Done when the allowance and its running count cover every lotar job on the Mac (one state file for the queue dir, jobs counted from all folders'' records), with a test where two folders'' queues share one allowance.'
 tags:
 - health
@@ -25,3 +60,23 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T07:58:07.611448+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T07:58:18.737899+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4aad21289fa446f24703ab9b659872a4627852ba8938071d14319bae5eb828d7
+- at: 2026-12-09T08:04:26.014911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

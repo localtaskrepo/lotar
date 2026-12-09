@@ -821,6 +821,45 @@ mod git_required {
         assert!(!wt.exists(), "a wrapper for another tasks directory must not keep the worktree");
     }
 
+    /// DEV-1260: with `agent.worktree.dir` on another path and `{repo}` in
+    /// it, the job's worktree is made, run in and removed there; a job of a
+    /// ticket whose worktree is elsewhere already resumes in that one.
+    #[test]
+    fn a_worktree_root_on_another_path_creates_runs_and_removes_the_worktree_there() {
+        common::require_git();
+        let (fixture, ticket) = setup("pwd > \"$LOTAR_TASKS_DIR/../ran-in\" && echo run >> fix.txt && git add fix.txt && git commit -q -m Fix", true);
+        let root = fixture.get_temp_path();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let config = fs::read_to_string(fixture.tasks_root.join("config.yml")).unwrap();
+        let moved = config.replace(&root.join("worktrees").display().to_string(), &format!("{}/{{repo}}", elsewhere.path().display()));
+        assert_ne!(moved, config);
+        fs::write(fixture.tasks_root.join("config.yml"), moved).unwrap();
+        let expected = elsewhere.path().join(root.file_name().unwrap()).join(&ticket);
+
+        let job = AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
+        wait_idle();
+        let job = AgentJobService::get_job(&job.id).unwrap();
+        assert_eq!(job.status, "completed", "{:?}", job.last_message);
+        assert_eq!(Path::new(job.worktree_path.as_deref().unwrap()), expected);
+        let ran_in = fs::read_to_string(root.join("ran-in")).unwrap();
+        assert_eq!(Path::new(ran_in.trim()).canonicalize().unwrap(), expected.canonicalize().unwrap());
+
+        // The setting moves back: the next job resumes in the worktree it has.
+        fs::write(fixture.tasks_root.join("config.yml"), &config).unwrap();
+        fs::remove_file(root.join("ran-in")).unwrap();
+        let job = AgentJobService::start_job_with_tasks_dir(request(&ticket), &fixture.tasks_root).unwrap();
+        wait_idle();
+        let job = AgentJobService::get_job(&job.id).unwrap();
+        assert_eq!(job.status, "completed", "{:?}", job.last_message);
+        // Found by its branch, so git names it with its resolved path.
+        assert_eq!(Path::new(job.worktree_path.as_deref().unwrap()).canonicalize().unwrap(), expected.canonicalize().unwrap());
+        assert!(!root.join("worktrees").join(&ticket).exists(), "no second worktree");
+
+        git(root, &["merge", "-q", "--ff-only", &format!("agent/{ticket}")]);
+        set_status(&fixture, &ticket, "Done", TaskUpdateContext::default());
+        assert!(!expected.exists(), "Done removes the worktree on the other path");
+    }
+
     fn set_status(fixture: &TestFixtures, ticket: &str, status: &str, context: TaskUpdateContext) {
         let patch = TaskUpdate { status: Some(status.into()), ..Default::default() };
         TaskService::update_with_context(&mut fixture.create_storage(), ticket, patch, context).unwrap();

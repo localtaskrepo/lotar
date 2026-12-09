@@ -1,17 +1,50 @@
 title: 'A session runner''s ACP agent process outlives the lotar worker that started it: 46 orphaned ''antigravity acp'' (ppid 1) on 2026-12-08'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T21:52:52.365687+00:00
-modified: 2026-12-08T21:52:57.110283+00:00
+modified: 2026-12-09T08:06:22.107931+00:00
 relationships:
   related:
   - DEV-1176
   - DEV-1188
   - DEV-1195
   - DEV-1229
+comments:
+- date: 2026-12-09T08:06:02.657816+00:00
+  author: claude
+  text: |-
+    Fixed: an ACP session agent now ends when the lotar process that started it dies (kill -9 included).
+
+    - `crates/lotar-agent/src/services/agent_runner.rs` `ending_with_this_process`: on Unix, every harnessmux `acp` agent a session start or resume launches runs as `lotar-agent-wrapper --session <name> -- <program> <args>`. The wrapper already ends its child's tree when its parent changes (DEV-1188).
+    - The program is the one harnessmux would pick (`launch_command`: pinned adapter, installed on first use, else PATH/paths); this runs inside the start limit. amp, t3, Windows, and a lotar without the wrapper start the agent directly.
+    - harnessmux makes the wrapper its process group's leader, so close, start timeout (DEV-1176) and stall/cancel (DEV-1195) still kill the agent: the `dev503_` harness tests with fake ACP agents all pass.
+    - `list-running` skips wrappers with `--session`: the job has its own record, and an idle agent can outlive its job.
+    - New test `crates/lotar-lib/tests/dev1237_session_agent_ends_with_lotar_test.rs`: SIGKILL `lotar agent run --wait` while its gemini agent hangs at start; the agent ends. It fails without the fix.
+    - Docs: `docs/help/agent.md`, `docs/help/environment.md`.
+  report:
+    commits:
+    - hash: ecf2977a1
+      what: ACP session agents run under lotar-agent-wrapper, which ends them when their lotar process dies
+    checks:
+    - command: cargo nextest run (dev1237, dev1188, dev1195, dev503_ harness jobs, agent_runner, wrapper)
+      result: passed
+      reason: 118 tests
+    - command: dev1237 test without the fix
+      result: failed
+      reason: as expected, the agent outlived the killed lotar
+    - command: npm run lint
+      result: passed
+    - command: npx prettier --check docs/help/agent.md docs/help/environment.md
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc789eab1b11e3605ed6f4cd822b1a53aa73006ad3c01b84da272634663af87
 description: |-
   Found by the DEV-1229 review. Not reproduced (read from the ticket's evidence and the code).
 
@@ -24,8 +57,12 @@ description: |-
   - Start an Antigravity (or any ACP) session job, `kill -9` its worker: `pgrep -f 'acp'` still finds the agent with ppid 1.
 
   ## Done when
-  - [ ] An ACP agent a session job started ends when the worker that owns it dies, or the next worker/serve recovery ends it (pid + start time match, as DEV-1188 does).
-  - [ ] A test covers the worker-death case.
+  - [ ] On Unix, an ACP agent a lotar process starts or resumes (any harnessmux `acp` agent: antigravity, claude, codex, gemini, copilot…, also a profile `command`, also over ssh to a host) runs under `lotar-agent-wrapper`, which ends the agent and its processes within a second of the lotar process exiting (kill -9 included), as DEV-1188's wrapper does for `command` runners.
+  - [ ] The agent's program is the one harnessmux would start (its pinned adapter, installed on first use, else the command on PATH or the agent's paths); its args, env and Antigravity sandbox flags are unchanged; a missing program fails the start with harnessmux's message, as before.
+  - [ ] amp and t3 agents (not ACP), Windows, and a lotar without a `lotar-agent-wrapper` next to it or on PATH (or `LOTAR_AGENT_WRAPPER`) start the agent directly, as before.
+  - [ ] Closing a session, a start timeout (DEV-1176) and stall/cancel (DEV-1195) still end the agent: harnessmux signals the wrapper's process group, which holds the agent.
+  - [ ] A session agent's wrapper is not listed as a running job (`lotar agent list-running`, cleanup's running-job checks).
+  - [ ] A test: an ACP session job's `lotar agent run --wait` is killed (SIGKILL) while its agent runs; the agent process ends.
 tags:
 - backend
 - agent
@@ -40,3 +77,28 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T07:58:06.233103+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T07:58:17.091049+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc789eab1b11e3605ed6f4cd822b1a53aa73006ad3c01b84da272634663af87
+- at: 2026-12-09T08:00:23.016446+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -2 lines
+- at: 2026-12-09T08:06:22.107931+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

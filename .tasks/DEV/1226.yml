@@ -1,14 +1,15 @@
 title: Stop what a job runner or merge check leaves in its process group after it exits normally, without killing the shared sccache server
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T13:46:40.011294+00:00
-modified: 2026-12-09T07:51:37.456720+00:00
+modified: 2026-12-09T08:01:22.157610+00:00
 relationships:
   related:
   - DEV-1187
+  - DEV-1264
 comments:
 - date: 2026-12-08T13:46:47.317092+00:00
   author: claude
@@ -46,6 +47,45 @@ comments:
     choice:
     - sweep-skip
     note: (answered in INBOX-3102)
+- date: 2026-12-09T07:51:48.101658+00:00
+  author: claude
+  text: |-
+    Done as you picked (sweep-skip): leftovers are swept 5 s after a normal exit, sccache stays.
+
+    - New `sweep_leftovers` in `agent_job_service/process.rs`: what is still in the group 5 s after exit gets SIGTERM, then SIGKILL 5 s later.
+    - It spares any `sccache` process (by name or argv[0]) and everything below it, so the compilers it runs for other jobs stay too.
+    - Used by `run_command` (runner exited by itself) and the merge's `run_process_status`, which now also stops `server > log 2>&1 &`.
+    - A process the command moved to its own group (`setsid`) isn't found after the exit and keeps running; cancel and stall still use DEV-1187's `terminate_child`.
+    - Tests: `sweep_leftovers_stops_what_a_runner_left_but_spares_sccache`, `a_merge_check_that_leaves_a_server_writing_elsewhere_stops_it`. Docs: `docs/help/agent.md`.
+    - Branch fast-forwarded to `main` first (it lacked DEV-1187); the worktree's build folder had been swept, so I recreated it.
+  report:
+    commits:
+    - hash: aed524d3f
+      what: sweep a runner's and merge check's process group 5 s after a normal exit, sparing sccache
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 569 tests
+    - command: cargo nextest run --workspace integration (agent automation, merge, dev1184/1188/605/797/892/278/528)
+      result: passed
+      reason: 128 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Merge runs the full suites
+- date: 2026-12-09T08:01:12.466051+00:00
+  author: claude
+  text: |-
+    Review: passed. `aed524d3f` does what the owner chose (sweep-skip, INBOX-3102); one minor follow-up filed.
+
+    - Read: the diff of `process.rs`, `merge.rs`, `tests/mod.rs`, `docs/help/agent.md`; the ticket, its Done when list and DEV-1187. Main has no newer commits to these files, and the branch merges onto `main` cleanly.
+    - Done when: the sweep waits 5 s after the exit, sends SIGTERM, then SIGKILL 5 s later. It spares an `sccache` process (by name or `argv[0]`) and everything below it. With no process list, it sweeps nothing. Only `command` runners (`run_command`) and merge checks are swept; agent sessions and cancel/stall (`terminate_child`) are unchanged, and the Windows code path is the same as before.
+    - Failing first: `a_merge_check_that_leaves_a_server_writing_elsewhere_stops_it` fails on the old code, which only stopped leftovers still holding the output.
+    - Reran: `npm ci`, `cargo nextest run -p lotar-agent --lib -E 'test(agent_job_service)'` (242 passed), and the sweep, merge and terminate tests (8 passed). Also `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files: all clean. The worktree is unchanged.
+    - Minor, filed: [DEV-1264](https://lotar.pyxzl.net/task/DEV-1264). No test runs the sweep through `run_command`, so removing that call would fail no test.
+    - Not run: full `npm test` and smoke (the merge runs them). No UI changes.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A96176059d0d82d8ab98b0c229875210f35c948290b4c7217703a4d5679e0b6d1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6f8b6b70083aad76345f6ff216c7e51832fc848aefe74d3d10b0758ce56fab1
@@ -120,3 +160,35 @@ history:
   changes:
   - field: description
     new: +7 -1 lines
+- at: 2026-12-09T07:52:07.407753+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T08:01:02.718360+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1264"]}'
+- at: 2026-12-09T08:01:13.891094+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T08:01:22.157610+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

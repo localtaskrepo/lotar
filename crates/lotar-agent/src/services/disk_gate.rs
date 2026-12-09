@@ -1,6 +1,7 @@
 //! The agent queue starts no new job in a job worktree while the disk is
-//! nearly full (DEV-837): free space on the worktrees' volume (the build
-//! root's when set) is under `agent.disk_gate.min_free_gb`.
+//! nearly full (DEV-837): free space on the job worktrees' volume, or on the
+//! build root's when set and fuller (DEV-1260), is under
+//! `agent.disk_gate.min_free_gb`.
 //!
 //! Under the floor, or under `agent.disk_gate.clean_below_gb` when that is
 //! higher (DEV-1083), the queue worker first deletes the build root folders
@@ -127,8 +128,9 @@ impl DiskHold {
 /// What the gate reads for a tasks directory.
 struct Gate {
     config: AgentDiskGateConfig,
-    /// The folder whose volume's free space counts.
-    volume: PathBuf,
+    /// The folders whose volumes' free space counts: the job worktrees' root
+    /// and the build root when set. The one with the least free space holds.
+    volumes: Vec<Volume>,
     repo_root: Option<PathBuf>,
     branch_prefix: String,
     /// For the build root sweep.
@@ -147,16 +149,21 @@ impl Gate {
             return None;
         }
         let repo_root = jobs::resolve_repo_root(tasks_dir);
-        let volume = repo_root
-            .as_deref()
-            .and_then(|root| {
-                let build_root = jobs::resolve_build_root(root, config.agent_worktree.build_root.as_deref()).ok().flatten();
-                build_root.or_else(|| jobs::resolve_worktree_root(root, config.agent_worktree.dir.as_deref()).ok())
-            })
-            .unwrap_or_else(|| tasks_dir.to_path_buf());
+        let mut volumes = Vec::new();
+        if let Some(root) = repo_root.as_deref() {
+            if let Ok(dir) = jobs::resolve_worktree_root(root, config.agent_worktree.dir.as_deref()) {
+                volumes.push(Volume { role: "job worktrees", path: dir });
+            }
+            if let Ok(Some(dir)) = jobs::resolve_build_root(root, config.agent_worktree.build_root.as_deref()) {
+                volumes.push(Volume { role: "build root", path: dir });
+            }
+        }
+        if volumes.is_empty() {
+            volumes.push(Volume { role: "job worktrees", path: tasks_dir.to_path_buf() });
+        }
         Some(Self {
             config: config.agent_disk_gate.clone(),
-            volume,
+            volumes,
             repo_root,
             branch_prefix: config.agent_worktree.branch_prefix.clone(),
             resolved: config.clone(),
@@ -168,9 +175,31 @@ impl Gate {
         self.config.clean_below_gb.max(self.config.min_free_gb)
     }
 
+    /// The fullest volume's reading; a volume that can't be read is skipped,
+    /// and only none read is an error.
     fn free(&self) -> Result<Free, String> {
-        read_free(&self.volume)
+        let mut readings = self.volumes.iter().map(|volume| read_free(&volume.path).map(|free| free.on(volume)));
+        let first = readings.next().unwrap_or_else(|| Err("no folder to read".to_string()));
+        readings.fold(first, |least, next| match (least, next) {
+            (Ok(least), Ok(next)) => Ok(if next.bytes < least.bytes { next } else { least }),
+            (Err(_), next) => next,
+            (least, Err(_)) => least,
+        })
     }
+}
+
+/// A folder whose volume the gate reads, and what it holds.
+struct Volume {
+    /// `job worktrees` or `build root`.
+    role: &'static str,
+    path: PathBuf,
+}
+
+/// The folders the disk gate reads for a tasks directory, as `job worktrees:
+/// <path>` and `build root: <path>`; empty when it reads none (jobs don't
+/// run in worktrees or the floor is 0). For `lotar agent queue`.
+pub fn volumes(tasks_dir: &Path) -> Vec<String> {
+    Gate::of(tasks_dir).map(|gate| gate.volumes.iter().map(|volume| format!("{}: {}", volume.role, volume.path.display())).collect()).unwrap_or_default()
 }
 
 /// Whether new jobs in job worktrees wait for disk space. Reads free space
@@ -268,8 +297,11 @@ fn cleanup_free_text(free: &Free, config: &AgentDiskGateConfig) -> String {
     format!("{:.1} GB free ({}), floor {} GB{cleanup}", free.bytes as f64 / GIB, free.reading, config.min_free_gb)
 }
 
+/// `41.5 GB free on the build root's disk at /Volumes/Builds/jobs (statvfs), under the floor of 60 GB`.
 fn free_text(free: &Free, config: &AgentDiskGateConfig) -> String {
-    format!("{:.1} GB free on the job worktrees' disk ({}), under the floor of {} GB", free.bytes as f64 / GIB, free.reading, config.min_free_gb)
+    let at = free.folder.as_ref().map(|folder| format!(" at {}", folder.display())).unwrap_or_default();
+    let whose = if free.role.ends_with('s') { format!("{}'", free.role) } else { format!("{}'s", free.role) };
+    format!("{:.1} GB free on the {whose} disk{at} ({}), under the floor of {} GB", free.bytes as f64 / GIB, free.reading, config.min_free_gb)
 }
 
 /// Writes each hold's start and end and each cleanup once, for `lotar
@@ -468,6 +500,20 @@ fn last_work(worktree: &Path, target: &Path, profiles: &[String]) -> SystemTime 
 struct Free {
     bytes: u64,
     reading: String,
+    /// Whose disk it is: `job worktrees` unless the build root's is fuller.
+    role: &'static str,
+    /// The folder read, named in the hold.
+    folder: Option<PathBuf>,
+}
+
+impl Free {
+    fn new(bytes: u64, reading: impl Into<String>) -> Self {
+        Self { bytes, reading: reading.into(), role: "job worktrees", folder: None }
+    }
+
+    fn on(self, volume: &Volume) -> Self {
+        Self { role: volume.role, folder: Some(volume.path.clone()), ..self }
+    }
 }
 
 /// On macOS the space available for important use, which counts purgeable
@@ -481,7 +527,7 @@ struct Free {
 fn read_free(volume: &Path) -> Result<Free, String> {
     if let Ok(fake) = std::env::var("LOTAR_DISK_FREE_GB") {
         let gb = fake.trim().parse::<f64>().ok().filter(|gb| *gb >= 0.0).ok_or_else(|| format!("LOTAR_DISK_FREE_GB: bad value '{fake}'"))?;
-        return Ok(Free { bytes: (gb * GIB) as u64, reading: "LOTAR_DISK_FREE_GB".to_string() });
+        return Ok(Free::new((gb * GIB) as u64, "LOTAR_DISK_FREE_GB"));
     }
     read_volume(volume)
 }
@@ -494,7 +540,7 @@ fn read_volume(volume: &Path) -> Result<Free, String> {
     if let Some(important) = important_usage::available(existing) {
         return Ok(choose(important, statvfs, important_usage::quota_size(existing)));
     }
-    Ok(Free { bytes: statvfs, reading: "statvfs".to_string() })
+    Ok(Free::new(statvfs, "statvfs"))
 }
 
 const IMPORTANT_USAGE: &str = "available for important use, purgeable included";
@@ -507,9 +553,9 @@ const IMPORTANT_USAGE: &str = "available for important use, purgeable included";
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS reads the important-use figure"))]
 fn choose(important: u64, statvfs: u64, quota: Result<i64, String>) -> Free {
     match quota {
-        Ok(size) if size > 0 && statvfs < important => Free { bytes: statvfs, reading: "statvfs, the volume's quota".to_string() },
-        Ok(_) => Free { bytes: important, reading: IMPORTANT_USAGE.to_string() },
-        Err(err) => Free { bytes: important, reading: format!("{IMPORTANT_USAGE}; quota unread: {err}") },
+        Ok(size) if size > 0 && statvfs < important => Free::new(statvfs, "statvfs, the volume's quota"),
+        Ok(_) => Free::new(important, IMPORTANT_USAGE),
+        Err(err) => Free::new(important, format!("{IMPORTANT_USAGE}; quota unread: {err}")),
     }
 }
 
@@ -636,7 +682,19 @@ mod tests {
     }
 
     fn gb(value: f64) -> Option<Free> {
-        Some(Free { bytes: (value * GIB) as u64, reading: "statvfs".to_string() })
+        Some(Free::new((value * GIB) as u64, "statvfs"))
+    }
+
+    /// DEV-1260: the hold names whose disk and which folder it read.
+    #[test]
+    fn the_hold_names_the_folder_it_read() {
+        let config = AgentDiskGateConfig::default();
+        let build_root = Volume { role: "build root", path: PathBuf::from("/Volumes/Builds/jobs") };
+        let free = Free::new((41.5 * GIB) as u64, "statvfs").on(&build_root);
+        assert_eq!(free_text(&free, &config), "41.5 GB free on the build root's disk at /Volumes/Builds/jobs (statvfs), under the floor of 60 GB");
+        let worktrees = Volume { role: "job worktrees", path: PathBuf::from("/Volumes/Builds/worktrees/lotar") };
+        let free = Free::new((41.5 * GIB) as u64, "statvfs").on(&worktrees);
+        assert_eq!(free_text(&free, &config), "41.5 GB free on the job worktrees' disk at /Volumes/Builds/worktrees/lotar (statvfs), under the floor of 60 GB");
     }
 
     #[test]
