@@ -1,17 +1,18 @@
 title: 'Check lock: queued merges never join the line, a wildcard listener makes the queue think the lock is held, Rust waits have no limit'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T10:25:17.213632+00:00
-modified: 2026-12-09T10:06:42.142349+00:00
+modified: 2026-12-09T10:41:05.760397+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1053
   - DEV-1190
   - DEV-1223
+  - DEV-1249
 comments:
 - date: 2026-12-09T04:33:24.907676+00:00
   author: claude
@@ -100,6 +101,49 @@ comments:
       - Fix: as the last review said, join only when nothing but the lock holds the merge. Read the lock with `join=false` at the early test, and join (`queued_merge(.., true)`) only at the `merge && mac_free && lock_waits()` point, or once the entry has passed the pause, memory and slot tests. In `api.rs`, join only when `merge_lock_wait` is the sole reason to queue. Add a test with memory, slot and pause holds.
     - **Docs miss the queued merge's place in line** (`docs/help/agent.md:616`): "Done when" asks the help to say the new behaviour. The `<ms>-merge-<TICKET>` file, the job taking it over while fresh (< 30 s), and a stale file meaning the job joins at the end are not there.
     - Probe = bind, max wait, EPERM/EACCES-only and their tests look right. The previous review's merge-job deadlock is fixed (`api.rs:1004`, before `queued_merge`).
+- date: 2026-12-09T10:39:13.527032+00:00
+  author: claude
+  text: |-
+    Fixed both review findings: a merge that something other than the lock holds no longer keeps a place in the check lock's line.
+
+    - **Held merge joined the line:** the merge now asks for the lock, and so joins its line, only once nothing else holds it:
+      - **Queue worker** (`agent_queue_service.rs` `dequeue_startable`): the early `lock_anywhere` test is gone. The merge asks after the pause, usage, memory/CPU and slot tests. lotar's own merge placed on an agent host asks after the placement, and gives the host reservation back while the lock waits.
+      - **Job start** (`api.rs`): it asks only when no slot, memory, pause or merge job already queues the job.
+      - **In-process dispatch** (`dispatch.rs`): it asks once the job is placed, at most once a pass, and drops a host placement while the lock waits.
+    - New test `a_merge_held_by_more_than_the_check_lock_keeps_no_place_in_its_line`: with a memory hold, a full slot or a queue pause, no file is in line; with only the lock held, the merge joins. It failed on the old code with `…-merge-TEST-1` in line under the memory hold.
+    - **Docs:** `docs/help/agent.md` (the queue's merge lock bullet) now describes the merge's place in line: the `<ms>-0000000000-merge-<TICKET>` file, the job taking it over while it is fresh (< 30 s), a stale file putting the job at the end, and the `lotar agent check-lock` case.
+    - **Also fixed:** the queue tests left merge files in `/tmp/lotar-check-lock-<test port>/`. `own_check_lock` now removes its line folder when the test ends.
+  report:
+    commits:
+    - hash: 1aabe568a
+      what: 'DEV-1192 reworked: a queued merge keeps a place in the check lock''s line only once nothing but the lock holds it'
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 590 tests
+    - command: new test a_merge_held_by_more_than_the_check_lock_keeps_no_place_in_its_line
+      result: passed
+      reason: failed on the old code (file in line under a memory hold)
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again
+- date: 2026-12-09T10:40:56.971234+00:00
+  author: claude
+  text: |-
+    Review: passed. `1aabe568a` (HEAD, no newer branch commits) fixes both findings from the last review and covers every "Done when" item.
+
+    - **Read:** the diff `main...HEAD` (`api.rs`, `check_lock.rs`, `dispatch.rs`, `merge.rs`, `agent_queue_service.rs`, `docs/help/agent.md`, `scripts/check-lock.mjs`), the ticket, review comments #2 and #4, fix comment #5, and `dequeue_startable` in full.
+    - **Held merge:** the queue worker now asks for the lock (with `join=true`) only after the pause, usage, memory/CPU and slot tests pass (`merge && mac_free && lock_waits()`). A merge placed on an agent host asks only after it is placed, and gives the reservation back while it waits. `api.rs` asks only when nothing else (`held_otherwise`) queues the job. `dispatch.rs` asks only after the job is placed. `entries_wait_for` reads with `join=false`.
+    - **Docs:** the merge-lock bullet now describes the `<ms>-0000000000-merge-<TICKET>` file, the job taking it over while it is fresh (< 30 s), and a stale file putting the job at the end of the line.
+    - **Other points:** probe = bind, the 90 min max wait with the `lsof` hint, EPERM/EACCES-only in Rust and `scripts/check-lock.mjs`, and the handoff via `ForJob::TimedOut` in `merge.rs` all look right. Each has a unit test.
+    - **Reran:** `npm ci` (passed) and `cargo nextest run -p lotar-agent check_lock a_queued_merge a_merge_held` (29 passed). `git merge-tree main HEAD` merges cleanly. Only `4fc801fe0` (DEV-1249) touched these paths on main since the branch point. Did not rerun `npm run lint` or the full suites: the merge runs them.
+    - **Accepted by the ticket:** a merge whose agent runs `lotar agent check-lock` still leaves a file that holds later check runs for up to 30 s until it goes stale. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e9abdad3227335f0b644428d5c6e42c6dc13a5f4b52368e8316fe59cf278f0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9f50a3230ebdac7f3ef8c4ff6ca0731f27bb5224296967097c4bcd5c0935fea
@@ -234,4 +278,42 @@ history:
     new: '@fix'
   - field: tags
     old: backend, agent, review-returned, review-blocked
+    new: backend, agent, review-returned, review-returned-twice
+- at: 2026-12-09T10:32:48.665221+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T10:39:32.380083+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T10:40:57.427640+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1249"]}'
+- at: 2026-12-09T10:40:58.370717+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, review-returned, review-returned-twice
+    new: backend, agent, review-returned, review-returned-twice, review-passed
+- at: 2026-12-09T10:41:05.760397+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-returned, review-returned-twice, review-passed
     new: backend, agent, review-returned, review-returned-twice

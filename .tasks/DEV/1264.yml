@@ -1,14 +1,15 @@
 title: A command runner's call to sweep_leftovers has no test through run_command
-status: Reviewing
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T08:01:00.078785+00:00
-modified: 2026-12-09T10:24:50.692896+00:00
+modified: 2026-12-09T10:36:10.640118+00:00
 relationships:
   related:
   - DEV-1226
+  - DEV-1249
 comments:
 - date: 2026-12-09T10:23:48.393777+00:00
   author: claude
@@ -36,6 +37,16 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review, then merge
+- date: 2026-12-09T10:36:01.758525+00:00
+  author: claude
+  text: |-
+    Review: passed. The new test runs a `command` runner through `run_command` and fails when the `sweep_leftovers` call is removed.
+
+    - Reviewed `9cd32affb`: one test, `a_command_runner_that_exits_leaves_no_background_process` in `crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs`. It does what "Done when" asks and nothing more.
+    - Reran: `npm ci` passed, `cargo build` passed, `cargo nextest run -p lotar-lib --test integration dev1188` passed 5/5, `npm run lint` passed.
+    - Removal check: I replaced `sweep_leftovers(root, exited)` in `process.rs` with a no-op. The test then failed ("the runner's background sleep outlived its job"). I restored the file and it passed again. No `sleep 600` was left running.
+    - Main has since changed the same test file (`4fc801fe0` DEV-1249). `git merge-tree main HEAD` shows the rebase applies without conflicts, and the helpers the test uses (`setup`, `pid_in`, `runs`) are still on main.
+    - No stray files and no second branch. Findings: none.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02eb1ec9ff2ca1fbf91f41fb8a41ec121ff813da0f67ff98d05f24f6d068c20b
 description: |-
@@ -74,3 +85,26 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T10:36:02.299082+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1249"]}'
+- at: 2026-12-09T10:36:03.611497+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T10:36:10.640118+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

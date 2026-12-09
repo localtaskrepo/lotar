@@ -1,15 +1,17 @@
 title: 'Load supervisor: a job''s processes stay stopped (SIGSTOP) for good when the lotar process that paused them dies'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T01:48:19.590894+00:00
-modified: 2026-12-09T10:26:10.929910+00:00
+modified: 2026-12-09T10:40:57.428097+00:00
 relationships:
   related:
   - DEV-1241
   - DEV-1188
+  - DEV-1234
+  - DEV-1264
+  - DEV-1192
 comments:
 - date: 2026-12-09T09:52:16.789927+00:00
   author: claude
@@ -80,8 +82,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48279394653'
+- date: 2026-12-09T10:32:18.591997+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 4fc801fe0b48734c1a129c5b101e458db28678f8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A184af91ff5ee61ba984c78af02033188fec7f41dc1ba8724a4a04136198e26c8
+releases:
+- 27
 description: |-
   Found in the review of DEV-1241.
 
@@ -94,8 +108,6 @@ description: |-
   - [ ] That happens before the takeover ends the runner and merge step (SIGKILL) and before a session wrapper's own SIGTERM, so a stray process that left the runner's tree (a session agent's wrapper, a reparented build) continues: the wrapper then sees its lotar gone and ends its agent, others run to their end.
   - [ ] Only processes that are stopped get SIGCONT; the job log notes how many it continued. No process list (Windows, sysinfo fails): nothing is sent, the takeover goes on as before.
   - [ ] A test: an orphaned job's worktree process that was stopped (SIGSTOP) runs again after the takeover.
-tags:
-- live-pending
 history:
 - at: 2026-12-09T01:48:23.867118+00:00
   actor: claude
@@ -151,3 +163,40 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-09T10:32:16.678752+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T10:32:18.851181+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T10:32:20.827953+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T10:32:22.743363+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T10:32:29.584602+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-09T10:36:02.298797+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1264"]}'
+- at: 2026-12-09T10:40:57.428097+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1192"]}'

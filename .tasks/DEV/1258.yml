@@ -1,11 +1,10 @@
 title: 'Flaky smoke: description preview tap does not open the editor under full-suite load on CI'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T06:24:22.303047+00:00
-modified: 2026-12-09T10:27:23.256368+00:00
+modified: 2026-12-09T10:32:10.330739+00:00
 relationships:
   related:
   - DEV-575
@@ -78,6 +77,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48279932124, on `54c23fbd1d18` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T10:28:16.891074+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `c9cc8cc50`.
+
+    - lotar had fast-forwarded `main` to the fix; I amended the pending `.tasks` changes (`DEV/1258.yml`, `DEV/1271.yml`) into it and ran `git push` (`4fc801fe0..c9cc8cc50`)
+    - No rules or config files changed, so no `lotar trust` needed
+    - Checks: lotar's CI run on `54c23fbd1d18` (lint, test:agent, smoke) passed, rebase after was clean; not rerun
+    - `.tasks/DEV/1269.yml` changed in the main checkout after the push (another session); left as is
+  report:
+    commits:
+    - hash: c9cc8cc50
+      what: tap after touch drag waits for scroll to stop and retries until the editor opens (with pending .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48279932124 on 54c23fbd1d18; the rebase onto 4fc801fe0 was clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48279932124
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48279932124 (the health check for this finding)
+- date: 2026-12-09T10:31:58.814838+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6a9ae8089d4bc8f600ef0efc666e1243e1ccc3ea3c0fe26c28ddca71c4f60f11
 description: |-
@@ -137,3 +162,26 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T10:28:22.338102+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T10:32:00.415185+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T10:32:02.089050+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T10:32:10.330739+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

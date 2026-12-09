@@ -1,11 +1,11 @@
 title: 'Load supervisor counts light jobs against its allowance: fix jobs wait and get paused for jobs that add no CPU'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-09T08:54:26.573507+00:00
-modified: 2026-12-09T10:27:20.143197+00:00
+modified: 2026-12-09T10:32:38.932531+00:00
 relationships:
   related:
   - DEV-1266
@@ -32,6 +32,23 @@ comments:
     - command: new test fails without the fix
       result: passed
     next: review, then merge
+- date: 2026-12-09T10:27:38.654198+00:00
+  author: claude
+  text: |-
+    Review: passed. Light jobs no longer count against the allowance or the pause count. The new test fails without the fix and passes with it.
+
+    - Read `98b3fcdfe` (the only commit on `main..HEAD`), DEV-1266, `docs/help/agent.md`, and the recent commits on main to `load_supervisor.rs` and `agent_queue_service.rs`
+    - `step` uses `counted()`, so only heavy jobs over the allowance pause. In `JobSlots`, `mac_running` counts only heavy jobs and `take` of a light entry leaves it as it was. Together these cover both parts of "Done when"; the docs line is updated
+    - `npm ci` passed; so did `cargo nextest run -p lotar-agent -E 'test(/load_supervisor|agent_queue_service/)'` (95 tests) and `npm run lint`
+    - With `let running = counted(...)` removed in a scratch worktree, `light_jobs_count_in_neither_the_allowance_nor_the_pauses` fails (`left: (2, ["job-5"])`, `right: (1, ...)`). The scratch worktree is removed
+    - Minor, filed as DEV-1271: `job_slots_for` decides whether another tasks folder's job is light using this folder's profiles (`profile_light(tasks_dir, …)` on `list_all()` records). This has been there since DEV-1266 and rarely shows while the repos share profile names
+    - No stray files, nothing the owner has to decide
+- date: 2026-12-09T10:32:38.932531+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1269` onto `main` conflicts in `docs/help/agent.md`; lotar aborted the rebase, `agent/DEV-1269` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A990fea53f083fd8ae844c8b2c3a86be7dee97c8dcd9baf42764b6aabbf107a13
 description: |-
@@ -75,3 +92,21 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1271"]}'
+- at: 2026-12-09T10:27:39.489158+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-09T10:27:48.270721+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

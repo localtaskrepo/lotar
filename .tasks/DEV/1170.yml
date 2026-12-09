@@ -1,11 +1,11 @@
 title: Job agents' lotar ran without the home config's agent profiles from 2026-12-08 03:57Z
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T06:53:34.330359+00:00
-modified: 2026-12-09T10:27:16.797540+00:00
+modified: 2026-12-09T10:42:11.913951+00:00
 relationships:
   related:
   - DEV-1168
@@ -169,6 +169,51 @@ comments:
        - I checked the fix in the scratch copy: with that one line, it and the DEV-883 test both pass (2/2).
 
     No minor findings filed.
+- date: 2026-12-09T10:38:03.760601+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the new test now reads the fake home config on current main.
+
+    - Rebased `agent/DEV-1170` onto main `c9cc8cc50` (clean, no conflicts).
+    - `crates/lotar-lib/tests/config_validate_integration_test.rs`: `.env_remove("LOTAR_IGNORE_HOME_CONFIG")` → `.env("LOTAR_IGNORE_HOME_CONFIG", "0")`, as the DEV-883 test beside it does (DEV-1073 skips the home config under nextest otherwise).
+    - `test_unreadable_home_config_warns_and_blocks_edits` passes on the rebased branch; 397 config/home/verify tests pass.
+    - Commit amended to `47932270d` (signed). Diff: 6 files, +103/−23, no `small-diff` tag.
+  report:
+    commits:
+    - hash: 47932270d
+      what: rebased onto main c9cc8cc50; test opts into the home config with LOTAR_IGNORE_HOME_CONFIG=0
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(/config|home|verify/)'
+      result: passed
+      reason: 397 tests on the rebased branch
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again
+- date: 2026-12-09T10:42:06.286873+00:00
+  author: claude
+  text: |-
+    Review: passed. Both earlier rounds' findings are fixed, and the new test failed before the fix and passes now.
+
+    What I read and reran:
+    - Reviewed HEAD `47932270d`, the only commit on top of main `c9cc8cc50` (6 files, +103/−23). I read comments #1, #5–#8, and the callers of `load_config_file`, `load_home_config` and `home_config_honored`, including `restore_config` in `task_service.rs`. I also checked main's newest commits to the touched files: DEV-1073's `d009b79c2` is handled by the test's `LOTAR_IGNORE_HOME_CONFIG=0`.
+    - `npm ci`: passed.
+    - `cargo nextest run --cargo-profile dev -E 'test(/config|home|verify/)'`: 397 passed.
+    - Main plus only the new test file, in a scratch worktree (since removed): `test_unreadable_home_config_warns_and_blocks_edits` fails at `config_validate_integration_test.rs:402`, so the test catches the bug.
+    - `npm run lint`: passed. The worktree is clean.
+
+    Checked against the ticket:
+    - Cause found: Antigravity's sandbox denies reading `~/.lotar`. The sandbox itself is filed as HARN-64.
+    - The fix ends the silent skip. `load_config_file` (`persistence.rs:186`) no longer uses `exists()`, so a denied file is no longer treated as missing.
+    - Reads now warn on stderr. Edits fail closed with "Can't read home config", matching DEV-265, which was the reviewer's option. `config validate` and `verify` report it too, and `docs/help/config.md:231` describes this.
+    - No owner decision is involved, and there are no stray files or second branch.
+
+    Findings: none blocking and no minor ones, so no tickets were filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b665d9267ef6362e745a17bc432eb07efbd67e22fce9c9d0d71c0cb7d601f9
@@ -319,4 +364,37 @@ history:
     new: '@fix'
   - field: tags
     old: health, review-returned, review-blocked
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-09T10:35:57.335770+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T10:38:19.616376+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T10:42:06.949089+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice, review-passed
+- at: 2026-12-09T10:42:11.913951+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-passed
     new: health, review-returned, review-returned-twice

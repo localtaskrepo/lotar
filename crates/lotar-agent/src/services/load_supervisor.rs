@@ -16,6 +16,9 @@
 //! than it allows, each step names the newest pausable job paused, and the
 //! process that runs it stops its processes (SIGSTOP). Each step with a
 //! normal load resumes the paused job that started first.
+//!
+//! A `light` profile's jobs (DEV-1266) add almost no CPU here: they neither
+//! count against the allowance nor pause (DEV-1269).
 
 use crate::utils::time::{self, Rfc3339};
 use jiff::{SignedDuration, Timestamp};
@@ -59,10 +62,18 @@ pub struct Running {
     pub started_at: String,
     /// Not a merge, not in a merge step, not starting its session.
     pub pausable: bool,
+    /// A `light` profile's job: the allowance doesn't count it (DEV-1269).
+    pub light: bool,
+}
+
+/// Of `running` jobs, those the allowance counts: all but the `light` ones
+/// among `jobs`, their records.
+pub fn counted(running: usize, jobs: &[Running]) -> usize {
+    running.saturating_sub(jobs.iter().filter(|job| job.light).count())
 }
 
 /// The allowance for this Mac with `running` jobs of every tasks folder, of
-/// which `jobs` have records; `None` while `tasks_dir`'s memory gate or its
+/// which `jobs` have records; `light` ones don't count; `None` while `tasks_dir`'s memory gate or its
 /// load reading is off, or the load can't be read: then only the ceilings
 /// count, and no job stays paused. Reads the load once a minute.
 pub fn allowance(tasks_dir: &Path, running: usize, jobs: &[Running]) -> Option<Allowance> {
@@ -106,8 +117,9 @@ fn write(path: &Path, allowance: &Allowance) -> std::io::Result<()> {
 /// Overloaded for [`PAUSE_AFTER_SECS`] with more `jobs` running unpaused
 /// than that, it pauses the newest pausable one; with a normal load it
 /// resumes the paused job that started first. Jobs that ended leave the
-/// paused list.
+/// paused list. `light` jobs count in neither.
 fn step(previous: Option<&Allowance>, running: usize, jobs: &[Running], overloaded: Option<&str>, load: &str, now: Timestamp) -> Allowance {
+    let running = counted(running, jobs);
     let used = previous.map_or(running, |previous| previous.jobs.min(running));
     let overloaded_since = overloaded.as_ref().map(|_| previous.and_then(|previous| previous.overloaded_since.clone()).unwrap_or_else(|| now.to_rfc3339_z()));
     let (allowed, why) = match &overloaded {
@@ -162,7 +174,7 @@ mod tests {
 
     /// Job `n` of ticket `T-n`, started at minute `n`.
     fn job(n: i64, pausable: bool) -> Running {
-        Running { job_id: format!("job-{n}"), ticket_id: format!("T-{n}"), started_at: at(n - 100).to_rfc3339_z(), pausable }
+        Running { job_id: format!("job-{n}"), ticket_id: format!("T-{n}"), started_at: at(n - 100).to_rfc3339_z(), pausable, light: false }
     }
 
     fn paused_ids(allowance: &Allowance) -> Vec<&str> {
@@ -252,6 +264,27 @@ mod tests {
         assert_eq!((allowance.jobs, paused_ids(&allowance)), (1, vec!["job-2"]));
         allowance = step(Some(&allowance), 2, &jobs, Some("over"), "", at(7));
         assert_eq!(paused_ids(&allowance), ["job-2"], "one runs unpaused, as allowed");
+    }
+
+    /// Light jobs (DEV-1269) count in neither the allowance nor the pauses:
+    /// under overload only the heavy jobs over the allowance pause, and once
+    /// the load is normal a fix job starts when fewer heavy jobs run than
+    /// allowed, however many light ones run.
+    #[test]
+    fn light_jobs_count_in_neither_the_allowance_nor_the_pauses() {
+        let light = |n| Running { light: true, ..job(n, false) };
+        let jobs = [light(1), light(2), light(3), job(4, true), job(5, true)];
+        let mut allowance = Allowance { overloaded_since: Some(at(0).to_rfc3339_z()), ..allowed(4, at(5)) };
+        allowance = step(Some(&allowance), 5, &jobs, Some("over"), "", at(6));
+        assert_eq!((allowance.jobs, paused_ids(&allowance)), (1, vec!["job-5"]));
+        assert!(allowance.paused[0].why.ends_with("it allows 1 jobs and 2 ran"), "{}", allowance.paused[0].why);
+        allowance = step(Some(&allowance), 5, &jobs, Some("over"), "", at(7));
+        assert_eq!(paused_ids(&allowance), ["job-5"], "job-4 runs unpaused, as allowed");
+        allowance = step(Some(&allowance), 5, &jobs, None, "", at(8));
+        assert!(allowance.paused.is_empty());
+        assert_eq!((allowance.jobs, counted(5, &jobs)), (2, 2), "two heavy jobs run: a fix job waits");
+        allowance = step(Some(&allowance), 5, &jobs, None, "", at(9));
+        assert!(counted(5, &jobs) < allowance.jobs, "a fix job starts");
     }
 
     /// A normal load resumes one paused job a minute, the one that started

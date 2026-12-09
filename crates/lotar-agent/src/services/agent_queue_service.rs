@@ -2623,7 +2623,7 @@ struct JobSlots {
     /// How many jobs the load supervisor lets this Mac run now (DEV-1233).
     supervised: Option<crate::services::load_supervisor::Allowance>,
     /// The jobs every tasks folder runs on this Mac, which the allowance
-    /// counts (DEV-1242).
+    /// counts (DEV-1242): all but `light` ones (DEV-1269).
     mac_running: usize,
 }
 
@@ -2637,7 +2637,8 @@ impl JobSlots {
             return false;
         }
         self.total.running += 1;
-        self.mac_running += 1;
+        // The allowance doesn't count a `light` job (DEV-1269).
+        self.mac_running += usize::from(!light);
         if let Some(slot) = project.and_then(|project| self.projects.get_mut(&project)) {
             slot.running += 1;
         }
@@ -2716,21 +2717,21 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
     let records: Vec<_> = mac_others
         .iter()
         .filter(|job| mac_jobs.contains(&job.job_id))
-        .map(|job| crate::services::load_supervisor::Running {
-            job_id: job.job_id.clone(),
-            ticket_id: job.ticket_id.clone(),
-            started_at: job.started_at.clone(),
-            // Merges hold the check lock; a starting session has a deadline
-            // (DEV-1046); pausing a `light` job lowers no load (DEV-1266).
-            pausable: !job.merge
-                && job.check.is_none()
-                && job.host.is_none()
-                && job.starting_since.is_none()
-                && !job.in_setup
-                && !crate::services::agent_job_service::profile_light(tasks_dir, &job.ticket_id, job.agent.as_deref(), job.merge),
+        .map(|job| {
+            let light = crate::services::agent_job_service::profile_light(tasks_dir, &job.ticket_id, job.agent.as_deref(), job.merge);
+            crate::services::load_supervisor::Running {
+                job_id: job.job_id.clone(),
+                ticket_id: job.ticket_id.clone(),
+                started_at: job.started_at.clone(),
+                // Merges hold the check lock; a starting session has a deadline
+                // (DEV-1046); pausing a `light` job lowers no load (DEV-1266).
+                pausable: !job.merge && job.check.is_none() && job.host.is_none() && job.starting_since.is_none() && !job.in_setup && !light,
+                light,
+            }
         })
         .collect();
     let supervised = crate::services::load_supervisor::allowance(tasks_dir, mac_jobs.len(), &records);
+    let mac_running = crate::services::load_supervisor::counted(mac_jobs.len(), &records);
     let mut slots = HashMap::new();
     for project in projects {
         if slots.contains_key(&project) {
@@ -2740,7 +2741,7 @@ fn job_slots_for(tasks_dir: &Path, projects: impl Iterator<Item = String>, own_j
         let running = jobs.iter().filter(|(ticket, _)| ticket_project(ticket).as_deref() == Some(project.as_str())).count();
         slots.insert(project, Slot { running, limit: config.agent_worktree.max_parallel_jobs });
     }
-    Ok(JobSlots { total, projects: slots, hosts: HashMap::new(), supervised, mac_running: mac_jobs.len() })
+    Ok(JobSlots { total, projects: slots, hosts: HashMap::new(), supervised, mac_running })
 }
 
 /// `open` and the gate's usage holds. A saved usage hold on the same
