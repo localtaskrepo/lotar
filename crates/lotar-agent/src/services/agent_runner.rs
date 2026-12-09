@@ -484,15 +484,6 @@ pub fn open_session(
     Ok(session)
 }
 
-/// How long ending a failed or stopped job's session may take ([`end_session`]). The ACP client gives its agent
-/// about three seconds to exit before it kills it.
-const SESSION_END_LIMIT: Duration = Duration::from_secs(15);
-
-/// Ends the session of a job that failed or stopped (DEV-1195). A cancel only asks the agent to stop its turn: one
-/// that is hung or ignores it keeps the turn running, its process runs on, and the next job that continues the session
-/// queues behind that turn. Closing ends the agent's process; the session stays resumable, as at its idle TTL, so a
-/// later job continues it in a new agent process. The session leaves this process's own sessions either way. Returns
-/// a note for the job log when the close didn't finish in time.
 /// The other process that still owns the session, if one does. harnessmux saves the record when an owner claims it, so
 /// an owner pid whose process started after the record's last write was reused by another process (DEV-1230).
 fn session_owner(registry: &harnessmux::Registry, record: &harnessmux::SessionRecord) -> Option<u32> {
@@ -507,6 +498,15 @@ fn session_owner(registry: &harnessmux::Registry, record: &harnessmux::SessionRe
     record.owner_pid.filter(|pid| *pid != std::process::id() && crate::services::agent_active_jobs::owner_alive_since(*pid, written))
 }
 
+/// How long ending a failed or stopped job's session may take ([`end_session`]). The ACP client gives its agent
+/// about three seconds to exit before it kills it.
+const SESSION_END_LIMIT: Duration = Duration::from_secs(15);
+
+/// Ends the session of a job that failed or stopped (DEV-1195). A cancel only asks the agent to stop its turn: one
+/// that is hung or ignores it keeps the turn running, its process runs on, and the next job that continues the session
+/// queues behind that turn. Closing ends the agent's process; the session stays resumable, as at its idle TTL, so a
+/// later job continues it in a new agent process. The session leaves this process's own sessions either way. Returns
+/// a note for the job log when the close didn't finish in time.
 pub fn end_session(session: &harnessmux::Session) -> Option<String> {
     let name = session.name();
     if let Ok(mut owned) = OWNED.lock() {

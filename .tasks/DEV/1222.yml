@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:36:37.349094+00:00
-modified: 2026-12-09T13:36:56.962547+00:00
+modified: 2026-12-09T13:38:01.333714+00:00
 relationships:
   blocks:
   - DEV-1279
+  - DEV-1278
   related:
   - DEV-1225
   - DEV-1278
@@ -127,6 +128,12 @@ comments:
     - **Reran:** `npm ci` passed. `rustfmt --check` on the changed files passed, and clippy on the 4 touched crates gave no warnings. The 8 new and changed tests pass. `dev503 profile_options_set_the_agents_own_config_options` also passes now, though the fix comment reported it failing.
     - **Not run:** `npm test` and `npm run smoke`. The merge runs them.
     - **Minor, filed:** [DEV-1278](https://lotar.pyxzl.net/task/DEV-1278): nothing forces a new `SortKey` into `ALL`, so the "a test fails" part of Done when isn't fully met. [DEV-1279](https://lotar.pyxzl.net/task/DEV-1279): `scan --detailed` still prints a bare `📄 path` line before each finding's header.
+- date: 2026-12-09T13:37:46.457479+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1222` onto `main` conflicts in `crates/lotar-core/src/config/validation/errors.rs`; lotar aborted the rebase, `agent/DEV-1222` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A655c462ac8505902f3d5ffa21c23db7471966edeacce46fdfdd3a50287c8d8e5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb5bb8987979fda7276b4dbf0e6ec34b3b55958061bd5c29e8ebaa21c9538fa2
@@ -265,3 +272,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1279"]}'
+- at: 2026-12-09T13:38:01.333714+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1278"]}'

@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:24:05.825506+00:00
-modified: 2026-12-09T13:15:19.624443+00:00
+modified: 2026-12-09T13:38:34.757125+00:00
 relationships:
   related:
   - DEV-1174
@@ -117,6 +117,41 @@ comments:
     - **UI:** the change is one word inside a `<code>` element, and the fix agent took no screenshots. I built the web UI, ran `serve`, and took my own screenshot of `/agents` (dark, 1440 px). The panel shows `lotar init --workflow agent-pipeline` with no layout change, so I don't count the missing screenshots as blocking.
     - **Not rerun:** the full suites, smoke and `npm run agents:live` (needs live providers). The merge runs the full suites.
     - No new findings, no tickets filed.
+- date: 2026-12-09T13:38:30.023875+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1181` is in `main`.
+
+    - Rebased `agent/DEV-1181` onto `main` (`2148b45d81cb`): `1128aff47b24`
+    - The install `npm ci` passed
+    - Waited 11 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `1128aff47b24`: https://github.com/localtaskrepo/lotar/actions/runs/48310441024
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1181` onto `main` (`42c475b44583`): `4f0ce06e477a`
+    - The CI run passed on `1128aff47b24`, and the rebase onto `main` was clean: `4f0ce06e477a` landed without a new run
+    - Fast-forwarded `main` to `4f0ce06e477a`
+    - Amended the pending `.tasks` changes into the merged commit: `537deeff5209`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9c03d0ec7
+      what: 'DEV-1276 DEV-1237 fails live in v0.16.13: the Homebrew install has no lotar-agent-wrapper, so ACP agents and command runners still outlive a lotar that dies'
+    - hash: 68f316b62
+      what: 'DEV-1207 Queue and runner small findings: instant retries, queue remove ignores aliases, silent slot-lock wait, per-folder memory gate, registry lock, stall noise'
+    - hash: 42c475b44
+      what: 'DEV-1274 Load supervisor: a T3 thread lotar takes over can''t be paused, its agent started before the job''s started_at'
+    - hash: 537deeff5
+      what: 'DEV-1181 Dead Rust code: functions, a dependency and retired options with no callers'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48310441024, on `1128aff47b24` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48310441024, on `1128aff47b24` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48310441024, on `1128aff47b24` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b7e0e2883ae36980c29f6570f8972f76bf573e26704cd00dedf9c8a1216fdf6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa597b43848708ece58152d679ebc7b2af2a7bcaa23349e62fff898f5d9636130
@@ -157,8 +192,7 @@ description: |-
   - [ ] Optional `pub` narrowing: not in this ticket (low value, wide diff); not done.
 tags:
 - backend
-- fix-retried
-- review-returned
+- live-pending
 history:
 - at: 2026-12-08T10:24:06.919292+00:00
   actor: claude
@@ -262,3 +296,9 @@ history:
   - field: tags
     old: backend, fix-retried, review-returned, review-passed
     new: backend, fix-retried, review-returned
+- at: 2026-12-09T13:38:34.757125+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, fix-retried, review-returned
+    new: backend, live-pending
