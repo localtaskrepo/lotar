@@ -47,7 +47,7 @@ test('platform packages declare the os and cpu npm installs them for', () => {
     assert.equal(windows.name, '@localtaskrepo/lotar-win32-x64');
     assert.deepEqual(windows.os, ['win32']);
     assert.deepEqual(windows.cpu, ['x64']);
-    assert.deepEqual(windows.files, ['bin/lotar.exe']);
+    assert.deepEqual(windows.files, ['bin/lotar.exe', 'bin/lotar-agent-wrapper.exe']);
     // DEV-309: native builds for Windows on ARM and 32-bit ARM Linux.
     const windowsArm = platformManifest(
         PLATFORMS.find((platform) => platform.id === 'win32-arm64'),
@@ -63,7 +63,10 @@ test('platform packages declare the os and cpu npm installs them for', () => {
         PLATFORMS.find((platform) => platform.id === 'linux-arm64'),
         '0.12.0',
     );
-    assert.deepEqual([linux.os, linux.cpu, linux.files], [['linux'], ['arm64'], ['bin/lotar']]);
+    assert.deepEqual(
+        [linux.os, linux.cpu, linux.files],
+        [['linux'], ['arm64'], ['bin/lotar', 'bin/lotar-agent-wrapper']],
+    );
 });
 
 test('the launcher knows exactly the published platform packages', () => {
@@ -121,11 +124,13 @@ test('buildPackages assembles one directory per package from the release archive
     for (const platform of PLATFORMS) {
         const stage = path.join(work, 'stage', platform.id);
         mkdirSync(stage, { recursive: true });
-        writeFileSync(path.join(stage, platform.binary), `binary for ${platform.id}\n`, { mode: 0o644 });
+        const names = [platform.binary, platform.wrapper];
+        for (const name of names)
+            writeFileSync(path.join(stage, name), `${name} for ${platform.id}\n`, { mode: 0o644 });
         const archive = path.join(archives, `lotar-${tag}-${platform.archive}`);
         const result = platform.archive.endsWith('.zip')
-            ? spawnSync('zip', ['-q', '-j', archive, path.join(stage, platform.binary)])
-            : spawnSync('tar', ['-czf', archive, '-C', stage, platform.binary]);
+            ? spawnSync('zip', ['-q', '-j', archive, ...names.map((name) => path.join(stage, name))])
+            : spawnSync('tar', ['-czf', archive, '-C', stage, ...names]);
         assert.equal(result.status, 0, String(result.stderr));
     }
 
@@ -142,9 +147,12 @@ test('buildPackages assembles one directory per package from the release archive
 
     for (const platform of PLATFORMS) {
         const dir = path.join(out, `lotar-${platform.id}`);
-        const binary = path.join(dir, 'bin', platform.binary);
-        assert.equal(readFileSync(binary, 'utf8'), `binary for ${platform.id}\n`);
-        assert.equal(statSync(binary).mode & 0o111, 0o111, `${platform.id} binary is executable`);
+        // DEV-1276: lotar finds lotar-agent-wrapper in its own folder.
+        for (const name of [platform.binary, platform.wrapper]) {
+            const binary = path.join(dir, 'bin', name);
+            assert.equal(readFileSync(binary, 'utf8'), `${name} for ${platform.id}\n`);
+            assert.equal(statSync(binary).mode & 0o111, 0o111, `${platform.id} ${name} is executable`);
+        }
         assert.deepEqual(
             JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')),
             platformManifest(platform, '0.12.0'),

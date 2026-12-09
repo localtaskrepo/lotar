@@ -1,0 +1,74 @@
+title: 'agent.md queue paragraph: false failed_start JSON claim, and the slot-lock sentence splits the retry text'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T13:05:43.595451+00:00
+modified: 2026-12-09T13:07:16.311925+00:00
+relationships:
+  depends_on:
+  - DEV-1207
+  related:
+  - DEV-1207
+comments:
+- date: 2026-12-09T13:07:06.173473+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1207 to land on main: the paragraph to fix isn't on main yet.
+
+    - The `failed_start` claim and the slot-lock sentence are DEV-1207's additions to `docs/help/agent.md`, only in `11fd71c58` on `agent/DEV-1207` (status Merging).
+    - `grep -n "failed_start\|tried again" docs/help/agent.md` on main (`2148b45d8`) finds nothing, so there's nothing to edit here yet.
+    - Added depends-on DEV-1207 and tag `waits`; continue once DEV-1207 is merged.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b8c7118e3208cda26133991a710649c641fb6608847d27359013511891d8d47
+description: |-
+  Found by the DEV-1207 review. Severity: minor (docs only).
+
+  In `docs/help/agent.md`, the queue worker paragraph (the DEV-1207 additions, ~line 712):
+
+  1. It says `lotar agent queue` JSON shows "the entry's `failed_start` with `retry_at` and `error`". It doesn't: the queue JSON and `GET /api/jobs` emit `AgentQueuedTicket` (`crates/lotar-core/src/api_types.rs:1193`, built by `AgentQueueEntry::to_api`), which has no `failed_start`; only `waits_for` carries the text.
+  2. The slot-lock sentence sits between "A start that fails is tried again three times…" and "An entry that exhausts them leaves the queue…", so "them" no longer points at the retries.
+
+  ## Done when
+
+  - [ ] The parenthetical names what JSON really shows (`waits_for`), or is removed. (Adding `failed_start` to the REST shape instead would need `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` too.)
+  - [ ] The slot-lock sentence follows the retry sentences, so "An entry that exhausts them" reads after the retry text.
+tags:
+- docs
+- agent
+- waits
+history:
+- at: 2026-12-09T13:05:45.529357+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T13:06:41.914466+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T13:06:44.739197+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b8c7118e3208cda26133991a710649c641fb6608847d27359013511891d8d47
+- at: 2026-12-09T13:07:05.040030+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1207"]}'
+- at: 2026-12-09T13:07:05.927678+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, agent
+    new: docs, agent, waits
+- at: 2026-12-09T13:07:16.311925+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

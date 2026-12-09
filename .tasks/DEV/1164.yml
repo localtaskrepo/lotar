@@ -1,11 +1,11 @@
 title: 'Two served-folder registries: services::instance (DEV-1145) beside config::instance (DEV-1031)'
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T01:58:40.736747+00:00
-modified: 2026-12-09T11:11:30.949065+00:00
+modified: 2026-12-09T13:16:53.244281+00:00
 relationships:
   depends_on:
   - DEV-1145
@@ -240,6 +240,17 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-09T13:16:52.238634+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed only on a busy storage lock (`.tasks/@sprints/.sprints.lock`, 2 s, mutation not run), a transient clash with another writer; the work is merged (`9d154e5b7`).
+  answer:
+    to: 2026-12-09T07:44:16.566614+00:00
+    choice:
+    - live-retry
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed only on a busy storage lock (`.tasks/@sprints/.sprints.lock`, 2 s, mutation not run), a transient clash with another writer; the work is merged (`9d154e5b7`).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c7974a5112170f09bbad63f3571f6ad11de7a14d851d2172ea91098859f854b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3fe5a68685ed8b4e6cba5b184f3b386cd68fe3c225dcc7e1846d5afbb7d782f7
@@ -258,6 +269,7 @@ description: |-
 tags:
 - backend
 - live-pending
+- retry-fix
 history:
 - at: 2026-12-08T01:59:25.969130+00:00
   actor: claude
@@ -475,3 +487,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T13:16:52.886713+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-09T13:16:53.244281+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-pending, retry-fix

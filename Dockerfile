@@ -23,7 +23,8 @@ RUN set -euxo pipefail \
     && hash=$(cut -d ' ' -f1 /tmp/lotar.sha256) \
     && echo "${hash}  /tmp/lotar.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/lotar.tar.gz -C /usr/local/bin \
-    && chmod +x /usr/local/bin/lotar \
+    && test -f /usr/local/bin/lotar-agent-wrapper \
+    && chmod +x /usr/local/bin/lotar /usr/local/bin/lotar-agent-wrapper \
     && rm -f /tmp/lotar.tar.gz /tmp/lotar.sha256
 
 # Alpine rather than scratch: history, stats, changelog, scans and agent
@@ -45,6 +46,8 @@ RUN set -eux \
     && chmod 1777 /home/lotar
 
 COPY --from=downloader /usr/local/bin/lotar /usr/local/bin/lotar
+# lotar looks for lotar-agent-wrapper in its own folder (DEV-1276).
+COPY --from=downloader /usr/local/bin/lotar-agent-wrapper /usr/local/bin/lotar-agent-wrapper
 # Picks /tasks only when it is mounted and the repository has no .tasks, so
 # git-backed commands see tasks inside the repository. /tasks is therefore not
 # a VOLUME: an anonymous volume would always count as mounted.

@@ -1,17 +1,18 @@
 title: Load supervisor judges other tasks folders' jobs light by its own folder's profiles
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T10:27:18.953465+00:00
-modified: 2026-12-09T12:54:28.438226+00:00
+modified: 2026-12-09T13:05:57.365160+00:00
 relationships:
   related:
   - DEV-1266
   - DEV-1269
   - DEV-1250
   - DEV-1267
+  - DEV-1275
+  - DEV-1207
 comments:
 - date: 2026-12-09T12:35:53.954278+00:00
   author: claude
@@ -80,8 +81,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/48304836420 on 6f751023f
+- date: 2026-12-09T13:05:42.070190+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: a08fccc13bfd6580cfe8edf77183a63fd1c35139
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7269df41e58b58894e364233cf476eeed981e069f8c3e730b4af82ef8938f4c3
+releases:
+- 28
 description: |-
   Found 2026-12-09 in the DEV-1269 review.
 
@@ -93,7 +106,6 @@ description: |-
   Done when: `list_all` keeps each record's `tasks_dir` (records already store it, see `list_all_still_running`) and `profile_light` uses it, falling back to the worker's folder for records without one.
 tags:
 - health
-- live-pending
 history:
 - at: 2026-12-09T10:27:20.143434+00:00
   actor: claude
@@ -154,3 +166,35 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-09T13:05:40.537698+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T13:05:42.331689+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T13:05:44.463436+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T13:05:45.905336+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T13:05:57.021753+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1207"]}'
+- at: 2026-12-09T13:05:57.365160+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

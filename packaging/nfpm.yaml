@@ -2,7 +2,8 @@
 # static musl binaries, so one package runs on any distribution (DEV-250).
 #
 # nfpm expands ${VAR} in fields such as version and arch, but not in file paths,
-# so the binary to package is always ./build/lotar (relative to the repo root):
+# so the binaries to package are always ./build/lotar and ./build/lotar-agent-wrapper
+# (relative to the repo root):
 #   VERSION  release version without the leading v (0.12.0, 0.12.0-rc.1)
 #   ARCH     amd64 or arm64 (nfpm maps these to x86_64/aarch64 for rpm)
 #
@@ -25,6 +26,11 @@ description: |-
 contents:
   - src: ./build/lotar
     dst: /usr/bin/lotar
+    file_info:
+      mode: 0755
+  # lotar looks for lotar-agent-wrapper in its own folder (DEV-1276).
+  - src: ./build/lotar-agent-wrapper
+    dst: /usr/bin/lotar-agent-wrapper
     file_info:
       mode: 0755
   - src: ./LICENSE

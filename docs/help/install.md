@@ -3,6 +3,12 @@
 Every package below is produced by the same release workflow from the same tagged source.
 After installing, check the binary with `lotar --version`.
 
+Each package installs two programs into one folder: `lotar` and `lotar-agent-wrapper`. `lotar`
+runs agent jobs' ACP agents and `command` runners under the wrapper, which ends them, with every
+process they started, once the `lotar` that started them is gone (Unix; see
+[Jobs in other processes](agent.md#jobs-in-other-processes)). Releases up to v0.16.13 ship `lotar`
+only; without the wrapper `lotar` starts them directly, and they can outlive a `lotar` that dies.
+
 ## macOS and Linux: Homebrew
 
 LoTaR is not in Homebrew core. It ships as a formula in its own third-party tap,
@@ -17,7 +23,8 @@ lotar --version
 
 Homebrew 6 and newer refuse formulae from third-party taps until you trust them, so `brew trust` is
 needed once per machine (older Homebrew has no `brew trust` command; skip that line). On macOS the formula installs the
-Apple Silicon or Intel build; on Linux (x64 or arm64) it installs the static musl build. Upgrade with
+Apple Silicon or Intel build; on Linux (x64 or arm64) it installs the static musl build. Both
+binaries are linked into Homebrew's `bin`. Upgrade with
 `brew upgrade lotar`.
 
 ## Linux and macOS: install script
@@ -27,7 +34,7 @@ curl -fsSL https://localtaskrepo.github.io/lotar/install.sh | sh
 ```
 
 The script downloads the latest release for your system from GitHub, checks it against the release's
-SHA-256 file, and installs `lotar` to `~/.local/bin` without `sudo`. Linux gets the static musl build,
+SHA-256 file, and installs `lotar` and `lotar-agent-wrapper` to `~/.local/bin` without `sudo`. Linux gets the static musl build,
 which runs on any distribution, on x64, arm64, and (in releases after v0.12.0) 32-bit ARM (armv7,
 such as 32-bit Raspberry Pi OS; armv6 boards like the Pi Zero are not supported). It needs `curl` or
 `wget`, `tar`, and a SHA-256 tool, and works with BusyBox. Options:
@@ -56,7 +63,7 @@ lotar --version
 
 Use `linux-arm64` for 64-bit ARM. Releases after v0.12.0 also have a `linux-armv7` `.deb` (armhf) for
 32-bit ARM such as Raspberry Pi OS; there is no 32-bit ARM `.rpm`, since Fedora and RHEL no longer support
-it. The packages install `/usr/bin/lotar`; there is no package repository yet, so upgrade by installing
+it. The packages install `/usr/bin/lotar` and `/usr/bin/lotar-agent-wrapper`; there is no package repository yet, so upgrade by installing
 the newer package. The `.rpm` files have no GPG signature (their Sigstore signature is a separate file),
 so on RPM 6 (Fedora 45 and newer) install them with `dnf` as shown; plain `rpm -i` needs `--nosignature`.
 
@@ -69,7 +76,7 @@ lotar --version
 
 The `@localtaskrepo/lotar` package installs the `lotar` command, using the release binary for your platform (macOS, Linux, or Windows on x64 or
 arm64, and Linux on 32-bit ARM; up to v0.12.0, Windows on ARM ran the x64 build under emulation). npm picks the matching
-`@localtaskrepo/lotar-<platform>` package from its optional dependencies; there is no install script,
+`@localtaskrepo/lotar-<platform>` package, which holds both binaries, from its optional dependencies; there is no install script,
 so `--ignore-scripts` works. Node.js only starts the binary. Upgrade with `npm update --global @localtaskrepo/lotar`.
 
 To run it without installing, use `npx -y @localtaskrepo/lotar <command>`. For an MCP client, that makes the server
@@ -94,7 +101,8 @@ scoop install lotar
 lotar --version
 ```
 
-The bucket is updated during every release. Upgrade with `scoop update lotar`.
+The bucket is updated during every release; Scoop unpacks `lotar-agent-wrapper.exe` beside
+`lotar.exe`. Upgrade with `scoop update lotar`.
 
 ## Windows: install script
 
@@ -103,7 +111,7 @@ irm https://localtaskrepo.github.io/lotar/install.ps1 | iex
 ```
 
 The script downloads the latest release for your CPU (x64 or ARM64), checks it against the release's SHA-256 file, installs
-`lotar.exe` to `%LOCALAPPDATA%\Programs\lotar`, and adds that folder to your user `PATH` (open a new
+`lotar.exe` and `lotar-agent-wrapper.exe` to `%LOCALAPPDATA%\Programs\lotar`, and adds that folder to your user `PATH` (open a new
 terminal afterwards). Set `$env:LOTAR_VERSION` (for example `v0.11.0`) or `$env:LOTAR_INSTALL_DIR` before
 running it to pick a release or folder. On ARM64 Windows it installs the native ARM64 build; for releases
 up to v0.12.0, which have none, it installs the x64 build, which Windows 11 runs under emulation. Run it
@@ -116,7 +124,8 @@ Each [GitHub release](https://github.com/localtaskrepo/lotar/releases/latest) ha
 `windows-x64`, and `windows-arm64` (`linux-musl-armv7` and `windows-arm64` in releases after v0.12.0),
 each with a SHA-256 checksum file and a keyless Sigstore signature (`.sig`) and certificate (`.pem`).
 From v0.15.0 on the macOS binary is also signed with a Developer ID and notarized by
-Apple, so macOS keeps the firewall and file-access permissions you gave `lotar` when you upgrade.
+Apple, so macOS keeps the firewall and file-access permissions you gave `lotar` when you upgrade;
+`lotar-agent-wrapper` is signed and notarized the same way, as `net.pyxzl.lotar-agent-wrapper`.
 
 ```bash
 VERSION=v0.8.0   # pick the release you want
@@ -125,18 +134,17 @@ curl -LO https://github.com/localtaskrepo/lotar/releases/download/$VERSION/$ASSE
 curl -LO https://github.com/localtaskrepo/lotar/releases/download/$VERSION/$ASSET.sha256
 sha256sum --check $ASSET.sha256      # macOS: shasum -a 256 --check $ASSET.sha256
 tar -xzf $ASSET.tar.gz
-sudo mv lotar /usr/local/bin/
+sudo mv lotar lotar-agent-wrapper /usr/local/bin/
 lotar --version
 ```
 
-Release archives contain the `lotar` binary only. Agent jobs, `lotar agent list-running` and
-cancelling a job from another process work without the optional `lotar-agent-wrapper` binary; see
-[Jobs in other processes](agent.md#jobs-in-other-processes).
+Keep `lotar-agent-wrapper` in the same folder as `lotar`, or on `PATH`, or name it in
+`LOTAR_AGENT_WRAPPER`. Windows archives hold `lotar.exe` and `lotar-agent-wrapper.exe`.
 
 ## Any OS: Docker
 
 The [`mallox/lotar`](https://hub.docker.com/r/mallox/lotar) image contains the static musl build
-and `git` on Alpine Linux, for `linux/amd64`, `linux/arm64`, and (after v0.12.0) `linux/arm/v7`. Its entrypoint is `lotar`, so
+(`lotar` and `lotar-agent-wrapper`) and `git` on Alpine Linux, for `linux/amd64`, `linux/arm64`, and (after v0.12.0) `linux/arm/v7`. Its entrypoint is `lotar`, so
 pass subcommands directly. Mount your repository at `/workspace`, the working directory, and on
 Linux run as your own user so LoTaR can write to it:
 

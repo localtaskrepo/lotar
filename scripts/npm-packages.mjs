@@ -6,8 +6,9 @@
 // --archives holds the release archives (lotar-<tag>-<platform>.tar.gz / .zip).
 // The output has one directory per package and a publish-order.json listing them
 // platform packages first, so the main package never points at versions that
-// are not published yet. Each platform package carries one binary and the
-// os/cpu fields npm uses to install only the matching one; the main `lotar`
+// are not published yet. Each platform package carries the lotar binary, the
+// lotar-agent-wrapper beside it (lotar looks for it in its own folder, DEV-1276)
+// and the os/cpu fields npm uses to install only the matching one; the main `lotar`
 // package holds the launcher (packaging/npm/lotar) and depends on all of them
 // as optionalDependencies.
 
@@ -36,6 +37,7 @@ export const PLATFORMS = [
         cpu: ['arm64'],
         archive: 'macos-arm64.tar.gz',
         binary: 'lotar',
+        wrapper: 'lotar-agent-wrapper',
         label: 'macOS on Apple Silicon',
     },
     {
@@ -44,6 +46,7 @@ export const PLATFORMS = [
         cpu: ['x64'],
         archive: 'macos-x64.tar.gz',
         binary: 'lotar',
+        wrapper: 'lotar-agent-wrapper',
         label: 'macOS on Intel',
     },
     {
@@ -52,6 +55,7 @@ export const PLATFORMS = [
         cpu: ['arm64'],
         archive: 'linux-musl-arm64.tar.gz',
         binary: 'lotar',
+        wrapper: 'lotar-agent-wrapper',
         label: 'Linux on arm64',
     },
     {
@@ -60,6 +64,7 @@ export const PLATFORMS = [
         cpu: ['arm'],
         archive: 'linux-musl-armv7.tar.gz',
         binary: 'lotar',
+        wrapper: 'lotar-agent-wrapper',
         label: 'Linux on 32-bit ARM (armv7)',
     },
     {
@@ -68,6 +73,7 @@ export const PLATFORMS = [
         cpu: ['x64'],
         archive: 'linux-musl-x64.tar.gz',
         binary: 'lotar',
+        wrapper: 'lotar-agent-wrapper',
         label: 'Linux on x64',
     },
     {
@@ -76,6 +82,7 @@ export const PLATFORMS = [
         cpu: ['arm64'],
         archive: 'windows-arm64.zip',
         binary: 'lotar.exe',
+        wrapper: 'lotar-agent-wrapper.exe',
         label: 'Windows on ARM64',
     },
     {
@@ -84,6 +91,7 @@ export const PLATFORMS = [
         cpu: ['x64'],
         archive: 'windows-x64.zip',
         binary: 'lotar.exe',
+        wrapper: 'lotar-agent-wrapper.exe',
         label: 'Windows on x64',
     },
 ];
@@ -123,7 +131,7 @@ export function platformManifest(platform, version) {
         ...SHARED,
         os: [platform.os],
         cpu: platform.cpu,
-        files: [`bin/${platform.binary}`],
+        files: [`bin/${platform.binary}`, `bin/${platform.wrapper}`],
         // Yarn Plug'n'Play must unpack the binary to run it.
         preferUnplugged: true,
     };
@@ -174,14 +182,15 @@ export function buildPackages({ tag, archives, out }) {
             if (!existsSync(archive)) throw new Error(`missing archive ${archive}`);
             const unpacked = path.join(scratch, platform.id);
             extract(archive, unpacked);
-            const binary = path.join(unpacked, platform.binary);
-            if (!existsSync(binary)) throw new Error(`${archive} has no ${platform.binary}`);
-
             const dir = path.join(out, `lotar-${platform.id}`);
             mkdirSync(path.join(dir, 'bin'), { recursive: true });
-            copyFileSync(binary, path.join(dir, 'bin', platform.binary));
-            // npm keeps the executable bit from the packed file.
-            chmodSync(path.join(dir, 'bin', platform.binary), 0o755);
+            for (const name of [platform.binary, platform.wrapper]) {
+                const binary = path.join(unpacked, name);
+                if (!existsSync(binary)) throw new Error(`${archive} has no ${name}`);
+                copyFileSync(binary, path.join(dir, 'bin', name));
+                // npm keeps the executable bit from the packed file.
+                chmodSync(path.join(dir, 'bin', name), 0o755);
+            }
             copyFileSync(path.join(ROOT, 'LICENSE'), path.join(dir, 'LICENSE'));
             writeFileSync(
                 path.join(dir, 'README.md'),

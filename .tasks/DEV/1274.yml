@@ -1,15 +1,48 @@
 title: 'Load supervisor: a T3 thread lotar takes over can''t be paused, its agent started before the job''s started_at'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T11:47:17.285502+00:00
-modified: 2026-12-09T11:47:26.058570+00:00
+modified: 2026-12-09T13:18:35.284597+00:00
 relationships:
   related:
   - DEV-1250
   - DEV-1241
+  - DEV-1255
+comments:
+- date: 2026-12-09T13:18:16.229113+00:00
+  author: claude
+  text: |-
+    A load pause of a taken-over T3 job now stops the thread's agent and its builds; the owner's earlier processes still run.
+
+    - `thread_since` (`crates/lotar-agent/src/services/agent_job_service/load_pause.rs`): for a `t3` job, the harnessmux session's thread → the earliest saved job on that thread (`created_at`). `JobWorktree::new` takes the earlier of that and `started_at`.
+    - `LoadPause` reads it once, at the first pause, not every 5 s look.
+    - Covers a later job continuing a thread too (same cause). Other runners and a new thread keep `started_at`.
+    - Orphan takeover (`orphans.rs` `continue_orphaned_processes`) uses the same bound, so a stopped T3 agent gets SIGCONT.
+    - Test `a_pause_of_a_taken_over_thread_stops_its_agent`: owner shell → thread's first job + agent → takeover. Agent and its build stop; owner runs on. Fails without the fix.
+    - Not done: processes `prepare_worktree` leaves running before `started_at` (left out in "Done when").
+    - Note: `-p lotar-lib` integration tests failed on a `target/debug/lotar` built in the main checkout (DEV-1255 guard). After `cargo build --workspace` they passed.
+  report:
+    commits:
+    - hash: 7feeb8446
+      what: t3 jobs' worktree processes count from the thread's first job
+    checks:
+    - command: cargo nextest run --workspace -E 'test(dev1188) | test(orphan) | test(load_pause)'
+      result: passed
+      reason: 16 tests
+    - command: new test fails without the fix
+      result: passed
+      reason: agent state S, not stopped
+    - command: npm run lint
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04767d223d2addf3801324befa3521d4f8bfbffeebadc1c7fdcdcc5afbfe7c03
 description: |-
   Found in the review of DEV-1250.
 
@@ -19,11 +52,45 @@ description: |-
 
   ## Done when
 
-  - [ ] A load pause of a taken-over T3 job stops the thread's agent processes in its worktree (e.g. the process start bound is the resumed thread's own start, or the agent process is a root), while the owner's processes from before the original job stay running.
+  - [ ] For a `t3` job, the processes in its worktree count as the job's from the earlier of its `started_at` and the creation of the first saved job that ran its thread (the harnessmux session's `agent_session`). That covers a taken-over thread and a later job continuing a thread; other runners and a new thread keep `started_at`.
+  - [ ] A load pause of a taken-over T3 job stops the thread's agent process in its worktree and what it starts, while the owner's processes from before the thread's first job stay running.
+  - [ ] An orphaned `t3` job's takeover continues the stopped processes with the same bound, so none stays stopped.
+  - [ ] The bound is read once per pause (the job logs are not scanned every 5 s look); no session record or no saved job: `started_at` as before.
   - [ ] A unit test covers a taken-over job's pause.
+  - Not in scope: processes `prepare_worktree` leaves running before `started_at` (third bullet above); a follow-up ticket if it matters.
 history:
 - at: 2026-12-09T11:47:26.058570+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T13:09:24.653867+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T13:09:27.471452+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04767d223d2addf3801324befa3521d4f8bfbffeebadc1c7fdcdcc5afbfe7c03
+- at: 2026-12-09T13:11:31.477519+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -1 lines
+- at: 2026-12-09T13:18:16.649969+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1255"]}'
+- at: 2026-12-09T13:18:35.284597+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

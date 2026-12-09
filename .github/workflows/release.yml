@@ -95,46 +95,38 @@ jobs:
             target: macos
             rust_target: aarch64-apple-darwin
             artifact: macos-arm64
-            bin: lotar
           - os: macos-latest
             target: macos
             rust_target: x86_64-apple-darwin
             artifact: macos-x64
-            bin: lotar
           - os: ubuntu-latest
             target: linux
             rust_target: x86_64-unknown-linux-gnu
             artifact: linux-x64
-            bin: lotar
           - os: ubuntu-latest
             target: linux-musl
             rust_target: x86_64-unknown-linux-musl
             artifact: linux-musl-x64
-            bin: lotar
           - os: ubuntu-latest
             target: linux-musl
             rust_target: aarch64-unknown-linux-musl
             artifact: linux-musl-arm64
-            bin: lotar
             cross: true
           # 32-bit ARM (Raspberry Pi OS 32-bit, older Pis), static (DEV-309).
           - os: ubuntu-latest
             target: linux-musl
             rust_target: armv7-unknown-linux-musleabihf
             artifact: linux-musl-armv7
-            bin: lotar
             cross: true
           - os: windows-latest
             target: windows
             rust_target: x86_64-pc-windows-msvc
             artifact: windows-x64
-            bin: lotar.exe
           # Native build on GitHub's Windows ARM runner (DEV-309).
           - os: windows-11-arm
             target: windows
             rust_target: aarch64-pc-windows-msvc
             artifact: windows-arm64
-            bin: lotar.exe
     permissions:
       contents: read
     steps:
@@ -251,24 +243,26 @@ jobs:
           export RUSTFLAGS="${RUSTFLAGS:-} $flags"
           cargo build --release --locked --all-features --target "$RUST_TARGET"
 
-      - name: Strip binary (Unix)
+      - name: Strip binaries (Unix)
         if: runner.os != 'Windows'
         shell: bash
         env:
           RUST_TARGET: ${{ matrix.rust_target }}
-          BIN: ${{ matrix.bin }}
           CROSS: ${{ matrix.cross }}
         run: |
           set -euo pipefail
-          BIN_PATH="target/$RUST_TARGET/release/$BIN"
           if [[ "$CROSS" == true || "$RUST_TARGET" == aarch64-* ]]; then
             echo "Skipping strip for cross-compiled target"
             exit 0
           fi
           if command -v strip >/dev/null 2>&1; then
-            strip "$BIN_PATH" || true
+            for bin in lotar lotar-agent-wrapper; do
+              strip "target/$RUST_TARGET/release/$bin" || true
+            done
           fi
 
+      # lotar-agent-wrapper ships beside lotar, where lotar looks for it: it
+      # ends ACP agents and command runners whose lotar died (DEV-1276).
       - name: Package artifact (non-Windows)
         if: matrix.target != 'windows'
         shell: bash
@@ -276,14 +270,15 @@ jobs:
           TAG: ${{ github.ref_name }}
           ARTIFACT: ${{ matrix.artifact }}
           RUST_TARGET: ${{ matrix.rust_target }}
-          BIN: ${{ matrix.bin }}
         run: |
           set -euo pipefail
           mkdir -p dist out
           NAME="lotar-$TAG-$ARTIFACT"
-          BIN_PATH="target/$RUST_TARGET/release/$BIN"
-          cp "$BIN_PATH" "dist/$BIN"
-          tar -czf "out/$NAME.tar.gz" -C dist "$BIN"
+          for bin in lotar lotar-agent-wrapper; do
+            cp "target/$RUST_TARGET/release/$bin" "dist/$bin"
+          done
+          tar -czf "out/$NAME.tar.gz" -C dist lotar lotar-agent-wrapper
+          [ "$(tar -tzf "out/$NAME.tar.gz" | sort | tr '\n' ' ')" = "lotar lotar-agent-wrapper " ]
           cd out
           if command -v shasum >/dev/null 2>&1; then
             shasum -a 256 "$NAME.tar.gz" > "$NAME.sha256"
@@ -301,14 +296,21 @@ jobs:
           TAG: ${{ github.ref_name }}
           ARTIFACT: ${{ matrix.artifact }}
           RUST_TARGET: ${{ matrix.rust_target }}
-          BIN: ${{ matrix.bin }}
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -Path dist, out -ItemType Directory -Force | Out-Null
           $name = "lotar-$($env:TAG)-$($env:ARTIFACT)"
-          $binPath = "target/$($env:RUST_TARGET)/release/$($env:BIN)"
-          Copy-Item $binPath "dist/$($env:BIN)"
-          Compress-Archive -Path "dist/$($env:BIN)" -DestinationPath "out/$name.zip"
+          $bins = @('lotar.exe', 'lotar-agent-wrapper.exe')
+          foreach ($bin in $bins) {
+            Copy-Item "target/$($env:RUST_TARGET)/release/$bin" "dist/$bin"
+          }
+          Compress-Archive -Path ($bins | ForEach-Object { "dist/$_" }) -DestinationPath "out/$name.zip"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead("out/$name.zip")
+          $entries = ($zip.Entries | ForEach-Object { $_.FullName } | Sort-Object) -join ' '
+          $zip.Dispose()
+          $expected = ($bins | Sort-Object) -join ' '
+          if ($entries -ne $expected) { throw "$name.zip holds '$entries', not '$expected'" }
           $hash = (Get-FileHash -Path "out/$name.zip" -Algorithm SHA256).Hash
           "$hash  $name.zip" | Out-File -FilePath "out/$name.sha256" -Encoding ascii
 
@@ -338,8 +340,6 @@ jobs:
     env:
       SIGN_IDENTITY: 'Developer ID Application: Ravi Gairola (3HKD37M482)'
       TEAM_ID: 3HKD37M482
-      # Part of the designated requirement macOS grants are tied to: never change it.
-      BUNDLE_ID: net.pyxzl.lotar
     steps:
       - name: Check signing secrets
         shell: bash
@@ -403,22 +403,27 @@ jobs:
           NAME="lotar-$TAG-$ARTIFACT"
           (cd unsigned && shasum -a 256 --check "$NAME.sha256")
           mkdir -p dist out
-          tar -xzf "unsigned/$NAME.tar.gz" -C dist lotar
+          tar -xzf "unsigned/$NAME.tar.gz" -C dist lotar lotar-agent-wrapper
 
-          codesign --force --options runtime --timestamp --identifier "$BUNDLE_ID" \
-            --keychain "$KEYCHAIN_PATH" --sign "$SIGN_IDENTITY" dist/lotar
-          codesign --verify --strict --verbose=2 dist/lotar
-          details="$(codesign -dvv dist/lotar 2>&1)"
-          echo "$details"
-          grep -qx "Identifier=$BUNDLE_ID" <<<"$details"
-          grep -qx "TeamIdentifier=$TEAM_ID" <<<"$details"
-          grep -q "flags=0x10000(runtime)" <<<"$details"
+          # The identifiers are part of the designated requirement macOS grants
+          # are tied to: never change them. scripts/install-local.mjs uses the same.
+          for bin in lotar lotar-agent-wrapper; do
+            identifier="net.pyxzl.$bin"
+            codesign --force --options runtime --timestamp --identifier "$identifier" \
+              --keychain "$KEYCHAIN_PATH" --sign "$SIGN_IDENTITY" "dist/$bin"
+            codesign --verify --strict --verbose=2 "dist/$bin"
+            details="$(codesign -dvv "dist/$bin" 2>&1)"
+            echo "$details"
+            grep -qx "Identifier=$identifier" <<<"$details"
+            grep -qx "TeamIdentifier=$TEAM_ID" <<<"$details"
+            grep -q "flags=0x10000(runtime)" <<<"$details"
+          done
 
           # notarytool takes a zip; a bare Mach-O can't be stapled, so
-          # Gatekeeper looks the ticket up online.
+          # Gatekeeper looks the ticket up online. One submission covers both.
           key="$RUNNER_TEMP/notary-key.p8"
           printf '%s' "$NOTARY_KEY" | base64 --decode -o "$key"
-          ditto -c -k dist/lotar "$RUNNER_TEMP/$NAME.zip"
+          ditto -c -k dist "$RUNNER_TEMP/$NAME.zip"
           result="$(xcrun notarytool submit "$RUNNER_TEMP/$NAME.zip" \
             --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" \
             --wait --output-format json)"
@@ -434,17 +439,19 @@ jobs:
           # Gatekeeper's online lookup can lag the notarization a little.
           # --type install, not execute: execute rejects a bare command-line binary as
           # "does not seem to be an app" even when it is notarized.
-          for attempt in 1 2 3 4 5 6; do
-            if assessment="$(spctl --assess --type install -vv dist/lotar 2>&1)"; then
-              break
-            fi
-            [ "$attempt" = 6 ] && { echo "$assessment"; exit 1; }
-            sleep 10
+          for bin in lotar lotar-agent-wrapper; do
+            for attempt in 1 2 3 4 5 6; do
+              if assessment="$(spctl --assess --type install -vv "dist/$bin" 2>&1)"; then
+                break
+              fi
+              [ "$attempt" = 6 ] && { echo "$assessment"; exit 1; }
+              sleep 10
+            done
+            echo "$assessment"
+            grep -q "source=Notarized Developer ID" <<<"$assessment"
           done
-          echo "$assessment"
-          grep -q "source=Notarized Developer ID" <<<"$assessment"
 
-          COPYFILE_DISABLE=1 tar -czf "out/$NAME.tar.gz" -C dist lotar
+          COPYFILE_DISABLE=1 tar -czf "out/$NAME.tar.gz" -C dist lotar lotar-agent-wrapper
           (cd out && shasum -a 256 "$NAME.tar.gz" > "$NAME.sha256")
           ls -l out
 
@@ -580,7 +587,7 @@ jobs:
               # 32-bit ARM, while Raspberry Pi OS and Debian still ship armhf.
               armv7) export ARCH=arm7; formats="deb" ;;
             esac
-            # packaging/nfpm.yaml always packages ./build/lotar.
+            # packaging/nfpm.yaml packages ./build/lotar and ./build/lotar-agent-wrapper.
             rm -rf build && mkdir build
             tar -xzf "downloads/lotar-${TAG}-linux-musl-${arch}.tar.gz" -C build
             for format in $formats; do
@@ -1070,11 +1077,13 @@ jobs:
             end
 
             def install
-              bin.install "lotar"
+              # lotar looks for lotar-agent-wrapper in its own folder (DEV-1276).
+              bin.install "lotar", "lotar-agent-wrapper"
             end
 
             test do
               assert_match "lotar", shell_output("#{{bin}}/lotar --version")
+              assert_predicate bin/"lotar-agent-wrapper", :executable?
             end
           end
           """

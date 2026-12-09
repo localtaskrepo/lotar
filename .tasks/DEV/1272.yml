@@ -1,15 +1,53 @@
 title: end_session's doc comment now documents session_owner
-status: Todo
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T11:32:41.949920+00:00
-modified: 2026-12-09T11:32:44.745087+00:00
+modified: 2026-12-09T13:09:23.090505+00:00
 relationships:
   related:
   - DEV-1230
   - DEV-1195
+comments:
+- date: 2026-12-09T13:03:57.147022+00:00
+  author: claude
+  text: |-
+    `session_owner` moved above `end_session`'s doc comment; each function has only its own doc again.
+
+    - `crates/lotar-agent/src/services/agent_runner.rs`: `session_owner` now sits before `SESSION_END_LIMIT`, no code change (9+/9-)
+    - rustdoc checked: `fn.end_session.html` has the DEV-1195 text, `fn.session_owner.html` doesn't
+    - Tagged `small-diff`
+  report:
+    commits:
+    - hash: 52fde3e93
+      what: move session_owner above SESSION_END_LIMIT so end_session keeps its DEV-1195 doc
+    checks:
+    - command: rustfmt --edition 2024 agent_runner.rs
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: cargo doc -p lotar-agent --document-private-items
+      result: passed
+      reason: end_session shows DEV-1195 text, session_owner only its own
+    - command: cargo nextest run -p lotar-agent -E test(/agent_runner/)
+      result: passed
+      reason: 18 tests
+    - command: npm run lint, test:agent, smoke
+      result: not_run
+      reason: merge runs them
+    next: Light review, then merge
+- date: 2026-12-09T13:09:19.015277+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - `52fde3e93` is a pure move in `crates/lotar-agent/src/services/agent_runner.rs` (9+/9-): `session_owner` sits above `SESSION_END_LIMIT`, and `end_session` has the DEV-1195 doc directly on it.
+    - I read the diff and the result in place; the lines moved unchanged, so there is no behavior change. I didn't rerun the fix agent's rustdoc and nextest checks.
+    - Nothing outside the ticket changed. No minor findings.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd7d5bf99cf430d854158196a4a4ce59da91bcf4579631b2826b9ff3caa8c5d2
 description: |-
   Found by the DEV-1230 review.
 
@@ -22,6 +60,7 @@ description: |-
 tags:
 - backend
 - agent
+- small-diff
 history:
 - at: 2026-12-09T11:32:44.337625+00:00
   actor: claude
@@ -33,3 +72,47 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T13:00:23.796724+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T13:00:28.843335+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd7d5bf99cf430d854158196a4a4ce59da91bcf4579631b2826b9ff3caa8c5d2
+- at: 2026-12-09T13:03:56.904276+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, small-diff
+- at: 2026-12-09T13:04:11.779765+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-09T13:09:16.080294+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, small-diff
+    new: backend, agent, small-diff, review-passed
+- at: 2026-12-09T13:09:23.090505+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, small-diff, review-passed
+    new: backend, agent, small-diff

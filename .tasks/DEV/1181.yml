@@ -1,15 +1,16 @@
 title: 'Dead Rust code: functions, a dependency and retired options with no callers'
-status: Reviewing
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@review-retry-after-claude'
+assignee: '@merge'
 created: 2026-12-08T10:24:05.825506+00:00
-modified: 2026-12-09T12:53:34.582978+00:00
+modified: 2026-12-09T13:15:19.624443+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-152
+  - DEV-1257
 comments:
 - date: 2026-12-09T11:09:54.697932+00:00
   author: automation
@@ -42,6 +43,80 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Review, then merge
+- date: 2026-12-09T13:04:37.384618+00:00
+  author: claude
+  text: |-
+    Review: blocking. The code does what "Done when" asks, but three callers still use the removed flags.
+
+    **Reviewed:** `a761399ae` (`main..HEAD`; the branch also carries `2eac0af67`, an older copy of DEV-1257 that main has as `f7f5db893`, which the rebase drops).
+
+    **Reran (all passed):**
+    - `npm ci`
+    - `npm run lint:agent`
+    - `cargo nextest run --workspace --lib --bins`: 1209 passed
+    - 133 targeted integration tests: dev152, serve flag isolation, init behavior and alias, dev281, config, output, project
+    - Checked by hand:
+      - `serve --project X` shows the removal hint.
+      - `config init --template agile` shows the `--workflow` hint.
+      - `view`/`update`/`tasks`/`ls --help` print the same as the installed lotar.
+      - `help nosuch` still gives the same error.
+      - `usage` creates nothing in a temp dir.
+    - Every name in the ticket has gone from `crates src tests`. `dirs` is gone.
+
+    **Blocking: callers still use the removed flags**
+    - `view/components/AgentSetupPanel.vue:56`: the agent setup panel tells users to run `lotar init --template agent-pipeline`, which now fails. Fix: `--workflow agent-pipeline`.
+    - `scripts/agent-live-check.mjs:511,513` (`npm run agents:live`): runs `init ... --template=agent-pipeline`, so the live check now fails at init. Fix: `--workflow=agent-pipeline`.
+    - `.github/skills/local-dev-serve-troubleshooting/SKILL.md:20`: still says "`serve --project X` is accepted and ignored". Fix: say it fails with the removal hint.
+
+    Nothing else found. The `agent.automation` refusal, the `serve` hoist exception in `preprocess.rs` and the lazy resolver in `src/main.rs` look right.
+- date: 2026-12-09T13:11:47.577802+00:00
+  author: claude
+  text: |-
+    Review findings fixed: the three callers now use the current flags (amended `911474a1c`).
+
+    - `view/components/AgentSetupPanel.vue:56`: hint text says `lotar init --workflow agent-pipeline` (one text change, no layout change, so no screenshots).
+    - `scripts/agent-live-check.mjs:511,513`: `--workflow=agent-pipeline`; the same init ran by hand with the built binary and wrote the scaffold.
+    - `.github/skills/local-dev-serve-troubleshooting/SKILL.md:20`: `serve --project X` fails with the removal hint. I left the rest of the file unformatted: it wasn't Prettier-clean before, and reformatting would only add unrelated lines.
+    - Grepped `view scripts smoke .github docs AGENTS.md` for `--template`, `serve --project`, `agent.automation`: no other callers.
+    - Skill change (STD-390): Predicts: agents debugging `serve` stop expecting `--project` to be accepted. Must not change: the rest of the serve guidance. Check on: none needed, the text matches the tested behaviour.
+  report:
+    commits:
+    - hash: 911474a1c
+      what: amended; the three callers of the removed flags updated
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: lotar init --yes --project=LIVE --prefix=LIVE --workflow=agent-pipeline (built binary, temp dir)
+      result: passed
+    - command: node --check scripts/agent-live-check.mjs
+      result: passed
+    - command: npm run agents:live
+      result: not_run
+      reason: needs live agent providers
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-12-09T13:15:07.819724+00:00
+  author: claude
+  text: |-
+    Review: passed. All three findings from the last review are fixed in `911474a1c`, and the amend changed nothing else.
+
+    - **Reviewed:** `911474a1c` (HEAD; `git range-diff` against `a761399ae` shows only the three fixed files and the skill line). The branch also carries `2eac0af67`, an older copy of DEV-1257. It differs from main's `f7f5db893` only in `.tasks` files, so the rebase drops it.
+    - **Fixes checked:** `view/components/AgentSetupPanel.vue:56` and `scripts/agent-live-check.mjs:511,513` now use `--workflow`. `.github/skills/local-dev-serve-troubleshooting/SKILL.md:20` now describes the removal hint. The skill change has its Predicts / Must not change / Check on lines, and the rest of the skill is unchanged.
+    - **Remaining callers:** in this branch, `README.md`, `docs/help/*`, the init templates and the tests no longer use `init --template` or `serve --project` except to test or describe the removal.
+    - **Reran (all passed):**
+      - `npm ci`
+      - `npm run lint`
+      - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev152|serve_flag|init_behavior|help/)'`: 59 passed
+    - **Ran by hand with the built binary, in a temp dir:**
+      - `init --workflow=agent-pipeline` writes the scaffold.
+      - `init --template=…` shows the `--workflow` hint.
+      - `serve --project X` exits 1 with the removal hint.
+      - `help nosuch` gives the same error as before.
+    - **UI:** the change is one word inside a `<code>` element, and the fix agent took no screenshots. I built the web UI, ran `serve`, and took my own screenshot of `/agents` (dark, 1440 px). The panel shows `lotar init --workflow agent-pipeline` with no layout change, so I don't count the missing screenshots as blocking.
+    - **Not rerun:** the full suites, smoke and `npm run agents:live` (needs live providers). The merge runs the full suites.
+    - No new findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b7e0e2883ae36980c29f6570f8972f76bf573e26704cd00dedf9c8a1216fdf6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa597b43848708ece58152d679ebc7b2af2a7bcaa23349e62fff898f5d9636130
@@ -83,6 +158,7 @@ description: |-
 tags:
 - backend
 - fix-retried
+- review-returned
 history:
 - at: 2026-12-08T10:24:06.919292+00:00
   actor: claude
@@ -133,3 +209,56 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-retry-after-claude'
+- at: 2026-12-09T13:04:38.106896+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1257"]}'
+- at: 2026-12-09T13:04:39.593202+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, fix-retried
+    new: backend, fix-retried, review-blocked
+- at: 2026-12-09T13:04:47.707892+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-retry-after-claude'
+    new: '@fix-retry'
+  - field: tags
+    old: backend, fix-retried, review-blocked
+    new: backend, fix-retried, review-returned
+- at: 2026-12-09T13:10:42.344984+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T13:12:09.541427+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'
+- at: 2026-12-09T13:15:10.338821+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, fix-retried, review-returned
+    new: backend, fix-retried, review-returned, review-passed
+- at: 2026-12-09T13:15:19.624443+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-retry-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, fix-retried, review-returned, review-passed
+    new: backend, fix-retried, review-returned

@@ -162,13 +162,19 @@ main() {
     [ -n "$expected" ] && [ "$expected" = "$actual" ] ||
         err "checksum mismatch for $asset.tar.gz (expected $expected, got $actual); nothing was installed"
 
-    tar -xzf "$tmp/$asset.tar.gz" -C "$tmp" lotar || err "could not unpack $asset.tar.gz"
+    mkdir "$tmp/unpacked"
+    tar -xzf "$tmp/$asset.tar.gz" -C "$tmp/unpacked" || err "could not unpack $asset.tar.gz"
+    [ -f "$tmp/unpacked/lotar" ] || err "$asset.tar.gz has no lotar"
     mkdir -p "$dir" 2>/dev/null || err "cannot create $dir; pick another --to or rerun with sudo"
     [ -w "$dir" ] || err "cannot write to $dir; pick another --to or rerun with sudo"
-    # Copy then rename, so an existing lotar is replaced in one step even while it runs.
-    cp "$tmp/lotar" "$dir/.lotar.$$"
-    chmod 0755 "$dir/.lotar.$$"
-    mv -f "$dir/.lotar.$$" "$dir/lotar"
+    # lotar looks for lotar-agent-wrapper beside itself; releases up to v0.16.13 have none.
+    for bin in lotar-agent-wrapper lotar; do
+        [ -f "$tmp/unpacked/$bin" ] || continue
+        # Copy then rename, so an existing binary is replaced in one step even while it runs.
+        cp "$tmp/unpacked/$bin" "$dir/.$bin.$$"
+        chmod 0755 "$dir/.$bin.$$"
+        mv -f "$dir/.$bin.$$" "$dir/$bin"
+    done
 
     say "Installed $("$dir/lotar" --version 2>/dev/null || say lotar) to $dir/lotar"
     case ":${PATH:-}:" in

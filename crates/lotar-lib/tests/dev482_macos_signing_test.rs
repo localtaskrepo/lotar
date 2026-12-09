@@ -40,18 +40,20 @@ fn sign_macos_signs_with_the_fixed_identity_and_notarizes() {
     let release = workflow(include_str!("../../../.github/workflows/release.yml"));
     let sign = &release["jobs"]["sign-macos"];
     // macOS ties firewall and TCC grants to these: they never change.
-    assert_eq!(sign["env"]["BUNDLE_ID"].as_str(), Some("net.pyxzl.lotar"));
     assert_eq!(sign["env"]["TEAM_ID"].as_str(), Some("3HKD37M482"));
     assert_eq!(sign["env"]["SIGN_IDENTITY"].as_str(), Some("Developer ID Application: Ravi Gairola (3HKD37M482)"));
 
     let scripts = runs(sign).join("\n");
     for expected in [
-        "--identifier \"$BUNDLE_ID\"",
+        "for bin in lotar lotar-agent-wrapper; do",
+        "identifier=\"net.pyxzl.$bin\"",
+        "--identifier \"$identifier\"",
+        "grep -qx \"Identifier=$identifier\"",
         "grep -qx \"TeamIdentifier=$TEAM_ID\"",
         "xcrun notarytool submit",
         "--wait",
         // --type execute rejects a bare Mach-O as "does not seem to be an app".
-        "spctl --assess --type install -vv dist/lotar",
+        "spctl --assess --type install -vv \"dist/$bin\"",
         "source=Notarized Developer ID",
         "shasum -a 256 \"$NAME.tar.gz\" > \"$NAME.sha256\"",
     ] {

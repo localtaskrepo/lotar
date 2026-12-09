@@ -77,9 +77,14 @@ function Install-Lotar {
         New-Item -ItemType Directory -Path $InstallDir -Force | Out-Null
         $exe = Join-Path $InstallDir 'lotar.exe'
         try {
+            # lotar looks for lotar-agent-wrapper.exe beside itself; releases up to v0.16.13 have none.
+            $wrapper = Join-Path $tmp 'lotar-agent-wrapper.exe'
+            if (Test-Path $wrapper) {
+                Copy-Item -Path $wrapper -Destination (Join-Path $InstallDir 'lotar-agent-wrapper.exe') -Force
+            }
             Copy-Item -Path (Join-Path $tmp 'lotar.exe') -Destination $exe -Force
         } catch {
-            throw "Could not write $exe. If lotar is running (for example lotar serve), stop it and try again. $_"
+            throw "Could not write to $InstallDir. If lotar is running (for example lotar serve or an agent job), stop it and try again. $_"
         }
     } finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

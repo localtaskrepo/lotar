@@ -1,17 +1,18 @@
 title: Agent queue worker fsyncs the queue twice every 300 ms pass while entries wait, also when nothing changed
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T22:45:05.273717+00:00
-modified: 2026-12-09T12:47:56.713991+00:00
+modified: 2026-12-09T13:05:57.021136+00:00
 relationships:
   related:
   - DEV-1186
   - DEV-1239
   - DEV-1247
   - DEV-1267
+  - DEV-1275
+  - DEV-1207
 comments:
 - date: 2026-12-09T11:15:37.507736+00:00
   author: claude
@@ -96,9 +97,53 @@ comments:
     - **Reran:** `npm ci` passed. `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service/)'`: 90 of 90 passed. `cargo clippy -p lotar-agent --all-targets` had no warnings. `rustfmt --check` on the file passed.
     - **Not run:** a Windows compile (no Windows target here) and the full suites (the merge runs them).
     - No minor findings, no tickets filed.
+- date: 2026-12-09T12:58:24.589399+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1240` is in `main`.
+
+    - Rebased `agent/DEV-1240` onto `main` (`f34f86cf19f7`): `49c3924bdcb0`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `49c3924bdcb0`: https://github.com/localtaskrepo/lotar/actions/runs/48305598013
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1240` onto `main` (`6deee1e14e81`): `c7d302fd87c8`
+    - The CI run passed on `49c3924bdcb0`, and the rebase onto `main` was clean: `c7d302fd87c8` landed without a new run
+    - Fast-forwarded `main` to `c7d302fd87c8`
+    - Amended the pending `.tasks` changes into the merged commit: `2148b45d81cb`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: a08fccc13
+      what: DEV-1271 Load supervisor judges other tasks folders' jobs light by its own folder's profiles
+    - hash: 6deee1e14
+      what: DEV-1268 A session agent's start or turn failure names lotar-agent-wrapper, not the agent's program (DEV-1237)
+    - hash: 2148b45d8
+      what: DEV-1240 Agent queue worker fsyncs the queue twice every 300 ms pass while entries wait, also when nothing changed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48305598013, on `49c3924bdcb0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48305598013, on `49c3924bdcb0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48305598013, on `49c3924bdcb0` before a clean rebase'
+- date: 2026-12-09T13:03:54.140342+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 2148b45d81cb1f82d3a997ec55ff8cc674233b19
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A032e66fcc38dbf7694c81aca997f8ce9a486f41c8d2ffa192b53cb48cbd7569b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A38114af2a52b832b40b899587efb2268a5faee8c0877b6e7650fc00c91dcbe4f
+releases:
+- 28
 description: |-
   Found by the DEV-1186 review. Severity: low (cost, not correctness).
 
@@ -115,7 +160,6 @@ description: |-
 tags:
 - backend
 - agent
-- review-returned
 history:
 - at: 2026-12-08T22:45:07.821640+00:00
   actor: claude
@@ -200,3 +244,41 @@ history:
   - field: tags
     old: backend, agent, review-returned, review-passed
     new: backend, agent, review-returned
+- at: 2026-12-09T12:58:26.377672+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, live-pending
+- at: 2026-12-09T13:03:23.708521+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T13:03:54.825055+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T13:03:58.267181+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T13:04:50.213563+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T13:05:05.260446+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-09T13:05:57.021136+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1207"]}'

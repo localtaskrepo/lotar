@@ -69,6 +69,13 @@ jobs:
           echo "$output"
           [[ "$output" == *"${EXPECTED_ARCH}"* ]]
 
+      # Releases after v0.16.13 ship lotar-agent-wrapper beside lotar (DEV-1276);
+      # pull requests test against the latest release, which may predate it.
+      - name: Check lotar-agent-wrapper
+        if: github.event_name == 'workflow_dispatch'
+        shell: sh
+        run: test -x "${RUNNER_TEMP:-/tmp}/lotar-bin/lotar-agent-wrapper"
+
   install-script-windows:
     name: install.ps1 (${{ matrix.runner }}, ${{ matrix.shell }})
     runs-on: ${{ matrix.runner }}
@@ -130,6 +137,13 @@ jobs:
           Write-Host ("PE machine 0x{0:X4}, expected 0x{1:X4}" -f $machine, $expected)
           if ($machine -ne $expected) { throw 'The installed lotar.exe is not built for this CPU' }
 
+      # Releases after v0.16.13 ship lotar-agent-wrapper.exe beside lotar.exe (DEV-1276).
+      - name: Check lotar-agent-wrapper
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          $wrapper = Join-Path $env:LOCALAPPDATA 'Programs\lotar\lotar-agent-wrapper.exe'
+          if (-not (Test-Path $wrapper)) { throw "$wrapper is missing" }
+
   armv7-emulated:
     name: Linux armv7 (QEMU) install.sh and npm
     # There is no 32-bit ARM runner, so the release's armv7 build runs under
@@ -156,6 +170,7 @@ jobs:
             sh /src/site/install.sh --to /tmp/lotar-bin
             /tmp/lotar-bin/lotar --version
             if [ -n "${LOTAR_VERSION:-}" ]; then /tmp/lotar-bin/lotar --version | grep -q "${LOTAR_VERSION#v}"; fi
+            test -x /tmp/lotar-bin/lotar-agent-wrapper
           '
 
       - name: npm in Debian armv7
@@ -218,11 +233,11 @@ jobs:
           # The single-quoted scripts expand $PACKAGE and $TAG inside the container.
           # shellcheck disable=SC2016
           if [ "$FORMAT" = deb ]; then
-            script='apt-get install -y -qq "/pkg/$PACKAGE" && lotar --version | grep -q "${TAG#v}" && apt-get remove -y -qq lotar && ! test -e /usr/bin/lotar'
+            script='apt-get install -y -qq "/pkg/$PACKAGE" && lotar --version | grep -q "${TAG#v}" && test -x /usr/bin/lotar-agent-wrapper && apt-get remove -y -qq lotar && ! test -e /usr/bin/lotar && ! test -e /usr/bin/lotar-agent-wrapper'
           else
             # As documented: dnf installs the local package. RPM 6 (Fedora 45+)
             # refuses `rpm -i` of a package without a GPG signature.
-            script='dnf install -y -q "/pkg/$PACKAGE" && lotar --version | grep -q "${TAG#v}" && dnf remove -y -q lotar && ! test -e /usr/bin/lotar'
+            script='dnf install -y -q "/pkg/$PACKAGE" && lotar --version | grep -q "${TAG#v}" && test -x /usr/bin/lotar-agent-wrapper && dnf remove -y -q lotar && ! test -e /usr/bin/lotar && ! test -e /usr/bin/lotar-agent-wrapper'
           fi
           docker run --rm ${PLATFORM:+--platform "$PLATFORM"} -e PACKAGE -e TAG -v "$PWD:/pkg:ro" "$IMAGE" bash -c "$script"
 
@@ -261,4 +276,6 @@ jobs:
           fi
           # Only the package for this platform is installed.
           ls "$(npm root --global)/@localtaskrepo/lotar/node_modules/@localtaskrepo"
+          # Its bin folder holds lotar-agent-wrapper beside lotar (DEV-1276).
+          ls "$(npm root --global)"/@localtaskrepo/lotar/node_modules/@localtaskrepo/lotar-*/bin/lotar-agent-wrapper*
           npx --yes "$spec" --version

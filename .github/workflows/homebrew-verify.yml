@@ -154,6 +154,12 @@ jobs:
           echo "lotar resolved to: $lotar_path"
           lotar_output="$(lotar --version)"
           echo "$lotar_output"
+          # lotar looks for lotar-agent-wrapper in its own folder (DEV-1276).
+          wrapper_path="$(dirname "$(realpath "$lotar_path")")/lotar-agent-wrapper"
+          if [ ! -x "$wrapper_path" ]; then
+            echo "$wrapper_path is missing" >&2
+            exit 1
+          fi
           if [ -n "${LOTAR_VERSION:-}" ] && ! grep -q "${LOTAR_VERSION}" <<<"$lotar_output"; then
             echo "Expected version ${LOTAR_VERSION} not found in output" >&2
             exit 1
@@ -195,6 +201,16 @@ jobs:
           for expected in "Identifier=net.pyxzl.lotar" "TeamIdentifier=3HKD37M482"; do
             if ! grep -qx "$expected" <<<"$details"; then
               echo "Signature mismatch: expected ${expected}" >&2
+              exit 1
+            fi
+          done
+          wrapper_path="$(dirname "$lotar_path")/lotar-agent-wrapper"
+          codesign --verify --strict --verbose=2 "$wrapper_path"
+          details="$(codesign -dvv "$wrapper_path" 2>&1)"
+          echo "$details"
+          for expected in "Identifier=net.pyxzl.lotar-agent-wrapper" "TeamIdentifier=3HKD37M482"; do
+            if ! grep -qx "$expected" <<<"$details"; then
+              echo "Wrapper signature mismatch: expected ${expected}" >&2
               exit 1
             fi
           done

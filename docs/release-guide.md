@@ -10,6 +10,7 @@ automation and the manual checks to run after every tag.
   pushed (for example `v0.6.3`); tag a commit on `main`, the workflow doesn't check the branch.
 - **Artifacts produced**:
   - Signed tarballs/zips for every supported target, attached to the GitHub Release page.
+    Each holds `lotar` and `lotar-agent-wrapper` (DEV-1276).
     The macOS binaries inside are also signed with the owner's Developer ID and notarized by
     Apple; see [macOS Signing](#macos-signing).
   - Signed `.deb` and `.rpm` packages for x64 and arm64, plus a `.deb` for armv7 (armhf), built with nfpm from the static
@@ -142,14 +143,18 @@ release ticket is in its own release.
 
 ## macOS Signing
 
-`sign-macos` signs the binary in each macOS archive with the Developer ID Application
+`sign-macos` signs both binaries in each macOS archive with the Developer ID Application
 certificate `Developer ID Application: Ravi Gairola (3HKD37M482)`, under the fixed
-identifier `net.pyxzl.lotar`, with the hardened runtime and a secure timestamp. It then has
-Apple notarize it. macOS ties firewall and file-access (TCC, Dropbox) grants to the
+identifiers `net.pyxzl.lotar` and `net.pyxzl.lotar-agent-wrapper`, with the hardened runtime
+and a secure timestamp. It then has Apple notarize them in one submission. macOS ties firewall and file-access (TCC, Dropbox) grants to the
 signature's team ID and identifier, so with this signature an upgraded `lotar` keeps the
 grants of the version before. With the linker's ad-hoc signature every release was a new
 program to macOS, which asked again (DEV-482). Never change the identifier: users would
 lose their grants once more.
+
+`lotar-agent-wrapper` ships beside `lotar` in every archive and package, since `lotar` looks for it in
+its own folder: it ends an ACP agent or command runner, with what that started, once the `lotar`
+that started it is gone (DEV-1237, DEV-1276).
 
 A bare binary can't be stapled, so the notarization ticket is not in the archive; Gatekeeper
 looks it up online the first time the binary runs.
@@ -319,7 +324,9 @@ publisher matching this repository and `release.yml`, or its configuration expir
 4. On this Mac, `brew upgrade lotar` and check that `lotar --version` prints the new version,
    and that `codesign -dvv /opt/homebrew/opt/lotar/bin/lotar` shows
    `Authority=Developer ID Application: Ravi Gairola (3HKD37M482)`,
-   `Identifier=net.pyxzl.lotar` and `TeamIdentifier=3HKD37M482`.
+   `Identifier=net.pyxzl.lotar` and `TeamIdentifier=3HKD37M482`, and that
+   `codesign -dvv /opt/homebrew/opt/lotar/bin/lotar-agent-wrapper` shows
+   `Identifier=net.pyxzl.lotar-agent-wrapper`.
    Then close the release ticket (`lotar status DEV-R Done`): that starts the checks of the
    [tickets waiting for it](#tickets-waiting-for-a-release). Create the next release's ticket.
 
@@ -380,7 +387,8 @@ What it does:
    the formula's `brew test`, then runs `lotar --version` to confirm the installation.
 3. Uses `file` to ensure the binary architecture matches the runner, and on macOS checks that
    the binary carries the Developer ID signature (`Identifier=net.pyxzl.lotar`,
-   `TeamIdentifier=3HKD37M482`).
+   `TeamIdentifier=3HKD37M482`). It also checks that `lotar-agent-wrapper` sits beside `lotar`,
+   on macOS signed as `net.pyxzl.lotar-agent-wrapper`.
 4. Uploads Homebrew logs, the tapped repo, and the installed Cellar contents for post-run
    inspection.
 
