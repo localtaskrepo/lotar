@@ -26,6 +26,9 @@ pub(super) fn process_pending_queue() {
             // removes idle builds outside this lock. A paused queue holds the
             // jobs in its scope until it ends, but one of them takes its due
             // try when no queue entry waits for it (DEV-604).
+            // Whether a merge would wait for the check lock, asked once a
+            // pass: the first merge asked keeps its place in the lock's line.
+            let lock_looked = std::cell::Cell::new(None::<bool>);
             let next =
                 registry.pending_queue.iter().enumerate().filter(|(_, pending)| locked.contains(pending.tasks_dir.as_path())).find_map(|(index, pending)| {
                     let pauses = AgentQueueService::pauses(&pending.tasks_dir);
@@ -39,14 +42,21 @@ pub(super) fn process_pending_queue() {
                     // A merge that would wait for the machine's check lock
                     // waits; one placed on an agent host below takes the
                     // host's lock instead, unless lotar's own merge runs
-                    // checks here first (DEV-1137).
-                    let lock_gated = pending.is_merge_job && AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id);
-                    let lock_waits = || AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, &pending.ticket_id, false).is_some();
-                    if pending.is_merge_job
-                        && (merge_busy || (lock_gated && AgentJobService::merge_checks_here_first(&pending.tasks_dir, &pending.ticket_id) && lock_waits()))
-                    {
+                    // checks here first (DEV-1137). Asked once it is placed,
+                    // so only a merge nothing else holds keeps its place in
+                    // the lock's line (DEV-1192).
+                    if pending.is_merge_job && merge_busy {
                         return None;
                     }
+                    let lock_gated = pending.is_merge_job && AgentJobService::merge_takes_check_lock(&pending.tasks_dir, &pending.ticket_id);
+                    let checks_here_first = lock_gated && AgentJobService::merge_checks_here_first(&pending.tasks_dir, &pending.ticket_id);
+                    let lock_waits = || {
+                        let waits = lock_looked
+                            .get()
+                            .unwrap_or_else(|| AgentJobService::merge_waits_for_check_lock(&pending.tasks_dir, &pending.ticket_id, false, true).is_some());
+                        lock_looked.set(Some(waits));
+                        waits
+                    };
                     // The provider's slot under the machine's ledger, so another
                     // tasks folder's worker counts it (DEV-987). Taken before the
                     // held try, which holds the ledger while it places the job.
@@ -97,7 +107,12 @@ pub(super) fn process_pending_queue() {
                             )
                         };
                         // On this Mac, a merge waits for its check lock.
-                        placed && !(lock_gated && crate::services::agent_hosts::job_host(&pending.job_id).is_none() && lock_waits())
+                        let on_host = crate::services::agent_hosts::job_host(&pending.job_id).is_some();
+                        if placed && lock_gated && (checks_here_first || !on_host) && lock_waits() {
+                            crate::services::agent_hosts::release(&pending.job_id);
+                            return false;
+                        }
+                        placed
                     };
                     let starts = if pauses.iter().any(|pause| pause.holds(&scope)) {
                         AgentQueueService::take_held_try(

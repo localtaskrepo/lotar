@@ -845,7 +845,7 @@ impl Merge<'_> {
             std::process::id(),
             jiff::Timestamp::now().strftime("%H:%M UTC")
         );
-        match check_lock::for_job(self.job_id, self.tasks_dir, self.settings.check_cores, &holder, |line| self.progress(line)) {
+        match check_lock::for_job(self.job_id, self.tasks_dir, self.ticket_id, self.settings.check_cores, &holder, |line| self.progress(line)) {
             check_lock::ForJob::Held(lock, waited) => {
                 if let Some((held_by, waited)) = waited {
                     self.done.push(format!("Waited {} for the machine's check lock, held by {held_by}", check_lock::duration_text(waited)));
@@ -861,6 +861,7 @@ impl Merge<'_> {
                 Ok(false)
             }
             check_lock::ForJob::Cancelled => Err(Stop::Cancelled),
+            check_lock::ForJob::TimedOut(why) => Err(hand_off(why)),
         }
     }
 

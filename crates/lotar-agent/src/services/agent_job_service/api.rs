@@ -340,11 +340,15 @@ impl AgentJobService {
                 }
             };
             let merge_slot_busy = is_merge_job && has_active_merge_job(&registry);
-            let merge_lock_wait = merge_lock_gated
+            // Asked only when nothing else queues the job, as asking keeps
+            // its place in the lock's line (DEV-1192).
+            let held_otherwise = slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy;
+            let merge_lock_wait = !held_otherwise
+                && merge_lock_gated
                 && (checks_here_first || crate::services::agent_hosts::job_host(&job_id).is_none())
-                && Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, false).is_some();
+                && Self::merge_waits_for_check_lock(tasks_dir, &ticket_id, false, true).is_some();
 
-            should_queue = respect_limits && (slots_lock.is_none() || memory_hold || held || slot_wait.is_some() || merge_slot_busy || merge_lock_wait);
+            should_queue = respect_limits && (held_otherwise || merge_lock_wait);
             if should_queue {
                 crate::services::agent_hosts::release(&job_id);
             } else if let Some(slots) = provider_slots.as_mut().filter(|_| crate::services::agent_hosts::job_host(&job_id).is_none()) {
@@ -676,7 +680,7 @@ impl AgentJobService {
             return Some(format!("it waits while the queue is {}", pause.summary()));
         }
         if let Some(reason) = (is_merge_job && Self::merge_takes_check_lock(&tasks_dir, &ticket_id))
-            .then(|| Self::merge_waits_for_check_lock(&tasks_dir, &ticket_id, true))
+            .then(|| Self::merge_waits_for_check_lock(&tasks_dir, &ticket_id, true, false))
             .flatten()
         {
             return Some(format!("it is {reason}"));
@@ -995,15 +999,22 @@ impl AgentJobService {
     /// once. Its entry waits in the queue meanwhile, holding no slot. A
     /// merge job of the tasks folder that runs on this Mac goes first, as
     /// it takes the lock between its rebase and its checks; then the lock's
-    /// holder and its line (DEV-1053). `named` asks the holder its name.
-    /// A merge whose checks run on GitHub Actions doesn't ask: see
-    /// [`Self::merge_takes_check_lock`].
-    pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, named: bool) -> Option<String> {
+    /// holder and the runs ahead of it in its line (DEV-1053). `named` asks
+    /// the holder its name. `join`: once only the lock holds it, the queue
+    /// worker keeps the merge's place in that line, made the first time and
+    /// touched each round, so runs that start waiting later go after it;
+    /// its job takes it over (DEV-1192). A merge whose checks run on GitHub Actions doesn't ask:
+    /// see [`Self::merge_takes_check_lock`].
+    pub fn merge_waits_for_check_lock(tasks_dir: &std::path::Path, ticket_id: &str, named: bool, join: bool) -> Option<String> {
+        // Before it joins the line: a queued merge's file kept fresh while
+        // the running merge rebases and installs would go ahead of that
+        // merge's own checks (DEV-1192).
         if let Some(job) = crate::services::agent_active_jobs::list(tasks_dir).into_iter().find(|job| takes_over_as_merge_job(job) && job.host.is_none()) {
             return Some(format!("waiting for the merge job {} of {} to end: one merge at a time takes the machine's check lock", job.job_id, job.ticket_id));
         }
+        let own = check_lock::queued_merge(ticket_id, join);
         let cores = merge_settings(tasks_dir, ticket_id).and_then(|merge| merge.check_cores);
-        check_lock::taken_by(cores, named).map(|taken| format!("waiting for the machine's check lock, {taken}"))
+        check_lock::taken_by(cores, named, own.as_deref()).map(|taken| format!("waiting for the machine's check lock, {taken}"))
     }
 }
 

@@ -232,8 +232,10 @@ function listen(port, line) {
         // A probe that drops its connection unread (lotar's queue worker) resets it: ignored, else it ends the
         // run that holds the lock (DEV-1130).
         const server = createServer((socket) => socket.on('error', () => {}).end(`${line()}\n`));
+        // Only a sandbox that forbids listening runs without the lock; any other error (in use, EMFILE,
+        // EADDRNOTAVAIL) is tried again until MAX_WAIT_MS (DEV-1192).
         server.once('error', (/** @type {NodeJS.ErrnoException} */ error) =>
-            resolve(error.code === 'EADDRINUSE' ? { busy: true } : { error }),
+            resolve(error.code === 'EPERM' || error.code === 'EACCES' ? { error } : { busy: true }),
         );
         server.listen({ port, host: '127.0.0.1', exclusive: true }, () => {
             server.unref();

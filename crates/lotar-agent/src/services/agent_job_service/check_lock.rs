@@ -59,6 +59,8 @@ const RETRY: Duration = Duration::from_millis(500);
 const HOLDER_TIMEOUT: Duration = Duration::from_secs(1);
 /// A queue entry no waiting run touched for this long belongs to a run that ended.
 const STALE: Duration = Duration::from_secs(30);
+/// How long a run waits for the lock before it gives up, as `scripts/check-lock.mjs`'s `MAX_WAIT_MS` (DEV-1192).
+const MAX_WAIT: Duration = Duration::from_secs(90 * 60);
 /// How long a check may hold the lock (DEV-1153): minutes, or with `s`, `m` or `h`; `0` without a limit.
 pub(super) const MAX_ENV: &str = "LOTAR_CHECK_LOCK_MAX";
 /// How long a check may hold the lock without CPU progress, read as [`MAX_ENV`].
@@ -125,9 +127,11 @@ impl Drop for CheckLock {
 
 pub(super) enum Acquired {
     Held(CheckLock),
-    /// A port can't be opened for another reason than being in use.
+    /// Listening on a port isn't permitted (a sandbox).
     Unavailable(String),
     Cancelled,
+    /// The lock stayed held past the wait's limit: whom by, and how to find it (DEV-1192).
+    TimedOut(String),
 }
 
 /// The lock's port: `LOTAR_CHECK_LOCK_PORT` when set, else [`PORT`].
@@ -200,13 +204,17 @@ pub(super) enum ForJob {
     /// The port can't be opened: the job goes on without the lock (why).
     Unavailable(String),
     Cancelled,
+    /// The lock stayed held past the wait's limit (why).
+    TimedOut(String),
 }
 
-/// Take `cores` of the lock (unset: all of it) for job `job_id` as
-/// `holder`, waiting while other runs hold too many; `progress` logs the
-/// wait and each step up in line. Cancelling the job ends the wait, also
-/// `lotar agent cancel` from another process.
-pub(super) fn for_job(job_id: &str, tasks_dir: &Path, cores: Option<usize>, holder: &str, progress: impl Fn(&str)) -> ForJob {
+/// Take `cores` of the lock (unset: all of it) for the merge job `job_id`
+/// of `ticket_id` as `holder`, waiting while other runs hold too many;
+/// `progress` logs the wait and each step up in line. The job takes over
+/// the place its queue entry kept in line ([`queued_merge`], DEV-1192).
+/// Cancelling the job ends the wait, also `lotar agent cancel` from another
+/// process; after [`MAX_WAIT`] it gives up.
+pub(super) fn for_job(job_id: &str, tasks_dir: &Path, ticket_id: &str, cores: Option<usize>, holder: &str, progress: impl Fn(&str)) -> ForJob {
     if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
         return ForJob::HeldAbove;
     }
@@ -219,7 +227,8 @@ pub(super) fn for_job(job_id: &str, tasks_dir: &Path, cores: Option<usize>, hold
         }
         progress(&waiting_line(ports, cores, &wait));
     };
-    match acquire(ports, cores, &queue_dir(ports.port), holder, waiting, || super::wait_cancelled(job_id, tasks_dir)) {
+    let cancelled = || super::wait_cancelled(job_id, tasks_dir);
+    match acquire_in(ports, cores, &queue_dir(ports.port), holder, WaitFor { max: MAX_WAIT, merge_of: Some(ticket_id) }, waiting, cancelled) {
         Acquired::Held(lock) => {
             let waited = lock.waited.map(|waited| {
                 progress(&format!("Took the check lock after {}", duration_text(waited)));
@@ -229,6 +238,7 @@ pub(super) fn for_job(job_id: &str, tasks_dir: &Path, cores: Option<usize>, hold
         }
         Acquired::Unavailable(err) => ForJob::Unavailable(format!("port {} can't be opened ({err})", ports.port)),
         Acquired::Cancelled => ForJob::Cancelled,
+        Acquired::TimedOut(why) => ForJob::TimedOut(why),
     }
 }
 
@@ -264,7 +274,8 @@ pub(super) fn run_command(command: &[String], cores: Option<usize>, progress: im
 fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], limits: Limits, progress: impl Fn(&str)) -> Result<i32, String> {
     let dir = std::env::current_dir().map(|dir| dir.display().to_string()).unwrap_or_default();
     let holder = format!("the check `{}` in {dir} (pid {}), since {}", command.join(" "), std::process::id(), jiff::Timestamp::now().strftime("%H:%M UTC"));
-    let lock = match acquire(ports, cores, queue, &holder, |wait| progress(&waiting_line(ports, cores, &wait)), || signalled().is_some()) {
+    let waiting = |wait: Waiting| progress(&waiting_line(ports, cores, &wait));
+    let lock = match acquire_in(ports, cores, queue, &holder, WaitFor { max: MAX_WAIT, merge_of: None }, waiting, || signalled().is_some()) {
         Acquired::Held(lock) => {
             if let Some(waited) = lock.waited {
                 progress(&format!("Took the check lock after {}", duration_text(waited)));
@@ -276,6 +287,7 @@ fn run_on(ports: Ports, cores: usize, queue: &Path, command: &[String], limits: 
             None
         }
         Acquired::Cancelled => return Err("the wait for the machine's check lock was cancelled".to_string()),
+        Acquired::TimedOut(why) => return Err(why),
     };
     run_in(lock, command, limits, progress)
 }
@@ -475,35 +487,87 @@ fn exit_code(status: std::process::ExitStatus) -> i32 {
 /// started now would wait for (DEV-1076): the holders of the cores it
 /// lacks (`named`: their lines, else "another check run"), or the first run
 /// in its line; `None` when its share is free and no run waits, or the
-/// lotar run that started this one holds it. It reads without joining the
-/// line, so a queue worker keeps a merge entry queued, holding no slot,
-/// until the job would take the lock at once.
-pub(super) fn taken_by(cores: Option<usize>, named: bool) -> Option<String> {
+/// lotar run that started this one holds it. A queue worker keeps a merge
+/// entry queued, holding no slot, until the job would take the lock at
+/// once; `own` is the entry's place in line ([`queued_merge`]): only runs
+/// ahead of it count.
+pub(super) fn taken_by(cores: Option<usize>, named: bool, own: Option<&str>) -> Option<String> {
     if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
         return None;
     }
     let ports = Ports::machine();
-    taken_on(ports, ports.share(cores), &queue_dir(ports.port), named)
+    taken_on(ports, ports.share(cores), &queue_dir(ports.port), named, own)
 }
 
-fn taken_on(ports: Ports, cores: usize, queue: &Path, named: bool) -> Option<String> {
-    let answers = |port: u16| TcpStream::connect_timeout(&address(port), HOLDER_TIMEOUT).is_ok();
-    if answers(ports.port) || ports.cores().filter(|core| !answers(*core)).count() < cores {
+/// Whether the ports hold `cores` free: each is tried as [`take`] tries it
+/// (DEV-1192), so a program that listens on all addresses, which doesn't
+/// keep a run from binding 127.0.0.1 on macOS, doesn't hold it either.
+fn taken_on(ports: Ports, cores: usize, queue: &Path, named: bool, own: Option<&str>) -> Option<String> {
+    let free = |port: u16| !matches!(bind(port), Ok(None));
+    if !free(ports.port) || ports.cores().filter(|core| free(*core)).count() < cores {
         let holder = named.then(|| holders(ports)).flatten().unwrap_or_else(|| "another check run".to_string());
         return Some(format!("held by {holder}"));
     }
-    first_in_line(queue).map(|first| format!("{first} waits for it first"))
+    first_in_line(queue, own).map(|first| format!("{first} waits for it first"))
 }
 
-/// The line of the first live run in the lock's line, `None` when none waits.
-fn first_in_line(queue: &Path) -> Option<String> {
+/// The place in line a queued merge of `ticket_id` keeps for its job
+/// (DEV-1192): `join` (the queue worker, each round the merge waits for the
+/// lock) makes its file or touches it, so runs that start waiting later
+/// wait behind it; else only a fresh one is read. `None` under a lock held
+/// above, or where the queue can't be written.
+pub(super) fn queued_merge(ticket_id: &str, join: bool) -> Option<String> {
+    if std::env::var(HELD_ENV).is_ok_and(|held| held == "1") {
+        return None;
+    }
+    let queue = queue_dir(port());
+    if join { join_merge_line(&queue, ticket_id) } else { merge_line(&queue, ticket_id) }
+}
+
+/// The end of a queued merge's file name: names sort by the time before it.
+fn merge_suffix(ticket_id: &str) -> String {
+    let ticket: String = ticket_id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    format!("-merge-{ticket}")
+}
+
+/// The fresh file of the queued merge of `ticket_id` in `queue`.
+fn merge_line(queue: &Path, ticket_id: &str) -> Option<String> {
+    let suffix = merge_suffix(ticket_id);
+    let now = SystemTime::now();
+    std::fs::read_dir(queue)
+        .ok()?
+        .flatten()
+        .filter(|item| item.metadata().and_then(|meta| meta.modified()).is_ok_and(|at| now.duration_since(at).unwrap_or_default() < STALE))
+        .filter_map(|item| item.file_name().into_string().ok())
+        .filter(|name| name.starts_with(|c: char| c.is_ascii_digit()) && name.ends_with(&suffix))
+        .min()
+}
+
+/// Touch the queued merge's file in `queue`, or make it, named by now.
+fn join_merge_line(queue: &Path, ticket_id: &str) -> Option<String> {
+    if let Some(name) = merge_line(queue, ticket_id)
+        && std::fs::File::options().write(true).open(queue.join(&name)).and_then(|file| file.set_modified(SystemTime::now())).is_ok()
+    {
+        return Some(name);
+    }
+    let millis = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_millis();
+    // Pid 0: a run that starts waiting in the same millisecond goes after it.
+    let name = format!("{millis:015}-0000000000{}", merge_suffix(ticket_id));
+    let line = format!("lotar's queued merge of {ticket_id} (it waits in the agent queue)");
+    std::fs::create_dir_all(queue).and_then(|()| std::fs::write(queue.join(&name), line)).ok()?;
+    Some(name)
+}
+
+/// The line of the first live run in the lock's line (ahead of `own` when
+/// set), `None` when none waits.
+fn first_in_line(queue: &Path, own: Option<&str>) -> Option<String> {
     let now = SystemTime::now();
     let mut waiting: Vec<(String, PathBuf)> = std::fs::read_dir(queue)
         .ok()?
         .flatten()
         .filter(|item| item.metadata().and_then(|meta| meta.modified()).is_ok_and(|at| now.duration_since(at).unwrap_or_default() < STALE))
         .filter_map(|item| Some((item.file_name().into_string().ok()?, item.path())))
-        .filter(|(name, _)| name.starts_with(|c: char| c.is_ascii_digit()))
+        .filter(|(name, _)| name.starts_with(|c: char| c.is_ascii_digit()) && own.is_none_or(|own| name.as_str() < own))
         .collect();
     waiting.sort();
     let (_, path) = waiting.into_iter().next()?;
@@ -540,19 +604,22 @@ pub(super) enum Waiting<'a> {
 /// Take `cores` of the lock on `ports`, waiting while other runs hold too
 /// many. Waiters take it in the order they started waiting (DEV-1053):
 /// each joins the queue in `queue`, and only the first one tries to take
-/// its share, so smaller runs behind a large one never pass it. `waiting`
-/// hears the wait start and each step up in line; `cancelled` ends the wait.
-pub(super) fn acquire(
+/// its share, so smaller runs behind a large one never pass it.
+/// `waiting` hears the wait start and each step up in line; `cancelled`
+/// ends the wait, and `wait` says when it gives up and which queued merge's
+/// place it takes over.
+pub(super) fn acquire_in(
     ports: Ports,
     cores: usize,
     queue: &Path,
     holder: &str,
+    wait: WaitFor,
     mut waiting: impl FnMut(Waiting),
     mut cancelled: impl FnMut() -> bool,
 ) -> Acquired {
     let line = ports.line(holder, cores);
     let started = Instant::now();
-    let entry = Entry::join(queue, &line);
+    let entry = wait.merge_of.and_then(|ticket| Entry::adopt(queue, ticket, &line)).or_else(|| Entry::join(queue, &line));
     let (mut told, mut asked, mut last_place) = (false, false, None);
     let (mut named_holder, mut asked_at) = (None::<String>, Instant::now());
     loop {
@@ -596,15 +663,35 @@ pub(super) fn acquire(
         if cancelled() {
             return Acquired::Cancelled;
         }
+        if started.elapsed() >= wait.max {
+            let holder = holders(ports).or(named_holder).unwrap_or_else(|| "another check run".to_string());
+            let port = ports.port;
+            return Acquired::TimedOut(format!(
+                "The machine's check lock (port {port}) stayed held for {} by {holder}; find it with `lsof -i :{port}`",
+                duration_text(wait.max)
+            ));
+        }
         std::thread::sleep(RETRY);
     }
+}
+
+/// How a run waits for the lock (DEV-1192).
+#[derive(Debug, Clone, Copy)]
+pub(super) struct WaitFor<'a> {
+    /// It gives up after this long.
+    max: Duration,
+    /// A merge job of this ticket takes over the place its queue entry
+    /// kept in line ([`queued_merge`]).
+    merge_of: Option<&'a str>,
 }
 
 /// What a try to take a share ended with.
 enum Take {
     Held(Vec<TcpListener>),
-    /// Other runs hold too many cores, or a run of an older lotar the whole lock.
+    /// Other runs hold too many cores, or a run of an older lotar the whole
+    /// lock, or a port can't be bound for now (DEV-1192).
     Busy,
+    /// Listening isn't permitted.
     Unavailable(String),
 }
 
@@ -636,13 +723,16 @@ fn take(ports: Ports, cores: usize) -> Take {
     if taken == cores { Take::Held(held) } else { Take::Busy }
 }
 
-/// Listen on `port`: `None` when another run does.
+/// Listen on `port`: `None` when another run does, or it can't for now.
 fn bind(port: u16) -> Result<Option<TcpListener>, String> {
-    match TcpListener::bind(address(port)) {
-        Ok(listener) => Ok(Some(listener)),
-        Err(err) if err.kind() == ErrorKind::AddrInUse => Ok(None),
-        Err(err) => Err(err.to_string()),
-    }
+    TcpListener::bind(address(port)).map(Some).or_else(|err| bind_failed(&err))
+}
+
+/// A failed bind: only a sandbox that forbids listening (EPERM, EACCES)
+/// runs without the lock; anything else (in use, EMFILE, EADDRNOTAVAIL) is
+/// tried again, up to [`MAX_WAIT`] (DEV-1192).
+fn bind_failed(err: &std::io::Error) -> Result<Option<TcpListener>, String> {
+    if err.kind() == ErrorKind::PermissionDenied { Err(err.to_string()) } else { Ok(None) }
 }
 
 fn address(port: u16) -> SocketAddr {
@@ -683,6 +773,14 @@ struct Entry {
 }
 
 impl Entry {
+    /// The fresh file the queued merge of `ticket_id` kept, now saying `holder`.
+    fn adopt(queue: &Path, ticket_id: &str, holder: &str) -> Option<Self> {
+        let name = merge_line(queue, ticket_id)?;
+        let entry = Self { path: queue.join(&name), name, line: holder.to_string() };
+        std::fs::write(&entry.path, &entry.line).ok()?;
+        Some(entry)
+    }
+
     fn join(queue: &Path, holder: &str) -> Option<Self> {
         static SEQUENCE: AtomicU32 = AtomicU32::new(0);
         let millis = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_millis();
@@ -823,6 +921,11 @@ mod tests {
     /// The ports of a lock with one core, as before shares (DEV-1078).
     pub(super) fn free_port() -> Ports {
         free_ports(1)
+    }
+
+    /// A run that is no merge job's, waiting up to [`MAX_WAIT`].
+    fn acquire(ports: Ports, cores: usize, queue: &Path, holder: &str, waiting: impl FnMut(Waiting), cancelled: impl FnMut() -> bool) -> Acquired {
+        acquire_in(ports, cores, queue, holder, WaitFor { max: MAX_WAIT, merge_of: None }, waiting, cancelled)
     }
 
     fn queue() -> tempfile::TempDir {
@@ -972,11 +1075,11 @@ mod tests {
         assert_eq!(first.waited, None);
         assert_eq!(second.waited, None);
         assert!(TcpStream::connect_timeout(&address(port.port), HOLDER_TIMEOUT).is_err(), "runs with a share leave the base port free");
-        let held = taken_on(port, 4, queue.path(), true).expect("the whole budget is taken");
+        let held = taken_on(port, 4, queue.path(), true, None).expect("the whole budget is taken");
         assert!(held.contains("small one, with 2 of 4 cores") && held.contains("small two, with 2 of 4 cores"), "{held}");
-        assert_eq!(taken_on(port, 1, queue.path(), true).as_deref(), Some("held by small one, with 2 of 4 cores and small two, with 2 of 4 cores"));
+        assert_eq!(taken_on(port, 1, queue.path(), true, None).as_deref(), Some("held by small one, with 2 of 4 cores and small two, with 2 of 4 cores"));
         drop(first);
-        assert_eq!(taken_on(port, 2, queue.path(), true), None, "two cores are free again");
+        assert_eq!(taken_on(port, 2, queue.path(), true, None), None, "two cores are free again");
         drop(second);
         let Acquired::Held(_whole) = acquire(port, 4, queue.path(), "whole", |_| {}, || false) else { panic!("the whole budget") };
         assert!(TcpStream::connect_timeout(&address(port.port), HOLDER_TIMEOUT).is_ok(), "a run with the whole budget holds the base port");
@@ -1032,20 +1135,87 @@ mod tests {
     #[test]
     fn a_free_lock_with_no_line_is_taken_by_nobody_a_holder_or_a_waiter_is_named() {
         let (port, queue) = (free_port(), queue());
-        assert_eq!(taken_on(port, port.budget, queue.path(), true), None, "free, nobody waits");
+        assert_eq!(taken_on(port, port.budget, queue.path(), true, None), None, "free, nobody waits");
         let stale = queue.path().join("000000000000001-0000000001-0000");
         std::fs::write(&stale, "a run that ended").expect("stale entry");
         std::fs::File::options().write(true).open(&stale).expect("open").set_modified(SystemTime::now() - STALE * 2).expect("age it");
         std::fs::write(queue.path().join("000000000000002-0000000001-0000"), "DEV-1's merge checks (pid 1)").expect("waiter");
         std::fs::write(queue.path().join("000000000000003-0000000001-0000"), "DEV-2's merge checks (pid 2)").expect("waiter");
-        assert_eq!(taken_on(port, port.budget, queue.path(), true).as_deref(), Some("DEV-1's merge checks (pid 1) waits for it first"));
+        assert_eq!(taken_on(port, port.budget, queue.path(), true, None).as_deref(), Some("DEV-1's merge checks (pid 1) waits for it first"));
         assert!(stale.exists(), "a reading leaves the line as it is");
         let Acquired::Held(lock) = acquire(port, port.budget, &queue.path().join("own"), "DEV-3's merge checks (pid 3)", |_| {}, || false) else {
             panic!("the free lock")
         };
-        assert_eq!(taken_on(port, port.budget, queue.path(), true).as_deref(), Some("held by DEV-3's merge checks (pid 3)"));
-        assert_eq!(taken_on(port, port.budget, queue.path(), false).as_deref(), Some("held by another check run"), "unnamed: no wait for the holder's line");
+        assert_eq!(taken_on(port, port.budget, queue.path(), true, None).as_deref(), Some("held by DEV-3's merge checks (pid 3)"));
+        assert_eq!(
+            taken_on(port, port.budget, queue.path(), false, None).as_deref(),
+            Some("held by another check run"),
+            "unnamed: no wait for the holder's line"
+        );
         drop(lock);
+    }
+
+    /// DEV-1192: a queued merge keeps a place in line, so a run that starts
+    /// waiting later waits behind it, and its job takes that place over.
+    #[test]
+    fn a_queued_merge_keeps_its_place_in_line_for_its_job() {
+        let (port, queue) = (free_port(), queue());
+        let own = join_merge_line(queue.path(), "DEV-7").expect("the merge joins the line");
+        assert_eq!(join_merge_line(queue.path(), "DEV-7").as_deref(), Some(own.as_str()), "a later round touches the same file");
+        assert_eq!(taken_on(port, port.budget, queue.path(), true, Some(&own)), None, "nobody ahead of the merge: its job may start");
+        assert_eq!(
+            taken_on(port, port.budget, queue.path(), true, None).as_deref(),
+            Some("lotar's queued merge of DEV-7 (it waits in the agent queue) waits for it first")
+        );
+        let mut told = None;
+        let later = acquire(port, port.budget, queue.path(), "a later run", |wait| told = started(&wait), || true);
+        assert!(matches!(later, Acquired::Cancelled), "the later run waits behind the merge");
+        assert_eq!(told.as_deref(), Some("lotar's queued merge of DEV-7 (it waits in the agent queue)"));
+        let job = WaitFor { max: MAX_WAIT, merge_of: Some("DEV-7") };
+        let Acquired::Held(lock) = acquire_in(port, port.budget, queue.path(), "DEV-7's merge checks", job, |_| {}, || false) else { panic!("the free lock") };
+        assert_eq!(lock.waited, None, "the job took the merge's place at the head of the line");
+        assert!(!queue.path().join(&own).exists(), "the job left the line with the lock");
+    }
+
+    /// DEV-1192: whether the lock is free is told as a run would take it: a
+    /// program that listens on all addresses holds it only where it keeps a
+    /// run from binding 127.0.0.1 (not on macOS).
+    #[test]
+    fn a_listener_on_all_addresses_holds_the_lock_only_where_it_blocks_a_bind() {
+        let (port, queue) = (free_port(), queue());
+        let wildcard: Vec<_> =
+            std::iter::once(port.port).chain(port.cores()).filter_map(|each| TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, each))).ok()).collect();
+        assert_eq!(wildcard.len(), 1 + port.budget, "all ports bound on all addresses");
+        let probed = taken_on(port, port.budget, queue.path(), false, None);
+        let taken = matches!(take(port, port.budget), Take::Held(_));
+        assert_eq!(probed.is_none(), taken, "the probe agrees with a take: {probed:?}");
+        #[cfg(target_os = "macos")]
+        assert_eq!(probed, None, "a wildcard listener doesn't hold the lock on macOS");
+    }
+
+    /// DEV-1192: a wait gives up after its limit, naming the holder and how to find it.
+    #[test]
+    fn a_wait_past_its_limit_gives_up_naming_the_holder() {
+        let (port, queue) = (free_port(), queue());
+        let Acquired::Held(_holder) = acquire(port, port.budget, queue.path(), "OTHER-1's merge checks (pid 1)", |_| {}, || false) else {
+            panic!("the free lock")
+        };
+        let wait = WaitFor { max: Duration::from_millis(300), merge_of: None };
+        let Acquired::TimedOut(why) = acquire_in(port, port.budget, queue.path(), "me", wait, |_| {}, || false) else { panic!("the wait didn't give up") };
+        let p = port.port;
+        assert_eq!(why, format!("The machine's check lock (port {p}) stayed held for 0 s by OTHER-1's merge checks (pid 1); find it with `lsof -i :{p}`"));
+    }
+
+    /// DEV-1192: only a refused listen runs without the lock; other bind errors are tried again.
+    #[cfg(unix)]
+    #[test]
+    fn only_a_refused_listen_runs_without_the_lock() {
+        for errno in [libc::EADDRINUSE, libc::EMFILE, libc::ENOBUFS, libc::EADDRNOTAVAIL] {
+            assert!(matches!(bind_failed(&std::io::Error::from_raw_os_error(errno)), Ok(None)), "errno {errno} is tried again");
+        }
+        for errno in [libc::EPERM, libc::EACCES] {
+            assert!(bind_failed(&std::io::Error::from_raw_os_error(errno)).is_err(), "errno {errno} runs without the lock");
+        }
     }
 
     /// DEV-1077: a merge agent's check waits for the lock, runs in it with

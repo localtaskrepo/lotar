@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T08:01:00.078785+00:00
-modified: 2026-12-09T10:36:10.640118+00:00
+modified: 2026-12-09T10:57:42.661168+00:00
 relationships:
   related:
   - DEV-1226
@@ -47,6 +47,42 @@ comments:
     - Removal check: I replaced `sweep_leftovers(root, exited)` in `process.rs` with a no-op. The test then failed ("the runner's background sleep outlived its job"). I restored the file and it passed again. No `sleep 600` was left running.
     - Main has since changed the same test file (`4fc801fe0` DEV-1249). `git merge-tree main HEAD` shows the rebase applies without conflicts, and the helpers the test uses (`setup`, `pid_in`, `runs`) are still on main.
     - No stray files and no second branch. Findings: none.
+- date: 2026-12-09T10:57:41.091951+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1264` is in `main`.
+
+    - Rebased `agent/DEV-1264` onto `main` (`c9cc8cc5072e`): `6f45624152d5`
+    - Waited 10 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `6f45624152d5`: https://github.com/localtaskrepo/lotar/actions/runs/48283423001
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1264` onto `main` (`e086a31be90c`): `9d2c9dca3bea`
+    - The CI run passed on `6f45624152d5`, and the rebase onto `main` was clean: `9d2c9dca3bea` landed without a new run
+    - Fast-forwarded `main` to `9d2c9dca3bea`
+    - Amended the pending `.tasks` changes into the merged commit: `b229e6977248`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 2493c84bc
+      what: 'DEV-1269 Load supervisor counts light jobs against its allowance: fix jobs wait and get paused for jobs that add no CPU'
+    - hash: f7f5db893
+      what: 'DEV-1257 Job worktrees copy node_modules: a QIS job takes 1.5 GB, about 100 GB across parked tickets'
+    - hash: e8d2ea1c9
+      what: 'DEV-1270 Docs suggest light: true for review jobs, which compile and run checks here'
+    - hash: e086a31be
+      what: DEV-1170 Job agents' lotar ran without the home config's agent profiles from 2026-12-08 03:57Z
+    - hash: b229e6977
+      what: DEV-1264 A command runner's call to sweep_leftovers has no test through run_command
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283423001, on `6f45624152d5` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283423001, on `6f45624152d5` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283423001, on `6f45624152d5` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02eb1ec9ff2ca1fbf91f41fb8a41ec121ff813da0f67ff98d05f24f6d068c20b
 description: |-
@@ -59,6 +95,7 @@ description: |-
 tags:
 - backend
 - agent
+- live-pending
 history:
 - at: 2026-12-09T08:01:04.337467+00:00
   actor: claude
@@ -108,3 +145,9 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T10:57:42.661168+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
