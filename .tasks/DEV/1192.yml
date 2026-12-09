@@ -1,11 +1,11 @@
 title: 'Check lock: queued merges never join the line, a wildcard listener makes the queue think the lock is held, Rust waits have no limit'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:25:17.213632+00:00
-modified: 2026-12-09T11:16:11.727209+00:00
+modified: 2026-12-09T11:25:37.168846+00:00
 relationships:
   related:
   - DEV-1175
@@ -14,6 +14,7 @@ relationships:
   - DEV-1223
   - DEV-1249
   - DEV-1234
+  - DEV-1189
 comments:
 - date: 2026-12-09T04:33:24.907676+00:00
   author: claude
@@ -422,3 +423,14 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
+- at: 2026-12-09T11:16:45.890294+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-09T11:25:37.168846+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1189"]}'

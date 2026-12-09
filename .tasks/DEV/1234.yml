@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-08T21:00:50.067400+00:00
-modified: 2026-12-09T11:12:55.653473+00:00
+modified: 2026-12-09T11:34:02.921883+00:00
 relationships:
   related:
   - DEV-1142
@@ -64,6 +64,8 @@ relationships:
   - DEV-1258
   - DEV-1264
   - DEV-1270
+  - DEV-1182
+  - DEV-781
 comments:
 - date: 2026-12-09T11:11:28.214506+00:00
   author: claude
@@ -71,6 +73,12 @@ comments:
 - date: 2026-12-09T11:12:55.653473+00:00
   author: claude
   text: 'Step 2, version bump: workspace version and the five =X.Y.Z pins to 0.16.13, Cargo.lock by cargo build (31 s, ok). No local lint, test or smoke (DEV-1152: CI is the gate). Signed commit 724bce387 ''DEV-1234 Release v0.16.13'' pushed to main. Not in it: other sessions'' uncommitted ticket edits, among them DEV-1192.yml with its release entry, which its merge commits.'
+- date: 2026-12-09T11:19:30.075116+00:00
+  author: claude
+  text: 'Step 3, QA: the run on 724bce387 (https://github.com/localtaskrepo/lotar/actions/runs/48289087269) was cancelled by the push of DEV-1182 (8cd921ccc), same concurrency group. Rerunning it would cancel DEV-1182''s run in turn, so the tag goes on 8cd921ccc (it holds the bump) once its QA run 48290029314 succeeds. Added DEV-1182 to the 0.16.13 record: it ships.'
+- date: 2026-12-09T11:34:02.655422+00:00
+  author: claude
+  text: 'Step 3 and 4: QA on 8cd921ccc (bump plus DEV-1182) failed once in smoke, ui.theming ''applies personal and repository themes'' (expected ''Paper · Green ink'', got Classic): the tree equals DEV-1182''s green branch run (1ab77d04) except the version numbers, so a flake as in DEV-781. The failed job re-ran green: https://github.com/localtaskrepo/lotar/actions/runs/48290029314. Signed tag v0.16.13 on 8cd921ccc pushed; lotar release release 0.16.13 done.'
 releases:
 - 27
 description: |-
@@ -335,3 +343,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1164","DEV-1170","DEV-1192","DEV-1227","DEV-1256","DEV-1258","DEV-1264","DEV-1270"]}'
+- at: 2026-12-09T11:19:30.338626+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1182"]}'
+- at: 2026-12-09T11:34:02.921883+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-781"]}'

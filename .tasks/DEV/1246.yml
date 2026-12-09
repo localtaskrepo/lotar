@@ -1,21 +1,69 @@
 title: Takeover rerun counters (<ticket>.takeovers) are never removed and don't reset when the job ends
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T01:19:40.030191+00:00
-modified: 2026-12-09T01:19:41.983286+00:00
+modified: 2026-12-09T11:32:26.253579+00:00
 relationships:
+  depends_on:
+  - DEV-1178
   related:
   - DEV-1178
+  - DEV-593
+comments:
+- date: 2026-12-09T11:32:16.785098+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1178: the code to fix isn't on main yet.
+
+    - `count_takeover_rerun` and `<ticket>.takeovers` exist only on the unmerged branch `agent/DEV-1178` (`ac6f88991`); `grep -rn takeovers crates` on main finds nothing.
+    - DEV-1178 is HelpNeeded (its merge stopped on DEV-593's test).
+    - Once DEV-1178 lands: expire `.takeovers` in `records_in` like `.ended` (`ENDED_MARKER_TTL`) and remove the counter when a job ends normally, with a test in `agent_active_jobs.rs`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bc523f0f39a184fa8e4390513b59c83f1aca1598e24b6e03340031639518730
 description: 'Found in review of DEV-1178: count_takeover_rerun (crates/lotar-agent/src/services/agent_active_jobs.rs) writes <ticket>.takeovers into the queue''s active-<hash> dir; records_in only expires .ended markers, so one file per ticket stays forever, and a job that ends normally keeps its count, so later takeovers within a day count toward the limit of 3. Check: ls the active-* queue dir for .takeovers files older than a day. Done: expired counters removed like .ended markers (and/or reset on a job''s normal end).'
 tags:
 - health
 - agent-jobs
+- waits
 history:
 - at: 2026-12-09T01:19:41.983286+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:31:59.220447+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:32:01.223384+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3bc523f0f39a184fa8e4390513b59c83f1aca1598e24b6e03340031639518730
+- at: 2026-12-09T11:32:15.934260+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1178"]}'
+- at: 2026-12-09T11:32:16.538189+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, waits
+- at: 2026-12-09T11:32:17.161388+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-593"]}'
+- at: 2026-12-09T11:32:26.253579+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

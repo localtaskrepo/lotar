@@ -1,21 +1,63 @@
 title: automation.md job_paused still says only a taken-over job that can't resume its session pauses, and that a t3 job fails there
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T01:19:37.274269+00:00
-modified: 2026-12-09T01:19:39.359155+00:00
+modified: 2026-12-09T11:32:28.243290+00:00
 relationships:
+  depends_on:
+  - DEV-1178
   related:
   - DEV-1178
+comments:
+- date: 2026-12-09T11:32:18.727993+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1178 to land: main doesn't have the behavior this doc fix describes yet.
+
+    - DEV-1178's commit `ac6f88991` (changes `docs/help/agent.md` and `orphans.rs`) is only on `agent/DEV-1178`, not on main (`git merge-base --is-ancestor ac6f88991 HEAD` = no). DEV-1178 is HelpNeeded.
+    - On main, `docs/help/automation.md:281` still matches `docs/help/agent.md:282-285`, so changing it now would document code that isn't on main.
+    - Next: once DEV-1178 is done, update `automation.md` `job_paused` to cover both cases: a session that can't be resumed (t3 still fails), and a taken-over job (t3 too) that hadn't started its session, where `job.error` holds the "before it started an agent session, at: <step>" note.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d0e848ce456a171f2e22336d59251a1f7e98d1a1b7887f78e96052d1080bec
 description: 'Found in review of DEV-1178: docs/help/automation.md:281 (job_paused) says a taken-over job pauses when it can''t resume its session and a t3 job fails there; since DEV-1178 a taken-over job (t3 too) that hadn''t started its session also pauses and runs again first, and job.error then holds the ''before it started an agent session, at: <step>'' note. Check: read automation.md:281 against docs/help/agent.md ''Jobs whose process died''. Done: automation.md names both cases.'
 tags:
 - health
 - agent-jobs
+- waits
 history:
 - at: 2026-12-09T01:19:39.359155+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:31:58.878582+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:32:00.926035+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d0e848ce456a171f2e22336d59251a1f7e98d1a1b7887f78e96052d1080bec
+- at: 2026-12-09T11:32:17.967253+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1178"]}'
+- at: 2026-12-09T11:32:18.539041+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, agent-jobs
+    new: health, agent-jobs, waits
+- at: 2026-12-09T11:32:28.243290+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

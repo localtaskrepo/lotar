@@ -5,8 +5,11 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-08T10:23:14.770016+00:00
-modified: 2026-12-09T01:53:34.552791+00:00
+modified: 2026-12-09T11:32:17.966360+00:00
 relationships:
+  blocks:
+  - DEV-1246
+  - DEV-1245
   related:
   - standards:STD-748
   - DEV-593
@@ -217,3 +220,13 @@ history:
   - field: tags
     old: health, agent-jobs, live-pending
     new: health, agent-jobs
+- at: 2026-12-09T11:32:15.933271+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1246"]}'
+- at: 2026-12-09T11:32:17.966360+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1245"]}'

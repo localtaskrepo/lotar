@@ -3,9 +3,9 @@ status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-08T22:45:05.273717+00:00
-modified: 2026-12-09T11:15:52.549553+00:00
+modified: 2026-12-09T11:23:44.895892+00:00
 relationships:
   related:
   - DEV-1186
@@ -40,6 +40,22 @@ comments:
       result: not_run
       reason: needs sudo; unit test checks inode and mtime
     next: Review, then merge
+- date: 2026-12-09T11:23:32.488653+00:00
+  author: claude
+  text: |-
+    Review: blocking. The fix works, but the new test won't compile on Windows, so the merge's CI fails.
+
+    - **Blocking:** `crates/lotar-agent/src/services/agent_queue_service.rs:6809`. Test `dev1240_a_pass_that_changes_nothing_leaves_the_queue_and_its_copy_untouched` uses `std::os::unix::fs::MetadataExt` but has no `#[cfg(unix)]`.
+      - The merge runs `ci.yml` (`.tasks/config.yml` `agent.merge.ci`). Its `windows_checks` job runs `cargo check --profile ci --all-targets --all-features`, which also compiles this crate's unit tests, and `std::os::unix` doesn't exist on Windows.
+      - Fix: add `#[cfg(unix)]` to the test, as the file's other Unix-only tests do (`:3837`, `:4002`).
+    - **Fix logic is sound:**
+      - `save_state` skips the write only when a `.bak` exists and the file on disk, read as JSON, equals the new state apart from `updated_at`.
+      - Usage pauses are stripped before the comparison, and the sidecar keeps its own skip-if-unchanged.
+      - A cut or unparsable queue, or one from an older format, still gets rewritten, so DEV-1186's fallback still works.
+    - **Done when:** both items are covered (skip when unchanged; the test checks inode, mtime and bytes of the queue and its `.bak`, and that a real change still rewrites both).
+    - **Reran:** `cargo nextest run -p lotar-agent -E 'test(/agent_queue_service/)'`: 90 of 90 passed.
+    - **Not run:** a Windows compile (no Windows target installed here). The finding comes from reading the code and `ci.yml:650-654`.
+    - No stray files and no other branch. The branch's file matches main apart from this commit.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A032e66fcc38dbf7694c81aca997f8ce9a486f41c8d2ffa192b53cb48cbd7569b
 description: |-
@@ -58,6 +74,7 @@ description: |-
 tags:
 - backend
 - agent
+- review-returned
 history:
 - at: 2026-12-08T22:45:07.821640+00:00
   actor: claude
@@ -84,3 +101,18 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T11:23:38.913348+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-blocked
+- at: 2026-12-09T11:23:44.895892+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, review-blocked
+    new: backend, agent, review-returned

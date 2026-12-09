@@ -1,0 +1,37 @@
+title: 'Dependencies: land the W50 in-range updates left uncommitted in the sec-2026-W50 worktree'
+status: InProgress
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T11:36:25.548876+00:00
+modified: 2026-12-09T11:37:52.065134+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eecb5269212a63c9ac296a1a7a4008c5254ff523a928766d5c7adc506c3a602
+description: |-
+  Found: the STD-723 security pass (2026-W50) updated lotar in `~/.t3/worktrees/lotar/sec-2026-W50` (Cargo.lock, package-lock.json, Dockerfile, workflow pins: setup-node v7.2.0, install-action v2.90.13, new `.npmrc` min-release-age=3) but its job ended before the suite finished, so nothing was committed. The worktree sits on 4103c7381; main has moved on and already pins install-action v2.90.16 in one workflow, so the diff would downgrade it.
+
+  Check: `git -C ~/.t3/worktrees/lotar/sec-2026-W50 status --short` shows the uncommitted update.
+
+  Done: redo the in-range updates on current main (keep newer pins, 3-day release age, skill security in ~/Development/standards), run the full suite, commit 'Dependencies: updates within ranges (2026-W50)' and push (repos.json push: true); then remove the sec-2026-W50 worktree and branch. Related: STD-723.
+tags:
+- health
+custom_fields:
+  finding: sec:2026-W50-lotar
+history:
+- at: 2026-12-09T11:36:26.710506+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T11:37:50.057045+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:37:52.065134+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8eecb5269212a63c9ac296a1a7a4008c5254ff523a928766d5c7adc506c3a602

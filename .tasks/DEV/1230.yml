@@ -1,14 +1,16 @@
 title: A harnessmux session whose owner pid was reused stays 'in use' for good
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T17:30:53.450372+00:00
-modified: 2026-12-09T11:15:59.755826+00:00
+modified: 2026-12-09T11:32:58.369217+00:00
 relationships:
   related:
   - DEV-1194
+  - DEV-1272
+  - DEV-1195
 comments:
 - date: 2026-12-09T11:15:41.836470+00:00
   author: claude
@@ -39,6 +41,17 @@ comments:
       result: not_run
       reason: merge runs the full suites
     next: Review, then merge
+- date: 2026-12-09T11:32:51.657383+00:00
+  author: claude
+  text: |-
+    Review: passed. `8507ba022` does what "Done when" asks; one minor doc slip filed as DEV-1272.
+
+    - Read: the ticket, DEV-1194, the diff, and harnessmux 0.6.1 `Session::own` (`session.rs:149-151`). It sets `owner_pid` and calls `registry.save` on the claim, so a live owner always started before the record's last write. The fix's reasoning holds.
+    - Done when: a reused pid (started after the write plus 5 s) gives `None`, and the record is replaced as for a dead owner. A missing write or start time falls back to the pid check (`is_none_or`). The `Ended` check and the self-pid check are unchanged.
+    - Test `a_session_owner_whose_pid_was_reused_does_not_hold_it`: with the old pid-only check, the second assert (mtime set to 2000) would return `Some(1)`, so the test fails before the fix. I checked this by reading the code; I didn't run the old version.
+    - No commits to the touched files on `main` since `8507ba022` was branched. No stray files.
+    - Reran: `npm ci` passed. `cargo nextest run -p lotar-agent a_session_owner_whose_pid_was_reused` passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings` passed. `rustfmt --check` on both files passed.
+    - Minor, filed as [DEV-1272](https://lotar.pyxzl.net/task/DEV-1272): `session_owner` was inserted between `end_session`'s doc comment and the function (`agent_runner.rs:474-480`), so the DEV-1195 text now documents `session_owner` and `end_session` has none.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A09ed657069d65a12c7f6e86bbc510548bd3365586f7ef51b893e9a9d155b15aa
 description: |-
@@ -88,3 +101,31 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T11:32:43.853482+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1272"]}'
+- at: 2026-12-09T11:32:51.914907+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1195"]}'
+- at: 2026-12-09T11:32:52.414532+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T11:32:58.369217+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

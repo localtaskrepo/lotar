@@ -1,15 +1,60 @@
 title: 'Queue worker error is recorded on every instance folder, also ones their own worker runs: they show stopped'
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-08T22:04:26.606064+00:00
-modified: 2026-12-09T11:11:43.594826+00:00
+modified: 2026-12-09T11:34:12.001091+00:00
 relationships:
   related:
   - DEV-1074
   - DEV-1145
+  - DEV-1196
+comments:
+- date: 2026-12-09T11:16:33.325527+00:00
+  author: claude
+  text: |-
+    A failed queue worker now shows its error only on the queues it ran.
+
+    - `run_worker_with` (`crates/lotar-agent/src/services/agent_queue_service.rs`) records the error on `held`, not on every instance folder; after an upgrade hand-off it records none (the next worker runs those queues).
+    - It clears an old error only on folders it holds: on its first round, and on a folder it takes over later.
+    - The panic hook (DEV-1196) had the same bug: it now reads the folders held at the time, kept in a shared list.
+    - New test `a_failed_instance_worker_leaves_a_folder_its_own_worker_runs_active`: fails without the fix (the second folder got the instance worker's config error), passes with it.
+    - Added `## Done when` checkboxes to the description.
+  report:
+    commits:
+    - hash: 24238253b
+      what: worker error recorded and cleared only on the folders the worker holds
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service
+      result: passed
+      reason: 90 tests
+    - command: cargo nextest run -p lotar-lib dev1074 + DEV-1145 serve tests
+      result: passed
+      reason: 9 tests
+    - command: npm run lint
+      result: passed
+      reason: rerun outside the sandbox after setpgid Operation not permitted
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-09T11:34:06.909994+00:00
+  author: claude
+  text: |-
+    Review: passed. The fix does all five "Done when" points, and its test fails without it.
+
+    - Read: the ticket, the fix comment, DEV-1074/1145/1196, the diff of `24238253b` (`crates/lotar-agent/src/services/agent_queue_service.rs` only), and the whole of `run_worker_with`. The base `083750d66` is the newest commit on main to touch the file.
+    - `Err`: the error goes only on `held`. After an upgrade hand-off, `hand_off_queue` takes `held` with `std::mem::take`, so no error is recorded anywhere.
+    - Panic: the hook reads `running`, which is set from `held` each round after hand-off and takeover, so `waiting` folders are left out, and so are all folders after a hand-off.
+    - Clearing: each held folder is cleared once, after its first full round (`cleared` set), and that also covers folders taken over later.
+    - Reran: `cargo nextest run --workspace -E 'test(/agent_queue_service::/) | test(/instance/)'`: 123 passed. `rustfmt --check` and `cargo clippy -p lotar-agent --all-targets -D warnings`: clean.
+    - Before the fix: in a scratch copy of `083750d66` with only the new test added, the test fails because `second` got `agents.bad.host: 'nowhere' is not in agent.hosts`. The scratch copy has been removed.
+    - `npm ci` ran fine. No stray files, no second branch. No new tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adb1f85347260742c4e1def1948ba7f18c01a41029b88014d207515e937f47b9f
 description: |-
@@ -53,3 +98,35 @@ history:
   changes:
   - field: description
     new: +7 -1 lines
+- at: 2026-12-09T11:16:34.298451+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1196"]}'
+- at: 2026-12-09T11:16:54.742884+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T11:34:07.507076+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-09T11:34:12.001091+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

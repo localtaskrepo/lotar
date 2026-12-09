@@ -1,11 +1,11 @@
 title: 'Docs suggest light: true for review jobs, which compile and run checks here'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T08:54:29.629958+00:00
-modified: 2026-12-09T11:11:30.959372+00:00
+modified: 2026-12-09T11:21:44.292449+00:00
 relationships:
   related:
   - DEV-1266
@@ -84,6 +84,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48284324495
+- date: 2026-12-09T11:19:09.947170+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A97b970028c5786f43f9ead9b7bdebbf5a37562e4239dbaf6f5f818365821170a
 releases:
@@ -169,3 +172,21 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T11:19:12.305049+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff
+- at: 2026-12-09T11:19:14.779315+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T11:21:44.292449+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending

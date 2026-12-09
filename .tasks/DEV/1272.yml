@@ -1,0 +1,35 @@
+title: end_session's doc comment now documents session_owner
+status: Todo
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T11:32:41.949920+00:00
+modified: 2026-12-09T11:32:44.745087+00:00
+relationships:
+  related:
+  - DEV-1230
+  - DEV-1195
+description: |-
+  Found by the DEV-1230 review.
+
+  ## What goes wrong
+  DEV-1230 (`8507ba022`) inserted `fn session_owner` between `end_session`'s doc comment (DEV-1195, "Ends the session of a job that failed or stopped...") and `pub fn end_session` in `crates/lotar-agent/src/services/agent_runner.rs` (~line 474). Both doc blocks now attach to `session_owner`; `end_session` has none.
+
+  ## Done when
+  - [ ] `session_owner` sits above `end_session`'s doc comment (or after `end_session`), each function with only its own doc.
+  - [ ] `cargo doc`/rustdoc shows the DEV-1195 text on `end_session` again; no behavior change.
+tags:
+- backend
+- agent
+history:
+- at: 2026-12-09T11:32:44.337625+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1195"]}'
+- at: 2026-12-09T11:32:44.745087+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

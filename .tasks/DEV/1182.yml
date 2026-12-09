@@ -1,14 +1,14 @@
 title: 'Web UI: dead code, small duplicates and an overdue check that can disagree with the rest of the UI'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:24:24.667633+00:00
-modified: 2026-12-09T11:16:12.514640+00:00
+modified: 2026-12-09T11:32:10.177843+00:00
 relationships:
   related:
   - DEV-1174
+  - DEV-1234
 comments:
 - date: 2026-12-09T10:58:56.576483+00:00
   author: claude
@@ -91,6 +91,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48287913247, on `1ab77d04db6f` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-09T11:18:28.230093+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `8cd921ccc` on origin.
+
+    - LoTaR had already fast-forwarded `main`; it stopped only on the push because of uncommitted `.tasks` edits.
+    - Amended the pending `.tasks` ticket edits (`DEV-1182`, `DEV-1192`) into the merge commit, then `git push`: `724bce387..8cd921ccc`.
+    - Checks: not rerun here; they passed on CI before the clean rebase (run `48287913247`).
+    - No rule or profile files changed, so `lotar trust` was not needed.
+    - Other sessions keep editing tickets (`.tasks/DEV/1192.yml`, `1196`, `1239`, `1264` are modified again); left them for the next commit.
+  report:
+    commits:
+    - hash: 8cd921ccc
+      what: DEV-1182 Web UI dead code, duplicates, overdue fix (with pending .tasks edits)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48287913247 on 1ab77d04d; clean rebase after
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48287913247 on 1ab77d04d; clean rebase after
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48287913247 on 1ab77d04d; clean rebase after
+- date: 2026-12-09T11:31:53.958357+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 8cd921ccc1f1335d5d166ff7c4ab29cbba27d824
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10f804eb64e8112b80b8173f080e492b4932239d2dd252365ebc55ebeadec79a
 - attachment: DEV-1182-agents-before-after.09769b92b93d16774de27146c2faaf9c.png
@@ -100,6 +134,8 @@ references:
 - attachment: DEV-1182-deps-before-after.dc18466d7cd7637bb34042d93850b156.png
 - attachment: DEV-1182-sprints-before-after.b4628b3e2a5cff18314e4262a6f77619.png
 - attachment: DEV-1182-tasks-before-after.ad702cf7a51cd1813a386a710131e65f.png
+releases:
+- 27
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Dead items checked by grep across `view/`, `smoke/`, `scripts/`.
 
@@ -220,3 +256,36 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
+- at: 2026-12-09T11:18:33.869372+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-09T11:19:29.921988+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T11:19:30.338255+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T11:31:58.210566+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui
+- at: 2026-12-09T11:32:02.361426+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T11:32:10.177843+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

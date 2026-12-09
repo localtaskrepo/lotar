@@ -167,6 +167,26 @@ fn a_cancelled_set_up_stops_between_steps() {
     assert!(log.contains("git init") && !log.contains("worktree add"), "{log}");
 }
 
+/// DEV-1238: a push or fetch whose git hangs on the host stops at its limit
+/// and fails as a host that doesn't answer.
+#[test]
+fn a_push_or_fetch_that_hangs_on_the_host_ends_at_its_limit() {
+    let fixture = fixture();
+    let (hosted, _) = set_up(&fixture).expect("set up");
+    script(&fixture.root.join("bin/hang"), "#!/bin/sh\nexec sleep 600\n");
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("LOTAR_SSH", fixture.root.join("bin/hang"));
+        std::env::set_var("LOTAR_TEST_T3_LIMIT_MS", "300");
+    }
+    let started = Instant::now();
+    let pushed = hosted.push().expect_err("push stopped");
+    assert!(pushed.starts_with("pushing agent/DEV-1 to dyson failed: dyson doesn't answer over ssh: nothing within"), "{pushed}");
+    let fetched = hosted.fetch().expect_err("fetch stopped");
+    assert!(fetched.starts_with("fetching agent/DEV-1 from dyson failed: dyson doesn't answer over ssh: nothing within"), "{fetched}");
+    assert!(started.elapsed() < Duration::from_secs(20), "took {:?}", started.elapsed());
+}
+
 /// DEV-1034: t3 0.1.13 prints why `t3 project add` failed on stdout and
 /// nothing on stderr; a project that exists already doesn't send the job
 /// back to the Mac, another failure says why.

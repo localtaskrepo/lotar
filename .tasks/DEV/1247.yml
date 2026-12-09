@@ -1,14 +1,62 @@
 title: 'A queue: first claim outlives its entry by up to 2 minutes when its folder''s queue empties'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T01:42:06.012446+00:00
-modified: 2026-12-09T01:42:09.467391+00:00
+modified: 2026-12-09T11:39:57.067793+00:00
 relationships:
   related:
   - DEV-1243
+comments:
+- date: 2026-12-09T11:36:46.540989+00:00
+  author: claude
+  text: |-
+    Fixed: a `queue: first` claim now ends on its worker's next pass once its entry left the queue, also when the queue is empty.
+
+    - `worker_pass` (`crates/lotar-agent/src/services/agent_queue_service.rs`) reads the queue once and calls the new `provider_gate::drop_left_claims`, which drops this process's claims for the folder whose ticket no longer waits; an upgraded worker keeps none
+    - It reads `provider-slots.json` without the lock first, and locks only when there is a claim to drop
+    - This covers the passes that don't run `dequeue_startable`: empty queue, `lock_mac_slots` not taken, unchanged held look
+    - Test `dev1247_a_claim_ends_when_its_entry_empties_the_queue`: claim made, entry removed, one pass, the other folder's job takes the slot. It fails without the fix
+    - `docs/help/agent.md` Provider gate: the claim ends at the worker's next pass after the entry leaves the queue
+  report:
+    commits:
+    - hash: d600cb844
+      what: 'drop a folder''s queue: first claims whose entry left the queue on each worker pass'
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_queue_service|provider_gate/)'
+      result: passed
+      reason: 98 tests
+    - command: dev1247 test without the fix
+      result: failed
+      reason: as expected, claim kept the slot
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-09T11:39:52.622565+00:00
+  author: claude
+  text: |-
+    Review: passed. `d600cb844` does what "Done when" asks; no findings, no tickets filed.
+
+    - Read: the ticket, the fix comment, DEV-1243, and `d600cb844`'s diff: `worker_pass` in `agent_queue_service.rs`, `drop_left_claims` in `provider_gate.rs`, and the Provider gate section of `docs/help/agent.md`
+    - `drop_left_claims` matches on the same `slot_key` folder prefix (it ends in a newline) and the same pid as `drop_claims`, so it can't drop another folder's or another process's claims. It reads the ledger without the lock and takes the lock only when there is a claim to drop
+    - `!pending.is_empty()` works as the old `!upgraded && pending_count(..) > 0` did, because an upgraded worker now gets an empty list. An upgraded worker also drops its claims, which is intended
+    - The docs now say the claim ends at the worker's next pass after the entry leaves the queue, also when the queue empties. That matches the code
+    - `npm ci` passed
+    - `cargo nextest run -p lotar-agent -E 'test(/dev1247|dev1243/)'`: 4 passed
+    - With the `drop_left_claims` call taken out, `dev1247_a_claim_ends_when_its_entry_empties_the_queue` fails ("the claim ended with the empty queue's pass"). I put the file back afterwards and the tree is clean
+    - `npm run lint`: passed
+    - Related tests (`first|provider_gate|worker_pass|claim`): 29 passed
+    - No stray files; one commit; the ticket branch has no commits beyond HEAD
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab777268a73def912fe05db7559268e972f336deb84436500fe5eb62e83aef668
 description: |-
   Found 2026-12-08 reviewing DEV-1243: `worker_pass` (`crates/lotar-agent/src/services/agent_queue_service.rs`, `if !upgraded && pending_count(tasks_dir)? > 0`) only runs `dequeue_startable`, which drops and remakes the folder's `queue: first` claims (`provider_slots.drop_claims`), while the queue has entries. When the last `first` entry leaves the queue (removed, or started by another path) and its worker stays alive for running jobs, its claim in `provider-slots.json` holds one provider slot from every other folder until `CLAIM_TTL` (2 min) runs out. The same when `lock_mac_slots` isn't taken for a pass. docs/help/agent.md Provider gate says the claim ends when the entry leaves the queue.
 
@@ -22,3 +70,41 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:33:20.856025+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:33:23.895748+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab777268a73def912fe05db7559268e972f336deb84436500fe5eb62e83aef668
+- at: 2026-12-09T11:37:01.192339+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T11:39:53.167175+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-09T11:39:57.067793+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

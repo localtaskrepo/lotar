@@ -1,11 +1,11 @@
 title: 'Hosted push and fetch to an agent host have no time limit: a hung git on the host blocks set-up and job end'
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-08T21:54:05.317833+00:00
-modified: 2026-12-09T11:13:58.536351+00:00
+modified: 2026-12-09T11:24:08.372320+00:00
 relationships:
   related:
   - DEV-1197
@@ -35,6 +35,16 @@ comments:
       result: not_run
       reason: Rust-only change, clippy and fmt ran; merge runs it
     next: Review, then merge
+- date: 2026-12-09T11:23:56.994935+00:00
+  author: claude
+  text: |-
+    Review: passed. Push, fetch and the side-ref push to a host stop after 10 min and fail as a host that doesn't answer.
+
+    - Reviewed `d9f36e66a` (only commit on `main..HEAD`; no newer ticket branch). Read the ticket, DEV-1197, `Ssh::run` in `agent_hosts.rs`, and `GitCommand::output` in `crates/lotar-core/src/utils/git.rs`.
+    - Done when 1: `Hosted::transfer` (`hosted.rs` ~:348) bounds all three calls with `GIT_LONG_TIMEOUT` (10 min, sized for a first push). The timeout error matches `Ssh::run`'s `"<host> doesn't answer over ssh: nothing within …"`, so `contains("doesn't answer")` checks treat it the same way. `stop_git` sends SIGTERM, then kills git's whole process group, so ssh and the remote command stop too.
+    - Done when 2: `a_push_or_fetch_that_hangs_on_the_host_ends_at_its_limit` uses a fake ssh with `exec sleep 600` and finishes in about 1s. Before the fix it would fail: the old 120s limit and the "could not run git" message.
+    - Reran: `npm ci` (ok), `cargo nextest run -p lotar-agent -E 'test(/hosted|agent_host/)'`: 65 passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings` is clean, and so is `rustfmt --check` on the 2 files.
+    - No stray files, no owner decisions touched, no UI. No findings filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcdfe0e14bd6a9287ff6b939320ec10df3f655722d10a55d14cd9d049b03861e
 description: |-
@@ -77,3 +87,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-09T11:23:59.444894+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, review-passed
+- at: 2026-12-09T11:24:08.372320+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, agent, review-passed
+    new: backend, agent

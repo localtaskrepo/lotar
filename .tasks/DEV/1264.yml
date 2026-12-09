@@ -1,11 +1,10 @@
 title: A command runner's call to sweep_leftovers has no test through run_command
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T08:01:00.078785+00:00
-modified: 2026-12-09T11:11:30.958516+00:00
+modified: 2026-12-09T11:18:33.780508+00:00
 relationships:
   related:
   - DEV-1226
@@ -84,6 +83,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283423001, on `6f45624152d5` before a clean rebase'
+- date: 2026-12-09T11:18:21.797318+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: b229e69772480c53c510179a68b36751cac41487
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A02eb1ec9ff2ca1fbf91f41fb8a41ec121ff813da0f67ff98d05f24f6d068c20b
 releases:
@@ -98,7 +107,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-09T08:01:04.337467+00:00
   actor: claude
@@ -164,3 +172,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T11:18:23.467981+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T11:18:25.696663+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T11:18:33.780508+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

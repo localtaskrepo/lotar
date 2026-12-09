@@ -54,6 +54,10 @@ while True:
     os.write(1, data)
 ";
 
+/// How long a push or fetch to the host may take: a first push carries the
+/// branch's whole history (DEV-1238).
+const TRANSFER_LIMIT: Duration = crate::utils::git::GIT_LONG_TIMEOUT;
+
 /// Seconds the agent's process group has on the host after SIGTERM before
 /// SIGKILL.
 const GRACE_SECONDS: u32 = 10;
@@ -321,8 +325,7 @@ impl Hosted {
 
     fn push(&self) -> Result<(), String> {
         let refspec = format!("HEAD:refs/heads/{}", self.branch);
-        git(&self.worktree, &["-c", &self.git_ssh(), "push", "--force", "--quiet", &self.ssh.git_url(&self.repo_root), &refspec])
-            .map(|_| ())
+        self.transfer(&["push", "--force", "--quiet", &self.ssh.git_url(&self.repo_root), &refspec])
             .map_err(|err| format!("pushing {} to {} failed: {err}", self.branch, self.name))
     }
 
@@ -332,9 +335,28 @@ impl Hosted {
 
     fn fetch(&self) -> Result<(), String> {
         let refspec = format!("+refs/heads/{}:{}", self.branch, self.fetched_ref());
-        git(&self.worktree, &["-c", &self.git_ssh(), "fetch", "--quiet", &self.ssh.git_url(&self.repo_root), &refspec])
-            .map(|_| ())
+        self.transfer(&["fetch", "--quiet", &self.ssh.git_url(&self.repo_root), &refspec])
             .map_err(|err| format!("fetching {} from {} failed: {err}", self.branch, self.name))
+    }
+
+    /// `git <args>` that reaches the host over ssh, stopped after
+    /// [`TRANSFER_LIMIT`]: ServerAliveInterval ends a dead connection, not a
+    /// receive-pack or upload-pack that hangs there, and set-up or the job's
+    /// end would wait on it and keep the host's slot. A transfer that doesn't
+    /// finish in time fails as a host that doesn't answer (DEV-1238).
+    fn transfer(&self, args: &[&str]) -> Result<(), String> {
+        let limit = crate::services::t3_thread_api::t3_limit(TRANSFER_LIMIT);
+        let git_ssh = self.git_ssh();
+        let args: Vec<&str> = ["-c", git_ssh.as_str()].into_iter().chain(args.iter().copied()).collect();
+        git_within(&self.worktree, &args, limit, |err| match err.kind() {
+            std::io::ErrorKind::TimedOut => format!(
+                "{} doesn't answer over ssh: nothing within {}, so git was stopped",
+                self.ssh.target,
+                crate::services::automation_service::format_duration(limit)
+            ),
+            _ => format!("could not run git: {err}"),
+        })
+        .map(|_| ())
     }
 
     /// The Claude settings and `.mcp.json` the thread reads, out of its commits.
@@ -448,7 +470,7 @@ impl Hosted {
         let notes = self.collect(ticket_id, false)?;
         if self.head_before != before {
             let side = format!("refs/lotar-mac/{}", self.branch);
-            git(&self.worktree, &["-c", &self.git_ssh(), "push", "--force", "--quiet", &self.ssh.git_url(&self.repo_root), &format!("HEAD:{side}")])
+            self.transfer(&["push", "--force", "--quiet", &self.ssh.git_url(&self.repo_root), &format!("HEAD:{side}")])
                 .map_err(|err| format!("pushing the signed commits back to {} failed: {err}", self.name))?;
             let (tree, side) = (self.remote(&self.worktree), quote(&side));
             self.ssh
@@ -583,11 +605,12 @@ fn short(commit: &str) -> &str {
 
 /// `git <args>` in `dir`: its trimmed stdout, or its error.
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let output = crate::utils::git::git_command(dir)
-        .args(args)
-        .timeout(crate::utils::git::GIT_TIMEOUT * 6)
-        .output()
-        .map_err(|err| format!("could not run git: {err}"))?;
+    git_within(dir, args, crate::utils::git::GIT_TIMEOUT * 6, |err| format!("could not run git: {err}"))
+}
+
+/// [`git`] stopped after `limit`; `failed` says why git didn't run or finish.
+fn git_within(dir: &Path, args: &[&str], limit: Duration, failed: impl FnOnce(std::io::Error) -> String) -> Result<String, String> {
+    let output = crate::utils::git::git_command(dir).args(args).timeout(limit).output().map_err(failed)?;
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
     } else {

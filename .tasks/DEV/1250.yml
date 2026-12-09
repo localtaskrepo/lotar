@@ -1,21 +1,60 @@
 title: 'Load supervisor: pausing a job in a hand-made worktree also stops the owner''s own shells and editors working there'
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T01:48:25.092146+00:00
-modified: 2026-12-09T01:48:28.784781+00:00
+modified: 2026-12-09T11:37:58.027255+00:00
 relationships:
   related:
   - DEV-1241
   - DEV-581
+  - DEV-1249
+comments:
+- date: 2026-12-09T11:37:43.126282+00:00
+  author: claude
+  text: |-
+    A pause now stops only the job's own processes in its worktree; the owner's shells and editors there run on.
+
+    - `processes_of` (`load_pause.rs`): a process working in the worktree counts only if it started at or after the job's `started_at` (whole seconds); older ones and everything below them are left alone, even what they start later
+    - No readable `started_at`: only the runner's tree pauses
+    - The takeover's `continue_stopped` (`orphans.rs`) uses the same rule with the active record's `started_at`, so an owner's Ctrl-Z'd process stays stopped
+    - Limit: a shell the owner opens in the worktree after the job started still pauses with it
+    - New test `a_pause_leaves_the_owners_processes_in_the_worktree_running`
+  report:
+    commits:
+    - hash: 4d98ff342
+      what: pause only the job's own processes in its worktree
+    checks:
+    - command: cargo nextest run -p lotar-agent load_pause
+      result: passed
+      reason: new test fails with the start filter off
+    - command: cargo nextest run -p lotar-lib -E 'test(takeover) | test(orphan)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab96cabc8809f88d01bc4a24e7e7c106e8f38edbdc355bcd6c3956e96b5bf1ebc
 description: |-
   Found in the review of DEV-1241.
 
   - `job_processes` (`crates/lotar-agent/src/services/agent_job_service/load_pause.rs`) stops every process whose working directory is in the job's `worktree_path`, with all processes below them.
   - `prepare_worktree` (`agent_job_service/worktree.rs`, DEV-581) runs a job in a worktree made by hand when the ticket's branch is checked out there. `worktree_context_at` does the same for a continued session's folder. The owner's terminal, editor or interactive agent session in that worktree would then be SIGSTOPped along with the job.
-  - Done when: only the job's own processes stop there, for example the runner's and session agent's trees, or processes started after the job, with a test.
+
+  ## Done when
+
+  - [ ] A load-supervisor pause stops the runner's process tree (as before) and the processes working in the job's worktree that started at or after the job's `started_at`, each with the processes below it.
+  - [ ] A process working in the worktree that started before the job (the owner's shell, editor, interactive agent) is not stopped, nor any process below it, also one started after the job.
+  - [ ] The same rule holds in any worktree: hand-made (DEV-581), a continued session's folder, or one the job made.
+  - [ ] A job with no readable `started_at` stops only the runner's tree.
+  - [ ] A takeover (DEV-1249, `continue_stopped`) continues only the same set, using the active-job record's `started_at`, so an owner's process suspended by hand (Ctrl-Z) stays stopped.
+  - [ ] Limit: a shell the owner opens in the worktree after the job started can't be told apart and still pauses with the job.
+  - [ ] A unit test: a process in the worktree started before the job keeps running while the job is paused; one started after it stops.
 history:
 - at: 2026-12-09T01:48:27.644899+00:00
   actor: claude
@@ -27,3 +66,33 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T11:33:20.721659+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T11:33:23.687190+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab96cabc8809f88d01bc4a24e7e7c106e8f38edbdc355bcd6c3956e96b5bf1ebc
+- at: 2026-12-09T11:34:20.169613+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -1 lines
+- at: 2026-12-09T11:34:20.545987+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1249"]}'
+- at: 2026-12-09T11:37:58.027255+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

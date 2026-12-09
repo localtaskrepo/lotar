@@ -1,11 +1,10 @@
 title: Job agents' lotar ran without the home config's agent profiles from 2026-12-08 03:57Z
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T06:53:34.330359+00:00
-modified: 2026-12-09T11:11:30.950334+00:00
+modified: 2026-12-09T11:18:59.562201+00:00
 relationships:
   related:
   - DEV-1168
@@ -250,6 +249,16 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283962569, on `c4598738b345` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-09T11:18:42.187940+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: e086a31be90c1836ae1d719d75c4144ebfe7ad98
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b665d9267ef6362e745a17bc432eb07efbd67e22fce9c9d0d71c0cb7d601f9
@@ -259,7 +268,6 @@ releases:
 description: 'Found (DEV-1168 review, 2026-12-08): from 03:57Z, lotar run by job agents (triage edits on INBOX tickets) normalized ''@triage'' to ''triage'', which only happens when the home config''s agent profiles aren''t loaded (reproduced with LOTAR_IGNORE_HOME_CONFIG=1). DEV-1168 stops edits from rewriting an untouched assignee, but the cause is unknown: profile-dependent CLI behavior in jobs (assigning or reading ''@profile'' values, the DTO projection) still differs from the shell. Check: in a job, lotar config show lists the home config''s agent profiles. Done: the cause is found and fixed, or documented as intended, with a test if code changes.'
 tags:
 - health
-- live-pending
 custom_fields:
   finding: review:DEV-1168-home-config
 history:
@@ -451,3 +459,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T11:18:46.129247+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T11:18:48.479255+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T11:18:59.562201+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
