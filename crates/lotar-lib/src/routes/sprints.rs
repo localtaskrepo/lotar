@@ -199,40 +199,11 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let mut storage = crate::storage::manager::Storage::new(&resolver.path);
 
         let body: SprintDeleteRequest = try_response!(parse_body(req));
-
-        let sprint_id = body.sprint;
-        let existing = match SprintService::get(&storage, sprint_id) {
-            Ok(record) => record,
-            // Typed classification (DEV-58): unknown sprints are 404s;
-            // storage faults are 500s.
-            Err(err) => return map_lotar_error(err),
-        };
-
-        match SprintService::delete(&mut storage, sprint_id) {
-            Ok(true) => {}
-            Ok(false) => return not_found(format!("Sprint not found: {sprint_id}")),
-            Err(err) => return map_lotar_error(err),
+        // Unknown sprints are 404s, storage faults 500s (DEV-58).
+        match SprintService::delete_with_cleanup(&mut storage, body.sprint, body.cleanup_missing) {
+            Ok(response) => ok_json(200, json!({"data": response})),
+            Err(err) => map_lotar_error(err),
         }
-
-        let mut records = match SprintService::list(&storage) {
-            Ok(records) => records,
-            Err(err) => {
-                return internal_error(format!("Failed to reload sprints: {}", err));
-            }
-        };
-
-        let integrity = try_response!(sprint_integrity_check(&mut storage, &mut records, body.cleanup_missing, Some(sprint_id)));
-
-        let response = SprintDeleteResponse {
-            status: "ok".to_string(),
-            deleted: true,
-            sprint_id,
-            sprint_label: existing.sprint.plan.as_ref().and_then(|plan| plan.label.clone()),
-            removed_references: integrity.cleanup.as_ref().map(|outcome| outcome.removed_references).unwrap_or(0),
-            updated_tasks: integrity.cleanup.as_ref().map(|outcome| outcome.updated_tasks).unwrap_or(0),
-            integrity: integrity.diagnostics(),
-        };
-        ok_json(200, json!({"data": response}))
     });
 
     // GET /api/sprints/backlog

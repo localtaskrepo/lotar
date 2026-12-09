@@ -14,7 +14,6 @@ use crate::services::reference_service::{ReferenceMutationOutcome, ReferenceServ
 use crate::services::task_list::TaskQueryError;
 use crate::services::task_service::TaskService;
 use crate::storage::manager::Storage;
-use crate::types::TaskRelationships;
 use crate::utils::git::find_repo_root;
 
 /// Strict `sprints` parsing for task_list (DEV-57): accepts the flexible
@@ -87,162 +86,55 @@ fn parse_tags_params(params: &Value) -> Vec<String> {
     tags
 }
 
-/// Strict sprint id parsing shared by create and update: the value must be
-/// absent/null or an array of positive integers; invalid entries are rejected
-/// instead of silently dropped (matching REST).
-fn parse_strict_sprint_ids(value: Option<&Value>) -> Result<Vec<u32>, String> {
-    parse_strict_ids(value, "sprints")
-}
-
-/// Strict id-list parsing for `sprints` and `releases` (DEV-393).
-fn parse_strict_ids(value: Option<&Value>, key: &str) -> Result<Vec<u32>, String> {
-    let Some(v) = value else {
-        return Ok(Vec::new());
-    };
-    let invalid = || format!("{key} must be an array of positive integers");
-    match v {
-        Value::Null => Ok(Vec::new()),
-        Value::Array(items) => {
-            let mut ids = Vec::with_capacity(items.len());
-            for item in items {
-                let id = item.as_u64().and_then(|raw| u32::try_from(raw).ok()).filter(|id| *id > 0).ok_or_else(invalid)?;
-                ids.push(id);
-            }
-            Ok(ids)
-        }
-        _ => Err(invalid()),
-    }
-}
-
+/// The patch as REST reads it too (DEV-1185).
 fn parse_task_update_patch(req_id: Option<Value>, patch_val: &Value) -> Result<TaskUpdate, Box<JsonRpcResponse>> {
     if !patch_val.is_object() {
         return Err(Box::new(err(req_id, -32602, "Invalid patch (expected object)", None)));
     }
+    TaskUpdate::from_json(patch_val, &[]).map_err(|msg| Box::new(err(req_id, -32602, &msg, None)))
+}
 
-    let mut patch = TaskUpdate::default();
+/// The status, priority and type a create or update asked for, to name the
+/// field and suggest values when the service rejects one of them.
+#[derive(Clone, Copy, Default)]
+struct RequestedEnums<'a> {
+    status: Option<&'a str>,
+    priority: Option<&'a str>,
+    task_type: Option<&'a str>,
+}
 
-    if let Some(s) = patch_val.get("title").and_then(|v| v.as_str()) {
-        patch.title = Some(s.to_string());
-    }
-
-    if let Some(s) = patch_val.get("status").and_then(|v| v.as_str()) {
-        patch.status = Some(s.to_string());
-    }
-
-    if let Some(s) = patch_val.get("priority").and_then(|v| v.as_str()) {
-        patch.priority = Some(s.to_string());
-    }
-
-    // `type` is canonical and `task_type` its alias; an explicit null means
-    // omitted, so it falls through to the alias instead of shadowing it.
-    if let Some(s) = patch_val.get("type").filter(|v| !v.is_null()).or_else(|| patch_val.get("task_type")).and_then(|v| v.as_str()) {
-        patch.task_type = Some(s.to_string());
+impl<'a> RequestedEnums<'a> {
+    fn of_create(dto: &'a TaskCreate) -> Self {
+        Self { status: dto.status.as_deref(), priority: dto.priority.as_deref(), task_type: dto.task_type.as_deref() }
     }
 
-    // Clearable scalars: null clears (empty sentinel), string sets, matching
-    // the REST tri-state contract.
-    fn clearable_string(patch_val: &Value, key: &str) -> Option<String> {
-        match patch_val.get(key) {
-            Some(Value::Null) => Some(String::new()),
-            Some(Value::String(s)) => Some(s.clone()),
-            _ => None,
-        }
-    }
-    if let Some(v) = clearable_string(patch_val, "reporter") {
-        patch.reporter = Some(v);
-    }
-    if let Some(v) = clearable_string(patch_val, "assignee") {
-        patch.assignee = Some(v);
-    }
-    if let Some(v) = clearable_string(patch_val, "due_date") {
-        patch.due_date = Some(v);
-    }
-    if let Some(v) = clearable_string(patch_val, "effort") {
-        patch.effort = Some(v);
-    }
-    if let Some(v) = clearable_string(patch_val, "description") {
-        patch.description = Some(v);
+    fn of_update(patch: &'a TaskUpdate) -> Self {
+        Self { status: patch.status.as_deref(), priority: patch.priority.as_deref(), task_type: patch.task_type.as_deref() }
     }
 
-    if let Some(arr) = patch_val.get("tags") {
-        match arr {
-            Value::Null => patch.tags = Some(Vec::new()),
-            Value::Array(items) => {
-                patch.tags = Some(items.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect());
-            }
-            _ => {
-                return Err(Box::new(err(req_id, -32602, "tags must be an array of strings or null", None)));
-            }
-        }
+    /// The service's validation message names the field first ("Status 'x'
+    /// is not enabled ... Valid statuses: ..."): keep that message and add
+    /// structured suggestions for MCP hosts.
+    fn error(self, req_id: Option<Value>, msg: &str, hints: Option<&EnumHints>) -> Option<JsonRpcResponse> {
+        let (field, label, raw) = if msg.starts_with("Status ") {
+            ("status", "Status", self.status?)
+        } else if msg.starts_with("Priority ") {
+            ("priority", "Priority", self.priority?)
+        } else if msg.starts_with("Type ") {
+            ("type", "Type", self.task_type?)
+        } else {
+            return None;
+        };
+        let data = hints.and_then(|h| {
+            let allowed = match field {
+                "status" => &h.statuses,
+                "priority" => &h.priorities,
+                _ => &h.types,
+            };
+            make_enum_error_data(field, raw, allowed)
+        });
+        Some(err(req_id, -32602, &format!("{label} validation failed: {msg}"), data))
     }
-
-    if let Some(arr) = patch_val.get("acceptance_criteria") {
-        match arr {
-            Value::Null => patch.acceptance_criteria = Some(Vec::new()),
-            Value::Array(items) => {
-                patch.acceptance_criteria = Some(items.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect());
-            }
-            _ => {
-                return Err(Box::new(err(req_id, -32602, "acceptance_criteria must be an array of strings or null", None)));
-            }
-        }
-    }
-
-    if let Some(rel_val) = patch_val.get("relationships") {
-        match rel_val {
-            Value::Null => patch.relationships = Some(TaskRelationships::default()),
-            value => match serde_json::from_value::<TaskRelationships>(value.clone()) {
-                Ok(rel) => patch.relationships = Some(rel),
-                Err(e) => {
-                    return Err(Box::new(err(req_id, -32602, &format!("Invalid relationships payload: {}", e), None)));
-                }
-            },
-        }
-    }
-
-    if let Some(custom_fields_val) = patch_val.get("custom_fields") {
-        match custom_fields_val {
-            Value::Null => patch.custom_fields = Some(crate::types::CustomFields::new()),
-            Value::Object(obj) => {
-                let mut custom_fields_map = crate::types::CustomFields::new();
-                for (k, v) in obj.iter() {
-                    custom_fields_map.insert(k.clone(), crate::types::custom_value_from_json(v));
-                }
-                patch.custom_fields = Some(custom_fields_map);
-            }
-            _ => {
-                return Err(Box::new(err(req_id, -32602, "custom_fields must be an object or null", None)));
-            }
-        }
-    }
-
-    if patch_val.get("sprints").is_some() {
-        match patch_val.get("sprints") {
-            Some(Value::Null) => patch.sprints = Some(Vec::new()),
-            Some(Value::Array(items)) => {
-                let mut ids = Vec::new();
-                for item in items {
-                    let Some(id) = item.as_u64().and_then(|v| u32::try_from(v).ok()).filter(|v| *v > 0) else {
-                        return Err(Box::new(err(req_id, -32602, "sprints must be an array of positive integers or null", None)));
-                    };
-                    ids.push(id);
-                }
-                patch.sprints = Some(ids);
-            }
-            _ => {
-                return Err(Box::new(err(req_id, -32602, "sprints must be an array of positive integers or null", None)));
-            }
-        }
-    }
-
-    if let Some(value) = patch_val.get("releases") {
-        match parse_strict_ids(Some(value), "releases") {
-            Ok(ids) => patch.releases = Some(ids),
-            Err(msg) => return Err(Box::new(err(req_id, -32602, &format!("{msg} or null"), None))),
-        }
-    }
-
-    Ok(patch)
 }
 
 /// Best-effort enum hints scoped to a project's resolved configuration so
@@ -254,9 +146,16 @@ fn enum_hints_for_project(tasks_root: &std::path::Path, project: Option<&str>) -
 }
 
 /// Map a service failure to a JSON-RPC error response. Validation errors
-/// embed the project's allowed values in their message; `hint_data` carries
-/// optional structured enum suggestions for MCP hosts.
-fn task_mutation_error(req_id: Option<Value>, error: LoTaRError, fallback_code: i64, fallback_message: &str, hint_data: Option<Value>) -> JsonRpcResponse {
+/// embed the project's allowed values in their message; a rejected status,
+/// priority or type also carries structured suggestions for MCP hosts.
+fn task_mutation_error(
+    req_id: Option<Value>,
+    error: LoTaRError,
+    fallback_code: i64,
+    fallback_message: &str,
+    enums: RequestedEnums<'_>,
+    hints: Option<&EnumHints>,
+) -> JsonRpcResponse {
     match error {
         LoTaRError::TaskNotFound(id) => err(req_id, -32004, "Task not found", Some(json!({"message": format!("Task '{}' not found", id)}))),
         LoTaRError::ValidationError(msg) => {
@@ -266,8 +165,10 @@ fn task_mutation_error(req_id: Option<Value>, error: LoTaRError, fallback_code: 
             // optional enum suggestions.
             if msg.contains("configured members") {
                 err(req_id, fallback_code, fallback_message, Some(json!({"message": msg})))
+            } else if let Some(response) = enums.error(req_id.clone(), &msg, hints) {
+                response
             } else {
-                err(req_id, -32602, &format!("Validation failed: {}", msg), hint_data)
+                err(req_id, -32602, &format!("Validation failed: {}", msg), None)
             }
         }
         other => err(req_id, fallback_code, fallback_message, Some(json!({"message": other.to_string()}))),
@@ -277,124 +178,23 @@ fn task_mutation_error(req_id: Option<Value>, error: LoTaRError, fallback_code: 
 pub(crate) fn handle_task_create(req: JsonRpcRequest) -> JsonRpcResponse {
     let resolver = try_rpc!(resolve_tasks_dir(&req.id));
 
-    let title = match req.params.get("title").and_then(|v| v.as_str()) {
-        Some(s) if !s.trim().is_empty() => s.to_string(),
-        _ => return err(req.id, -32602, "Missing required field: title", None),
+    // The body as REST reads it too (DEV-1185); the service validates the
+    // enum values against the target project.
+    let mut dto = match TaskCreate::from_json(&req.params, &["finding"]) {
+        Ok(dto) => dto,
+        Err(msg) => return err(req.id, -32602, &msg, None),
     };
-    let project = req.params.get("project").and_then(|v| v.as_str()).map(|s| s.to_string());
-    let project = TaskService::resolve_create_project(&resolver.path, project);
-    let project_cfg = match crate::config::resolution::config_for_project(&resolver.path, Some(&project)) {
-        Ok(config) => config,
-        Err(error) => {
-            return err(req.id, -32000, "Failed to resolve configuration", Some(json!({"message": error.to_string()})));
-        }
-    };
-    let enum_hints = EnumHints::from_resolved_config(&project_cfg, std::slice::from_ref(&project));
-    // Pre-validate enums with the target project's config so failures carry
-    // structured suggestions; the service re-validates authoritatively.
-    if let Some(raw) = req.params.get("status").and_then(|v| v.as_str())
-        && let Err(e) = crate::types::TaskStatus::parse_with_config(raw, &project_cfg)
-    {
-        let data = enum_hints.as_ref().and_then(|h| make_enum_error_data("status", raw, &h.statuses));
-        return err(req.id, -32602, &format!("Status validation failed: {}", e), data);
-    }
-    if let Some(raw) = req.params.get("priority").and_then(|v| v.as_str())
-        && let Err(e) = crate::types::Priority::parse_with_config(raw, &project_cfg)
-    {
-        let data = enum_hints.as_ref().and_then(|h| make_enum_error_data("priority", raw, &h.priorities));
-        return err(req.id, -32602, &format!("Priority validation failed: {}", e), data);
-    }
-    // `type` is canonical; `task_type` is its alias and only applies when
-    // `type` is absent or explicitly null (null means omitted, so it falls
-    // through to the alias instead of shadowing it).
-    let type_param = req.params.get("type").filter(|v| !v.is_null()).or_else(|| req.params.get("task_type")).and_then(|v| v.as_str());
-    if let Some(raw) = type_param
-        && let Err(e) = crate::types::TaskType::parse_with_config(raw, &project_cfg)
-    {
-        let data = enum_hints.as_ref().and_then(|h| make_enum_error_data("type", raw, &h.types));
-        return err(req.id, -32602, &format!("Type validation failed: {}", e), data);
-    }
-
-    let acceptance_criteria = req
-        .params
-        .get("acceptance_criteria")
-        .and_then(|v| v.as_array())
-        .map(|arr| arr.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect::<Vec<_>>())
-        .unwrap_or_default();
-
-    let custom_fields_map = req
-        .params
-        .get("custom_fields")
-        .and_then(|v| v.as_object())
-        .map(|o| {
-            let mut m = crate::types::CustomFields::new();
-            for (k, v) in o.iter() {
-                m.insert(k.clone(), crate::types::custom_value_from_json(v));
-            }
-            m
-        })
-        .unwrap_or_default();
-    let custom_fields = if custom_fields_map.is_empty() { None } else { Some(custom_fields_map) };
-
-    let relationships = match req.params.get("relationships") {
-        // Explicit null matches the shared TaskCreate DTO's Option semantics
-        // (serde maps null to None): no relationships, not an error.
-        None | Some(Value::Null) => None,
-        Some(value) => match serde_json::from_value::<TaskRelationships>(value.clone()) {
-            Ok(rel) => {
-                if rel.is_empty() {
-                    None
-                } else {
-                    Some(rel)
-                }
-            }
-            Err(e) => {
-                return err(req.id, -32602, &format!("Invalid relationships payload: {}", e), None);
-            }
-        },
-    };
-
-    fn opt_string(params: &Value, key: &str) -> Option<String> {
-        params.get(key).and_then(|v| v.as_str()).map(|s| s.to_string())
-    }
-
-    let dto = TaskCreate {
-        title,
-        project: Some(project),
-        // Enum strings are validated project-aware inside TaskService::create.
-        // `type` wins over the task_type alias (single resolution shared with
-        // the pre-validation above, so both see the same value).
-        status: opt_string(&req.params, "status"),
-        priority: opt_string(&req.params, "priority"),
-        task_type: type_param.map(|s| s.to_string()),
-        reporter: opt_string(&req.params, "reporter"),
-        assignee: opt_string(&req.params, "assignee"),
-        due_date: opt_string(&req.params, "due_date"),
-        effort: opt_string(&req.params, "effort"),
-        description: opt_string(&req.params, "description"),
-        tags: req
-            .params
-            .get("tags")
-            .and_then(|v| v.as_array())
-            .map(|arr| arr.iter().filter_map(|x| x.as_str().map(|s| s.to_string())).collect::<Vec<_>>())
-            .unwrap_or_default(),
-        acceptance_criteria,
-        relationships,
-        custom_fields,
-        sprints: match parse_strict_sprint_ids(req.params.get("sprints")) {
-            Ok(ids) => ids,
-            Err(msg) => return err(req.id, -32602, &msg, None),
-        },
-        releases: match parse_strict_ids(req.params.get("releases"), "releases") {
-            Ok(ids) => ids,
-            Err(msg) => return err(req.id, -32602, &msg, None),
-        },
-    };
+    let project = TaskService::resolve_create_project(&resolver.path, dto.project.take());
+    let enum_hints = enum_hints_for_project(&resolver.path, Some(&project));
+    dto.project = Some(project);
+    let finding = req.params.get("finding").and_then(|v| v.as_str()).map(str::to_string);
+    let requested = dto.clone();
+    let enums = RequestedEnums::of_create(&requested);
 
     let mut storage = Storage::new(&resolver.path.clone());
     // Report once (DEV-317): an existing ticket for the finding is returned
     // instead of a new one.
-    if let Some(key) = opt_string(&req.params, "finding") {
+    if let Some(key) = finding {
         return match crate::services::instance_writes::report_finding(&mut storage, dto, &key, &|_| {}) {
             Ok((outcome, task)) => {
                 let mut response_body = make_task_create_payload(&task, &req.params, enum_hints.as_ref());
@@ -406,7 +206,7 @@ pub(crate) fn handle_task_create(req: JsonRpcRequest) -> JsonRpcResponse {
                 }
                 text_result(req.id, &response_body)
             }
-            Err(e) => task_mutation_error(req.id, e, -32000, "Task create failed", None),
+            Err(e) => task_mutation_error(req.id, e, -32000, "Task create failed", enums, enum_hints.as_ref()),
         };
     }
     match crate::services::instance_writes::create(&mut storage, dto, &|_| {}) {
@@ -414,7 +214,7 @@ pub(crate) fn handle_task_create(req: JsonRpcRequest) -> JsonRpcResponse {
             let response_body = make_task_create_payload(&task, &req.params, enum_hints.as_ref());
             text_result(req.id, &response_body)
         }
-        Err(e) => task_mutation_error(req.id, e, -32000, "Task create failed", None),
+        Err(e) => task_mutation_error(req.id, e, -32000, "Task create failed", enums, enum_hints.as_ref()),
     }
 }
 
@@ -515,31 +315,14 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
         Err(resp) => return *resp,
     };
 
-    // Pre-validate enum strings against the task's project configuration so
-    // failures carry structured suggestions; the service re-validates
-    // authoritatively with the same resolved config.
+    // The service validates the enum values against the task's project; a
+    // rejected one gets suggestions from the same project's hints.
     let project_prefix = crate::storage::TaskId::parse(id).map(|parsed| parsed.project).unwrap_or_default();
     let project_cfg = crate::config::resolution::config_for_project(resolver.path.as_path(), Some(project_prefix.as_str()))
         .unwrap_or_else(|_| crate::config::types::ResolvedConfig::from_global(crate::config::types::GlobalConfig::default()));
     let enum_hints = enum_hints_for_project(resolver.path.as_path(), Some(&project_prefix));
-    if let Some(raw) = patch.status.as_deref()
-        && let Err(e) = crate::types::TaskStatus::parse_with_config(raw, &project_cfg)
-    {
-        let data = enum_hints.as_ref().and_then(|h| make_enum_error_data("status", raw, &h.statuses));
-        return err(req.id, -32602, &format!("Status validation failed: {}", e), data);
-    }
-    if let Some(raw) = patch.priority.as_deref()
-        && let Err(e) = crate::types::Priority::parse_with_config(raw, &project_cfg)
-    {
-        let data = enum_hints.as_ref().and_then(|h| make_enum_error_data("priority", raw, &h.priorities));
-        return err(req.id, -32602, &format!("Priority validation failed: {}", e), data);
-    }
-    if let Some(raw) = patch.task_type.as_deref()
-        && let Err(e) = crate::types::TaskType::parse_with_config(raw, &project_cfg)
-    {
-        let data = enum_hints.as_ref().and_then(|h| make_enum_error_data("type", raw, &h.types));
-        return err(req.id, -32602, &format!("Type validation failed: {}", e), data);
-    }
+    let requested = patch.clone();
+    let enums = RequestedEnums::of_update(&requested);
 
     // A restricted session (agent jobs) may not start agents, and assigning
     // a ticket to an agent profile starts one (DEV-277).
@@ -566,7 +349,7 @@ pub(crate) fn handle_task_update(req: JsonRpcRequest) -> JsonRpcResponse {
             }
             None => text_result(req.id, &receipt.dto),
         },
-        Err(e) => task_mutation_error(req.id, e, -32005, "Task update failed", None),
+        Err(e) => task_mutation_error(req.id, e, -32005, "Task update failed", enums, enum_hints.as_ref()),
     }
 }
 

@@ -433,6 +433,30 @@ impl SprintService {
         })
     }
 
+    /// Delete a sprint, then check (and with `cleanup_missing` remove) task
+    /// references to sprints that no longer exist. The one sprint delete of
+    /// REST, MCP and the CLI (DEV-1185). An unknown sprint is
+    /// `SprintNotFound`; a failed check is an error after the sprint file is
+    /// gone.
+    pub fn delete_with_cleanup(storage: &mut Storage, id: u32, cleanup_missing: bool) -> LoTaRResult<crate::api_types::SprintDeleteResponse> {
+        let existing = Self::get(storage, id)?;
+        if !Self::delete(storage, id)? {
+            return Err(LoTaRError::SprintNotFound(id));
+        }
+        let mut records = Self::list(storage)?;
+        let integrity = crate::services::sprint_integrity::check_missing_sprints(storage, &mut records, cleanup_missing, Some(id))?;
+        let cleanup = integrity.cleanup.as_ref();
+        Ok(crate::api_types::SprintDeleteResponse {
+            status: "ok".to_string(),
+            deleted: true,
+            sprint_id: id,
+            sprint_label: existing.sprint.plan.as_ref().and_then(|plan| plan.label.clone()),
+            removed_references: cleanup.map_or(0, |outcome| outcome.removed_references),
+            updated_tasks: cleanup.map_or(0, |outcome| outcome.updated_tasks),
+            integrity: integrity.diagnostics(),
+        })
+    }
+
     pub fn delete(storage: &mut Storage, id: u32) -> LoTaRResult<bool> {
         let dir = Sprint::dir(&storage.root_path);
         crate::storage::safety::with_storage_lock(&dir, crate::storage::safety::sprint_lock_name(), || -> LoTaRResult<bool> {

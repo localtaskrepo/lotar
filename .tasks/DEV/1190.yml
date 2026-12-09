@@ -1,16 +1,17 @@
 title: 'Merge check limits: MAX restarts per check, and checks, install and finding check run unbounded without the lock'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T10:25:15.749380+00:00
-modified: 2026-12-09T04:41:16.713471+00:00
+modified: 2026-12-09T04:55:05.948838+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1251
   - DEV-1192
+  - DEV-1234
 comments:
 - date: 2026-12-09T02:05:53.799418+00:00
   author: claude
@@ -79,8 +80,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48228430881'
+- date: 2026-12-09T04:54:50.936884+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 77f4a8c49212bfe9eb2f01bed17fe69552534113
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae9d7f9e2adf470ccdd4d9de387d95d47a931cd48b846c1a5220511eea9f36940
+releases:
+- 27
 description: |-
   Found by the DEV-1175 review. Severity: medium. Not verified by a run (read from the code).
 
@@ -109,7 +122,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T10:25:16.738154+00:00
   actor: claude
@@ -175,3 +187,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1192"]}'
+- at: 2026-12-09T04:53:47.944219+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T04:54:51.859164+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T04:54:59.604195+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T04:55:05.948838+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done

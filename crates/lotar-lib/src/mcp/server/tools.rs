@@ -487,6 +487,15 @@ fn make_task_create_tool(enum_hints: Option<&EnumHints>) -> Value {
     properties.insert("reporter".into(), json!({"type": ["string", "null"]}));
     properties.insert("assignee".into(), json!({"type": ["string", "null"]}));
     properties.insert("due_date".into(), json!({"type": ["string", "null"]}));
+    properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
+    properties.insert(
+        "fields".into(),
+        json!({
+            "type": ["object", "array", "null"],
+            "items": {"type": "string"},
+            "description": "Legacy custom fields: an object or 'key=value' strings; custom_fields wins per key."
+        }),
+    );
     properties.insert("effort".into(), json!({"type": ["string", "null"]}));
     properties.insert("tags".into(), json!({"type": "array", "items": {"type": "string"}}));
     properties.insert(
@@ -639,6 +648,15 @@ fn make_task_update_tool(enum_hints: Option<&EnumHints>) -> Value {
     patch_properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
     patch_properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
     patch_properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
+    patch_properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
+    patch_properties.insert(
+        "fields".into(),
+        json!({
+            "type": ["object", "array", "null"],
+            "items": {"type": "string"},
+            "description": "Legacy custom fields: an object or 'key=value' strings; custom_fields wins per key."
+        }),
+    );
     patch_properties.insert("effort".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
     patch_properties.insert(
         "tags".into(),
@@ -1172,9 +1190,22 @@ fn make_task_bulk_update_tool(enum_hints: Option<&EnumHints>) -> Value {
     );
     patch_properties.insert("priority".into(), json!({"type": ["string", "null"]}));
     patch_properties.insert("type".into(), json!({"type": ["string", "null"]}));
+    patch_properties.insert(
+        "task_type".into(),
+        json!({"type": ["string", "null"], "description": "Alias for 'type'; 'type' wins when both are provided and null means omitted."}),
+    );
     patch_properties.insert("reporter".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
     patch_properties.insert("assignee".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
     patch_properties.insert("due_date".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
+    patch_properties.insert("due".into(), json!({"type": ["string", "null"], "description": "Alias for 'due_date'; 'due_date' wins when both are provided."}));
+    patch_properties.insert(
+        "fields".into(),
+        json!({
+            "type": ["object", "array", "null"],
+            "items": {"type": "string"},
+            "description": "Legacy custom fields: an object or 'key=value' strings; custom_fields wins per key."
+        }),
+    );
     patch_properties.insert("effort".into(), json!({"type": ["string", "null"], "description": "null or empty string clears."}));
     patch_properties.insert(
         "tags".into(),

@@ -1,17 +1,17 @@
 title: 'MCP agent tools see only jobs of their own process: agent_status, agent_list_jobs and agent_cancel miss CLI, queue and server jobs'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:24:47.384076+00:00
-modified: 2026-12-09T04:23:14.529130+00:00
+modified: 2026-12-09T04:52:48.467490+00:00
 relationships:
   related:
   - DEV-1174
   - DEV-1171
   - DEV-1183
   - DEV-1252
+  - DEV-1234
 comments:
 - date: 2026-12-09T02:08:23.569975+00:00
   author: claude
@@ -57,8 +57,44 @@ comments:
     - MCP `agent_list_jobs` also lists queued entries that have a job id in `jobs`. REST lists them only under `queue`, but "Done when" asks for this, so it is not a finding.
     - Not tested: the `agent_send_message` path to another process (needs a live harness session), as the fix comment says.
     - Minor, filed: [DEV-1252](https://lotar.pyxzl.net/task/DEV-1252). The ticket asked for one start entry for all surfaces, but the CLI `queue_run` still queues by itself without a job id.
+- date: 2026-12-09T04:45:33.780227+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1184` is in `main`.
+
+    - Rebased `agent/DEV-1184` onto `main` (`77f4a8c49212`): `387114d4d066`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `387114d4d066`: https://github.com/localtaskrepo/lotar/actions/runs/48229816647
+    - Fast-forwarded `main` to `387114d4d066`
+    - Amended the pending `.tasks` changes into the merged commit: `c83e462f3082`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c83e462f3
+      what: 'DEV-1184 MCP agent tools see only jobs of their own process: agent_status, agent_list_jobs and agent_cancel miss CLI, queue and server jobs'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48229816647'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48229816647'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48229816647'
+- date: 2026-12-09T04:52:17.839170+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: c83e462f3082d541584f1ec4e84ff47ebf46bb04
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A07287a3e55755b5ac7f78014cab36a54689db2fd8f1f38a896f367384fb31cce
+releases:
+- 27
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Verified by reading, not by a run.
 
@@ -151,3 +187,36 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
+- at: 2026-12-09T04:45:35.367020+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, live-pending
+- at: 2026-12-09T04:52:14.127113+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T04:52:18.412912+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T04:52:24.239094+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T04:52:29.702371+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T04:52:48.467490+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

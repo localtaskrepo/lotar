@@ -2,7 +2,7 @@ use crate::LoTaRError;
 use crate::api_server::{ApiServer, HttpRequest, HttpResponse};
 use crate::api_types::{
     ScanRequest, SprintAssignmentRequest, SprintAssignmentResponse, SprintBacklogItem, SprintBacklogResponse, SprintCreateRequest, SprintCreateResponse,
-    SprintDeleteRequest, SprintDeleteResponse, SprintListItem, SprintListResponse, SprintUpdateRequest, SprintUpdateResponse, SyncRequest, SyncValidateRequest,
+    SprintDeleteRequest, SprintListItem, SprintListResponse, SprintUpdateRequest, SprintUpdateResponse, SyncRequest, SyncValidateRequest,
 };
 use crate::config::manager::ConfigManager;
 use crate::config::resolution;

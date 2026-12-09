@@ -667,53 +667,23 @@ pub(crate) fn handle_sprint_delete(req: JsonRpcRequest) -> JsonRpcResponse {
     };
 
     let display_name = sprint_assignment::sprint_display_name(&record);
-    let sprint_label = record.sprint.plan.as_ref().and_then(|plan| plan.label.clone());
 
     let request = SprintDeleteRequest { sprint: sprint_id, cleanup_missing };
     let body = match serde_json::to_value(&request) {
         Ok(body) => body,
         Err(error) => return internal_error(req.id, error.to_string()),
     };
-    let (removed_references, updated_tasks, integrity) =
-        match crate::services::instance_writes::send(&resolver.path, None, &|_| {}, "/api/sprints/delete", &body) {
-            Some(answer) => match answer.and_then(crate::services::instance_writes::data::<SprintDeleteResponse>).map_err(sprint_error) {
-                Ok(response) => (response.removed_references, response.updated_tasks, response.integrity),
-                Err(LoTaRError::SprintNotFound(_)) => return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None),
-                Err(error) => return domain_service_error(req.id, "Failed to delete sprint", &error),
-            },
-            None => {
-                match SprintService::delete(&mut storage, sprint_id) {
-                    Ok(true) => {}
-                    Ok(false) => {
-                        return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None);
-                    }
-                    Err(error) => {
-                        return domain_service_error(req.id, "Failed to delete sprint", &error);
-                    }
-                }
-
-                let mut records = match SprintService::list(&storage) {
-                    Ok(records) => records,
-                    Err(error) => {
-                        return internal_error(req.id, error.to_string());
-                    }
-                };
-
-                let integrity = match sprint_integrity::check_missing_sprints(&mut storage, &mut records, cleanup_missing, Some(sprint_id)) {
-                    Ok(check) => check,
-                    Err(error) => {
-                        return err(req.id, -32603, "Failed to clean sprint references", Some(json!({"message": error.to_string()})));
-                    }
-                };
-                let cleanup = integrity.cleanup.as_ref();
-                (
-                    cleanup.map(|outcome| outcome.removed_references).unwrap_or(0),
-                    cleanup.map(|outcome| outcome.updated_tasks).unwrap_or(0),
-                    integrity.diagnostics(),
-                )
-            }
-        };
-    let missing_after = integrity.as_ref().map(|diagnostics| diagnostics.missing_sprints.clone()).unwrap_or_default();
+    let answer = match crate::services::instance_writes::send(&resolver.path, None, &|_| {}, "/api/sprints/delete", &body) {
+        Some(answer) => answer.and_then(crate::services::instance_writes::data::<SprintDeleteResponse>).map_err(sprint_error),
+        None => SprintService::delete_with_cleanup(&mut storage, sprint_id, cleanup_missing),
+    };
+    let response = match answer {
+        Ok(response) => response,
+        Err(LoTaRError::SprintNotFound(_)) => return err(req.id, -32004, &format!("Sprint #{} not found", sprint_id), None),
+        Err(error) => return domain_service_error(req.id, "Failed to delete sprint", &error),
+    };
+    let (removed_references, updated_tasks) = (response.removed_references, response.updated_tasks);
+    let missing_after = response.integrity.as_ref().map(|diagnostics| diagnostics.missing_sprints.clone()).unwrap_or_default();
 
     let mut summary = format!("Deleted {}.", display_name);
 
@@ -728,22 +698,7 @@ pub(crate) fn handle_sprint_delete(req: JsonRpcRequest) -> JsonRpcResponse {
         let _ = write!(summary, " Missing sprint references detected: {}. Re-run with cleanup_missing=true to remove them.", missing);
     }
 
-    let mut payload = serde_json::Map::new();
-    payload.insert("status".to_string(), Value::String("ok".to_string()));
-    payload.insert("deleted".to_string(), Value::Bool(true));
-    payload.insert("sprint_id".to_string(), Value::from(sprint_id));
-    if let Some(label) = sprint_label.clone() {
-        payload.insert("sprint_label".to_string(), Value::String(label));
-    } else {
-        payload.insert("sprint_label".to_string(), Value::Null);
-    }
-    payload.insert("removed_references".to_string(), Value::from(removed_references as u64));
-    payload.insert("updated_tasks".to_string(), Value::from(updated_tasks as u64));
-    if let Some(integrity) = integrity.as_ref().and_then(|diagnostics| serde_json::to_value(diagnostics).ok()) {
-        payload.insert("integrity".to_string(), integrity);
-    }
-
-    let payload = Value::Object(payload);
+    let payload = serde_json::to_value(&response).unwrap_or_default();
 
     ok(
         req.id,

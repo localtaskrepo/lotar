@@ -683,7 +683,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Some(s) if !s.trim().is_empty() => s.trim().to_string(),
             _ => return bad_request("Missing id".into()),
         };
-        let patch = match parse_task_update_body(&body) {
+        // The patch as MCP reads it too (DEV-1185); a typo such as `tittle`
+        // is a 400 instead of a silent no-op (DEV-276).
+        let patch = match crate::api_types::TaskUpdate::from_json(&body, &["id", "expected_modified"]) {
             Ok(v) => v,
             Err(msg) => return bad_request(msg),
         };
@@ -1050,224 +1052,14 @@ fn parse_string_field(body: &serde_json::Value, key: &str) -> Result<Option<Stri
     }
 }
 
-fn parse_clearable_string_field(body: &serde_json::Value, keys: &[&str]) -> Result<Option<String>, String> {
-    for key in keys {
-        match body.get(*key) {
-            None => continue,
-            Some(serde_json::Value::Null) => return Ok(Some(String::new())),
-            Some(serde_json::Value::String(s)) => return Ok(Some(s.clone())),
-            Some(_) => return Err(format!("Invalid {} payload", key)),
-        }
-    }
-    Ok(None)
-}
-
-fn parse_string_list_field(body: &serde_json::Value, key: &str) -> Result<Option<Vec<String>>, String> {
-    match body.get(key) {
-        None => Ok(None),
-        Some(serde_json::Value::Null) => Ok(Some(Vec::new())),
-        Some(serde_json::Value::Array(items)) => {
-            let mut collected = Vec::with_capacity(items.len());
-            for item in items {
-                match item.as_str() {
-                    Some(s) => collected.push(s.to_string()),
-                    None => return Err(format!("Invalid {} payload", key)),
-                }
-            }
-            Ok(Some(collected))
-        }
-        Some(_) => Err(format!("Invalid {} payload", key)),
-    }
-}
-
-fn parse_sprints_field(body: &serde_json::Value) -> Result<Option<Vec<u32>>, String> {
-    parse_id_list_field(body, "sprints")
-}
-
-fn parse_releases_field(body: &serde_json::Value) -> Result<Option<Vec<u32>>, String> {
-    parse_id_list_field(body, "releases")
-}
-
-/// A list of positive numeric ids (`sprints`, `releases`); null clears.
-fn parse_id_list_field(body: &serde_json::Value, key: &str) -> Result<Option<Vec<u32>>, String> {
-    let invalid = || format!("{key} must be an array of positive integers");
-    match body.get(key) {
-        None => Ok(None),
-        Some(serde_json::Value::Null) => Ok(Some(Vec::new())),
-        Some(serde_json::Value::Array(items)) => {
-            let mut collected = Vec::with_capacity(items.len());
-            for item in items {
-                let id = item.as_u64().and_then(|v| u32::try_from(v).ok()).ok_or_else(invalid)?;
-                if id == 0 {
-                    return Err(invalid());
-                }
-                collected.push(id);
-            }
-            Ok(Some(collected))
-        }
-        Some(_) => Err(invalid()),
-    }
-}
-
-fn parse_relationships_field(body: &serde_json::Value, key: &str) -> Result<Option<crate::types::TaskRelationships>, String> {
-    match body.get(key) {
-        None => Ok(None),
-        Some(serde_json::Value::Null) => Ok(Some(crate::types::TaskRelationships::default())),
-        Some(value) => match serde_json::from_value::<crate::types::TaskRelationships>(value.clone()) {
-            Ok(rel) => Ok(Some(rel)),
-            Err(e) => Err(format!("Invalid relationships payload: {}", e)),
-        },
-    }
-}
-
-fn parse_custom_fields_body(body: &serde_json::Value) -> Result<Option<crate::types::CustomFields>, String> {
-    let mut merged: Option<crate::types::CustomFields> = None;
-
-    if let Some(fields) = body.get("fields")
-        && !fields.is_null()
-    {
-        let entries = parse_legacy_fields(fields)?;
-        let mut map = crate::types::CustomFields::new();
-        for (key, value) in entries {
-            map.insert(key, crate::types::custom_value_string(value));
-        }
-        merged = Some(map);
-    }
-
-    match body.get("custom_fields") {
-        None | Some(serde_json::Value::Null) => {}
-        Some(serde_json::Value::Object(obj)) => {
-            let map = merged.unwrap_or_default();
-            let mut map = map;
-            for (key, value) in obj {
-                map.insert(key.clone(), crate::types::custom_value_from_json(value));
-            }
-            merged = Some(map);
-        }
-        Some(_) => return Err("custom_fields must be an object".into()),
-    }
-
-    Ok(merged)
-}
-
-fn parse_legacy_fields(fields: &serde_json::Value) -> Result<Vec<(String, String)>, String> {
-    match fields {
-        serde_json::Value::Null => Ok(Vec::new()),
-        serde_json::Value::Object(map) => Ok(map.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or(&v.to_string()).to_string())).collect()),
-        serde_json::Value::Array(items) => {
-            let mut out = Vec::with_capacity(items.len());
-            for item in items {
-                match item.as_str() {
-                    Some(entry) => match entry.split_once('=') {
-                        Some((k, v)) => out.push((k.trim().to_string(), v.trim().to_string())),
-                        None => {
-                            return Err(format!("Invalid key=value entry: {}", entry));
-                        }
-                    },
-                    None => {
-                        return Err("fields entries must be key=value strings".to_string());
-                    }
-                }
-            }
-            Ok(out)
-        }
-        _ => Err("fields must be an object or an array of key=value strings".to_string()),
-    }
-}
-
+/// The creation body as MCP reads it too (DEV-1185); `project` falls back to
+/// the `?project=` query.
 fn parse_task_create_body(body: &serde_json::Value, req: &HttpRequest) -> Result<crate::api_types::TaskCreate, String> {
-    let title = body
-        .get("title")
-        .and_then(|v| v.as_str())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| "Missing required field: title".to_string())?;
-
-    let project = body.get("project").and_then(|v| v.as_str()).map(|s| s.to_string()).or_else(|| req.query.get("project").cloned());
-
-    Ok(crate::api_types::TaskCreate {
-        title,
-        project,
-        status: parse_string_field(body, "status")?,
-        priority: parse_string_field(body, "priority")?,
-        task_type: parse_string_field(body, "task_type")?.or(parse_string_field(body, "type")?),
-        reporter: parse_string_field(body, "reporter")?,
-        assignee: parse_string_field(body, "assignee")?,
-        due_date: parse_string_field(body, "due_date")?.or(parse_string_field(body, "due")?),
-        effort: parse_string_field(body, "effort")?,
-        description: parse_string_field(body, "description")?,
-        tags: parse_string_list_field(body, "tags")?.unwrap_or_default(),
-        acceptance_criteria: parse_string_list_field(body, "acceptance_criteria")?.unwrap_or_default(),
-        relationships: match parse_relationships_field(body, "relationships")? {
-            None => None,
-            Some(rel) if rel.is_empty() => None,
-            Some(rel) => Some(rel),
-        },
-        custom_fields: parse_custom_fields_body(body)?,
-        sprints: parse_sprints_field(body)?.unwrap_or_default(),
-        releases: parse_releases_field(body)?.unwrap_or_default(),
-    })
-}
-
-/// Keys `/api/tasks/update` understands; anything else (a typo such as
-/// `tittle`) is a 400 instead of a silent no-op (DEV-276).
-const TASK_UPDATE_KEYS: &[&str] = &[
-    "id",
-    "title",
-    "status",
-    "priority",
-    "task_type",
-    "type",
-    "reporter",
-    "assignee",
-    "due_date",
-    "due",
-    "effort",
-    "description",
-    "tags",
-    "acceptance_criteria",
-    "relationships",
-    "custom_fields",
-    "fields",
-    "sprints",
-    "releases",
-    "expected_modified",
-];
-
-fn parse_task_update_body(body: &serde_json::Value) -> Result<crate::api_types::TaskUpdate, String> {
-    if let Some(map) = body.as_object()
-        && let Some(unknown) = map.keys().find(|key| !TASK_UPDATE_KEYS.contains(&key.as_str()))
-    {
-        return Err(format!("Unknown field '{unknown}'. Fields: {}", TASK_UPDATE_KEYS[1..].join(", ")));
+    let mut create = crate::api_types::TaskCreate::from_json(body, &["finding"])?;
+    if create.project.is_none() {
+        create.project = req.query.get("project").cloned();
     }
-    Ok(crate::api_types::TaskUpdate {
-        title: parse_string_field(body, "title")?,
-        status: parse_string_field(body, "status")?,
-        priority: parse_string_field(body, "priority")?,
-        task_type: parse_string_field(body, "task_type")?.or(parse_string_field(body, "type")?),
-        reporter: parse_clearable_string_field(body, &["reporter"])?,
-        assignee: parse_clearable_string_field(body, &["assignee"])?,
-        due_date: parse_clearable_string_field(body, &["due_date", "due"])?,
-        effort: parse_clearable_string_field(body, &["effort"])?,
-        description: parse_clearable_string_field(body, &["description"])?,
-        tags: parse_string_list_field(body, "tags")?,
-        acceptance_criteria: parse_string_list_field(body, "acceptance_criteria")?,
-        relationships: parse_relationships_field(body, "relationships")?,
-        custom_fields: match body.get("custom_fields") {
-            None => parse_custom_fields_body(body)?,
-            Some(serde_json::Value::Null) => Some(crate::types::CustomFields::new()),
-            Some(serde_json::Value::Object(obj)) => {
-                let mut map = crate::types::CustomFields::new();
-                for (key, value) in obj {
-                    map.insert(key.clone(), crate::types::custom_value_from_json(value));
-                }
-                Some(map)
-            }
-            Some(_) => return Err("custom_fields must be an object or null".into()),
-        },
-        sprints: parse_sprints_field(body)?,
-        releases: parse_releases_field(body)?,
-    })
+    Ok(create)
 }
 
 /// Post-commit hooks for a reference change, then the task event when the

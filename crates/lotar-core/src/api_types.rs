@@ -4,6 +4,9 @@ use std::collections::BTreeMap;
 
 use crate::config::types::SyncRemoteConfig;
 
+mod task_body;
+pub use task_body::{TASK_CREATE_KEYS, TASK_UPDATE_KEYS};
+
 /// Configuration endpoints serialize this shared resolved contract, including
 /// project-only `review_reviewers` (empty for global resolution).
 pub type ResolvedConfigDTO = crate::config::types::ResolvedConfig;
