@@ -1,0 +1,71 @@
+title: Agent cost per sprint and per release in Insights and the usage report
+status: Blocked
+priority: Low
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T21:24:04.547411+00:00
+modified: 2026-12-09T21:40:38.752841+00:00
+relationships:
+  depends_on:
+  - DEV-1293
+  related:
+  - DEV-1293
+comments:
+- date: 2026-12-09T21:40:23.023329+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1293: the usage history this ticket extends is not on main yet.
+
+    - `git grep usage-history main` finds nothing; the work is only on `agent/DEV-1293` (`c2065a672`), status Reviewing.
+    - Building on an unmerged branch would tie this change to its review and merge; added depends-on DEV-1293 and tag `waits`.
+    - Next: once DEV-1293 is merged, add `sprint` to the usage grouping (join job ticket → sprint membership), `lotar agent usage --by sprint`, the REST contract, and the sprint page total.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e7aadb26d68470484d63aa6ced7cea4b1541dc4e59f5071cee7ef97fbabb691
+description: |-
+  Follow-up to DEV-1293, which records each agent job's tokens and cost in `usage-history.jsonl` and sums them by day, week, project, ticket, profile, round, runner, provider, model or outcome (`lotar agent usage`, `GET /api/agent-usage`, the Agents view of Insights).
+
+  Missing: cost by sprint and by release. Add `sprint` (and a release dimension once releases group tickets) to the usage report, by joining a job's ticket to its sprint membership, and show it on the sprint page and in the Agents view.
+
+  Done when: `lotar agent usage --by sprint` and the sprint page show each sprint's agent cost and jobs.
+tags:
+- waits
+history:
+- at: 2026-12-09T21:24:05.056606+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1293"]}'
+- at: 2026-12-09T21:24:41.316929+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T21:39:55.887699+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T21:40:06.836609+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e7aadb26d68470484d63aa6ced7cea4b1541dc4e59f5071cee7ef97fbabb691
+- at: 2026-12-09T21:40:22.158168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1293"]}'
+- at: 2026-12-09T21:40:22.857549+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-09T21:40:38.752841+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

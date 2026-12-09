@@ -1,0 +1,51 @@
+title: 'Hub: a served folder has no instance after another server on it exits, until the hub restarts'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T21:52:59.887857+00:00
+modified: 2026-12-09T21:57:54.293338+00:00
+relationships:
+  related:
+  - standards:STD-541
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a3c583b66926dee8c79b4ad30cbfe642344876f657528ff2a45c7fabe3b1878
+description: |-
+  A hub loses a served folder for the CLI once another `lotar serve` on that folder has started and exited: commands there write the files directly while the hub still serves the folder.
+
+  ## Found
+  standards STD-541, 2026-12-09, lotar 0.16.13, three scratch repos under a scratch `HOME`:
+
+  1. `hub` serves `a` and `b` (`server.serve: [a, b]`). `lotar --verbose comment AAA-1 x` in `a`: "Writing through the running instance at http://127.0.0.1:48541".
+  2. Start `lotar serve --port 48542` in `a`: the same command now writes through 48542 (the later record replaces the hub's, `instance-<hash>.json`).
+  3. Stop that server: "No instance serves this folder; writing the task files directly", although the hub still runs and serves `a`. Only a hub restart records it again.
+
+  ## Why it matters
+  The owner's move to one instance stops four servers that share folders with the hub; a stray or restarted server on a served folder silently takes the folder out of the instance (rules fire in the command again, no live event).
+
+  ## Done when
+  - [ ] After step 3 the command writes through the hub again without a hub restart (the hub records its folders again, e.g. with its 30-second recovery pass, or a reader falls back to a live hub record)
+  - [ ] `docs/help/serve.md` says what happens when a second server starts on a served folder
+  - [ ] A test covers steps 1 to 3
+tags:
+- health
+custom_fields:
+  finding: instance:record-after-second-server
+history:
+- at: 2026-12-09T21:53:01.359511+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T21:57:52.144693+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T21:57:54.293338+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a3c583b66926dee8c79b4ad30cbfe642344876f657528ff2a45c7fabe3b1878

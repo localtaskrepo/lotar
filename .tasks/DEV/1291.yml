@@ -1,11 +1,11 @@
 title: 'Board without a selected project: one board across all projects, every status a column'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T20:27:33.088985+00:00
-modified: 2026-12-09T20:52:52.497167+00:00
+modified: 2026-12-09T21:47:43.431006+00:00
 relationships:
   blocks:
   - DEV-1292
@@ -62,6 +62,78 @@ comments:
     2. **Phone Move to: a refused status looks like any other.** `view/pages/Board.vue:559` disables the button, but `.card-actions__item` (~`Board.vue:1987`) has no `:disabled` style. In both themes, for ONE-1, *Testing* and *NeedsReview* look exactly like *Done*, and tapping them does nothing without any message. The `title` tooltip doesn't show on touch. "Done when" asks for a refusal that is "visible". Fix: dim the item with a `:disabled` style and show a short text such as "not in ONE" next to its count, and cover it in `Board.spec.ts`.
 
     No minor findings filed.
+- date: 2026-12-09T21:02:50.795077+00:00
+  author: claude
+  text: |-
+    Rework done: both review findings fixed, amended as `b02d840b7` (the review read `9e94505fe`, the HEAD then).
+
+    - **Disabled Move to items looked enabled:** a status the card's project lacks now stays in the list, dimmed, with the note "not in ONE" and the title "ONE has no status Testing" (`view/pages/Board.vue`). New test: "dims a status the card's project lacks in the Move to list, with a note" (`view/__tests__/Board.spec.ts`).
+    - **No screenshots:** before (the project picker) and after (the all-projects board), light and dark, at 1920, 1440 and 390 px, plus project lanes during a refused drag and the phone Move to list. Scratch workspace: ONE (default statuses) and TWO (adds Testing).
+
+    Phone, Move to with a refused status:
+    ![after light 390 move to](attachment:DEV-1291-after-light-390-move-to.892a8c18d2f961750b5bef87701e0fbb.png)
+    ![after dark 390 move to](attachment:DEV-1291-after-dark-390-move-to.74902c5a3ae5aee7bf4694edc37da7dd.png)
+
+    Grouped by project, dragging TWO-2 (refused columns dashed):
+    ![after light 1920 grouped drag](attachment:DEV-1291-after-light-1920-grouped-drag.9bba025f847b959336d6e5833340de38.png)
+    ![after dark 1920 grouped drag](attachment:DEV-1291-after-dark-1920-grouped-drag.ee4d9b469c510a793100de90635e2165.png)
+    ![after light 1440 grouped drag](attachment:DEV-1291-after-light-1440-grouped-drag.2cbcb6c2a0d72485a40d1a151eae8a34.png)
+    ![after dark 1440 grouped drag](attachment:DEV-1291-after-dark-1440-grouped-drag.757de40c46c587bb8c8658c5e6a9404f.png)
+
+    After:
+    ![after light 1920](attachment:DEV-1291-after-light-1920.841aff3c1747b2a2a19a033382900afa.png)
+    ![after dark 1920](attachment:DEV-1291-after-dark-1920.a423294e00c7292b78034b47aa4c2ce3.png)
+    ![after light 1440](attachment:DEV-1291-board-after.19c2de28530b66e469b84fa427e96358.png)
+    ![after dark 1440](attachment:DEV-1291-after-dark-1440.b3726f9ad7991d7c2ba51302f39c3c85.png)
+    ![after light 390](attachment:DEV-1291-after-light-390.d171f6cac76024cd89f213490a96a8c4.png)
+    ![after dark 390](attachment:DEV-1291-after-dark-390.c9d9c5cd823a77272bfc4d6f1a52f718.png)
+
+    Before:
+    ![before light 1920](attachment:DEV-1291-before-light-1920.fe5c137fab55522ecf7cc5aab7e150b3.png)
+    ![before dark 1920](attachment:DEV-1291-before-dark-1920.43fe34479f85cfb1e2e2aa1d06a40849.png)
+    ![before light 1440](attachment:DEV-1291-before-light-1440.8ab7c2b388410bccbdc759381fb36596.png)
+    ![before dark 1440](attachment:DEV-1291-before-dark-1440.9eb70742cfa8741d67da2c321e855c4d.png)
+    ![before light 390](attachment:DEV-1291-before-light-390.ce467091d0cd4f4c3df4f013914e8214.png)
+    ![before dark 390](attachment:DEV-1291-before-dark-390.25659be64ec8bddc9edf07392a54f574.png)
+  report:
+    commits:
+    - hash: b02d840b7
+      what: 'DEV-1291 all-projects board, rework: dimmed Move to items with a note'
+    checks:
+    - command: npx vitest run view/__tests__/Board*.spec.ts view/__tests__/boardLayout.spec.ts
+      result: passed
+    - command: vue-tsc, oxlint, eslint, prettier on changed files
+      result: passed
+    - command: npm run test:smoke:agent -- ui.board
+      result: not_run
+      reason: not rerun after the rework (template and CSS only); the run on 9e94505fe passed 10/10
+    - command: npm run lint, npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+- date: 2026-12-09T21:47:33.666631+00:00
+  author: claude
+  text: |-
+    Review: passed. All "Done when" items hold on `b02d840b7` (HEAD; no newer ticket branch); both earlier review findings are fixed.
+
+    **Read**
+    - The ticket, all 3 comments, the diff `main...HEAD` (8 files: `view/pages/Board.vue`, `view/composables/useBoardLayout.ts`, tests, new smoke `ui.board-all-projects`, removed `ui.board-project-selection`, `docs/help/serve.md`, `preferences.md`), and all 20 screenshot attachments.
+    - `worktree.ts create` ran without errors.
+
+    **Reran**
+    - `npm run test:ui:agent -- Board.spec.ts boardLayout.spec.ts BoardColumnsDialog.spec.ts`: 53 passed.
+    - `npm run lint:frontend`, `oxlint`, `eslint`, `prettier --check` on the changed files: clean.
+    - `npm run test:smoke:agent -- ui.board`: 7 files, 10 passed.
+
+    **App, own screenshots** (scratch workspace with ONE `Todo/InProgress/NeedsReview/Done` and TWO `Todo/InProgress/Testing/Done`, light and dark, 1920/1440/390)
+    - The columns merge both projects' statuses in order: Todo, InProgress, Testing, NeedsReview, Done.
+    - Group by → Project gives "First (ONE)" and "Second (TWO)" lanes. Dragging `ONE-1` marks only Testing as refused, and dragging `TWO-2` marks only NeedsReview.
+    - On the phone, the Move to list shows Testing dimmed with "not in ONE".
+    - `?project=ONE` shows only ONE's 4 statuses.
+
+    **Findings**
+    - None blocking, and no tickets filed.
+    - Nit: the fix comment's "grouped drag" screenshots say they show `TWO-2` being dragged, but the dashed Testing column means a ONE card was dragged. The code behaves correctly.
 references:
 - file: view/pages/Board.vue
 - file: view/composables/useBoardLayout.ts
@@ -69,6 +141,23 @@ references:
 - attachment: DEV-1291-board-before.82b65e05c642d406216d99a399613c3c.png
 - attachment: DEV-1291-board-after.19c2de28530b66e469b84fa427e96358.png
 - attachment: DEV-1291-board-after-grouped-drag.5e980133a39252ac3af98511fa2a9b2d.png
+- attachment: DEV-1291-after-dark-1440-grouped-drag.757de40c46c587bb8c8658c5e6a9404f.png
+- attachment: DEV-1291-after-dark-1440.b3726f9ad7991d7c2ba51302f39c3c85.png
+- attachment: DEV-1291-after-dark-1920-grouped-drag.ee4d9b469c510a793100de90635e2165.png
+- attachment: DEV-1291-after-dark-1920.a423294e00c7292b78034b47aa4c2ce3.png
+- attachment: DEV-1291-after-dark-390-move-to.74902c5a3ae5aee7bf4694edc37da7dd.png
+- attachment: DEV-1291-after-dark-390.c9d9c5cd823a77272bfc4d6f1a52f718.png
+- attachment: DEV-1291-after-light-1440-grouped-drag.2cbcb6c2a0d72485a40d1a151eae8a34.png
+- attachment: DEV-1291-after-light-1920-grouped-drag.9bba025f847b959336d6e5833340de38.png
+- attachment: DEV-1291-after-light-1920.841aff3c1747b2a2a19a033382900afa.png
+- attachment: DEV-1291-after-light-390-move-to.892a8c18d2f961750b5bef87701e0fbb.png
+- attachment: DEV-1291-after-light-390.d171f6cac76024cd89f213490a96a8c4.png
+- attachment: DEV-1291-before-dark-1440.9eb70742cfa8741d67da2c321e855c4d.png
+- attachment: DEV-1291-before-dark-1920.43fe34479f85cfb1e2e2aa1d06a40849.png
+- attachment: DEV-1291-before-dark-390.25659be64ec8bddc9edf07392a54f574.png
+- attachment: DEV-1291-before-light-1440.8ab7c2b388410bccbdc759381fb36596.png
+- attachment: DEV-1291-before-light-1920.fe5c137fab55522ecf7cc5aab7e150b3.png
+- attachment: DEV-1291-before-light-390.ce467091d0cd4f4c3df4f013914e8214.png
 description: |-
   The board shows "Pick a project" and loads nothing until one is chosen. With one lotar instance serving every repo (DEV-997, DEV-1145), it should work without a project: one board across all projects, with every status as a column, which the user hides or combines in the existing columns dialog.
 
@@ -185,4 +274,122 @@ history:
     new: '@fix'
   - field: tags
     old: ui, web-ui, review-blocked
+    new: ui, web-ui, review-returned
+- at: 2026-12-09T20:59:49.765852+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T21:02:27.371277+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-dark-1440-grouped-drag.757de40c46c587bb8c8658c5e6a9404f.png
+- at: 2026-12-09T21:02:27.467175+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-dark-1440.b3726f9ad7991d7c2ba51302f39c3c85.png
+- at: 2026-12-09T21:02:27.552218+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-dark-1920-grouped-drag.ee4d9b469c510a793100de90635e2165.png
+- at: 2026-12-09T21:02:27.642414+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-dark-1920.a423294e00c7292b78034b47aa4c2ce3.png
+- at: 2026-12-09T21:02:27.742433+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-dark-390-move-to.74902c5a3ae5aee7bf4694edc37da7dd.png
+- at: 2026-12-09T21:02:27.851766+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-dark-390.c9d9c5cd823a77272bfc4d6f1a52f718.png
+- at: 2026-12-09T21:02:27.962886+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-light-1440-grouped-drag.2cbcb6c2a0d72485a40d1a151eae8a34.png
+- at: 2026-12-09T21:02:28.159393+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-light-1920-grouped-drag.9bba025f847b959336d6e5833340de38.png
+- at: 2026-12-09T21:02:28.241268+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-light-1920.841aff3c1747b2a2a19a033382900afa.png
+- at: 2026-12-09T21:02:28.341345+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-light-390-move-to.892a8c18d2f961750b5bef87701e0fbb.png
+- at: 2026-12-09T21:02:28.442721+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-after-light-390.d171f6cac76024cd89f213490a96a8c4.png
+- at: 2026-12-09T21:02:28.543067+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-before-dark-1440.9eb70742cfa8741d67da2c321e855c4d.png
+- at: 2026-12-09T21:02:28.644409+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-before-dark-1920.43fe34479f85cfb1e2e2aa1d06a40849.png
+- at: 2026-12-09T21:02:28.746119+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-before-dark-390.25659be64ec8bddc9edf07392a54f574.png
+- at: 2026-12-09T21:02:28.841542+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-before-light-1440.8ab7c2b388410bccbdc759381fb36596.png
+- at: 2026-12-09T21:02:28.936493+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-before-light-1920.fe5c137fab55522ecf7cc5aab7e150b3.png
+- at: 2026-12-09T21:02:29.045691+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1291-before-light-390.ce467091d0cd4f4c3df4f013914e8214.png
+- at: 2026-12-09T21:03:05.267088+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T21:47:35.212684+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, web-ui, review-returned
+    new: ui, web-ui, review-returned, review-passed
+- at: 2026-12-09T21:47:43.431006+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, web-ui, review-returned, review-passed
     new: ui, web-ui, review-returned

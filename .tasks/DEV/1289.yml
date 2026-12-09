@@ -1,11 +1,10 @@
 title: 'REST contract: a live response-schema conformance test for every GET endpoint'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T20:03:38.813029+00:00
-modified: 2026-12-09T20:46:11.037299+00:00
+modified: 2026-12-09T21:29:38.834158+00:00
 relationships:
   related:
   - DEV-1287
@@ -16,6 +15,7 @@ relationships:
   - DEV-1246
   - DEV-1254
   - DEV-1286
+  - DEV-1275
 comments:
 - date: 2026-12-09T20:27:41.384227+00:00
   author: claude
@@ -62,8 +62,51 @@ comments:
     - Minor, filed: `view/api/types.ts:1165` `SprintVelocityEntry.status_warnings` is still required, but the server omits it when empty (`sprint_velocity.rs:81`) → DEV-1294.
     - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok), `cargo nextest run -p lotar-lib --test integration -E 'test(/^dev82_|^openapi_contract|^dev94_sync|^web_api_integration/)'` (57 passed), `npm run lint` (passed). Not run: `npm test` and smoke; the merge runs them.
     - No UI change, so no screenshots were needed. No stray files; the tree is clean.
+- date: 2026-12-09T21:00:17.559118+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1289` is in `main`.
+
+    - Rebased `agent/DEV-1289` onto `main` (`1a7146a04708`): `246fc2074485`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `246fc2074485`: https://github.com/localtaskrepo/lotar/actions/runs/48401824195
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1289` onto `main` (`70cebeb2c84b`): `00a4c431f4b0`
+    - The CI run passed on `246fc2074485`, and the rebase onto `main` was clean: `00a4c431f4b0` landed without a new run
+    - Fast-forwarded `main` to `00a4c431f4b0`
+    - Amended the pending `.tasks` changes into the merged commit: `cdcedf75897c`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7d2c9b2b3
+      what: 'DEV-1287 Repo health 2026-12-09: Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 and 6 more'
+    - hash: 70cebeb2c
+      what: DEV-1290 Major upgrades 2026-12
+    - hash: cdcedf758
+      what: 'DEV-1289 REST contract: a live response-schema conformance test for every GET endpoint'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48401824195, on `246fc2074485` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48401824195, on `246fc2074485` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48401824195, on `246fc2074485` before a clean rebase'
+- date: 2026-12-09T21:29:09.968885+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: cdcedf75897c12404e28422dfea463c08654873d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1825cbec167d24ca654f81ff37bcf9aa1053751842a8aa2b1d8690f548116c45
+releases:
+- 28
 description: |-
   Open step left by DEV-276 (comment #1: "Not done: a live response-schema conformance test for every GET endpoint"). Found by repo health on 2026-12-09 (DEV-1287).
 
@@ -148,3 +191,36 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-09T21:00:19.334584+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-09T21:29:03.323273+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T21:29:10.270040+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T21:29:13.546174+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-09T21:29:24.887682+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T21:29:38.834158+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

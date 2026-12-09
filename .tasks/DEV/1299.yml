@@ -1,0 +1,19 @@
+title: 'Ticket changes wait for a job id that has no job record: STD-829 stuck Merging with no agent'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T21:55:28.635142+00:00
+modified: 2026-12-09T21:55:29.747728+00:00
+description: 'Found 2026-12-09 in LOCA-1102: `lotar status STD-829 InProgress` and `lotar assignee STD-829 --clear` answer ''will be set when job job-20261209T205924.539Z-154 ends'', but that job has no record (`lotar agent status`, `list-jobs`, `list-running --all` don''t know it, STD-829 isn''t queued). The standards `lotar serve` (pid 56508) seems to hold the deferred change, so the merge rule ''Stalled: merge after a passed review'' never matches (assignee stays @merge). Done: a deferred change whose job doesn''t exist is applied at once or dropped, and the ticket can be restarted.'
+tags:
+- health
+custom_fields:
+  finding: stuck-deferred-change:STD-829
+history:
+- at: 2026-12-09T21:55:29.747728+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

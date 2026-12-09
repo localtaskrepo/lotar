@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: HelpNeeded
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix-fable'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T20:57:56.340845+00:00
+modified: 2026-12-09T21:51:48.759271+00:00
 relationships:
   related:
   - DEV-1175
@@ -402,6 +402,20 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix-fable
+- date: 2026-12-09T21:15:29.341183+00:00
+  author: mallox
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    (answered in INBOX-3426)
+  answer:
+    to: 2026-12-09T20:57:38.481932+00:00
+    choice:
+    - fix-fable
+    note: (answered in INBOX-3426)
+- date: 2026-12-09T21:51:48.759271+00:00
+  author: claude
+  text: 'Stalled since 2026-12-09T21:15Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -769,3 +783,15 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: mallox
+- at: 2026-12-09T21:15:29.365918+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-09T21:51:43.723210+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

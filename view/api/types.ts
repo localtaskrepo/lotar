@@ -1162,7 +1162,7 @@ export interface SprintVelocityEntryPayload {
     capacity_commitment_ratio?: number | null
     capacity_consumed_ratio?: number | null
     relative: string
-    status_warnings: SprintStatusWarningPayload[]
+    status_warnings?: SprintStatusWarningPayload[]
 }
 
 export interface SprintVelocityResponse {

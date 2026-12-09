@@ -5,7 +5,8 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T19:52:03.062867+00:00
-modified: 2026-12-09T20:04:01.603038+00:00
+modified: 2026-12-09T21:45:14.810768+00:00
+due_date: 2026-12-11
 relationships:
   related:
   - DEV-1286
@@ -19,6 +20,12 @@ comments:
     - DEV-1286's fix `39d214c23` is not on main yet; its merge run `48392442113` (merge/DEV-1286) is still running.
     - Finished runs since then (`48388621530` main, `48386318470` merge/DEV-1283) predate it and have no "Tests left" line (`gh run view <id> --log | grep "Tests left"`).
     - Next: once DEV-1286 is on main, search the CI smoke logs for "Tests left"; the spec it names gets the cleanup fix.
+- date: 2026-12-09T21:45:14.810768+00:00
+  author: claude
+  text: |-
+    Still waiting for a CI smoke run with the diagnostics; DEV-1286 is Done now, so one should come soon.
+
+    - No ticket to depend on (the wait is a CI log event), so the due date 2026-12-11 is the wait. On that date `lotar status DEV-1288 Todo` + `lotar assignee DEV-1288 @fix` restarts it if no "Tests left" line showed up (then close it: nothing leaks).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A507a0d91f7d9d94889fc07cde19cf638ae48163977213f35a5b29bbdd31a4701
 description: |-
@@ -60,3 +67,8 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-09T21:45:14.514997+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-11

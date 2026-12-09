@@ -1,0 +1,36 @@
+title: 'Agent usage: moved tickets lose earlier-ID jobs in the Agents lens''s cost per done ticket and in review → fix rounds'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T22:01:58.408728+00:00
+modified: 2026-12-09T22:01:59.997204+00:00
+relationships:
+  related:
+  - DEV-1293
+  - DEV-183
+description: |-
+  Found in review of DEV-1293.
+
+  - `view/components/insights/lenses/AgentsLens.vue` doneTickets matches the per-ticket report rows by `timeline.task.id` only, so jobs that ran under a ticket's earlier ID (before a move, DEV-183) are missing from its cost, jobs and rounds. The ticket panel and `--ticket` already include earlier IDs.
+  - `crates/lotar-agent/src/services/agent_usage_history.rs` rework_jobs keys reviews and fixes by `ticket_id` as written, so a review under the old ID and a fix under the new one don't count as a round.
+
+  ## Done when
+  - [ ] A moved ticket's earlier-ID jobs count in the lens's cost per done ticket and in its review → fix rounds (Rust test for rework_jobs across a move, vitest for the lens).
+
+  Must not change: the history file format.
+tags:
+- agent
+- ui
+history:
+- at: 2026-12-09T22:01:59.478796+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1293","DEV-183"]}'
+- at: 2026-12-09T22:01:59.997204+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

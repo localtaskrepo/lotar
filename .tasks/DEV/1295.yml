@@ -1,0 +1,115 @@
+title: 'Merge: after a fast-forward that changes lockfiles, the .tasks amend fails the repo''s commit gate on the main checkout''s stale node_modules'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-09T21:20:34.380996+00:00
+modified: 2026-12-09T21:54:56.761668+00:00
+comments:
+- date: 2026-12-09T21:45:01.097913+00:00
+  author: claude
+  text: |-
+    lotar's merge now reinstalls the main checkout's dependencies when the landed commits change a lockfile, before the `.tasks` amend.
+
+    - `merge.rs`: new `install_main` runs `agent.merge.install` in the main checkout when `main_before..merged` changes `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock`, in lotar's own merge and in the fast-forward lotar does for the merge agent
+    - Comment says `The install `<cmd>` in the main checkout passed`; a failure stops before amend, trust and push (own merge hands off; fast-forward for the agent says why main stays unpushed)
+    - quarter-inch-studio's `agent.merge.install` already equals its repos.json `install`, so lotar reads no repos.json
+    - 4 new tests in `dev605_merge_without_agent_test.rs` (lockfile change, none, failure, fast-forward left to lotar); docs in `docs/help/agent.md` and `config-reference.md`
+    - Guidance: no durable finding
+  report:
+    commits:
+    - hash: 3b58b7999
+      what: run agent.merge.install in the main checkout after a fast-forward that lands a lockfile change, before the .tasks amend
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(/dev605_merge_without_agent_test::/)'
+      result: passed
+      reason: 46 of 46
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-09T21:54:49.585564+00:00
+  author: claude
+  text: |-
+    Review: passed. `3b58b7999` does what "Done when" asks, and nothing beyond it.
+
+    - Both landing paths call `install_main` after the fast-forward and before `amend_tasks`. In lotar's own merge that is `merge.rs:477`, which both fast-forward branches reach. In `after_fast_forward` it is `merge.rs:171`. It runs whether or not `.tasks` changes are pending.
+    - It runs only when `agent.merge.install` is set and `lockfile_changed(main_before, merged)` is true. It reuses `install()` with the same limits as the worktree install. A failure stops before the amend, trust and push. In `after_fast_forward` the job still completes, the comment says why main stays unpushed, and the finding check still runs.
+    - Checked against the source: quarter-inch-studio's `agent.merge.install` matches its `repos.json` `install`, and lotar reads no `repos.json`.
+    - The docs (`agent.md` steps 4–8 and the agent paragraph, `config-reference.md`) match the code.
+    - The 4 new tests would fail without the fix: no install runs (the existing worktree's rebase changes nothing), and no hand-off happens. Not covered by a test: a failed install in the fast-forward lotar does for the merge agent, which the code handles the same way as a failed amend.
+    - Reran `cargo nextest run -p lotar-lib --test integration -E 'test(/dev605_merge_without_agent/)'`: 46 passed. Reran `npm run lint`: passed. The worktree is clean.
+    - `worktree.ts create` ran without error and printed nothing.
+    - No minor findings filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f88d41717b30e69f0b7a4942a74d8a93cd9576f24391c2bf628b6e3b1cc1572
+description: |-
+  Seen on QIS-404 (2026-12-09, merge agent claude): lotar fast-forwarded quarter-inch-studio `main` to `db17fa3` (upgraded `@types/node` 26 and `oxfmt` 0.81 in five lockfiles). It then tried to amend the pending `.tasks` changes into it. The repo's commit gate (`scripts/gate.ts`) symlinks the main checkout's `node_modules` and runs `npm ls --depth=0`, which failed on the old installed versions. That handed the merge to an agent.
+
+  - Fix that worked: the repo's `install` from `~/Development/standards/repos.json` in the main checkout, then the amend passed the gate (`92930b3`).
+  - `worktree.ts create` skips the main checkout, so nothing reinstalls there after a merge.
+  - Proposal: after fast-forwarding the main checkout, when the merged range changes lockfiles, run the repos.json install in the main checkout before the `.tasks` amend.
+
+  ## Done when
+
+  The install is the repository's `agent.merge.install` (quarter-inch-studio's equals its repos.json `install`); lotar reads no repos.json.
+
+  - [ ] lotar's own merge, and the fast-forward lotar does for the merge agent: when `agent.merge.install` is set and the landed range (main before the merge..the merged commit) changes a lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), lotar runs the install in the main checkout after the fast-forward, before the `.tasks` amend, also when no `.tasks` changes are pending; the comment says it passed in the main checkout.
+  - [ ] No lockfile in the landed range, or no `install`: nothing runs in the main checkout.
+  - [ ] The install fails or hangs (same limits as the worktree install): no amend, no trust, no push. lotar's own merge hands off to the merge agent with the output's tail; the fast-forward for the merge agent completes the job and its comment says why main stays unpushed (as a failed amend does today). The fast-forward for the merge agent still runs the finding check, as today.
+  - [ ] `docs/help/agent.md` and `docs/help/config-reference.md` say so; tests in `dev605_merge_without_agent_test.rs` cover both paths and the failure.
+history:
+- at: 2026-12-09T21:20:51.826463+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T21:32:10.516965+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T21:33:28.586405+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9f88d41717b30e69f0b7a4942a74d8a93cd9576f24391c2bf628b6e3b1cc1572
+- at: 2026-12-09T21:34:14.164374+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -0 lines
+- at: 2026-12-09T21:45:25.573610+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T21:54:49.804781+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-09T21:54:56.761668+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

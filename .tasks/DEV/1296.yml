@@ -1,0 +1,30 @@
+title: lotar status back to the current value doesn't clear a deferred status for a job queued in lotar serve
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-09T21:21:53.877217+00:00
+modified: 2026-12-09T21:56:21.691366+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac166bdf738235e705e9193ccc38b76fea7a83f981c1d49ad86a8d419f91e9ec5
+description: 'Found 2026-12-09 (chief of staff): `lotar status STD-541 Todo` in ~/Development/standards answered "Todo will be set when job job-20261209T211805.592Z-159 ends". That job was queued in the standards `lotar serve` (port 19305) memory, not running. `lotar status STD-541 HelpNeeded` (the ticket''s current status) then printed "already has status ''HelpNeeded''" with no `deferred`, so the recorded Todo stayed. POST /api/tasks/status on the server with the same value answered `deferred.cleared: [status]`. docs/help/agent.md (Status and assignee during a job) says a change back to the current value drops what was recorded. Check: from the CLI, record then clear a status for a job a server holds as queued; both must reach the same job, as REST does. Done: the CLI clears it and says so, with a test.'
+tags:
+- health
+history:
+- at: 2026-12-09T21:21:59.259671+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-09T21:56:19.380926+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T21:56:21.691366+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac166bdf738235e705e9193ccc38b76fea7a83f981c1d49ad86a8d419f91e9ec5

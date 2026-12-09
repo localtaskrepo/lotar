@@ -1,11 +1,10 @@
 title: 'Repo health 2026-12-09: Leftover worktree: /Users/mallox/Development/@localtaskrepo/.lotar-worktrees/lotar/DEV-988 and 6 more'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T19:39:46.270831+00:00
-modified: 2026-12-09T20:54:00.255632+00:00
+modified: 2026-12-09T21:31:56.834427+00:00
 relationships:
   related:
   - DEV-276
@@ -18,6 +17,7 @@ relationships:
   - DEV-1031
   - DEV-972
   - DEV-997
+  - DEV-1275
 comments:
 - date: 2026-12-09T20:21:57.495583+00:00
   author: claude
@@ -98,8 +98,20 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48400722773'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-09T21:31:28.411121+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 7d2c9b2b30db98a2e7acaacb4cb7d4cad519e855
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4e718e65ae66816d64bdab998fc2da57a30b8615647f4a80c7edf4b95871e52
+releases:
+- 28
 description: |-
   7 findings of the daily repo-health run on 2026-12-09 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
 
@@ -160,7 +172,6 @@ description: |-
   Done when: The open step is a ticket of its own, linked to the Done ticket (lotar task relationships add <new> <ID> --kind related), or the Done ticket is reopened when its own work is not finished. When the step needs nothing more, say so in a comment on the Done ticket ("The step named above is done.", or dropped, or not needed): that comment clears it, and the finding is not filed again.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: health:2026-12-09
 history:
@@ -228,3 +239,30 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-09T21:31:23.230515+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T21:31:28.740952+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T21:31:38.737717+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T21:31:44.234295+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T21:31:56.834427+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

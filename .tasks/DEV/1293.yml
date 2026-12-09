@@ -1,19 +1,77 @@
 title: 'Agent usage history and an Agents lens in Insights: tokens and cost by project, profile, model and outcome'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T20:27:54.665401+00:00
-modified: 2026-12-09T20:38:07.268586+00:00
+modified: 2026-12-09T22:01:59.478493+00:00
 relationships:
+  blocks:
+  - DEV-1297
   related:
   - DEV-862
   - DEV-1292
+  - DEV-1297
+  - DEV-1300
+comments:
+- date: 2026-12-09T21:11:29.680061+00:00
+  author: claude
+  text: |-
+    Decision: the usage history is per tasks folder, beside the job logs, not machine-wide.
+
+    - File: `<logs dir>/usage-history.jsonl` (default `.tasks/@agent-logs/`), one JSON line per ended job; cleanup only removes `job-*.jsonl`, so it stays.
+    - Why per folder: ticket IDs and projects only mean something in their folder, the logs it is filled from are per folder, and Insights shows one folder. `usage.json` is machine-wide because provider limits are per account.
+    - Found: only ~40% of ended jobs report token counts (many T3 Code jobs report turns only), so the lens counts "jobs with token data" instead of showing zero use.
+    - Dry run on a copy of this repo's 1,165 logs: `lotar agent usage --by week` takes 0.5s.
+- date: 2026-12-09T21:37:38.886564+00:00
+  author: claude
+  text: |-
+    Agent usage history and the Agents view in Insights are built and committed.
+
+    - History: one line per ended job in `@agent-logs/usage-history.jsonl`, filled once from the logs on disk; log cleanup leaves it (`agent_usage_history.rs`)
+    - `GET /api/agent-usage` and `lotar agent usage --by/--split/--ticket/--since/--until`; unknown parameters give a 400 or an error
+    - Insights → **Agents**: cost, jobs, tokens, cached share, failure/takeover/stall/usage-limit rates, queued vs running, cost over time split by project/profile/provider/model/round, outcomes, review → fix rounds, cost per done ticket
+    - `rework_jobs` counts fix jobs that ended after the ticket's first review, because here the `fix` profile also does the implementation (with `fix_jobs`, only 6 of 280 done tickets showed no rounds; now 190 do)
+    - Ticket panel: **Agent cost** total and per round; the ticket's `agent_cost` now reads the history
+    - A takeover session's mode is now `taken_over` (it was missing from the types)
+    - `dev503 finished_acp_jobs_report_list_price_and_ticket_totals` now writes its pre-upgrade logs before the first job, because a log added after the history exists isn't counted
+    - Follow-up: [DEV-1297](https://lotar.pyxzl.net/task/DEV-1297), cost per sprint and release
+    - Screenshots (on a copy of the backlog): `dev1293-before-insights`, `dev1293-after-insights`, `dev1293-before-task`, `dev1293-after-task` (ticket attachments)
+  report:
+    commits:
+    - hash: c2065a672
+      what: usage history, GET /api/agent-usage, lotar agent usage, Agents lens, ticket Agent cost
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent agent_usage_history
+      result: passed
+      reason: 6/6
+    - command: cargo nextest run -p lotar-lib --test integration (dev503_harness_jobs_test, openapi_contract, mcp docs, help, takeover, agent_cost)
+      result: passed
+      reason: 132/132
+    - command: npm run test:ui -- ProjectInsights.spec.ts
+      result: passed
+      reason: 11/11
+    - command: smoke ui.insights.smoke.spec.ts
+      result: passed
+      reason: 5/5
+    - command: npm test
+      result: not_run
+      reason: targeted checks only (agent job)
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs the full suite
+    next: 'review: check the Agents lens and the ticket panel''s Agent cost'
 references:
 - file: crates/lotar-agent/src/services/agent_log_service.rs
 - file: view/pages/ProjectInsights.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c5d7b04d03bcbc3832f751f200250a7225302d1b29800ab0b3d6bf39419689e
+- attachment: dev1293-before-insights.fb72de543677e8a3f964cb0df5145053.png
+- attachment: dev1293-before-task.dbda6773eba4aad910af422c8b822f16.png
+- attachment: dev1293-after-insights.1a32a3ea9f3f061f92aeacad486fbf19.png
+- attachment: dev1293-after-task.ac9f452f93aab91a46b88a6cf3fb3b20.png
 description: |-
   No insight shows agent token use or cost, and lotar keeps no history to chart it from. Each job records its usage (input, cached and output tokens, cache writes, cost, list price, turns, context), shown per job and as a cost total per ticket on the Agents page. But that lives in the job logs, which go after 14 days (`agent.job_history.keep_days`) or once they pass `max_mb`; `usage.json` holds only each provider's latest limit reading (DEV-862).
 
@@ -31,14 +89,17 @@ description: |-
   - Smaller places: a ticket's total agent cost on the ticket page; cost per sprint and release where those pages show totals.
 
   ## Done when
-  - [ ] Each finished job adds its line; the record survives job log cleanup; existing logs are backfilled.
-  - [ ] The Agents lens shows the charts above from real data, filtered by project and date.
-  - [ ] Ticket page shows the ticket's total agent cost.
-  - [ ] Rust tests for the record and aggregates, vitest for the lens, a smoke for the lens.
-  - [ ] Screenshots attached (tag ui).
+  - [x] Each job that ends (completed, failed, cancelled, paused) adds one line to `usage-history.jsonl` in its logs folder (per tasks folder, beside the job logs). A job that ends twice (paused, then done) counts by its last line. Job log cleanup leaves the file. A folder without it is filled once from the logs on disk, the first time a job ends or a report reads it. A failed history write prints a warning; the job still ends normally.
+  - [x] `GET /api/agent-usage` and `lotar agent usage` sum the history by day, week (Monday, UTC), project, ticket, profile, kind (round), runner, provider or model or outcome, with an optional second split; filters: project, ticket (its earlier IDs too), since/until. An unknown grouping or parameter answers 400 / exits with an error. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help pages agree.
+  - [x] The Agents lens on Insights, filtered by the page's project and period: cost and tokens over time split by project, profile, provider or model; cost per ticket that is Done and review→fix rounds per ticket; failure, takeover, stall and usage-limit pause rates; cached share of input; time queued vs running. Jobs that reported no token counts (many T3 Code jobs) are counted and named, not shown as zero use.
+  - [x] Ticket page shows the ticket's total agent cost (list price) from the history, with how many jobs it covers; nothing when it had no jobs.
+  - [x] Rust tests for the record and aggregates, vitest for the lens, a smoke for the lens.
+  - [x] Screenshots attached (tag ui).
+  - Not in this change: cost per sprint and release (follow-up ticket).
 tags:
 - ui
 - agent
+- review-no-verdict
 history:
 - at: 2026-12-09T20:27:56.726642+00:00
   actor: claude
@@ -76,3 +137,63 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8c5d7b04d03bcbc3832f751f200250a7225302d1b29800ab0b3d6bf39419689e
+- at: 2026-12-09T21:11:25.183737+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -3 lines
+- at: 2026-12-09T21:24:05.056412+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1297"]}'
+- at: 2026-12-09T21:36:35.094880+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-insights.fb72de543677e8a3f964cb0df5145053.png
+- at: 2026-12-09T21:36:35.218468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-before-task.dbda6773eba4aad910af422c8b822f16.png
+- at: 2026-12-09T21:36:35.330797+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-insights.1a32a3ea9f3f061f92aeacad486fbf19.png
+- at: 2026-12-09T21:36:35.444922+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1293-after-task.ac9f452f93aab91a46b88a6cf3fb3b20.png
+- at: 2026-12-09T21:37:29.158092+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-09T21:37:58.782758+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T21:40:22.157882+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1297"]}'
+- at: 2026-12-09T21:59:33.157289+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, review-no-verdict
+- at: 2026-12-09T22:01:59.478493+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1300"]}'
