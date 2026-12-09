@@ -1,11 +1,10 @@
 title: REST and MCP parse task create and update JSON with different rules; sprint delete is written three times
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:24:49.646252+00:00
-modified: 2026-12-09T04:56:03.055873+00:00
+modified: 2026-12-09T05:14:38.575833+00:00
 relationships:
   related:
   - DEV-1174
@@ -13,6 +12,7 @@ relationships:
   - DEV-1183
   - DEV-1221
   - DEV-1253
+  - DEV-1234
 comments:
 - date: 2026-12-09T02:13:31.510202+00:00
   author: claude
@@ -108,8 +108,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48231140310
+- date: 2026-12-09T05:14:10.507158+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: fd390450d0a311c194d1d6870a884555714d70ad
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad4a97263c2b09081358e5414a4d1778558448ca991b42e64ab747f820dd5e8c4
+releases:
+- 27
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08). Verified by reading.
 
@@ -139,7 +151,6 @@ description: |-
   - [ ] `docs/help/mcp-tools.md`, the REST help and the changelog say MCP callers that send unknown keys now get errors.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-08T10:24:51.218757+00:00
   actor: claude
@@ -210,3 +221,30 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-09T05:14:06.803286+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T05:14:11.207693+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T05:14:21.909545+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-09T05:14:26.710987+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T05:14:38.575833+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

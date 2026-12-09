@@ -1,11 +1,10 @@
 title: 'REST response types in api_types.rs that no route uses: the agent and automation routes build their JSON by hand'
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:24:26.351175+00:00
-modified: 2026-12-09T04:56:52.269675+00:00
+modified: 2026-12-09T05:13:45.738280+00:00
 relationships:
   related:
   - DEV-1174
@@ -14,6 +13,7 @@ relationships:
   - DEV-1185
   - DEV-1254
   - DEV-1255
+  - DEV-1234
 comments:
 - date: 2026-12-09T02:06:18.730656+00:00
   author: claude
@@ -99,8 +99,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48229829193, on `2d5f0b1d4063` before a clean rebase'
+- date: 2026-12-09T05:12:52.668365+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: d910adbc67d5581866ba90364e48ae8b41a2a838
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1563f055980c66dbe24f87d4d4f354b8e5319e8a7b4eaac4a994bf04062af07
+releases:
+- 27
 description: |-
   Found by the architecture review DEV-1174 (2026-12-08).
 
@@ -129,7 +141,6 @@ description: |-
   - [ ] `npm run lint` and the REST/agent route tests pass.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-08T10:24:27.396598+00:00
   actor: claude
@@ -205,3 +216,30 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-09T05:12:22.624556+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T05:12:53.908192+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T05:13:07.703273+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-09T05:13:29.929997+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T05:13:45.738280+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

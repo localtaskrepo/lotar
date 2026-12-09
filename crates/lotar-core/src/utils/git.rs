@@ -65,6 +65,14 @@ pub const GIT_LONG_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 /// The subcommands that get [`GIT_LONG_TIMEOUT`].
 const LONG_SUBCOMMANDS: &[&str] = &["add", "am", "cherry-pick", "clone", "commit", "fetch", "gc", "merge", "pull", "push", "rebase", "worktree"];
 
+/// The subcommands that can hold the checkout's `index.lock` while they run.
+const INDEX_SUBCOMMANDS: &[&str] =
+    &["add", "am", "checkout", "cherry-pick", "commit", "merge", "pull", "rebase", "reset", "restore", "revert", "stash", "switch"];
+
+/// How long a git past its timeout gets to exit on SIGTERM, which lets it
+/// remove its lock files, before it is killed (DEV-1200).
+const GIT_TERM_GRACE: Duration = Duration::from_secs(5);
+
 /// A git command that never waits on its child without a timeout: there is
 /// no untimed `output` or `status` to call (DEV-812).
 pub struct GitCommand {
@@ -104,10 +112,33 @@ impl GitCommand {
         self
     }
 
-    /// [`output_within`] the command's timeout.
+    /// [`output_within`] the command's timeout, except that a git past it
+    /// first gets SIGTERM and [`GIT_TERM_GRACE`] to exit and remove its
+    /// lock files (DEV-1200). A git that has to be killed instead leaves its
+    /// `index.lock` behind: that lock is removed when it was not there before
+    /// the command started, so later git calls in the checkout still work.
     pub fn output(&mut self) -> std::io::Result<Output> {
+        let deadline = Instant::now() + self.effective_timeout();
+        self.output_until(|| Instant::now() >= deadline)
+    }
+
+    fn output_until(&mut self, expired: impl FnMut() -> bool) -> std::io::Result<Output> {
         let timeout = self.effective_timeout();
-        output_within(&mut self.command, timeout)
+        let lock = self.index_lock();
+        let lock_was_there = lock.as_deref().is_some_and(Path::exists);
+        output_until(&mut self.command, timeout, expired, |child| stop_git(child, GIT_TERM_GRACE, lock.as_deref().filter(|_| !lock_was_there)))
+    }
+
+    /// The `index.lock` of the checkout the command runs in, when its
+    /// subcommand can take it.
+    fn index_lock(&self) -> Option<PathBuf> {
+        let subcommand = self.command.get_args().next()?.to_str()?;
+        if !INDEX_SUBCOMMANDS.contains(&subcommand) {
+            return None;
+        }
+        let root = find_repo_root(self.command.get_current_dir()?)?;
+        let (git_dir, _) = metadata_dirs(&root.join(".git"))?;
+        Some(git_dir.join("index.lock"))
     }
 
     fn effective_timeout(&self) -> Duration {
@@ -143,14 +174,14 @@ impl GitCommand {
 /// keeps stdout or stderr open has not finished.
 pub fn output_within(command: &mut Command, timeout: Duration) -> std::io::Result<Output> {
     let deadline = Instant::now() + timeout;
-    output_until(command, timeout, || Instant::now() >= deadline)
+    output_until(command, timeout, || Instant::now() >= deadline, kill_process_group)
 }
 
 /// [`output_within`] with the clock passed in: `expired` answers whether
 /// `timeout` has passed, so a test decides when it does instead of racing a
 /// real timer under load (DEV-1087). `timeout` only names the limit in the
-/// error.
-fn output_until(command: &mut Command, timeout: Duration, mut expired: impl FnMut() -> bool) -> std::io::Result<Output> {
+/// error. `stop` ends and reaps a child that did not finish.
+fn output_until(command: &mut Command, timeout: Duration, mut expired: impl FnMut() -> bool, stop: impl FnOnce(&mut Child)) -> std::io::Result<Output> {
     check_no_storage_lock_for(command);
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = spawn_in_process_group(command)?;
@@ -158,7 +189,7 @@ fn output_until(command: &mut Command, timeout: Duration, mut expired: impl FnMu
     let stderr = drain(child.stderr.take());
     let result = collect_until(&mut child, &stdout, &stderr, &mut expired);
     if !matches!(result, Ok(Some(_))) {
-        kill_process_group(&mut child);
+        stop(&mut child);
     }
     result?.ok_or_else(|| {
         let program = command.get_program().to_string_lossy().into_owned();
@@ -241,6 +272,38 @@ pub fn kill_process_group(child: &mut Child) {
     kill_tree(child.id());
     let _ = child.kill();
     let _ = child.wait();
+}
+
+/// Stops a git child that did not finish (DEV-1200): SIGTERM to its process
+/// group, up to `grace` for git to exit, then [`kill_process_group`] for what
+/// is left, such as a hook that ignores SIGTERM. Git removes its lock files
+/// on SIGTERM, not on SIGKILL: when git had to be killed, `stale_lock` is
+/// removed, the `index.lock` only that git can have held.
+fn stop_git(child: &mut Child, grace: Duration, stale_lock: Option<&Path>) {
+    let exited = terminate(child, grace);
+    kill_process_group(child);
+    if let Some(lock) = stale_lock.filter(|_| !exited) {
+        let _ = fs::remove_file(lock);
+    }
+}
+
+/// Sends SIGTERM to `child`'s process group and answers whether the child
+/// exited within `grace`.
+fn terminate(child: &mut Child, grace: Duration) -> bool {
+    #[cfg(unix)]
+    if let Ok(pid) = i32::try_from(child.id()) {
+        // SAFETY: plain kill(2) on the child's process group.
+        unsafe { libc::kill(-pid, libc::SIGTERM) };
+    }
+    let deadline = Instant::now() + grace;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => return true,
+            Err(_) => return false,
+            Ok(None) if Instant::now() >= deadline => return false,
+            Ok(None) => std::thread::sleep(POLL),
+        }
+    }
 }
 
 /// Kills the process `pid`, which need not be this process's child, with its
@@ -618,7 +681,7 @@ mod timeout_tests {
         let pid_file = dir.path().join("pid");
         let mut command = Command::new("sh");
         command.arg("-c").arg(format!("sleep 600 & echo $! > {0}.tmp && mv {0}.tmp {0}; wait", pid_file.display()));
-        let error = output_until(&mut command, LIMIT, expires_once(&pid_file)).expect_err("hanging command must time out");
+        let error = output_until(&mut command, LIMIT, expires_once(&pid_file), super::kill_process_group).expect_err("hanging command must time out");
         assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
         let pid = std::fs::read_to_string(&pid_file).expect("pid file");
         assert!(stops_running(pid.trim()), "the hanging child {pid} is still running");
@@ -635,7 +698,7 @@ mod timeout_tests {
         let child = format!("while kill -0 $0 2>/dev/null; do sleep 0.01; done; echo $$ > {0}.tmp && mv {0}.tmp {0}; exec sleep 600", pid_file.display());
         let mut command = Command::new("sh");
         command.arg("-c").arg("sh -c \"$1\" $$ & exit 0").arg("stub").arg(child);
-        let error = output_until(&mut command, LIMIT, expires_once(&pid_file)).expect_err("open output must time out");
+        let error = output_until(&mut command, LIMIT, expires_once(&pid_file), super::kill_process_group).expect_err("open output must time out");
         assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
         let pid = std::fs::read_to_string(&pid_file).expect("pid file");
         assert!(stops_running(pid.trim()), "the child {pid} holding the output is still running");
@@ -684,6 +747,64 @@ mod timeout_tests {
         assert_eq!(super::git_command(dir.path()).args(["worktree", "add", "x"]).effective_timeout(), super::GIT_LONG_TIMEOUT);
         assert_eq!(super::git_command(dir.path()).args(["rev-parse", "HEAD"]).effective_timeout(), super::GIT_TIMEOUT);
         assert_eq!(super::git_command(dir.path()).arg("push").timeout(Duration::from_secs(1)).effective_timeout(), Duration::from_secs(1));
+    }
+
+    fn git(dir: &Path, args: &[&str]) {
+        let output = Command::new("git").current_dir(dir).args(args).output().expect("git");
+        assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+
+    /// A commit whose hook outlasts the timeout is stopped with SIGTERM, so
+    /// git removes its `index.lock` and later git calls in the checkout work
+    /// (DEV-1200).
+    #[test]
+    fn git_past_its_timeout_leaves_no_index_lock() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let repo = dir.path().join("repo");
+        let marker = dir.path().join("hook-started");
+        std::fs::create_dir_all(repo.join("hooks")).expect("hooks dir");
+        git(&repo, &["init", "--quiet"]);
+        for (key, value) in [("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false"), ("core.hooksPath", "hooks")] {
+            git(&repo, &["config", key, value]);
+        }
+        std::fs::write(repo.join("file"), "a").expect("file");
+        git(&repo, &["add", "file"]);
+        git(&repo, &["commit", "--quiet", "-m", "a"]);
+        let hook = repo.join("hooks").join("pre-commit");
+        std::fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\nexec sleep 600\n", marker.display())).expect("hook");
+        assert!(Command::new("chmod").arg("+x").arg(&hook).status().expect("chmod").success());
+        std::fs::write(repo.join("file"), "b").expect("file");
+
+        let error = super::git_command(&repo)
+            .args(["commit", "--quiet", "--amend", "--no-edit", "--", "file"])
+            .output_until(expires_once(&marker))
+            .expect_err("the commit must time out");
+        assert_eq!(error.kind(), std::io::ErrorKind::TimedOut);
+        assert!(!repo.join(".git").join("index.lock").exists(), "the stopped commit left index.lock");
+        git(&repo, &["add", "file"]);
+    }
+
+    /// A child that ignores SIGTERM is killed after the grace, and the lock
+    /// it left is removed; a lock that was there before is the caller's to
+    /// keep (DEV-1200).
+    #[test]
+    fn killed_git_leaves_no_new_lock_behind() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let lock = dir.path().join("index.lock");
+        let ready = dir.path().join("ready");
+        for stale_lock in [Some(lock.as_path()), None] {
+            let _ = std::fs::remove_file(&ready);
+            let script = format!("trap '' TERM; touch '{}' '{}'; while :; do sleep 1; done", lock.display(), ready.display());
+            let mut command = Command::new("sh");
+            command.arg("-c").arg(script);
+            let mut child = super::spawn_in_process_group(&mut command).expect("spawn");
+            while !ready.exists() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            super::stop_git(&mut child, Duration::from_millis(100), stale_lock);
+            assert!(child.try_wait().expect("try_wait").is_some(), "the child still runs");
+            assert_eq!(lock.exists(), stale_lock.is_none());
+        }
     }
 
     #[test]

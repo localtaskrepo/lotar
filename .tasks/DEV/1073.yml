@@ -1,11 +1,11 @@
 title: Rust tests under nextest read the developer's ~/.lotar again (DEV-339 regressed)
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-05T17:45:18.101023+00:00
-modified: 2026-12-08T16:32:30.093390+00:00
+modified: 2026-12-09T05:26:45.092222+00:00
 relationships:
   related:
   - DEV-1017
@@ -13,6 +13,8 @@ comments:
 - date: 2026-12-08T16:32:30.093390+00:00
   author: claude
   text: 'Queued for @fix (fresh-credits triage, STD-404): the assignee was `fix` without the @, which no queue runs.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bb605e0c169e55aa8a0d0ac9b8a6d90d49fb108eb5514fadc431598d5df6a55
 description: 'Found: DEV-1017''s merge, 2026-12-05. An invalid ~/.lotar (standards STD-555 commit 043d0554: host on antigravity profile review-gemini) failed 4 utils_scan_test tests in the windows_regressions target: ''Failed to load config: Invalid configuration policy: agents.review-gemini.host''. home_config_honored() (crates/lotar-core/src/config/persistence.rs:41) skips the home config only when RUST_TEST_THREADS or LOTAR_TEST_MODE/LOTAR_IGNORE_HOME_CONFIG is set; nextest sets none of them. Check: with a broken ~/.lotar, ''cargo nextest run -p lotar-lib --test windows_regressions utils_scan_test'' fails; with LOTAR_IGNORE_HOME_CONFIG=1 12 of 12 pass. Done: Rust tests never read the developer''s home config under nextest (test runner or nextest config sets the guard), with a test that fails before the fix.'
 tags:
 - health
@@ -35,3 +37,14 @@ history:
   - field: assignee
     old: fix
     new: '@fix'
+- at: 2026-12-09T05:26:36.516473+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T05:26:45.092222+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8bb605e0c169e55aa8a0d0ac9b8a6d90d49fb108eb5514fadc431598d5df6a55

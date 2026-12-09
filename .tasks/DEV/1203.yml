@@ -1,14 +1,16 @@
 title: 'Provider holds wait longer than needed: t3 jobs need every recheck due at once, gate holds block rechecks, rejected readings never expire'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:35.286323+00:00
-modified: 2026-12-08T10:25:36.583166+00:00
+modified: 2026-12-09T05:28:02.735362+00:00
 relationships:
   related:
   - DEV-1175
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf89452477e1fd805df9f52bd132dfd25783ec5fde0fda106b36feaa95b94ccd
 description: |-
   Found by the DEV-1175 review. Severity: medium. Read from the code; tests sketched, not run.
 
@@ -27,6 +29,12 @@ description: |-
 
   ## Suggested fix
   1. Let a t3 job through when any provider it can run on is free or due, pinned to it. 2. Skip same-provider gate holds when checking a saved hold's recheck. 3. Give rejected readings without a reset a maximum age. 4. Optional `Mon DD,` in RESETS.
+  ## Done when
+  - [ ] **t3 job (T3 Code's default provider unreadable, scope `t3`)**: with usage holds on several providers, the queue (`dequeue_startable`) and `lotar serve` (`take_held_try`) give it a try as soon as every hold of **one** provider is due (its saved recheck due, its gate holds following that saved hold), and every non-usage pause holding it is due. The try counts against that provider's holds only (their `recheck_at` moves, the machine-wide recheck claim is that provider's); the other providers' holds keep their clocks. When no provider's holds are all due, it waits as before. Not pinned to that provider: a `t3` job has no model to pin (T3 Code needs provider and model), it runs on T3 Code's default; if that is still limited, the job's own usage pause applies as today.
+  - [ ] **Gate hold beside a saved hold, same provider**: a reading hold (`gate`, not a failed start) on a provider that also has a saved usage hold (no quota function) no longer blocks that saved hold's due recheck, in both paths. A gate hold alone still never gives a try; a failed-start hold still blocks.
+  - [ ] **Rejected or at-threshold reading without `resets_at`**: counts as at the limit only while read within `STALE_AFTER` (6 h), in `limit_of`/`hold_limit`, `limit_before` and `lifted_from`. Older, it neither blocks a legacy hold's lift nor becomes a new hold's limit. Readings with a reset time keep the current rule (at the limit until the reset).
+  - [ ] **Limit text with a date** `resets Dec 10, 3pm (Europe/Berlin)` (also `resets Dec 10 at 3pm`) parses to that date and time in the named zone (2026-12-10T14:00Z); a date already past means the next year; an invalid date names no reset (default wait, as today). Texts without a date parse as before.
+  - [ ] Tests for each case above (the four sketched in the description) pass; `npm run lint` passes.
 tags:
 - backend
 - agent
@@ -36,3 +44,19 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T05:26:33.035004+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T05:26:42.827484+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf89452477e1fd805df9f52bd132dfd25783ec5fde0fda106b36feaa95b94ccd
+- at: 2026-12-09T05:28:02.735362+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -0 lines
