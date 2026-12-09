@@ -1,15 +1,15 @@
 title: 'Job worktrees copy node_modules: a QIS job takes 1.5 GB, about 100 GB across parked tickets'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T06:06:51.616378+00:00
-modified: 2026-12-09T10:43:14.068265+00:00
+modified: 2026-12-09T10:56:25.943203+00:00
 relationships:
   related:
   - DEV-712
   - DEV-1260
+  - DEV-1234
 comments:
 - date: 2026-12-09T10:16:07.433277+00:00
   author: claude
@@ -84,8 +84,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48282211513, on `b6d4e470e6ad` before a clean rebase'
+- date: 2026-12-09T10:56:02.186211+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: f7f5db89337e1ebf5a482daffeaeb4f2bd2a040c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e31f6359cf355b5373c0a23458874d3bc9e53be6c1d13fb255631e3851d48d9
+releases:
+- 27
 description: |-
   Found by the chief of staff 2026-12-08 while looking for where the Mac's disk went (owner: "There should be around 200gb free in total we had like over 300gb just a few days ago. Something seems off or at we really have that many lotar tasks building").
 
@@ -106,7 +118,6 @@ description: |-
   - [ ] Test: a worktree setup with a matching lockfile clones, a different lockfile doesn't.
 tags:
 - agent
-- live-pending
 history:
 - at: 2026-12-09T06:06:52.699961+00:00
   actor: claude
@@ -172,3 +183,30 @@ history:
   - field: tags
     old: agent
     new: agent, live-pending
+- at: 2026-12-09T10:55:58.756745+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T10:56:02.720429+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T10:56:05.220679+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-pending
+    new: agent
+- at: 2026-12-09T10:56:08.622816+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T10:56:25.943203+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

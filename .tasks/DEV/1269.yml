@@ -1,17 +1,17 @@
 title: 'Load supervisor counts light jobs against its allowance: fix jobs wait and get paused for jobs that add no CPU'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T08:54:26.573507+00:00
-modified: 2026-12-09T10:55:12.170938+00:00
+modified: 2026-12-09T10:57:23.297497+00:00
 relationships:
   related:
   - DEV-1266
   - DEV-1271
   - DEV-1249
   - DEV-1270
+  - DEV-1234
 comments:
 - date: 2026-12-09T10:19:26.278763+00:00
   author: claude
@@ -74,8 +74,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48282284776 on 770cb13e0
+- date: 2026-12-09T10:57:08.086436+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 2493c84bc954c1e78c367927abb5f7d02712ca1d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A990fea53f083fd8ae844c8b2c3a86be7dee97c8dcd9baf42764b6aabbf107a13
+releases:
+- 27
 description: |-
   Found 2026-12-09 in the DEV-1266 review. DEV-1266 lets `light` profiles' jobs pass the allowance and makes them unpausable, but they still count in `running`.
 
@@ -86,7 +98,6 @@ description: |-
   Done when: light jobs don't count against the allowance or the pause count; test; docs (`docs/help/agent.md` load supervisor) if the behaviour changes.
 tags:
 - health
-- live-pending
 history:
 - at: 2026-12-09T08:54:29.077393+00:00
   actor: claude
@@ -152,3 +163,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1270"]}'
+- at: 2026-12-09T10:56:59.762671+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T10:57:08.517784+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T10:57:10.384668+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T10:57:13.397687+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T10:57:23.297497+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

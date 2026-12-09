@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-08T06:53:34.330359+00:00
-modified: 2026-12-09T10:42:11.913951+00:00
+modified: 2026-12-09T10:57:31.164775+00:00
 relationships:
   related:
   - DEV-1168
@@ -214,6 +214,41 @@ comments:
     - No owner decision is involved, and there are no stray files or second branch.
 
     Findings: none blocking and no minor ones, so no tickets were filed.
+- date: 2026-12-09T10:57:29.437922+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1170` is in `main`.
+
+    - Rebased `agent/DEV-1170` onto `main` (`2493c84bc954`): `c4598738b345`
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `c4598738b345`: https://github.com/localtaskrepo/lotar/actions/runs/48283962569
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1170` onto `main` (`e8d2ea1c9575`): `632086595e0d`
+    - The CI run passed on `c4598738b345`, and the rebase onto `main` was clean: `632086595e0d` landed without a new run
+    - Fast-forwarded `main` to `632086595e0d`
+    - Amended the pending `.tasks` changes into the merged commit: `e086a31be90c`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review:DEV-1168-home-config]`
+  report:
+    commits:
+    - hash: f7f5db893
+      what: 'DEV-1257 Job worktrees copy node_modules: a QIS job takes 1.5 GB, about 100 GB across parked tickets'
+    - hash: e8d2ea1c9
+      what: 'DEV-1270 Docs suggest light: true for review jobs, which compile and run checks here'
+    - hash: e086a31be
+      what: DEV-1170 Job agents' lotar ran without the home config's agent profiles from 2026-12-08 03:57Z
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283962569, on `c4598738b345` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283962569, on `c4598738b345` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48283962569, on `c4598738b345` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A969a35e9d43160a846887df466d2c2c778e0d0d19426b4971e4273a0016868e6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23b665d9267ef6362e745a17bc432eb07efbd67e22fce9c9d0d71c0cb7d601f9
@@ -221,8 +256,7 @@ references:
 description: 'Found (DEV-1168 review, 2026-12-08): from 03:57Z, lotar run by job agents (triage edits on INBOX tickets) normalized ''@triage'' to ''triage'', which only happens when the home config''s agent profiles aren''t loaded (reproduced with LOTAR_IGNORE_HOME_CONFIG=1). DEV-1168 stops edits from rewriting an untouched assignee, but the cause is unknown: profile-dependent CLI behavior in jobs (assigning or reading ''@profile'' values, the DTO projection) still differs from the shell. Check: in a job, lotar config show lists the home config''s agent profiles. Done: the cause is found and fixed, or documented as intended, with a test if code changes.'
 tags:
 - health
-- review-returned
-- review-returned-twice
+- live-pending
 custom_fields:
   finding: review:DEV-1168-home-config
 history:
@@ -398,3 +432,9 @@ history:
   - field: tags
     old: health, review-returned, review-returned-twice, review-passed
     new: health, review-returned, review-returned-twice
+- at: 2026-12-09T10:57:31.164775+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, live-pending

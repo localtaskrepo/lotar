@@ -244,3 +244,27 @@ fn check_lock_ends_its_check_and_frees_the_lock_on_sigterm() {
     wait_until("the check's sleep to end", || !runs(check));
     assert!(TcpListener::bind((Ipv4Addr::LOCALHOST, port + 1)).is_ok(), "the lock is free");
 }
+
+/// DEV-1264: a `command` runner that exits by itself leaves nothing in its
+/// process group once its job ended (`run_command` calls `sweep_leftovers`,
+/// DEV-1226).
+#[test]
+fn a_command_runner_that_exits_leaves_no_background_process() {
+    let pid_file = std::env::temp_dir().join(format!("dev1264-leftover-{}", std::process::id()));
+    let (fixture, ticket) = setup(&format!("sleep 600 & echo $! > '{}'; exit 0", pid_file.display()));
+    let output = lotar(&fixture).args(["agent", "run", &ticket, "Work", "--agent", "safety", "--wait"]).output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let sleep = pid_in(&pid_file).expect("the runner started its sleep");
+    let _ = std::fs::remove_file(&pid_file);
+    // SIGTERM reaches the sleep as the job ends; give it a moment to go.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while runs(sleep) && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let left = runs(sleep);
+    if left && let Ok(pid) = i32::try_from(sleep) {
+        // SAFETY: ends the test's own leftover so a failure leaks nothing.
+        unsafe { libc::kill(pid, libc::SIGKILL) };
+    }
+    assert!(!left, "the runner's background sleep outlived its job");
+}

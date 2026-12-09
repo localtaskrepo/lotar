@@ -1,11 +1,11 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: HelpNeeded
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-09T10:48:07.486773+00:00
+modified: 2026-12-09T10:56:50.183487+00:00
 relationships:
   related:
   - DEV-1175
@@ -161,6 +161,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af822483cba908e8f6ef07ac4117813e44b0bc81f81ec27f25efce93ee341da06
 description: |-
   Found by the DEV-1175 review. Severity: high. **Verified** (live `ps` and a JS repro of the same logic); the Rust `tree_cpu` not run.
 
@@ -318,3 +319,14 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, retry-fix
+- at: 2026-12-09T10:56:45.589213+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-09T10:56:50.183487+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af822483cba908e8f6ef07ac4117813e44b0bc81f81ec27f25efce93ee341da06
