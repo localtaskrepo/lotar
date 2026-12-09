@@ -424,8 +424,8 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
 }
 
 /// Continue what the load supervisor paused for an orphaned job (DEV-1249):
-/// the stopped processes working in its worktree and below the runner and
-/// merge step it recorded, so a SIGTERM reaches them and none stays stopped
+/// the stopped processes below the runner and merge step it recorded and the
+/// job's working in its worktree (DEV-1250), so a SIGTERM reaches them and none stays stopped
 /// for good. The note for the job log, none when nothing was stopped.
 fn continue_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJob, worktree: Option<&str>) -> Vec<String> {
     let runner = job.child_started.map(|started| crate::services::agent_active_jobs::OwnedProcess { pid: job.child_pid, started });
@@ -435,7 +435,10 @@ fn continue_orphaned_processes(job: &crate::services::agent_active_jobs::ActiveJ
         .filter(|process| process.pid != 0 && crate::services::agent_active_jobs::process_started(process.pid) == Some(process.started))
         .map(|process| process.pid)
         .collect();
-    match super::load_pause::continue_stopped(roots, worktree.map(std::path::Path::new)) {
+    match super::load_pause::continue_stopped(
+        roots,
+        worktree.and_then(|dir| super::load_pause::JobWorktree::new(std::path::Path::new(dir), Some(&job.started_at))),
+    ) {
         0 => Vec::new(),
         count => vec![format!("Continued {count} of the job's processes the exited lotar process had left stopped (SIGSTOP) by the load supervisor.")],
     }

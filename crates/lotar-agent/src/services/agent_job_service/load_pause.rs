@@ -172,37 +172,67 @@ struct Found {
     check_lock: bool,
 }
 
-/// The job's processes: its `command` runner and, in a worktree of its own,
-/// every process working in it, each with every process below it; never
-/// this process nor its parents. `None` when the job is gone or the process
-/// list can't be read: Windows has no SIGSTOP.
+/// The job's processes: its `command` runner and the processes working in
+/// its worktree that started with or after the job ([`JobWorktree`]), each
+/// with every process below it; never this process nor its parents. `None`
+/// when the job is gone or the process list can't be read: Windows has no
+/// SIGSTOP.
 fn job_processes(job_id: &str) -> Option<Found> {
     if cfg!(not(unix)) {
         return None;
     }
-    let (runner, worktree) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let (runner, worktree, started_at) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
         let runner = match &state.runtime {
             Some(super::AgentJobRuntime::Process(child)) => child.lock().ok().map(|child| child.id()),
             _ => None,
         };
-        Some((runner, state.record.worktree_path.as_deref().map(PathBuf::from)))
+        Some((runner, state.record.worktree_path.as_deref().map(PathBuf::from), state.record.started_at.clone()))
     })?;
-    let (system, pids) = processes_of(runner.into_iter().collect(), worktree.as_deref())?;
+    let worktree = worktree.as_deref().and_then(|dir| JobWorktree::new(dir, started_at.as_deref()));
+    let (system, pids) = processes_of(runner.into_iter().collect(), worktree)?;
     let check_lock = pids.iter().any(|pid| {
         system.process(sysinfo::Pid::from_u32(*pid)).is_some_and(|process| process.cmd().iter().any(|arg| arg.to_string_lossy().contains("check-lock")))
     });
     Some(Found { pids, check_lock })
 }
 
+/// A job's worktree and when the job started (DEV-1250): of the processes
+/// working there, only those that started with or after the job are its
+/// own. A worktree made by hand (DEV-581) or a continued session's folder
+/// also holds the owner's shells, editors and agent sessions, which started
+/// before the job; they and every process below them are left alone. One the
+/// owner opens there after the job started can't be told apart, nor one
+/// from the [`START_TOLERANCE`] before.
+pub(super) struct JobWorktree<'a> {
+    dir: &'a Path,
+    /// The job's start less [`START_TOLERANCE`], in whole seconds since the
+    /// epoch, as process start times are.
+    since: u64,
+}
+
+/// How much earlier than its real start a process's start time may read.
+/// On Linux, sysinfo adds the process's clock ticks since boot to the boot
+/// time in whole seconds, so a process started just after the job read up to
+/// 2 s before it there (DEV-1250 merge CI); macOS reads the exact start.
+const START_TOLERANCE: u64 = 2;
+
+impl<'a> JobWorktree<'a> {
+    /// `None` without the job's start: then only the runner's tree is the job's.
+    pub(super) fn new(dir: &'a Path, started_at: Option<&str>) -> Option<Self> {
+        let started = crate::utils::time::parse_rfc3339(started_at?).ok()?;
+        Some(Self { dir, since: u64::try_from(started.as_second()).ok()?.saturating_sub(START_TOLERANCE) })
+    }
+}
+
 /// Continue the stopped processes of a job whose lotar process died
 /// (DEV-1249): only that process continues what the load supervisor paused,
-/// so a takeover sends SIGCONT to `roots` and every process working in
-/// `worktree`, each with every process below it, before it ends the job's
+/// so a takeover sends SIGCONT to `roots` and the job's processes working
+/// in `worktree`, each with every process below it, before it ends the job's
 /// processes. A stopped process would hold a SIGTERM pending, and one that
 /// left the runner's tree would stay stopped for good. How many it
 /// continued; none without a process list.
-pub(super) fn continue_stopped(roots: Vec<u32>, worktree: Option<&Path>) -> usize {
+pub(super) fn continue_stopped(roots: Vec<u32>, worktree: Option<JobWorktree<'_>>) -> usize {
     if cfg!(not(unix)) {
         return 0;
     }
@@ -217,37 +247,62 @@ pub(super) fn continue_stopped(roots: Vec<u32>, worktree: Option<&Path>) -> usiz
     stopped.len()
 }
 
-/// `roots` and every process working in `worktree`, each with every process
-/// below it; never this process nor its parents. With the process list
-/// read for them (working directory and command line), `None` when it
-/// can't be read.
-fn processes_of(mut roots: Vec<u32>, worktree: Option<&Path>) -> Option<(sysinfo::System, HashSet<u32>)> {
-    let worktree = worktree.map(|dir| dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf()));
+/// `roots` and the job's processes working in `worktree`, each with every
+/// process below it; never this process nor its parents, nor a process that
+/// started in the worktree before the job, nor any below one. With the
+/// process list read for them (working directory and command line), `None`
+/// when it can't be read.
+fn processes_of(mut roots: Vec<u32>, worktree: Option<JobWorktree<'_>>) -> Option<(sysinfo::System, HashSet<u32>)> {
+    let worktree = worktree.map(|worktree| (worktree.dir.canonicalize().unwrap_or_else(|_| worktree.dir.to_path_buf()), worktree.since));
     let mut system = sysinfo::System::new().ok()?;
     system.refresh_processes_specifics(
         sysinfo::ProcessesToUpdate::All,
         true,
         sysinfo::ProcessRefreshKind::nothing().with_cwd(sysinfo::UpdateKind::Always).with_cmd(sysinfo::UpdateKind::Always),
     );
-    let mut ours = HashSet::new();
+    let parent_of = |pid: u32| system.process(sysinfo::Pid::from_u32(pid)).and_then(|process| process.parent()).map(|parent| parent.as_u32());
+    // Never stopped, nor what runs below them: this process and its parents,
+    // and the owner's: the processes in the worktree from before the job.
+    let mut spared = HashSet::new();
     let mut next = Some(std::process::id());
-    while let Some(pid) = next.filter(|pid| ours.insert(*pid)) {
-        next = system.process(sysinfo::Pid::from_u32(pid)).and_then(|process| process.parent()).map(|parent| parent.as_u32());
+    while let Some(pid) = next.filter(|pid| spared.insert(*pid)) {
+        next = parent_of(pid);
     }
     let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    let mut in_worktree = Vec::new();
+    let mut owners = HashSet::new();
     for (pid, process) in system.processes() {
         if let Some(parent) = process.parent() {
             children.entry(parent.as_u32()).or_default().push(pid.as_u32());
         }
-        if let (Some(worktree), Some(cwd)) = (worktree.as_ref(), process.cwd())
-            && cwd.starts_with(worktree)
+        if let (Some((dir, since)), Some(cwd)) = (worktree.as_ref(), process.cwd())
+            && cwd.starts_with(dir)
         {
-            roots.push(pid.as_u32());
+            if process.start_time() >= *since {
+                in_worktree.push(pid.as_u32());
+            } else {
+                owners.insert(pid.as_u32());
+            }
         }
     }
+    // A process in the worktree below one from before the job is the owner's too.
+    let below_spared = |pid: u32| {
+        let mut seen = HashSet::new();
+        let mut next = parent_of(pid);
+        while let Some(parent) = next.filter(|parent| seen.insert(*parent)) {
+            if owners.contains(&parent) {
+                return true;
+            }
+            next = parent_of(parent);
+        }
+        false
+    };
+    let in_worktree: Vec<u32> = in_worktree.into_iter().filter(|pid| !below_spared(*pid)).collect();
+    roots.extend(in_worktree);
+    spared.extend(owners);
     let mut pids = HashSet::new();
     while let Some(pid) = roots.pop() {
-        if ours.contains(&pid) || !pids.insert(pid) {
+        if spared.contains(&pid) || !pids.insert(pid) {
             continue;
         }
         roots.extend(children.get(&pid).into_iter().flatten());
@@ -281,6 +336,7 @@ mod tests {
         let mut job = super::super::tests::unit_job_state(id);
         job.record.tasks_dir = tasks_dir.clone();
         job.record.worktree_path = Some(worktree.to_string_lossy().into_owned());
+        job.record.started_at = Some(crate::utils::time::now_rfc3339());
         JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), job);
         // An agent's build: a shell in the worktree that counts and ends after 30 ticks.
         let mut child = std::process::Command::new("sh")
@@ -325,6 +381,66 @@ mod tests {
         );
         JOB_REGISTRY.lock().unwrap().jobs.remove(id);
         forget_paused_time(id);
+    }
+
+    /// DEV-1250: in a worktree the owner works in too (one made by hand, a
+    /// continued session's folder), a pause stops only the processes that
+    /// started with or after the job: the owner's shell from before it runs
+    /// on, also what it starts while the job runs.
+    #[test]
+    fn a_pause_leaves_the_owners_processes_in_the_worktree_running() {
+        let dir = tempfile::tempdir().unwrap();
+        let queue = dir.path().join("queue");
+        // SAFETY: test-local override; the supervisor's state stays in the temp dir.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", &queue) };
+        let tasks_dir = dir.path().join(".tasks");
+        let worktree = dir.path().join("worktree");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::create_dir_all(&worktree).unwrap();
+        // The owner's shell, from before the job: once the job runs, it starts a build of its own.
+        let mut owner =
+            std::process::Command::new("sh").args(["-c", "sleep 3.8; sleep 30 & echo $! > owners-build; wait"]).current_dir(&worktree).spawn().unwrap();
+        // Older than the job by more than its start tolerance, in whole seconds.
+        std::thread::sleep(Duration::from_millis(3500));
+        let id = "dev1250-owner";
+        let mut job = super::super::tests::unit_job_state(id);
+        job.record.tasks_dir = tasks_dir.clone();
+        job.record.worktree_path = Some(worktree.to_string_lossy().into_owned());
+        job.record.started_at = Some(crate::utils::time::now_rfc3339());
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), job);
+        let mut agent = std::process::Command::new("sh").args(["-c", "sleep 30"]).current_dir(&worktree).spawn().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let owners_build = loop {
+            if let Some(pid) = std::fs::read_to_string(worktree.join("owners-build")).ok().and_then(|pid| pid.trim().parse::<u32>().ok()) {
+                break pid;
+            }
+            assert!(Instant::now() < deadline, "the owner's build starts");
+            std::thread::sleep(Duration::from_millis(50));
+        };
+
+        let allowance = serde_json::json!({
+            "jobs": 1, "why": "halved", "adjusted_at": "2026-12-09T20:00:00Z",
+            "paused": [{ "job_id": id, "ticket_id": "TEST-1", "since": "2026-12-09T20:00:00Z", "why": "load" }]
+        });
+        let path = crate::services::load_supervisor::state_path();
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, allowance.to_string()).unwrap();
+        let mut pause = LoadPause::new(id, &tasks_dir);
+        pause.next_supervise = Instant::now() + Duration::from_secs(3600);
+        pause.tick();
+        let (agent_state, owner_state, build_state) = (state(agent.id()), state(owner.id()), state(owners_build));
+        pause.resume("as the test ends");
+        for pid in [agent.id(), owner.id(), owners_build] {
+            // SAFETY: ends only processes this test started.
+            unsafe { libc::kill(i32::try_from(pid).unwrap(), libc::SIGKILL) };
+        }
+        let _ = (agent.wait(), owner.wait());
+        JOB_REGISTRY.lock().unwrap().jobs.remove(id);
+        forget_paused_time(id);
+
+        assert!(agent_state.starts_with('T'), "the job's process stops: {agent_state}");
+        assert!(!owner_state.starts_with('T'), "the owner's shell runs on: {owner_state}");
+        assert!(!build_state.starts_with('T'), "what the owner's shell started runs on: {build_state}");
     }
 
     /// DEV-1241 review: a job paused until its end keeps its paused time

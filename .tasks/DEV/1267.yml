@@ -1,14 +1,14 @@
 title: 'Mac slot lock is per worker folder: two repo workers can both start a job under the shared load-supervisor allowance'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T08:44:49.640823+00:00
-modified: 2026-12-09T12:21:30.523338+00:00
+modified: 2026-12-09T12:40:37.774441+00:00
 relationships:
   related:
   - DEV-1242
+  - DEV-1275
 comments:
 - date: 2026-12-09T12:16:30.676892+00:00
   author: claude
@@ -52,8 +52,58 @@ comments:
     - Behaviour change, OK for this ticket: when the one lock is busy, `process_pending_queue` holds back every folder's pending jobs until the next round, where before only that folder's jobs waited. The wait is bounded at 5 s.
     - Leftover, harmless: the old per-folder `.mac-slots.lock` files stay in the `active-*` dirs. Nothing reads them.
     - No stray files. No docs mention the lock. No minor findings were filed.
+- date: 2026-12-09T12:37:17.285433+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1267` is in `main`.
+
+    - Rebase onto `main` changed nothing (`73012f7d0858`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `73012f7d0858`: https://github.com/localtaskrepo/lotar/actions/runs/48301112500
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1267` onto `main` (`1ea2db20c1dd`): `07597b372801`
+    - The CI run passed on `73012f7d0858`, and the rebase onto `main` was clean: `07597b372801` landed without a new run
+    - Fast-forwarded `main` to `07597b372801`
+    - Amended the pending `.tasks` changes into the merged commit: `9038732f118d`
+    - Pushed 5 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review:DEV-1242-per-folder-slot-lock]`
+  report:
+    commits:
+    - hash: bef7e47b4
+      what: DEV-1263 agent.worktree_path in templates names the configured dir, not the worktree a resumed job runs in
+    - hash: '288054240'
+      what: DEV-1261 Automation docs name a 'lotar automation show' command that doesn't exist
+    - hash: 2cc731b1f
+      what: DEV-1259 A bridge that breaks while a hosted thread waits for an answer still stops that thread (the parked job's on_lost)
+    - hash: 1ea2db20c
+      what: DEV-1255 lotar-lib integration tests run a stale lotar binary after cargo nextest -p lotar-lib
+    - hash: 9038732f1
+      what: 'DEV-1267 Mac slot lock is per worker folder: two repo workers can both start a job under the shared load-supervisor allowance'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48301112500, on `73012f7d0858` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48301112500, on `73012f7d0858` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48301112500, on `73012f7d0858` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-09T12:40:09.766825+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 9038732f118d477aa493f8236206db57620387f3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0d8b05d417ae676290bf49eb3846339e800eb9b16ed1f2bbd8476d2df748867
+releases:
+- 28
 description: 'Found in the review of DEV-1242 (2026-12-09). DEV-1242 made the load-supervisor allowance Mac-wide (`load-supervisor.json`, jobs counted from every folder''s records), but `agent_active_jobs::lock_mac_slots` (`crates/lotar-agent/src/services/agent_active_jobs.rs:830`) still locks `dir(worker_folder(tasks_dir))`. Workers of different repos can read the same Mac count before either job has its record, and both start: after a restart, up to one job per repo worker in the first minute, which the allowance meant to stop. Check: two folders'' queues each take a job while the other''s slot check runs (`dequeue_startable` from two threads with different folders). Done when the slot check and the record are under one Mac-wide lock in the queue dir (also `dispatch.rs` `process_pending_queue`, `placement.rs`, `api.rs`), with a test where two folders racing start only the allowed job.'
 tags:
 - health
@@ -103,3 +153,36 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-09T12:37:18.980414+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-09T12:40:07.592687+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:40:10.232616+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:40:11.887586+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T12:40:16.862691+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T12:40:37.774441+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

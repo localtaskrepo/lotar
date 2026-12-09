@@ -1,14 +1,15 @@
 title: lotar-lib integration tests run a stale lotar binary after cargo nextest -p lotar-lib
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T04:33:22.624837+00:00
-modified: 2026-12-09T12:30:17.905762+00:00
+modified: 2026-12-09T12:40:51.545505+00:00
 relationships:
   related:
   - DEV-1183
+  - DEV-1275
 comments:
 - date: 2026-12-09T12:08:21.134633+00:00
   author: claude
@@ -86,8 +87,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48299072463, on `01a4fdc4596c` before a clean rebase'
+- date: 2026-12-09T12:40:44.635489+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 1ea2db20c1dd1913293d2a2ba9691c4fe2de92c7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A685e4bf0f1f2e8fa628c1367dadcebe87a11c8fc96d264d117f57f1bbbf051e4
+releases:
+- 28
 description: |-
   Found by the review of DEV-1183 (2026-12-08). `cargo nextest run -p lotar-lib` does not rebuild `target/debug/lotar`. `common::lotar_bin()` (`crates/lotar-lib/tests/common/mod.rs:42`) only fails when the binary is missing, so tests that start the CLI ran a binary built hours before the branch base. `dev1074_worker_config_error_test` then failed on the branch and passed after `cargo build`. Targeted runs can fail or pass because of old code.
 
@@ -96,7 +109,6 @@ description: |-
 tags:
 - health
 - backend
-- live-pending
 history:
 - at: 2026-12-09T04:33:25.190923+00:00
   actor: claude
@@ -147,3 +159,25 @@ history:
   - field: tags
     old: health, backend
     new: health, backend, live-pending
+- at: 2026-12-09T12:40:43.119761+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-09T12:40:45.115877+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-09T12:40:48.560638+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend
+- at: 2026-12-09T12:40:51.545505+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
