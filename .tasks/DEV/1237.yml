@@ -1,11 +1,10 @@
 title: 'A session runner''s ACP agent process outlives the lotar worker that started it: 46 orphaned ''antigravity acp'' (ppid 1) on 2026-12-08'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T21:52:52.365687+00:00
-modified: 2026-12-09T09:38:48.588437+00:00
+modified: 2026-12-09T10:00:43.479312+00:00
 relationships:
   related:
   - DEV-1176
@@ -14,6 +13,7 @@ relationships:
   - DEV-1229
   - DEV-1268
   - DEV-1226
+  - DEV-1234
 comments:
 - date: 2026-12-09T08:06:02.657816+00:00
   author: claude
@@ -94,8 +94,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48265336916, on `d2ba9d809694` before a clean rebase'
+- date: 2026-12-09T10:00:28.861115+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 15e87a49ecd0c6cfad5937544ba910819e1fc0c3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefc789eab1b11e3605ed6f4cd822b1a53aa73006ad3c01b84da272634663af87
+releases:
+- 27
 description: |-
   Found by the DEV-1229 review. Not reproduced (read from the ticket's evidence and the code).
 
@@ -117,7 +129,6 @@ description: |-
 tags:
 - backend
 - agent
-- live-pending
 history:
 - at: 2026-12-08T21:52:55.603177+00:00
   actor: claude
@@ -188,3 +199,30 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, live-pending
+- at: 2026-12-09T10:00:24.320988+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T10:00:29.137908+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T10:00:30.835938+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, live-pending
+    new: backend, agent
+- at: 2026-12-09T10:00:33.830824+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T10:00:43.479312+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

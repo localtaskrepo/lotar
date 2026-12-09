@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T10:25:17.213632+00:00
-modified: 2026-12-09T04:41:25.854577+00:00
+modified: 2026-12-09T10:06:42.142349+00:00
 relationships:
   related:
   - DEV-1175
   - DEV-1053
   - DEV-1190
+  - DEV-1223
 comments:
 - date: 2026-12-09T04:33:24.907676+00:00
   author: claude
@@ -58,8 +59,50 @@ comments:
     - **Smaller issue, same area:** the doc paragraph in `docs/help/agent.md` (the Merge checks section) now attaches "and the log and the merge comment say `Ran the checks without the machine's check lock: ...`" to the EMFILE/EADDRNOTAVAIL retry clause. That line belongs to the EPERM/EACCES case.
     - The other points are done as "Done when" asks: probe = bind, a 90 min `TimedOut` in `acquire_in` that hands off in `merge.rs`, the EPERM/EACCES split in Rust and `scripts/check-lock.mjs`, and tests for each.
     - Main has since gained `77f4a8c49` (DEV-1190), which touches the same files, so the rework rebases onto it.
+- date: 2026-12-09T09:47:31.193029+00:00
+  author: claude
+  text: |-
+    Fixed the review findings: a queued merge no longer joins the check lock's line while a merge job runs. Rebased on main.
+
+    - **Deadlock between two queued merges:** `merge_waits_for_check_lock` (`agent_job_service/api.rs`) now checks for a running merge job before `queued_merge` joins. While X runs, Y waits without a file in `/tmp/lotar-check-lock-<port>/`, so X's checks can't land behind Y. Y joins once only the lock holds it.
+    - New test `a_queued_merge_joins_the_check_lock_line_only_when_no_merge_job_runs` (`agent_queue_service.rs`): it uses two queued merges and a running merge job, and it failed before the fix with Y's file in line.
+    - **Doc sentence:** `docs/help/agent.md` (Merge checks) now ties `Ran the checks without the machine's check lock` to EPERM/EACCES. The retried errors are in a sentence of their own.
+    - **Rebase:** on main, including `77f4a8c49` (DEV-1190) and DEV-1223. Only `docs/help/agent.md` conflicted; I kept main's text and applied this ticket's changes to it.
+  report:
+    commits:
+    - hash: ebf7974ad
+      what: 'DEV-1192 reworked on main: a queued merge joins the check lock''s line only when no merge job runs'
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/merge|queue|check_lock/)'
+      result: passed
+      reason: 151 tests
+    - command: new test a_queued_merge_joins_the_check_lock_line_only_when_no_merge_job_runs
+      result: passed
+      reason: failed before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again
+- date: 2026-12-09T10:06:32.704822+00:00
+  author: claude
+  text: |-
+    Review: blocking. A queued merge that something other than the lock holds (slots, memory/CPU hold, usage pause) still keeps a fresh place in line, so every check run behind it waits although the lock is free.
+
+    Read: `ebf7974ad` diff (HEAD, no newer branch commits), the ticket and "Done when", the last review and fix comments, `dequeue_startable`, `process_pending_queue`, the job-start path in `api.rs`, `docs/help/agent.md`. Reran `npm ci` (passed) and `cargo nextest run -p lotar-agent check_lock a_queued_merge` (28 passed). Did not run `npm run lint`, since the review already blocks.
+
+    - **A held merge joins the line** (`agent_queue_service.rs:2467`, `api.rs:343-345`): in repos whose merge runs `agent.merge.checks` here (`waits_for_lock_anywhere`: checks set, no `ci`), the first merge entry calls `merge_waits_for_check_lock(.., join=true)` *before* the slot, memory/CPU and usage-pause tests. A merge that can't start for those reasons touches `<ms>-0000000000-merge-<T>` each round. Later `lotar agent check-lock` and `scripts/check-lock.mjs` runs wait behind it while the lock is free, for up to 90 min each. If an agent job that holds the last slot runs `lotar agent check-lock`, it waits for the merge, and the merge waits for that agent's slot: they block each other. A usage pause can hold the merge for hours. `api.rs:345` also joins at job creation when `held`, `memory_hold` or `slot_wait` already queue the job.
+      - Repro (scratch test, not committed): a merge with `agent.merge.checks: [npm test]`, lock free, `dequeue_startable(.., Some(&memory_hold()), ..)`. Nothing starts, but `/tmp/lotar-check-lock-<port>/` holds `...-0000000000-merge-TEST-1`.
+      - Fix: as the last review said, join only when nothing but the lock holds the merge. Read the lock with `join=false` at the early test, and join (`queued_merge(.., true)`) only at the `merge && mac_free && lock_waits()` point, or once the entry has passed the pause, memory and slot tests. In `api.rs`, join only when `merge_lock_wait` is the sole reason to queue. Add a test with memory, slot and pause holds.
+    - **Docs miss the queued merge's place in line** (`docs/help/agent.md:616`): "Done when" asks the help to say the new behaviour. The `<ms>-merge-<TICKET>` file, the job taking it over while fresh (< 30 s), and a stale file meaning the job joins at the end are not there.
+    - Probe = bind, max wait, EPERM/EACCES-only and their tests look right. The previous review's merge-job deadlock is fixed (`api.rs:1004`, before `queued_merge`).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7e9abdad3227335f0b644428d5c6e42c6dc13a5f4b52368e8316fe59cf278f0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9f50a3230ebdac7f3ef8c4ff6ca0731f27bb5224296967097c4bcd5c0935fea
 description: |-
   Found by the DEV-1175 review. Severity: medium. Port behaviour **verified** with node; Rust paths and starvation not run.
 
@@ -90,6 +133,7 @@ tags:
 - backend
 - agent
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-08T10:25:18.295170+00:00
   actor: claude
@@ -151,3 +195,43 @@ history:
   - field: tags
     old: backend, agent, review-blocked
     new: backend, agent, review-returned
+- at: 2026-12-09T09:43:44.575969+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-09T09:43:52.212344+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9f50a3230ebdac7f3ef8c4ff6ca0731f27bb5224296967097c4bcd5c0935fea
+- at: 2026-12-09T09:47:32.272515+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1223"]}'
+- at: 2026-12-09T09:47:51.599773+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-09T10:06:33.070832+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, review-returned
+    new: backend, agent, review-returned, review-blocked
+- at: 2026-12-09T10:06:42.142349+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, agent, review-returned, review-blocked
+    new: backend, agent, review-returned, review-returned-twice

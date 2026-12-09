@@ -1,24 +1,90 @@
 title: 'Load supervisor: a job''s processes stay stopped (SIGSTOP) for good when the lotar process that paused them dies'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-09T01:48:19.590894+00:00
-modified: 2026-12-09T01:48:23.867118+00:00
+modified: 2026-12-09T09:52:55.069621+00:00
 relationships:
   related:
   - DEV-1241
   - DEV-1188
+comments:
+- date: 2026-12-09T09:52:16.789927+00:00
+  author: claude
+  text: |-
+    A takeover now continues (SIGCONT) a dead owner's paused job processes before it ends them.
+
+    - `orphans.rs` `adopt_orphaned_job`: before `end_orphaned_processes`, `continue_orphaned_processes` sends SIGCONT to every stopped process in the job's worktree (job log `worktree_path`) and below its recorded runner and merge step; the job log notes how many.
+    - `load_pause.rs`: the process search is shared (`processes_of`); new `continue_stopped` signals only processes in state Stop, never lotar itself or its parents.
+    - So a stopped session wrapper wakes, sees its lotar gone and ends its agent (SIGTERM); a reparented build runs to its end instead of staying stopped.
+    - Test `a_takeover_continues_the_stopped_processes_of_the_jobs_worktree` in `crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs`: fails without the fix, passes with it.
+    - `docs/help/agent.md` load supervisor section names the takeover's SIGCONT.
+    - Not covered: with no worker or server for that tasks folder running, no takeover happens, so the processes stay stopped until one starts.
+    - Note: the DEV-1188 tests use `target/debug/lotar`; run `cargo build --bins` first or 3 of them fail on a stale binary.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 546836c94
+      what: takeover continues stopped job processes before ending them, test, help doc
+    checks:
+    - command: cargo nextest run --test integration dev1188
+      result: passed
+      reason: 5 tests; new test fails without the fix (60 s timeout, build stays stopped)
+    - command: cargo nextest run -p lotar-agent load_pause orphan
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A184af91ff5ee61ba984c78af02033188fec7f41dc1ba8724a4a04136198e26c8
 description: |-
   Found in the review of DEV-1241.
 
   - Only the `LoadPause` in the job's own lotar process sends SIGCONT (`crates/lotar-agent/src/services/agent_job_service/load_pause.rs`: `resume`, `Drop`). If that process is killed or crashes while the job is paused, nobody continues the stopped agent CLI, builds and tests.
   - The next supervisor step drops the job from `paused` once its record is gone (`load_supervisor.rs` `step`), but nothing continues its processes. A SIGTERM from the owner-death handling (DEV-1188) or a takeover stays pending on a stopped process, so they keep their memory until someone kills them by hand.
-  - Done when: a job taken over, failed or cleaned up after its owner died sends SIGCONT to its worktree's processes before SIGTERM, with a test.
+
+  ## Done when
+
+  - [ ] The takeover of a job whose lotar process died (`adopt_orphaned_job`, the one path that takes over, fails or cleans up such a job) first sends SIGCONT to every stopped process of the job: those working in its worktree (the job log's `worktree_path`) and the runner and merge step it recorded, each with every process below it; never the taking-over process or its parents.
+  - [ ] That happens before the takeover ends the runner and merge step (SIGKILL) and before a session wrapper's own SIGTERM, so a stray process that left the runner's tree (a session agent's wrapper, a reparented build) continues: the wrapper then sees its lotar gone and ends its agent, others run to their end.
+  - [ ] Only processes that are stopped get SIGCONT; the job log notes how many it continued. No process list (Windows, sysinfo fails): nothing is sent, the takeover goes on as before.
+  - [ ] A test: an orphaned job's worktree process that was stopped (SIGSTOP) runs again after the takeover.
 history:
 - at: 2026-12-09T01:48:23.867118+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-09T09:43:55.954795+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T09:44:03.800170+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A184af91ff5ee61ba984c78af02033188fec7f41dc1ba8724a4a04136198e26c8
+- at: 2026-12-09T09:45:40.258363+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines
+- at: 2026-12-09T09:52:55.069621+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

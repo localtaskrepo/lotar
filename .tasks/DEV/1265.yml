@@ -1,11 +1,10 @@
 title: 'Standards agent worker burns 2-3 cores with no job running: the server answers in 30+ s and lock waits lose automation runs'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T08:17:27.617507+00:00
-modified: 2026-12-09T09:37:58.537711+00:00
+modified: 2026-12-09T10:01:33.718955+00:00
 relationships:
   related:
   - DEV-1205
@@ -152,8 +151,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48270941078 on bf8683a2c
+- date: 2026-12-09T10:01:21.758339+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 9a7003fbecb95e8d534c8bbb1a82333b9bdc4f0f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b631897a36fbb736b307f08ba72f00e560fc47b9d8409158c56f74529341c6f
+releases:
+- 27
 description: |-
   Found by the chief of staff 2026-12-09 after the owner asked: "Is triage still running? I didn't see it in the status page and there are a bunch of answered inbox tickets that are unprocessed".
 
@@ -172,7 +183,6 @@ description: |-
   - [ ] Test: a held queue of 100 entries over N polls reads the ticket files at most once per change. Test: a rule's run that meets a busy lock runs again and succeeds.
 tags:
 - agent
-- live-pending
 history:
 - at: 2026-12-09T08:17:28.616375+00:00
   actor: claude
@@ -273,3 +283,25 @@ history:
   - field: tags
     old: agent, review-returned
     new: agent, live-pending
+- at: 2026-12-09T10:01:19.392991+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T10:01:23.164393+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-pending
+    new: agent
+- at: 2026-12-09T10:01:25.522622+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T10:01:33.718955+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

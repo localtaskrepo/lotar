@@ -1,15 +1,17 @@
 title: 'Job worktrees copy node_modules: a QIS job takes 1.5 GB, about 100 GB across parked tickets'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-09T06:06:51.616378+00:00
-modified: 2026-12-09T07:22:27.951821+00:00
+modified: 2026-12-09T10:12:59.393200+00:00
 relationships:
   related:
   - DEV-712
   - DEV-1260
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e31f6359cf355b5373c0a23458874d3bc9e53be6c1d13fb255631e3851d48d9
 description: |-
   Found by the chief of staff 2026-12-08 while looking for where the Mac's disk went (owner: "There should be around 200gb free in total we had like over 300gb just a few days ago. Something seems off or at we really have that many lotar tasks building").
 
@@ -24,9 +26,10 @@ description: |-
   Set up a job worktree's node_modules by cloning the main checkout's (APFS clonefile, `cp -c` / `clonefile(2)`) when the lockfile is the same, then run the repo's install as now; clones share blocks until changed, so a job worktree costs about its source. Where the lockfile differs or cloning fails, install as now. Optionally also drop node_modules of a ticket left waiting, as DEV-712 does for build output, reinstalled when the job resumes.
 
   ## Done when
-  - [ ] A new job worktree in a repo whose lockfile matches the main checkout gets its node_modules as APFS clones; the worktree's own new disk use is under 100 MB for QIS (measure with `df` before and after, not du, which counts clones in full).
-  - [ ] A lockfile that differs, or a clone that fails, falls back to the plain install, and the job log says which ran.
-  - [ ] Test: a worktree setup with a matching lockfile clones, a different lockfile installs.
+  - [ ] A new job worktree (fix, review or merge job) gets, for each folder with a tracked npm/pnpm/yarn/bun lockfile, that folder's `node_modules` as an APFS clone of the main checkout's, when every lockfile in the folder is byte-equal to the main checkout's copy. The worktree's own new disk use is under 100 MB for QIS (measure with `df` before and after, not du, which counts clones in full).
+  - [ ] A folder whose lockfile differs, whose main checkout has no `node_modules`, or whose clone fails gets nothing (a partial clone is removed): the install fills it as now (the agent's own, or `agent.merge.install` in a merge job). A reused worktree, or a folder that has `node_modules` already, is left alone.
+  - [ ] The job log says which folders were cloned and which were left for the install, and why.
+  - [ ] Test: a worktree setup with a matching lockfile clones, a different lockfile doesn't.
 tags:
 - agent
 history:
@@ -45,3 +48,19 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1260"]}'
+- at: 2026-12-09T10:11:42.238681+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-09T10:11:46.638489+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e31f6359cf355b5373c0a23458874d3bc9e53be6c1d13fb255631e3851d48d9
+- at: 2026-12-09T10:12:59.393200+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -3 lines

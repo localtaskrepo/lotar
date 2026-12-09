@@ -1,11 +1,10 @@
 title: 'Live job worktrees'' target links point to deleted build root folders: nextest fails with File exists'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T01:18:57.692439+00:00
-modified: 2026-12-09T09:38:23.540547+00:00
+modified: 2026-12-09T10:01:11.567424+00:00
 relationships:
   related:
   - DEV-1171
@@ -13,6 +12,7 @@ relationships:
   - DEV-1243
   - DEV-1096
   - DEV-1260
+  - DEV-1234
 comments:
 - date: 2026-12-09T08:03:08.750788+00:00
   author: claude
@@ -90,12 +90,23 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48264648992, on `6a64ca2f6413` before a clean rebase'
+- date: 2026-12-09T10:00:58.849151+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: fb60979a62732e818d17bb0407095c1d17500319
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a26c9b33ea1188c7bde4d10ae28779766bd4449b778952d268b32c3e4faf211
+releases:
+- 27
 description: 'Found 2026-12-08 reviewing DEV-1236: of 29 listed lotar job worktrees, only DEV-1171 and DEV-1243 still have their folder in /Volumes/Builds/jobs/lotar; the others'' target links (e.g. DEV-1236 -> /Volumes/Builds/jobs/lotar/DEV-1236) dangle. cargo nextest then stops: ''failed to create store dir … target/nextest/default: File exists (os error 17)''. Who deleted them is unknown (the DEV-1236 sweep isn''t deployed yet; a hand cleanup or another path). relink_build_root_dir only handles a deleted link, not a deleted folder. Check: for each worktree in git worktree list whose target is a link, the link''s folder exists. Done: a job (or the gate) recreates a missing build root folder before it runs, with a test; and if a lotar path deleted them, that path is fixed.'
 tags:
 - health
-- live-pending
 history:
 - at: 2026-12-09T01:19:01.271029+00:00
   actor: claude
@@ -161,3 +172,30 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-09T10:00:56.040738+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T10:00:59.118026+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T10:01:00.953573+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
+- at: 2026-12-09T10:01:02.977054+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T10:01:11.567424+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

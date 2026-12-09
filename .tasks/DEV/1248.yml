@@ -1,14 +1,14 @@
 title: Testing docs still advise LOTAR_DEBUG=1 for more test context
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T01:48:03.977390+00:00
-modified: 2026-12-09T09:27:34.880716+00:00
+modified: 2026-12-09T10:00:09.462092+00:00
 relationships:
   related:
   - DEV-1180
+  - DEV-1234
 comments:
 - date: 2026-12-09T09:20:02.694155+00:00
   author: claude
@@ -50,8 +50,53 @@ comments:
     - Reran `cargo nextest run -p lotar-lib --test integration stats_git`: 4 passed.
     - The fix comment has the Predicts, Must not change and Check on lines, and the diff keeps what "Must not change" names.
     - No findings and no tickets filed.
+- date: 2026-12-09T09:41:16.569818+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1248` is in `main`.
+
+    - Rebased `agent/DEV-1248` onto `main` (`a7a28aae01fb`): `2e4b8b6fff96`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 9 min on `2e4b8b6fff96`: https://github.com/localtaskrepo/lotar/actions/runs/48271867010
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1248` onto `main` (`15e87a49ecd0`): `3336741e5f8c`
+    - The CI run passed on `2e4b8b6fff96`, and the rebase onto `main` was clean: `3336741e5f8c` landed without a new run
+    - Fast-forwarded `main` to `3336741e5f8c`
+    - Amended the pending `.tasks` changes into the merged commit: `042e76665179`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 9a7003fbe
+      what: 'DEV-1265 Standards agent worker burns 2-3 cores with no job running: the server answers in 30+ s and lock waits lose automation runs'
+    - hash: fb60979a6
+      what: 'DEV-1244 Live job worktrees'' target links point to deleted build root folders: nextest fails with File exists'
+    - hash: 15e87a49e
+      what: 'DEV-1237 A session runner''s ACP agent process outlives the lotar worker that started it: 46 orphaned ''antigravity acp'' (ppid 1) on 2026-12-08'
+    - hash: 042e76665
+      what: DEV-1248 Testing docs still advise LOTAR_DEBUG=1 for more test context
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48271867010, on `2e4b8b6fff96` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48271867010, on `2e4b8b6fff96` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48271867010, on `2e4b8b6fff96` before a clean rebase'
+- date: 2026-12-09T09:59:54.316206+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.13, whose release ticket DEV-1234 runs the live check.
+  report:
+    commits:
+    - hash: 042e766651792164294af3bb6e031766bc163610
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.13 (DEV-1234)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ace414a74f0f78eea0153c7e401512b55f44e69e3e8598d77d5e96347be9d69e3
+releases:
+- 27
 description: |-
   Found by the DEV-1180 review (2026-12-08).
 
@@ -117,3 +162,36 @@ history:
   - field: tags
     old: docs, small-diff, review-passed
     new: docs, small-diff
+- at: 2026-12-09T09:41:18.607881+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, small-diff
+    new: docs, small-diff, live-pending
+- at: 2026-12-09T09:59:51.963927+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#27'
+- at: 2026-12-09T09:59:54.580032+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-09T09:59:56.717128+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, small-diff, live-pending
+    new: docs, small-diff
+- at: 2026-12-09T09:59:59.027612+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-09T10:00:09.462092+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
