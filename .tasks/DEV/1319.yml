@@ -1,11 +1,10 @@
 title: 'Web UI: choose sidebar or top bar navigation, and collapse the sidebar'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T20:59:18.878111+00:00
-modified: 2026-12-10T22:15:29.843170+00:00
+modified: 2026-12-10T22:49:37.170514+00:00
 relationships:
   related:
   - DEV-1059
@@ -13,6 +12,8 @@ relationships:
   - DEV-1283
   - DEV-1318
   - DEV-1320
+  - DEV-1316
+  - DEV-1321
 comments:
 - date: 2026-12-10T21:09:00.277429+00:00
   author: claude
@@ -124,6 +125,39 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48658348603, on `bba0b2a230a9` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-10T22:16:27.230037+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `3ffe8deab` on GitHub.
+
+    - LoTaR had already fast-forwarded `main` and amended `.tasks` (`308502ee8`). It stopped only because DEV-1316 was unpushed; by now that commit was on `origin`.
+    - Amended this ticket's pending `.tasks/DEV/1319.yml` into the merged commit: `3ffe8deab`. Pushed `d7cb56112..3ffe8deab`, hooks passed.
+    - Checks: not rerun. CI run 48658348603 passed on `bba0b2a23`, and the rebase to `d652c2914` was clean.
+    - No rules or profiles changed: `lotar trust` not needed. No health checks to rerun.
+  report:
+    commits:
+    - hash: 3ffe8deab
+      what: DEV-1319 sidebar / top bar navigation and collapsible sidebar
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48658348603 on bba0b2a23; clean rebase to d652c2914
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+- date: 2026-12-10T22:49:17.048589+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 3ffe8deab16aebf07429d8ca76e431f26bae6139
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - file: view/App.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef592341c28b29c9fae4e44e6853cb93caa79b71b9c77050a84f8a492ad616c
@@ -168,6 +202,8 @@ references:
 - attachment: after-fix-tasks-topbar-1100-light.a8406cfba7880b7ed62a9612a22055ad.png
 - attachment: after-fix-tasks-topbar-1280-dark.5a2bb5cddc33d4310563f9f1167acb26.png
 - attachment: after-fix-tasks-topbar-1280-light.d95cd56b91376afd8d37176f026868be.png
+releases:
+- 29
 description: |-
   The DEV-1059 redesign moved the main navigation into a sidebar on wide screens. mallox (2026-12-10): "Can we make it optional so that the old layout is still available through options (top bar) and then can we please also make it that it can be collapsed so it doesn't take up space when you don't need it?"
 
@@ -186,7 +222,6 @@ description: |-
 tags:
 - ui
 - web-ui
-- review-returned
 history:
 - at: 2026-12-10T20:59:19.305155+00:00
   actor: claude
@@ -481,3 +516,47 @@ history:
   - field: tags
     old: ui, web-ui, review-returned, review-passed
     new: ui, web-ui, review-returned
+- at: 2026-12-10T22:16:27.485985+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1316"]}'
+- at: 2026-12-10T22:16:34.973472+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, web-ui, review-returned
+    new: ui, web-ui, live-pending
+- at: 2026-12-10T22:28:02.315348+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-10T22:49:17.571704+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-10T22:49:20.647403+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, web-ui, live-pending
+    new: ui, web-ui, live-closing
+- at: 2026-12-10T22:49:23.689052+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T22:49:35.570496+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-10T22:49:37.170514+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, web-ui, live-closing
+    new: ui, web-ui

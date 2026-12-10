@@ -1,17 +1,19 @@
 title: 'automation run: the unblocked replay in standards stalled over 4 min on one ticket''s tell_agent under load (STD-868)'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T20:11:48.484479+00:00
-modified: 2026-12-10T21:28:37.842724+00:00
+modified: 2026-12-10T22:49:05.587276+00:00
 relationships:
   related:
   - standards:STD-868
   - DEV-1317
   - DEV-1305
   - DEV-1308
+  - DEV-1319
+  - DEV-1322
+  - DEV-1321
 comments:
 - date: 2026-12-10T20:23:38.610445+00:00
   author: claude
@@ -60,8 +62,76 @@ comments:
 - date: 2026-12-10T21:28:37.842724+00:00
   author: claude
   text: 'Stalled since 2026-12-10T20:54Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-10T22:16:01.820050+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` could not run or finish: it was ended after 11 min: no CPU progress since 22:05 UTC (LOTAR_CHECK_LOCK_STALL: 10 min).
+
+    - Rebased `agent/DEV-1316` onto `main` (`c5ea2396896f`): `92e228d08338`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `92e228d08338`: https://github.com/localtaskrepo/lotar/actions/runs/48656186847
+    - Fast-forwarded `main` to `92e228d08338`
+    - Amended the pending `.tasks` changes into the merged commit: `d7cb56112d32`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 92e228d08
+      what: 'DEV-1316 automation run: the unblocked replay in standards stalled over 4 min on one ticket''s tell_agent under load (STD-868)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48656186847'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48656186847'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48656186847'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: could not run
+    next: The merge agent takes over in a new session
+- date: 2026-12-10T22:47:01.296882+00:00
+  author: claude
+  text: |-
+    Merged: `d7cb56112` is on `main` and pushed; the finding check no longer lists this ticket's finding.
+
+    - LoTaR had fast-forwarded, amended `.tasks` and pushed. `main` has since moved on with DEV-1319 (`3ffe8deab`), up to date with `origin/main`.
+    - No rule or config files changed: no `lotar trust` needed.
+    - Finding check: under `lotar agent check-lock` it was ended at 11 min as "no CPU progress" again (load 80). Run without the lock it progressed steadily (one `lotar show` after another) and finished in ~14 min. `replay-stall:standards-2026-12-09` is not among its 18 findings.
+    - Filed [DEV-1322](https://lotar.pyxzl.net/task/DEV-1322): the stall limit seems to miss CPU in short-lived child processes.
+    - The `.tasks` changes left in the main checkout (DEV-1316, DEV-1319, DEV-1322) were not amended: the last commit is DEV-1319's now.
+    - Done-when item 5 waits for the next replay stall in standards.
+  report:
+    commits:
+    - hash: d7cb56112
+      what: DEV-1316 step watch for tell_agent and the agent queue lock (merged and pushed by LoTaR)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48656186847 on 92e228d08 (LoTaR's merge)
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: 14 min without the check lock, exit 1 with 18 findings, none is replay-stall:standards-2026-12-09; under the lock it was ended as stalled again (DEV-1322)
+- date: 2026-12-10T22:48:43.005558+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: d7cb56112d329acf687198ab213a889b106d94f8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A955945240bc07c14c2724c068cbc9527bd971cf7a56cbe7228e7ebcb6717dcd6
+releases:
+- 29
 description: |-
   ## Found
   `lotar --format json automation run "Prerequisites done: continue the waiting ticket"` in ~/Development/standards (4400 tickets), started by repos.ts --report on 2026-12-09 at about 19:44:10Z, was killed at its 300 s limit (~/Library/Logs/schedules/repo-health.log lines 3108-3110). Normal runs take about 3 s per ticket (2026-12-10: 9 tickets in 25 s; a dry run 1.3 s).
@@ -170,3 +240,52 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-10T22:16:27.485687+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1319"]}'
+- at: 2026-12-10T22:46:45.119956+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1322"]}'
+- at: 2026-12-10T22:47:14.196304+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-10T22:48:40.030680+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-10T22:48:43.762157+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-10T22:48:47.757486+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-10T22:48:52.350339+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T22:49:03.486240+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-10T22:49:05.587276+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health

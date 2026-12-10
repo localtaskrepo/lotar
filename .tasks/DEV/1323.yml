@@ -1,0 +1,90 @@
+title: scripts/check-lock.mjs stall check misses CPU of exited children
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-10T23:13:45.255421+00:00
+modified: 2026-12-10T23:30:46.186391+00:00
+relationships:
+  related:
+  - DEV-1322
+comments:
+- date: 2026-12-10T23:30:22.858958+00:00
+  author: claude
+  text: |-
+    Stall check now counts the CPU of children that already exited: fixed in `27f9b6783`.
+
+    - macOS `ps -S` does **not** sum exited children (tested on Darwin 27: 2.4 s of child CPU, 0 shown), so the ticket's suggested flag won't work.
+    - `scripts/check-lock.mjs`: adds each tree process's exited-children CPU, read the same way as DEV-1322's Rust code: `/proc/<pid>/stat` cutime+cstime on Linux, and `proc_pid_rusage` on macOS through `node:ffi` (Node 26; without it, 0 as before).
+    - The watcher's own `ps` calls are now children of the root, so their CPU is measured and subtracted. Without that, the two stall tests never ended.
+    - New test in `scripts/tests/check-lock.test.mjs`: a holder that runs one short busy `sh` child after another isn't ended. With the child CPU stubbed to 0, it fails.
+    - No overlap with main (`git merge-tree` clean). DEV-1322 (unmerged, `2e3f52ca1`) touches only Rust and `docs/help/agent.md`.
+  report:
+    commits:
+    - hash: 27f9b6783
+      what: stall check counts exited children's CPU; test
+    checks:
+    - command: node --test scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: 18/18; new test fails with the child CPU stubbed to 0
+    - command: npx oxlint, npx eslint, npx prettier --check (changed files)
+      result: passed
+    - command: npm run -s lint:gates:js
+      result: passed
+    - command: tsc smoke/tsconfig.json
+      result: passed
+    - command: Rust lint/tests
+      result: not_run
+      reason: no Rust changed
+    - command: Linux /proc path
+      result: not_run
+      reason: macOS only here; CI runs the test on Linux
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab081a943b6c16cae35b1400292c6308c78b602badb38478877a7323bee103135
+description: |-
+  ## Found
+  While fixing DEV-1322 (lotar agent check-lock counted only live processes' CPU), `scripts/check-lock.mjs` turned out to have the same blind spot: it sums `ps -A -o time` over the live process tree, so a run whose CPU goes to short child processes that exit between two samples looks stalled.
+
+  ## Check
+  A run under `scripts/check-lock.mjs` with a short `LOTAR_CHECK_LOCK_STALL` that starts one short busy child after another is not ended.
+
+  ## Done when
+  - [ ] Its stall check counts exited children's CPU (BSD `ps -S` on macOS; Linux procps `--cumulative`), or the reason it needn't is recorded.
+  - [ ] A test covers it.
+tags:
+- health
+custom_fields:
+  finding: check-lock-stall:scripts/check-lock.mjs
+history:
+- at: 2026-12-10T23:13:46.764705+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1322"]}'
+- at: 2026-12-10T23:13:48.032204+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T23:23:17.539097+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T23:23:23.196690+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab081a943b6c16cae35b1400292c6308c78b602badb38478877a7323bee103135
+- at: 2026-12-10T23:30:46.186391+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -41,6 +41,10 @@ sysinfo = { version = "0.40.1", default-features = false, features = ["system"] 
 tungstenite = "0.30.0"
 tokio.workspace = true
 
+# The CPU time of a check's exited children comes in Mach ticks (DEV-1322).
+[target.'cfg(target_os = "macos")'.dependencies]
+mach2 = "0.8.1"
+
 [dev-dependencies]
 ctor.workspace = true
 dtor.workspace = true

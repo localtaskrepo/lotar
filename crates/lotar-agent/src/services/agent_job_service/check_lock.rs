@@ -353,8 +353,10 @@ struct Tree {
     compiling: bool,
 }
 
-/// The CPU time of `root` and every process below it, and whether one of
-/// them is a [`CACHE_CLIENT`]; `None` without a process list.
+/// The CPU time of `root` and every process below it, with that of the
+/// children they waited for: a check that runs one short process after
+/// another spends its CPU in processes no sample sees (DEV-1322). Also
+/// whether one of them is a [`CACHE_CLIENT`]; `None` without a process list.
 fn process_tree(system: &mut sysinfo::System, root: u32) -> Option<Tree> {
     system.refresh_processes_specifics(sysinfo::ProcessesToUpdate::All, true, sysinfo::ProcessRefreshKind::nothing().with_cpu());
     let mut tree = vec![sysinfo::Pid::from_u32(root)];
@@ -367,9 +369,50 @@ fn process_tree(system: &mut sysinfo::System, root: u32) -> Option<Tree> {
     system.process(tree[0])?;
     let processes: Vec<_> = tree.iter().filter_map(|pid| system.process(*pid)).collect();
     Some(Tree {
-        cpu: processes.iter().map(|process| process.accumulated_cpu_time()).sum(),
+        cpu: processes.iter().map(|process| process.accumulated_cpu_time() + exited_children_cpu(process.pid().as_u32())).sum(),
         compiling: processes.iter().skip(1).any(|process| process.name() == CACHE_CLIENT),
     })
+}
+
+/// The CPU time, in ms, of the exited children `pid` waited for, theirs included.
+#[cfg(target_os = "macos")]
+fn exited_children_cpu(pid: u32) -> u64 {
+    static TIMEBASE: std::sync::OnceLock<(u64, u64)> = std::sync::OnceLock::new();
+    let (numer, denom) = *TIMEBASE.get_or_init(|| {
+        let mut info = mach2::mach_time::mach_timebase_info::default();
+        // SAFETY: `info` is a valid, writable timebase struct.
+        let ok = unsafe { mach2::mach_time::mach_timebase_info(&mut info) } == mach2::kern_return::KERN_SUCCESS;
+        if ok && info.denom > 0 { (u64::from(info.numer), u64::from(info.denom)) } else { (1, 1) }
+    });
+    let Ok(pid) = libc::c_int::try_from(pid) else { return 0 };
+    let mut info = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
+    // SAFETY: `info` has room for the RUSAGE_INFO_V2 flavour the call writes.
+    if unsafe { libc::proc_pid_rusage(pid, libc::RUSAGE_INFO_V2, info.as_mut_ptr().cast()) } != 0 {
+        return 0;
+    }
+    // SAFETY: the call succeeded and filled `info`.
+    let info = unsafe { info.assume_init() };
+    // In Mach ticks, not ns, on Apple silicon.
+    let ticks = u128::from(info.ri_child_user_time) + u128::from(info.ri_child_system_time);
+    u64::try_from(ticks * u128::from(numer) / u128::from(denom) / 1_000_000).unwrap_or(u64::MAX)
+}
+
+/// The CPU time, in ms, of the exited children `pid` waited for, theirs
+/// included: `cutime` and `cstime` in `/proc/<pid>/stat`.
+#[cfg(target_os = "linux")]
+fn exited_children_cpu(pid: u32) -> u64 {
+    // SAFETY: sysconf only reads a configuration value.
+    let hz = u64::try_from(unsafe { libc::sysconf(libc::_SC_CLK_TCK) }).unwrap_or(0).max(1);
+    let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else { return 0 };
+    // The fields after the command name, which may hold spaces, start at the 3rd (state).
+    let Some((_, fields)) = stat.rsplit_once(')') else { return 0 };
+    let ticks: u64 = fields.split_whitespace().skip(13).take(2).filter_map(|field| field.parse::<u64>().ok()).sum();
+    ticks.saturating_mul(1000) / hz
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn exited_children_cpu(_pid: u32) -> u64 {
+    0
 }
 
 /// Run `command` while `lock` is held, then free it. Past `limits` the
@@ -1351,6 +1394,34 @@ mod tests {
         );
         let limits = Limits { stall: Some(Duration::from_secs(1)), ..NO_LIMITS };
         assert_eq!(run_on(port, port.budget, queue.path(), &sh(&script), limits, |_| {}), Ok(5));
+    }
+
+    /// DEV-1322: a check that runs one short process after another, each
+    /// gone before the next sample, makes progress.
+    #[cfg(unix)]
+    #[test]
+    fn a_check_counts_the_cpu_of_children_that_exited_between_two_samples() {
+        let dir = tempfile::tempdir().expect("dir");
+        let done = dir.path().join("done");
+        let busy = "i=0; while [ $i -lt 200000 ]; do i=$((i + 1)); done";
+        // Not `exec sleep`: an exec drops the children's CPU time on macOS.
+        let mut cmd = std::process::Command::new("sh");
+        cmd.args(["-c", &format!("for n in 1 2 3; do sh -c '{busy}'; done; touch '{}'; sleep 60", done.display())]);
+        let mut check = crate::utils::git::spawn_in_process_group(&mut cmd).expect("the check started");
+        let limits = Limits { stall: Some(Duration::from_secs(5)), ..NO_LIMITS };
+        let mut watch = Watch::without_lock(limits);
+        assert_eq!(watch.check(check.id()), None);
+        let deadline = Instant::now() + Duration::from_secs(120);
+        while !done.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let before = watch.last.at;
+        let ended = watch.check(check.id());
+        crate::utils::git::kill_process_group(&mut check);
+        assert!(done.exists(), "the check's children finished");
+        assert_eq!(ended, None);
+        assert!(watch.last.cpu >= 50, "the children's CPU counts: {} ms", watch.last.cpu);
+        assert!(watch.last.at > before, "the children's CPU is progress");
     }
 
     #[test]

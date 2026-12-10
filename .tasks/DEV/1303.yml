@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-10T22:08:45.898584+00:00
+modified: 2026-12-10T23:11:04.674699+00:00
 relationships:
   blocks:
   - DEV-1309
@@ -493,6 +493,21 @@ comments:
 - date: 2026-12-10T19:05:56.646872+00:00
   author: claude
   text: 'Stalled since 2026-12-10T18:28Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-10T22:19:37.736942+00:00
+  author: claude
+  text: |-
+    Merge restarted as mallox answered in LOCA-1130 (INBOX-3524): status Merging, @merge, job queued.
+
+    - The rule "Stalled: merge after a passed review" set Merging/@merge, but lotar refused its job: 10 jobs ended in 24h (`max_iterations` 10).
+    - Started the same merge prompt by hand, outside the guard: `lotar agent run DEV-1303 … --agent merge --session continue`. It's first in `lotar agent queue` and waits for a free slot.
+    - Merge profile runs on Claude, so the codex hold until 2026-12-17 doesn't hold it.
+    - Known rebase conflict, noted in the prompt: keep DEV-1305's `load_own_and_shared_automation` and use `hub_layer_root` for its guard (`crates/lotar-agent/src/services/automation_service.rs`).
+- date: 2026-12-10T23:11:04.674699+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1303` onto `main` conflicts in `crates/lotar-agent/src/services/automation_service.rs`, `crates/lotar-core/src/config/source_labels.rs`; lotar aborted the rebase, `agent/DEV-1303` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab84ed05c868c12c989d747eaf0be58085bac8d316456d6fd5cc46b669bc11ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11b42a331e24cec5cb3f573b09968ae3f4e2f21c653c83c110a4053634a050fc
@@ -531,7 +546,6 @@ tags:
 - review-returned
 - review-returned-twice
 - review-returned-thrice
-- automation-limit-reached
 history:
 - at: 2026-12-10T10:40:34.649408+00:00
   actor: claude
@@ -839,3 +853,9 @@ history:
   - field: tags
     old: agent, review-returned, review-returned-twice, review-returned-thrice
     new: agent, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
+- at: 2026-12-10T22:19:37.540823+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
+    new: agent, review-returned, review-returned-twice, review-returned-thrice
