@@ -218,8 +218,9 @@ async function load() {
         since: new Date(range.value.start).toISOString(),
         until: new Date(range.value.end).toISOString(),
       }),
-      // All of each ticket's jobs, whenever they ran: a ticket done this period may have started earlier.
-      api.agentUsage({ group: 'ticket', project: scope }),
+      // All of each ticket's jobs, whenever they ran: a ticket done this period may have started earlier. Keyed by
+      // current ID and not limited to the project: a moved ticket's jobs under an earlier ID count (DEV-183).
+      api.agentUsage({ group: 'ticket' }),
     ])
     if (current !== generation) return
     report.value = byDay

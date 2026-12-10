@@ -400,4 +400,39 @@ describe('ProjectInsights', () => {
         // A ticket without priced jobs shows no cost rather than $0.00.
         expect(wrapper!.text()).toContain('—')
     })
+
+    it("counts a moved ticket's jobs under its earlier ID in the Agents view's done tickets (DEV-1300)", async () => {
+        routeState.query = { project: 'A' }
+        api.listTasks.mockResolvedValue({
+            total: 1,
+            tasks: [
+                task('A-5', {
+                    status: 'Done',
+                    moved_from: ['B-2'],
+                    history: [{ at: iso(-2), actor: 'ana', changes: [{ field: 'status', old: 'Todo', new: 'Done' }] }],
+                }),
+            ],
+        })
+        // The server keys rows by current ID; a project scope would drop the jobs B-2 ran in project B.
+        api.agentUsage.mockImplementation(async ({ group, project }: { group: string; project?: string }) => {
+            const all = usage({ jobs: 3, review_jobs: 1, fix_jobs: 2, rework_jobs: 1, tickets: 1 })
+            const own = usage({ jobs: 1, fix_jobs: 1, tickets: 1 })
+            const row = project ? own : all
+            return group === 'ticket'
+                ? { group, totals: row, rows: [{ key: 'A-5', ...row }] }
+                : { group, totals: own, rows: [{ key: '2026-01-03', ...own }] }
+        })
+        await mountInsights()
+        await openLens('agents')
+        expect(api.agentUsage).toHaveBeenCalledWith({ group: 'ticket' })
+
+        const rounds = wrapper!
+            .get('[aria-label="Done tickets by review to fix rounds"]')
+            .findAll('.bar-list__row')
+            .map((row) => row.text())
+        expect(rounds[1]).toContain('1 round')
+        expect(rounds[1]).toContain('1')
+        const row = wrapper!.findAll('tr').find((tr) => tr.text().includes('A-5'))
+        expect(row?.text()).toContain('3')
+    })
 })

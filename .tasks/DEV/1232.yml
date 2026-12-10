@@ -1,11 +1,11 @@
 title: t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-10T04:22:04.896986+00:00
+modified: 2026-12-10T04:53:54.727113+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
@@ -21,6 +21,7 @@ relationships:
   - DEV-467
   - DEV-1237
   - DEV-1268
+  - DEV-1293
 comments:
 - date: 2026-12-08T19:35:46.552514+00:00
   author: claude
@@ -285,15 +286,104 @@ comments:
       result: passed
       reason: Smoke Tests job of https://github.com/localtaskrepo/lotar/actions/runs/48468828669
     next: '@fix: make the test''s fake session owner create its socket dir with mode 0700, rerun dev800_finding_bundle_test, amend 4cd02227e'
+- date: 2026-12-10T04:27:27.536221+00:00
+  author: claude
+  text: |-
+    Merge failure fixed: `a_finding_joins_an_in_progress_bundle_whose_fix_job_takes_the_message` passes again on the branch.
+
+    - **Cause, refined:** harnessmux 0.6.3's `connect` calls `Registry::socket_dir`, which reads the owner of the state directory (`$HARNESSMUX_HOME/state`) and refuses a `/tmp/harnessmux-<hash>/` socket dir that isn't 0700. The test's fake owner created neither: the state dir was missing (`NotFound`), the socket dir was 0755.
+    - **Fix (test only):** `session_owner` in `crates/lotar-lib/tests/dev800_finding_bundle_test.rs` creates `harnessmux::paths::state_dir()` and the socket dir with mode 0700. Mode 0700 alone wasn't enough; the missing state dir was the error I saw first-hand.
+    - Amended into `8abd19ff9` (signed, unpushed, on main `cf453a4d7`).
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: 8abd19ff9
+      what: amended 4cd02227e; dev800 fake session owner sets up the dirs harnessmux 0.6.3 checks
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev800|finding_joins|bundle/)'
+      result: passed
+      reason: 11 of 11
+    - command: npm run -s lint
+      result: passed
+    - command: npm run -s test:agent
+      result: not_run
+      reason: the merge runs it on CI
+    - command: npm run -s smoke
+      result: not_run
+      reason: the merge runs it; passed on CI for 4cd02227e
+    next: Review, then merge 8abd19ff9
+- date: 2026-12-10T04:35:19.302741+00:00
+  author: claude
+  text: |-
+    Review: passed. Read `8abd19ff9` (the only commit on `main..HEAD`, based on `cf453a4d7`). Since the last passed review, only the test fix for the failed merge was added.
+
+    - **The ticket's ask is met:** with harnessmux 0.6.3, a job keeps following a running thread when `t3 thread show` fails. The test `a_t3_job_keeps_following_a_running_thread_through_more_than_three_failed_reads` (`crates/lotar-lib/tests/dev503_harness_jobs_test.rs:3403`) covers it. Your answer "follow" (#8, INBOX-3453) is implemented as `Open::Follow` in `orphans.rs:579`. New jobs that resume a session keep using `Open::Resume`.
+    - **Merge fix:** `session_owner` in `crates/lotar-lib/tests/dev800_finding_bundle_test.rs:171` creates the harnessmux state directory and the socket directory with mode 0700. This matches harnessmux 0.6.3's `Registry::socket_dir` check. Only the test changed.
+    - **Main moved:** main is now `52cb5a914` (DEV-1293), which also touches `dev503_harness_jobs_test.rs`. `git merge-tree main HEAD` merges it without conflicts.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` passed. `cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan|three_failed_reads|finding|bundle/)'` passed, 260 of 260. `npm run lint` passed. The worktree is clean.
+    - No stray files, no second branch with the same fix, no new findings, no tickets filed.
+- date: 2026-12-10T04:37:19.437671+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-1232` at `8abd19ff9`)
+- date: 2026-12-10T04:37:19.734805+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-10T04:37:55.093116+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review passed (#21) but `agent/DEV-1232` (`8abd19ff9`) isn't on main yet (main still has harnessmux 0.6.1); no job error, nothing for the owner to decide.
+  answer:
+    to: 2026-12-10T04:37:19.734805+00:00
+    choice:
+    - live-retry
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review passed (#21) but `agent/DEV-1232` (`8abd19ff9`) isn''t on main yet (main still has harnessmux 0.6.1); no job error, nothing for the owner to decide.'
+- date: 2026-12-10T04:53:49.980724+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-1232` at `8abd19ff9`)
+- date: 2026-12-10T04:53:50.349239+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-wait: Leave it open (recommended)
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-wait
+      label: Leave it open
+    recommended: live-wait
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41c1ba267149b76f5ebdd844e0e62eabf06122743c7ad5135e698f4c85c7f9a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A234d94e699d9d2215bb8f0ff8fe962ddee5317ebe99347a3afd17acc5e8007a9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b9de3418213ed8536ade5d95fc8d224aa97d6418ce0d24e759a1b8aa1377dd5
 description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
 tags:
 - health
 - live-pending
+- automation-limit-reached
+- retry-fix
 custom_fields:
   finding: jobs:t3-thread-show-exit
 history:
@@ -535,3 +625,76 @@ history:
   - field: assignee
     old: '@merge'
     new: '@fix'
+- at: 2026-12-10T04:24:43.655407+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b9de3418213ed8536ade5d95fc8d224aa97d6418ce0d24e759a1b8aa1377dd5
+- at: 2026-12-10T04:27:43.899247+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T04:35:20.331092+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1293"]}'
+- at: 2026-12-10T04:35:21.884988+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, review-passed
+- at: 2026-12-10T04:35:31.005238+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, live-pending, review-passed
+    new: health, live-pending
+- at: 2026-12-10T04:35:31.246186+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, automation-limit-reached
+- at: 2026-12-10T04:37:22.020676+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-10T04:37:24.355279+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-10T04:37:56.662195+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-10T04:37:57.827975+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, live-pending, automation-limit-reached
+    new: health, live-pending, automation-limit-reached, retry-fix
+- at: 2026-12-10T04:53:54.727113+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded

@@ -296,7 +296,8 @@ impl UsageDimension {
         }
     }
 
-    fn key(self, record: &UsageRecord) -> String {
+    /// `ticket` is the record's ticket under its current ID.
+    fn key(self, record: &UsageRecord, ticket: &str) -> String {
         let or_none = |value: Option<&String>| value.cloned().unwrap_or_else(|| "(none)".to_string());
         match self {
             Self::Day | Self::Week => {
@@ -311,7 +312,7 @@ impl UsageDimension {
                 date.to_string()
             }
             Self::Project => or_none(record.project.as_ref()),
-            Self::Ticket => record.ticket_id.clone(),
+            Self::Ticket => ticket.to_string(),
             Self::Profile => or_none(record.agent_profile.as_ref()),
             Self::Kind => record.round_kind.clone(),
             Self::Runner => record.runner.clone(),
@@ -389,7 +390,7 @@ struct Sum {
 }
 
 impl Sum {
-    fn add(&mut self, record: &UsageRecord, rework: bool) {
+    fn add(&mut self, record: &UsageRecord, ticket: &str, rework: bool) {
         let totals = &mut self.totals;
         totals.jobs += 1;
         match record.outcome.as_str() {
@@ -426,7 +427,7 @@ impl Sum {
         }
         totals.queued_secs += record.queued_secs.unwrap_or(0);
         totals.running_secs += record.running_secs.unwrap_or(0);
-        self.tickets.insert(record.ticket_id.clone());
+        self.tickets.insert(ticket.to_string());
     }
 
     fn finish(mut self) -> AgentUsageTotals {
@@ -435,16 +436,18 @@ impl Sum {
     }
 }
 
-/// Sum `records` as `query` asks. Rows come sorted by key, then split.
-pub fn report(records: &[UsageRecord], query: &UsageQuery) -> AgentUsageReport {
-    let rework = rework_jobs(records);
+/// Sum `records` as `query` asks. Rows come sorted by key, then split. `current_id` gives a ticket ID as it is
+/// today (DEV-183), so a moved ticket's jobs under an earlier ID group, count and make rounds with its others.
+pub fn report(records: &[UsageRecord], query: &UsageQuery, current_id: impl Fn(&str) -> String) -> AgentUsageReport {
+    let tickets: Vec<String> = records.iter().map(|record| current_id(&record.ticket_id)).collect();
+    let rework = rework_jobs(records, &tickets);
     let mut total = Sum::default();
     let mut groups: BTreeMap<(String, Option<String>), Sum> = BTreeMap::new();
-    for record in records.iter().filter(|record| query.covers(record)) {
+    for (record, ticket) in records.iter().zip(&tickets).filter(|(record, _)| query.covers(record)) {
         let rework = rework.contains(record.job_id.as_str());
-        total.add(record, rework);
-        let key = (query.group.key(record), query.split.map(|split| split.key(record)));
-        groups.entry(key).or_default().add(record, rework);
+        total.add(record, ticket, rework);
+        let key = (query.group.key(record, ticket), query.split.map(|split| split.key(record, ticket)));
+        groups.entry(key).or_default().add(record, ticket, rework);
     }
     AgentUsageReport {
         group: query.group.as_str().to_string(),
@@ -455,20 +458,22 @@ pub fn report(records: &[UsageRecord], query: &UsageQuery) -> AgentUsageReport {
 }
 
 /// The fix jobs that ended after a review job of the same ticket ended: its review → fix rounds. The first fix
-/// job of a ticket is often its implementation, so fix jobs alone overstate them.
-fn rework_jobs(records: &[UsageRecord]) -> HashSet<&str> {
+/// job of a ticket is often its implementation, so fix jobs alone overstate them. `tickets` holds each record's
+/// ticket under its current ID, so a review before a move and a fix after it make a round.
+fn rework_jobs<'a>(records: &'a [UsageRecord], tickets: &[String]) -> HashSet<&'a str> {
     let ended = |record: &UsageRecord| record.finished_at.parse::<jiff::Timestamp>().ok();
     let mut first_review: HashMap<&str, jiff::Timestamp> = HashMap::new();
-    for record in records.iter().filter(|record| record.round_kind == "review") {
+    for (record, ticket) in records.iter().zip(tickets).filter(|(record, _)| record.round_kind == "review") {
         if let Some(at) = ended(record) {
-            first_review.entry(record.ticket_id.as_str()).and_modify(|first| *first = (*first).min(at)).or_insert(at);
+            first_review.entry(ticket.as_str()).and_modify(|first| *first = (*first).min(at)).or_insert(at);
         }
     }
     records
         .iter()
-        .filter(|record| record.round_kind == "fix")
-        .filter(|record| ended(record).zip(first_review.get(record.ticket_id.as_str())).is_some_and(|(at, review)| at > *review))
-        .map(|record| record.job_id.as_str())
+        .zip(tickets)
+        .filter(|(record, _)| record.round_kind == "fix")
+        .filter(|(record, ticket)| ended(record).zip(first_review.get(ticket.as_str())).is_some_and(|(at, review)| at > *review))
+        .map(|(record, _)| record.job_id.as_str())
         .collect()
 }
 
@@ -488,9 +493,10 @@ pub fn records_in(tasks_dir: &Path) -> Vec<UsageRecord> {
         .collect()
 }
 
-/// [`report`] over [`records_in`].
+/// [`report`] over [`records_in`], with tickets under their current IDs.
 pub fn usage_report(tasks_dir: &Path, query: &UsageQuery) -> AgentUsageReport {
-    report(&records_in(tasks_dir), query)
+    let moves = crate::storage::moves::MoveResolver::new(tasks_dir);
+    report(&records_in(tasks_dir), query, |id| moves.current(id))
 }
 
 #[cfg(test)]
@@ -682,6 +688,10 @@ mod tests {
         }
     }
 
+    fn same_id(id: &str) -> String {
+        id.to_string()
+    }
+
     #[test]
     fn reports_group_split_and_filter() {
         let records = vec![
@@ -693,7 +703,7 @@ mod tests {
 
         let mut query = UsageQuery::new(UsageDimension::Day);
         query.split = Some(UsageDimension::Project);
-        let by_day = report(&records, &query);
+        let by_day = report(&records, &query, same_id);
         let keys: Vec<(&str, Option<&str>)> = by_day.rows.iter().map(|row| (row.key.as_str(), row.split.as_deref())).collect();
         assert_eq!(keys, [("2026-12-07", Some("DEV")), ("2026-12-08", Some("DEV")), ("2026-12-08", Some("OPS")), ("2026-12-14", Some("DEV"))]);
         assert_eq!(by_day.totals.jobs, 4);
@@ -702,26 +712,26 @@ mod tests {
         assert_eq!((by_day.totals.input_tokens, by_day.totals.cached_input_tokens, by_day.totals.metered_jobs), (400, 240, 4));
 
         // Weeks start on Monday: 2026-12-07 is one.
-        let by_week = report(&records, &UsageQuery::new(UsageDimension::Week));
+        let by_week = report(&records, &UsageQuery::new(UsageDimension::Week), same_id);
         assert_eq!(by_week.rows.iter().map(|row| (row.key.as_str(), row.totals.jobs)).collect::<Vec<_>>(), [("2026-12-07", 3), ("2026-12-14", 1)]);
 
         let mut dev_in_range = UsageQuery::new(UsageDimension::Ticket);
         dev_in_range.project = Some("dev".to_string());
         dev_in_range.from = Some("2026-12-08T00:00:00Z".parse().unwrap());
         dev_in_range.to = Some("2026-12-14T10:00:00Z".parse().unwrap());
-        let tickets = report(&records, &dev_in_range);
+        let tickets = report(&records, &dev_in_range, same_id);
         assert_eq!(tickets.rows.iter().map(|row| (row.key.as_str(), row.totals.jobs)).collect::<Vec<_>>(), [("DEV-1", 1)], "the end is exclusive");
 
         let mut one_ticket = UsageQuery::new(UsageDimension::Kind);
         one_ticket.tickets = vec!["DEV-1".to_string()];
-        let kinds = report(&records, &one_ticket);
+        let kinds = report(&records, &one_ticket, same_id);
         assert_eq!(kinds.rows.iter().map(|row| (row.key.as_str(), row.totals.list_price_cost_usd)).collect::<Vec<_>>(), [("fix", 1.0), ("review", 0.5)]);
 
         assert!(UsageDimension::parse("colour").is_err_and(|err| err.contains("day, week")));
 
         let parsed = UsageQuery::parse(Some("model"), Some("outcome"), Some("DEV"), Some("2026-12-08"), Some("2026-12-08")).unwrap();
         assert_eq!((parsed.group, parsed.split, parsed.project.as_deref()), (UsageDimension::Model, Some(UsageDimension::Outcome), Some("DEV")));
-        assert_eq!(report(&records, &parsed).totals.jobs, 1, "a day as `until` counts in full; j3 is OPS");
+        assert_eq!(report(&records, &parsed, same_id).totals.jobs, 1, "a day as `until` counts in full; j3 is OPS");
         assert!(UsageQuery::parse(None, None, None, Some("yesterday"), None).is_err());
     }
 
@@ -735,8 +745,27 @@ mod tests {
         ];
         let mut query = UsageQuery::new(UsageDimension::Ticket);
         query.from = Some("2026-12-07T11:30:00Z".parse().unwrap());
-        let tickets = report(&records, &query);
+        let tickets = report(&records, &query, same_id);
         let rounds: Vec<(&str, u64, u64)> = tickets.rows.iter().map(|row| (row.key.as_str(), row.totals.fix_jobs, row.totals.rework_jobs)).collect();
         assert_eq!(rounds, [("DEV-1", 1, 1), ("DEV-2", 1, 0)], "a review before the period still makes a fix in it a round");
+    }
+
+    #[test]
+    fn a_moved_tickets_earlier_jobs_count_under_its_current_id() {
+        // OPS-3 moved to DEV-7: reviewed as OPS-3, fixed as DEV-7.
+        let records = vec![
+            record("implement", "OPS-3", "2026-12-07T10:00:00Z", "fix", "completed", Some(1.0)),
+            record("review", "OPS-3", "2026-12-07T11:00:00Z", "review", "completed", Some(0.5)),
+            record("rework", "DEV-7", "2026-12-07T12:00:00Z", "fix", "completed", Some(2.0)),
+        ];
+        let current = |id: &str| if id == "OPS-3" { "DEV-7".to_string() } else { id.to_string() };
+        let tickets = report(&records, &UsageQuery::new(UsageDimension::Ticket), current);
+        let rows: Vec<(&str, u64, u64, f64)> =
+            tickets.rows.iter().map(|row| (row.key.as_str(), row.totals.jobs, row.totals.rework_jobs, row.totals.list_price_cost_usd)).collect();
+        assert_eq!(rows, [("DEV-7", 3, 1, 3.5)], "the review before the move and the fix after it make a round");
+        assert_eq!(tickets.totals.tickets, 1);
+
+        let unresolved = report(&records, &UsageQuery::new(UsageDimension::Ticket), same_id);
+        assert_eq!(unresolved.totals.rework_jobs, 0, "without the move they are two tickets");
     }
 }

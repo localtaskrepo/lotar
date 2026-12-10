@@ -1,17 +1,18 @@
 title: 'Agent usage: moved tickets lose earlier-ID jobs in the Agents lens''s cost per done ticket and in review → fix rounds'
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T22:01:58.408728+00:00
-modified: 2026-12-09T22:04:09.661344+00:00
+modified: 2026-12-10T04:51:43.435024+00:00
 relationships:
   depends_on:
   - DEV-1293
   related:
   - DEV-1293
   - DEV-183
+  - DEV-1
 comments:
 - date: 2026-12-09T22:03:58.621431+00:00
   author: claude
@@ -21,8 +22,47 @@ comments:
     - `view/components/insights/lenses/AgentsLens.vue` and `crates/lotar-agent/src/services/agent_usage_history.rs` exist only on `agent/DEV-1293` (`c2065a672`), which is in Reviewing.
     - Building on that branch would mix two tickets in one review; fixing it after DEV-1293 merges keeps the diff small.
     - Added depends-on DEV-1293 and tag `waits`; no code changed, no commits on `agent/DEV-1300`.
+- date: 2026-12-10T04:46:12.786117+00:00
+  author: claude
+  text: |-
+    Moved tickets' earlier-ID jobs now count in the Agents lens and in review → fix rounds.
+
+    - Rebased `agent/DEV-1300` onto main, which has DEV-1293 (`52cb5a914`).
+    - `crates/lotar-agent/src/services/agent_usage_history.rs`: `report` takes a current-ID function; `usage_report` passes `MoveResolver`. Ticket rows, the `tickets` count and `rework_jobs` use the current ID, so a review as `OPS-3` and a fix as `DEV-7` make a round. `project` stays the project the job ran in. The history file format is unchanged.
+    - `view/components/insights/lenses/AgentsLens.vue`: the per-ticket query has no project scope now, so a ticket that moved in from another project keeps its jobs from there.
+    - Tests: Rust `a_moved_tickets_earlier_jobs_count_under_its_current_id`; vitest for the lens in `view/__tests__/ProjectInsights.spec.ts`.
+    - `docs/help/agent.md` usage history: says how moved tickets count.
+  report:
+    commits:
+    - hash: c677dc543
+      what: usage reports key tickets by current ID; lens ticket query unscoped
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_usage_history
+      result: passed
+    - command: vitest view/__tests__/ProjectInsights.spec.ts
+      result: passed
+      reason: new test fails on the old lens code
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge agent/DEV-1300
+- date: 2026-12-10T04:51:31.863637+00:00
+  author: claude
+  text: |-
+    Review: passed. Earlier-ID jobs of a moved ticket count in the Agents lens and in review → fix rounds, checked end to end.
+
+    - Read: `c677dc543` (diff vs `main` `52cb5a914`), the ticket, DEV-1293, DEV-183 move docs, `MoveResolver` in `crates/lotar-core/src/storage/moves.rs`, the other callers of `usage_report` (`routes/jobs.rs`, `cli/handlers/agent.rs`) and of `api.agentUsage` (task panel groups by kind, unaffected).
+    - Done when met: `report` keys tickets, the `tickets` count and `rework_jobs` by current ID (`agent_usage_history.rs:441`, `:463`); the lens's per-ticket query drops the project scope (`AgentsLens.vue:221`). History file format unchanged.
+    - Tests fail before the fix: the vitest expects the unscoped call; the Rust test's `same_id` case shows the old 0 rounds.
+    - Reran: `cargo nextest run -p lotar-agent agent_usage_history` (7 passed), `npx vitest run --config view/vitest.config.ts view/__tests__/ProjectInsights.spec.ts` (12 passed), `cargo clippy -p lotar-agent --all-targets`, `rustfmt --check`, `prettier --check`, `oxlint`: clean. `worktree.ts create` ran fine.
+    - End to end: a scratch workspace with `OPS-1` moved to `DEV-1` (review as OPS-1, fix as DEV-1): `lotar agent usage --by ticket` gives `DEV-1` 3 jobs, $3.50, 1 round. Insights → Agents for DEV at 1440 px (dark) shows the same in "Cost per done ticket" and "1 round: 1"; the period cards stay DEV-only, as documented.
+    - Screenshots: the fix agent attached none. The change only alters a data query, so the layout is the same; I took my own after screenshot instead. Not blocking.
+    - No minor findings filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61da4e47f1a800a3dac635178c71c4ab7c1d8c9514c7b26b26497edfe7190f93
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebaa437d39e37370ec50c711eb435b24873eb4a2b5934933fc0e8c3d5b774a42
 description: |-
   Found in review of DEV-1293.
 
@@ -36,7 +76,6 @@ description: |-
 tags:
 - agent
 - ui
-- waits
 history:
 - at: 2026-12-09T22:01:59.478796+00:00
   actor: claude
@@ -76,3 +115,49 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-10T04:38:15.181449+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agent, ui, waits
+    new: agent, ui
+- at: 2026-12-10T04:42:00.529958+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebaa437d39e37370ec50c711eb435b24873eb4a2b5934933fc0e8c3d5b774a42
+- at: 2026-12-10T04:46:28.667761+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T04:51:33.101550+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1"]}'
+- at: 2026-12-10T04:51:36.163574+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, ui
+    new: agent, ui, review-passed
+- at: 2026-12-10T04:51:43.435024+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, ui, review-passed
+    new: agent, ui

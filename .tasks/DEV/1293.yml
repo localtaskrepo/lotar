@@ -1,11 +1,10 @@
 title: 'Agent usage history and an Agents lens in Insights: tokens and cost by project, profile, model and outcome'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T20:27:54.665401+00:00
-modified: 2026-12-10T03:52:00.572913+00:00
+modified: 2026-12-10T04:38:19.851182+00:00
 relationships:
   blocks:
   - DEV-1297
@@ -20,6 +19,8 @@ relationships:
   - DEV-1294
   - DEV-1299
   - DEV-1301
+  - DEV-1232
+  - DEV-1275
 comments:
 - date: 2026-12-09T21:11:29.680061+00:00
   author: claude
@@ -265,6 +266,41 @@ comments:
       - The attached screenshots were read in the earlier reviews, and the UI code hasn't changed since.
     - **Not rerun:** `npm run lint`, vitest and smoke. Only Rust test files changed since review 3, which ran them; the merge runs them.
     - **Filed:** nothing new. [DEV-1297](https://lotar.pyxzl.net/task/DEV-1297) and [DEV-1300](https://lotar.pyxzl.net/task/DEV-1300) are already filed.
+- date: 2026-12-10T04:24:30.166302+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1293` is in `main`.
+
+    - Rebased `agent/DEV-1293` onto `main` (`cf453a4d7e88`): `a6b7de8df907`
+    - Waited 13 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `a6b7de8df907`: https://github.com/localtaskrepo/lotar/actions/runs/48468354654
+    - Fast-forwarded `main` to `a6b7de8df907`
+    - Amended the pending `.tasks` changes into the merged commit: `52cb5a914179`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 52cb5a914
+      what: 'DEV-1293 Agent usage history and an Agents lens in Insights: tokens and cost by project, profile, model and outcome'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48468354654'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48468354654'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48468354654'
+- date: 2026-12-10T04:37:55.454019+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 52cb5a9141796e12ad7d0c027dda784834f021f3
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - file: crates/lotar-agent/src/services/agent_log_service.rs
 - file: view/pages/ProjectInsights.vue
@@ -296,6 +332,8 @@ references:
 - attachment: dev1293-before-task-light-390.cdf41721d867c06c476200a2c3cc4c13.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ef1c92de58ab4586bf7d3592128d33d23734be64c6f4bd89bc5dd255bee8383
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5240d13a37c172d5b17d8ae3c415b7fdc7cb6984eb0ec2bdc5d26e7546a571c
+releases:
+- 28
 description: |-
   No insight shows agent token use or cost, and lotar keeps no history to chart it from. Each job records its usage (input, cached and output tokens, cache writes, cost, list price, turns, context), shown per job and as a cost total per ticket on the Agents page. But that lives in the job logs, which go after 14 days (`agent.job_history.keep_days`) or once they pass `max_mb`; `usage.json` holds only each provider's latest limit reading (DEV-862).
 
@@ -323,9 +361,6 @@ description: |-
 tags:
 - ui
 - agent
-- review-returned
-- review-returned-twice
-- review-returned-thrice
 history:
 - at: 2026-12-09T20:27:56.726642+00:00
   actor: claude
@@ -675,3 +710,41 @@ history:
   - field: tags
     old: ui, agent, review-returned, review-returned-twice, review-returned-thrice, review-passed
     new: ui, agent, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-10T04:24:31.814132+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, review-returned, review-returned-twice, review-returned-thrice
+    new: ui, agent, live-pending
+- at: 2026-12-10T04:35:20.332809+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1232"]}'
+- at: 2026-12-10T04:37:54.130463+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T04:37:56.537796+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-10T04:37:59.911202+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-pending
+    new: ui, agent
+- at: 2026-12-10T04:38:02.753896+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T04:38:19.851182+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

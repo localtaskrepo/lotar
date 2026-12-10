@@ -1,16 +1,17 @@
 title: Agent cost per sprint and per release in Insights and the usage report
-status: Blocked
+status: Merging
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T21:24:04.547411+00:00
-modified: 2026-12-09T21:40:38.752841+00:00
+modified: 2026-12-10T05:05:31.933804+00:00
 relationships:
   depends_on:
   - DEV-1293
   related:
   - DEV-1293
+  - DEV-393
 comments:
 - date: 2026-12-09T21:40:23.023329+00:00
   author: claude
@@ -20,16 +21,109 @@ comments:
     - `git grep usage-history main` finds nothing; the work is only on `agent/DEV-1293` (`c2065a672`), status Reviewing.
     - Building on an unmerged branch would tie this change to its review and merge; added depends-on DEV-1293 and tag `waits`.
     - Next: once DEV-1293 is merged, add `sprint` to the usage grouping (join job ticket → sprint membership), `lotar agent usage --by sprint`, the REST contract, and the sprint page total.
+- date: 2026-12-10T04:52:21.618264+00:00
+  author: claude
+  text: |-
+    Agent cost per sprint and per release: `lotar agent usage --by sprint|release`, the REST report, the sprint page and the Agents split.
+
+    - Rebased on main (`52cb5a914`, DEV-1293); built on the usage history from there.
+    - `crates/lotar-agent/src/services/agent_usage_history.rs`: new `sprint` and `release` dimensions via `Memberships` (sprint files + task `releases:`, old IDs resolved via moves). A job counts once: the ticket's sprint that had started latest by the job's end, else its lowest ID; release = lowest ID; none → `(none)`. Rows sort by ID.
+    - Rows carry `label` / `split_label` (sprint label or "Sprint N", release version): `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, help pages updated.
+    - CLI shows `ID name`, e.g. `27 0.16.13`. Run on the real backlog: releases group correctly; DEV has no sprints, so `--by sprint` is all `(none)`.
+    - Sprint page: "Agent cost $x · N jobs" in each sprint header with jobs; a failed request shows nothing. Insights → Agents: Split by Sprint / Release with names.
+    - Release page itself shows no cost yet: not asked by Done-when; easy follow-up if wanted.
+  report:
+    commits:
+    - hash: 0bc1d7d23
+      what: sprint and release dimensions in the usage report, sprint page and Agents split
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent agent_usage_history
+      result: passed
+      reason: 7 tests, new groups_by_sprint_and_release
+    - command: cargo nextest run -E 'test(/dev82_get_conformance|openapi_contract|dev503_harness_jobs|agent_usage|usage_report|help/)'
+      result: passed
+      reason: 136 tests
+    - command: vitest SprintsList.noopMutations + ProjectInsights
+      result: passed
+      reason: 18 tests, 2 new
+    - command: smoke ui.insights 'per sprint'
+      result: passed
+      reason: Playwright, sprint page shows $1.50 · 2 jobs
+    - command: npm test, npm run smoke (full)
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-10T04:57:23.117249+00:00
+  author: claude
+  text: |-
+    Review: blocking — the feature works, but the ticket has no before/after screenshots of the changed pages, which a UI change needs.
+
+    - Reviewed `0bc1d7d23` against main `52cb5a914`. It covers every "Done when" item, and nothing outside the ticket changed. The API contract agrees across `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `agent.md` and `serve.md`.
+    - **Blocking:** the fix comment (#2) links no screenshots. `view/pages/SprintsList.vue:359` (the sprint header's "Agent cost") and `view/components/insights/lenses/AgentsLens.vue:196` (Split by Sprint / Release) change pages. **Fix:** attach before/after screenshots of the Sprints page and Insights → Agents with Split by Sprint, light and dark, at 1920, 1440 and 390 px, and link them in the hand-off comment.
+    - **To add in the same rework:** `groups_by_sprint_and_release` in `crates/lotar-agent/src/services/agent_usage_history.rs` doesn't test a moved ticket. Add a moved-ticket case (a job and a sprint entry under the old ID) so the move part of the join is tested too.
+    - My screenshots of the same views, light and dark at 1920, 1440 and 390 px, in a scratch workspace: no visible problems. The sprint header shows `$1.50 · 2 jobs` and `$3.40 · 1 job`; the legend shows `Agent Sprint` / `Sprint 2` / `(none)`.
+    - Ran by hand in a scratch workspace: `lotar agent usage --by sprint --split release` and `--by release` give the right rows, and they add up to the total. After `lotar task move AGT-1 AGT-3 --to NEW`, the jobs still count toward their sprint and release.
+    - Reran and passed: `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, `cargo nextest run -p lotar-agent agent_usage_history` (7), `vitest SprintsList.noopMutations ProjectInsights` (18), and smoke `ui.insights -t "per sprint"` after `npm run build:smoke`.
+    - Not run: full `npm test` and `npm run smoke` (the merge runs them).
+- date: 2026-12-10T05:02:07.896096+00:00
+  author: claude
+  text: |-
+    Review findings fixed (review read HEAD 0bc1d7d23).
+
+    - **Screenshots:** before/after sheets attached: `dev1297-sprint-before-after.webp` (Sprints page) and `dev1297-agents-before-after.webp` (Insights → Agents, Split by Sprint). Each shows light and dark at 1920, 1440 and 390 px, using seeded scratch data. *Before* is main's UI, which has no Sprint split, so it shows Split by Nothing. *After* shows the header "Agent cost $4.00 · 4 jobs" (it wraps cleanly at 390 px) and series Agent Sprint / Sprint 2 / (none).
+    - **Moved ticket:** `groups_by_sprint_and_release` now has OLD-1 → NEW-1 with a job and a sprint entry under the old ID. The job counts in that sprint and in NEW-1's release.
+  report:
+    commits:
+    - hash: d07420f13
+      what: DEV-1297 Agent cost per sprint and per release (amended)
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_usage_history
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test (full)
+      result: not_run
+      reason: targeted checks only, merge runs the suites
+    - command: npm run smoke (full)
+      result: not_run
+      reason: targeted; the per-sprint smoke passed in round 1
+    next: Review again
+- date: 2026-12-10T05:05:23.372473+00:00
+  author: claude
+  text: |-
+    Review: passed — `d07420f13` covers every "Done when" item, and both findings from the last review are fixed.
+
+    - **Read:** `git log main..HEAD` (one commit, based on main `52cb5a914`, no drift since), the full diff, and the ticket with its comments. The API contract agrees across `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `agent.md`, `serve.md` and `api-quick-reference.md`.
+    - **Join:** a job counts toward the sprint that started latest at or before it ended, else the lowest sprint ID; for releases it's the lowest release ID; tickets in neither count under `(none)`. Old IDs resolve through `MoveResolver` (`agent_usage_history.rs:89-128`). Rows sort by number with `(none)` last. The moved-ticket case is now in `groups_by_sprint_and_release`.
+    - **Reran:** `cargo nextest run -p lotar-agent agent_usage_history` (7 passed), `npm run test:ui:agent -- view/__tests__/SprintsList.noopMutations.spec.ts` (7 passed), `npm run lint` (exit 0) and `npm run test:smoke:agent -- smoke/tests/ui.insights.smoke.spec.ts -t "per sprint"` (passed).
+    - **Screenshots:** both before/after sheets are attached, light and dark at 1920, 1440 and 390 px; no problems. My own after shots come from a scratch workspace: the Sprints page shows `$1.50 · 2 jobs` and `$3.40 · 1 job`, which wraps cleanly at 390 px. Insights → Agents split by Sprint shows a legend of `Sprint 2` / `Agent Sprint` / `(none)`. `lotar agent usage --by sprint` adds up to the total.
+    - **Minor findings:** none filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e7aadb26d68470484d63aa6ced7cea4b1541dc4e59f5071cee7ef97fbabb691
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A163e5821c8c0b05ba7c0ad2869e137103fa12a65a8e762bc155e9bf79800a83a
+- attachment: dev1297-sprint-before-after.6fa3a735bf91d087d2bdc0c2c8f2da99.webp
+- attachment: dev1297-agents-before-after.6aa57a38bc3fa94aba72bb67aa6837a3.webp
 description: |-
   Follow-up to DEV-1293, which records each agent job's tokens and cost in `usage-history.jsonl` and sums them by day, week, project, ticket, profile, round, runner, provider, model or outcome (`lotar agent usage`, `GET /api/agent-usage`, the Agents view of Insights).
 
   Missing: cost by sprint and by release. Add `sprint` (and a release dimension once releases group tickets) to the usage report, by joining a job's ticket to its sprint membership, and show it on the sprint page and in the Agents view.
 
-  Done when: `lotar agent usage --by sprint` and the sprint page show each sprint's agent cost and jobs.
+  ## Done when
+
+  Releases group tickets now (`releases:` on the task, DEV-393), so both dimensions ship.
+
+  - [ ] `lotar agent usage --by sprint` (and `--split sprint`) sums each sprint's jobs and cost; `--by release` the same per release. Rows are keyed by the sprint or release ID and show its name (sprint label or "Sprint N", release version).
+  - [ ] A job counts once: of its ticket's sprints, the one that had started (actual start, else planned start) latest at or before the job ended; if none had started, the lowest ID. Release: the ticket's lowest release ID. A ticket in no sprint or release counts under `(none)`, so rows still add up to the total.
+  - [ ] Jobs of moved tickets count toward the sprints and releases of the ticket they became (old IDs resolve via the move records).
+  - [ ] Sprint and release rows sort by ID, `(none)` last.
+  - [ ] `GET /api/agent-usage?group=sprint|release` and `split=` take the same; rows carry `label` / `split_label` for these dimensions. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/agent.md` / `serve.md` agree.
+  - [ ] Sprint page: each sprint's header shows "Agent cost" (list-price cost and job count) when it has jobs; a failed usage request leaves the page as before.
+  - [ ] Insights → Agents: "Split by" offers Sprint and Release, legend uses the names.
+  - [ ] Tests: Rust unit test for the join and the sort; vitest or smoke for the sprint page figure.
 tags:
-- waits
+- review-returned
 history:
 - at: 2026-12-09T21:24:05.056606+00:00
   actor: claude
@@ -69,3 +163,94 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-10T04:38:11.179320+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-10T04:41:00.912416+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A163e5821c8c0b05ba7c0ad2869e137103fa12a65a8e762bc155e9bf79800a83a
+- at: 2026-12-10T04:42:31.775168+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -1 lines
+- at: 2026-12-10T04:42:32.330741+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-393"]}'
+- at: 2026-12-10T04:52:44.240067+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T04:57:23.612134+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-10T04:57:30.646393+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-10T04:57:42.500173+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T05:00:31.028128+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1297-sprint-before-after.6fa3a735bf91d087d2bdc0c2c8f2da99.webp
+- at: 2026-12-10T05:00:31.125832+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1297-agents-before-after.6aa57a38bc3fa94aba72bb67aa6837a3.webp
+- at: 2026-12-10T05:02:22.163045+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T05:05:23.607895+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-passed
+- at: 2026-12-10T05:05:31.933804+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-passed
+    new: review-returned
