@@ -1,11 +1,11 @@
 title: 'Web UI: choose sidebar or top bar navigation, and collapse the sidebar'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-10T20:59:18.878111+00:00
-modified: 2026-12-10T21:15:50.958160+00:00
+modified: 2026-12-10T21:45:13.507339+00:00
 relationships:
   related:
   - DEV-1059
@@ -58,6 +58,40 @@ comments:
     - Reran, all passed: `npx vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts view/__tests__/Preferences*` (19), `npm run lint:frontend`, `oxlint`, `eslint`, and `prettier --check` on the changed files. Smoke ran against the installed lotar with `LOTAR_WEB_UI_EMBEDDED=0` serving a fresh `vite build`: `ui.nav-layout`, `ui.phone-layout`, `ui.branding`, `ui.compact-layout`, `ui.global-actions`, `ui.page-header`, `ui.sprints-responsive`, `ui.theming`, `ui.activity-filter` and `ui.board-layout` (23 tests).
     - My own screenshots: sidebar, collapsed and top bar, light and dark, at 1920/1440/390, plus a top bar at 1000 px and a collapsed strip at 1440×500. They're outside the repo, in `/tmp/rev1319/shots`.
     - `worktree.ts create`: ran, no output, nothing to install.
+- date: 2026-12-10T21:41:03.552587+00:00
+  author: claude
+  text: |-
+    Fixed: in the top bar at 901–1290 px the search button no longer overlaps the first link.
+
+    - Review read `bf6941c83`, this branch's HEAD then.
+    - **Fix** `view/styles.css`: `flex-shrink: 0` on `.app-shell--topbar .brand-group` in the `min-width: 901px` block; the links scroll sideways instead.
+    - **Test first**: `smoke/tests/ui.nav-layout.smoke.spec.ts` checks at 1100 px that the palette trigger's right edge stays left of the first link: failed before the fix (`-19.39`), passes after.
+    - Screenshots: `after-fix-tasks-topbar-{1100,1280}-{light,dark}.png` attached (top bar strip).
+    - No overlap with main (`git merge-tree` clean).
+  report:
+    commits:
+    - hash: ffd10d6ee
+      what: amended; top bar brand group no longer shrinks under the nav, smoke check at 1100px
+    checks:
+    - command: 'smoke ui.nav-layout (new 1100px check failed first: -19px overlap, passes after the fix) + ui.phone-layout, installed lotar serving target/web'
+      result: passed
+    - command: prettier --check, tsc smoke
+      result: passed
+    - command: npm test, npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-12-10T21:45:05.314996+00:00
+  author: claude
+  text: |-
+    Review: passed. The top bar overlap is fixed, and all four "Done when" items hold at `ffd10d6ee`.
+
+    - **Read**: the diff `main...ffd10d6ee` (8 files: `view/App.vue`, `view/styles.css`, `view/pages/Preferences.vue`, `view/utils/preferences.ts`, `view/components/IconGlyph.vue`, `view/__tests__/App.spec.ts`, `smoke/tests/ui.nav-layout.smoke.spec.ts`, `docs/help/preferences.md`), the ticket, comments #1–#3, DEV-1318 and DEV-1320, and the last commits to these files on main. Main is one commit ahead and `git merge-tree` merges cleanly.
+    - **Review finding fixed**: `flex-shrink: 0` on `.app-shell--topbar .brand-group` (`view/styles.css`, the `min-width: 901px` block). In top bar mode I measured 20 px between the search button and the first link at both 950 and 1100 px. The new smoke check covers 1100 px.
+    - **Reran, all passed**: `npx vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts view/__tests__/Preferences*.spec.ts` (19 tests). Smoke `ui.nav-layout` and `ui.phone-layout`, with `vite build` and the installed lotar serving `target/web` (2 tests). Prettier, oxlint and eslint on the changed files.
+    - **Screenshots**: I read the fix agent's `after-fix-tasks-topbar-{1100,1280}` and `after-tasks-collapsed-1440-dark`. I took my own of Tasks and Preferences in light and dark: sidebar, collapsed and top bar at 1920, 1440, 1100 and 950 px, plus phones at 390 px and the Navigation card. No visible problems. In the top bar on the Preferences page the links scroll so the active gear shows; that is intended.
+    - **Setup**: `worktree.ts create` ran without errors.
+    - No minor findings and no tickets filed. Nothing in the change needs the owner to decide.
 references:
 - file: view/App.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef592341c28b29c9fae4e44e6853cb93caa79b71b9c77050a84f8a492ad616c
@@ -98,6 +132,10 @@ references:
 - attachment: before-tasks-1920-dark.41432ad42883047d4540f589fed07a20.png
 - attachment: before-tasks-1920-light.cc40b74023037ad26dbaf93b9f7bf808.png
 - attachment: before-tasks-390-dark.d228525ea2ce0431f1e21ba130af50a8.png
+- attachment: after-fix-tasks-topbar-1100-dark.c097a41f095df4c2850cb757390ac650.png
+- attachment: after-fix-tasks-topbar-1100-light.a8406cfba7880b7ed62a9612a22055ad.png
+- attachment: after-fix-tasks-topbar-1280-dark.5a2bb5cddc33d4310563f9f1167acb26.png
+- attachment: after-fix-tasks-topbar-1280-light.d95cd56b91376afd8d37176f026868be.png
 description: |-
   The DEV-1059 redesign moved the main navigation into a sidebar on wide screens. mallox (2026-12-10): "Can we make it optional so that the old layout is still available through options (top bar) and then can we please also make it that it can be collapsed so it doesn't take up space when you don't need it?"
 
@@ -357,4 +395,57 @@ history:
     new: '@fix'
   - field: tags
     old: ui, web-ui, review-blocked
+    new: ui, web-ui, review-returned
+- at: 2026-12-10T21:39:28.071494+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T21:40:56.602998+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-fix-tasks-topbar-1100-dark.c097a41f095df4c2850cb757390ac650.png
+- at: 2026-12-10T21:40:56.729569+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-fix-tasks-topbar-1100-light.a8406cfba7880b7ed62a9612a22055ad.png
+- at: 2026-12-10T21:40:56.859424+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-fix-tasks-topbar-1280-dark.5a2bb5cddc33d4310563f9f1167acb26.png
+- at: 2026-12-10T21:40:56.988726+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-fix-tasks-topbar-1280-light.d95cd56b91376afd8d37176f026868be.png
+- at: 2026-12-10T21:41:18.484093+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T21:45:06.732455+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, web-ui, review-returned
+    new: ui, web-ui, review-returned, review-passed
+- at: 2026-12-10T21:45:13.507339+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, web-ui, review-returned, review-passed
     new: ui, web-ui, review-returned

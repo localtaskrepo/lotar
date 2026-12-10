@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T20:59:16.093500+00:00
-modified: 2026-12-10T21:09:01.016858+00:00
+modified: 2026-12-10T21:20:59.757962+00:00
 relationships:
+  depends_on:
+  - DEV-1321
   related:
   - DEV-1275
   - DEV-1315
@@ -58,6 +60,33 @@ comments:
     - The Predicts / Must not change / Check on lines are present; the release skill keeps its steps and who closes the ticket.
     - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok), `cargo nextest run -p lotar-agent -E 'test(an_upgrade_exit_leaves)'` passed, `cargo clippy -p lotar-agent --all-targets -- -D warnings` clean, `npx prettier --check` on the 4 docs clean. Not rerun: full suites (the merge runs them) and the live check (After the install).
     - No stray files, no second branch. Tickets filed: none.
+- date: 2026-12-10T21:19:03.315967+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1318` is in `main`.
+
+    - Rebase onto `main` changed nothing (`f51f9340c9e1`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `f51f9340c9e1`: https://github.com/localtaskrepo/lotar/actions/runs/48647758513
+    - Fast-forwarded `main` to `f51f9340c9e1`
+    - Amended the pending `.tasks` changes into the merged commit: `c15bd3edb892`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c15bd3edb
+      what: DEV-1318 Release job cancels itself when its brew upgrade restarts lotar serve
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48647758513'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48647758513'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48647758513'
+- date: 2026-12-10T21:20:59.757962+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1321 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/api.rs#895-907
 - file: .github/skills/release/SKILL.md
@@ -92,6 +121,7 @@ description: |-
 tags:
 - agent
 - backend
+- live-pending
 history:
 - at: 2026-12-10T20:59:16.629672+00:00
   actor: claude
@@ -171,3 +201,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1319"]}'
+- at: 2026-12-10T21:19:04.639018+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, live-pending
+- at: 2026-12-10T21:20:58.868953+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1321"]}'

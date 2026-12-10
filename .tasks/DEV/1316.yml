@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T20:11:48.484479+00:00
-modified: 2026-12-10T20:54:40.937550+00:00
+modified: 2026-12-10T21:28:37.842724+00:00
 relationships:
   related:
   - standards:STD-868
@@ -57,6 +57,9 @@ comments:
     - Setup: `node ~/Development/standards/scripts/worktree.ts create` succeeded.
     - Reran: `cargo nextest run -p lotar-core step_watch` (2 passed), `rustfmt --check` on the 3 changed files (clean), `cargo clippy -p lotar-core -p lotar-agent --all-targets -D warnings` (clean), and after `cargo build`, `cargo nextest run --test integration` limited to the automation, tell_agent and queue tests (89 passed).
     - Minor, filed as [DEV-1317](https://lotar.pyxzl.net/task/DEV-1317): three side branches of `maybe_queue_agent_on_assignment` queue a job or update the ticket without a warning that names the ticket: prerequisites still open, prerequisites check failed, loop-guard limit reached.
+- date: 2026-12-10T21:28:37.842724+00:00
+  author: claude
+  text: 'Stalled since 2026-12-10T20:54Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A955945240bc07c14c2724c068cbc9527bd971cf7a56cbe7228e7ebcb6717dcd6
 description: |-
@@ -157,3 +160,13 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-10T21:28:32.182538+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-10T21:28:33.817960+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'

@@ -1,11 +1,11 @@
 title: A served folder's CLI finds its instance's shared automation rules without LOTAR_INSTANCE_DIR
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix-fable'
 created: 2026-12-10T10:41:37.735548+00:00
-modified: 2026-12-10T20:22:08.626828+00:00
+modified: 2026-12-10T21:21:11.660037+00:00
 relationships:
   blocks:
   - DEV-1306
@@ -419,6 +419,9 @@ comments:
     choice:
     - fix-fable
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the merge after the passed review stalled twice with no job started; codex is on a usage hold until 2026-12-17T10:14Z (since 19:44Z), so retry on Fable (Claude).'
+- date: 2026-12-10T21:21:11.660037+00:00
+  author: claude
+  text: 'Stalled since 2026-12-10T20:22Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c61f7f5d36d4056d22ea1fe79ed745ffafb2fa025e76a797b046a103eb0cc60
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4829b33ddaf8c112cbf65e40d8a060047ab3bd9a6276e49a7404ca747b95cd
@@ -727,3 +730,9 @@ history:
   - field: tags
     old: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
     new: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable
+- at: 2026-12-10T21:21:06.892021+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

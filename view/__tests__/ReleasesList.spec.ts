@@ -35,14 +35,17 @@ vi.mock('../components/ReloadButton.vue', () => ({
     default: { emits: ['click'], template: '<button type="button" class="reload" @click="$emit(\'click\')" />' },
 }))
 
-const router = vi.hoisted(() => ({ query: {} as Record<string, string>, replace: vi.fn() }))
+const router = vi.hoisted(() => {
+    const route: { query: Record<string, string> } = { query: {} }
+    return { route, replace: vi.fn() }
+})
 vi.mock('vue-router', async () => {
     const { reactive } = await import('vue')
-    const route = reactive({ query: router.query })
+    router.route = reactive({ query: {} })
     router.replace.mockImplementation(async ({ query }: { query: Record<string, string> }) => {
-        route.query = query
+        router.route.query = query
     })
-    return { useRoute: () => route, useRouter: () => ({ replace: router.replace }) }
+    return { useRoute: () => router.route, useRouter: () => ({ replace: router.replace }) }
 })
 
 vi.mock('../composables/useProjects', async () => {
@@ -132,6 +135,16 @@ function groupOf(wrapper: Awaited<ReturnType<typeof mountPage>>, id: number | 'b
     return wrapper.get(`[data-release-id="${id}"]`)
 }
 
+function titlesOf(wrapper: Awaited<ReturnType<typeof mountPage>>) {
+    return wrapper.findAll('[data-testid="release-group"] h2').map((node) => node.text())
+}
+
+function rowsOf(wrapper: Awaited<ReturnType<typeof mountPage>>, id: number | 'backlog') {
+    return groupOf(wrapper, id)
+        .findAll('tbody tr')
+        .map((row) => row.attributes('data-task-id'))
+}
+
 function dataTransfer(): DataTransfer {
     const data = new Map<string, string>()
     return {
@@ -160,6 +173,7 @@ describe('ReleasesList', () => {
         events.handlers.clear()
         openTaskPanel.mockReset()
         router.replace.mockClear()
+        router.route.query = {}
         vi.mocked(api.releaseList).mockReset().mockResolvedValue({ status: 'ok', total: 3, releases: RELEASES })
         vi.mocked(api.releaseGet)
             .mockReset()
@@ -177,10 +191,9 @@ describe('ReleasesList', () => {
         vi.mocked(api.releaseCreate).mockReset()
     })
 
-    it('lists releases in the server version order with states, dates, counts and tickets', async () => {
+    it('lists releases newest first, planned before released, with states, dates, counts and tickets', async () => {
         const wrapper = await mountPage()
-        const titles = wrapper.findAll('[data-testid="release-group"] h2').map((node) => node.text())
-        expect(titles).toEqual(['0.9.0', '0.10.0 (Autumn)', '0.11.0'])
+        expect(titlesOf(wrapper)).toEqual(['0.11.0', '0.10.0 (Autumn)', '0.9.0'])
 
         const autumn = groupOf(wrapper, 1)
         expect(autumn.get('[data-testid="release-state"]').text()).toBe('planned')
@@ -312,6 +325,87 @@ describe('ReleasesList', () => {
         await flushPromises()
         expect(groupOf(wrapper, 1).findAll('tbody tr')).toHaveLength(4)
         expect(vi.mocked(api.releaseBacklog).mock.lastCall?.[0]).not.toHaveProperty('project')
+    })
+
+    it('searches releases by version, label and notes, and tickets by ID and title (DEV-1320)', async () => {
+        const wrapper = await mountPage()
+        const search = wrapper.get('[data-testid="release-search"]')
+
+        // A release that matches shows all its tickets.
+        await search.setValue('autumn')
+        await flushPromises()
+        expect(router.replace).toHaveBeenLastCalledWith({ query: { q: 'autumn' } })
+        expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
+        expect(rowsOf(wrapper, 1)).toEqual(['A-2', 'A-3', 'B-1', 'B-2'])
+
+        await search.setValue('0.9')
+        await flushPromises()
+        expect(titlesOf(wrapper)).toEqual(['0.9.0'])
+
+        // Ticket hits show only the matching tickets, and open a collapsed released release.
+        await search.setValue('b-2')
+        await flushPromises()
+        expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
+        expect(rowsOf(wrapper, 1)).toEqual(['B-2'])
+        // Counts stay the release's own.
+        expect(groupOf(wrapper, 1).get('[data-testid="release-counts"]').text()).toBe('3 open · 1 done')
+
+        await search.setValue('Task A-1')
+        await flushPromises()
+        expect(titlesOf(wrapper)).toEqual(['0.9.0'])
+        expect(groupOf(wrapper, 3).get('button.collapse-btn').attributes('aria-expanded')).toBe('true')
+        expect(groupOf(wrapper, 3).get('.group-body').isVisible()).toBe(true)
+        // The backlog is not searched.
+        expect(rowsOf(wrapper, 'backlog')).toEqual(['A-9'])
+
+        await search.setValue('nothing like this')
+        await flushPromises()
+        expect(titlesOf(wrapper)).toEqual([])
+        expect(wrapper.text()).toContain('No releases match.')
+        await wrapper.get('[data-testid="release-clear-filters"]').trigger('click')
+        await flushPromises()
+        expect(router.replace).toHaveBeenLastCalledWith({ query: {} })
+        expect(titlesOf(wrapper)).toEqual(['0.11.0', '0.10.0 (Autumn)', '0.9.0'])
+    })
+
+    it('filters by status, together with the search, from the URL (DEV-1320)', async () => {
+        router.route.query = { state: 'planned', q: 'task' }
+        const wrapper = await mountPage()
+        expect((wrapper.get('[data-testid="release-search"]').element as HTMLInputElement).value).toBe('task')
+        // 0.11.0 is planned but has no ticket matching "task".
+        expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
+
+        const filter = wrapper.get('[data-testid="release-state-filter"]')
+        await filter.setValue('released')
+        await flushPromises()
+        expect(router.replace).toHaveBeenLastCalledWith({ query: { q: 'task', state: 'released' } })
+        expect(titlesOf(wrapper)).toEqual(['0.9.0'])
+
+        await wrapper.get('[data-testid="release-search"]').setValue('')
+        await filter.setValue('overdue')
+        await flushPromises()
+        expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
+
+        await filter.setValue('')
+        await flushPromises()
+        expect(router.replace).toHaveBeenLastCalledWith({ query: {} })
+        expect(titlesOf(wrapper)).toHaveLength(3)
+    })
+
+    it('moves a found ticket to a release the filter hides (DEV-1320)', async () => {
+        vi.mocked(api.releaseMove).mockResolvedValue(assignment('move', 3, ['B-2']))
+        const wrapper = await mountPage()
+        await wrapper.get('[data-testid="release-search"]').setValue('B-2')
+        await flushPromises()
+        expect(titlesOf(wrapper)).toEqual(['0.10.0 (Autumn)'])
+
+        await groupOf(wrapper, 1).get('input[aria-label="Select B-2"]').setValue(true)
+        const target = wrapper.get('[data-testid="release-bulk-target"]')
+        expect(target.findAll('option').map((option) => option.text())).toEqual(['0.11.0', '0.10.0 (Autumn)', '0.9.0'])
+        await target.setValue('3')
+        await wrapper.get('[data-testid="release-bulk-move"]').trigger('click')
+        await flushPromises()
+        expect(api.releaseMove).toHaveBeenCalledWith({ release: 3, tasks: ['B-2'] })
     })
 
     it('reloads on a release_changed event', async () => {

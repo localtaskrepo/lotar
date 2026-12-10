@@ -27,6 +27,29 @@
       </template>
     </PageHeader>
 
+    <div v-if="releases.length" class="releases-filters" role="search" aria-label="Find releases and tickets">
+      <UiInput
+        :model-value="search"
+        type="search"
+        class="releases-filters__search"
+        placeholder="Search version, label, notes, ticket ID or title"
+        aria-label="Search releases and tickets"
+        data-testid="release-search"
+        @update:model-value="setSearch"
+      />
+      <UiSelect
+        :model-value="stateFilter"
+        aria-label="Release status"
+        data-testid="release-state-filter"
+        @update:model-value="setStateFilter"
+      >
+        <option value="">All releases</option>
+        <option value="planned">Planned</option>
+        <option value="released">Released</option>
+        <option value="overdue">Overdue</option>
+      </UiSelect>
+    </div>
+
     <div v-if="selectedCount" class="card releases-bulk" role="region" aria-label="Selected tickets">
       <span class="releases-bulk__count">{{ selectedCount }} selected</span>
       <select
@@ -35,7 +58,7 @@
         aria-label="Target release"
         data-testid="release-bulk-target"
       >
-        <option v-for="release in releases" :key="release.id" :value="String(release.id)">
+        <option v-for="release in orderedReleases" :key="release.id" :value="String(release.id)">
           {{ release.display_name }}
         </option>
       </select>
@@ -82,9 +105,16 @@
         @primary="openCreate"
       />
 
+      <div v-if="releases.length && !visibleReleases.length" class="card releases-no-match" role="status">
+        <span>No releases match.</span>
+        <UiButton variant="ghost" type="button" data-testid="release-clear-filters" @click="clearFilters">
+          Clear filters
+        </UiButton>
+      </div>
+
       <div class="col releases-stack">
         <UiCard
-          v-for="release in releases"
+          v-for="release in visibleReleases"
           :key="release.id"
           class="release-group"
           :class="{ 'release-group--drop': dropTarget === release.id }"
@@ -196,13 +226,13 @@
           </header>
           <div v-show="isExpanded(release.id)" class="group-body">
             <p v-if="tasksLoading && !releaseTasks[release.id]" class="muted empty-placeholder">Loading tickets…</p>
-            <p v-else-if="!shownTasks(release.id).length" class="muted empty-placeholder">
+            <p v-else-if="!visibleTasks(release.id).length" class="muted empty-placeholder">
               {{ project ? `No ${projectName(project)} tickets in this release.` : 'No tickets in this release.' }}
               Drag tickets here from the backlog or another release.
             </p>
             <ReleaseTaskTable
               v-else
-              :tasks="shownTasks(release.id)"
+              :tasks="visibleTasks(release.id)"
               :source="release.id"
               :caption="`Tickets in ${release.display_name}`"
               :is-selected="isSelected"
@@ -385,6 +415,7 @@ import { showToast } from '../components/toast'
 import UiButton from '../components/UiButton.vue'
 import UiCard from '../components/UiCard.vue'
 import UiEmptyState from '../components/UiEmptyState.vue'
+import UiInput from '../components/UiInput.vue'
 import UiLoader from '../components/UiLoader.vue'
 import UiModal from '../components/UiModal.vue'
 import UiPagination from '../components/UiPagination.vue'
@@ -399,6 +430,7 @@ import { errorMessage } from '../utils/errors'
 import { readTasksPageSizePreference } from '../utils/preferences'
 import { formatProjectLabel } from '../utils/projectLabels'
 import { projectOf } from '../utils/text'
+import { compareVersionText } from '../utils/versions'
 
 type Section = number | 'backlog'
 
@@ -419,12 +451,14 @@ const backlogTotal = ref(0)
 const backlogOffset = ref(0)
 const pageSize = ref(readTasksPageSizePreference())
 
-// Released releases start collapsed; a toggle overrides that per section.
+// Released releases start collapsed, unless a search found tickets in them;
+// a toggle overrides that per section.
 const toggled = reactive(new Map<Section, boolean>())
 function isExpanded(section: Section): boolean {
   const explicit = toggled.get(section)
   if (explicit !== undefined) return explicit
   if (section === 'backlog') return true
+  if (searchText.value && !releaseMatches(section) && visibleTasks(section).length) return true
   return releases.value.find((release) => release.id === section)?.state !== 'released'
 }
 function toggleExpanded(section: Section) {
@@ -462,6 +496,95 @@ function shownTasks(id: number): TaskDTO[] {
   const tasks = releaseTasks.value[id] ?? []
   return project.value ? tasks.filter((task) => projectOf(task.id) === project.value) : tasks
 }
+
+// Search (`?q=`) and status (`?state=`) narrow the releases shown, newest first (DEV-1320).
+type StateFilter = '' | 'planned' | 'released' | 'overdue'
+const STATE_FILTERS: StateFilter[] = ['planned', 'released', 'overdue']
+
+const queryText = (value: unknown) => (typeof value === 'string' ? value : '')
+const queryState = (value: unknown): StateFilter => STATE_FILTERS.find((state) => state === value) ?? ''
+
+const search = ref(queryText(route.query.q))
+const stateFilter = ref<StateFilter>(queryState(route.query.state))
+const searchText = computed(() => search.value.trim().toLowerCase())
+
+/** Sets `q` and `state` in the URL; an empty value drops the key. */
+function replaceQuery(patch: Partial<Record<'q' | 'state', string>>) {
+  const query = Object.fromEntries(Object.entries(route.query).filter(([key]) => !(key in patch)))
+  for (const [key, value] of Object.entries(patch)) if (value) query[key] = value
+  void router.replace({ query })
+}
+
+function setSearch(next: string) {
+  search.value = next
+  replaceQuery({ q: next.trim() })
+}
+
+function setStateFilter(next: string) {
+  stateFilter.value = queryState(next)
+  replaceQuery({ state: stateFilter.value })
+}
+
+function clearFilters() {
+  search.value = ''
+  stateFilter.value = ''
+  replaceQuery({ q: '', state: '' })
+}
+
+watch(
+  () => route.query.q,
+  (value) => {
+    if (queryText(value) !== search.value.trim()) search.value = queryText(value)
+  },
+)
+watch(
+  () => route.query.state,
+  (value) => {
+    stateFilter.value = queryState(value)
+  },
+)
+
+/** Planned releases first, then released ones, each by version descending. */
+const orderedReleases = computed(() =>
+  [...releases.value].sort(
+    (a, b) =>
+      Number(a.state === 'released') - Number(b.state === 'released') ||
+      compareVersionText(b.version, a.version) ||
+      b.id - a.id,
+  ),
+)
+
+function releaseMatches(id: number): boolean {
+  const release = releases.value.find((entry) => entry.id === id)
+  if (!release) return false
+  return [release.version, release.label, release.display_name, release.notes].some((field) =>
+    field?.toLowerCase().includes(searchText.value),
+  )
+}
+
+function taskMatches(task: TaskDTO): boolean {
+  return task.id.toLowerCase().includes(searchText.value) || task.title.toLowerCase().includes(searchText.value)
+}
+
+/** A release that matches the search shows all its tickets, else only the matching ones. */
+function visibleTasks(id: number): TaskDTO[] {
+  const tasks = shownTasks(id)
+  if (!searchText.value || releaseMatches(id)) return tasks
+  return tasks.filter(taskMatches)
+}
+
+function stateMatches(release: ReleaseListItem): boolean {
+  if (stateFilter.value === 'overdue') return release.overdue
+  if (stateFilter.value) return release.state === stateFilter.value
+  return true
+}
+
+const visibleReleases = computed(() =>
+  orderedReleases.value.filter(
+    (release) =>
+      stateMatches(release) && (!searchText.value || releaseMatches(release.id) || visibleTasks(release.id).length > 0),
+  ),
+)
 
 /** Counts over the shown tickets when a project is picked, else the release's own. */
 function countsOf(release: ReleaseListItem): { open: number; done: number; total: number } {
@@ -941,6 +1064,26 @@ onUnmounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2, 0.5rem);
+}
+
+.releases-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.releases-filters__search {
+  flex: 0 1 28rem;
+  min-width: 0;
+}
+
+.releases-no-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  padding: var(--space-3, 0.75rem) var(--space-4, 1rem);
 }
 
 .releases-error {

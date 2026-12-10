@@ -193,4 +193,83 @@ describe.concurrent('UI releases smoke scenarios (DEV-393)', () => {
             await workspace.dispose();
         }
     });
+
+    it('lists releases newest first, searches and filters them, and moves a found ticket (DEV-1320)', async ({
+        expect,
+    }) => {
+        const workspace = await SmokeWorkspace.create();
+
+        try {
+            const shipped = await workspace.addTask('Shipped login fix', { args: ['--project', 'WEB'] });
+            const planned = await workspace.addTask('Planned export button', { args: ['--project', 'WEB'] });
+            const server = await startLotarServer(workspace);
+            const post = async <T>(path: string, body: unknown): Promise<T> => {
+                const response = await fetch(`${server.url}${path}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                expect(response.ok, `${path} ${response.status}`).toBe(true);
+                return ((await response.json()) as Envelope<T>).data;
+            };
+            const create = async (body: Record<string, string>) =>
+                (await post<{ release: { id: number } }>('/api/releases/create', body)).release.id;
+            const taskReleases = async () => {
+                const response = await fetch(`${server.url}/api/tasks/get?id=${encodeURIComponent(planned.id)}`);
+                return ((await response.json()) as Envelope<{ releases: number[] }>).data.releases;
+            };
+
+            try {
+                const old = await create({ version: '0.9.0', released_at: '2026-10-01' });
+                const autumn = await create({ version: '0.10.0', label: 'Autumn', notes: 'Export work' });
+                const next = await create({ version: '0.11.0' });
+                await post('/api/releases/add', { release: old, tasks: [shipped.id] });
+                await post('/api/releases/add', { release: autumn, tasks: [planned.id] });
+                const titles = (page: Parameters<Parameters<typeof withPage>[1]>[0]) =>
+                    page.$$eval('[data-testid="release-group"] h2', (nodes) =>
+                        nodes.map((node) => node.textContent.trim()),
+                    );
+
+                await withPage(server.url, async (page) => {
+                    await page.goto(`${server.url}/releases`);
+                    await page.waitForSelector(`[data-release-id="${autumn}"] tr[data-task-id="${planned.id}"]`, {
+                        timeout: 15_000,
+                    });
+                    expect(await titles(page)).toEqual(['0.11.0', '0.10.0 (Autumn)', '0.9.0']);
+
+                    // A ticket title finds the released release and opens it.
+                    await page.fill('[data-testid="release-search"]', 'login');
+                    await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['0.9.0']);
+                    expect(new URL(page.url()).searchParams.get('q')).toBe('login');
+                    expect(await page.isVisible(`[data-release-id="${old}"] tr[data-task-id="${shipped.id}"]`)).toBe(
+                        true,
+                    );
+
+                    // Notes find a release; the status filter narrows it further.
+                    await page.fill('[data-testid="release-search"]', 'export');
+                    await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['0.10.0 (Autumn)']);
+                    await page.selectOption('[data-testid="release-state-filter"]', 'released');
+                    await page.waitForSelector('[data-testid="release-clear-filters"]', { timeout: 10_000 });
+                    expect(new URL(page.url()).searchParams.get('state')).toBe('released');
+                    await page.selectOption('[data-testid="release-state-filter"]', '');
+
+                    // Move the found ticket to a release the search hides.
+                    await page.fill('[data-testid="release-search"]', planned.id);
+                    await expect.poll(() => titles(page), { timeout: 10_000 }).toEqual(['0.10.0 (Autumn)']);
+                    await page.check(`[data-release-id="${autumn}"] input[aria-label="Select ${planned.id}"]`);
+                    await page.selectOption('[data-testid="release-bulk-target"]', String(next));
+                    await page.click('[data-testid="release-bulk-move"]');
+                    await expect.poll(taskReleases, { timeout: 10_000 }).toEqual([next]);
+                    await page.waitForSelector(`[data-release-id="${next}"] tr[data-task-id="${planned.id}"]`, {
+                        timeout: 10_000,
+                    });
+                    expect(await titles(page)).toEqual(['0.11.0']);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
 });
