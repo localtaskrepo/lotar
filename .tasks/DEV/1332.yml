@@ -1,11 +1,10 @@
 title: 'Single-ticket CLI commands load the whole tasks dir: ~0.8 CPU-s and 175 MB per ''lotar show'''
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T19:03:24.330786+00:00
-modified: 2026-12-11T19:33:23.624218+00:00
+modified: 2026-12-11T19:52:46.855987+00:00
 relationships:
   blocks:
   - DEV-1333
@@ -14,6 +13,8 @@ relationships:
   - DEV-1125
   - DEV-1127
   - DEV-815
+  - DEV-1326
+  - DEV-1321
 comments:
 - date: 2026-12-11T19:15:31.378597+00:00
   author: claude
@@ -81,8 +82,46 @@ comments:
       result: failed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48856914226'
     next: The merge agent takes over in a new session
+- date: 2026-12-11T19:49:07.047103+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `038df8184`.
+
+    - CI failed on `AgentQueueState.spec.ts`, and the cause wasn't this branch. That spec, added by DEV-1326, hardcodes hold times of `2026-12-10`. A day later they display as "since yesterday" instead of "N min ago", so the test also fails on main and locally.
+    - Fix: the spec now sets a fixed fake clock (`vi.setSystemTime('2026-12-10T10:10:00Z')`). I committed it separately as `DEV-1326 …`. It passed locally (3/3).
+    - CI on `a8588f7fd` passed every job (lint, Rust, UI unit, smoke, release builds): https://github.com/localtaskrepo/lotar/actions/runs/48859580290. The `merge/DEV-1332` branch is deleted.
+    - Fast-forwarded main from `9f61ccf18`. Pending `.tasks` edits were amended into the last commit, which changed its hash from `a8588f7fd` to `038df8184` (only `.tasks` changed). Pushed to origin.
+    - No rule or config files changed, so `lotar trust` was not needed.
+  report:
+    commits:
+    - hash: c7d9ea3a6
+      what: per-project task index; show and filtered list parse only what they need
+    - hash: 038df8184
+      what: DEV-1326 AgentQueueState spec pins its clock (date time bomb), plus pending .tasks edits
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48859580290
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48859580290
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48859580290
+- date: 2026-12-11T19:52:30.940628+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: c7d9ea3a67e8411b6953dbc0b6a5492081607e84
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21a67ec5a633eb968761a3695e1e4aede16ccdda6ccde654a35acd89ba31f44
+releases:
+- 29
 description: |-
   Measured 2026-12-11 on lotar 0.16.14 (14-core Mac). 'lotar --format json show <id>' costs 0.13 s wall but 0.8 s user + 0.2 s sys CPU and 175 MB RSS in ~/Development/standards/.tasks (8.8k tickets, INBOX 7,129, 239 MB); 0.62 s user in this repo (2.3k DEV tickets). 'list --page-size 1' costs the same (0.87 s user, 198 MB). 'config show' costs 0.01 s / 13 MB, so the cost is in task storage, not startup: the CPU and memory grow with the number of tickets in the folder, not with what the command needs. Impact: scripts that call the CLI many times (standards repos.ts in repo-health, live-checks, the staff briefing; STD-908) drove the Mac's load average to 25 with 3-4 calls running at once, and repo-health went from 26 min to ~1h45 in five days. The standards serve process also used 369 CPU-minutes in 22 h uptime, worth checking in the same pass. Not yet profiled: which step loads everything (ID resolution, storage open, relationship/agent-cost lookup or the parallel scan). Done when show/get of one ticket reads only that ticket's file (plus config) or a persistent index/cache that stays valid across processes, its CPU time no longer grows with ticket count (benchmark in tests), and list --page-size N doesn't parse every ticket when filters allow it. Owner direction 2026-12-11: 'the real solution would probably be performance improvements in the tool itself'; cached data should be used instead of rereading everything.
 
@@ -162,4 +201,48 @@ history:
     new: '@merge'
   - field: tags
     old: perf, review-passed
+    new: perf
+- at: 2026-12-11T19:49:07.495176+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1326"]}'
+- at: 2026-12-11T19:49:14.620824+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: perf
+    new: perf, live-pending
+- at: 2026-12-11T19:52:29.303055+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T19:52:31.285949+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T19:52:32.514966+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: perf, live-pending
+    new: perf, live-closing
+- at: 2026-12-11T19:52:34.299318+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T19:52:45.686785+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T19:52:46.855987+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: perf, live-closing
     new: perf

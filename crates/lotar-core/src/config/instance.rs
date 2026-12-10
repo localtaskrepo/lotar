@@ -6,7 +6,9 @@
 //!
 //! The serving process registers itself; the processes it starts (the
 //! queue worker, agent jobs, `run` actions) and any shell that sets
-//! [`INSTANCE_DIR_ENV`] find it through that variable. A folder no instance
+//! [`INSTANCE_DIR_ENV`] find it through that variable. Any other process
+//! asks the [finder](install_finder): the instance that last recorded
+//! serving the folder, running or not (DEV-1304). A folder no instance
 //! serves can name one with `instance: <path>` in its own `config.yml`
 //! (DEV-1303): it then resolves that instance's `config.yml` the same way,
 //! without being served, sharing its rules or sending it writes. Any other
@@ -29,6 +31,27 @@ static SERVED: OnceLock<RwLock<HashMap<PathBuf, Vec<PathBuf>>>> = OnceLock::new(
 /// named folder can appear or go while a server runs.
 type NamedCache = HashMap<PathBuf, (String, Option<String>)>;
 static NAMED: OnceLock<RwLock<NamedCache>> = OnceLock::new();
+static REGISTERED_LAYER: OnceLock<RwLock<Option<PathBuf>>> = OnceLock::new();
+static FINDER: OnceLock<Finder> = OnceLock::new();
+
+/// What the instance that last served a folder recorded about itself.
+pub struct Recorded {
+    /// The instance's own tasks folder.
+    pub instance: PathBuf,
+    /// The instance serving it when it started (see [`start_layer`]), whose
+    /// `repos` its `server.serve` names may come from.
+    pub layer: Option<PathBuf>,
+}
+
+/// Names the instance that last served a tasks folder, from what that
+/// instance recorded; `None` when none did.
+pub type Finder = fn(&Path) -> Option<Recorded>;
+
+/// Let a process the instance didn't start find a folder's instance without
+/// [`INSTANCE_DIR_ENV`] (DEV-1304). The first call wins.
+pub fn install_finder(finder: Finder) {
+    let _ = FINDER.set(finder);
+}
 
 fn registered() -> &'static RwLock<Option<PathBuf>> {
     REGISTERED.get_or_init(|| RwLock::new(None))
@@ -45,6 +68,10 @@ fn canonical(path: &Path) -> PathBuf {
 /// Make this process the instance on `root`, serving `folders` (`root` among them).
 pub fn register(root: &Path, folders: impl IntoIterator<Item = PathBuf>) {
     let root = canonical(root);
+    let layer = start_layer(&root);
+    if let Ok(mut guard) = REGISTERED_LAYER.get_or_init(|| RwLock::new(None)).write() {
+        *guard = layer;
+    }
     if let Ok(mut cache) = served_cache().write() {
         cache.insert(root.clone(), folders.into_iter().map(|folder| canonical(&folder)).collect());
     }
@@ -67,12 +94,38 @@ pub fn root() -> Option<PathBuf> {
     path.is_dir().then(|| canonical(&path))
 }
 
-/// The folders `root` serves, itself first; empty when it is no hub.
+/// The [`start_layer`] of the instance this process [registered](register),
+/// for its record: a shell rebuilds its served folders with it (DEV-1304).
+pub fn registered_layer() -> Option<PathBuf> {
+    REGISTERED_LAYER.get()?.read().ok()?.clone()
+}
+
+/// The instance a hub starting on `primary` is served by, from [`root`]
+/// alone (never a record): its `repos` count for the hub's `server.serve`.
+pub fn start_layer(primary: &Path) -> Option<PathBuf> {
+    let root = root()?;
+    let folder = canonical(primary);
+    (root != folder && served(&root).contains(&folder)).then_some(root)
+}
+
+/// The instance a folder's lookup starts at: [`root`], else the one the
+/// finder names for `tasks_dir`. Either must still serve it to count.
+fn root_for(tasks_dir: &Path) -> Option<PathBuf> {
+    root().or_else(|| FINDER.get()?(tasks_dir).map(|found| found.instance).filter(|path| path.is_dir()).map(|path| canonical(&path)))
+}
+
+/// The folders `root` serves, itself first; empty when it is no hub. Its
+/// `server.serve` names resolve as when it started: with its [`start_layer`]
+/// here, else the one its own record names.
 fn served(root: &Path) -> Vec<PathBuf> {
     if let Some(folders) = served_cache().read().ok().and_then(|cache| cache.get(root).cloned()) {
         return folders;
     }
-    let folders: Vec<PathBuf> = served_folders(root).ok().flatten().unwrap_or_default().into_iter().map(|(_, path)| path).collect();
+    let layer = start_layer(root).or_else(|| {
+        let found = FINDER.get()?(root)?;
+        (canonical(&found.instance) == root).then_some(found.layer?).filter(|path| path.is_dir()).map(|path| canonical(&path))
+    });
+    let folders: Vec<PathBuf> = folders_with(root, layer.as_deref()).ok().flatten().unwrap_or_default().into_iter().map(|(_, path)| path).collect();
     if let Ok(mut cache) = served_cache().write() {
         cache.insert(root.to_path_buf(), folders.clone());
     }
@@ -81,7 +134,7 @@ fn served(root: &Path) -> Vec<PathBuf> {
 
 /// The instance that serves `tasks_dir`, which may be the instance's own folder.
 pub fn serving(tasks_dir: &Path) -> Option<PathBuf> {
-    let root = root()?;
+    let root = root_for(tasks_dir)?;
     let folder = canonical(tasks_dir);
     served(&root).contains(&folder).then_some(root)
 }
@@ -89,7 +142,7 @@ pub fn serving(tasks_dir: &Path) -> Option<PathBuf> {
 /// The other folders the instance that serves `tasks_dir` serves, its own
 /// first; empty when no instance serves it (DEV-1164).
 pub fn other_served(tasks_dir: &Path) -> Vec<PathBuf> {
-    let Some(root) = root() else {
+    let Some(root) = root_for(tasks_dir) else {
         return Vec::new();
     };
     let folder = canonical(tasks_dir);
@@ -109,7 +162,7 @@ pub fn home_lowest(tasks_dir: &Path) -> bool {
 
 /// The instance that serves `tasks_dir` from another folder.
 pub fn hub_layer_root(tasks_dir: &Path) -> Option<PathBuf> {
-    let root = root()?;
+    let root = root_for(tasks_dir)?;
     let folder = canonical(tasks_dir);
     // The instance's own folder first: finding what it serves reads its repos.
     (root != folder && served(&root).contains(&folder)).then_some(root)
@@ -190,8 +243,15 @@ pub fn layer_config(tasks_dir: &Path) -> Option<Result<GlobalConfig, ConfigError
 
 /// The folders a hub on `primary` serves, by registered name (`.` for
 /// `primary`, first), canonical; `None` when `server.serve` selects none.
-/// The server folder's `server.serve` wins over the home one.
+/// The server folder's `server.serve` wins over the home one. It names repos
+/// the home config, the [`start_layer`] and the server folder's config
+/// register; the hub records its start layer, so a shell checking the hub
+/// later resolves the same names (DEV-1304).
 pub fn served_folders(primary: &Path) -> Result<Option<Vec<(String, PathBuf)>>, String> {
+    folders_with(primary, start_layer(primary).as_deref())
+}
+
+fn folders_with(primary: &Path, layer: Option<&Path>) -> Result<Option<Vec<(String, PathBuf)>>, String> {
     let home = persistence::load_home_config().unwrap_or_default();
     let local = match persistence::load_global_config(Some(primary)) {
         Ok(config) => config,
@@ -202,7 +262,7 @@ pub fn served_folders(primary: &Path) -> Result<Option<Vec<(String, PathBuf)>>, 
         None => return Ok(None),
         Some(ServeFolders::Names(names)) => names,
         // A named instance's repos are its own to serve (DEV-1303).
-        Some(ServeFolders::All(_)) => repo_entries(primary, hub_layer_root(primary)).into_keys().collect(),
+        Some(ServeFolders::All(_)) => repo_entries(primary, layer).into_keys().collect(),
     };
     if names.is_empty() {
         return Ok(None);
@@ -211,7 +271,7 @@ pub fn served_folders(primary: &Path) -> Result<Option<Vec<(String, PathBuf)>>, 
     names.dedup();
     let primary = primary.canonicalize().map_err(|err| format!("{}: {err}", primary.display()))?;
     // Names and paths come from the same registry, without a named instance's repos (DEV-1303).
-    let entries = repo_entries(&primary, hub_layer_root(&primary));
+    let entries = repo_entries(&primary, layer);
     let mut folders = vec![(".".to_string(), primary.clone())];
     for name in names {
         let path = entry_tasks_dir(&entries, &name)?;
@@ -273,7 +333,8 @@ struct RepoEntry {
     base: PathBuf,
 }
 
-fn repo_entries(local_root: &Path, instance: Option<PathBuf>) -> BTreeMap<String, RepoEntry> {
+/// The registry of `local_root` with `instance`'s registrations between home's and its own.
+fn repo_entries(local_root: &Path, instance: Option<&Path>) -> BTreeMap<String, RepoEntry> {
     let base = |root: &Path| root.parent().unwrap_or(root).to_path_buf();
     let mut repos = BTreeMap::new();
     let mut add = |config: GlobalConfig, root: &Path| {
@@ -285,9 +346,9 @@ fn repo_entries(local_root: &Path, instance: Option<PathBuf>) -> BTreeMap<String
         add(home, local_root);
     }
     if let Some(instance) = instance
-        && let Ok(config) = persistence::load_global_config(Some(&instance))
+        && let Ok(config) = persistence::load_global_config(Some(instance))
     {
-        add(config, &instance);
+        add(config, instance);
     }
     if let Ok(config) = persistence::load_global_config(Some(local_root)) {
         add(config, local_root);
@@ -299,14 +360,14 @@ fn repo_entries(local_root: &Path, instance: Option<PathBuf>) -> BTreeMap<String
 /// then its instance's, then the workspace's own; a later one wins for the
 /// same name.
 pub fn repos(local_root: &Path) -> BTreeMap<String, String> {
-    repo_entries(local_root, layer_root(local_root)).into_iter().map(|(name, entry)| (name, entry.raw)).collect()
+    repo_entries(local_root, layer_root(local_root).as_deref()).into_iter().map(|(name, entry)| (name, entry.raw)).collect()
 }
 
 /// The tasks folder of registered repo `name`. A relative path starts at
 /// the repository whose config registers it (the home config's at the
 /// repository that holds `local_root`).
 pub fn repo_tasks_dir(local_root: &Path, name: &str) -> Result<PathBuf, String> {
-    entry_tasks_dir(&repo_entries(local_root, layer_root(local_root)), name)
+    entry_tasks_dir(&repo_entries(local_root, layer_root(local_root).as_deref()), name)
 }
 
 fn entry_tasks_dir(entries: &BTreeMap<String, RepoEntry>, name: &str) -> Result<PathBuf, String> {
@@ -375,6 +436,69 @@ mod tests {
         assert!(other_served(&other).is_empty(), "a folder the instance doesn't serve");
         register(&hub, [hub.clone()]);
         assert!(other_served(&hub).is_empty(), "an instance that serves only its own folder");
+    }
+
+    type Records = Vec<(PathBuf, PathBuf, Option<PathBuf>)>;
+    static RECORDS: RwLock<Records> = RwLock::new(Vec::new());
+
+    fn recorded(tasks_dir: &Path) -> Option<Recorded> {
+        let folder = canonical(tasks_dir);
+        let records = RECORDS.read().unwrap();
+        let (_, instance, layer) = records.iter().find(|(served, _, _)| *served == folder)?;
+        Some(Recorded { instance: instance.clone(), layer: layer.clone() })
+    }
+
+    /// Record that `hub`, started with `layer`, serves `served`; forget what
+    /// this process worked out before, as a new shell would.
+    fn record(served: &Path, hub: &Path, layer: Option<&Path>) {
+        let mut records = RECORDS.write().unwrap();
+        records.retain(|(folder, _, _)| *folder != canonical(served));
+        records.push((canonical(served), canonical(hub), layer.map(canonical)));
+        served_cache().write().unwrap().clear();
+    }
+
+    /// Review of DEV-1304: an outer hub registers `app` and serves `inner`;
+    /// `inner` serves `app` without registering it. It starts only with the
+    /// outer hub named in `LOTAR_INSTANCE_DIR` (as 0.16.13), never from a
+    /// record alone, and records that layer, so a shell in `app` finds `inner`
+    /// from the same registry, while the outer hub still registers `app`.
+    #[test]
+    fn a_hub_started_with_an_explicit_instance_is_found_with_its_registry() {
+        let (temp, outer, app) = setup("", "");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::remove_var(INSTANCE_DIR_ENV) };
+        install_finder(recorded);
+        let outer_config = "server:\n  serve: [inner]\nrepos:\n  app: ../app\n  inner: ../inner\n";
+        std::fs::write(outer.join("config.yml"), outer_config).unwrap();
+        let inner = temp.path().join("inner/.tasks");
+        std::fs::create_dir_all(&inner).unwrap();
+        std::fs::write(inner.join("config.yml"), "server:\n  serve: [app]\n").unwrap();
+
+        record(&inner, &outer, None);
+        assert_eq!(layer_root(&inner), Some(canonical(&outer)), "a shell in inner finds the hub that served it");
+        let refused = served_folders(&inner).expect_err("starting inner from the record alone");
+        assert!(refused.contains("repo 'app' is not registered"), "{refused}");
+
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var(INSTANCE_DIR_ENV, &outer) };
+        assert_eq!(start_layer(&inner), Some(canonical(&outer)));
+        let folders = served_folders(&inner).expect("starting inner with the instance named").expect("a hub");
+        assert!(folders.iter().any(|(_, path)| *path == canonical(&app)), "{folders:?}");
+        // SAFETY: as above.
+        unsafe { std::env::remove_var(INSTANCE_DIR_ENV) };
+
+        record(&inner, &inner, Some(&outer));
+        record(&app, &inner, Some(&outer));
+        assert_eq!(serving(&app), Some(canonical(&inner)), "a shell in app, with inner's recorded layer");
+        assert_eq!(layer_root(&app), Some(canonical(&inner)));
+
+        std::fs::write(outer.join("config.yml"), "server:\n  serve: [inner]\nrepos:\n  inner: ../inner\n").unwrap();
+        record(&app, &inner, Some(&outer));
+        assert_eq!(serving(&app), None, "the current registry decides");
+
+        std::fs::write(inner.join("config.yml"), "server:\n  serve: [app]\nrepos:\n  app: ../app\n").unwrap();
+        record(&app, &inner, None);
+        assert_eq!(serving(&app), Some(canonical(&inner)), "registered in inner itself");
     }
 
     #[test]

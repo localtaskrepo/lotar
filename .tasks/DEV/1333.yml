@@ -1,11 +1,11 @@
 title: 'Task index: serve threads write the same temp file when they update one project''s index at once'
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-11T19:17:34.165290+00:00
-modified: 2026-12-11T19:18:06.323689+00:00
+modified: 2026-12-11T19:58:50.580505+00:00
 relationships:
   depends_on:
   - DEV-1332
@@ -19,6 +19,45 @@ comments:
 
     - `crates/lotar-core/src/storage/task_index.rs` exists only on `agent/DEV-1332` (commit `c7d9ea3a6`, status Reviewing), not on `main`.
     - Fixing it here would mean branching off unreviewed work; once DEV-1332 lands, this job makes the temp name unique per write and adds the multi-thread test.
+- date: 2026-12-11T19:57:29.653208+00:00
+  author: claude
+  text: |-
+    Index writes no longer share a temp file: each write gets its own name.
+
+    - `crates/lotar-core/src/storage/task_index.rs` `store`: the temp name is now `<hash>.<pid>.<n>.tmp`, where `<n>` is a per-process counter (`AtomicU64`).
+    - New test `concurrent_stores_of_one_index_leave_a_loadable_index`: 8 threads × 50 writes to one index, loading it after every write. It failed 5 of 5 runs on the old code and passed 5 of 5 with the fix.
+    - Rebased onto `main` (now holds DEV-1332 `c7d9ea3a6`). `git merge-tree` against `main`: no conflict.
+    - Diff is 34 lines, so no `small-diff` tag. Removed the `waits` tag.
+  report:
+    commits:
+    - hash: 848b28e04
+      what: unique temp name per index write, plus concurrency test
+    checks:
+    - command: cargo nextest run -p lotar-core --lib task_index
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev1332
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-11T19:58:45.240311+00:00
+  author: claude
+  text: |-
+    Review: passed. Each index write now gets its own temp file, and the new test catches the old bug.
+
+    - Reviewed `848b28e04`, the only commit on `main..HEAD`. The ticket branch has no newer commits. The only file changed is `crates/lotar-core/src/storage/task_index.rs`.
+    - Done when: the temp name is now `<hash>.<pid>.<n>.tmp`, where `<n>` comes from a process-wide `AtomicU64`, so it is unique for each write. The test `concurrent_stores_of_one_index_leave_a_loadable_index` has 8 threads write the same index 50 times each, and checks that it still loads and that no `.tmp` files are left.
+    - `prune` still removes old `.tmp` files by extension, so the new names don't change cleanup.
+    - Fails before the fix: with the old `<pid>.tmp` name put back for the test run, the test failed 3 of 3 times. The file was restored afterwards and the tree is clean.
+    - Checks run: `node ~/Development/standards/scripts/worktree.ts create` (ok), `cargo nextest run -p lotar-core --lib task_index` (2 passed), `rustfmt --edition 2024 --check` on the file (ok), `cargo clippy -p lotar-core --all-targets -- -D warnings` (clean).
+    - Not run: the full `npm run lint`, `npm test` and smoke suites, which the merge runs. There is no UI change, so no screenshots were needed.
+    - No findings and no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0040cec71df3fd1c57f17fa9279a3a7952b08b23b4bdaaf32d59f3dad83a5d1
 description: |-
@@ -29,7 +68,6 @@ description: |-
   - [ ] A test writes one project's index from several threads at once; the index loads afterwards.
 tags:
 - perf
-- waits
 history:
 - at: 2026-12-11T19:17:34.616554+00:00
   actor: claude
@@ -69,3 +107,39 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T19:52:41.111115+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: perf, waits
+    new: perf
+- at: 2026-12-11T19:57:41.892056+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T19:58:45.816617+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: perf
+    new: perf, review-passed
+- at: 2026-12-11T19:58:50.580505+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: perf, review-passed
+    new: perf

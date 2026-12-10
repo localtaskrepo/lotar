@@ -19,10 +19,12 @@ struct AgentHooks;
 
 static AGENT_HOOKS: AgentHooks = AgentHooks;
 
-/// Connect the task services to automation and agent jobs. Every program
+/// Connect the task services to automation and agent jobs, and the config
+/// to the instance records (DEV-1304). Every program
 /// that saves tasks calls this once before it does; later calls do nothing.
 pub fn install_hooks() {
     crate::hooks::install(&AGENT_HOOKS);
+    crate::config::instance::install_finder(crate::services::instance::recorded_instance);
 }
 
 impl TaskHooks for AgentHooks {

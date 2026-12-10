@@ -1,11 +1,11 @@
 title: 'Agents page: show why work waits (gates, slots, pauses, check lock) per folder, as lotar agent queue does'
-status: HelpNeeded
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-11T01:11:26.608593+00:00
-modified: 2026-12-11T19:30:25.745580+00:00
+modified: 2026-12-11T19:50:51.106822+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -17,6 +17,7 @@ relationships:
   - DEV-1328
   - DEV-1309
   - DEV-1321
+  - DEV-1332
 comments:
 - date: 2026-12-11T03:25:00.538276+00:00
   author: claude
@@ -160,6 +161,17 @@ comments:
       set:
         status: Todo
     recommended: keep
+- date: 2026-12-11T19:50:51.080651+00:00
+  author: mallox
+  text: |-
+    Answer: keep (Keep it as built)
+
+    (answered in INBOX-3587)
+  answer:
+    to: 2026-12-11T19:30:13.873753+00:00
+    choice:
+    - keep
+    note: (answered in INBOX-3587)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7bffff40166e1cc3a98649d205fa100592eeb07e7103668ea2eb28a2743d1f9
 - attachment: DEV-1326-agents-after-dark-1440.f3fb4c85bf2ad84d73f0501c054c9b6d.png
@@ -402,3 +414,14 @@ history:
   changes:
   - field: assignee
     new: mallox
+- at: 2026-12-11T19:49:07.494606+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1332"]}'
+- at: 2026-12-11T19:50:51.106822+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done

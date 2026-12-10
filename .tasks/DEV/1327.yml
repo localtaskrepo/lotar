@@ -1,11 +1,11 @@
 title: 'Agents page: running, queue and paged history with a detail panel for a job''s ticket and related tickets'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T19:46:52.197794+00:00
+modified: 2026-12-11T19:48:41.754556+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -87,28 +87,35 @@ references:
 - attachment: DEV-1327-mockup-mock-c-1440-light.4f12889d387e789bfa50abf3c9c9f6a1.png
 - attachment: DEV-1327-mockup-mock-c-390-dark.e4eae072bbfd50067941c31313480fec.png
 - attachment: DEV-1327-mockup-mock-c-390-light.6184427c6f7e7e6ebab97140db2e8b3d.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adac230c60f6336e71e7f2c15fdd5e0fdde2db681298f74e5158b4c320cb69135
 description: |-
   The Agents page groups every job ever run by ticket in one long list, with 24 profile chips across the top on standards. The owner asked on 2026-12-10 for a page that allows "to dig into details like the ticket they are working on or what's related in other ways".
 
-  ## Proposed layout
+  ## Decision
 
-  - Current state strip (DEV-1326).
-  - **Running now**: one row per job: ticket and title, profile, runtime, last action, cost. A click opens the detail panel.
-  - **Queue**: waiting jobs; "waiting for prerequisites" folded with its count.
-  - **History**: paged (DEV-1325), failures first, server-side filters.
-  - **Detail panel** for a job and its ticket: log and message box, ticket status and assignee, the ticket's job chain (triage, fix, review, merge) with costs, related tickets (prerequisites, blocks, blocked by, parent), branch and worktree, link to the ticket panel.
-  - **Profiles**: into the Run dialog, plus a table per profile (jobs, failure rate, cost) from `/api/agent-usage`.
+  Owner 2026-12-11 (INBOX-3582): "a (A, sections, detail in a drawer like the ticket panel)". Mockups in comment #4.
 
-  ## Plan
+  ## Layout (A)
 
-  1. Mockup of the layout for the owner (skill ui-review) before building; his choice goes in this ticket.
-  2. Build it on the paged API.
+  - Current state strip (DEV-1326) on top; the profile chips go.
+  - **Running now**: one row per running or starting job: ticket and title, agent, runtime, last action, cost. A click opens the detail drawer.
+  - **Queue**: queued jobs and waiting tickets in start order, with what each waits for and the move buttons; "Waiting for prerequisites" folded with its count.
+  - **History**: finished jobs, paged (DEV-1325), failures first, server-side filters.
+  - **Detail drawer** for a job and its ticket, from the right like the ticket panel.
+  - **Profiles**: a table per profile (jobs, failure rate, cost, last 30 days) from `/api/agent-usage`, each with Run.
 
   ## Done when
 
-  - [ ] Owner approved the mockup.
-  - [ ] Page built; Playwright smoke for running, queue, history and the detail panel.
-  - [ ] Before and after screenshots (tag ui).
+  - [x] Owner approved the mockup (A, 2026-12-11).
+  - [ ] Running now lists running and starting jobs from `GET /api/jobs?active=true`, apart from the history filters; a job that finishes leaves it and joins History live; none: "Nothing is running".
+  - [ ] Queue lists queued jobs and the waiting tickets (place, kind, priority, waits for, moves as before); "Waiting for prerequisites N" is folded and opens to its list; empty queue: the section says nothing waits.
+  - [ ] History lists completed, failed, cancelled and paused jobs; tabs All, Failed, Completed with counts; search, agent and ticket filters run on the server; All lists failed and cancelled jobs first, each group newest first (`GET /api/jobs?order=failed_first`, cursor keeps the order across pages); 50 a page, "Older jobs" loads the next.
+  - [ ] A click on a job in any section opens the drawer: ticket and job status, title, Open ticket (closes the drawer, opens the ticket panel), Stop while active, Run again; ticket status and assignee; agent, runner, model, runtime, cost; branch and worktree; the ticket's job chain oldest first with each status and cost and the total, a click switches the drawer to that job; related tickets (depends on, blocks, parent, children, related) with title and status, a click opens that ticket; the log, the agent's question, the message box for a running agent session. Escape and the close button close it.
+  - [ ] A section of the drawer whose request fails shows its error; the others still show.
+  - [ ] `/agents?job=<id>` opens that job's drawer, also for a job past the first page.
+  - [ ] Profiles table: every configured profile, jobs, failed share, cost of the last 30 days; the 4 with most jobs first, "Show all N" for the rest; Run opens Run agent with it.
+  - [ ] REST: `order` in `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help doc agree.
+  - [ ] Unit tests and Playwright smoke for running, queue, history and the drawer; before and after screenshots (tag ui).
 tags:
 - ui
 - agent
@@ -242,3 +249,19 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-11T19:46:56.961497+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-11T19:47:01.513934+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adac230c60f6336e71e7f2c15fdd5e0fdde2db681298f74e5158b4c320cb69135
+- at: 2026-12-11T19:48:41.754556+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +19 -13 lines

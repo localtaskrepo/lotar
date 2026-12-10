@@ -41,6 +41,8 @@ automation:
 - A `shared:` that isn't `true`, `false` or a list of names is reported, and the shared rules apply; `lotar config validate` fails on it.
 - `lotar automation simulate` and `lotar config show --explain` print a line when the scope takes none or only some of the shared rules, naming the file; for a list, it names the allowed rules and which of them an own rule of the same name replaces or turns off.
 
+A `lotar` command in a served folder (`lotar automation run`, `lotar automation simulate`, a change written while the hub is down) runs the same merged rules: it finds the instance from the record the hub leaves for the folder, also after the hub stopped, or from `LOTAR_INSTANCE_DIR` (see [Hub](serve.md#hub)).
+
 `run` actions of the shared rules, like the instance's agent profiles, need the instance's tasks folder trusted as well: a served folder's `run` actions run only when both it and the instance are trusted (`lotar trust --tasks-dir <server folder>/.tasks`).
 
 `run` actions from the repository files (project and global) only run after you trust the repository with [`lotar trust`](trust.md), and again after those files change outside LoTaR. Until then each skipped `run` is reported on stderr, as an `automation_skipped` SSE event and as a comment on the ticket (`Automation rule '<name>' skipped on <ID>. ...`); the rule's other actions (`set`, `add`, `remove`, `comment`, `tell_agent`) still apply. `lotar trust` then runs each skipped `run` as it would have run, unless its rule's `run` changed since (see [trust](trust.md#skipped-runs)). Rules from the home file always run. In a `lotar serve` [hub](serve.md#hub), a change to a served folder's ticket runs that folder's rules, and its `run` actions need that repository to be trusted.

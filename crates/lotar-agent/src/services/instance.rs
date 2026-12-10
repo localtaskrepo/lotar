@@ -8,7 +8,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Which instance serves a folder, beside its queue: the instance's
-/// process, its address and every folder it serves, its own first.
+/// process, its address, every folder it serves, its own first, and the
+/// instance that served it when it started (DEV-1304).
 #[derive(Serialize, Deserialize)]
 struct InstanceRecord {
     pid: u32,
@@ -16,6 +17,8 @@ struct InstanceRecord {
     folders: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    layer: Option<PathBuf>,
 }
 
 fn record_path(tasks_dir: &Path) -> PathBuf {
@@ -42,7 +45,13 @@ pub fn reclaim_instance(folders: &[PathBuf], url: Option<&str>) -> std::io::Resu
 fn write_records(folders: &[PathBuf], url: Option<&str>, only_unheld: bool) -> std::io::Result<()> {
     let pid = std::process::id();
     let folders: Vec<PathBuf> = folders.iter().map(|folder| crate::services::agent_queue_service::canonical_tasks_dir(folder)).collect();
-    let record = InstanceRecord { pid, started: crate::services::agent_active_jobs::own_started(), folders: folders.clone(), url: url.map(str::to_string) };
+    let record = InstanceRecord {
+        pid,
+        started: crate::services::agent_active_jobs::own_started(),
+        folders: folders.clone(),
+        url: url.map(str::to_string),
+        layer: crate::config::instance::registered_layer(),
+    };
     let text = serde_json::to_vec(&record).map_err(std::io::Error::other)?;
     for folder in &folders {
         if only_unheld && live_record(folder).is_some() {
@@ -69,10 +78,25 @@ pub fn worker_folders(tasks_dir: &Path) -> Vec<PathBuf> {
 
 /// The record of the running instance that serves `tasks_dir`.
 fn live_record(tasks_dir: &Path) -> Option<InstanceRecord> {
+    record(tasks_dir).filter(|record| crate::services::agent_active_jobs::owner_alive(record.pid, record.started))
+}
+
+/// The last record of an instance that served `tasks_dir`, running or not.
+fn record(tasks_dir: &Path) -> Option<InstanceRecord> {
     let text = std::fs::read(record_path(tasks_dir)).ok()?;
     let record = serde_json::from_slice::<InstanceRecord>(&text).ok()?;
     let here = crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir);
-    (record.folders.contains(&here) && crate::services::agent_active_jobs::owner_alive(record.pid, record.started)).then_some(record)
+    record.folders.contains(&here).then_some(record)
+}
+
+/// The instance's own folder and start layer in the last record of an
+/// instance that served `tasks_dir`, also once it stopped: how a shell finds
+/// the instance's config and shared rules without `LOTAR_INSTANCE_DIR`
+/// (DEV-1304). The instance's `server.serve` decides whether it still serves
+/// the folder.
+pub fn recorded_instance(tasks_dir: &Path) -> Option<crate::config::instance::Recorded> {
+    let record = record(tasks_dir)?;
+    Some(crate::config::instance::Recorded { instance: record.folders.into_iter().next()?, layer: record.layer })
 }
 
 /// The address of the running instance that serves `tasks_dir`, when this
@@ -115,6 +139,7 @@ mod tests {
             started: None,
             folders: vec![first.canonicalize().unwrap(), second.canonicalize().unwrap()],
             url: Some("http://127.0.0.1:1".into()),
+            layer: None,
         };
         std::fs::write(record_path(&second), serde_json::to_vec(&gone).unwrap()).unwrap();
         assert_eq!(worker_folders(&second), std::slice::from_ref(&second), "its instance is gone");
@@ -144,7 +169,8 @@ mod tests {
         let mut other = std::process::Command::new("sleep").arg("30").spawn().unwrap();
         let other_pid = other.id();
         let started = crate::services::agent_active_jobs::process_started(other_pid);
-        let record = InstanceRecord { pid: other_pid, started, folders: vec![a.canonicalize().unwrap()], url: Some("http://127.0.0.1:48542".into()) };
+        let record =
+            InstanceRecord { pid: other_pid, started, folders: vec![a.canonicalize().unwrap()], url: Some("http://127.0.0.1:48542".into()), layer: None };
         std::fs::write(record_path(&a), serde_json::to_vec(&record).unwrap()).unwrap();
         assert_eq!(instance_url(&a).as_deref(), Some("http://127.0.0.1:48542"));
         reclaim_instance(&folders, Some(hub)).unwrap();

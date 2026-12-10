@@ -170,6 +170,7 @@ mod dev1171_sprint_release_through_instance_test;
 mod dev1171_task_writes_through_instance_test;
 mod dev1184_mcp_agent_jobs_test;
 mod dev1185_task_body_parsing_test;
+mod dev1304_shell_finds_instance_rules_test;
 mod dev1325_jobs_route_pages_test;
 mod dev1332_task_index_test;
 mod dev4_archive_test;
