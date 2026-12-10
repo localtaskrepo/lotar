@@ -1,0 +1,136 @@
+title: 'Docs out of date: lotar'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-10T15:11:03.232467+00:00
+modified: 2026-12-10T15:12:55.608839+00:00
+relationships:
+  related:
+  - DEV-1223
+comments:
+- date: 2026-12-10T15:11:30.877094+00:00
+  author: claude
+  text: |-
+    Fixed all three doc-drift findings in one commit `d1735434c`.
+
+    - `.github/skills/testing-strategy/SKILL.md`: a full run takes `agent.merge.check_cores` of the check lock (all cores when unset)
+    - `docs/help/agent.md:771`: `--timeout` → `--timeout-seconds`
+    - `docs/developers/agent-automation-tracker.md:72`: 65 → 66 tests (`grep -c '#[test'` counts 66)
+    - Predicts: the weekly doc-drift check stops reporting these three lines.
+    - Must not change: the lock behaviour itself; only the wording describing it.
+    - Check on: next weekly doc-drift run after the merge.
+  report:
+    commits:
+    - hash: d1735434c
+      what: fix three stale doc lines
+    checks:
+    - command: npx prettier --check <3 files>
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only text, prettier checked
+    next: Review, then merge
+- date: 2026-12-10T15:12:41.027060+00:00
+  author: codex
+  text: |-
+    Review: passed. All three corrections in `d1735434c` match the current implementation.
+
+    - Checked the full diff against `main` (`328630cfe`), the touched files’ history, the fix comment, STD-669 and the owner’s 10-core decision in DEV-1223.
+    - `.github/skills/testing-strategy/SKILL.md` matches `scripts/check-lock.mjs`: the Rust, UI and smoke runners use `agent.merge.check_cores`, with the full budget as fallback. The diff changes Markdown wording only, preserving lock behavior as promised.
+    - `docs/help/agent.md` agrees with the Rust option and `lotar agent run --help` on `--timeout-seconds`. The tracker’s 66 matches the test attributes in `crates/lotar-lib/tests/agent_automation_integration_test.rs`.
+    - Worktree setup, targeted Prettier and `git diff --check` passed. The fix comment records the prediction and when to check it. The next weekly run is the confirmation after merge.
+  report:
+    commits:
+    - hash: d1735434c
+      what: correct three stale documentation claims
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npx prettier --check <three changed Markdown files>
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: checkCoresSetting, lotar agent run --help, and Rust test attribute count
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: Markdown wording only
+    - command: full application suites
+      result: not_run
+      reason: merge CI
+    - command: weekly doc-drift
+      result: not_run
+      reason: next scheduled run after merge
+    next: Merge via CI, then confirm the three findings clear on the next weekly doc-drift run.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae70cecc765dfcd7665c3719a5bd8bea7d2660e6c495313e70c4b77f61a77bc0b
+description: |-
+  Found by the weekly doc-drift check (standards STD-669), window 2026-12-02 to 12-10, against origin/main 328630cfe.
+
+  1. .github/skills/testing-strategy/SKILL.md:26-27 says a full Rust, UI or smoke run "takes the machine's check lock, all its cores". Since DEV-1223 (b6c0f5cbd) full runs take the repo's agent.merge.check_cores share (10, .tasks/config.yml:31), read in scripts/check-lock.mjs (checkCoresSetting) and used by scripts/rust-test-runner.mjs, view/vitest.config.ts and smoke/vitest.config.ts. Done: the line says a full run takes agent.merge.check_cores of the lock (all cores when unset).
+
+  2. docs/help/agent.md:771 says "agent run --wait --timeout". The flag is --timeout-seconds (crates/lotar-lib/src/cli/args/agent.rs:137-139; no infer_long_args); lines 7 and 9 of the same page spell it right. Done: --timeout-seconds.
+
+  3. docs/developers/agent-automation-tracker.md:72 says "65 agent automation integration tests"; crates/lotar-lib/tests/agent_automation_integration_test.rs has 66 test attributes. Done: the count matches, or the line drops it.
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: docs:lotar
+history:
+- at: 2026-12-10T15:11:04.266706+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1223"]}'
+- at: 2026-12-10T15:11:04.652107+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T15:11:11.524869+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T15:11:13.119212+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae70cecc765dfcd7665c3719a5bd8bea7d2660e6c495313e70c4b77f61a77bc0b
+- at: 2026-12-10T15:11:30.708303+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-10T15:11:43.592517+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-10T15:12:49.192880+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-10T15:12:55.608839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff

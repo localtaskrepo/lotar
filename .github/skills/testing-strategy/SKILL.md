@@ -24,7 +24,8 @@ description: Choose meaningful behavior checks and run targeted Rust, UI, or smo
   anything is left in it (`scripts/rust-test-runner.mjs`, `scripts/vitest-temp-guard.mjs`;
   the vitest guard ignores Chromium's own `.org.chromium.Chromium.*` files).
 - One full run per machine at a time (DEV-784): a full Rust, UI or smoke run
-  takes the machine's check lock, all its cores
+  takes `agent.merge.check_cores` of the machine's check lock (all
+  its cores when unset)
   (port 47586 and one per core after it; other repositories' lighter merge
   checks take a share, DEV-1078; lotar's own merge checks run on CI and take
   none, DEV-1079; `scripts/check-lock.mjs`), and print `Waiting for the machine's check lock

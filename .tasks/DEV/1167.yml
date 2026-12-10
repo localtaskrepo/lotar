@@ -1,11 +1,10 @@
 title: Antigravity review sessions don't start within 300s, again and again on 2026-12-07/08
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T02:57:17.896186+00:00
-modified: 2026-12-10T14:46:40.777800+00:00
+modified: 2026-12-10T15:12:58.726262+00:00
 relationships:
   related:
   - DEV-1046
@@ -194,6 +193,36 @@ comments:
       result: not_run
       reason: help-only diff; full checks run at merge
     next: Merge through the normal review-passed workflow
+- date: 2026-12-10T15:05:55.377407+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1167` is in `main`.
+
+    - Rebase onto `main` changed nothing (`216100f2c1e0`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `216100f2c1e0`: https://github.com/localtaskrepo/lotar/actions/runs/48572045949
+    - Fast-forwarded `main` to `216100f2c1e0`
+    - Amended the pending `.tasks` changes into the merged commit: `328630cfec33`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[agent-start:antigravity-review]`
+  report:
+    commits:
+    - hash: 328630cfe
+      what: DEV-1167 Antigravity review sessions don't start within 300s, again and again on 2026-12-07/08
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48572045949'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48572045949'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48572045949'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-10T15:12:50.209988+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00984ec214af65d7e69ac1722e748a12055bec827bca2af3485450640eab8adf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cf1edfbf8840cd8ef69a472f5f28e9f3be8a0379e4b4315411f7e685d808ee8
@@ -206,7 +235,6 @@ description: |-
 tags:
 - health
 - small-diff
-- review-returned
 custom_fields:
   finding: agent-start:antigravity-review
 history:
@@ -354,3 +382,26 @@ history:
   - field: tags
     old: health, small-diff, review-returned, review-passed
     new: health, small-diff, review-returned
+- at: 2026-12-10T15:06:01.513153+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff, review-returned
+    new: health, small-diff, live-pending
+- at: 2026-12-10T15:12:51.924183+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff
+- at: 2026-12-10T15:12:53.923579+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T15:12:58.726262+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
