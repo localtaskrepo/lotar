@@ -102,6 +102,17 @@
         <UiCard>
           <h3>Navigation</h3>
           <div class="col" style="gap: 8px">
+            <label class="row" style="gap: 8px; align-items: center; flex-wrap: wrap">
+              <span class="muted">Navigation on wide screens</span>
+              <UiSelect v-model="navLayout" data-testid="preferences-nav-layout">
+                <option v-for="opt in NAV_LAYOUT_OPTIONS" :key="opt.value" :value="opt.value">
+                  {{ opt.label }}
+                </option>
+              </UiSelect>
+            </label>
+            <p class="muted" style="margin: 0">
+              The sidebar folds into icons with the button at its bottom. Phones always show the top bar.
+            </p>
             <p class="muted" style="margin: 0">
               Hide tabs you don't use to reduce clutter. The pages stay reachable by URL.
             </p>
@@ -270,6 +281,10 @@ import {
   readTaskPanelShowLinksInAttachmentsPreference,
   readTasksPageSizePreference,
   NARROW_LAYOUT_OPTIONS,
+  NAV_LAYOUT_OPTIONS,
+  readNavLayoutPreference,
+  storeNavLayoutPreference,
+  type NavLayout,
   readNarrowLayoutPreference,
   storeNarrowLayoutPreference,
   type NarrowLayout,
@@ -362,6 +377,7 @@ const paletteLabel = paletteShortcutLabel()
 const tasksPageSizeOptions = [25, 50, 100, 200]
 const tasksPageSize = ref(String(DEFAULT_TASKS_PAGE_SIZE))
 const narrowLayout = ref<NarrowLayout>(readNarrowLayoutPreference())
+const navLayout = ref<NavLayout>(readNavLayoutPreference())
 
 onMounted(() => {
   const storedTheme = readThemePreference()
@@ -464,6 +480,7 @@ watch(autoDetectLinks, (value) => {
 })
 
 watch(narrowLayout, (value) => storeNarrowLayoutPreference(value))
+watch(navLayout, (value) => storeNavLayoutPreference(value))
 watch(tasksPageSize, (value) => {
   const parsed = Number.parseInt(value, 10)
   storeTasksPageSizePreference(Number.isFinite(parsed) ? parsed : DEFAULT_TASKS_PAGE_SIZE)

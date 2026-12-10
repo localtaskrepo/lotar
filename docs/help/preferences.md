@@ -38,7 +38,7 @@ Select **Clear last used filter** to remove the saved search and filters of ever
 
 **Single-key shortcuts** (on by default) lets `c`, `/`, `?`, `j`, `k` and `g` followed by a letter work anywhere outside text fields (see [keyboard shortcuts](serve.md)). Turn it off if single keys get in the way of a screen reader, voice control or your own key bindings; **Ctrl+K** (**⌘K** on a Mac) still opens the command palette. The choice is stored in `localStorage` (`lotar.preferences.shortcuts.singleKey`).
 
-**Show the command palette button in the header** (on by default) can be turned off to declutter the header (the top of the sidebar, or the top bar on a phone); the keyboard shortcut still opens the palette. Stored as `lotar.preferences.header.paletteButton`.
+**Show the command palette button in the header** (on by default) can be turned off to declutter the header (the top of the sidebar, or the top bar); the keyboard shortcut still opens the palette. Stored as `lotar.preferences.header.paletteButton`.
 
 ## Tasks List
 
@@ -56,7 +56,11 @@ The same card has the attachment and link options: show attachments, show link r
 
 ## Navigation
 
-Hide tabs you do not use to reduce clutter in the main navigation. On wide screens the navigation is a sidebar grouped into Work, Overview, Automation, Repository and You; at 900 px and narrower it is a row of links in the top bar that scrolls sideways. Uncheck a tab on the Preferences page and it disappears from the nav immediately; the page itself stays reachable by URL. Preferences is always visible so you can restore tabs. The setting persists in `localStorage` (key `lotar.preferences.hiddenTabs`).
+On wide screens the navigation is a sidebar grouped into Work, Overview, Automation, Repository and You; at 900 px and narrower it is a row of links in the top bar that scrolls sideways. **Navigation on wide screens** picks **Sidebar** (the default) or **Top bar**, which puts the brand, the new-task and search buttons and the links in one row across the top of the page, as on phones: Preferences and Activity show as icons and the app version moves to the end of the page. Stored as `localStorage` key `lotar.preferences.layout.navigation`; phones always use the top bar.
+
+The **Collapse** button at the bottom of the sidebar folds it into a narrow strip of icons, which gives the page the freed width; each icon names its page as a tooltip and to screen readers, and the arrow button at the bottom expands it again. The choice is remembered in this browser (`lotar.preferences.layout.sidebarCollapsed`) and applies only while the sidebar is shown.
+
+Hide tabs you do not use to reduce clutter in the main navigation. Uncheck a tab on the Preferences page and it disappears from the nav immediately; the page itself stays reachable by URL. Preferences is always visible so you can restore tabs. The setting persists in `localStorage` (key `lotar.preferences.hiddenTabs`).
 
 **Dependencies** is visible by default and can be hidden or restored with its Navigation checkbox. Hiding it does not block direct access to `/dependencies`. Existing hidden-tab choices are preserved when new tabs are added. Table and filter resets do not change these choices; clearing browser site data restores default visibility.
 

@@ -585,9 +585,11 @@ select.input.toolbar-select {
 /* App chrome (DEV-1059) ---------------------------------------------------
    Wide screens: a sidebar holds the brand, the new-task and search buttons
    and the grouped nav; pages sit flat beside it, only as wide as they need.
+   It can fold into an icon strip (.app-shell--collapsed, DEV-1319).
    Phones and narrow windows (DEV-1136): a sticky top bar with the brand and
-   buttons, and below them the whole nav as one row that scrolls sideways.
-   It is one <nav> in both layouts. */
+   buttons, and below them the whole nav as one row that scrolls sideways;
+   wide screens get it too when Preferences chooses the top bar (DEV-1319).
+   It is one <nav> in every layout. */
 .app-shell {
 	display: grid;
 	grid-template-columns: 13rem minmax(0, 1fr);
@@ -700,75 +702,186 @@ main.container {
 	min-width: 0;
 }
 
+/* Sidebar toggle (DEV-1319): folds the sidebar into an icon strip and back. */
+.sidebar-toggle {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	margin-top: var(--space-2);
+	padding: 0.3rem var(--space-2);
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--topbar-muted);
+	font: inherit;
+	font-size: var(--text-xs);
+	cursor: pointer;
+}
+
+.sidebar-toggle:hover {
+	background: color-mix(in oklab, var(--topbar-fg) 7%, transparent);
+	color: var(--topbar-fg);
+}
+
+.sidebar-toggle:focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+.sidebar-toggle__icon {
+	width: 1rem;
+	height: 1rem;
+}
+
+/* The collapsed sidebar: a strip of icons, the pages take the freed width. */
+.app-shell--collapsed {
+	grid-template-columns: 3.75rem minmax(0, 1fr);
+}
+
+.app-shell--collapsed .topbar-inner {
+	align-items: center;
+	padding-inline: var(--space-2);
+}
+
+.app-shell--collapsed .nav {
+	align-self: stretch;
+}
+
+/* Group labels become thin dividers; the first group needs none. */
+.app-shell--collapsed .nav__group {
+	height: 1px;
+	margin: var(--space-2) var(--space-1);
+	padding: 0;
+	overflow: hidden;
+	background: var(--topbar-border);
+	font-size: 0;
+}
+
+.app-shell--collapsed .nav__group:first-child {
+	display: none;
+}
+
+.app-shell--collapsed .nav__link,
+.app-shell--collapsed .nav__activity {
+	display: flex;
+	justify-content: center;
+	padding: var(--space-2);
+}
+
+.app-shell--collapsed .nav__version,
+.app-shell--collapsed .sidebar-toggle__label {
+	display: none;
+}
+
+.app-shell--collapsed .page-version {
+	display: block;
+	padding-top: var(--space-6);
+	font-size: var(--text-xs);
+}
+
+/* The top bar: phones and narrow windows (DEV-1136), and wide screens when
+   Preferences chooses it (DEV-1319). App.vue sets .app-shell--topbar for both. */
+
+/* Scrolling an element into view (keyboard focus, links, drag targets)
+   stops clear of the sticky top bar: two rows on phones, one on wide screens. */
+html:has(.app-shell--topbar) {
+	scroll-padding-top: 6.5rem;
+}
+
+.app-shell--topbar {
+	display: block;
+}
+
+.app-shell--topbar .topbar {
+	height: auto;
+	overflow: visible;
+	background: var(--color-bg);
+	border-right: 0;
+	border-bottom: 1px solid var(--topbar-border);
+}
+
+.app-shell--topbar .topbar-inner {
+	flex-flow: row wrap;
+	align-items: center;
+	gap: var(--space-1);
+	min-height: 0;
+	padding: var(--space-2) var(--space-3) 0;
+}
+
+.app-shell--topbar .nav {
+	flex: 1 0 100%;
+	flex-direction: row;
+	gap: var(--space-1);
+	/* The scroll box clips at its padding edge: the top padding keeps the
+	   4px focus ring visible, the negative margin keeps the row in place. */
+	margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-3)) 0;
+	padding: var(--space-1) var(--space-3);
+	overflow-x: auto;
+	scrollbar-width: thin;
+	-webkit-overflow-scrolling: touch;
+}
+
+.app-shell--topbar .nav__group,
+.app-shell--topbar .nav__version {
+	display: none;
+}
+
+.app-shell--topbar .nav__link,
+.app-shell--topbar .nav__activity {
+	flex-shrink: 0;
+	padding: var(--space-2);
+	white-space: nowrap;
+}
+
+/* The current page: an underline instead of the sidebar's leading bar. */
+.app-shell--topbar .nav__link.active {
+	box-shadow: inset 0 -2px 0 var(--topbar-accent);
+}
+
+.app-shell--topbar .nav__link.active:focus-visible {
+	box-shadow: inset 0 -2px 0 var(--topbar-accent), var(--focus-ring);
+}
+
+.app-shell--topbar .page-version {
+	display: block;
+	padding-top: var(--space-6);
+	font-size: var(--text-xs);
+}
+
 @media (max-width: 900px) {
-	/* Scrolling an element into view (keyboard focus, links, drag targets)
-	   stops clear of the sticky two-row top bar. */
-	html {
-		scroll-padding-top: 6.5rem;
-	}
-
-	.app-shell {
-		display: block;
-	}
-
-	.topbar {
-		height: auto;
-		overflow: visible;
-		background: var(--color-bg);
-		border-right: 0;
-		border-bottom: 1px solid var(--topbar-border);
-	}
-
-	.topbar-inner {
-		flex-flow: row wrap;
-		align-items: center;
-		gap: var(--space-1);
-		min-height: 0;
-		padding: var(--space-2) var(--space-3) 0;
-	}
-
-	.nav {
-		flex: 1 0 100%;
-		flex-direction: row;
-		gap: var(--space-1);
-		/* The scroll box clips at its padding edge: the top padding keeps the
-		   4px focus ring visible, the negative margin keeps the row in place. */
-		margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-3)) 0;
-		padding: var(--space-1) var(--space-3);
-		overflow-x: auto;
-		scrollbar-width: thin;
-		-webkit-overflow-scrolling: touch;
-	}
-
-	.nav__group,
-	.nav__version {
-		display: none;
-	}
-
-	.nav__link,
-	.nav__activity {
-		flex-shrink: 0;
-		padding: var(--space-2);
-		white-space: nowrap;
-	}
-
-	/* The current page: an underline instead of the sidebar's leading bar. */
-	.nav__link.active {
-		box-shadow: inset 0 -2px 0 var(--topbar-accent);
-	}
-
-	.nav__link.active:focus-visible {
-		box-shadow: inset 0 -2px 0 var(--topbar-accent), var(--focus-ring);
-	}
-
 	main.container {
 		padding: var(--space-4) var(--space-3) var(--space-8);
 	}
+}
 
-	.page-version {
-		display: block;
-		padding-top: var(--space-6);
-		font-size: var(--text-xs);
+/* Wide screens fit the brand, the buttons and the nav in one row, the links
+   to the right, as before DEV-1059; they scroll sideways if the window is short of room. */
+@media (min-width: 901px) {
+	html:has(.app-shell--topbar) {
+		scroll-padding-top: 4rem;
+	}
+
+	.app-shell--topbar .topbar-inner {
+		flex-wrap: nowrap;
+		gap: var(--space-4);
+		padding: var(--space-2) var(--space-4);
+	}
+
+	/* The brand and buttons keep their width; only the links give way. */
+	.app-shell--topbar .brand-group {
+		flex-shrink: 0;
+	}
+
+	.app-shell--topbar .nav {
+		flex: 1 1 auto;
+		min-width: 0;
+		margin: calc(-1 * var(--space-1)) 0;
+		padding: var(--space-1);
+	}
+
+	/* Auto margins push the links right and fall to zero when the row overflows. */
+	.app-shell--topbar .nav > a:first-of-type {
+		margin-left: auto;
 	}
 }
 

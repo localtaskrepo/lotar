@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-10T20:53:24.909187+00:00
-modified: 2026-12-10T21:58:12.359705+00:00
+modified: 2026-12-10T22:05:20.482004+00:00
 relationships:
   related:
   - DEV-1316
@@ -13,6 +13,8 @@ comments:
 - date: 2026-12-10T21:58:12.359705+00:00
   author: claude
   text: 'Stalled since 2026-12-10T20:53Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76772b362c86ed34f577c1f6f2e7642e79dcfffd071fb10d95aa358fb96b600e
 description: |-
   ## Found
   DEV-1316 names each slow step of `tell_agent` and of the job start after an assignment on stderr. In `maybe_queue_agent_on_assignment` (`crates/lotar-agent/src/services/automation_service.rs`) three paths have no ticket-named watch:
@@ -36,3 +38,8 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-10T22:05:20.482004+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76772b362c86ed34f577c1f6f2e7642e79dcfffd071fb10d95aa358fb96b600e

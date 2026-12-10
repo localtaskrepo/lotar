@@ -65,6 +65,14 @@ type IconName =
   | 'agent'
   | 'settings'
   | 'activity'
+  | 'calendar'
+  | 'stopwatch'
+  | 'package'
+  | 'dependencies'
+  | 'chart'
+  | 'bolt'
+  | 'scan'
+  | 'sliders'
 
 type IconDef = {
   paths: string[]
@@ -226,6 +234,37 @@ const ICONS: Record<IconName, IconDef> = {
   },
   'chevrons-up': {
     paths: ['M6 17l6-6 6 6', 'M6 11l6-6 6 6'],
+  },
+  // Main navigation pages (DEV-1319): the collapsed sidebar shows only these.
+  calendar: {
+    paths: ['M5 6h14a1 1 0 011 1v12a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1z', 'M4 10h16', 'M8 4v4', 'M16 4v4'],
+  },
+  stopwatch: {
+    paths: ['M12 21a7.5 7.5 0 100-15 7.5 7.5 0 000 15z', 'M12 10v3.5l2.5 1.5', 'M10 3h4'],
+  },
+  package: {
+    paths: ['M4 7.5l8-4 8 4v9l-8 4-8-4z', 'M4 7.5l8 4 8-4', 'M12 11.5v9'],
+  },
+  dependencies: {
+    paths: ['M4 4h6v6H4z', 'M14 14h6v6h-6z', 'M10 7h4a3 3 0 013 3v4'],
+  },
+  chart: {
+    paths: ['M4 20h16', 'M7 20v-6', 'M12 20V5', 'M17 20v-10'],
+  },
+  bolt: {
+    paths: ['M13 3L5 14h6l-1 7 8-11h-6l1-7z'],
+  },
+  scan: {
+    paths: [
+      'M4 8V5a1 1 0 011-1h3',
+      'M16 4h3a1 1 0 011 1v3',
+      'M20 16v3a1 1 0 01-1 1h-3',
+      'M8 20H5a1 1 0 01-1-1v-3',
+      'M7 12h10',
+    ],
+  },
+  sliders: {
+    paths: ['M4 7h9', 'M17 7h3', 'M15 5v4', 'M4 17h3', 'M11 17h9', 'M9 15v4'],
   },
 }
 

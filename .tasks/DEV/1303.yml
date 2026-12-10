@@ -1,11 +1,11 @@
 title: A folder the hub doesn't serve takes its agent profiles and gates from a named instance
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix-fable'
+assignee: '@merge'
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-10T19:41:35.813264+00:00
+modified: 2026-12-10T22:08:45.898584+00:00
 relationships:
   blocks:
   - DEV-1309
@@ -814,3 +814,28 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1315"]}'
+- at: 2026-12-10T22:08:37.762001+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
+    new: agent, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-10T22:08:41.064108+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix-fable'
+- at: 2026-12-10T22:08:43.907416+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Merging
+  - field: assignee
+    new: '@merge'
+- at: 2026-12-10T22:08:45.898584+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice
+    new: agent, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached

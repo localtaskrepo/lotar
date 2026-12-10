@@ -1,5 +1,5 @@
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'app-shell--topbar': topbarNav, 'app-shell--collapsed': sidebarCollapsed }">
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand-group">
@@ -10,7 +10,14 @@
             :aria-label="`${appName} home`"
             @click.prevent="go('/')"
           >
-            <template v-if="branding.logo">
+            <!-- The collapsed sidebar has room for the app icon only (DEV-1319). -->
+            <img
+              v-if="sidebarCollapsed && !branding.logo"
+              class="brand__logo brand__logo--icon"
+              :src="appIcon"
+              alt=""
+            />
+            <template v-else-if="branding.logo">
               <img class="brand__logo brand__logo--custom brand__logo--light" :src="branding.logo" alt="" />
               <img
                 class="brand__logo brand__logo--custom brand__logo--dark"
@@ -55,19 +62,19 @@
             </UiButton>
           </div>
         </div>
-        <nav ref="navElement" class="nav" aria-label="Main">
+        <nav id="main-nav" ref="navElement" class="nav" aria-label="Main">
           <template v-for="item in navEntries" :key="item.path">
             <span v-if="item.groupStart" class="nav__group" aria-hidden="true">{{ item.groupStart }}</span>
             <a
               class="nav__link"
-              :class="{ active: isActive(item), 'nav__item--icon': item.icon }"
+              :class="{ active: isActive(item), 'nav__item--icon': item.iconOnly }"
               :href="item.path"
               :aria-current="isActive(item) ? 'page' : undefined"
-              :aria-label="item.icon ? item.label : undefined"
-              :title="item.icon ? item.label : undefined"
+              :aria-label="item.iconOnly || sidebarCollapsed ? item.label : undefined"
+              :title="item.iconOnly || sidebarCollapsed ? item.label : undefined"
               @click.prevent="go(item.path)"
             >
-              <IconGlyph v-if="item.icon" :name="item.icon" class="nav__icon" />
+              <IconGlyph :name="item.icon" class="nav__icon" />
               <span class="nav__label">{{ item.label }}</span>
             </a>
           </template>
@@ -83,13 +90,27 @@
           </button>
           <small class="nav__version muted">LoTaR v{{ version }}</small>
         </nav>
+        <button
+          v-if="!topbarNav"
+          type="button"
+          class="sidebar-toggle"
+          data-testid="sidebar-toggle"
+          aria-controls="main-nav"
+          :aria-expanded="sidebarCollapsed ? 'false' : 'true'"
+          :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          :title="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          @click="toggleSidebar"
+        >
+          <IconGlyph :name="sidebarCollapsed ? 'chevron-right' : 'chevron-left'" class="sidebar-toggle__icon" />
+          <span class="sidebar-toggle__label">Collapse</span>
+        </button>
       </div>
     </header>
     <main class="container">
       <div class="surface">
         <router-view />
       </div>
-      <!-- Phones hide the sidebar's version line: the page ends with it instead. -->
+      <!-- The top bar and the collapsed sidebar hide the version line: the page ends with it instead. -->
       <footer class="page-version muted">
         <small>LoTaR v{{ version }}</small>
       </footer>
@@ -136,7 +157,12 @@ import { useTaskPanelController } from './composables/useTaskPanelController'
 import { NAV_TABS, useNavTabs } from './composables/useNavTabs'
 import { GO_SHORTCUTS, paletteShortcutLabel } from './utils/keyboardShortcuts'
 import {
+  NAV_LAYOUT_KEY,
   onPreferencesChanged,
+  readNavLayoutPreference,
+  readSidebarCollapsedPreference,
+  SIDEBAR_COLLAPSED_KEY,
+  storeSidebarCollapsedPreference,
   readSingleKeyShortcutsPreference,
   SINGLE_KEY_SHORTCUTS_KEY,
   PALETTE_BUTTON_KEY,
@@ -201,8 +227,9 @@ const { visibleTabs } = useNavTabs()
 // DEV-1059: the nav is a sidebar on wide screens; DEV-1136: on phones it is a
 // row in the top bar that scrolls sideways. Links stay in NAV_TABS order; a
 // group label precedes the first visible link of each group (sidebar only).
-// DEV-1160: on phones Preferences and Activity show only their icons
-// (`.nav__item--icon`), as before DEV-1059.
+// DEV-1160: in the top bar Preferences and Activity show only their icons
+// (`.nav__item--icon`), as before DEV-1059. DEV-1319: every link has an icon,
+// the only thing the collapsed sidebar shows.
 const NAV_GROUP: Record<string, string> = {
   '/': 'Work',
   '/sprints': 'Work',
@@ -215,21 +242,35 @@ const NAV_GROUP: Record<string, string> = {
   '/automations': 'Automation',
   '/preferences': 'You',
 }
+type IconName = InstanceType<typeof IconGlyph>['$props']['name']
+const NAV_ICON: Record<string, IconName> = {
+  '/': 'list',
+  '/sprints': 'stopwatch',
+  '/releases': 'package',
+  '/boards': 'columns',
+  '/calendar': 'calendar',
+  '/dependencies': 'dependencies',
+  '/insights': 'chart',
+  '/agents': 'agent',
+  '/automations': 'bolt',
+  '/sync': 'refresh',
+  '/scan': 'scan',
+  '/config': 'sliders',
+  '/preferences': 'settings',
+}
 interface NavEntry {
   label: string
   path: string
-  icon?: 'settings'
+  icon: IconName
+  iconOnly: boolean
   groupStart?: string
 }
 const navEntries = computed<NavEntry[]>(() => {
   let previous = ''
-  const items: Omit<NavEntry, 'groupStart'>[] = [
-    ...visibleTabs.value,
-    { label: 'Preferences', path: '/preferences', icon: 'settings' },
-  ]
-  return items.map(({ label, path, icon }) => {
+  const items = [...visibleTabs.value, { label: 'Preferences', path: '/preferences' }]
+  return items.map(({ label, path }) => {
     const group = NAV_GROUP[path] ?? 'Repository'
-    const entry: NavEntry = { label, path, icon }
+    const entry: NavEntry = { label, path, icon: NAV_ICON[path] ?? 'list', iconOnly: path === '/preferences' }
     if (group !== previous) entry.groupStart = group
     previous = group
     return entry
@@ -245,7 +286,25 @@ function go(path: string) {
   router.push(path)
 }
 
-// On phones the nav row scrolls sideways: keep the current page's link in view.
+// DEV-1319: wide screens show the sidebar, folded to an icon strip if chosen,
+// or the top bar chosen in Preferences; up to 900px (the CSS breakpoint) it is
+// always the top bar, whatever the two preferences say.
+const NARROW_NAV_QUERY = '(max-width: 900px)'
+const narrowQuery = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_NAV_QUERY) : null
+const narrowScreen = ref(narrowQuery?.matches ?? false)
+const onNarrowChange = (event: MediaQueryListEvent) => (narrowScreen.value = event.matches)
+narrowQuery?.addEventListener('change', onNarrowChange)
+onUnmounted(() => narrowQuery?.removeEventListener('change', onNarrowChange))
+const navLayout = ref(readNavLayoutPreference())
+const collapsedPreference = ref(readSidebarCollapsedPreference())
+const topbarNav = computed(() => narrowScreen.value || navLayout.value === 'topbar')
+const sidebarCollapsed = computed(() => !topbarNav.value && collapsedPreference.value)
+function toggleSidebar() {
+  collapsedPreference.value = !collapsedPreference.value
+  storeSidebarCollapsedPreference(collapsedPreference.value)
+}
+
+// In the top bar the nav row scrolls sideways: keep the current page's link in view.
 const navElement = ref<HTMLElement | null>(null)
 function revealActiveNavLink() {
   const nav = navElement.value
@@ -258,7 +317,7 @@ function revealActiveNavLink() {
   else if (linkBox.right > navBox.right) nav.scrollLeft += linkBox.right - navBox.right + margin
 }
 onMounted(revealActiveNavLink)
-watch(() => route.path, revealActiveNavLink, { flush: 'post' })
+watch([() => route.path, topbarNav], revealActiveNavLink, { flush: 'post' })
 
 watch(activityOpen, (open) => {
   if (open) closeTaskPanel()
@@ -276,6 +335,8 @@ onMounted(() => {
   stopPreferences = onPreferencesChanged((key) => {
     if (key === SINGLE_KEY_SHORTCUTS_KEY) singleKeyShortcuts.value = readSingleKeyShortcutsPreference()
     if (key === PALETTE_BUTTON_KEY) showPaletteButton.value = readPaletteButtonPreference()
+    if (key === NAV_LAYOUT_KEY) navLayout.value = readNavLayoutPreference()
+    if (key === SIDEBAR_COLLAPSED_KEY) collapsedPreference.value = readSidebarCollapsedPreference()
   })
 })
 onUnmounted(() => stopPreferences?.())
@@ -599,6 +660,14 @@ watch(
   object-fit: contain;
 }
 
+.app-shell--collapsed .brand__logo--custom {
+  max-width: 2.75rem;
+}
+
+.app-shell--collapsed .brand__name.brand__name--visible {
+  display: none;
+}
+
 .brand--custom {
   align-items: center;
   gap: 8px;
@@ -644,15 +713,76 @@ watch(
   white-space: nowrap;
 }
 
+/* The top bar (phones, or chosen in Preferences, DEV-1319): brand and
+   buttons in a row. */
+.app-shell--topbar .brand-group {
+  flex-direction: row;
+  align-items: center;
+}
+
+/* Preferences and Activity become icons in the top bar; the other pages keep
+   their text (DEV-1160, as before DEV-1059). */
+.app-shell--topbar .nav__item--icon .nav__label {
+  display: none;
+}
+
+.app-shell--topbar .nav__item--icon .nav__icon {
+  display: block;
+}
+
+/* border-box: the Preferences link is content-box, and the min size plus its
+   padding stretched every text link in the row (DEV-1283). */
+.app-shell--topbar .nav__item--icon {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+}
+
+/* The collapsed sidebar (DEV-1319): every link is its icon, the label is its
+   tooltip and accessible name. */
+.app-shell--collapsed .brand-group {
+  align-items: center;
+}
+
+.app-shell--collapsed .topbar-actions {
+  flex-direction: column;
+}
+
+.app-shell--collapsed .nav__label {
+  display: none;
+}
+
+.app-shell--collapsed .nav__icon {
+  display: block;
+}
+
+/* Phones, and the collapsed sidebar: the new-task and search buttons show
+   only their icons. */
+.app-shell--collapsed .global-new-task,
+.app-shell--collapsed .palette-trigger {
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: auto;
+  padding: 0;
+  gap: 0;
+}
+
+.app-shell--collapsed .global-new-task__label,
+.app-shell--collapsed .palette-trigger__keys {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .brand-group {
     flex: 1;
-    flex-direction: row;
-    align-items: center;
     justify-content: space-between;
   }
 
-  .global-new-task {
+  .global-new-task,
+  .palette-trigger {
     width: 2.75rem;
     height: 2.75rem;
     min-width: auto;
@@ -660,40 +790,9 @@ watch(
     gap: 0;
   }
 
-  .global-new-task__label {
-    display: none;
-  }
-
-  .palette-trigger {
-    width: 2.75rem;
-    height: 2.75rem;
-    min-width: auto;
-    padding: 0;
-  }
-
+  .global-new-task__label,
   .palette-trigger__keys {
     display: none;
-  }
-
-  /* Preferences and Activity become icons on phones; the other pages keep
-     their text (DEV-1160, as before DEV-1059). */
-  .nav__item--icon .nav__label {
-    display: none;
-  }
-
-  .nav__item--icon .nav__icon {
-    display: block;
-  }
-
-  /* border-box: the Preferences link is content-box, and the min size plus its
-     padding stretched every text link in the row (DEV-1283). */
-  .nav__item--icon {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
   }
 }
 

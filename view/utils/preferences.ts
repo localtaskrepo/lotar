@@ -38,6 +38,16 @@ export const NARROW_LAYOUT_OPTIONS: Array<{ value: NarrowLayout; label: string }
     { value: 'classic', label: 'Classic (wide, scroll sideways)' },
 ]
 
+/** Where the main navigation sits on wide screens (DEV-1319); phones always use the top bar. */
+export const NAV_LAYOUT_KEY = 'lotar.preferences.layout.navigation'
+export type NavLayout = 'sidebar' | 'topbar'
+export const NAV_LAYOUT_OPTIONS: Array<{ value: NavLayout; label: string }> = [
+    { value: 'sidebar', label: 'Sidebar' },
+    { value: 'topbar', label: 'Top bar' },
+]
+/** Whether the wide-screen sidebar is folded into an icon strip (DEV-1319). */
+export const SIDEBAR_COLLAPSED_KEY = 'lotar.preferences.layout.sidebarCollapsed'
+
 const TASKS_PAGE_SIZE_KEY = 'lotar.preferences.tasks.pageSize'
 export const DEFAULT_TASKS_PAGE_SIZE = 50
 const TASKS_PAGE_SIZE_CHOICES = new Set([25, 50, 100, 200])
@@ -216,6 +226,23 @@ export function readNarrowLayoutPreference(): NarrowLayout {
 export function storeNarrowLayoutPreference(value: NarrowLayout) {
     storageSet(NARROW_LAYOUT_KEY, value === 'classic' ? 'classic' : 'compact')
     emitPreferencesChanged(NARROW_LAYOUT_KEY)
+}
+
+export function readNavLayoutPreference(): NavLayout {
+    return storageGet(NAV_LAYOUT_KEY) === 'topbar' ? 'topbar' : 'sidebar'
+}
+
+export function storeNavLayoutPreference(value: NavLayout) {
+    storageSet(NAV_LAYOUT_KEY, value === 'topbar' ? 'topbar' : 'sidebar')
+    emitPreferencesChanged(NAV_LAYOUT_KEY)
+}
+
+export function readSidebarCollapsedPreference(): boolean {
+    return readBooleanPreference(SIDEBAR_COLLAPSED_KEY, false)
+}
+
+export function storeSidebarCollapsedPreference(value: boolean) {
+    storeBooleanPreference(SIDEBAR_COLLAPSED_KEY, value)
 }
 
 /** The view a task opens in: `existing` for saved tasks, `new` for the create form. */
