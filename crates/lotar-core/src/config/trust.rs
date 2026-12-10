@@ -285,7 +285,7 @@ impl TrustService {
             && let Some(root) = crate::config::instance::layer_root(tasks_dir)
         {
             return format!(
-                "Skipped {what}: the automation rules and agent profiles of the instance that serves this repository, in {}, are not trusted. Review them with `lotar trust --status --tasks-dir {}`, then trust them with `lotar trust --tasks-dir {}`.",
+                "Skipped {what}: the automation rules and agent profiles of this repository's instance, in {}, are not trusted. Review them with `lotar trust --status --tasks-dir {}`, then trust them with `lotar trust --tasks-dir {}`.",
                 root.display(),
                 root.display(),
                 root.display()

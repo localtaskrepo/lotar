@@ -121,6 +121,10 @@ impl AddHandler {
         let bundle = args.bundle.as_deref().map(FindingService::validate_bundle).transpose().map_err(|e| e.to_string())?;
         // Create project resolver and validator
         let mut project_resolver = ProjectResolver::new(resolver).map_err(|e| format!("Failed to initialize project resolver: {}", e))?;
+        // A broken instance config fails the write, as it does over REST (DEV-1303).
+        if let Some(Err(err)) = crate::config::instance::layer_config(&resolver.path) {
+            return Err(format!("Invalid instance config: {err}"));
+        }
         let had_configured_default_project = !project_resolver.get_config().default_project.trim().is_empty();
 
         // Resolve project first (needed for project-specific config)

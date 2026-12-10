@@ -63,7 +63,7 @@ impl ConfigService {
         let home_cfg = persistence::load_home_config().ok();
         let instance_cfg = crate::config::instance::layer_config(&resolver.path).and_then(Result::ok);
         let home_lowest = crate::config::instance::home_lowest(&resolver.path);
-        let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest };
+        let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest, tasks_dir: Some(&resolver.path) };
         let global_raw: GlobalConfig = global_cfg.clone().unwrap_or_default();
 
         let mut project_exists = false;

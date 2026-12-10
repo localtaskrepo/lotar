@@ -67,7 +67,7 @@ impl ConfigHandler {
             let home_cfg = crate::config::persistence::load_home_config().ok();
             let base_config = config_manager.get_resolved_config().clone();
             let global_port_explicit = crate::config::persistence::global_config_sets_server_port(&effective_read_root);
-            let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest };
+            let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest, tasks_dir: Some(&effective_read_root) };
             let project_sources =
                 build_project_source_labels_with_port(&resolved_project, &base_config, project_cfg_raw.as_ref(), layers, global_port_explicit);
 
@@ -119,7 +119,7 @@ impl ConfigHandler {
             let global_cfg = crate::config::persistence::load_global_config(Some(&effective_read_root)).ok();
             let home_cfg = crate::config::persistence::load_home_config().ok();
             let global_port_explicit = crate::config::persistence::global_config_sets_server_port(&effective_read_root);
-            let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest };
+            let layers = Layers { global: &global_cfg, home: &home_cfg, instance: &instance_cfg, home_lowest, tasks_dir: Some(&effective_read_root) };
             let sources = build_global_source_labels_with_port(resolved_config, layers, global_port_explicit);
 
             const GLOBAL_SOURCES: &[&str] = &["env", "home", "global", "instance", "cli"];

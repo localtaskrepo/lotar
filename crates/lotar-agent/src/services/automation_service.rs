@@ -2051,7 +2051,7 @@ fn load_own_and_shared_automation(tasks_dir: &Path, project: Option<&str>) -> Lo
         return Ok((own, scope, None));
     };
     // In the instance's own folder, the repository file is the shared file.
-    if scope == AutomationScope::Global && crate::config::instance::layer_root(tasks_dir).is_none() {
+    if scope == AutomationScope::Global && crate::config::instance::hub_layer_root(tasks_dir).is_none() {
         return Ok((own, scope, None));
     }
     let shared = automation_persistence::load_global_automation(&root)?;

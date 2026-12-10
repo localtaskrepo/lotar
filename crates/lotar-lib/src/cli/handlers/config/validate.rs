@@ -54,11 +54,28 @@ impl ConfigHandler {
             _ => {}
         }
 
+        // An instance config that doesn't parse fails writes in this folder (DEV-1303).
+        if let Some(Err(err)) = crate::config::instance::layer_config(&resolver.path) {
+            let path = crate::config::instance::layer_root(&resolver.path).map(|root| crate::utils::paths::global_config_path(&root));
+            let path = path.map(|path| path.display().to_string()).unwrap_or_default();
+            match err {
+                crate::config::types::ConfigError::IoError(detail) => renderer.emit_error(format_args!("Can't read instance config ({path}): {detail}")),
+                crate::config::types::ConfigError::ParseError(detail) => renderer.emit_error(format_args!("Invalid instance config ({path}): {detail}")),
+                other => renderer.emit_error(format_args!("Invalid instance config ({path}): {other}")),
+            }
+            has_errors = true;
+        }
+
+        // An `instance` setting that names no tasks folder adds no layer (DEV-1303).
+        if let Some((raw, Err(reason))) = crate::config::instance::named_setting(&resolver.path) {
+            renderer.emit_warning(format_args!("Setting 'instance: {raw}' is ignored: {reason}"));
+        }
+
         // Instance settings belong in the instance's own tasks folder (DEV-1031).
         if let Ok(home) = crate::config::persistence::load_home_config()
             && let Some(content) = dirs::home_dir().and_then(|dir| std::fs::read_to_string(dir.join(".lotar")).ok())
         {
-            let instance = crate::config::instance::serving(&resolver.path);
+            let instance = crate::config::instance::serving(&resolver.path).or_else(|| crate::config::instance::layer_root(&resolver.path));
             if instance.is_some() || home.server_serve.is_some() {
                 let target = instance.as_deref().unwrap_or(&resolver.path).join("config.yml");
                 for key in crate::config::instance::instance_settings_in(&content) {

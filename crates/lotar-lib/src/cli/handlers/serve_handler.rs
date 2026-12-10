@@ -27,6 +27,8 @@ pub(crate) enum PortSource {
     HomeConfig,
     /// `server.port` in the global config (`.tasks/config.yml`).
     GlobalConfig,
+    /// `server.port` in the config of the instance the folder names (DEV-1303).
+    InstanceConfig,
     /// Nothing configured a port anywhere; the built-in default applies.
     ImplicitDefault,
 }
@@ -40,6 +42,7 @@ impl PortSource {
             PortSource::Environment => " (port set by LOTAR_PORT/LOTAR_SERVER_PORT)",
             PortSource::HomeConfig => " (port set by home config server.port)",
             PortSource::GlobalConfig => " (port set by config server.port)",
+            PortSource::InstanceConfig => " (port set by instance config server.port)",
             PortSource::ImplicitDefault => "",
         }
     }
@@ -51,6 +54,7 @@ impl PortSource {
             PortSource::Environment => "env",
             PortSource::HomeConfig => "home-config",
             PortSource::GlobalConfig => "config",
+            PortSource::InstanceConfig => "instance-config",
             PortSource::ImplicitDefault => "built-in-default",
         }
     }
@@ -100,7 +104,8 @@ fn select_port(
 ///
 /// `--port` wins once. Otherwise the first layer that explicitly configures
 /// a port — `--config`, then env, then the home config, then the global
-/// config — supplies both the value and the label. Genuine configuration
+/// config; where home ranks lowest, the global and then the instance config
+/// before home — supplies both the value and the label. Genuine configuration
 /// errors (an unparseable config file that might have configured the port,
 /// or an invalid `LOTAR_PORT`) are propagated so serve fails before binding
 /// instead of silently moving ports; a merely missing optional config is the
@@ -121,7 +126,21 @@ fn resolve_serve_port(cli_port: Option<u16>, tasks_root: &Path) -> Result<ServeP
     let home_config = persistence::home_config_server_port()?;
     let global_config = persistence::config_file_server_port(&crate::utils::paths::global_config_path(tasks_root), "global config")?;
 
-    Ok(select_port(cli_port, config_override, env, home_config, global_config))
+    let selection = select_port(cli_port, config_override, env, home_config, global_config);
+    // Where home ranks lowest, the repository's port and then the instance's
+    // win over home's, as `config show` reports (DEV-1031, DEV-1303).
+    if !matches!(selection.source, PortSource::HomeConfig | PortSource::ImplicitDefault) || !crate::config::instance::home_lowest(tasks_root) {
+        return Ok(selection);
+    }
+    if let Some(port) = global_config {
+        return Ok(ServePortSelection { port, source: PortSource::GlobalConfig });
+    }
+    if let Some(instance) = crate::config::instance::layer_root(tasks_root)
+        && let Some(port) = persistence::config_file_server_port(&crate::utils::paths::global_config_path(&instance), "instance config")?
+    {
+        return Ok(ServePortSelection { port, source: PortSource::InstanceConfig });
+    }
+    Ok(selection)
 }
 
 // Config-file port provenance (presence + value + error policy) lives in

@@ -2,6 +2,8 @@ use crate::common;
 use common::TestFixtures;
 use common::env_mutex::EnvVarGuard;
 
+const HOME_FILE: &str = concat!(".lo", "tar");
+
 #[test]
 fn config_show_explain_includes_sources() {
     let test_fixtures = TestFixtures::new();
@@ -97,4 +99,61 @@ fn config_show_in_a_served_folder_labels_instance_values() {
     assert!(stdout.contains("assignee: hub-person # (instance)"), "the instance's value wins over home, labelled\n{stdout}");
     assert!(stdout.contains("priority: Low # (home)"), "home fills what neither sets\n{stdout}");
     assert!(stdout.contains("reporter: app-person # (global)"), "the folder's own value wins\n{stdout}");
+}
+
+/// DEV-1303: a folder no hub serves names its instance with `instance`, and
+/// a shell resolves it without `LOTAR_INSTANCE_DIR`.
+#[test]
+fn config_show_in_a_folder_that_names_an_instance_labels_instance_values() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let hub = root.join("hub/.tasks");
+    let app = root.join("app/.tasks");
+    std::fs::create_dir_all(&hub).unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(hub.join("config.yml"), "default:\n  assignee: hub-person\nagents:\n  hub-fix:\n    runner: command\n    command: \"true\"\nagent:\n  disk_gate:\n    min_free_gb: 7\n  provider_gate:\n    max_parallel_jobs: 3\n  job_history:\n    keep_days: 14\n").unwrap();
+    std::fs::write(app.join("config.yml"), "instance: ../hub\ndefault:\n  reporter: app-person\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::write(home.path().join(HOME_FILE), "default:\n  assignee: home-person\n  priority: Low\n").unwrap();
+
+    let output = crate::common::lotar_cmd()
+        .unwrap()
+        .current_dir(root.join("app"))
+        .env("HOME", home.path())
+        .env("LOTAR_IGNORE_HOME_CONFIG", "0")
+        .env_remove("LOTAR_INSTANCE_DIR")
+        .args(["config", "show", "--explain"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+
+    let stdout = String::from_utf8_lossy(&output);
+    assert!(stdout.contains("Instance config:"), "names the instance's config file\n{stdout}");
+    assert!(stdout.contains("assignee: hub-person # (instance)"), "the instance's value wins over home, labelled\n{stdout}");
+    assert!(stdout.contains("agents:\n  hub-fix: { runner: command } # (instance)"), "the instance's profile, labelled\n{stdout}");
+    assert!(stdout.contains("priority: Low # (home)"), "home fills what neither sets\n{stdout}");
+    assert!(stdout.contains("reporter: app-person # (global)"), "the folder's own value wins\n{stdout}");
+    for (gate, value) in [("disk_gate", "min_free_gb: 7"), ("provider_gate", "max_parallel_jobs: 3"), ("job_history", "keep_days: 14")] {
+        let block = stdout.split(&format!("  {gate}: # (instance)\n")).nth(1).unwrap_or_else(|| panic!("{gate} labelled instance\n{stdout}"));
+        assert!(block.lines().take_while(|line| line.starts_with("    ")).any(|line| line.trim() == value), "{gate} shows {value}\n{stdout}");
+    }
+
+    let output = crate::common::lotar_cmd()
+        .unwrap()
+        .current_dir(root.join("app"))
+        .env("HOME", home.path())
+        .env("LOTAR_IGNORE_HOME_CONFIG", "0")
+        .env_remove("LOTAR_INSTANCE_DIR")
+        .args(["--format", "json", "config", "show"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let payload: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    for key in ["agent.disk_gate", "agent.provider_gate", "agent.job_history"] {
+        assert_eq!(payload["sources"][key], "instance", "{key} credited to the instance: {payload}");
+    }
 }

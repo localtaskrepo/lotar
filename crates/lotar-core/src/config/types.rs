@@ -1490,6 +1490,12 @@ pub struct GlobalConfig {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub web_ui_path: Option<String>,
 
+    /// The instance a folder no hub serves takes its shared settings from
+    /// (DEV-1303): a repository or tasks folder, read from the folder's own
+    /// `config.yml` only. See [`crate::config::instance::named`].
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub instance: Option<String>,
+
     /// Other repositories' LoTaR task folders by name, for relationships like
     /// `depends_on: [lotar:DEV-374]` (DEV-386). A path names the repository
     /// (its `.tasks` folder is used) or the tasks folder itself.
@@ -1865,6 +1871,7 @@ impl Default for GlobalConfig {
             ui_icon: None,
             ui_theme_file: None,
             web_ui_path: None,
+            instance: None,
             repos: BTreeMap::new(),
             remotes: BTreeMap::new(),
             auth_profiles: BTreeMap::new(),

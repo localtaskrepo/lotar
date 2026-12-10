@@ -384,6 +384,9 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
     if let Some(path) = &cfg.web_ui_path {
         root.insert(Y::String("web_ui_path".into()), Y::String(path.clone()));
     }
+    if let Some(path) = &cfg.instance {
+        root.insert(Y::String("instance".into()), Y::String(path.clone()));
+    }
     if !cfg.repos.is_empty() {
         root.insert(Y::String("repos".into()), serde_yaml_ng::to_value(&cfg.repos).unwrap_or(Y::Null));
     }

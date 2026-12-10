@@ -843,6 +843,9 @@ pub fn apply_field_to_global_config(config: &mut GlobalConfig, field: &str, valu
         "repos" => {
             config.repos = parse_repos(value)?;
         }
+        "instance" => {
+            config.instance = parse_optional_string(value);
+        }
         "web_ui_path" => {
             let trimmed = value.trim();
             if trimmed.is_empty() {

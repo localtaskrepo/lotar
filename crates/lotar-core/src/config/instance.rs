@@ -7,7 +7,10 @@
 //! The serving process registers itself; the processes it starts (the
 //! queue worker, agent jobs, `run` actions) and any shell that sets
 //! [`INSTANCE_DIR_ENV`] find it through that variable. A folder no instance
-//! serves resolves as before.
+//! serves can name one with `instance: <path>` in its own `config.yml`
+//! (DEV-1303): it then resolves that instance's `config.yml` the same way,
+//! without being served, sharing its rules or sending it writes. Any other
+//! folder resolves as before.
 //!
 //! [hub]: ../../../../docs/help/serve.md
 use crate::config::persistence;
@@ -21,6 +24,11 @@ pub const INSTANCE_DIR_ENV: &str = "LOTAR_INSTANCE_DIR";
 
 static REGISTERED: OnceLock<RwLock<Option<PathBuf>>> = OnceLock::new();
 static SERVED: OnceLock<RwLock<HashMap<PathBuf, Vec<PathBuf>>>> = OnceLock::new();
+/// Per folder: the `config.yml` content last read and the instance it names.
+/// A folder's config text and the `instance` setting in it, unresolved: the
+/// named folder can appear or go while a server runs.
+type NamedCache = HashMap<PathBuf, (String, Option<String>)>;
+static NAMED: OnceLock<RwLock<NamedCache>> = OnceLock::new();
 
 fn registered() -> &'static RwLock<Option<PathBuf>> {
     REGISTERED.get_or_init(|| RwLock::new(None))
@@ -93,18 +101,82 @@ pub fn other_served(tasks_dir: &Path) -> Vec<PathBuf> {
 }
 
 /// Whether `tasks_dir`'s home config ranks below its repository's and
-/// instance's config: in every folder an instance serves, its own included.
+/// instance's config: in every folder an instance serves, its own included,
+/// and in a folder that names one.
 pub fn home_lowest(tasks_dir: &Path) -> bool {
-    serving(tasks_dir).is_some()
+    serving(tasks_dir).is_some() || layer_root(tasks_dir).is_some()
 }
 
-/// The instance whose config is a layer of `tasks_dir`'s: one that serves it
-/// from another folder.
-pub fn layer_root(tasks_dir: &Path) -> Option<PathBuf> {
+/// The instance that serves `tasks_dir` from another folder.
+pub fn hub_layer_root(tasks_dir: &Path) -> Option<PathBuf> {
     let root = root()?;
     let folder = canonical(tasks_dir);
     // The instance's own folder first: finding what it serves reads its repos.
     (root != folder && served(&root).contains(&folder)).then_some(root)
+}
+
+/// The instance whose config is a layer of `tasks_dir`'s: one that serves it
+/// from another folder, else the one its own `instance` setting names.
+pub fn layer_root(tasks_dir: &Path) -> Option<PathBuf> {
+    hub_layer_root(tasks_dir).or_else(|| named(tasks_dir))
+}
+
+/// The tasks folder `tasks_dir`'s own `config.yml` names with `instance`
+/// (DEV-1303); `None` without the setting, when it names `tasks_dir` itself
+/// or a path with no folder ([`named_setting`] tells those apart).
+pub fn named(tasks_dir: &Path) -> Option<PathBuf> {
+    let content = std::fs::read_to_string(crate::utils::paths::global_config_path(tasks_dir)).ok()?;
+    let folder = canonical(tasks_dir);
+    let cache = NAMED.get_or_init(|| RwLock::new(HashMap::new()));
+    let cached = cache.read().ok().and_then(|cache| cache.get(&folder).filter(|(text, _)| *text == content).map(|(_, raw)| raw.clone()));
+    let raw = match cached {
+        Some(raw) => raw,
+        None => {
+            let raw = raw_setting(&content);
+            if let Ok(mut cache) = cache.write() {
+                cache.insert(folder.clone(), (content, raw.clone()));
+            }
+            raw
+        }
+    };
+    resolve_setting(&folder, &raw?).ok()
+}
+
+/// The raw `instance` setting of `tasks_dir`'s own `config.yml`, and the
+/// tasks folder it names or why it names none.
+pub fn named_setting(tasks_dir: &Path) -> Option<(String, Result<PathBuf, String>)> {
+    let content = std::fs::read_to_string(crate::utils::paths::global_config_path(tasks_dir)).ok()?;
+    let raw = raw_setting(&content)?;
+    let found = resolve_setting(&canonical(tasks_dir), &raw);
+    Some((raw, found))
+}
+
+fn raw_setting(content: &str) -> Option<String> {
+    let value = serde_yaml_ng::from_str::<serde_yaml_ng::Value>(content).ok()?;
+    let raw = value.get("instance")?.as_str()?.trim().to_string();
+    (!raw.is_empty()).then_some(raw)
+}
+
+fn resolve_setting(folder: &Path, raw: &str) -> Result<PathBuf, String> {
+    named_tasks_dir(folder, raw).and_then(|root| if root == folder { Err("it names this folder itself".to_string()) } else { Ok(root) })
+}
+
+/// The tasks folder `raw` names: `~/` is home, a relative path starts at the
+/// repository holding `folder`; a repository's `.tasks` or the folder itself.
+fn named_tasks_dir(folder: &Path, raw: &str) -> Result<PathBuf, String> {
+    let path = match raw.strip_prefix("~/") {
+        Some(rest) => dirs::home_dir().ok_or("home directory not found")?.join(rest),
+        None => PathBuf::from(raw),
+    };
+    let path = if path.is_relative() { folder.parent().unwrap_or(folder).join(path) } else { path };
+    let nested = path.join(".tasks");
+    if nested.is_dir() {
+        return Ok(canonical(&nested));
+    }
+    if path.is_dir() {
+        return Ok(canonical(&path));
+    }
+    Err(format!("no tasks folder at {}", path.display()))
 }
 
 /// The instance layer of `tasks_dir`'s config, `None` when it has none.
@@ -129,7 +201,8 @@ pub fn served_folders(primary: &Path) -> Result<Option<Vec<(String, PathBuf)>>, 
     let mut names = match local.server_serve.or(home.server_serve) {
         None => return Ok(None),
         Some(ServeFolders::Names(names)) => names,
-        Some(ServeFolders::All(_)) => repos(primary).into_keys().collect(),
+        // A named instance's repos are its own to serve (DEV-1303).
+        Some(ServeFolders::All(_)) => repo_entries(primary, hub_layer_root(primary)).into_keys().collect(),
     };
     if names.is_empty() {
         return Ok(None);
@@ -137,9 +210,11 @@ pub fn served_folders(primary: &Path) -> Result<Option<Vec<(String, PathBuf)>>, 
     names.sort();
     names.dedup();
     let primary = primary.canonicalize().map_err(|err| format!("{}: {err}", primary.display()))?;
+    // Names and paths come from the same registry, without a named instance's repos (DEV-1303).
+    let entries = repo_entries(&primary, hub_layer_root(&primary));
     let mut folders = vec![(".".to_string(), primary.clone())];
     for name in names {
-        let path = repo_tasks_dir(&primary, &name)?;
+        let path = entry_tasks_dir(&entries, &name)?;
         let path = path.canonicalize().map_err(|err| format!("repo '{name}' at {}: {err}", path.display()))?;
         if !folders.iter().any(|(_, folder)| *folder == path) {
             folders.push((name, path));
@@ -198,7 +273,7 @@ struct RepoEntry {
     base: PathBuf,
 }
 
-fn repo_entries(local_root: &Path) -> BTreeMap<String, RepoEntry> {
+fn repo_entries(local_root: &Path, instance: Option<PathBuf>) -> BTreeMap<String, RepoEntry> {
     let base = |root: &Path| root.parent().unwrap_or(root).to_path_buf();
     let mut repos = BTreeMap::new();
     let mut add = |config: GlobalConfig, root: &Path| {
@@ -209,7 +284,7 @@ fn repo_entries(local_root: &Path) -> BTreeMap<String, RepoEntry> {
     if let Ok(home) = persistence::load_home_config() {
         add(home, local_root);
     }
-    if let Some(instance) = layer_root(local_root)
+    if let Some(instance) = instance
         && let Ok(config) = persistence::load_global_config(Some(&instance))
     {
         add(config, &instance);
@@ -224,14 +299,17 @@ fn repo_entries(local_root: &Path) -> BTreeMap<String, RepoEntry> {
 /// then its instance's, then the workspace's own; a later one wins for the
 /// same name.
 pub fn repos(local_root: &Path) -> BTreeMap<String, String> {
-    repo_entries(local_root).into_iter().map(|(name, entry)| (name, entry.raw)).collect()
+    repo_entries(local_root, layer_root(local_root)).into_iter().map(|(name, entry)| (name, entry.raw)).collect()
 }
 
 /// The tasks folder of registered repo `name`. A relative path starts at
 /// the repository whose config registers it (the home config's at the
 /// repository that holds `local_root`).
 pub fn repo_tasks_dir(local_root: &Path, name: &str) -> Result<PathBuf, String> {
-    let entries = repo_entries(local_root);
+    entry_tasks_dir(&repo_entries(local_root, layer_root(local_root)), name)
+}
+
+fn entry_tasks_dir(entries: &BTreeMap<String, RepoEntry>, name: &str) -> Result<PathBuf, String> {
     let entry = entries.get(name).ok_or_else(|| format!("repo '{name}' is not registered in the repos setting"))?;
     let path = match entry.raw.strip_prefix("~/") {
         Some(rest) => dirs::home_dir().ok_or("home directory not found")?.join(rest),
@@ -361,6 +439,124 @@ mod tests {
         std::fs::write(other.join("config.yml"), "default:\n  reporter: other-person\n").unwrap();
         let resolved = crate::config::resolution::load_and_merge_configs(Some(&other)).unwrap();
         assert_eq!(resolved.default_reporter.as_deref(), Some("home-person"), "outside the instance, home stays above the repository");
+    }
+
+    /// DEV-1303: a folder no hub serves names its instance with `instance`.
+    #[test]
+    fn a_folder_that_names_an_instance_resolves_it_below_its_own_and_above_home() {
+        let (temp, hub, app) =
+            setup("default:\n  assignee: hub-person\n  tags: [shared]\nagents:\n  hub-cmd:\n    runner: command\n    command: \"true\"\n", "");
+        let other = temp.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("config.yml"), "instance: ../hub\ndefault:\n  reporter: other-person\n").unwrap();
+        let home = temp.path().join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join(".lotar"), "default:\n  assignee: home-person\n  reporter: home-person\n  priority: Low\n").unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HOME", &home);
+            std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "0");
+            std::env::remove_var("LOTAR_TEST_MODE");
+            std::env::remove_var("RUST_TEST_THREADS");
+            std::env::remove_var(INSTANCE_DIR_ENV);
+        }
+        let hub = hub.canonicalize().unwrap();
+        assert_eq!(named(&other), Some(hub.clone()));
+        assert_eq!(layer_root(&other), Some(hub.clone()));
+        assert_eq!(serving(&other), None, "naming an instance doesn't make the folder served");
+        assert!(other_served(&other).is_empty());
+        assert!(home_lowest(&other));
+        let resolved = crate::config::resolution::load_and_merge_configs(Some(&other)).unwrap();
+        assert_eq!(resolved.default_assignee.as_deref(), Some("hub-person"), "the instance over home");
+        assert_eq!(resolved.default_reporter.as_deref(), Some("other-person"), "the folder over home");
+        assert_eq!(resolved.default_tags, ["shared"]);
+        assert!(resolved.agent_profiles.contains_key("hub-cmd"), "the instance's profiles");
+        assert_eq!(layer_root(&app), None, "without LOTAR_INSTANCE_DIR the served folder has no hub");
+    }
+
+    #[test]
+    fn the_hub_that_serves_a_folder_wins_over_its_instance_setting() {
+        let (temp, hub, app) = setup("", "");
+        let elsewhere = temp.path().join("elsewhere/.tasks");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::fs::write(app.join("config.yml"), "instance: ../elsewhere\n").unwrap();
+        assert_eq!(layer_root(&app), Some(hub.canonicalize().unwrap()));
+    }
+
+    #[test]
+    fn an_instance_setting_without_a_folder_adds_no_layer() {
+        let (temp, _hub, _app) = setup("", "");
+        let other = temp.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("config.yml"), "instance: ../missing\n").unwrap();
+        assert_eq!(named(&other), None);
+        assert!(!home_lowest(&other));
+        let (raw, found) = named_setting(&other).unwrap();
+        assert_eq!(raw, "../missing");
+        assert!(found.unwrap_err().contains("no tasks folder"));
+        std::fs::write(other.join("config.yml"), "instance: .tasks\n").unwrap();
+        assert_eq!(named(&other), None, "a folder can't be its own instance");
+        assert!(named_setting(&other).unwrap().1.is_err());
+    }
+
+    #[test]
+    fn serve_all_on_a_folder_that_names_an_instance_leaves_out_the_instances_repos() {
+        let (temp, _hub, _app) = setup("", "");
+        let other = temp.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("config.yml"), "instance: ../hub\nserver:\n  serve: all\n").unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::remove_var(INSTANCE_DIR_ENV) };
+        assert!(repos(&other).contains_key("app"), "the instance's repos are known");
+        assert_eq!(served_folders(&other).unwrap(), None, "none of the instance's repos are served");
+    }
+
+    #[test]
+    fn a_folder_that_names_an_instance_serves_repos_from_home_and_its_own_config_not_the_instances() {
+        let (temp, _hub, _app) = setup("  lib: ../hub-lib\n", "");
+        let home = temp.path().join("home");
+        for folder in ["home", "hub-lib/.tasks", "home-lib/.tasks", "other/.tasks"] {
+            std::fs::create_dir_all(temp.path().join(folder)).unwrap();
+        }
+        let home_lib = temp.path().join("home-lib/.tasks").canonicalize().unwrap();
+        std::fs::write(home.join(concat!(".lo", "tar")), format!("repos:\n  lib: {}\n", home_lib.display())).unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HOME", &home);
+            std::env::set_var("LOTAR_IGNORE_HOME_CONFIG", "0");
+            std::env::remove_var("LOTAR_TEST_MODE");
+            std::env::remove_var("RUST_TEST_THREADS");
+            std::env::remove_var(INSTANCE_DIR_ENV);
+        }
+        let other = temp.path().join("other/.tasks");
+        let hub_lib = temp.path().join("hub-lib/.tasks").canonicalize().unwrap();
+        for serve in ["all", "[lib]"] {
+            std::fs::write(other.join("config.yml"), format!("instance: ../hub\nserver:\n  serve: {serve}\n")).unwrap();
+            let linked = repo_tasks_dir(&other, "lib").map(|path| path.canonicalize().unwrap());
+            assert_eq!(linked, Ok(hub_lib.clone()), "the instance's repo for links");
+            let folders = served_folders(&other).unwrap().unwrap();
+            let lib = folders.iter().find(|(name, _)| name == "lib").map(|(_, path)| path);
+            assert_eq!(lib, Some(&home_lib), "serve: {serve} serves home's lib, not the instance's");
+        }
+    }
+
+    #[test]
+    fn an_instance_folder_that_appears_later_becomes_the_layer_without_a_restart() {
+        let (temp, _hub, _app) = setup("", "");
+        let other = temp.path().join("other/.tasks");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("config.yml"), "instance: ../late\n").unwrap();
+        assert_eq!(layer_root(&other), None, "no folder yet");
+        let resolved = crate::config::resolution::load_and_merge_configs(Some(&other)).unwrap();
+        assert_ne!(resolved.agent_disk_gate.min_free_gb, 7);
+        let late = temp.path().join("late/.tasks");
+        std::fs::create_dir_all(&late).unwrap();
+        std::fs::write(late.join("config.yml"), "agent:\n  disk_gate:\n    min_free_gb: 7\n").unwrap();
+        assert_eq!(layer_root(&other), Some(late.canonicalize().unwrap()), "the same process sees the new folder");
+        let resolved = crate::config::resolution::load_and_merge_configs(Some(&other)).unwrap();
+        assert_eq!(resolved.agent_disk_gate.min_free_gb, 7);
+        std::fs::remove_dir_all(temp.path().join("late")).unwrap();
+        assert_eq!(layer_root(&other), None, "and its removal");
     }
 
     #[test]

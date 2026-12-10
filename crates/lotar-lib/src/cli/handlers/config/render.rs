@@ -314,8 +314,24 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
         agent_body.push_str(&worktree_body);
         agent_written = true;
     }
+    // Gates and job history, which an instance can set (DEV-1303).
+    agent_written |= write_nested(&mut agent_body, 2, "memory_gate", &resolved.agent_memory_gate, sources.get("agent.memory_gate"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "disk_gate", &resolved.agent_disk_gate, sources.get("agent.disk_gate"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "provider_gate", &resolved.agent_provider_gate, sources.get("agent.provider_gate"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "job_history", &resolved.agent_job_history, sources.get("agent.job_history"), options);
     if agent_written {
         sections.push(format!("agent:\n{}", agent_body));
+    }
+
+    // Profiles by name and runner, each with the file that defines it (DEV-1303).
+    let mut agents_body = String::new();
+    for (name, profile) in &resolved.agent_profiles {
+        if let Some(source) = sources.get(&format!("agents.{name}")) {
+            write_scalar_line(&mut agents_body, 2, name, &format!("{{ runner: {} }}", profile.runner), Some(source), options);
+        }
+    }
+    if !agents_body.is_empty() {
+        sections.push(format!("agents:\n{}", agents_body));
     }
 
     let mut sprint_body = String::new();
@@ -401,6 +417,23 @@ fn write_scalar_line(buf: &mut String, indent: usize, key: &str, value: &str, so
     let indent_str = " ".repeat(indent);
     let comment = yaml_comment(source, options);
     let _ = writeln!(buf, "{indent_str}{key}: {value}{comment}");
+    true
+}
+
+/// A mapping whose fields share one source: the source on its key line.
+fn write_nested<T: Serialize>(buf: &mut String, indent: usize, key: &str, value: &T, source: Option<&String>, options: &YamlRenderOptions) -> bool {
+    if !options.allows(source) {
+        return false;
+    }
+    let indent_str = " ".repeat(indent);
+    let comment = yaml_comment(source, options);
+    let _ = writeln!(buf, "{indent_str}{key}:{comment}");
+    if let Ok(serde_json::Value::Object(fields)) = serde_json::to_value(value) {
+        let field_indent = " ".repeat(indent + 2);
+        for (field, value) in fields.iter().filter(|(_, value)| !value.is_null()) {
+            let _ = writeln!(buf, "{field_indent}{field}: {}", yaml_scalar(value));
+        }
+    }
     true
 }
 

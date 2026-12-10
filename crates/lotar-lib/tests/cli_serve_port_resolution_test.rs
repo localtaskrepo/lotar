@@ -573,6 +573,26 @@ fn home_config_port_beats_global_file_port_by_presence() {
     assert!(serve.stop().success());
 }
 
+/// DEV-1303: a folder that names an instance binds the instance's port over
+/// home's, the port `config show` reports.
+#[test]
+fn named_instance_port_beats_home_config_port() {
+    let fixtures = TestFixtures::new();
+    let home_port = reserve_ephemeral_port();
+    let instance_port = reserve_ephemeral_port();
+    assert_ne!(home_port, instance_port);
+    let hub = fixtures.temp_dir.path().join("hub/.tasks");
+    std::fs::create_dir_all(&hub).expect("create instance folder");
+    std::fs::write(hub.join("config.yml"), format!("server:\n  port: {instance_port}\n")).expect("write instance config");
+    write_global_config(&fixtures, "instance: hub\n");
+    let home_fixture = tempfile::tempdir().expect("home fixture");
+    std::fs::write(home_fixture.path().join(".lotar"), format!("server:\n  port: {home_port}\n")).expect("write fixture home config");
+
+    let mut serve = spawn_serve_home(fixtures.temp_dir.path(), &["serve", "--host", "127.0.0.1"], home_fixture.path());
+    assert_eq!(serve.port, instance_port, "the named instance's port must outrank home's");
+    assert!(serve.stop().success());
+}
+
 #[test]
 fn ignored_home_config_port_cannot_block_default_fallback() {
     let fixtures = TestFixtures::new();

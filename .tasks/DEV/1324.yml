@@ -1,11 +1,11 @@
 title: 'check-lock.test.mjs: the exited-children stall test fails on macOS under Node 24'
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-10T23:47:01.745022+00:00
-modified: 2026-12-10T23:55:45.213539+00:00
+modified: 2026-12-11T00:22:14.884141+00:00
 relationships:
   depends_on:
   - DEV-1323
@@ -19,6 +19,41 @@ comments:
 
     - `scripts/check-lock.mjs`'s `node:ffi` read (`macRusage`) and the "short children" test exist only on `agent/DEV-1323` (`42152c4b8`), now Merging.
     - Plan once it lands: skip that test with a reason where `process.platform === 'darwin'` and `process.getBuiltinModule('node:ffi')` is undefined (Node 24); engines floor stays (owner's call, not asked).
+- date: 2026-12-11T00:20:50.570920+00:00
+  author: claude
+  text: |-
+    The short-children stall test now skips, with a reason, where `check-lock.mjs` can't read exited children's CPU.
+
+    - `scripts/tests/check-lock.test.mjs`: `skip` unless Linux (`/proc`) or macOS with `node:ffi`; reason: "exited children's CPU is unreadable here (macOS needs node:ffi, Node 26)".
+    - The `engines` minimum stays `^24.15.0` (raising it is the owner's call).
+    - Rebased on main after DEV-1323 (`ae450531a`); no overlap. 9 lines changed: tagged `small-diff`.
+  report:
+    commits:
+    - hash: fd480e53b
+      what: skip the short-children stall test where exited children's CPU is unreadable
+    checks:
+    - command: node --test --test-name-pattern='short children' scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: Node 26 on macOS, test runs and passes
+    - command: same test with node:ffi hidden (--import preload making getBuiltinModule('node:ffi') undefined)
+      result: passed
+      reason: skipped with its reason
+    - command: npx oxlint + npx prettier --check scripts/tests/check-lock.test.mjs
+      result: passed
+    - command: real Node 24 run
+      result: not_run
+      reason: Node 24 isn't installed here; simulated by hiding node:ffi
+    next: Review, then merge
+- date: 2026-12-11T00:22:11.057407+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `fd480e53b` (one file, `scripts/tests/check-lock.test.mjs`, +9 lines) against the ticket's "Done when": the short-children test now skips with a reason unless Linux or macOS with `node:ffi`. `engines` is untouched (owner's call).
+    - The skip condition matches `scripts/check-lock.mjs:137` (`process.getBuiltinModule('node:ffi')`), so test and script agree.
+    - Reran: `npx oxlint` and `npx prettier --check` on the file pass. `node:ffi` loads on this Node 26.15.0.
+    - Not run: a real Node 24 run (not installed here); the test itself, as the full file is a wall-clock test.
+    - No Predicts / Must not change lines: not an instruction change, so not needed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47302db50189b78529f712714c721d70a618a757903466f248ec56fef565665c
 description: |-
@@ -32,7 +67,7 @@ description: |-
   - [ ] The test skips, with a reason, where exited children's CPU can't be read (macOS without `node:ffi`), or the engines floor moves to Node 26 (owner's call).
 tags:
 - health
-- waits
+- small-diff
 custom_fields:
   finding: test:check-lock-node24
 history:
@@ -69,3 +104,45 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T00:13:40.833725+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-11T00:20:50.423820+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-11T00:21:01.321543+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-11T00:22:11.748750+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-11T00:22:14.884141+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff

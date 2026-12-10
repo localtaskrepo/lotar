@@ -838,6 +838,14 @@ impl TaskService {
         Ok(Self::finish_comment(storage, pushed, fire_commented))
     }
 
+    /// A comment write fails on a broken instance config, as other writes do (DEV-1303).
+    fn ensure_instance_config(storage: &Storage) -> LoTaRResult<()> {
+        match crate::config::instance::layer_config(&storage.root_path) {
+            Some(Err(err)) => Err(LoTaRError::ValidationError(format!("Invalid instance config: {err}"))),
+            _ => Ok(()),
+        }
+    }
+
     /// Append the comment `build` makes from the freshest task, its time
     /// and its author, under the project task lock.
     pub(crate) fn push_comment(
@@ -865,6 +873,7 @@ impl TaskService {
         let parsed = TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
         let canonical = parsed.canonical();
         Self::ensure_local_task(storage, id)?;
+        Self::ensure_instance_config(storage)?;
 
         let root_path = storage.root_path.clone();
         let canonical_guard = canonical.clone();
@@ -940,6 +949,7 @@ impl TaskService {
         let parsed = TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
         let canonical = parsed.canonical();
         Self::ensure_local_task(storage, id)?;
+        Self::ensure_instance_config(storage)?;
 
         let root_path = storage.root_path.clone();
         let canonical_guard = canonical.clone();
@@ -1001,6 +1011,7 @@ impl TaskService {
         let parsed = TaskId::parse(id).map_err(|err| LoTaRError::InvalidTaskId(format!("{id}: {err}")))?;
         let canonical = parsed.canonical();
         Self::ensure_local_task(storage, id)?;
+        Self::ensure_instance_config(storage)?;
 
         let root_path = storage.root_path.clone();
         let canonical_guard = canonical.clone();

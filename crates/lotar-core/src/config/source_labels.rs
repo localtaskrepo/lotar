@@ -74,6 +74,11 @@ struct GlobalScopeContext<'a> {
     env_applied: &'a HashSet<&'static str>,
     global_port_explicit: bool,
     home_keys: LayerKeys,
+    /// Keys the folder's own and the instance's config files set.
+    global_keys: LayerKeys,
+    instance_keys: LayerKeys,
+    /// The folder's path is known: those key sets are read.
+    keys_read: bool,
 }
 
 impl<'a> GlobalScopeContext<'a> {
@@ -84,9 +89,26 @@ impl<'a> GlobalScopeContext<'a> {
         env_applied: &'a HashSet<&'static str>,
         global_port_explicit: bool,
     ) -> Self {
-        let Layers { global: global_cfg, home: home_cfg, instance: instance_cfg, home_lowest } = layers;
+        let Layers { global: global_cfg, home: home_cfg, instance: instance_cfg, home_lowest, tasks_dir } = layers;
         let home_keys = if home_cfg.is_some() { crate::config::resolution::home_layer_keys() } else { LayerKeys::default() };
-        Self { base_config, global_cfg, home_cfg, instance_cfg, home_lowest, env_resolved, env_applied, global_port_explicit, home_keys }
+        let file_keys =
+            |root: Option<std::path::PathBuf>| root.map(|root| LayerKeys::from_file(&crate::utils::paths::global_config_path(&root))).unwrap_or_default();
+        let global_keys = file_keys(tasks_dir.filter(|_| global_cfg.is_some()).map(std::path::Path::to_path_buf));
+        let instance_keys = file_keys(tasks_dir.filter(|_| instance_cfg.is_some()).and_then(crate::config::instance::layer_root));
+        Self {
+            base_config,
+            global_cfg,
+            home_cfg,
+            instance_cfg,
+            home_lowest,
+            env_resolved,
+            env_applied,
+            global_port_explicit,
+            home_keys,
+            global_keys,
+            instance_keys,
+            keys_read: tasks_dir.is_some(),
+        }
     }
 
     fn global_label(&self, key: &str) -> &'static str {
@@ -117,10 +139,13 @@ pub struct Layers<'a> {
     pub instance: &'a Option<GlobalConfig>,
     /// Home ranks below the repository and the instance: the folder is served.
     pub home_lowest: bool,
+    /// The tasks folder, to credit the agent gates to the file that sets them
+    /// (DEV-1303); without it, they are credited by value.
+    pub tasks_dir: Option<&'a std::path::Path>,
 }
 
 pub fn build_global_source_labels(resolved: &ResolvedConfig, global_cfg: &Option<GlobalConfig>, home_cfg: &Option<GlobalConfig>) -> HashMap<String, String> {
-    build_global_source_labels_with_port(resolved, Layers { global: global_cfg, home: home_cfg, instance: &None, home_lowest: false }, false)
+    build_global_source_labels_with_port(resolved, Layers { global: global_cfg, home: home_cfg, instance: &None, home_lowest: false, tasks_dir: None }, false)
 }
 
 /// Like [`build_global_source_labels`], with the global config FILE's
@@ -134,6 +159,22 @@ pub fn build_global_source_labels_with_port(resolved: &ResolvedConfig, layers: L
     let context = GlobalScopeContext::new(resolved, layers, env_resolved, env_applied, global_port_explicit);
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| context.global_label(entry.label_key).to_string());
+    // Profiles merge by name: each is credited to the file that defines it (DEV-1303).
+    for name in resolved.agent_profiles.keys() {
+        let defines = |cfg: &Option<GlobalConfig>| cfg.as_ref().is_some_and(|cfg| cfg.agents.contains_key(name));
+        let label = if !layers.home_lowest && defines(layers.home) {
+            "home"
+        } else if defines(layers.global) {
+            "global"
+        } else if defines(layers.instance) {
+            "instance"
+        } else if defines(layers.home) {
+            "home"
+        } else {
+            "default"
+        };
+        labels.insert(format!("agents.{name}"), label.to_string());
+    }
     labels
 }
 
@@ -148,7 +189,7 @@ pub fn build_project_source_labels(
         resolved_project,
         base_config,
         project_cfg,
-        Layers { global: global_cfg, home: home_cfg, instance: &None, home_lowest: false },
+        Layers { global: global_cfg, home: home_cfg, instance: &None, home_lowest: false, tasks_dir: None },
         false,
     )
 }
@@ -310,6 +351,10 @@ fn source_label_for_global(context: &GlobalScopeContext<'_>, key: &str) -> &'sta
         "agent_worktree_cleanup_ignored_files" => scope_field!(agent_worktree.cleanup_ignored_files),
         "agent_worktree_cleanup_paths" => scope_field!(agent_worktree.cleanup_paths),
         "agent_worktree_waiting_run" => scope_field!(agent_worktree.waiting_run),
+        "agent_memory_gate" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_memory_gate)),
+        "agent_disk_gate" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_disk_gate)),
+        "agent_provider_gate" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_provider_gate)),
+        "agent_job_history" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_job_history)),
         "sprints_defaults_capacity_points" => scope_for_global_value(
             &resolved.sprint_defaults.capacity_points,
             home.map(|cfg| &cfg.sprints.defaults.capacity_points),
@@ -358,6 +403,27 @@ fn source_label_for_global(context: &GlobalScopeContext<'_>, key: &str) -> &'sta
         "branch_priority_aliases" => scope_field!(branch_priority_aliases),
         _ => "default",
     }
+}
+
+/// The file that sets `key`, in resolution order: an explicit built-in value
+/// is still that file's (DEV-1303). `None` without the folder's path.
+fn scope_by_presence(context: &GlobalScopeContext<'_>, key: &str) -> Option<&'static str> {
+    if !context.keys_read {
+        return None;
+    }
+    let home = context.home_cfg.is_some() && context.home_keys.has(key);
+    let label = if !context.home_lowest && home {
+        "home"
+    } else if context.global_keys.has(key) {
+        "global"
+    } else if context.instance_keys.has(key) {
+        "instance"
+    } else if home {
+        "home"
+    } else {
+        "default"
+    };
+    Some(label)
 }
 
 fn env_value_matches(resolved: &ResolvedConfig, env_resolved: &ResolvedConfig, key: &str) -> bool {
@@ -682,7 +748,8 @@ mod tests {
         let resolved = ResolvedConfig::from_global(GlobalConfig::default());
         let home = Some(GlobalConfig::default());
         HOME_LAYER_KEY_READS.with(|reads| reads.set(0));
-        let labels = build_global_source_labels_with_port(&resolved, Layers { global: &None, home: &home, instance: &None, home_lowest: false }, false);
+        let labels =
+            build_global_source_labels_with_port(&resolved, Layers { global: &None, home: &home, instance: &None, home_lowest: false, tasks_dir: None }, false);
         assert!(labels.len() > 1, "labels for several fields: {labels:?}");
         assert_eq!(HOME_LAYER_KEY_READS.with(std::cell::Cell::get), 1);
     }

@@ -122,3 +122,63 @@ fn home_agent_worktree_section_merges_key_by_key() {
     assert_eq!(worktree["cleanup_ignored_files"], true, "{json}");
     assert_eq!(json["sources"]["agent.worktree.build_root"], "global", "{json}");
 }
+
+/// DEV-1303: a broken instance config fails `add` like a broken own config.
+#[test]
+fn a_broken_instance_config_fails_add_without_writing() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let hub = root.join("hub/.tasks");
+    let app = root.join("app/.tasks");
+    std::fs::create_dir_all(&hub).unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(hub.join("config.yml"), "default:\n  tags: [shared\n").unwrap();
+    std::fs::write(app.join("config.yml"), "instance: ../hub\ndefault:\n  project: APP\n").unwrap();
+    common::lotar_cmd()
+        .unwrap()
+        .current_dir(root.join("app"))
+        .env_remove("LOTAR_TASKS_DIR")
+        .env_remove("LOTAR_INSTANCE_DIR")
+        .args(["add", "t"])
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("Invalid instance config"));
+    assert!(!app.join("APP").exists(), "no ticket written");
+    let output = common::lotar_cmd()
+        .unwrap()
+        .current_dir(root.join("app"))
+        .env_remove("LOTAR_TASKS_DIR")
+        .env_remove("LOTAR_INSTANCE_DIR")
+        .args(["config", "validate"])
+        .output()
+        .unwrap();
+    let text = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(!output.status.success(), "validate fails too\n{text}");
+    let named = hub.canonicalize().unwrap().join("config.yml");
+    assert!(text.contains(&format!("Invalid instance config ({})", named.display())), "names the file\n{text}");
+    assert!(!text.contains("All configurations are valid"), "{text}");
+}
+
+/// DEV-1303: a broken instance config fails a comment before it writes.
+#[test]
+fn a_broken_instance_config_fails_a_comment_without_writing() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let hub = root.join("hub/.tasks");
+    let app = root.join("app/.tasks");
+    std::fs::create_dir_all(&hub).unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(hub.join("config.yml"), "default:\n  tags: [shared]\n").unwrap();
+    std::fs::write(app.join("config.yml"), "instance: ../hub\ndefault:\n  project: APP\n").unwrap();
+    let lotar = || {
+        let mut cmd = common::lotar_cmd().unwrap();
+        cmd.current_dir(root.join("app")).env_remove("LOTAR_TASKS_DIR").env_remove("LOTAR_INSTANCE_DIR");
+        cmd
+    };
+    lotar().args(["add", "t"]).assert().success();
+    let ticket = app.join("APP/1.yml");
+    let before = std::fs::read_to_string(&ticket).unwrap();
+    std::fs::write(hub.join("config.yml"), "agent: [broken\n").unwrap();
+    lotar().args(["comment", "APP-1", "scratch comment"]).assert().failure().stderr(predicate::str::contains("Invalid instance config"));
+    assert_eq!(std::fs::read_to_string(&ticket).unwrap(), before, "the ticket stays unchanged");
+}

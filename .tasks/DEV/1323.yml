@@ -1,17 +1,17 @@
 title: scripts/check-lock.mjs stall check misses CPU of exited children
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T23:13:45.255421+00:00
-modified: 2026-12-10T23:55:34.281574+00:00
+modified: 2026-12-11T00:13:47.208852+00:00
 relationships:
   blocks:
   - DEV-1324
   related:
   - DEV-1322
   - DEV-1324
+  - DEV-1321
 comments:
 - date: 2026-12-10T23:30:22.858958+00:00
   author: claude
@@ -56,8 +56,47 @@ comments:
     - `npx oxlint` and `npx prettier --check` on both files: clean. ESLint ignores them. The Linux path runs only in CI (`ci.yml` "Run check-lock unit tests").
     - `worktree.ts create` ran. The worktree is unchanged afterwards (main's script copied in for the test, then restored).
     - Minor, filed: [DEV-1324](https://lotar.pyxzl.net/task/DEV-1324). Under Node 24 on macOS (`engines` allows it), there's no `node:ffi`, so the new test fails there.
+- date: 2026-12-11T00:07:39.741361+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1323` is in `main`.
+
+    - Rebased `agent/DEV-1323` onto `main` (`d0c3b956dc3d`): `42152c4b82b6`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `42152c4b82b6`: https://github.com/localtaskrepo/lotar/actions/runs/48676882383
+    - Fast-forwarded `main` to `42152c4b82b6`
+    - Amended the pending `.tasks` changes into the merged commit: `ae450531a957`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[check-lock-stall:scripts/check-lock.mjs]`
+  report:
+    commits:
+    - hash: ae450531a
+      what: DEV-1323 scripts/check-lock.mjs stall check misses CPU of exited children
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48676882383'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48676882383'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48676882383'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-11T00:13:32.069197+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: ae450531a957a119e2b71538711b89091abd3531
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab081a943b6c16cae35b1400292c6308c78b602badb38478877a7323bee103135
+releases:
+- 29
 description: |-
   ## Found
   While fixing DEV-1322 (lotar agent check-lock counted only live processes' CPU), `scripts/check-lock.mjs` turned out to have the same blind spot: it sums `ps -A -o time` over the live process tree, so a run whose CPU goes to short child processes that exit between two samples looks stalled.
@@ -131,3 +170,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1324"]}'
+- at: 2026-12-11T00:07:41.052189+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-11T00:13:31.170682+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T00:13:32.401505+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T00:13:33.658563+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-11T00:13:35.566407+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T00:13:45.451383+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T00:13:47.208852+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health

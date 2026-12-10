@@ -4216,6 +4216,42 @@ fn the_instance_worker_runs_the_queue_of_another_served_folder() {
     assert!(AgentQueueService::list_pending(&second).expect("pending").is_empty());
 }
 
+/// DEV-1303: the worker of a folder no hub serves, as its `lotar serve`
+/// runs it, starts a fix job with a profile defined only in the
+/// `config.yml` of the instance the folder names with `instance`.
+#[cfg(unix)]
+#[test]
+fn a_folder_that_names_an_instance_runs_a_job_with_the_instances_profile() {
+    let _guard = lock_agent_tests();
+    enable_server_mode();
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let _queue = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DIR", root.join("queue").to_str().unwrap());
+    let _no_worker = common::env_mutex::EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let _no_instance = common::env_mutex::EnvVarGuard::clear("LOTAR_INSTANCE_DIR");
+    let hub = root.join("hub/.tasks");
+    let app = root.join("app/.tasks");
+    fs::create_dir_all(&hub).expect("hub folder");
+    fs::create_dir_all(&app).expect("app folder");
+    let script = write_stub_agent_script(root, "fix-runner.sh", "#!/bin/sh\necho 'fixed with the instance profile'\nexit 0\n");
+    fs::write(hub.join("config.yml"), format!("agents:\n  fix-cmd:\n    runner: command\n    command: \"{}\"\n", script.display())).expect("hub config");
+    fs::write(app.join("config.yml"), "instance: ../hub\ndefault:\n  project: APP\n").expect("app config");
+    assert!(lotar::config::instance::serving(&app).is_none(), "the hub doesn't serve the folder");
+    let mut storage = lotar::Storage::new(&app);
+    let ticket = TaskService::create(
+        &mut storage,
+        TaskCreate { title: "Fix in a folder outside the hub".to_string(), project: Some("APP".to_string()), ..Default::default() },
+    )
+    .expect("create task");
+    let req = AgentJobCreateRequest { ticket_id: ticket.id.clone(), prompt: "fix".to_string(), agent: Some("fix-cmd".to_string()), ..Default::default() };
+    AgentQueueService::enqueue(&app, req).expect("enqueue with the instance's profile");
+
+    AgentQueueService::run_worker(&app).expect("run worker");
+    let jobs = wait_for_completed_jobs(&ticket.id, 1, 10_000);
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert_eq!(jobs[0].agent.as_deref(), Some("fix-cmd"), "{jobs:?}");
+}
+
 /// DEV-1163: a worker of the instance's folder that started before the
 /// instance recorded its folders runs an entry queued afterwards in another
 /// served folder, also when its own queue is empty by then.
