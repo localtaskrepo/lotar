@@ -143,10 +143,14 @@ describe.concurrent('UI Insights (DEV-91)', () => {
         }
     });
 
-    it('shows agent cost in the Agents lens and on the ticket (DEV-1293)', async ({ expect }) => {
+    it('shows agent cost in the Agents lens, on the ticket (DEV-1293) and per sprint (DEV-1297)', async ({
+        expect,
+    }) => {
         const workspace = await SmokeWorkspace.create();
         try {
             const done = await seedTask(workspace, { project: 'AGT', title: 'Insights agent ticket', status: 'Done' });
+            await workspace.runLotar(['sprint', 'create', '--label', 'Agent Sprint']);
+            await workspace.runLotar(['sprint', 'add', done.id, '--sprint', '1']);
             await workspace.write(
                 '.tasks/@agent-logs/job-20261201T100000.000Z-1.jsonl',
                 endedJobLog('job-20261201T100000.000Z-1', done.id, 'completed', {
@@ -172,6 +176,8 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                 });
                 // The first read keeps every ended job in a history that outlives log cleanup.
                 expect(await fs.pathExists(`${workspace.root}/.tasks/@agent-logs/usage-history.jsonl`)).toBe(true);
+                const bySprint = await (await fetch(`${server.url}/api/agent-usage?group=sprint`)).json();
+                expect(bySprint.data.rows).toMatchObject([{ key: '1', label: 'Agent Sprint', jobs: 2 }]);
 
                 await withPage(`${server.url}/insights?project=AGT&view=agents`, async (page) => {
                     await expect.poll(() => tileValue(page, 'Jobs')).toBe('2');
@@ -184,6 +190,13 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                     await expect
                         .poll(() => page.getByTestId('task-panel-agent-cost-total').textContent())
                         .toBe('$1.50');
+
+                    await page.goto(`${server.url}/sprints`);
+                    await expect
+                        .poll(() =>
+                            page.locator('[data-sprint-id="1"] [data-testid="sprint-agent-cost"]').textContent(),
+                        )
+                        .toContain('$1.50 · 2 jobs');
                 });
             } finally {
                 await server.stop();

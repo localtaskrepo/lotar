@@ -36,7 +36,7 @@ pub enum AgentAction {
     /// List all job logs from disk
     #[command(name = "list-jobs")]
     ListJobs(AgentListJobsArgs),
-    /// Sum ended jobs' tokens, cost and outcomes from the usage history, by day, week, project, ticket, profile, round, runner, provider, model or outcome
+    /// Sum ended jobs' tokens, cost and outcomes from the usage history, by day, week, project, ticket, profile, round, runner, provider, model, outcome, sprint or release
     Usage(AgentUsageArgs),
     /// Inspect and manage the file-backed agent queue
     Queue(AgentQueueArgs),
@@ -158,7 +158,7 @@ pub struct AgentListJobsArgs {
 
 #[derive(Args)]
 pub struct AgentUsageArgs {
-    /// Group by day, week, project, ticket, profile, kind (the round), runner, provider, model or outcome
+    /// Group by day, week, project, ticket, profile, kind (the round), runner, provider, model, outcome, sprint or release (the ticket's)
     #[arg(long, default_value = "day")]
     pub by: String,
     /// Split each group by a second grouping

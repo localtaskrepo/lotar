@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-09T21:24:04.547411+00:00
-modified: 2026-12-10T05:05:31.933804+00:00
+modified: 2026-12-10T05:18:25.220956+00:00
 relationships:
   depends_on:
   - DEV-1293
@@ -100,6 +100,26 @@ comments:
     - **Reran:** `cargo nextest run -p lotar-agent agent_usage_history` (7 passed), `npm run test:ui:agent -- view/__tests__/SprintsList.noopMutations.spec.ts` (7 passed), `npm run lint` (exit 0) and `npm run test:smoke:agent -- smoke/tests/ui.insights.smoke.spec.ts -t "per sprint"` (passed).
     - **Screenshots:** both before/after sheets are attached, light and dark at 1920, 1440 and 390 px; no problems. My own after shots come from a scratch workspace: the Sprints page shows `$1.50 · 2 jobs` and `$3.40 · 1 job`, which wraps cleanly at 390 px. Insights → Agents split by Sprint shows a legend of `Sprint 2` / `Agent Sprint` / `(none)`. `lotar agent usage --by sprint` adds up to the total.
     - **Minor findings:** none filed.
+- date: 2026-12-10T05:18:25.220956+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1297` onto `main` conflicts in `crates/lotar-agent/src/services/agent_usage_history.rs`; lotar aborted the rebase, `agent/DEV-1297` is unchanged.
+
+    - Rebase onto `main` changed nothing (`d07420f13af7`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `d07420f13af7`: https://github.com/localtaskrepo/lotar/actions/runs/48476878265
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48476878265'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48476878265'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48476878265'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e7aadb26d68470484d63aa6ced7cea4b1541dc4e59f5071cee7ef97fbabb691
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A163e5821c8c0b05ba7c0ad2869e137103fa12a65a8e762bc155e9bf79800a83a

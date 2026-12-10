@@ -184,7 +184,8 @@ const METRICS: Record<
 }
 const metric = ref<MetricKey>('cost')
 
-type SplitKey = 'none' | Extract<AgentUsageDimension, 'project' | 'profile' | 'provider' | 'model' | 'kind'>
+type SplitKey =
+  'none' | Extract<AgentUsageDimension, 'project' | 'profile' | 'provider' | 'model' | 'kind' | 'sprint' | 'release'>
 const SPLIT_OPTIONS: Array<{ value: SplitKey; label: string }> = [
   { value: 'none', label: 'Nothing' },
   { value: 'project', label: 'Project' },
@@ -192,6 +193,8 @@ const SPLIT_OPTIONS: Array<{ value: SplitKey; label: string }> = [
   { value: 'provider', label: 'Provider' },
   { value: 'model', label: 'Model' },
   { value: 'kind', label: 'Round' },
+  { value: 'sprint', label: 'Sprint' },
+  { value: 'release', label: 'Release' },
 ]
 const split = ref<SplitKey>('none')
 const splitOptions = computed(() => SPLIT_OPTIONS.filter((option) => option.value !== 'project' || !project.value))
@@ -267,10 +270,12 @@ const usageSeries = computed<ColumnSeries[]>(() => {
     const group = row.split ?? '(none)'
     byGroup.set(group, (byGroup.get(group) ?? 0) + value(row))
   }
+  // Sprints and releases split by ID and show their names.
+  const names = new Map(rows.map((row) => [row.split ?? '(none)', row.split_label ?? row.split ?? '(none)']))
   const ranked = [...byGroup.entries()].sort((a, b) => b[1] - a[1]).map(([group]) => group)
   const top = ranked.slice(0, ranked.length > 4 ? 3 : 4)
   const series: ColumnSeries[] = top.map((group) => ({
-    label: group,
+    label: names.get(group) ?? group,
     values: sum((row) => (row.split ?? '(none)') === group),
   }))
   if (ranked.length > top.length) {

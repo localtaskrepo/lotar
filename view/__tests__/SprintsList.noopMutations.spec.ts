@@ -28,6 +28,7 @@ const api = vi.hoisted(() => ({
     sprintAdd: vi.fn(),
     sprintRemove: vi.fn(),
     showConfig: vi.fn(async () => ({})),
+    agentUsage: vi.fn(),
 }))
 
 vi.mock('../api/client', () => ({ api }))
@@ -368,6 +369,57 @@ describe('SprintsList no-op drop guards (DEV-102)', () => {
         // Not a no-op: force_single would drop sprint 2, so the request goes out.
         expect(api.sprintAdd).toHaveBeenCalledTimes(1)
         expect(api.sprintAdd.mock.calls[0]![0]).toMatchObject({ sprint: 1, force_single: true })
+        wrapper.unmount()
+    })
+})
+
+describe('SprintsList agent cost (DEV-1297)', () => {
+    const totals = { jobs: 0, priced_jobs: 0, list_price_cost_usd: 0 }
+
+    beforeEach(() => {
+        localStorage.clear()
+        localStorage.setItem('lotar.sprints.window.v2', 'all')
+        sprintsStore.sprints.value = [
+            { id: 1, display_name: 'Alpha', state: 'active', created: '2026-01-01T00:00:00Z' },
+            { id: 2, display_name: 'Beta', state: 'active', created: '2026-01-02T00:00:00Z' },
+        ]
+        api.listTasks
+            .mockReset()
+            .mockResolvedValue({ status: 'ok', count: 0, total: 0, limit: 1000, offset: 0, tasks: [] })
+    })
+
+    afterEach(() => {
+        sprintsStore.sprints.value = []
+        api.agentUsage.mockReset()
+    })
+
+    it("shows each sprint's agent cost and jobs, and none for a sprint without jobs", async () => {
+        api.agentUsage.mockResolvedValue({
+            group: 'sprint',
+            totals,
+            rows: [
+                { ...totals, key: '1', label: 'Alpha', jobs: 3, priced_jobs: 3, list_price_cost_usd: 1.5 },
+                { ...totals, key: '(none)', jobs: 4, priced_jobs: 4, list_price_cost_usd: 9 },
+            ],
+        })
+        const wrapper = mount(SprintsList)
+        await flushPromises()
+
+        expect(api.agentUsage).toHaveBeenCalledWith({ group: 'sprint' })
+        const alpha = wrapper.find('[data-sprint-id="1"] [data-testid="sprint-agent-cost"]')
+        expect(alpha.text()).toContain('Agent cost')
+        expect(alpha.text()).toContain('$1.50 · 3 jobs')
+        expect(wrapper.find('[data-sprint-id="2"] [data-testid="sprint-agent-cost"]').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('a failed usage request leaves the sprints without a cost', async () => {
+        api.agentUsage.mockRejectedValue(new Error('offline'))
+        const wrapper = mount(SprintsList)
+        await flushPromises()
+
+        expect(wrapper.find('[data-sprint-id="1"]').exists()).toBe(true)
+        expect(wrapper.find('[data-testid="sprint-agent-cost"]').exists()).toBe(false)
         wrapper.unmount()
     })
 })

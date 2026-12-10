@@ -1972,11 +1972,26 @@ export interface AgentUsageTotals {
 /** One group of an agent usage report; `split` is the second grouping's value when one was asked. */
 export interface AgentUsageRow extends AgentUsageTotals {
     key: string
+    /** The name of a sprint or release key: the sprint's label or "Sprint 3", the release's version. */
+    label?: string
     split?: string
+    /** The name of a sprint or release split. */
+    split_label?: string
 }
 
 export type AgentUsageDimension =
-    'day' | 'week' | 'project' | 'ticket' | 'profile' | 'kind' | 'runner' | 'provider' | 'model' | 'outcome'
+    | 'day'
+    | 'week'
+    | 'project'
+    | 'ticket'
+    | 'profile'
+    | 'kind'
+    | 'runner'
+    | 'provider'
+    | 'model'
+    | 'outcome'
+    | 'sprint'
+    | 'release'
 
 /** `GET /api/agent-usage`. */
 export interface AgentUsageReport {

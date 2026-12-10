@@ -810,8 +810,14 @@ pub struct AgentUsageTotals {
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AgentUsageRow {
     pub key: String,
+    /// The name of a sprint or release key (DEV-1297): a sprint's label or "Sprint 3", a release's version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub split: Option<String>,
+    /// The name of a sprint or release split.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split_label: Option<String>,
     #[serde(flatten)]
     pub totals: AgentUsageTotals,
 }

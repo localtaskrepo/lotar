@@ -434,7 +434,16 @@ impl AgentHandler {
             ]);
             row
         };
-        let mut rows: Vec<Vec<String>> = report.rows.iter().map(|row| cells(&row.key, row.split.as_deref(), &row.totals)).collect();
+        // A sprint or release shows its ID and name: `3 Sprint 3`, `18 0.16.5`.
+        let named = |key: &str, label: Option<&str>| label.map_or_else(|| key.to_string(), |label| format!("{key} {label}"));
+        let mut rows: Vec<Vec<String>> = report
+            .rows
+            .iter()
+            .map(|row| {
+                let split = row.split.as_deref().map(|split| named(split, row.split_label.as_deref()));
+                cells(&named(&row.key, row.label.as_deref()), split.as_deref(), &row.totals)
+            })
+            .collect();
         rows.push(cells("TOTAL", None, &report.totals));
         let widths: Vec<usize> =
             (0..header.len()).map(|column| rows.iter().chain([&header]).map(|row| row[column].chars().count()).max().unwrap_or(0)).collect();

@@ -323,7 +323,9 @@
                 "runner",
                 "provider",
                 "model",
-                "outcome"
+                "outcome",
+                "sprint",
+                "release"
               ]
             },
             "description": "Dimension to group by (default `day`; `week` starts Monday, UTC)."
@@ -343,7 +345,9 @@
                 "runner",
                 "provider",
                 "model",
-                "outcome"
+                "outcome",
+                "sprint",
+                "release"
               ]
             },
             "description": "Second dimension dividing each group."
@@ -11020,11 +11024,19 @@
             "properties": {
               "key": {
                 "type": "string",
-                "description": "The group's day, week, project, ticket, profile, round, runner, provider, model or outcome; `(none)` when the job had none."
+                "description": "The group's day, week, project, ticket, profile, round, runner, provider, model, outcome, sprint ID or release ID; `(none)` when the job had none."
+              },
+              "label": {
+                "type": "string",
+                "description": "The name of a sprint or release key: the sprint's label or `Sprint <ID>`, the release's version."
               },
               "split": {
                 "type": "string",
                 "description": "The second grouping's value, when `split` was asked."
+              },
+              "split_label": {
+                "type": "string",
+                "description": "The name of a sprint or release split."
               }
             },
             "required": [
@@ -11048,7 +11060,9 @@
               "runner",
               "provider",
               "model",
-              "outcome"
+              "outcome",
+              "sprint",
+              "release"
             ]
           },
           "split": {
@@ -11063,7 +11077,9 @@
               "runner",
               "provider",
               "model",
-              "outcome"
+              "outcome",
+              "sprint",
+              "release"
             ]
           },
           "totals": {

@@ -1,11 +1,10 @@
 title: 'Agent usage: moved tickets lose earlier-ID jobs in the Agents lens''s cost per done ticket and in review → fix rounds'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T22:01:58.408728+00:00
-modified: 2026-12-10T04:51:43.435024+00:00
+modified: 2026-12-10T05:15:20.605547+00:00
 relationships:
   depends_on:
   - DEV-1293
@@ -13,6 +12,7 @@ relationships:
   - DEV-1293
   - DEV-183
   - DEV-1
+  - DEV-1275
 comments:
 - date: 2026-12-09T22:03:58.621431+00:00
   author: claude
@@ -60,9 +60,45 @@ comments:
     - End to end: a scratch workspace with `OPS-1` moved to `DEV-1` (review as OPS-1, fix as DEV-1): `lotar agent usage --by ticket` gives `DEV-1` 3 jobs, $3.50, 1 round. Insights → Agents for DEV at 1440 px (dark) shows the same in "Cost per done ticket" and "1 round: 1"; the period cards stay DEV-only, as documented.
     - Screenshots: the fix agent attached none. The change only alters a data query, so the layout is the same; I took my own after screenshot instead. Not blocking.
     - No minor findings filed.
+- date: 2026-12-10T05:06:30.080837+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1300` is in `main`.
+
+    - Rebase onto `main` changed nothing (`c677dc54333e`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `c677dc54333e`: https://github.com/localtaskrepo/lotar/actions/runs/48475477473
+    - Fast-forwarded `main` to `c677dc54333e`
+    - Amended the pending `.tasks` changes into the merged commit: `cb4e0c0f7bfe`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: cb4e0c0f7
+      what: 'DEV-1300 Agent usage: moved tickets lose earlier-ID jobs in the Agents lens''s cost per done ticket and in review → fix rounds'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48475477473'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48475477473'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48475477473'
+- date: 2026-12-10T05:15:06.980049+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: cb4e0c0f7bfe1a1ff2f52464f7c904a03a631151
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A61da4e47f1a800a3dac635178c71c4ab7c1d8c9514c7b26b26497edfe7190f93
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aebaa437d39e37370ec50c711eb435b24873eb4a2b5934933fc0e8c3d5b774a42
+releases:
+- 28
 description: |-
   Found in review of DEV-1293.
 
@@ -161,3 +197,36 @@ history:
   - field: tags
     old: agent, ui, review-passed
     new: agent, ui
+- at: 2026-12-10T05:06:31.163274+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, ui
+    new: agent, ui, live-pending
+- at: 2026-12-10T05:15:02.467605+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T05:15:07.257470+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-10T05:15:09.512009+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, ui, live-pending
+    new: agent, ui
+- at: 2026-12-10T05:15:12.713174+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T05:15:20.605547+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

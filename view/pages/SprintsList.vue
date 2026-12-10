@@ -356,6 +356,10 @@
                   <span class="meta-label">Capacity</span>
                   <span class="meta-value">{{ capacitySummary(sprint) }}</span>
                 </div>
+                <div v-if="agentCostSummary(sprint.id)" class="meta-item" data-testid="sprint-agent-cost">
+                  <span class="meta-label">Agent cost</span>
+                  <span class="meta-value">{{ agentCostSummary(sprint.id) }}</span>
+                </div>
                 <div v-if="overdueLimitLookup.get(sprint.id)" class="meta-item">
                   <span class="meta-label">Overdue</span>
                   <span class="meta-value">{{ overdueLimitLookup.get(sprint.id) }}</span>
@@ -787,6 +791,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
 import type {
+  AgentUsageRow,
   SprintAssignmentRequest,
   SprintBurndownResponse,
   SprintListItem,
@@ -1505,6 +1510,31 @@ function capacitySummary(sprint: SprintListItem): string {
   return `${hours} h`
 }
 
+// Each sprint's agent jobs and their list-price cost, from the usage history (DEV-1297).
+const agentCostBySprint = ref(new Map<number, AgentUsageRow>())
+const agentCostFormat = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' })
+let agentCostGeneration = 0
+
+async function refreshAgentCost() {
+  const current = ++agentCostGeneration
+  try {
+    const report = await api.agentUsage({ group: 'sprint' })
+    if (current !== agentCostGeneration || disposed) return
+    agentCostBySprint.value = new Map(
+      report.rows.filter((row) => /^\d+$/.test(row.key)).map((row) => [Number(row.key), row]),
+    )
+  } catch {
+    // The cost is extra information: the page without it is still complete.
+  }
+}
+
+function agentCostSummary(sprintId: number): string {
+  const row = agentCostBySprint.value.get(sprintId)
+  if (!row?.jobs) return ''
+  const cost = row.priced_jobs ? agentCostFormat.format(row.list_price_cost_usd) : 'not priced'
+  return `${cost} · ${row.jobs} ${row.jobs === 1 ? 'job' : 'jobs'}`
+}
+
 const backlogTasks = computed(() =>
   tasks.value.filter((task) => !(Array.isArray(task.sprints) && task.sprints.length > 0)),
 )
@@ -1958,7 +1988,7 @@ async function refreshAll(force = false) {
   } catch (error: unknown) {
     showToast(errorMessage(error) || 'Failed to load sprints')
   }
-  await Promise.all([refreshTasks(), refreshBacklogOrder()])
+  await Promise.all([refreshTasks(), refreshBacklogOrder(), refreshAgentCost()])
 }
 
 async function refreshBacklogOrder() {
