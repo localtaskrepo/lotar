@@ -1,11 +1,10 @@
 title: An automation.yml can turn off all of its instance's shared rules with one switch
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T10:41:47.562127+00:00
-modified: 2026-12-10T11:50:21.012618+00:00
+modified: 2026-12-10T11:59:08.185147+00:00
 relationships:
   blocks:
   - DEV-1308
@@ -15,6 +14,7 @@ relationships:
   - DEV-1304
   - DEV-1261
   - DEV-1303
+  - DEV-1275
 comments:
 - date: 2026-12-10T11:00:55.408052+00:00
   author: claude
@@ -191,6 +191,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48534638190'
+- date: 2026-12-10T11:58:54.979090+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: de6fb1f4c13a1b9f1566e9023b88b18d2605ef9c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52b22be1c15233938e281a6224557f722af53beebfbaf30678950ef1dba29495
 - attachment: DEV-1305-after-automations-dark-1440.e9003e5d708005a40d62cf5e21752c10.webp
@@ -217,6 +227,8 @@ references:
 - attachment: DEV-1305-before-config-light-1440.4440132f514b685e4cb27bf0188c679d.webp
 - attachment: DEV-1305-before-config-light-1920.39deac134c1ff99899cf1e1ddb1cd60d.webp
 - attachment: DEV-1305-before-config-light-390.0c12ca5e42ddf62d7d8b6772fc0501fc.webp
+releases:
+- 28
 description: |-
   A project file in the instance's own folder (standards' `.tasks/INBOX/automation.yml`) merges with the instance's shared rules, and the only way to opt out is one `enabled: false` entry per shared rule. standards needs its INBOX project to keep running only its own triage rules once the shared rules move into the instance (STD-838, step 4 of STD-541).
 
@@ -244,7 +256,6 @@ description: |-
 tags:
 - backend
 - ui
-- live-pending
 history:
 - at: 2026-12-10T10:41:48.721672+00:00
   actor: claude
@@ -496,3 +507,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1303"]}'
+- at: 2026-12-10T11:58:53.711171+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T11:58:55.230890+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-10T11:58:56.658399+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, ui, live-pending
+    new: backend, ui
+- at: 2026-12-10T11:58:58.569841+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T11:59:08.185147+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

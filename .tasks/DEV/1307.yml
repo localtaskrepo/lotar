@@ -1,14 +1,14 @@
 title: Read config provenance keys once per inspect request
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-10T11:19:09.392042+00:00
-modified: 2026-12-10T11:32:20.278934+00:00
+modified: 2026-12-10T11:58:49.108845+00:00
 relationships:
   related:
   - DEV-1303
+  - DEV-1275
 comments:
 - date: 2026-12-10T11:22:09.337336+00:00
   author: claude
@@ -133,8 +133,52 @@ comments:
       result: not_run
       reason: merge CI runs smoke
     next: Merge CI for DEV-1307. When rebasing DEV-1303, keep the single context build and profile label loop, update the test Layers initializer, and rerun both tickets’ config coverage.
+- date: 2026-12-10T11:57:27.089094+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1307` is in `main`.
+
+    - Rebase onto `main` changed nothing (`c25739923fcb`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `c25739923fcb`: https://github.com/localtaskrepo/lotar/actions/runs/48537919024
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1307` onto `main` (`de6fb1f4c13a`): `3616a74c5db8`
+    - The CI run passed on `c25739923fcb`, and the rebase onto `main` was clean: `3616a74c5db8` landed without a new run
+    - Fast-forwarded `main` to `3616a74c5db8`
+    - Amended the pending `.tasks` changes into the merged commit: `12ee2a52ffa2`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[config:provenance-reparse]`
+  report:
+    commits:
+    - hash: de6fb1f4c
+      what: DEV-1305 An automation.yml can turn off all of its instance's shared rules with one switch
+    - hash: 12ee2a52f
+      what: DEV-1307 Read config provenance keys once per inspect request
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48537919024, on `c25739923fcb` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48537919024, on `c25739923fcb` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48537919024, on `c25739923fcb` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-10T11:58:42.857599+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 12ee2a52ffa24d6441e884e5d5cd4b63aae731ec
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af05c83d18b59175d96c8f44ad6f120dc5315188ba67ed2837ff249c0c0e1ad64
+releases:
+- 28
 description: |-
   DEV-1303 adds repository and instance key-presence reads to GlobalScopeContext::new in crates/lotar-core/src/config/source_labels.rs. build_global_source_labels_with_port constructs that context inside the per-field callback, so global config explain and REST inspect reread and reparse the same files for each field (on main already the home ~/.lotar key read). Construct the context before the callback, as the project-source builder already does, and verify gate and profile labels stay the same.
 
@@ -142,8 +186,6 @@ description: |-
   - [ ] build_global_source_labels_with_port builds one GlobalScopeContext per call, before populate_source_labels, like build_project_source_labels_with_port.
   - [ ] Global labels (config show explain, REST config inspect) are unchanged for every field, including home/global/instance/env/default; existing source_labels and config inspect tests pass.
   - [ ] No behavior change: a missing or unreadable layer file still yields the same labels as before (read once instead of per field).
-tags:
-- review-returned
 custom_fields:
   finding: config:provenance-reparse
 history:
@@ -237,3 +279,36 @@ history:
   - field: tags
     old: review-returned, review-passed
     new: review-returned
+- at: 2026-12-10T11:57:28.817605+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending
+- at: 2026-12-10T11:58:41.712403+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T11:58:43.150859+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-10T11:58:44.581042+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-10T11:58:46.239721+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T11:58:49.108845+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

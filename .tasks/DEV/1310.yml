@@ -1,14 +1,28 @@
 title: Quote agent profile names in config show YAML
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-10T11:49:28.335268+00:00
-modified: 2026-12-10T11:49:29.230001+00:00
+modified: 2026-12-10T11:58:22.016466+00:00
 relationships:
+  depends_on:
+  - DEV-1303
   related:
   - DEV-1303
+comments:
+- date: 2026-12-10T11:58:14.231224+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1303 to land on main: the code to fix isn't there yet.
+
+    - The agent profile rendering (`render.rs:328-330`, `write_scalar_line(..., name, ...)`) exists only on `agent/DEV-1303`; `main` has no `agents` block in `crates/lotar-lib/src/cli/handlers/config/render.rs`.
+    - DEV-1303 is in Merging (`git merge-base --is-ancestor agent/DEV-1303 main`: not merged).
+    - Added depends-on DEV-1303 and tag `waits`; no commits on `agent/DEV-1310`.
+    - Fix plan once it lands: emit the profile name through `yaml_scalar(name)` as key, plus a CLI test parsing the YAML for `"team: fix"`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1549dedb2656f6d923edf829a9b4ed8792813a68b77b7d5a6da721a92d84c225
 description: |-
   DEV-1303 adds agent profile provenance to the CLI config YAML. In crates/lotar-lib/src/cli/handlers/config/render.rs:330 the renderer writes the profile name as a bare mapping key. A valid config with the quoted profile name "team: fix" renders the invalid YAML line `team: fix: { runner: command } # (instance)`. Reproduced with the built CLI using a scratch named instance.
 
@@ -17,6 +31,7 @@ description: |-
   - [ ] A CLI regression test parses the rendered YAML for a quoted name containing a colon and checks the original key.
 tags:
 - agent
+- waits
 custom_fields:
   finding: config:explain-profile-yaml
 history:
@@ -30,3 +45,31 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-10T11:57:53.886413+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T11:57:55.926436+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1549dedb2656f6d923edf829a9b4ed8792813a68b77b7d5a6da721a92d84c225
+- at: 2026-12-10T11:58:13.639081+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1303"]}'
+- at: 2026-12-10T11:58:14.095558+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, waits
+- at: 2026-12-10T11:58:22.016466+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

@@ -407,8 +407,9 @@ impl AutomationService {
 
     /// A line saying the instance's shared rules are off or cut to a list for
     /// a project (else the repository), naming the file whose `shared:` says
-    /// so (DEV-1305); `None` when the folder takes them all or no instance
-    /// serves it.
+    /// so (DEV-1305) and, for a list, which allowed rules an own rule of the
+    /// same name replaces or turns off (DEV-1308); `None` when the folder
+    /// takes them all or no instance serves it.
     pub fn shared_rules_note(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<Option<String>> {
         let (own, scope, shared) = load_own_and_shared_automation(tasks_dir, project)?;
         let (Some(shared), Some(setting)) = (shared, own.automation.shared()) else {
@@ -426,10 +427,32 @@ impl AutomationService {
                 Some(format!("The instance's {total} shared automation rule(s) are off here: `shared: false` in {file}."))
             }
             crate::automation::types::SharedRules::Only(_) => {
-                let kept: Vec<&str> =
-                    shared.automation.rules().iter().filter(|rule| setting.keeps(rule.name.as_deref())).filter_map(|rule| rule.name.as_deref()).collect();
-                let kept = if kept.is_empty() { "none".to_string() } else { kept.join(", ") };
-                Some(format!("Of the instance's {total} shared automation rule(s) only these apply here: {kept} (`shared:` in {file})."))
+                // An own rule with an allowed rule's name takes its place, as `merge_shared_rules` does (DEV-1308).
+                let (mut allowed, mut replaced, mut off) = (Vec::new(), Vec::new(), Vec::new());
+                for kept in shared.automation.rules().iter().filter(|rule| setting.keeps(rule.name.as_deref())) {
+                    // A blank name, which `shared: [""]` keeps, names no own rule that could take its place.
+                    let Some(name) = rule_name(kept) else {
+                        allowed.push("a rule with a blank name".to_string());
+                        continue;
+                    };
+                    match own.automation.rules().iter().find(|rule| rule_name(rule).as_deref() == Some(name.as_str())) {
+                        Some(rule) if rule.enabled == Some(false) => off.push(name.clone()),
+                        Some(_) => replaced.push(name.clone()),
+                        None => {}
+                    }
+                    allowed.push(name);
+                }
+                let allowed = if allowed.is_empty() { "none".to_string() } else { allowed.join(", ") };
+                let mut note = format!("Of the instance's {total} shared automation rule(s), `shared:` in {file} allows {allowed}.");
+                let overrides: Vec<String> = [("replaces", replaced), ("turns off", off)]
+                    .into_iter()
+                    .filter(|(_, names)| !names.is_empty())
+                    .map(|(verb, names)| format!("{verb} {}", names.join(", ")))
+                    .collect();
+                if !overrides.is_empty() {
+                    note.push_str(&format!(" A rule of the same name here {}.", overrides.join(" and ")));
+                }
+                Some(note)
             }
         })
     }
@@ -2035,18 +2058,22 @@ fn load_own_and_shared_automation(tasks_dir: &Path, project: Option<&str>) -> Lo
     Ok((own, scope, shared))
 }
 
+/// A rule's trimmed name, `None` when it has none: an own rule takes the place of the shared rule it names.
+fn rule_name(rule: &AutomationRule) -> Option<String> {
+    rule.name.as_deref().map(str::trim).filter(|name| !name.is_empty()).map(str::to_string)
+}
+
 /// The instance's shared rules with a folder's own: of the shared rules its
 /// `shared:` takes (DEV-1305), an own rule with a shared rule's name takes
 /// its place (with `enabled: false`, turns it off), the other own rules
 /// follow, in their order.
 fn merge_shared_rules(shared: &AutomationFile, own: &AutomationFile) -> AutomationFile {
     let own_rules = own.automation.rules();
-    let named = |rule: &AutomationRule| rule.name.as_deref().map(str::trim).filter(|name| !name.is_empty()).map(str::to_string);
     let taken = |rule: &&AutomationRule| own.automation.shared().is_none_or(|setting| setting.keeps(rule.name.as_deref()));
     let mut replaced = vec![false; own_rules.len()];
     let mut rules = Vec::with_capacity(shared.automation.rules().len() + own_rules.len());
     for rule in shared.automation.rules().iter().filter(taken) {
-        let replacement = named(rule).and_then(|name| own_rules.iter().position(|candidate| named(candidate).as_deref() == Some(name.as_str())));
+        let replacement = rule_name(rule).and_then(|name| own_rules.iter().position(|candidate| rule_name(candidate).as_deref() == Some(name.as_str())));
         match replacement {
             Some(index) => {
                 replaced[index] = true;
@@ -5948,7 +5975,33 @@ mod instance_tests {
         assert_eq!(names, ["Notify", "Close", "Mine"]);
         assert!(automation_persistence::to_canonical_yaml(&file).unwrap().contains("comment: own"), "the own Close replaces the shared one");
         let note = AutomationService::shared_rules_note(&app, None).unwrap().unwrap();
-        assert!(note.contains("only these apply here: Notify, Close"), "{note}");
+        assert!(note.contains("`shared:` in") && note.contains("automation.yml allows Notify, Close"), "{note}");
+        assert!(note.contains("A rule of the same name here replaces Close."), "{note}");
+    }
+
+    /// DEV-1308: an allowed shared rule that a disabled own rule replaces doesn't run, and the note says so.
+    #[test]
+    fn the_shared_rules_note_names_an_allowed_rule_a_disabled_own_rule_turns_off() {
+        let (_temp, _hub, app) = setup(Some(&[rule("Triage", "shared"), rule("Notify", "shared")].concat()), None);
+        let own = format!("automation:\n  shared: [Triage]\n  rules:\n{}      enabled: false\n", rule("Triage", "own"));
+        std::fs::write(app.join("automation.yml"), own).unwrap();
+        let (file, _) = load_effective_automation(&app, None, None).unwrap();
+        assert_eq!(file.automation.rules().iter().map(|rule| rule.enabled).collect::<Vec<_>>(), [Some(false)]);
+        let note = AutomationService::shared_rules_note(&app, None).unwrap().unwrap();
+        assert!(note.starts_with("Of the instance's 2 shared automation rule(s), `shared:` in "), "{note}");
+        assert!(note.contains("automation.yml allows Triage. A rule of the same name here turns off Triage."), "{note}");
+        assert!(!note.contains("apply here"), "{note}");
+    }
+
+    /// DEV-1308 review: `shared: [""]` keeps a shared rule with a blank name, so the note can't say "allows none".
+    #[test]
+    fn the_shared_rules_note_names_an_allowed_rule_with_a_blank_name() {
+        let shared = format!("{}{}", rule("Triage", "shared").replace("name: Triage", "name: \"\""), rule("Notify", "shared"));
+        let (_temp, _hub, app) = setup(Some(&shared), None);
+        std::fs::write(app.join("automation.yml"), "automation:\n  shared: [\"\"]\n  rules: []\n").unwrap();
+        assert_eq!(names(&app, None), [""]);
+        let note = AutomationService::shared_rules_note(&app, None).unwrap().unwrap();
+        assert!(note.contains("automation.yml allows a rule with a blank name."), "{note}");
     }
 
     #[test]

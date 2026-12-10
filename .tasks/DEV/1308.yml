@@ -1,15 +1,228 @@
 title: Shared-rule allowlist explanation says disabled overrides apply
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-10T11:19:16.299547+00:00
+modified: 2026-12-10T12:08:07.083501+00:00
 relationships:
   depends_on:
   - DEV-1305
+  related:
+  - DEV-797
+comments:
+- date: 2026-12-10T12:02:40.886108+00:00
+  author: claude
+  text: |-
+    Allowlist note now says what's allowed and what own rules override, not "only these apply".
+
+    - `shared_rules_note` in `crates/lotar-agent/src/services/automation_service.rs`: "Of the instance's 2 shared automation rule(s), `shared:` in <file> allows Triage. A rule of the same name here turns off Triage." (also "replaces X" for an enabled override)
+    - Name matching shared with `merge_shared_rules` via a new `rule_name` helper
+    - New test `the_shared_rules_note_names_an_allowed_rule_a_disabled_own_rule_turns_off` failed first, passes now; list test updated
+    - Both CLIs checked end to end on a scratch instance: `automation simulate --ticket AP-1 --event created` and `config show --explain` print the new line
+    - `docs/help/automation.md` line on these notes updated
+  report:
+    commits:
+    - hash: 2629f8662
+      what: allowlist note names allowed rules and the ones an own rule replaces or turns off
+    checks:
+    - command: cargo nextest run -p lotar-agent shared
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: 'e2e: automation simulate + config show --explain with shared: [Triage] and disabled own Triage'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge agent lands agent/DEV-1308
+- date: 2026-12-10T12:04:19.999250+00:00
+  author: codex
+  text: |-
+    Review: blocking. Both CLI notes say “allows none” for a valid allowlist that keeps a rule.
+
+    - `crates/lotar-agent/src/services/automation_service.rs:433` filters the displayed allowlist through `rule_name`, which drops blank names. The merge still keeps an explicit `name: ""` with `shared: [""]`. In a scratch hub, `config validate` passed and `automation simulate --ticket AP-1 --event created` matched the rule and showed its tag action, while it and `config show --explain` both said “allows none”. Use the rules kept by the allowlist for display, label a blank name explicitly, and use normalized names only for override lookup.
+    - Both commands showed the source path and the disabled `Triage` override in the original case. The fix log shows the regression test failing on the old wording before the fix.
+    - Reviewed the full diff, touched-file history, DEV-1305, STD-838 and the DEV-797 check decision. No files or commits changed in the worktree.
+  report:
+    commits:
+    - hash: 2629f8662
+      what: reviewed the shared-rule explanation
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent shared
+      result: passed
+      reason: 9 tests
+    - command: cargo build --bin lotar
+      result: passed
+    - command: scratch CLI disabled override
+      result: passed
+    - command: scratch CLI blank-name allowlist
+      result: failed
+      reason: both explanations say allows none while simulation matches the rule
+    - command: npm test
+      result: not_run
+      reason: full merge suite
+    - command: npm run smoke
+      result: not_run
+      reason: full merge suite
+    next: Make the allowlist text account for every rule kept by shared selection, and cover an explicit blank name.
+- date: 2026-12-10T12:05:47.956981+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: `shared: [""]` now shows "allows a rule with a blank name", not "allows none".
+
+    - Review read HEAD `2629f8662`; amended to `ace3bc565`
+    - `shared_rules_note` in `crates/lotar-agent/src/services/automation_service.rs` walks the rules the allowlist keeps; a blank name gets the label, normalized names are only used to find own overrides
+    - New test `the_shared_rules_note_names_an_allowed_rule_with_a_blank_name` failed with "allows none" first, passes now
+    - Scratch hub e2e: `automation simulate --ticket AP-1 --event created` matches the blank-named rule and both it and `config show --explain` say "allows a rule with a blank name"
+  report:
+    commits:
+    - hash: ace3bc565
+      what: allowlist note lists every kept rule, a blank name included
+    checks:
+    - command: cargo nextest run -p lotar-agent shared blank_name
+      result: passed
+      reason: 10 tests
+    - command: npm run lint
+      result: passed
+    - command: 'e2e: shared: [""] via automation simulate + config show --explain'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Review again
+- date: 2026-12-10T12:07:58.150368+00:00
+  author: codex
+  text: |-
+    Review: passed for `ace3bc565`.
+
+    - Both CLI commands name the source `automation.yml`. They report that the allowlist permits `Triage` and the local rule turns it off. Simulation matched no rules.
+    - With `shared: [""]`, both commands report the blank-named rule and simulation shows its tag action. The fix log records both regression tests failing before their fixes.
+    - Reviewed the full diff, recent history for both files, DEV-1305, STD-838 and the DEV-797 check decision. No findings or follow-up tickets. Worktree is clean.
+  report:
+    commits:
+    - hash: ace3bc565
+      what: reviewed the shared-rule explanation and blank-name fix
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent shared blank_name
+      result: passed
+      reason: 10 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo build --bin lotar
+      result: passed
+    - command: scratch CLI config validate, automation simulate and config show --explain
+      result: passed
+      reason: disabled override and blank-name allowlist
+    - command: npm test
+      result: not_run
+      reason: full merge suite
+    - command: npm run smoke
+      result: not_run
+      reason: full merge suite
+    next: Merge checks
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ddda17282cded333c624fb208f71c5a1929a480d597e5514210b96e3269698f
 description: |-
   In DEV-1305, `shared_rules_note` at `crates/lotar-agent/src/services/automation_service.rs:428` says an allowlisted shared rule applies even if the project replaces it with an `enabled: false` rule. Reproduced on `46fac5d9c` with `shared: [Triage]` and a disabled local `Triage`: `automation simulate --ticket HUB-1 --event created` says “only these apply here: Triage” then “No automation rules matched”. The filter and override work correctly.
 
   Done when both CLI explanations describe the reported names as allowed before local overrides, or list what remains after overrides. Cover the disabled override and keep the source file path in the note.
 tags:
 - backend
+- review-returned
+history:
+- at: 2026-12-10T11:59:05.842505+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-10T11:59:05.983766+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T11:59:13.688976+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ddda17282cded333c624fb208f71c5a1929a480d597e5514210b96e3269698f
+- at: 2026-12-10T12:02:54.897284+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T12:04:20.363064+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-797"]}'
+- at: 2026-12-10T12:04:24.329662+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-blocked
+- at: 2026-12-10T12:04:30.640522+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, review-blocked
+    new: backend, review-returned
+- at: 2026-12-10T12:04:35.164658+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T12:06:15.890110+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T12:08:01.895179+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, review-returned, review-passed
+- at: 2026-12-10T12:08:07.083501+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-returned, review-passed
+    new: backend, review-returned

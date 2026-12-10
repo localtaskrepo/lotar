@@ -39,7 +39,7 @@ automation:
 - Only the file lotar picks for the scope counts (the project's, else home, else the repository's): a project file without `shared:` takes all shared rules even when the repository file says `shared: false`.
 - In the server folder's repository file, which holds the shared rules, `shared:` changes nothing.
 - A `shared:` that isn't `true`, `false` or a list of names is reported, and the shared rules apply; `lotar config validate` fails on it.
-- `lotar automation simulate` and `lotar config show --explain` print a line when the scope takes none or only some of the shared rules, naming the file.
+- `lotar automation simulate` and `lotar config show --explain` print a line when the scope takes none or only some of the shared rules, naming the file; for a list, it names the allowed rules and which of them an own rule of the same name replaces or turns off.
 
 `run` actions of the shared rules, like the instance's agent profiles, need the instance's tasks folder trusted as well: a served folder's `run` actions run only when both it and the instance are trusted (`lotar trust --tasks-dir <server folder>/.tasks`).
 

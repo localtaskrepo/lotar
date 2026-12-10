@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-10T11:50:32.885930+00:00
+modified: 2026-12-10T11:58:13.638179+00:00
 relationships:
   blocks:
   - DEV-1309
+  - DEV-1310
   related:
   - DEV-1304
   - DEV-1307
@@ -722,3 +723,8 @@ history:
   - field: tags
     old: agent, review-returned, review-returned-twice, review-returned-thrice
     new: agent, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
+- at: 2026-12-10T11:58:13.638179+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1310"]}'
