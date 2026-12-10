@@ -62,7 +62,11 @@ function getNeeds(): string[] {
 const isNoEstimate = computed(() => getNeeds().includes('effort'))
 // `agent:running,queued` covers every agent job state: waiting and paused jobs are running too.
 const AGENT_WORKING = 'running,queued'
-const isAgentWorking = computed(() => !!props.value?.agent)
+// Active only for exactly running and queued, in any order: another agent: value switches to it on click.
+const isAgentWorking = computed(() => {
+  const states = new Set(listFromCsv(String(props.value?.agent || '')).map((state) => state.toLowerCase()))
+  return states.size === 2 && states.has('running') && states.has('queued')
+})
 
 function patch(next: Partial<Record<string, string>>) {
   // An empty value clears that filter.

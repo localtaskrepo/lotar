@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-09T20:27:54.665401+00:00
-modified: 2026-12-10T00:10:54.077922+00:00
+modified: 2026-12-10T02:35:48.518020+00:00
 relationships:
   blocks:
   - DEV-1297
@@ -16,6 +16,9 @@ relationships:
   - DEV-1297
   - DEV-1300
   - DEV-1285
+  - DEV-1289
+  - DEV-1294
+  - DEV-1299
 comments:
 - date: 2026-12-09T21:11:29.680061+00:00
   author: claude
@@ -119,6 +122,51 @@ comments:
       result: not_run
       reason: code unchanged since review comment 3
     next: Review again
+- date: 2026-12-10T02:13:21.020938+00:00
+  author: claude
+  text: |-
+    Review: blocking. The screenshots and the comma are fixed, but on top of current main a contract test fails for the new endpoint.
+
+    - Read `d3f6e35aa`, the branch's HEAD. The only change since `c2065a672`, which the last full review covered, is the comma at `docs/help/serve.md:102`. It is right now.
+    - **Blocking:** main has moved 11 commits since the branch point. `cdcedf758` (DEV-1289) added `crates/lotar-lib/tests/dev82_get_conformance_test.rs`, which calls every GET in `docs/openapi.json`. The branch adds `GET /api/agent-usage` but no request recipe for it. Run on main + `d3f6e35aa` (scratch copy), `cargo nextest run -p lotar-lib --test integration -E 'test(get_conformance) | test(openapi) | test(dev82)'`: 18 passed, 1 failed:
+      `GET /api/agent-usage: no request recipe in dev82_get_conformance_test.rs`
+      The merge's `test:agent` would fail on it. Fix: rebase onto main and add a recipe arm in `recipe()` (for example `"/api/agent-usage" => Some((path.into(), q(&[("group", "project")])))`). Seed a job so the 200 body is checked against its schema, then rerun that test.
+    - `git merge-tree` main vs HEAD: no conflicts. Other main commits on the same files (DEV-1292 `types.ts`/`api_types.rs`, DEV-1294, DEV-1299) merge cleanly.
+    - **Screenshots:** all 24 are attached: before and after, light and dark, at 1920, 1440 and 390 px, for Insights → Agents and the **Agent cost** section on the task page. Read: after-insights light 1920 and dark 390, after-task light 390 and dark 1920, before-insights light 1920. No visible problem. The page background stops at the bottom of full-page shots, but the before shots show the same.
+    - **My own:** branch build on a copy of the backlog. Insights → Agents in light at 1920 and 1440 px looked fine (1203 jobs, $205.27). The task-page and dark shots didn't complete: the headless browser timed out (`os error 35`). `GET /api/agent-usage?by=project` returns 400 with a hint.
+    - Not rerun: lint, vitest, smoke (unchanged code since the last review, which ran them).
+    - Nothing new to file. [DEV-1300](https://lotar.pyxzl.net/task/DEV-1300) and [DEV-1297](https://lotar.pyxzl.net/task/DEV-1297) are already filed.
+- date: 2026-12-10T02:35:20.938497+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the branch is on current main and `/api/agent-usage` has a conformance recipe.
+
+    - Review read `d3f6e35aa`, the branch's HEAD.
+    - **Rebased** onto main `c97b41277` (11 commits): no conflicts.
+    - **Recipe:** `crates/lotar-lib/tests/dev82_get_conformance_test.rs` calls `GET /api/agent-usage?group=project&split=outcome`. The fixture writes one ended job to `@agent-logs/usage-history.jsonl`, so the 200 body has a row and is checked against its schema.
+    - `cargo nextest run -p lotar-lib --test integration -E 'test(get_conformance) | test(openapi) | test(dev82) | test(agent_usage)'`: 19 passed (was 18 passed, 1 failed).
+    - Amended commit: `f650f3d82` (signed). Diff is still well over 20 lines and tagged ui: full review.
+  report:
+    commits:
+    - hash: f650f3d82
+      what: DEV-1293 rebased onto main, conformance recipe for /api/agent-usage
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(get_conformance) | test(openapi) | test(dev82) | test(agent_usage)'
+      result: passed
+      reason: 19 of 19
+    - command: cargo nextest run --workspace -E 'test(usage)'
+      result: passed
+      reason: 70 of 70
+    - command: vitest view (config view/vitest.config.ts)
+      result: passed
+      reason: 1726 of 1726
+    - command: npm run lint
+      result: passed
+      reason: first run killed via sccache (SIGTERM), rerun with RUSTC_WRAPPER= passed; npm ci needed for knip
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
 references:
 - file: crates/lotar-agent/src/services/agent_log_service.rs
 - file: view/pages/ProjectInsights.vue
@@ -148,6 +196,7 @@ references:
 - attachment: dev1293-before-task-light-1440.ec77ecccae3504e8b555504712e83c03.png
 - attachment: dev1293-before-task-light-1920.019695f83253f2bc9aedfda182a6f2f5.png
 - attachment: dev1293-before-task-light-390.cdf41721d867c06c476200a2c3cc4c13.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ef1c92de58ab4586bf7d3592128d33d23734be64c6f4bd89bc5dd255bee8383
 description: |-
   No insight shows agent token use or cost, and lotar keeps no history to chart it from. Each job records its usage (input, cached and output tokens, cache writes, cost, list price, turns, context), shown per job and as a cost total per ticket on the Agents page. But that lives in the job logs, which go after 14 days (`agent.job_history.keep_days`) or once they pass `max_mb`; `usage.json` holds only each provider's latest limit reading (DEV-862).
 
@@ -176,6 +225,7 @@ tags:
 - ui
 - agent
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-09T20:27:56.726642+00:00
   actor: claude
@@ -410,6 +460,46 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1285"]}'
 - at: 2026-12-10T00:10:54.077922+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T02:13:21.301897+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1289","DEV-1294","DEV-1299"]}'
+- at: 2026-12-10T02:13:23.172268+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, review-returned
+    new: ui, agent, review-returned, review-blocked
+- at: 2026-12-10T02:13:32.534524+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, review-returned, review-blocked
+    new: ui, agent, review-returned, review-returned-twice
+- at: 2026-12-10T02:30:34.408415+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T02:30:58.936932+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7ef1c92de58ab4586bf7d3592128d33d23734be64c6f4bd89bc5dd255bee8383
+- at: 2026-12-10T02:35:48.518020+00:00
   actor: claude
   changes:
   - field: status

@@ -1,14 +1,17 @@
 title: t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-10T00:18:07.323578+00:00
+modified: 2026-12-10T01:26:44.147885+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
+  - harnessmux:HARN-93
+  blocks:
+  - DEV-1231
   related:
   - DEV-872
   - DEV-1231
@@ -94,12 +97,38 @@ comments:
     - key: turn
       label: accept the extra turn; lotar rewords the prompt ("if done, reply with your summary") and updates the tests and docs
     recommended: follow
+- date: 2026-12-10T00:32:21.722017+00:00
+  author: mallox
+  text: |-
+    Answer: follow (harnessmux adds an opt-in follow-only resume, released as 0.6.3; lotar keeps DEV-510 and bumps to that)
+
+    (answered in INBOX-3453)
+  answer:
+    to: 2026-12-10T00:16:29.519673+00:00
+    choice:
+    - follow
+    note: (answered in INBOX-3453)
+- date: 2026-12-10T01:05:17.930565+00:00
+  author: claude
+  text: |-
+    Waits for harnessmux HARN-93: an opt-in follow-only resume, released as 0.6.3 (owner's answer "follow", INBOX-3453).
+
+    - Filed HARN-93 in harnessmux, with the 4 failing lotar tests as its check
+    - DEV-1232 now depends on `harnessmux:HARN-93` and is tagged `waits`
+    - Branch keeps `0bb890d03` (harnessmux 0.6.2 bump and the `t3_thread_list` test fake); no code changed in this round
+    - Then: bump to 0.6.3, use the follow-only resume for t3 in `crates/lotar-agent/src/services/agent_job_service/orphans.rs`, rerun `cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan/)'`
+  report:
+    next: 'Once harnessmux 0.6.3 (HARN-93) is on crates.io: bump to it in Cargo.toml/Cargo.lock on top of 0bb890d03, resume t3 jobs follow-only in orphans.rs, rerun the t3 tests'
+- date: 2026-12-10T01:26:25.489340+00:00
+  author: claude
+  text: "Hint from DEV-1231: the shared test fake may need `t3_thread_list` too, not only dev503's\n\n- DEV-1231 redid this bump (0.6.2) before finding `0bb890d03`. Besides dev503's fake it added a `t3_thread_list` arm to the shared `crates/lotar-lib/tests/common/fake_t3_code.rs` (used by dev510, dev584, dev626), backed by the script's `thread list --project <p> --json`.\n- Not proven necessary: with both fakes, the same 4 HARN-70 tests still failed, so check after the 0.6.3 bump whether dev510's \"thread id not saved\" case needs it. The patch, so it isn't lost:\n\n```diff\ndiff --git a/crates/lotar-lib/tests/common/fake_t3_code.rs b/crates/lotar-lib/tests/common/fake_t3_code.rs\nindex 00d2e0655..44d7b68cb 100644\n--- a/crates/lotar-lib/tests/common/fake_t3_code.rs\n+++ b/crates/lotar-lib/tests/common/fake_t3_code.rs\n@@ -1,7 +1,9 @@\n //! A fake T3 Code server for a test's fake `t3` script. harnessmux 0.6.1 starts a thread through T3 Code's MCP tool\n-//! `t3_thread_launch`, not `t3 thread start` (DEV-1096); this server signs harnessmux in (the script's\n+//! `t3_thread_launch`, not `t3 thread start` (DEV-1096), and 0.6.2 looks up a thread whose id wasn't saved with\n+//! `t3_thread_list`, not `t3 thread list` (HARN-87, DEV-1231); this server signs harnessmux in (the script's\n //! `auth pairing create` makes the code) and hands the launch to the script's `thread start <project> --title <title> -`\n-//! with the message on stdin, so each test keeps its fake thread behaviour in its script.\n+//! with the message on stdin, and the list to its `thread list`, so each test keeps its fake thread behaviour in its\n+//! script.\n \n use std::collections::HashMap;\n use std::io::{BufRead as _, Read as _, Write as _};\n@@ -28,6 +30,8 @@ impl FakeT3Code {\n     /// - `t3_thread_send` runs the script's `thread send <id> -` with the message on stdin.\n     /// - `t3_thread_read` of the view `activity` answers with what the script's `thread activity <id>` prints, the run's\n     ///   activity items, and fails when it prints nothing.\n+    /// - `t3_thread_list` answers with the threads the script's `thread list --project <project> --json` prints, and\n+    ///   fails with its stderr when it fails or prints no JSON list.\n     /// - `t3_project_list` lists the project.\n     /// - Any other tool (`t3_thread_read` of the messages among them) fails, so harnessmux reads threads with\n     ///   `t3 thread show`, and\n@@ -163,6 +167,15 @@ impl Server {\n                     false => Err(String::from_utf8_lossy(&output.stderr).trim().to_string()),\n                 }\n             }\n+            \"t3_thread_list\" => {\n+                let project = self.project.display().to_string();\n+                let output =\n+                    Command::new(&self.script).args([\"thread\", \"list\", \"--project\", &project, \"--json\"]).output().map_err(|error| error.to_string())?;\n+                match serde_json::from_slice::<serde_json::Value>(&output.stdout) {\n+                    Ok(threads) if output.status.success() && threads.is_array() => Ok(serde_json::json!({\"threads\": threads, \"nextCursor\": null})),\n+                    _ => Err(format!(\"thread list: {}\", String::from_utf8_lossy(&output.stderr).trim())),\n+                }\n+            }\n             \"t3_thread_read\" if arguments[\"view\"] == \"activity\" => {\n                 let thread = arguments[\"threadId\"].as_str().unwrap_or_default();\n                 let output = Command::new(&self.script).args([\"thread\", \"activity\", thread]).output().map_err(|error| error.to_string())?;\n```"
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3
 description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
 tags:
 - health
+- waits
 custom_fields:
   finding: jobs:t3-thread-show-exit
 history:
@@ -179,3 +208,37 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-10T00:32:22.911905+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-10T01:04:33.127127+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-10T01:05:26.370680+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-10T01:05:35.264327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["harnessmux:HARN-93"]}'
+- at: 2026-12-10T01:05:43.818743+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-10T01:26:44.147885+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1231"]}'

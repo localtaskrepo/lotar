@@ -1,0 +1,30 @@
+title: Something copies lotar's Cargo.toml and Cargo.lock into $TMPDIR, which breaks every Rust repo's gate
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-10T02:39:41.459757+00:00
+modified: 2026-12-10T02:44:58.867716+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31775a0eeb8fd6456b4b5385cedff6d6243636577a45ce4b792a6fe59f7e9f49
+description: 'Found 2026-12-09 18:50 PST (chief of staff): $TMPDIR (/private/var/folders/sd/…/T) held lotar''s workspace Cargo.toml and Cargo.lock, written 17:23 PST, without crates/. The standards gate runs cargo in a temp folder under $TMPDIR, so cargo took that file as the workspace root and failed ("failed to read …/T/crates/lotar-lib/Cargo.toml"): staff''s commit and push hooks failed, and STAF-114/115 commits waited unpushed. Done on the spot: moved both files to the chief of staff''s scratchpad (stray-tmpdir-cargo), and staff''s gate passed. Check: find which job, test or script writes Cargo.toml into $TMPDIR (lotar tests, release or merge scripts around 17:23, and lotar agent list-jobs at that time). Done: it writes into a folder of its own and removes it, with a test; the gate could also refuse to run under a stray workspace file in $TMPDIR (standards gate).'
+tags:
+- health
+history:
+- at: 2026-12-10T02:39:42.486567+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T02:44:57.060401+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T02:44:58.867716+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31775a0eeb8fd6456b4b5385cedff6d6243636577a45ce4b792a6fe59f7e9f49

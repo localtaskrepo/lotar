@@ -1,11 +1,10 @@
 title: Filter tasks by agent job state (running, queued, waiting, paused) in the web UI, CLI and MCP
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T20:27:51.666792+00:00
-modified: 2026-12-10T00:09:22.724638+00:00
+modified: 2026-12-10T00:33:16.352839+00:00
 relationships:
   depends_on:
   - DEV-1291
@@ -17,6 +16,7 @@ relationships:
   - DEV-249
   - DEV-1293
   - DEV-1301
+  - DEV-1275
 comments:
 - date: 2026-12-09T22:54:10.528793+00:00
   author: claude
@@ -128,6 +128,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48435094779'
+- date: 2026-12-10T00:32:39.692140+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 5016b1105c871041cd27d1696e80759cf80786c4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - file: view/composables/useAgentActivity.ts
 - file: view/composables/useFilterGrammar.ts
@@ -146,6 +156,8 @@ references:
 - attachment: dev1292-after-light-1440.7d0c4782dca7dfbe264aa56705a06fb3.png
 - attachment: dev1292-after-light-1920.d5a6095f0358f84b0eba1b0138298d93.png
 - attachment: dev1292-after-light-390.e205eeeaddbd1db93da09bfec745dc11.png
+releases:
+- 28
 description: |-
   Tasks can't be filtered by their agent jobs. The board and list only show a badge for running or queued jobs (`view/composables/useAgentActivity.ts`, DEV-249). A filter would give views like "running and queued tickets across all projects" on the board, the task list and other pages, and from the CLI and MCP.
 
@@ -168,7 +180,6 @@ description: |-
 tags:
 - ui
 - agent
-- live-pending
 history:
 - at: 2026-12-09T20:27:53.562683+00:00
   actor: claude
@@ -354,3 +365,30 @@ history:
   - field: tags
     old: ui, agent, review-returned
     new: ui, agent, live-pending
+- at: 2026-12-10T00:32:35.896749+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T00:32:40.009404+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-10T00:32:41.903911+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-pending
+    new: ui, agent
+- at: 2026-12-10T00:32:45.292222+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T00:33:16.352839+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

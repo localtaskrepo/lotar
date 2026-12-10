@@ -1,19 +1,21 @@
 title: 't3 job runner exits 1 again: t3 thread show ServerOwnsDatabaseError (recurs after DEV-1106)'
-status: InProgress
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-08T19:17:26.916903+00:00
-modified: 2026-12-09T23:28:21.287636+00:00
+modified: 2026-12-10T01:27:17.379024+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-88
   - harnessmux:HARN-89
+  - DEV-1232
   related:
   - DEV-1106
   - DEV-1232
   - DEV-1235
+  - DEV-510
 comments:
 - date: 2026-12-09T07:03:55.136176+00:00
   author: claude
@@ -28,11 +30,23 @@ comments:
 - date: 2026-12-09T23:28:21.287636+00:00
   author: claude
   text: 'Stalled since 2026-12-09T07:59Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-10T01:26:44.786276+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1232: lotar takes harnessmux 0.6.3 there, not 0.6.2 (owner's answer "follow" on DEV-1232, 2026-12-10)
+
+    - harnessmux 0.6.2 has the fix for this ticket: `src/backend/t3.rs` `show` now finds `ServerOwnsDatabaseError` on stdout as well as stderr (HARN-88)
+    - Bumping lotar to 0.6.2 breaks 4 take-over tests (dev510 ×2, dev626, dev503 usage-limit). HARN-70 now sends the resume prompt after the run ends, a second turn that DEV-510 rules out. They pass on 0.6.1.
+    - DEV-1232 already holds the same bump (`0bb890d03`). The owner chose to wait for HARN-93 (follow-only resume, 0.6.3), so I reverted my duplicate bump and committed nothing. My extra test-fake patch (`t3_thread_list` in `common/fake_t3_code.rs`) is saved in DEV-1232 comment #10.
+    - Live now: `t3 thread show mcp:launch:5d3d2f4c… --json` exits 0 (t3 v0.1.15)
+    - Done check once DEV-1232 lands: a t3 job gets past start and ends as finished
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5d3d2f4c73013e446507c0ca629c41d120b3c1c8594ca265597c6748dc9948a0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab173a30497952ee8f5df8f0c2eb0287ffe9ded0987a443e574bf2e315baaa6cc
 description: 'Found: MGP-49 fix job job-20261208T191626.430Z-3 failed 5 s after start with ''could not read the T3 Code thread mcp:launch:f8c0d2fa… with t3 thread show'', then ''The t3 runner exited with code 1'', although its agent kept running and finished (fixed the config, closed MGP-49). The retry job-20261208T191638.885Z-4 failed the same way and sent the ticket to the owner as HelpNeeded; the agent''s Done raced it. Check: /opt/homebrew/bin/t3 (v0.1.15, app 0.1.15) thread show <live thread> prints ServerOwnsDatabaseError (2026-12-08 19:17Z). Recurs after DEV-1106 (fixed in harnessmux HARN-59, c3feb25): find why that fix didn''t hold. Done when: t3 thread show on a live job thread prints it, and a t3 job gets past start and ends as finished.'
 tags:
 - health
+- waits
 custom_fields:
   finding: t3-runner:thread-show
 history:
@@ -93,3 +107,30 @@ history:
   - field: tags
     old: health, waits
     new: health
+- at: 2026-12-10T01:09:24.806117+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab173a30497952ee8f5df8f0c2eb0287ffe9ded0987a443e574bf2e315baaa6cc
+- at: 2026-12-10T01:26:44.147712+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1232"]}'
+- at: 2026-12-10T01:26:44.647006+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-10T01:26:45.270048+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-510"]}'
+- at: 2026-12-10T01:27:17.379024+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

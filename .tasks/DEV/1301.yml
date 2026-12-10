@@ -1,11 +1,11 @@
 title: 'Agent working quick pick lights up for any agent: value and clears it instead of switching'
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-09T23:07:57.791676+00:00
-modified: 2026-12-09T23:13:03.375252+00:00
+modified: 2026-12-10T01:56:56.461679+00:00
 relationships:
   depends_on:
   - DEV-1292
@@ -20,8 +20,100 @@ comments:
     - `isAgentWorking = !!props.value?.agent` exists only on the unmerged `agent/DEV-1292` branch (`f72d1802d`, `view/components/SmartListChips.vue:65`); main has no agent filter chip.
     - DEV-1292 is in review with a returned fix (`@fix`); fixing it here would fork that branch and conflict.
     - Next: once DEV-1292 lands, make the chip active only for `running,queued` (any order) and switch, not clear, on other `agent:` values; update `view/__tests__/SmartListChips.spec.ts`. Or DEV-1292's fix job takes it in.
+- date: 2026-12-10T01:07:04.376677+00:00
+  author: claude
+  text: |-
+    Agent working quick pick now lights up only for `running,queued` and switches other `agent:` values to it.
+
+    - Rebased `agent/DEV-1301` onto main (DEV-1292 `5016b1105` landed).
+    - `view/components/SmartListChips.vue`: `isAgentWorking` compares the `agent` value as a set: exactly `running` and `queued`, any order, case-insensitive. `paused`, `running` alone or `running,queued,paused` show inactive; a click sets `running,queued`.
+    - `view/__tests__/SmartListChips.spec.ts`: new DEV-1301 case (failed before the fix); the DEV-1292 case now checks `queued, running` is active and clears on click.
+  report:
+    commits:
+    - hash: 5efef6cd2
+      what: 'chip active only for running,queued; other agent: values switch to it'
+    checks:
+    - command: npm run test:ui:agent -- __tests__/SmartListChips.spec.ts
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Merge
+- date: 2026-12-10T01:29:56.381043+00:00
+  author: claude
+  text: |-
+    Review: blocking. The fix is correct, but the ticket has no before/after screenshots (owner rule STD-97, ui-review).
+
+    - Reviewed `5efef6cd2` (the only commit in `main..HEAD`). It changes `view/components/SmartListChips.vue:66-69` and `view/__tests__/SmartListChips.spec.ts`. No stray files.
+    - Done when is met. `isAgentWorking` is true only for the set {running, queued}, in any order and with spaces (`listFromCsv` trims each value). For `paused`, `running`, `waiting` and `running,queued,paused`, the chip shows as off and a click sets `running,queued`.
+    - The test failed before the fix. With main's `SmartListChips.vue` in place, the new DEV-1301 case fails. With the fix, `npm run -s test:ui:agent -- view/__tests__/SmartListChips.spec.ts` passes 3 of 3. `eslint` and `prettier --check` pass on both files.
+    - I checked it in a browser: a debug build served a seeded scratch workspace, opened at `?agent=paused`. The chip class was `btn`. One click set the URL to `agent=running,queued` with the chip at `btn primary`, and a second click removed the agent filter.
+    - **Blocking:** the ticket has no screenshots (its references are two t3 thread links). Fix: attach before and after screenshots of the Tasks page filter panel, with **Agent working** in view, under `agent:paused` and `agent:running,queued`. Take them in light and dark mode at 1920, 1440 and 390 px wide, add them with `lotar task reference add upload DEV-1301 <file>` and link them in the hand-off comment. The code needs no change.
+    - `worktree.ts create` ran without errors. No minor findings and no tickets filed.
+- date: 2026-12-10T01:35:38.267970+00:00
+  author: claude
+  text: |-
+    Screenshots attached: under `agent:paused` the **Agent working** chip was lit on main and is off with the fix; under `agent:running,queued` it is lit in both.
+
+    - Review finding (no screenshots): fixed. 20 PNGs added with `lotar task reference add upload`: before (main's `SmartListChips.vue`) and after (`5efef6cd2`), `agent:paused` and `agent:running,queued`, light and dark, 1920/1440/390 px, filter panel open.
+    - The 4 `before-agent-running-queued` shots for light (1920, 1440, 390) and dark 1920 are byte-identical to the after ones, so lotar stored them once under the `after-` name.
+    - Key pairs, `agent:paused` at 1440: before [light](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=DEV-1301-before-agent-paused-light-1440.10923c71e9099db485b1a37e96bd7c46.png) / [dark](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=DEV-1301-before-agent-paused-dark-1440.c156912cdc4dfb47d1146ad5b6794dcb.png), after [light](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=DEV-1301-after-agent-paused-light-1440.9b0006e576a2f75e1b7178da43251800.png) / [dark](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=DEV-1301-after-agent-paused-dark-1440.eaa0f8e1cfb575c8e6efc5b2854a2f70.png). At 390: before [dark](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=DEV-1301-before-agent-paused-dark-390.6d898a4315d5b746e9cc1f8e0fee8e59.png), after [light](https://lotar.pyxzl.net/api/attachments/get?project=DEV&path=DEV-1301-after-agent-paused-light-390.a6a166e5b38fc1ad1a64c9fa37e16c41.png).
+    - How: `target/debug/lotar serve` on a seeded scratch workspace twice, with `LOTAR_WEB_UI_PATH` pointing at a vite build of main's component (before) and of HEAD (after). Chip class read in the page: before `btn primary` for both filters; after `btn` under `paused`, `btn primary` under `running,queued`.
+    - No code change, so nothing to amend: HEAD stays `5efef6cd2`. Diff is 19 lines but the ticket has the `ui` tag, so `small-diff` is removed for a full review.
+  report:
+    commits:
+    - hash: 5efef6cd2
+      what: 'chip active only for running,queued; other agent: values switch to it (unchanged)'
+    checks:
+    - command: before/after screenshots, agent-browser, light+dark at 1920/1440/390
+      result: passed
+      reason: chip off under agent:paused after the fix, on before
+    - command: npm run test:ui:agent -- __tests__/SmartListChips.spec.ts
+      result: not_run
+      reason: no code change since the last run (passed)
+    - command: npm run lint
+      result: not_run
+      reason: no code change since the last run (passed)
+    next: Review again
+- date: 2026-12-10T01:56:49.524506+00:00
+  author: claude
+  text: |-
+    Review: passed. `5efef6cd2` lights the **Agent working** chip only for `running,queued`, and a click on any other `agent:` value switches the filter to it. Before/after screenshots are attached and match what I saw in the app.
+
+    - **Branch:** the review read HEAD `5efef6cd2`, the only commit in `main..HEAD`. It changes `view/components/SmartListChips.vue:65-69` and `view/__tests__/SmartListChips.spec.ts`. No stray files, and the ticket branch has no newer commits. On main, only DEV-1292 (`5016b1105`) touched these files since.
+    - **Done when:** met. `isAgentWorking` is true only for the set {running, queued}, in any order and case, with spaces trimmed by `listFromCsv`. The new vitest case covers `paused`, `running`, `waiting` and `running,queued,paused`: in each, the chip is off and a click sets `running,queued`. The DEV-1292 case now pins `queued, running` as on, and a click on it clears the filter. The previous review confirmed the new case fails on main's component.
+    - **Checks rerun:** `npm run -s test:ui:agent -- view/__tests__/SmartListChips.spec.ts` passed 3 of 3. `prettier --check` passed on both files. `eslint` passed on the `.vue` file; the spec is in ESLint's ignore list. `node ~/Development/standards/scripts/worktree.ts create` exited 0.
+    - **Fix agent's screenshots (read):** the `agent:paused` chip is lit before and off after. Under `agent:running,queued` it is lit in both. They cover light and dark at 1920, 1440 and 390 px. No visual problems.
+    - **My own after screenshots:** vite on this worktree against a scratch `lotar serve` workspace, 12 shots in `/tmp/dev1301-review/shots`, for `paused` and `running,queued`, light and dark, at 1920, 1440 and 390 px. The chip's class was `btn` for every `paused` shot and `btn primary` for every `running,queued` shot. From `?agent=paused`, the first click set the URL to `agent=running,queued` and lit the chip; a second click removed the `agent` filter.
+    - **Findings:** none, and no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab87f7b9f0916fb0ff86b866e93fb2a9d9edafcc2c6a69cead3e1079cba08e39e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A825fdfa6ff93438062b40b76df8d073a8c8fb0bdf913e64fc719b568f2c80c82
+- attachment: DEV-1301-after-agent-paused-dark-1440.eaa0f8e1cfb575c8e6efc5b2854a2f70.png
+- attachment: DEV-1301-after-agent-paused-dark-1920.355207ddcbf22b5bd6ea18bafa1f6762.png
+- attachment: DEV-1301-after-agent-paused-dark-390.af5b4377dba5c2f13811b1496709926b.png
+- attachment: DEV-1301-after-agent-paused-light-1440.9b0006e576a2f75e1b7178da43251800.png
+- attachment: DEV-1301-after-agent-paused-light-1920.48afab7c258ef36fe2c60b388bd44b74.png
+- attachment: DEV-1301-after-agent-paused-light-390.a6a166e5b38fc1ad1a64c9fa37e16c41.png
+- attachment: DEV-1301-after-agent-running-queued-dark-1440.535edc53edaa838f14f85cad68ccb063.png
+- attachment: DEV-1301-after-agent-running-queued-dark-1920.bfbd494d41a233e1ad250c4ad15c1bb2.png
+- attachment: DEV-1301-after-agent-running-queued-dark-390.5d982c185b963ab42f60c6c2a2555ae0.png
+- attachment: DEV-1301-after-agent-running-queued-light-1440.1716818248e480f8186f69054e0ec720.png
+- attachment: DEV-1301-after-agent-running-queued-light-1920.21f2d9393ff5df91e9010426f1c89e5a.png
+- attachment: DEV-1301-after-agent-running-queued-light-390.3a242b78c8cc27f6a0383d571b710c2a.png
+- attachment: DEV-1301-before-agent-paused-dark-1440.c156912cdc4dfb47d1146ad5b6794dcb.png
+- attachment: DEV-1301-before-agent-paused-dark-1920.ae3a7c1f87835ad72c706b55137942d1.png
+- attachment: DEV-1301-before-agent-paused-dark-390.6d898a4315d5b746e9cc1f8e0fee8e59.png
+- attachment: DEV-1301-before-agent-paused-light-1440.10923c71e9099db485b1a37e96bd7c46.png
+- attachment: DEV-1301-before-agent-paused-light-1920.2fe78a5cdb6f98b10b0e5634123cc211.png
+- attachment: DEV-1301-before-agent-paused-light-390.35d6e4d80e97310e035c62f22f8bb9e1.png
+- attachment: DEV-1301-before-agent-running-queued-dark-1440.6d81a80dae4095146a7f7a4476086548.png
+- attachment: DEV-1301-before-agent-running-queued-dark-390.b6b66af5f88c49a16f2f18892675fe22.png
 description: |-
   Found in the DEV-1292 review: `view/components/SmartListChips.vue` sets `isAgentWorking = !!props.value?.agent`, so with `agent:paused` (or `agent:running` alone) the **Agent working** quick pick looks active, and a click clears the agent filter instead of switching to `agent:running,queued`. The DEV-1292 spec in `view/__tests__/SmartListChips.spec.ts` pins this behaviour.
 
@@ -30,7 +122,7 @@ description: |-
 tags:
 - ui
 - agent
-- waits
+- review-returned
 history:
 - at: 2026-12-09T23:08:01.517407+00:00
   actor: claude
@@ -65,3 +157,174 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-10T00:32:55.510655+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: ui, agent, waits
+    new: ui, agent
+- at: 2026-12-10T01:05:28.176684+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A825fdfa6ff93438062b40b76df8d073a8c8fb0bdf913e64fc719b568f2c80c82
+- at: 2026-12-10T01:07:19.427065+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T01:29:56.916963+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, review-blocked
+- at: 2026-12-10T01:30:05.438835+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, review-blocked
+    new: ui, agent, review-returned
+- at: 2026-12-10T01:30:13.708191+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T01:35:10.938583+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-paused-dark-1440.eaa0f8e1cfb575c8e6efc5b2854a2f70.png
+- at: 2026-12-10T01:35:14.912595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-paused-dark-1920.355207ddcbf22b5bd6ea18bafa1f6762.png
+- at: 2026-12-10T01:35:15.021045+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-paused-dark-390.af5b4377dba5c2f13811b1496709926b.png
+- at: 2026-12-10T01:35:15.128283+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-paused-light-1440.9b0006e576a2f75e1b7178da43251800.png
+- at: 2026-12-10T01:35:15.234035+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-paused-light-1920.48afab7c258ef36fe2c60b388bd44b74.png
+- at: 2026-12-10T01:35:15.348231+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-paused-light-390.a6a166e5b38fc1ad1a64c9fa37e16c41.png
+- at: 2026-12-10T01:35:15.443359+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-running-queued-dark-1440.535edc53edaa838f14f85cad68ccb063.png
+- at: 2026-12-10T01:35:15.537685+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-running-queued-dark-1920.bfbd494d41a233e1ad250c4ad15c1bb2.png
+- at: 2026-12-10T01:35:15.641407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-running-queued-dark-390.5d982c185b963ab42f60c6c2a2555ae0.png
+- at: 2026-12-10T01:35:15.762803+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-running-queued-light-1440.1716818248e480f8186f69054e0ec720.png
+- at: 2026-12-10T01:35:15.883004+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-running-queued-light-1920.21f2d9393ff5df91e9010426f1c89e5a.png
+- at: 2026-12-10T01:35:15.989880+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-after-agent-running-queued-light-390.3a242b78c8cc27f6a0383d571b710c2a.png
+- at: 2026-12-10T01:35:16.087609+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-before-agent-paused-dark-1440.c156912cdc4dfb47d1146ad5b6794dcb.png
+- at: 2026-12-10T01:35:16.210601+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-before-agent-paused-dark-1920.ae3a7c1f87835ad72c706b55137942d1.png
+- at: 2026-12-10T01:35:16.336004+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-before-agent-paused-dark-390.6d898a4315d5b746e9cc1f8e0fee8e59.png
+- at: 2026-12-10T01:35:16.429173+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-before-agent-paused-light-1440.10923c71e9099db485b1a37e96bd7c46.png
+- at: 2026-12-10T01:35:16.539247+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-before-agent-paused-light-1920.2fe78a5cdb6f98b10b0e5634123cc211.png
+- at: 2026-12-10T01:35:16.646640+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-before-agent-paused-light-390.35d6e4d80e97310e035c62f22f8bb9e1.png
+- at: 2026-12-10T01:35:16.757627+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-before-agent-running-queued-dark-1440.6d81a80dae4095146a7f7a4476086548.png
+- at: 2026-12-10T01:35:16.942690+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1301-before-agent-running-queued-dark-390.b6b66af5f88c49a16f2f18892675fe22.png
+- at: 2026-12-10T01:35:54.095980+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T01:56:50.040166+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, review-returned
+    new: ui, agent, review-returned, review-passed
+- at: 2026-12-10T01:56:56.461679+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, review-returned, review-passed
+    new: ui, agent, review-returned

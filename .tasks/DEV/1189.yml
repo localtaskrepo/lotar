@@ -1,11 +1,10 @@
 title: Check lock stall limit can't see compiles in the sccache server, so it kills real builds after 10 minutes
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T10:25:14.047079+00:00
-modified: 2026-12-10T00:17:11.548671+00:00
+modified: 2026-12-10T00:58:39.945954+00:00
 relationships:
   related:
   - DEV-1175
@@ -15,6 +14,7 @@ relationships:
   - DEV-1192
   - DEV-1223
   - DEV-1226
+  - DEV-1275
 comments:
 - date: 2026-12-08T16:18:41.866954+00:00
   author: claude
@@ -501,6 +501,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48436385777, on `069a7066729c` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-10T00:46:38.348199+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `c97b41277` on origin.
+
+    - LoTaR had already fast-forwarded `main` to `271df47ef` and amended the `.tasks` changes into it (`54115fa9c`).
+    - More `.tasks` changes came in after that (DEV-1189, 1232, 510, 626). I amended them into the same commit, which is now `c97b41277`.
+    - I pushed `main` (`5016b1105..c97b41277`), and the pre-push lint passed. The main checkout is clean, and this was the only unpushed commit.
+    - Checks: I reran none of them. CI run 48436385777 passed on `069a7066729c`, and the second rebase was clean.
+    - No trust needed: the merge changes no rules or config files.
+  report:
+    commits:
+    - hash: c97b41277
+      what: DEV-1189 sccache clients count as check progress (pushed to main)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48436385777 on 069a7066729c; the rebase to 271df47ef was clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48436385777 on 069a7066729c
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48436385777 on 069a7066729c
+- date: 2026-12-10T00:58:29.077014+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: c97b412776abfeb81755510819b268d0ff8d2421
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bf13e0404c8077f7eb4615666cf185f648dc2bc73572a5b6219403fba40c59c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0f61e1d4d986caf44594e481eae9929b1133cd0af281aa8cd350915fd4b07248
@@ -508,6 +542,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A013c5f4b143be59a7260418acf8b4086b2b727aea73b6e39d4495037d3e71449
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A009e4cfbed89d34be6eb1f4cfcaf63fd0b3e2c013a798ecdc24a5bfc7113b3ec
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acef5196ae4412a6203b943911921e667d8900ac6d73255afbfe8ef33bdd181ae
+releases:
+- 28
 description: |-
   Found by the DEV-1175 review. Severity: high. **Verified** (live `ps` and a JS repro of the same logic); the Rust `tree_cpu` not run.
 
@@ -532,10 +568,7 @@ description: |-
 tags:
 - backend
 - agent
-- retry-fix
 - automation-limit-reached
-- retry-fable
-- review-returned
 history:
 - at: 2026-12-08T10:25:14.918421+00:00
   actor: claude
@@ -933,3 +966,36 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-10T00:46:58.185309+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, retry-fix, automation-limit-reached, retry-fable, review-returned
+    new: backend, agent, automation-limit-reached, live-pending
+- at: 2026-12-10T00:58:27.290855+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T00:58:29.360321+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-10T00:58:30.572523+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, agent, automation-limit-reached, live-pending
+    new: backend, agent, automation-limit-reached
+- at: 2026-12-10T00:58:32.685484+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T00:58:39.945954+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
