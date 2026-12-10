@@ -1,15 +1,29 @@
 title: 'Task list still 150–740 ms at load ~50: two stats per task file and rayon spin per request'
-status: Todo
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T21:36:40.228307+00:00
-modified: 2026-12-11T21:36:41.951401+00:00
+modified: 2026-12-11T21:43:34.731567+00:00
 relationships:
+  depends_on:
+  - DEV-1339
   related:
   - DEV-1339
   - DEV-1335
+  - DEV-1340
+comments:
+- date: 2026-12-11T21:43:23.871825+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1339 to land on main: this fix changes its code.
+
+    - Both stats per file and the second `FileKey::of` come from `e98d0535b` (DEV-1339), only on `agent/DEV-1339`, not on `main` (`4e371a41b`).
+    - DEV-1339 is in Merging, and its `load_task_file` conflicts with DEV-1340's digest cache (`4e371a41b`, `crates/lotar-core/src/storage/search.rs`). The merge agent settles that conflict; if I built on the unmerged commit now, I'd have to redo the work after that rebase.
+    - Plan once it lands: `task_index::summaries` hands each file's `FileKey` to the load (one `stat`), and both `par_iter`s run serially when every file is an index/cache hit. Then I'll time it on a copy of standards' tasks at load ~40–50.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9a23ff85d360639b53e12a78faf503bd65643efeaf47e538c4ac41fd098bca2
 description: |-
   Found in the DEV-1339 review on 2026-12-11. That fix (`e98d0535b`) stops `/api/tasks/list` from reading task files. On a copy of standards' tasks (4,526 files, STD 917 tasks) at load 45–60, though, it still answers in 150–280 ms for `?project=STD` and 300–740 ms for all projects. DEV-1339 aims for 150 and 300 ms.
 
@@ -23,9 +37,43 @@ description: |-
   - [ ] Measured on a standards-sized copy at load ~40–50 and written here: STD under 150 ms, all projects under 300 ms.
 tags:
 - backend
+- waits
 history:
 - at: 2026-12-11T21:36:41.951401+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-11T21:42:54.099205+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T21:42:56.829803+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9a23ff85d360639b53e12a78faf503bd65643efeaf47e538c4ac41fd098bca2
+- at: 2026-12-11T21:43:22.529836+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1339"]}'
+- at: 2026-12-11T21:43:23.685083+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, waits
+- at: 2026-12-11T21:43:24.279927+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340"]}'
+- at: 2026-12-11T21:43:34.731567+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

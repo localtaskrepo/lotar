@@ -5,10 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:10:14.739499+00:00
-modified: 2026-12-11T21:19:32.259914+00:00
+modified: 2026-12-11T21:43:46.606327+00:00
 relationships:
   related:
   - DEV-962
+  - DEV-1346
+  - DEV-1336
   parent: DEV-1335
 comments:
 - date: 2026-12-11T21:05:02.586771+00:00
@@ -60,6 +62,30 @@ comments:
     - New test `the_periodic_look_reads_no_job_log_in_full`: before the fix, `kept::threads` called `load_jobs` directly, so it counted full reads and the test would have failed. With the fix it passes.
     - Reran: `cargo nextest run -p lotar-agent` (kept, resumed, agent_log_service, orphans, placement): 33 passed. `-p lotar-core` (search, storage): 71 passed. `-p lotar-lib` same-size edit test: passed. `npm run lint`: passed. `worktree.ts create` ran. The worktree is unchanged.
     - No stray files, and no owner decision is touched. Not filed: none.
+- date: 2026-12-11T21:38:02.686943+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1340` is in `main`.
+
+    - Rebase onto `main` changed nothing (`6269b34b1eac`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `6269b34b1eac`: https://github.com/localtaskrepo/lotar/actions/runs/48879173953
+    - Fast-forwarded `main` to `6269b34b1eac`
+    - Amended the pending `.tasks` changes into the merged commit: `4e371a41b0e0`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 4e371a41b
+      what: DEV-1340 lotar serve holds 1.3 GB and burns a third of a core when idle (standards server)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48879173953'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48879173953'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48879173953'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183349011a4c735c0e74af05dab5f2a6db8346d4738ad06d66d82289215b7998
 description: |-
@@ -97,6 +123,7 @@ description: |-
   - [x] The causes and the measurements before and after are written here.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-11T20:10:20.392662+00:00
   actor: claude
@@ -174,3 +201,19 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-11T21:38:03.584820+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-11T21:43:24.279218+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1346"]}'
+- at: 2026-12-11T21:43:46.606327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1336"]}'

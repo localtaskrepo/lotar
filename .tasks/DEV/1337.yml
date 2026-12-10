@@ -1,11 +1,11 @@
 title: 'Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-11T20:09:36.967012+00:00
-modified: 2026-12-11T21:35:35.112803+00:00
+modified: 2026-12-11T21:38:18.470313+00:00
 relationships:
   related:
   - DEV-1325
@@ -91,6 +91,39 @@ comments:
       - `cargo clippy -p lotar-agent --all-targets`: clean.
       - `worktree.ts create`: ok.
     - No UI change, no stray files, no other copy of the fix. "Done when" 3, the live check after the release, stays open as planned.
+- date: 2026-12-11T21:38:08.515403+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: the check-lock holder now answers at once, also under load, and the test passes alone.
+
+    - **Finding (test failed alone at load 44–46):** I took the review's first option.
+      - `serve` (`check_lock.rs`) runs one thread per listener that waits in a blocking `accept`, so an answer no longer waits for a sleep. The 5 ms poll and its 200 wakeups a second are gone.
+      - `Drop` sets the stop and wakes each thread with a connect to its own port, then joins it. If the connect fails 3 times it doesn't wait: the next run that asks for the holder wakes the thread, which then closes its port.
+    - **Test:** the budget is now 20 answers in under 500 ms. The old code took 1.14 s.
+      - Alone at load 30: the whole test took 13–17 ms in 8 of 8 runs.
+      - With 40 extra busy processes: 18–28 ms in 4 of 4 runs.
+    - **Rest unchanged:** the `pending.is_empty()` early return in `agent_queue_service.rs`.
+    - Amended to `fd9f8fb8f`. No overlap with main (`merge-tree` clean). The diff is 86 lines, and the ticket has no `small-diff` tag.
+  report:
+    commits:
+    - hash: fd9f8fb8f
+      what: queue overview skips machine-wide scans for folders with nothing queued; the check-lock holder waits in accept per listener and answers at once
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(the_holder_answers_within_a_few_milliseconds)' --retries 0
+      result: passed
+      reason: 8 runs alone at load 30 (13-17 ms), 4 more with 40 extra busy processes (18-28 ms)
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(/agent_queue_service|check_lock|provider_gate|merge/)'
+      result: passed
+      reason: 159 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev797|check_lock/)'
+      result: passed
+      reason: 11 tests
+    - command: npm run lint
+      result: passed
+    - command: live check on the standards server
+      result: not_run
+      reason: needs the release
+    next: Review again; after the release time /api/jobs?active=true, ?status=queued, ?limit=50 on the standards server and write the numbers here
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963
 description: |-
@@ -177,3 +210,12 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-11T21:38:18.470313+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

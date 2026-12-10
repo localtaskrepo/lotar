@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:09:49.265218+00:00
-modified: 2026-12-11T21:17:21.770604+00:00
+modified: 2026-12-11T21:42:06.008937+00:00
 relationships:
+  blocks:
+  - DEV-1344
   related:
   - DEV-1341
   - DEV-1333
@@ -155,3 +157,8 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-11T21:42:06.008937+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1344"]}'

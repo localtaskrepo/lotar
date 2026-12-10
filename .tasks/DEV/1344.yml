@@ -1,25 +1,44 @@
 title: Activity feed cuts change values of exactly 200 characters to 199 and an ellipsis
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T21:16:19.593678+00:00
-modified: 2026-12-11T21:16:26.555676+00:00
+modified: 2026-12-11T21:42:21.666767+00:00
 relationships:
+  depends_on:
+  - DEV-1338
   related:
   - DEV-1338
+comments:
+- date: 2026-12-11T21:42:08.075318+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1338 to merge: the code to fix isn't on main yet.
+
+    - `feed_value` exists only on `agent/DEV-1338` (`cd6897d82`), status Merging; `grep feed_value crates` on main finds nothing.
+    - Fixing it on main now would conflict with or duplicate that commit, so this ticket now depends on DEV-1338 and is tagged `waits`.
+    - "Done when" sharpened: 201+ characters become 199 characters + `…` (200 total), as DEV-1338's test already expects.
+    - Next: once DEV-1338 is on main, change the check to `value.chars().count() > 200` and add the 199/200/201 test.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52b3e843f9bdd0b0eafcf2ef9fa031f688f69b3c7b92541fde349fc0ca598241
 description: |-
   ## Found (DEV-1338 review, 2026-12-11)
 
   `feed_value` in `crates/lotar-lib/src/services/audit_service.rs` truncates when `char_indices().nth(199)` exists, so a value of exactly 200 characters becomes 199 characters plus `…`. `docs/openapi.json` says only values *longer* than 200 characters are cut.
 
+  The code is on `agent/DEV-1338` (status Merging), not yet on main.
+
   ## Done when
 
-  - [ ] A value of exactly 200 characters is returned unchanged; 201 or more ends in `…` at 200 characters.
-  - [ ] A test covers 199, 200 and 201 characters.
+  - [ ] A value of 200 characters or fewer (counted in Unicode characters, not bytes) is returned unchanged.
+  - [ ] A value of 201 or more characters becomes its first 199 characters plus `…`: 200 characters in total, as DEV-1338's test expects.
+  - [ ] A missing value stays missing.
+  - [ ] A test covers 199, 200 and 201 characters, with multi-byte characters.
 tags:
 - backend
+- waits
 history:
 - at: 2026-12-11T21:16:24.236535+00:00
   actor: claude
@@ -31,3 +50,36 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-11T21:41:30.651036+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T21:41:36.655381+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52b3e843f9bdd0b0eafcf2ef9fa031f688f69b3c7b92541fde349fc0ca598241
+- at: 2026-12-11T21:42:05.040946+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -2 lines
+- at: 2026-12-11T21:42:06.010016+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1338"]}'
+- at: 2026-12-11T21:42:07.684650+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, waits
+- at: 2026-12-11T21:42:21.666767+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

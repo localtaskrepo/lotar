@@ -1,11 +1,11 @@
 title: t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
-status: HelpNeeded
+status: Todo
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-11T20:56:50.195112+00:00
+modified: 2026-12-11T21:42:32.705556+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
@@ -391,12 +391,39 @@ comments:
 
     - Branch `agent/DEV-1232` at `8abd19ff9` passed review (#21); main (`36f9af4e0`) still has `harnessmux = "0.6.1"` in `Cargo.toml`.
     - Next: rebase `agent/DEV-1232` on main, run the checks, land it (the merge step is lotar's own, nothing for the owner to do).
+- date: 2026-12-11T21:42:02.558824+00:00
+  author: claude
+  text: |-
+    Rebased on main, ready to land: `agent/DEV-1232` is now `323e88a29` on main `4e371a41b`.
+
+    - `git rebase main` went through without conflicts (31 commits on main since the last base). No code changed: it is the same fix that passed review (#21), and the commit is signed.
+    - Main still has `harnessmux = "0.6.1"`; the branch moves it to `0.6.3`.
+    - Targeted tests: 260 of 260 passed. `npm run lint` passed.
+    - The owner chose live-wait (#26), so `live-pending` stays and the ticket isn't closed. The merge comes next.
+  report:
+    commits:
+    - hash: 323e88a29
+      what: the reviewed fix, rebased on main
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan|three_failed_reads|finding|bundle/)'
+      result: passed
+      reason: 260 of 260
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites on GitHub Actions
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge lands agent/DEV-1232; live-verify waits for the owner (live-wait, #26)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41c1ba267149b76f5ebdd844e0e62eabf06122743c7ad5135e698f4c85c7f9a2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A234d94e699d9d2215bb8f0ff8fe962ddee5317ebe99347a3afd17acc5e8007a9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b9de3418213ed8536ade5d95fc8d224aa97d6418ce0d24e759a1b8aa1377dd5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc46a62245cba71abb1f7a4974ac5024780faf7f3bb375ea2386bf62e7624aaa
 description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
 tags:
 - health
@@ -728,3 +755,26 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-11T21:38:11.077814+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-11T21:38:13.727472+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc46a62245cba71abb1f7a4974ac5024780faf7f3bb375ea2386bf62e7624aaa
+- at: 2026-12-11T21:42:16.818830+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T21:42:32.705556+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo

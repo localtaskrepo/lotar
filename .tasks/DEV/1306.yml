@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-10T10:59:25.093354+00:00
-modified: 2026-12-11T21:10:35.094738+00:00
+modified: 2026-12-11T21:43:57.985920+00:00
 relationships:
   depends_on:
   - DEV-1304
@@ -64,6 +64,39 @@ comments:
     - The change is limited to the row. No stray files, no owner decisions touched.
     - Reran `npx prettier --check docs/help/environment.md`: passed. No code changed, so no other checks apply.
     - Not a UI change: no screenshots needed. No tickets filed.
+- date: 2026-12-11T21:43:57.985920+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1336.yml
+    ```.
+
+    - Rebased `agent/DEV-1306` onto `main` (`36f9af4e0432`): `5a27ca8a40d0`
+    - Waited 4 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `5a27ca8a40d0`: https://github.com/localtaskrepo/lotar/actions/runs/48880592709
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1306` onto `main` (`4e371a41b0e0`): `b045d49c765f`
+    - The CI run passed on `5a27ca8a40d0`, and the rebase onto `main` was clean: `b045d49c765f` landed without a new run
+    - Fast-forwarded `main` to `b045d49c765f`
+    - Amended the pending `.tasks` changes into the merged commit: `92f6d58ef823`
+  report:
+    commits:
+    - hash: 4e371a41b
+      what: DEV-1340 lotar serve holds 1.3 GB and burns a third of a core when idle (standards server)
+    - hash: b045d49c7
+      what: DEV-1306 Document the instance record fallback in the environment variable reference
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48880592709, on `5a27ca8a40d0` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48880592709, on `5a27ca8a40d0` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48880592709, on `5a27ca8a40d0` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78cdfc97454e5f52fcb404d4fbb541b9fcd7bfb14df05e2493d38c7cd285a828
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A278fb7bbe52a87832d4894b85249c2a84d69e698c8f793f0ba443ded81791449

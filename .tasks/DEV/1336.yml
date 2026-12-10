@@ -1,11 +1,11 @@
 title: 'Project stats take 5–10 s on every call: /api/projects/stats does a full scan each time'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-11T20:09:22.277206+00:00
-modified: 2026-12-11T21:07:04.526330+00:00
+modified: 2026-12-11T21:43:59.120854+00:00
 relationships:
   related:
   - DEV-1341
@@ -13,6 +13,7 @@ relationships:
   - DEV-1339
   - DEV-21
   - DEV-1337
+  - DEV-1340
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:52:13.073069+00:00
@@ -64,6 +65,20 @@ comments:
     - command: DEV-1341 perf.budgets.smoke.spec.ts (from 3eed4cbe6, release build of ad85374f5)
       result: passed
       reason: project stats cold 95 ms, warm 26 ms
+- date: 2026-12-11T21:43:46.239115+00:00
+  author: claude
+  text: |-
+    Review: passed. Stats now count from the task index, give the same answers as before, and are well under the budgets.
+
+    - **Read:** `ad85374f5` (rebased on `36f9af4e0`, merges cleanly with main's newer `4e371a41b` DEV-1340, which touches `search.rs` elsewhere), the ticket, DEV-1335/1341 notes, DEV-21's done-status rules.
+    - **Same results:** archived and deleted tasks are still left out. Done statuses still come from each project's own config, now looked up once per (root, folder) instead of once per task. `latest` holds the same created/modified/history/comment times as before. Both callers (REST `routes/projects.rs:69`, MCP `handlers/projects.rs:68`) use it. `INDEX_VERSION` 2 rebuilds old indexes.
+    - **Failing test first:** with main's `project_service.rs` in place, `dev1336_project_stats_test::stats_parse_no_task_file_once_indexed` fails (it parses every task file again). It passes with the fix. Restored afterwards; worktree clean.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration` filtered to dev1336/dev1332/dev21/stats: 49 passed. Perf test `project_stats_on_1200_tasks`, release build on a loaded machine: cold 244 ms (budget 1 s), warm 53 ms (budget 100 ms). `rustfmt --check` on the changed files and `cargo clippy -D warnings` for lotar-core and lotar-lib: clean. Setup `worktree.ts create`: OK.
+    - **Still open, as planned:** the second Done-when (a live timing on the standards server) waits for the release. Whichever of DEV-1336 and DEV-1341 lands second should drop DEV-1341's `pending: 'DEV-1336'` entry.
+    - No new tickets filed.
+- date: 2026-12-11T21:43:59.120854+00:00
+  author: automation
+  text: 'The queued @review-after-claude job didn''t start: DEV-1336 is assigned to @merge now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7d85ff6258f417ac45faee81c4825e36d1919a7d4fd219f731a8b5517d6d529
 description: |-
@@ -142,3 +157,26 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-11T21:43:46.605834+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340"]}'
+- at: 2026-12-11T21:43:47.472909+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-11T21:43:55.507536+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

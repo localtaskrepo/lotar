@@ -1,11 +1,11 @@
 title: 'Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-11T19:42:52.104063+00:00
-modified: 2026-12-11T20:54:04.578060+00:00
+modified: 2026-12-11T21:42:55.778654+00:00
 relationships:
   depends_on:
   - standards:STD-734
@@ -22,8 +22,39 @@ comments:
 - date: 2026-12-11T20:54:04.578060+00:00
   author: claude
   text: 'Stalled since 2026-12-11T19:44Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-11T21:41:12.958190+00:00
+  author: claude
+  text: |-
+    Pre-commit now refuses a staged Cargo.lock with a crate under 3 days old.
+
+    - STD-734 is on standards main (`0b88ac3e`), so `scripts/supply-chain.ts --staged --file` exists
+    - `.githooks/pre-commit`: when a staged path is `Cargo.lock`, runs `node ~/Development/standards/scripts/supply-chain.ts --staged --file <lockfile>` plus `GATE_SUPPLY_CHAIN`, as `gate/gate.ts` does; script missing (public clone): note, commit goes on
+    - Check: scratch clone, `cargo update -p mio` (1.2.6, published 2026-12-11), `git commit` refused in 1.4 s with `cargo update -p mio@1.2.6 --precise 1.2.5`
+    - `scripts/tests/git-hooks.test.mjs`: fake standards under a temp `HOME` covers the refusal and the passed-through args, no call without a lockfile change, and the skip note
+    - `.githooks/SETUP.md` lists the new check
+  report:
+    commits:
+    - hash: ff4930821
+      what: pre-commit runs the shared supply-chain check on a staged Cargo.lock
+    checks:
+    - command: npm run test:hooks
+      result: passed
+      reason: 10/10, 2 new
+    - command: npm run lint
+      result: passed
+    - command: scratch-clone commit with mio 1.2.6 (published today) through the hook
+      result: passed
+      reason: refused
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Merge agent lands agent/DEV-1334
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e6c35836929d34d210597720a91fc2c515b65d8d1c10d1f9530c7ea4ffe6f3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac10ea863a9313a86d3a96d6a85829e2c9e951cff60de9daf31fd8182b3484fe3
 description: |-
   Found in the STD-734 review (standards, comment #17, codex, 2026-12-10), filed as a follow-up on the owner's "land" answer (2026-12-10, INBOX-3514).
 
@@ -79,3 +110,17 @@ history:
   - field: tags
     old: health, waits
     new: health
+- at: 2026-12-11T21:37:55.936227+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac10ea863a9313a86d3a96d6a85829e2c9e951cff60de9daf31fd8182b3484fe3
+- at: 2026-12-11T21:42:55.778654+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
