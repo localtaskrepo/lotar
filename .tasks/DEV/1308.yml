@@ -1,0 +1,15 @@
+title: Shared-rule allowlist explanation says disabled overrides apply
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-10T11:19:16.299547+00:00
+relationships:
+  depends_on:
+  - DEV-1305
+description: |-
+  In DEV-1305, `shared_rules_note` at `crates/lotar-agent/src/services/automation_service.rs:428` says an allowlisted shared rule applies even if the project replaces it with an `enabled: false` rule. Reproduced on `46fac5d9c` with `shared: [Triage]` and a disabled local `Triage`: `automation simulate --ticket HUB-1 --event created` says “only these apply here: Triage” then “No automation rules matched”. The filter and override work correctly.
+
+  Done when both CLI explanations describe the reported names as allowed before local overrides, or list what remains after overrides. Cover the disabled override and keep the source file path in the note.
+tags:
+- backend

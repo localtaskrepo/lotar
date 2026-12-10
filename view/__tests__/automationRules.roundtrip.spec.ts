@@ -231,6 +231,17 @@ describe('automation yaml documents', () => {
         expect(parseAutomationYamlDocument(yaml).maxIterations).toBe('07')
     })
 
+    it('keeps shared: beside rules through an edit (DEV-1305)', () => {
+        const parsed = parseAutomationYamlDocument('automation:\n  shared: false\n  rules:\n    - name: Mine\n')
+        expect(parsed.shared).toBe(false)
+        const yaml = buildAutomationYamlDocument([...parsed.rules, { name: 'Added' }], '', parsed.shared)
+        expect(parseAutomationYamlDocument(yaml)).toMatchObject({
+            shared: false,
+            rules: [{ name: 'Mine' }, { name: 'Added' }],
+        })
+        expect(buildAutomationYamlDocument([], '', ['Triage'])).toContain('shared:\n    - Triage')
+    })
+
     it('accepts bare rule lists and reports invalid yaml', () => {
         expect(parseAutomationYamlDocument('').rules).toEqual([])
         expect(parseAutomationYamlDocument('- name: Bare\n- 42\n').rules).toEqual([{ name: 'Bare' }])

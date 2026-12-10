@@ -1,4 +1,4 @@
-use crate::automation::types::{AutomationFile, AutomationRule, AutomationRuleSet};
+use crate::automation::types::{AutomationFile, AutomationRule, AutomationRuleSet, SharedRules};
 use crate::errors::{LoTaRError, LoTaRResult};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,18 +42,22 @@ pub fn to_canonical_yaml(file: &AutomationFile) -> LoTaRResult<String> {
     struct AutomationRulesOutput {
         #[serde(skip_serializing_if = "Option::is_none")]
         max_iterations: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        shared: Option<SharedRules>,
         rules: Vec<AutomationRule>,
     }
 
     let rules = file.automation.rules().to_vec();
-    let output = AutomationFileOutput { automation: AutomationRulesOutput { max_iterations: file.automation.max_iterations(), rules } };
+    let output = AutomationFileOutput {
+        automation: AutomationRulesOutput { max_iterations: file.automation.max_iterations(), shared: file.automation.shared().cloned(), rules },
+    };
     serde_yaml_ng::to_string(&output).map_err(LoTaRError::from)
 }
 
 /// Whether two automation files carry the same COMPLETE effective rules
 /// (DEV-102 no-op boundary), compared under the same projection
 /// [`to_canonical_yaml`] serializes: the ordered rule list plus
-/// `max_iterations`.
+/// `max_iterations` and `shared`.
 ///
 /// Parse-normalized spellings compare equal — a bare rule list versus the
 /// `rules:` map form, serde aliases such as `triggers`/`when`, scalar/list
@@ -68,7 +72,9 @@ pub fn to_canonical_yaml(file: &AutomationFile) -> LoTaRResult<String> {
 /// file's bytes/mtime) instead of canonical-reformatting the file; removing
 /// such raw-only content requires editing the file, not `set`.
 pub fn files_effectively_equal(a: &AutomationFile, b: &AutomationFile) -> bool {
-    a.automation.rules() == b.automation.rules() && a.automation.max_iterations() == b.automation.max_iterations()
+    a.automation.rules() == b.automation.rules()
+        && a.automation.max_iterations() == b.automation.max_iterations()
+        && a.automation.shared() == b.automation.shared()
 }
 
 /// The repository's automation file exactly as written: a key lotar doesn't know fails it (`config validate`).
@@ -133,13 +139,14 @@ pub fn parse_lenient(content: &str) -> LoTaRResult<(AutomationFile, Vec<String>)
     };
     let mut skipped = Vec::new();
     let automation = value.get("automation");
-    let (rules, max_iterations) = match automation {
-        Some(serde_yaml_ng::Value::Sequence(rules)) => (rules, None),
+    let (rules, max_iterations, shared) = match automation {
+        Some(serde_yaml_ng::Value::Sequence(rules)) => (rules, None, None),
         Some(serde_yaml_ng::Value::Mapping(map)) => {
             let Some(serde_yaml_ng::Value::Sequence(rules)) = map.get("rules") else {
                 return Err(LoTaRError::from(strict_error));
             };
             let mut max_iterations = None;
+            let mut shared = None;
             for (key, entry) in map {
                 match key.as_str() {
                     Some("rules") => {}
@@ -147,10 +154,16 @@ pub fn parse_lenient(content: &str) -> LoTaRResult<(AutomationFile, Vec<String>)
                         Ok(value) => max_iterations = value,
                         Err(err) => skipped.push(format!("`max_iterations` is ignored: {err}")),
                     },
+                    Some("shared") => match serde_yaml_ng::from_value::<SharedRules>(entry.clone()) {
+                        Ok(value) => shared = Some(value),
+                        Err(_) => {
+                            skipped.push("`shared` is ignored, the instance's shared rules apply: it takes true, false or a list of rule names".to_string())
+                        }
+                    },
                     _ => skipped.push(format!("unknown key `{}` beside `rules:` is ignored", key.as_str().unwrap_or("?"))),
                 }
             }
-            (rules, max_iterations)
+            (rules, max_iterations, shared)
         }
         _ => return Err(LoTaRError::from(strict_error)),
     };
@@ -167,7 +180,7 @@ pub fn parse_lenient(content: &str) -> LoTaRResult<(AutomationFile, Vec<String>)
     if skipped.is_empty() {
         return Err(LoTaRError::from(strict_error));
     }
-    Ok((AutomationFile { automation: AutomationRuleSet::Rules { rules: kept, max_iterations } }, skipped))
+    Ok((AutomationFile { automation: AutomationRuleSet::Rules { rules: kept, max_iterations, shared } }, skipped))
 }
 
 fn write_automation_file(path: &Path, file: &AutomationFile) -> LoTaRResult<()> {
@@ -179,7 +192,8 @@ fn write_automation_file(path: &Path, file: &AutomationFile) -> LoTaRResult<()> 
     Ok(())
 }
 
-fn resolve_home_automation_path() -> LoTaRResult<PathBuf> {
+/// The home automation file's path, whether or not it exists.
+pub fn resolve_home_automation_path() -> LoTaRResult<PathBuf> {
     let home_dir = dirs::home_dir().ok_or_else(|| LoTaRError::IoError(std::io::Error::new(std::io::ErrorKind::NotFound, "Home directory not found")))?;
     let legacy_file = home_dir.join(".lotar");
     if legacy_file.is_dir() {
@@ -228,5 +242,27 @@ mod tests {
         }
         let (file, skipped) = parse_lenient(&format!("automation:\n{GOOD}")).expect("list form loads");
         assert_eq!((file.automation.rules().len(), skipped.len()), (1, 0));
+    }
+
+    /// DEV-1305: `shared:` survives a save and a lenient load; a wrong type is reported and ignored.
+    #[test]
+    fn shared_round_trips_and_a_wrong_type_is_ignored() {
+        let file: AutomationFile = serde_yaml_ng::from_str(&format!("automation:\n  shared: [Triage]\n  rules:\n{GOOD}")).unwrap();
+        let yaml = to_canonical_yaml(&file).unwrap();
+        assert!(yaml.contains("shared:\n  - Triage"), "{yaml}");
+        let again: AutomationFile = serde_yaml_ng::from_str(&yaml).unwrap();
+        assert!(files_effectively_equal(&file, &again));
+        let off: AutomationFile = serde_yaml_ng::from_str(&format!("automation:\n  shared: false\n  rules:\n{GOOD}")).unwrap();
+        assert!(!files_effectively_equal(&file, &off), "a changed `shared:` is a change");
+        assert_eq!(off.automation.shared(), Some(&SharedRules::All(false)));
+
+        for bad in ["3", "null", "~"] {
+            let content = format!("automation:\n  shared: {bad}\n  rules:\n{GOOD}");
+            assert!(serde_yaml_ng::from_str::<AutomationFile>(&content).is_err(), "strict load refuses `shared: {bad}`");
+            let (file, skipped) = parse_lenient(&content).unwrap();
+            assert_eq!(file.automation.shared(), None, "`shared: {bad}` falls back to all shared rules");
+            assert_eq!(file.automation.rules().len(), 1);
+            assert!(skipped[0].contains("`shared` is ignored"), "{skipped:?}");
+        }
     }
 }

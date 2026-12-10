@@ -15,7 +15,29 @@ pub enum AutomationRuleSet {
         rules: Vec<AutomationRule>,
         #[serde(default)]
         max_iterations: Option<u32>,
+        /// Which of the instance's shared rules this file takes (DEV-1305); absent takes them all.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        shared: Option<SharedRules>,
     },
+}
+
+/// `shared:` of a folder's or project's automation file in a hub (DEV-1305): `false` takes none of the instance's
+/// shared rules, `true` all of them, a list of names only those.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged, expecting = "`shared:` takes true, false or a list of rule names")]
+pub enum SharedRules {
+    All(bool),
+    Only(Vec<String>),
+}
+
+impl SharedRules {
+    /// Whether the file takes the shared rule named `name` (a rule without a name only with `true`).
+    pub fn keeps(&self, name: Option<&str>) -> bool {
+        match self {
+            SharedRules::All(all) => *all,
+            SharedRules::Only(names) => name.is_some_and(|name| names.iter().any(|kept| kept.trim() == name.trim())),
+        }
+    }
 }
 
 /// Picks the form by the value's shape, a list or a `rules:` map, so an error inside a rule (an unknown key, a wrong
@@ -28,6 +50,13 @@ impl<'de> Deserialize<'de> for AutomationRuleSet {
             rules: Vec<AutomationRule>,
             #[serde(default)]
             max_iterations: Option<u32>,
+            /// Absent takes all shared rules; an explicit `shared: null` is an error, not "all" (DEV-1305).
+            #[serde(default, deserialize_with = "present_shared")]
+            shared: Option<SharedRules>,
+        }
+
+        fn present_shared<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<SharedRules>, D::Error> {
+            SharedRules::deserialize(deserializer).map(Some)
         }
 
         struct ShapeVisitor;
@@ -44,8 +73,8 @@ impl<'de> Deserialize<'de> for AutomationRuleSet {
             }
 
             fn visit_map<A: serde::de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                let RulesForm { rules, max_iterations } = RulesForm::deserialize(serde::de::value::MapAccessDeserializer::new(map))?;
-                Ok(AutomationRuleSet::Rules { rules, max_iterations })
+                let RulesForm { rules, max_iterations, shared } = RulesForm::deserialize(serde::de::value::MapAccessDeserializer::new(map))?;
+                Ok(AutomationRuleSet::Rules { rules, max_iterations, shared })
             }
         }
 
@@ -55,7 +84,7 @@ impl<'de> Deserialize<'de> for AutomationRuleSet {
 
 impl Default for AutomationRuleSet {
     fn default() -> Self {
-        AutomationRuleSet::Rules { rules: Vec::new(), max_iterations: None }
+        AutomationRuleSet::Rules { rules: Vec::new(), max_iterations: None, shared: None }
     }
 }
 
@@ -71,6 +100,14 @@ impl AutomationRuleSet {
         match self {
             AutomationRuleSet::List(_) => None,
             AutomationRuleSet::Rules { max_iterations, .. } => *max_iterations,
+        }
+    }
+
+    /// The file's `shared:` (DEV-1305); `None` takes all the instance's shared rules.
+    pub fn shared(&self) -> Option<&SharedRules> {
+        match self {
+            AutomationRuleSet::List(_) => None,
+            AutomationRuleSet::Rules { shared, .. } => shared.as_ref(),
         }
     }
 }

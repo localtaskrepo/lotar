@@ -355,7 +355,10 @@ const editingIndex = ref<number | null>(null)
 const editingRule = ref<AutomationRecord | null>(null)
 
 function write(rules: AutomationRecord[]) {
-  emit('update:modelValue', buildAutomationYamlDocument(rules, parsedDocument.value.maxIterations))
+  emit(
+    'update:modelValue',
+    buildAutomationYamlDocument(rules, parsedDocument.value.maxIterations, parsedDocument.value.shared),
+  )
 }
 
 function updateYaml(value: string) {
@@ -363,7 +366,7 @@ function updateYaml(value: string) {
 }
 
 function updateMaxIterations(value: string) {
-  emit('update:modelValue', buildAutomationYamlDocument(parsedDocument.value.rules, value))
+  emit('update:modelValue', buildAutomationYamlDocument(parsedDocument.value.rules, value, parsedDocument.value.shared))
 }
 
 function openCreateDialog() {

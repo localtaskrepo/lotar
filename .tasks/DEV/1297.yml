@@ -1,17 +1,18 @@
 title: Agent cost per sprint and per release in Insights and the usage report
-status: Merging
+status: Done
 priority: Low
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-09T21:24:04.547411+00:00
-modified: 2026-12-10T05:18:25.220956+00:00
+modified: 2026-12-10T05:33:52.159936+00:00
 relationships:
   depends_on:
   - DEV-1293
   related:
   - DEV-1293
   - DEV-393
+  - DEV-1275
+  - DEV-1300
 comments:
 - date: 2026-12-09T21:40:23.023329+00:00
   author: claude
@@ -120,11 +121,46 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48476878265'
     next: The merge agent takes over in a new session
+- date: 2026-12-10T05:30:52.627362+00:00
+  author: claude
+  text: |-
+    Merged and pushed: main is at `a61e75e16`.
+
+    - **Conflict:** while this branch waited, DEV-1300 (`cb4e0c0f7`) landed on main and changed the same functions in `agent_usage_history.rs`. It passes each job's ticket under its current ID through `report`/`key`/`rework_jobs`. This branch adds the sprint and release memberships. I kept both: `report(records, query, current_id, memberships)` and `key(record, ticket, memberships)`. All of both sides' tests stay, and `cargo nextest run -p lotar-agent agent_usage_history` passes (8 tests).
+    - **Checks:** lint, test:agent and smoke passed on CI for the rebased `e9cf2bf55` ([run](https://github.com/localtaskrepo/lotar/actions/runs/48478639589)). I deleted `merge/DEV-1297` afterwards.
+    - **Landed:** `main` fast-forwarded, and the open `.tasks` edits (DEV-1275, DEV-1297, DEV-1300) went into the same commit. I pushed it; no commits are left unpushed.
+    - **Trust:** not needed, since no rules or config changed.
+  report:
+    commits:
+    - hash: a61e75e16
+      what: DEV-1297 Agent cost per sprint and per release, rebased onto DEV-1300
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48478639589 on e9cf2bf55
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48478639589 on e9cf2bf55
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48478639589 on e9cf2bf55
+- date: 2026-12-10T05:33:43.055271+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: a61e75e16f8295c01097375e14bf97ed8eed14ed
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e7aadb26d68470484d63aa6ced7cea4b1541dc4e59f5071cee7ef97fbabb691
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A163e5821c8c0b05ba7c0ad2869e137103fa12a65a8e762bc155e9bf79800a83a
 - attachment: dev1297-sprint-before-after.6fa3a735bf91d087d2bdc0c2c8f2da99.webp
 - attachment: dev1297-agents-before-after.6aa57a38bc3fa94aba72bb67aa6837a3.webp
+releases:
+- 28
 description: |-
   Follow-up to DEV-1293, which records each agent job's tokens and cost in `usage-history.jsonl` and sums them by day, week, project, ticket, profile, round, runner, provider, model or outcome (`lotar agent usage`, `GET /api/agent-usage`, the Agents view of Insights).
 
@@ -142,8 +178,6 @@ description: |-
   - [ ] Sprint page: each sprint's header shows "Agent cost" (list-price cost and job count) when it has jobs; a failed usage request leaves the page as before.
   - [ ] Insights → Agents: "Split by" offers Sprint and Release, legend uses the names.
   - [ ] Tests: Rust unit test for the join and the sort; vitest or smoke for the sprint page figure.
-tags:
-- review-returned
 history:
 - at: 2026-12-09T21:24:05.056606+00:00
   actor: claude
@@ -274,3 +308,36 @@ history:
   - field: tags
     old: review-returned, review-passed
     new: review-returned
+- at: 2026-12-10T05:30:52.889462+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275","DEV-1300"]}'
+- at: 2026-12-10T05:30:58.925579+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending
+- at: 2026-12-10T05:33:41.357818+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T05:33:44.551085+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: ''
+- at: 2026-12-10T05:33:46.812231+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T05:33:52.159936+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

@@ -66,6 +66,8 @@ impl AutomationHandler {
         let event: AutomationEvent = args.event.parse()?;
 
         let result = AutomationService::simulate(resolver.path.as_path(), &args.ticket, event).map_err(|e| e.to_string())?;
+        let project = crate::storage::TaskId::parse(&args.ticket).ok().map(|parsed| parsed.project);
+        let shared_note = AutomationService::shared_rules_note(resolver.path.as_path(), project.as_deref()).ok().flatten();
 
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({
@@ -74,8 +76,12 @@ impl AutomationHandler {
                 "actions": result.actions,
                 "task_after": result.task_after,
                 "warnings": result.warnings,
+                "shared_rules": shared_note,
             }));
             return Ok(());
+        }
+        if let Some(note) = &shared_note {
+            renderer.emit_info(note);
         }
 
         if !result.matched {

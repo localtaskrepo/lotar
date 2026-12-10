@@ -405,6 +405,35 @@ impl AutomationService {
         Ok(AutomationInspectResult { scope, source, scope_exists, scope_yaml, effective_yaml })
     }
 
+    /// A line saying the instance's shared rules are off or cut to a list for
+    /// a project (else the repository), naming the file whose `shared:` says
+    /// so (DEV-1305); `None` when the folder takes them all or no instance
+    /// serves it.
+    pub fn shared_rules_note(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<Option<String>> {
+        let (own, scope, shared) = load_own_and_shared_automation(tasks_dir, project)?;
+        let (Some(shared), Some(setting)) = (shared, own.automation.shared()) else {
+            return Ok(None);
+        };
+        let file = match (scope, project) {
+            (AutomationScope::Project, Some(prefix)) => crate::utils::paths::project_automation_path(tasks_dir, prefix).display().to_string(),
+            (AutomationScope::Global, _) => crate::utils::paths::global_automation_path(tasks_dir).display().to_string(),
+            _ => automation_persistence::resolve_home_automation_path()?.display().to_string(),
+        };
+        let total = shared.automation.rules().len();
+        Ok(match setting {
+            crate::automation::types::SharedRules::All(true) => None,
+            crate::automation::types::SharedRules::All(false) => {
+                Some(format!("The instance's {total} shared automation rule(s) are off here: `shared: false` in {file}."))
+            }
+            crate::automation::types::SharedRules::Only(_) => {
+                let kept: Vec<&str> =
+                    shared.automation.rules().iter().filter(|rule| setting.keeps(rule.name.as_deref())).filter_map(|rule| rule.name.as_deref()).collect();
+                let kept = if kept.is_empty() { "none".to_string() } else { kept.join(", ") };
+                Some(format!("Of the instance's {total} shared automation rule(s) only these apply here: {kept} (`shared:` in {file})."))
+            }
+        })
+    }
+
     /// The rules that run for a project (else the repository): a rule that doesn't parse is skipped (DEV-1165).
     pub fn effective_rules(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<AutomationFile> {
         load_effective_automation(tasks_dir, project, None).map(|(file, _)| file)
@@ -1978,17 +2007,11 @@ fn compute_active_sprint_ids(storage: &Storage) -> MatchState {
 
 /// The rules for `project` in `tasks_dir` and where its own come from: the
 /// first file found (project, home, repository) on top of the shared rules
-/// of an instance that serves the folder (DEV-1031).
+/// of an instance that serves the folder (DEV-1031), as many of them as its
+/// `shared:` takes (DEV-1305).
 fn load_effective_automation(tasks_dir: &Path, project: Option<&str>, _config: Option<&ResolvedConfig>) -> LoTaRResult<(AutomationFile, AutomationScope)> {
-    let (own, scope) = load_own_automation(tasks_dir, project)?;
-    let Some(root) = crate::config::instance::serving(tasks_dir) else {
-        return Ok((own, scope));
-    };
-    // In the instance's own folder, the repository file is the shared file.
-    if scope == AutomationScope::Global && crate::config::instance::layer_root(tasks_dir).is_none() {
-        return Ok((own, scope));
-    }
-    let Some(shared) = automation_persistence::load_global_automation(&root)? else {
+    let (own, scope, shared) = load_own_and_shared_automation(tasks_dir, project)?;
+    let Some(shared) = shared else {
         return Ok((own, scope));
     };
     if scope == AutomationScope::BuiltIn {
@@ -1997,15 +2020,32 @@ fn load_effective_automation(tasks_dir: &Path, project: Option<&str>, _config: O
     Ok((merge_shared_rules(&shared, &own), scope))
 }
 
-/// The instance's shared rules with a folder's own: an own rule with a
-/// shared rule's name takes its place (with `enabled: false`, turns it
-/// off), the other own rules follow, in their order.
+/// The folder's own rules, where they come from, and the shared rules of an
+/// instance that serves the folder, if any.
+fn load_own_and_shared_automation(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<(AutomationFile, AutomationScope, Option<AutomationFile>)> {
+    let (own, scope) = load_own_automation(tasks_dir, project)?;
+    let Some(root) = crate::config::instance::serving(tasks_dir) else {
+        return Ok((own, scope, None));
+    };
+    // In the instance's own folder, the repository file is the shared file.
+    if scope == AutomationScope::Global && crate::config::instance::layer_root(tasks_dir).is_none() {
+        return Ok((own, scope, None));
+    }
+    let shared = automation_persistence::load_global_automation(&root)?;
+    Ok((own, scope, shared))
+}
+
+/// The instance's shared rules with a folder's own: of the shared rules its
+/// `shared:` takes (DEV-1305), an own rule with a shared rule's name takes
+/// its place (with `enabled: false`, turns it off), the other own rules
+/// follow, in their order.
 fn merge_shared_rules(shared: &AutomationFile, own: &AutomationFile) -> AutomationFile {
     let own_rules = own.automation.rules();
     let named = |rule: &AutomationRule| rule.name.as_deref().map(str::trim).filter(|name| !name.is_empty()).map(str::to_string);
+    let taken = |rule: &&AutomationRule| own.automation.shared().is_none_or(|setting| setting.keeps(rule.name.as_deref()));
     let mut replaced = vec![false; own_rules.len()];
     let mut rules = Vec::with_capacity(shared.automation.rules().len() + own_rules.len());
-    for rule in shared.automation.rules() {
+    for rule in shared.automation.rules().iter().filter(taken) {
         let replacement = named(rule).and_then(|name| own_rules.iter().position(|candidate| named(candidate).as_deref() == Some(name.as_str())));
         match replacement {
             Some(index) => {
@@ -2017,7 +2057,7 @@ fn merge_shared_rules(shared: &AutomationFile, own: &AutomationFile) -> Automati
     }
     rules.extend(own_rules.iter().zip(replaced).filter(|(_, replaced)| !replaced).map(|(rule, _)| rule.clone()));
     let max_iterations = own.automation.max_iterations().or(shared.automation.max_iterations());
-    AutomationFile { automation: crate::automation::types::AutomationRuleSet::Rules { rules, max_iterations } }
+    AutomationFile { automation: crate::automation::types::AutomationRuleSet::Rules { rules, max_iterations, shared: None } }
 }
 
 fn load_own_automation(tasks_dir: &Path, project: Option<&str>) -> LoTaRResult<(AutomationFile, AutomationScope)> {
@@ -5866,6 +5906,56 @@ mod instance_tests {
         let names: Vec<_> = file.automation.rules().iter().map(|rule| rule.name.clone().unwrap_or_default()).collect();
         assert_eq!(names, ["Triage", "Notify"]);
         assert!(automation_persistence::to_canonical_yaml(&file).unwrap().contains("comment: project"));
+    }
+
+    fn names(tasks_dir: &Path, project: Option<&str>) -> Vec<String> {
+        let (file, _) = load_effective_automation(tasks_dir, project, None).unwrap();
+        file.automation.rules().iter().map(|rule| rule.name.clone().unwrap_or_default()).collect()
+    }
+
+    /// DEV-1305: standards' INBOX runs only its own triage rules; its other projects keep the shared ones.
+    #[test]
+    fn a_hub_project_with_shared_false_runs_only_its_own_rules() {
+        let (_temp, hub, _app) = setup(Some(&[rule("Triage", "shared"), rule("Notify", "shared")].concat()), None);
+        std::fs::create_dir_all(hub.join("HUB")).unwrap();
+        std::fs::write(hub.join("HUB/automation.yml"), format!("automation:\n  shared: false\n  rules:\n{}", rule("Inbox", "own"))).unwrap();
+        assert_eq!(names(&hub, Some("HUB")), ["Inbox"]);
+        assert_eq!(names(&hub, Some("SIB")), ["Triage", "Notify"], "a sibling project without the switch keeps the shared rules");
+        let note = AutomationService::shared_rules_note(&hub, Some("HUB")).unwrap().unwrap();
+        assert!(note.contains("2 shared automation rule(s) are off here: `shared: false` in") && note.contains("HUB/automation.yml"), "{note}");
+        assert_eq!(AutomationService::shared_rules_note(&hub, Some("SIB")).unwrap(), None);
+    }
+
+    #[test]
+    fn a_served_folder_with_shared_false_runs_only_its_own_rules() {
+        let own = format!("  shared: false\n  rules:\n{}", rule("Mine", "own"));
+        let (_temp, _hub, app) = setup(Some(&rule("Triage", "shared")), None);
+        std::fs::write(app.join("automation.yml"), format!("automation:\n{own}")).unwrap();
+        assert_eq!(effective(&app), (vec![("Mine".to_string(), true)], AutomationScope::Global));
+        // With no rules of its own, the folder runs none.
+        std::fs::write(app.join("automation.yml"), "automation:\n  shared: false\n  rules: []\n").unwrap();
+        assert_eq!(effective(&app).0, Vec::<(String, bool)>::new());
+    }
+
+    #[test]
+    fn a_list_of_shared_rule_names_keeps_only_those() {
+        let shared = [rule("Triage", "shared"), rule("Notify", "shared"), rule("Close", "shared")].concat();
+        let (_temp, _hub, app) = setup(Some(&shared), None);
+        let own = format!("automation:\n  shared: [Notify, Close]\n  rules:\n{}{}", rule("Close", "own"), rule("Mine", "own"));
+        std::fs::write(app.join("automation.yml"), own).unwrap();
+        let (file, _) = load_effective_automation(&app, None, None).unwrap();
+        let names: Vec<_> = file.automation.rules().iter().map(|rule| rule.name.clone().unwrap_or_default()).collect();
+        assert_eq!(names, ["Notify", "Close", "Mine"]);
+        assert!(automation_persistence::to_canonical_yaml(&file).unwrap().contains("comment: own"), "the own Close replaces the shared one");
+        let note = AutomationService::shared_rules_note(&app, None).unwrap().unwrap();
+        assert!(note.contains("only these apply here: Notify, Close"), "{note}");
+    }
+
+    #[test]
+    fn shared_in_the_instance_file_itself_changes_nothing() {
+        let (_temp, hub, _app) = setup(None, None);
+        std::fs::write(hub.join("automation.yml"), format!("automation:\n  shared: false\n  rules:\n{}", rule("Triage", "shared"))).unwrap();
+        assert_eq!(effective(&hub), (vec![("Triage".to_string(), true)], AutomationScope::Global));
     }
 
     #[test]

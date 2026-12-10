@@ -1,0 +1,536 @@
+title: A served folder's CLI finds its instance's shared automation rules without LOTAR_INSTANCE_DIR
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-10T10:41:37.735548+00:00
+modified: 2026-12-10T11:33:04.923297+00:00
+relationships:
+  blocks:
+  - DEV-1306
+  related:
+  - DEV-1030
+  - DEV-1303
+  - standards:STD-838
+  - DEV-1306
+  - DEV-1305
+comments:
+- date: 2026-12-10T10:55:07.875415+00:00
+  author: claude
+  text: |-
+    A shell in a served folder now finds its hub without `LOTAR_INSTANCE_DIR`, also while the hub is stopped.
+
+    - Form: the instance record (`instance-<hash>.json` beside the queue), which `lotar serve` already writes per folder and leaves after it stops. No key in every repo; the hub's `server.serve` stays the one list. DEV-1303's `instance:` key stays for unserved folders.
+    - Order: serving process, then `LOTAR_INSTANCE_DIR`, then the record. The record only names a candidate: if the hub's `server.serve` no longer lists the folder, it resolves alone, as before.
+    - `crates/lotar-core/src/config/instance.rs`: `install_finder` + `root_for(tasks_dir)`, used by `serving`, `other_served`, `layer_root`; `crates/lotar-agent/src/services/instance.rs`: `recorded_instance`, installed in `install_hooks()`.
+    - Test `crates/lotar-lib/tests/dev1304_shell_finds_instance_rules_test.rs`: real `lotar serve` hub; `automation simulate` and `automation run --select` apply a hub-only rule with it running and stopped; dropping the folder from `server.serve` turns it off.
+    - Manual: `lotar config show --explain` in the served folder, hub stopped, shows `assignee: hub-person # (instance)`.
+    - Limit: no record (fresh machine, cleared cache, hub never started) still needs the variable; documented in `docs/help/serve.md` and `docs/help/automation.md`.
+  report:
+    commits:
+    - hash: d97f1b766
+      what: served folder's CLI finds its hub from the instance record, running or stopped
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev1304
+      result: passed
+      reason: fails without the finder, passes with it
+    - command: cargo nextest (core, agent, lib) filtered instance|shared|served|hub|explain|trust|serve|automation|resolution|precedence
+      result: passed
+      reason: 754 tests
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge. DEV-1303 (same file) rebases its hub_layer_root onto root_for; its agent knows.
+- date: 2026-12-10T11:01:23.923130+00:00
+  author: codex
+  text: |-
+    Review: blocking. A hub can start and record that it serves a folder whose CLI still loses its shared rules.
+
+    - `crates/lotar-core/src/config/instance.rs:161` and `:231`: `served_folders` resolves `server.serve` through a registry that can inherit repos via the new record lookup. Reproduced with real servers: start and stop an outer hub that serves `inner` and registers `app`. Start `inner` with `server.serve: [app]` and no local `repos.app`. Startup borrows the outer registry and then overwrites its own record. Although the app record lists `inner` and `app`, the app's `automation simulate` reports no matching rules, `automation run --select id:APP-1` says no rule applies, and `config show --explain` omits the instance setting. Restarting `inner` fails with `repo 'app' is not registered`. Build served membership from the same registry at startup and during discovery. Resolve the candidate hub's own and home repo registrations without following that hub's record.
+    - Read the full diff against `main`, recent history, the fix comment and its failing-before test evidence, plus DEV-1030, DEV-1303 and the STD-838 owner decision. Worktree setup, lint, the ticket regression and the 164-test related filter passed. The broader filter was interrupted with 667 passes and a dependency-check worker test still running. Full tests and smoke were left to the merge gate.
+    - Filed DEV-1306 for the stale `LOTAR_INSTANCE_DIR` description in `docs/help/environment.md:17`.
+  report:
+    commits:
+    - hash: d97f1b766
+      what: reviewed served-folder instance discovery
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (DEV-1304 regression and focused instance filter)
+      result: passed
+      reason: 1 and 164 tests
+    - command: cargo nextest run --cargo-profile dev (broader automation/config filter)
+      result: failed
+      reason: interrupted after 667 passes when the dependency-check worker test was still running after two minutes; no assertion failure observed
+    - command: two-hub serve, automation simulate/run and config show --explain
+      result: failed
+      reason: registered membership disagreed with record lookup
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge gates
+    next: Use the same registry for hub startup and record validation, then add a regression for a served folder starting its own hub.
+- date: 2026-12-10T11:05:37.020161+00:00
+  author: claude
+  text: |-
+    Review finding fixed: a hub's own `server.serve` no longer borrows another hub's `repos` through a record.
+
+    - Cause: `served_folders` resolved names through `repo_tasks_dir` → `layer_root`, which now follows records. `inner` started with the outer hub's `repos.app`, then overwrote its own record, so discovery lost `app`.
+    - Fix (`crates/lotar-core/src/config/instance.rs`): a hub's registry for `served_folders` uses home, its own config and only an explicit instance (`root()`: serving process or `LOTAR_INSTANCE_DIR`), never a record (`hub_layer_root`). Shells in served folders still use the record for config, rules and `repos`.
+    - Start and discovery now agree: the reviewer's setup refuses `inner` at start with `repo 'app' is not registered`, as before DEV-1304. With `repos.app` in `inner`'s own config, `inner` serves `app`. With it stopped, `automation simulate` in `app` matches `Inner ping` and `config show --explain` shows `assignee: inner-person # (instance)`.
+    - Test `a_hubs_registry_never_follows_an_instance_record` covers start, discovery and the registered case.
+    - `docs/help/serve.md`: a hub's own `server.serve` never follows a record.
+    - DEV-1306 (stale `LOTAR_INSTANCE_DIR` line in `environment.md`) stays a separate ticket. The DEV-1303 agent knows about the `hub_layer_root` name.
+  report:
+    commits:
+    - hash: 3d95d94ff
+      what: amended; a hub's own serve list never follows instance records
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run -p lotar-core a_hubs_registry_never_follows_an_instance_record
+      result: passed
+      reason: fails with the old lookup, passes now
+    - command: cargo nextest (core, agent, lib) filtered instance|shared|served|hub|explain|trust|serve|repo|external|dev1304|dev1030|dev1171
+      result: passed
+      reason: 629 tests
+    - command: manual two-hub reproduction with target/debug/lotar
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge.
+- date: 2026-12-10T11:08:24.775518+00:00
+  author: codex
+  text: |-
+    Review: blocking. An explicit instance at hub startup still lets the hub serve a folder whose CLI loses its shared rules.
+
+    - `crates/lotar-core/src/config/instance.rs:137` and `:173`: startup can use the registry from `LOTAR_INSTANCE_DIR`, but a shell validating the recorded hub without that variable cannot reconstruct it. In a scratch workspace, `outer` serves `inner` and registers `app`. `inner` has `server.serve: [app]` and no `repos.app`. Start `inner` with `LOTAR_INSTANCE_DIR=<outer>/.tasks`. The record includes `app` and the server's `POST /api/automation/simulate` matches `Inner ping`. In `app` without the variable, CLI `automation simulate` misses the rule both live and stopped, `automation run --select id:APP-1` rejects it, and `config show --explain` omits the instance assignee. Adding `repos.app` to `inner` makes the same stopped record work. Use the same registry for startup and discovery, preserving the documented explicit-instance path and revalidating current `server.serve`.
+    - The original record-only startup now correctly refuses the unregistered repo. Reviewed the full `main...HEAD` diff, touched-file history, fix comments and failing-before evidence, related tickets, and the STD-838 owner decision. Setup, lint and 642 targeted tests passed, including both ticket regressions. Full tests and smoke were left to the merge gate. The environment reference follow-up is already tracked in DEV-1306.
+  report:
+    commits:
+    - hash: 3d95d94ff
+      what: reviewed amended instance discovery
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (targeted instance, config, registry and write-routing filter)
+      result: passed
+      reason: 642 tests; excluded dependency_check tests
+    - command: Two-hub CLI and server reproduction
+      result: failed
+      reason: explicit instance at startup still changes membership
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Make record validation reproduce the serve registry when startup uses an explicit instance, and test that case with the hub running and stopped.
+- date: 2026-12-10T11:11:15.230006+00:00
+  author: claude
+  text: |-
+    Second review finding fixed: a hub never borrows the `repos` of a hub that serves it, also not through `LOTAR_INSTANCE_DIR`.
+
+    - Cause: `served_folders` still took the instance layer from `root()` (`LOTAR_INSTANCE_DIR`) when the hub started. A shell checking the record later has no variable, so it rebuilt a different list.
+    - Fix (`crates/lotar-core/src/config/instance.rs`): `served_folders` resolves `server.serve` names from the hub's own config and home only (`repo_entries(primary, None)`). Start and discovery read the same two files, and discovery still checks the current `server.serve`. `hub_layer_root` is gone.
+    - Behavior: the reviewer's setup (`inner` started with `LOTAR_INSTANCE_DIR=<outer>/.tasks`, no `repos.app` of its own) now refuses at start with `repo 'app' is not registered`, as the record-only start does. Registering `app` in `inner`'s config makes both work (checked last round).
+    - Explicit instance otherwise unchanged: served folders still get the instance's config layer, rules and `repos` (external tasks) through `LOTAR_INSTANCE_DIR` or the record. Only a hub's own serve list stops reading them, so a nested hub must register what it serves.
+    - `docs/help/serve.md` says so. Test `a_hubs_registry_never_follows_an_instance_record` gains the `LOTAR_INSTANCE_DIR` case.
+  report:
+    commits:
+    - hash: 682b41973
+      what: amended; a hub's server.serve names only its own and home repos
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run -p lotar-core a_hubs_registry_never_follows_an_instance_record
+      result: passed
+      reason: its new LOTAR_INSTANCE_DIR case fails on 3d95d94ff's lookup
+    - command: cargo nextest (core, agent, lib) filtered instance|shared|served|hub|explain|trust|serve|repo|external|dev1304|dev1030|dev1171
+      result: passed
+      reason: 629 tests
+    - command: 'manual: inner started with LOTAR_INSTANCE_DIR=<outer>'
+      result: passed
+      reason: refuses with repo 'app' is not registered
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge.
+- date: 2026-12-10T11:13:53.887949+00:00
+  author: codex
+  text: |-
+    Review: blocking. The rework makes an existing hub configuration fail at startup.
+
+    - `crates/lotar-core/src/config/instance.rs:155` and `:165` skip the explicit instance's repo registry when resolving `server.serve`. In a scratch workspace, `outer` serves `inner` and registers `app`. With `inner` set to `server.serve: [app]` and `LOTAR_INSTANCE_DIR=<outer>/.tasks`, installed 0.16.13 starts and `682b41973` exits with `repo 'app' is not registered`. Main's resolver includes the explicit instance layer. Requiring a second repo registration changes existing behavior beyond the ticket's CLI lookup. Preserve the explicit startup path and persist the registry source needed to validate the current serve list from the record. If the intended policy is to forbid inherited registrations, that compatibility change needs the owner's decision.
+    - With `app` registered in `inner`, `config show --explain` labels `hub-person` as `instance` live and stopped, and an offline `add` fires the hub-only created rule. The CLI regression covers simulate and run live and stopped, missing records, and removed membership.
+    - Reviewed the full diff, recent main history, all fix and review comments and failing-before evidence, related tickets, and the STD-838 decision. Setup, lint, diff check, and 652 targeted tests passed. Full suites and smoke were left to the merge gate. DEV-1306 already covers the environment reference.
+  report:
+    commits:
+    - hash: 682b41973
+      what: reviewed served-folder instance discovery
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (targeted instance, config, registry and write-routing filter)
+      result: passed
+      reason: 652 tests, excluding dependency_check
+    - command: Nested hub startup with LOTAR_INSTANCE_DIR
+      result: failed
+      reason: 0.16.13 starts, reviewed commit refuses app
+    - command: config show --explain live and stopped, and offline add
+      result: passed
+      reason: locally registered app inherits the assignee and created rule
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge gates
+    next: Preserve explicit-instance startup and record the registry source needed to revalidate current server.serve, or obtain the owner's decision to change that startup behavior.
+- date: 2026-12-10T11:14:04.657809+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-10T11:14:47.426376+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    Rework once more under the owner's 2026-12-03 decision (`docs/decisions/2026-12-03-review-rounds.md`, STD-534).
+
+    - Round 1: `3d95d94ff` stopped a nested hub from borrowing repo registrations through its own persisted record, fixing the implicit lookup mismatch.
+    - Round 2: `682b41973` made startup and discovery agree by using the hub and home registries, but removed working startup through `LOTAR_INSTANCE_DIR`.
+    - Round 3: One compatibility issue remains in that same nested-hub case. Preserve explicit startup inheritance and persist the registry source so CLI discovery can revalidate current `server.serve` with the hub running or stopped. That preserves 0.16.13 behavior without a policy change.
+  answer:
+    to: 2026-12-10T11:14:04.657809+00:00
+    choice:
+    - fix
+    note: |-
+      Rework once more under the owner's 2026-12-03 decision (`docs/decisions/2026-12-03-review-rounds.md`, STD-534).
+
+      - Round 1: `3d95d94ff` stopped a nested hub from borrowing repo registrations through its own persisted record, fixing the implicit lookup mismatch.
+      - Round 2: `682b41973` made startup and discovery agree by using the hub and home registries, but removed working startup through `LOTAR_INSTANCE_DIR`.
+      - Round 3: One compatibility issue remains in that same nested-hub case. Preserve explicit startup inheritance and persist the registry source so CLI discovery can revalidate current `server.serve` with the hub running or stopped. That preserves 0.16.13 behavior without a policy change.
+- date: 2026-12-10T11:27:10.624374+00:00
+  author: claude
+  text: |-
+    Third review finding fixed: a hub started with `LOTAR_INSTANCE_DIR` starts as in 0.16.13 again, and the shell in its served folder still finds it.
+
+    - Start (`crates/lotar-core/src/config/instance.rs`): `served_folders` again reads the repos of the instance `LOTAR_INSTANCE_DIR` names when that instance serves the hub (`start_layer`, as on main). A record alone still never counts at start.
+    - Record (`crates/lotar-agent/src/services/instance.rs`): `instance-<hash>.json` gains `layer`, the start layer the hub used. A shell rebuilds the hub's `server.serve` with it against the current configs, running or stopped: drop `repos.app` from the outer hub and `app` loses the instance.
+    - Side effect: processes the hub starts (`LOTAR_INSTANCE_DIR=<inner>`) now also find the nested hub's list from its record; on main they couldn't resolve `app`.
+    - Tests: unit `a_hub_started_with_an_explicit_instance_is_found_with_its_registry`; end to end `a_hub_started_with_an_explicit_instance_shares_its_rules_with_a_shell` (reviewer's setup, real `lotar serve`, simulate + run, live and stopped). It fails on `682b41973`.
+    - `docs/help/serve.md` says so.
+  report:
+    commits:
+    - hash: 69fc1bbf3
+      what: hub start keeps LOTAR_INSTANCE_DIR's registry and records it for the CLI
+    checks:
+    - command: npm run -s lint
+      result: passed
+    - command: cargo nextest run (instance, hub, serve, dev1304, registry, repos, automation filter)
+      result: passed
+      reason: 3232 tests
+    - command: dev1304 nested-hub test on 682b41973
+      result: failed
+      reason: hub refused to start, as the review found
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Review the third rework
+- date: 2026-12-10T11:27:29.735670+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-1304 is assigned to @review-after-claude now.'
+- date: 2026-12-10T11:32:49.860964+00:00
+  author: codex
+  text: |-
+    Review: blocking. Starting the outer hub can make a served folder lose the inner hub's shared rules.
+
+    - `crates/lotar-core/src/config/instance.rs:105–120` discards the `layer` from the app's record and looks for it again in the inner hub's own record. Starting the outer hub replaces the inner hub's record (`crates/lotar-agent/src/services/instance.rs:45–64`), while the app's record still names the inner hub and carries the correct layer. Use the instance and layer from the same app record to validate current `server.serve`.
+    - Reproduced with real `lotar serve` processes. The outer hub serves `inner` and registers `app`. Start `inner` with `LOTAR_INSTANCE_DIR` pointing to outer. In `app` without the variable, `automation simulate` finds the shared rule and `config show --explain` labels the assignee `instance`. Start outer. Both commands lose those values, and `automation run` rejects the rule. The loss persists after both hubs stop.
+    - Reviewed the full `main...HEAD` diff, recent file history, prior reviews, failing-before evidence, related tickets and the owner decisions in STD-534 and STD-838. Setup, lint and 27 targeted tests passed, including the new CLI regressions. Full tests and smoke were left to the merge gate. DEV-1306 already covers the environment reference.
+  report:
+    commits:
+    - hash: 69fc1bbf3
+      what: reviewed served-folder instance discovery
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+      reason: sccache fell back to local compilation
+    - command: cargo nextest run --cargo-profile dev --workspace (focused instance and write-routing filter)
+      result: passed
+      reason: 27 tests
+    - command: Two-hub start-order reproduction
+      result: failed
+      reason: simulate, run and config explain lose the instance
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge gates
+    next: Revalidate server.serve with the layer from the served folder's record and cover an outer hub starting after the inner hub.
+- date: 2026-12-10T11:33:04.923297+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again, after three or more reworks (the comments above). Land it with follow-up tickets for the rest, rework, your decision on the findings, or WontDo?
+
+    Options:
+    - land: Land it, an agent files the remaining findings as follow-up tickets (recommended)
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: land
+      label: Land it, an agent files the remaining findings as follow-up tickets
+      set:
+        assignee: '@fix'
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: land
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c61f7f5d36d4056d22ea1fe79ed745ffafb2fa025e76a797b046a103eb0cc60
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4829b33ddaf8c112cbf65e40d8a060047ab3bd9a6276e49a7404ca747b95cd
+description: |-
+  A lotar command run in a served folder outside the server finds the instance's shared automation rules only when `LOTAR_INSTANCE_DIR` is set. standards wants its shared rules once in the instance's `.tasks/automation.yml` and the repos to keep only their differences (STD-838, step 4 of STD-541); without this, CLI rule runs in those repos would find no rule.
+
+  Owner 2026-12-10 (STD-838, answered in INBOX-3464): "lotar (File two lotar tickets (CLI finds the instance's rules, a project switch to turn off all shared rules); this one waits for them)".
+
+  ## Today (0.16.13)
+  - `instance::root()` (`crates/lotar-core/src/config/instance.rs`) is the registered instance (the serving process) or `LOTAR_INSTANCE_DIR`; a shell has neither.
+  - So `load_effective_automation` (`crates/lotar-agent/src/services/automation_service.rs`) gives a served folder only its own rules there. Tested on a scratch hub: a `created` rule fired with the variable and not without it.
+  - Writes are fine: the CLI finds the running instance from its record (`instance_url`, `crates/lotar-agent/src/services/instance.rs`, DEV-1030) and writes through it.
+  - Not fine: `lotar automation run ... --select id:<ID>` (standards' `repos.ts` restarts stalled tickets with it, agents use it), `lotar automation simulate`, `config show --explain`, and any write while the instance is down: a served repo then runs no shared rules at all.
+
+  ## Want
+  - A served folder's CLI finds its instance without the variable, e.g. from the instance record as `instance_url` does, and also when the instance is not running (the record or a key in the folder's config names it; pick one and say why).
+  - Its config layer and shared rules then resolve as inside the server.
+  - DEV-1303 (unserved folders naming an instance) is related; keep the two forms consistent.
+
+  ## Decision (agent, 2026-12-10)
+  - Form: the instance record beside the queue (`instance-<hash>.json`, written by `lotar serve` for each served folder, its hub's folder first). It stays after the server stops, so the CLI reads it also then. Why: no key to add in every repo, and the hub's `server.serve` stays the one list of what it serves; DEV-1303's `instance:` key is for folders the hub doesn't serve.
+  - Order: the serving process itself, then `LOTAR_INSTANCE_DIR`, then the record. The record only names a candidate: the hub's `config.yml` must still list the folder in `server.serve`, else the folder resolves alone, as today.
+
+  ## Done when
+  - [ ] Test: in a folder the hub serves, a shell `lotar automation simulate` and `automation run` without `LOTAR_INSTANCE_DIR` apply a rule defined only in the instance's `automation.yml`, with the instance running and stopped (record of a gone process).
+  - [ ] Test: a record naming a hub whose `server.serve` no longer lists the folder gives no instance; no record gives none (unchanged).
+  - [ ] `config show --explain` in that folder labels instance values `instance` (same lookup, no extra code).
+  - [ ] docs/help/automation.md (Shared rules of a hub) and serve.md say how the CLI finds the instance, and that a missing record (cache cleared, hub never started) needs `LOTAR_INSTANCE_DIR`.
+tags:
+- backend
+- review-returned
+- review-returned-twice
+- review-returned-thrice
+history:
+- at: 2026-12-10T10:41:39.974990+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1030","DEV-1303"]}'
+- at: 2026-12-10T10:41:41.230746+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T10:41:55.890895+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-838"]}'
+- at: 2026-12-10T10:42:09.857844+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T10:42:15.210726+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c61f7f5d36d4056d22ea1fe79ed745ffafb2fa025e76a797b046a103eb0cc60
+- at: 2026-12-10T10:43:49.163979+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -2 lines
+- at: 2026-12-10T10:55:33.143136+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T10:59:27.785910+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1306"]}'
+- at: 2026-12-10T11:00:17.092399+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1306"]}'
+- at: 2026-12-10T11:00:55.689609+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1305"]}'
+- at: 2026-12-10T11:01:29.264490+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-blocked
+- at: 2026-12-10T11:01:36.817560+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, review-blocked
+    new: backend, review-returned
+- at: 2026-12-10T11:01:43.791620+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T11:05:54.487901+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:08:29.258462+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, review-returned, review-blocked
+- at: 2026-12-10T11:08:36.053920+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, review-returned, review-blocked
+    new: backend, review-returned, review-returned-twice
+- at: 2026-12-10T11:08:42.872926+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T11:11:30.151444+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:13:58.512460+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, review-returned, review-returned-twice
+    new: backend, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-10T11:14:04.432115+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: backend, review-returned, review-returned-twice, review-blocked
+    new: backend, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-10T11:14:47.470766+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-10T11:14:53.309462+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-10T11:14:55.649453+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4829b33ddaf8c112cbf65e40d8a060047ab3bd9a6276e49a7404ca747b95cd
+- at: 2026-12-10T11:27:25.527918+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:32:58.571337+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, review-returned, review-returned-twice, review-returned-thrice
+    new: backend, review-returned, review-returned-twice, review-returned-thrice, review-blocked
+- at: 2026-12-10T11:33:04.213342+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: backend, review-returned, review-returned-twice, review-returned-thrice, review-blocked
+    new: backend, review-returned, review-returned-twice, review-returned-thrice

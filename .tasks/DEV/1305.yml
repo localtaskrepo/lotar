@@ -1,0 +1,469 @@
+title: An automation.yml can turn off all of its instance's shared rules with one switch
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-10T10:41:47.562127+00:00
+modified: 2026-12-10T11:21:39.130612+00:00
+relationships:
+  blocks:
+  - DEV-1308
+  related:
+  - standards:STD-838
+  - DEV-1306
+  - DEV-1304
+  - DEV-1261
+comments:
+- date: 2026-12-10T11:00:55.408052+00:00
+  author: claude
+  text: |-
+    Done: `shared: false` (or a list of names) beside `rules:` turns off the instance's shared rules for that file.
+
+    - Form: `automation: { shared: false | true | [names], rules: [...] }`. Named `shared` because the docs already call them "shared rules"; it sits beside `max_iterations:`, the other whole-file setting.
+    - A list keeps only those shared rules; an own rule of the same name still replaces one.
+    - Only the own file lotar picks counts (project, else home, else repository); in the instance's own repository file `shared:` does nothing.
+    - `lotar automation simulate` and `lotar config show --explain` print e.g. "The instance's 2 shared automation rule(s) are off here: `shared: false` in …/HUB/automation.yml."; simulate JSON gets `shared_rules`.
+    - Saving keeps it: canonical YAML, no-op compare, lenient load (a bad value warns, shared rules apply), strict `config validate` ("`shared:` takes true, false or a list of rule names").
+    - Web rule editor (`view/utils/automationRules.ts`, `AutomationRulesEditor.vue`) used to drop unknown keys on save; it now carries `shared:` through. No visual change, so no ui tag or screenshots.
+    - Tests: `instance_tests` in `automation_service.rs` (hub project + sibling, served folder, name list, instance file), `persistence.rs` round trip, `automationRules.roundtrip.spec.ts`.
+    - Told the DEV-1304 thread which functions I changed (it works on the same loader).
+  report:
+    commits:
+    - hash: eb8f2e7d4
+      what: 'shared: false | [names] beside rules:, merge filter, simulate/config show note, editor keeps it, docs'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/automation|simulate|shared|config_validate|config_show|dev102/)'
+      result: passed
+      reason: 332 tests
+    - command: vitest run --config view/vitest.config.ts automationRules*.spec.ts AutomationRulesEditor.spec.ts
+      result: passed
+      reason: 39 tests
+    - command: manual hub scenario with target/debug/lotar
+      result: passed
+      reason: 'HUB runs only Inbox, SIB gets Triage+Notify, note printed, shared: 3 warns and falls back'
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-10T11:06:32.545563+00:00
+  author: codex
+  text: |-
+    Review: blocking. The switch works in the hub, but strict validation misses a value that silently enables shared rules, and the required UI evidence is missing.
+
+    - `crates/lotar-agent/src/automation/types.rs:54`: `shared: null` passes `config validate` and runs every shared rule without a warning. Distinguish an absent key from an explicit null and route null through the existing error and runtime fallback. `shared: 3` already warns and falls back correctly.
+    - `crates/lotar-agent/src/services/automation_service.rs:420`: the explanation prints “the home automation file” when the home file sets the switch. Print the actual path from the loader, as required for the project and repository scopes too.
+    - `docs/help/automation.md:34`: the inbox example validates but `automation simulate --event created` reports “No actions defined”. Use `add: { tags: [inbox] }` and verify the tag action in simulation.
+    - The Done when names `automation set`, and the fix reply claims CLI save. The CLI returns “unrecognized subcommand 'set'” (`crates/lotar-lib/src/cli/args/automation.rs:10`, also DEV-1261). Reconcile that criterion with the existing REST save surface before marking it met.
+    - `view/components/AutomationRulesEditor.vue:357` changes the editor used by Automations and Configuration. The ticket has no fix-agent before/after screenshots. Attach both pages in light and dark at 1920, 1440 and 390 px. I inspected my 12 after captures and confirmed that the project editor saved `shared: false` through REST using rebuilt web assets.
+    - Reviewed the full diff, recent main history, DEV-1304, DEV-1306, STD-838 and the CI merge decision. `worktree.ts create`, lint, 61 focused Rust tests and 39 UI tests passed. Real scratch creation ran only own rules in HUB and the served folder, and both shared rules in SIB. Simulate and explain named the project file for false and list. The wider Rust filter stopped after 322 passes with one dependency-queue test still running and 10 results outstanding. Full suites are merge gates.
+  report:
+    commits:
+    - hash: eb8f2e7d4
+      what: reviewed shared-rule opt-out
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest focused 61 tests
+      result: passed
+    - command: cargo nextest original 332-test filter
+      result: failed
+      reason: interrupted after 322 passed while a_failed_dependency_check_queues_the_job_and_the_queue_checks_again was still running; 10 did not complete
+    - command: npm run test:ui:agent -- automationRules AutomationRulesEditor
+      result: passed
+      reason: 39 tests
+    - command: scratch hub CLI and created events
+      result: passed
+      reason: false, list, sibling, served folder and numeric fallback
+    - command: Playwright project save and REST read-back
+      result: passed
+      reason: rebuilt web assets
+    - command: fix-agent before and after screenshots
+      result: not_run
+      reason: missing from ticket
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Fix the validation, file label and example; reconcile the absent CLI save command with the acceptance criterion and attach the required UI evidence.
+- date: 2026-12-10T11:15:21.488911+00:00
+  author: claude
+  text: |-
+    Fixed all five review findings; amended as `46fac5d9c`.
+
+    - `shared: null`: strict load now refuses it (`present_shared` in `automation/types.rs`), `config validate` says "`shared:` takes true, false or a list of rule names"; the runtime load warns and the shared rules apply. Test covers `3`, `null`, `~`.
+    - Home file: the note now prints the real path (`resolve_home_automation_path()`); checked with a scratch `HOME`: "… in …/home/.lotar.automation.yml."
+    - Doc example: now `add: { tags: [inbox] }`; `automation simulate --event created` shows "add_tags — Add tags: inbox".
+    - `automation set`: no such CLI command, the reviewer is right. I changed the Done when to REST `POST /api/automation/set` plus the web editor; my first comment's "CLI save" was wrong.
+    - Screenshots: 24 attached, `DEV-1305-before-*` / `DEV-1305-after-*`, Automations and Configuration (Automation section), HUB project with `shared: false`, light and dark, 1920/1440/390. Tagged `ui`.
+    - Before = installed `lotar 0.16.13` (same UI code as main `a61e75e16`): it can't open the file at all ("unknown field `shared`"). After = this branch: the rule list loads and saves.
+    - Note: the description briefly went empty during my edit (a failed script passed `-D ""`); I restored it from my copy right away, with only the save criterion changed.
+  report:
+    commits:
+    - hash: 46fac5d9c
+      what: 'shared: false | [names] switch, plus review fixes (null refused, home path, doc example)'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/automation|simulate|shared|config_validate|config_show|dev102/)'
+      result: passed
+      reason: 332 tests
+    - command: cargo nextest run -p lotar-agent -E 'test(/instance_tests|persistence::tests/)'
+      result: passed
+      reason: 14 tests
+    - command: scratch hub with target/debug/lotar
+      result: passed
+      reason: 'doc example adds tag inbox, shared: null fails validate and falls back, home file path printed'
+    - command: REST POST /api/automation/set
+      result: passed
+      reason: 'shared: [Triage] written back'
+    - command: before/after screenshots
+      result: passed
+      reason: 24 attached
+    - command: vitest UI specs
+      result: not_run
+      reason: no TS change this round (39 passed last round)
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+- date: 2026-12-10T11:21:20.896796+00:00
+  author: codex
+  text: |-
+    Review: passed for `46fac5d9c`.
+
+    - Read the full diff against `main` (`a61e75e16`), touched-file history, all review and fix comments, STD-838, DEV-1304, DEV-1306, DEV-1261 and the merge CI decision.
+    - Scratch hub creation ran only the local rule in HUB and the served folder, and both shared rules in SIB. Simulation confirmed the docs example adds `inbox`, an allowlist keeps the named rule, and a local rule replaces it. Both CLI explanations named the source file, including the home file.
+    - `config validate --project HUB` accepted false and a name list and rejected `3`, `null` and `~`. Simulation warned and fell back to shared rules for each invalid value. `POST /api/automation/set` preserved `shared: [Triage]`. Edits saved from Automations and Configuration preserved `shared: false` on disk.
+    - Inspected 24 attached before/after screenshots and 12 fresh Playwright captures across both pages, both themes and 1920, 1440 and 390 px.
+    - Lint, 331 Rust tests and 39 UI tests passed. The existing dependency-queue wall-clock test also stalled when isolated, including with `LOTAR_*` cleared. Both attempts were stopped without an assertion result. Full test and smoke suites are merge CI gates.
+    - DEV-1308 tracks a wording issue: the allowlist note says a rule applies even when a local disabled rule overrides it. Execution correctly skips it.
+  report:
+    commits:
+    - hash: 46fac5d9c
+      what: reviewed shared-rule selection and review fixes
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- automationRules AutomationRulesEditor
+      result: passed
+      reason: 39 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/automation|simulate|shared|config_validate|config_show|dev102/) & not test(a_failed_dependency_check_queues_the_job_and_the_queue_checks_again)'
+      result: passed
+      reason: 331 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(a_failed_dependency_check_queues_the_job_and_the_queue_checks_again)'
+      result: failed
+      reason: stopped after 85s and again after 65s with LOTAR_* cleared, no assertion result
+    - command: scratch hub and REST save
+      result: passed
+    - command: Playwright saves and screenshot review
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: full merge CI gate
+    - command: npm run smoke
+      result: not_run
+      reason: full merge CI gate
+    next: Merge CI. DEV-1308 waits for DEV-1305.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52b22be1c15233938e281a6224557f722af53beebfbaf30678950ef1dba29495
+- attachment: DEV-1305-after-automations-dark-1440.e9003e5d708005a40d62cf5e21752c10.webp
+- attachment: DEV-1305-after-automations-dark-1920.28f1c784494761afdd2bb14ab0de78be.webp
+- attachment: DEV-1305-after-automations-dark-390.7984585f146ca5648129ccc6f60080b2.webp
+- attachment: DEV-1305-after-automations-light-1440.3c9711e3346bf273421f1f5db1881e7e.webp
+- attachment: DEV-1305-after-automations-light-1920.094955f972453fc6a6fad46e39cf09a6.webp
+- attachment: DEV-1305-after-automations-light-390.c85be650c36ab318cca7be396bfced75.webp
+- attachment: DEV-1305-after-config-dark-1440.838f3ee214907568c5c74ccd7b26f108.webp
+- attachment: DEV-1305-after-config-dark-1920.deb2b14592c72f82ce02505cebf9a350.webp
+- attachment: DEV-1305-after-config-dark-390.81fd4b43ef087e054521838eab9223e7.webp
+- attachment: DEV-1305-after-config-light-1440.15001a8eed843652c63a3833fb005863.webp
+- attachment: DEV-1305-after-config-light-1920.f5ef5041b70a000c6c1142ef5c29e929.webp
+- attachment: DEV-1305-after-config-light-390.589c8695ce60b73264ca10cb7daa36ba.webp
+- attachment: DEV-1305-before-automations-dark-1440.900a233072582d2de0478f1452c976d8.webp
+- attachment: DEV-1305-before-automations-dark-1920.ff1a4771747465d22791008750e05de1.webp
+- attachment: DEV-1305-before-automations-dark-390.69f194d5af89cca22e4696e26b619350.webp
+- attachment: DEV-1305-before-automations-light-1440.ddf703e3253d9beae20f072eee4b3732.webp
+- attachment: DEV-1305-before-automations-light-1920.0198d8260dbaaf8a4727b06cad683e75.webp
+- attachment: DEV-1305-before-automations-light-390.b0cc73b396d64350df5b78904a4bf0f8.webp
+- attachment: DEV-1305-before-config-dark-1440.f0ae109865c4f54b751eabb9adcd702f.webp
+- attachment: DEV-1305-before-config-dark-1920.b7153a0578bd18acf3f900857a9f1988.webp
+- attachment: DEV-1305-before-config-dark-390.8a1a9233d861e718ec728e919e0e0b5e.webp
+- attachment: DEV-1305-before-config-light-1440.4440132f514b685e4cb27bf0188c679d.webp
+- attachment: DEV-1305-before-config-light-1920.39deac134c1ff99899cf1e1ddb1cd60d.webp
+- attachment: DEV-1305-before-config-light-390.0c12ca5e42ddf62d7d8b6772fc0501fc.webp
+description: |-
+  A project file in the instance's own folder (standards' `.tasks/INBOX/automation.yml`) merges with the instance's shared rules, and the only way to opt out is one `enabled: false` entry per shared rule. standards needs its INBOX project to keep running only its own triage rules once the shared rules move into the instance (STD-838, step 4 of STD-541).
+
+  Owner 2026-12-10 (STD-838, answered in INBOX-3464): "lotar (File two lotar tickets (CLI finds the instance's rules, a project switch to turn off all shared rules); this one waits for them)".
+
+  ## Today (0.16.13)
+  - `load_effective_automation` and `merge_shared_rules` (`crates/lotar-agent/src/services/automation_service.rs`): a folder or project rule with a shared rule's `name` replaces it, with `enabled: false` turns it off; all other shared rules apply.
+  - standards' shared rules would be 83; "Agent tickets: start the fix agent" would send every new INBOX ticket to `@fix`. Turning them off means 83 `enabled: false` entries kept in step by hand.
+
+  ## Want
+  - A switch in an `automation.yml` (project or folder) that takes no shared rules, e.g. `shared: false` next to `rules:`; pick the form and name and say why.
+  - Optional, if cheap: the same switch with a list of shared rule names to keep.
+  - `lotar automation simulate` / `config show --explain` show that the shared rules are off for that scope.
+
+  ## Chosen form
+  `automation: { shared: false | true | [names], rules: [...] }`, beside `rules:` and `max_iterations:`: the docs already call them "shared rules", and the key sits where the file's other whole-file settings sit. Absent or `true`: today's merge. A list keeps only the shared rules with those names (an own rule of the same name still replaces one). Only the one own file lotar picks (project, else home, else repository) counts: a project file without `shared:` takes the shared rules even when the repository file says `shared: false`. In the instance's own repository file (the shared file itself) `shared:` has no effect.
+
+  ## Done when
+  - [ ] Test: a project file with `shared: false` in a hub's own folder runs only its own rules; a sibling project without it still gets the shared rules.
+  - [ ] Test: a served folder's file with `shared: false` runs only its own rules.
+  - [ ] Test: `shared: [A]` keeps shared rule A (replaced by an own A if there is one) and drops the others.
+  - [ ] Saving rules (REST `POST /api/automation/set` and the web rule editor on the Automations and Configuration pages; there is no CLI save command) keeps `shared:`; a strict `config validate` accepts it; the lenient runtime load reads it; a wrong value (`shared: 3`, `shared: null`) fails `config validate` and is reported and ignored at runtime (the shared rules apply).
+  - [ ] `lotar automation simulate` and `lotar config show --explain` (text) print a line when the scope's shared rules are off or reduced to a list, naming the file.
+  - [ ] docs/help/automation.md (Shared rules of a hub) documents it.
+tags:
+- backend
+- review-returned
+- ui
+history:
+- at: 2026-12-10T10:41:48.721672+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T10:41:56.877533+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-838"]}'
+- at: 2026-12-10T10:43:34.404285+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T10:43:36.978765+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52b22be1c15233938e281a6224557f722af53beebfbaf30678950ef1dba29495
+- at: 2026-12-10T10:44:49.084104+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -2 lines
+- at: 2026-12-10T11:00:23.671383+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1306"]}'
+- at: 2026-12-10T11:00:55.689826+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1304"]}'
+- at: 2026-12-10T11:01:15.904204+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:06:32.959230+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1261"]}'
+- at: 2026-12-10T11:06:37.325616+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-blocked
+- at: 2026-12-10T11:06:43.198598+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, review-blocked
+    new: backend, review-returned
+- at: 2026-12-10T11:06:50.006825+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T11:08:11.195646+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +0 -23 lines
+- at: 2026-12-10T11:08:17.943296+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +23 -0 lines
+- at: 2026-12-10T11:10:01.911745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-automations-dark-1440.e9003e5d708005a40d62cf5e21752c10.webp
+- at: 2026-12-10T11:10:01.996545+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-automations-dark-1920.28f1c784494761afdd2bb14ab0de78be.webp
+- at: 2026-12-10T11:10:02.074888+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-automations-dark-390.7984585f146ca5648129ccc6f60080b2.webp
+- at: 2026-12-10T11:10:02.149380+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-automations-light-1440.3c9711e3346bf273421f1f5db1881e7e.webp
+- at: 2026-12-10T11:10:02.228041+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-automations-light-1920.094955f972453fc6a6fad46e39cf09a6.webp
+- at: 2026-12-10T11:10:02.303316+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-automations-light-390.c85be650c36ab318cca7be396bfced75.webp
+- at: 2026-12-10T11:10:02.381933+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-config-dark-1440.838f3ee214907568c5c74ccd7b26f108.webp
+- at: 2026-12-10T11:10:02.460939+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-config-dark-1920.deb2b14592c72f82ce02505cebf9a350.webp
+- at: 2026-12-10T11:10:02.538368+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-config-dark-390.81fd4b43ef087e054521838eab9223e7.webp
+- at: 2026-12-10T11:10:02.621937+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-config-light-1440.15001a8eed843652c63a3833fb005863.webp
+- at: 2026-12-10T11:10:02.712566+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-config-light-1920.f5ef5041b70a000c6c1142ef5c29e929.webp
+- at: 2026-12-10T11:10:02.796370+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-after-config-light-390.589c8695ce60b73264ca10cb7daa36ba.webp
+- at: 2026-12-10T11:10:02.883712+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-automations-dark-1440.900a233072582d2de0478f1452c976d8.webp
+- at: 2026-12-10T11:10:02.963512+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-automations-dark-1920.ff1a4771747465d22791008750e05de1.webp
+- at: 2026-12-10T11:10:03.041654+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-automations-dark-390.69f194d5af89cca22e4696e26b619350.webp
+- at: 2026-12-10T11:10:03.117975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-automations-light-1440.ddf703e3253d9beae20f072eee4b3732.webp
+- at: 2026-12-10T11:10:03.193938+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-automations-light-1920.0198d8260dbaaf8a4727b06cad683e75.webp
+- at: 2026-12-10T11:10:03.273492+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-automations-light-390.b0cc73b396d64350df5b78904a4bf0f8.webp
+- at: 2026-12-10T11:10:03.350115+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-config-dark-1440.f0ae109865c4f54b751eabb9adcd702f.webp
+- at: 2026-12-10T11:10:03.431024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-config-dark-1920.b7153a0578bd18acf3f900857a9f1988.webp
+- at: 2026-12-10T11:10:03.516201+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-config-dark-390.8a1a9233d861e718ec728e919e0e0b5e.webp
+- at: 2026-12-10T11:10:03.597463+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-config-light-1440.4440132f514b685e4cb27bf0188c679d.webp
+- at: 2026-12-10T11:10:03.676241+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-config-light-1920.39deac134c1ff99899cf1e1ddb1cd60d.webp
+- at: 2026-12-10T11:10:03.756481+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1305-before-config-light-390.0c12ca5e42ddf62d7d8b6772fc0501fc.webp
+- at: 2026-12-10T11:10:08.539084+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, review-returned, ui
+- at: 2026-12-10T11:15:39.669419+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:19:16.695534+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1308"]}'
+- at: 2026-12-10T11:21:28.573752+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: backend, review-returned, ui
+    new: backend, review-returned, ui, review-passed
+- at: 2026-12-10T11:21:39.130612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-returned, ui, review-passed
+    new: backend, review-returned, ui

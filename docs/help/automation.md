@@ -24,6 +24,23 @@ In a folder a `lotar serve` [hub](serve.md#hub) serves, the rules above merge wi
 - `max_iterations` is the folder file's, else the shared file's.
 - A folder without a file of its own runs the shared rules, with the source `instance`. The server folder's own rules are the shared rules; a project file of the server folder merges with them the same way.
 
+`shared:` beside `rules:` decides which shared rules a file takes:
+
+```yaml
+automation:
+  shared: false          # none; or a list of names: shared: [Triage, Notify]
+  rules:
+    - name: Inbox triage
+      on: { created: { add: { tags: [inbox] } } }
+```
+
+- `false` takes none: the file runs only its own rules. `true`, or no `shared:`, takes them all.
+- A list of names takes only the shared rules with those names; an own rule with the same name still takes its place.
+- Only the file lotar picks for the scope counts (the project's, else home, else the repository's): a project file without `shared:` takes all shared rules even when the repository file says `shared: false`.
+- In the server folder's repository file, which holds the shared rules, `shared:` changes nothing.
+- A `shared:` that isn't `true`, `false` or a list of names is reported, and the shared rules apply; `lotar config validate` fails on it.
+- `lotar automation simulate` and `lotar config show --explain` print a line when the scope takes none or only some of the shared rules, naming the file.
+
 `run` actions of the shared rules, like the instance's agent profiles, need the instance's tasks folder trusted as well: a served folder's `run` actions run only when both it and the instance are trusted (`lotar trust --tasks-dir <server folder>/.tasks`).
 
 `run` actions from the repository files (project and global) only run after you trust the repository with [`lotar trust`](trust.md), and again after those files change outside LoTaR. Until then each skipped `run` is reported on stderr, as an `automation_skipped` SSE event and as a comment on the ticket (`Automation rule '<name>' skipped on <ID>. ...`); the rule's other actions (`set`, `add`, `remove`, `comment`, `tell_agent`) still apply. `lotar trust` then runs each skipped `run` as it would have run, unless its rule's `run` changed since (see [trust](trust.md#skipped-runs)). Rules from the home file always run. In a `lotar serve` [hub](serve.md#hub), a change to a served folder's ticket runs that folder's rules, and its `run` actions need that repository to be trusted.

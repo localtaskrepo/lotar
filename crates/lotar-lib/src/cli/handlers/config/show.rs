@@ -42,6 +42,12 @@ impl ConfigHandler {
         {
             renderer.emit_info(format!("Instance config: {} (below this folder's config.yml)", crate::utils::paths::global_config_path(root).display()));
         }
+        if explain && !matches!(renderer.format, crate::output::OutputFormat::Json) {
+            let prefix = project.as_deref().map(|name| crate::utils::project::resolve_project_input(name, resolver.path.as_path()));
+            if let Ok(Some(note)) = crate::services::automation_service::AutomationService::shared_rules_note(&effective_read_root, prefix.as_deref()) {
+                renderer.emit_info(note);
+            }
+        }
         let instance_cfg = crate::config::instance::layer_config(&effective_read_root).and_then(Result::ok);
         let home_lowest = crate::config::instance::home_lowest(&effective_read_root);
 

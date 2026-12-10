@@ -1,0 +1,35 @@
+title: Task archive and restore write under a malformed named-instance config
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-10T11:40:34.461424+00:00
+modified: 2026-12-10T11:40:39.276778+00:00
+relationships:
+  depends_on:
+  - DEV-1303
+description: |-
+  Follow-up of DEV-1303 (land decision, triage 2026-12-10, comment 13; review finding in comment 11).
+
+  ## Today
+  - With `instance: ../hub` in a folder's `.tasks/config.yml` and malformed YAML in the hub's `config.yml`, `lotar config validate` fails, but `lotar task archive <ID>` exits 0 and moves the task into `@archive`, and `lotar task restore <ID>` exits 0 and rewrites the tombstone.
+  - `crates/lotar-tasks/src/services/task_service.rs`: archive skips the instance check; restore validates global, project and home files, then resolves config permissively.
+
+  ## Done when
+  - [ ] Archive and restore fail with `Invalid instance config: …` before writing, as add and comment do.
+  - [ ] Tests: a rejected archive and a rejected restore leave the task file bytes and its path unchanged.
+tags:
+- agent
+history:
+- at: 2026-12-10T11:40:37.909160+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T11:40:39.276778+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked

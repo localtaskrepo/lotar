@@ -128,6 +128,8 @@ export interface AutomationRuleDraft {
 export interface AutomationParsedDocument {
     rules: AutomationRecord[]
     maxIterations: string
+    /** `shared:` beside `rules:` (DEV-1305), kept as written so a save doesn't drop it. */
+    shared?: unknown
     parseError: string | null
 }
 
@@ -365,6 +367,7 @@ export function parseAutomationYamlDocument(yaml: string): AutomationParsedDocum
         return {
             rules,
             maxIterations: maxIterations == null ? '' : displayText(maxIterations),
+            ...(automationRecord.shared === undefined ? {} : { shared: automationRecord.shared }),
             parseError: null,
         }
     } catch (error) {
@@ -376,13 +379,13 @@ export function parseAutomationYamlDocument(yaml: string): AutomationParsedDocum
     }
 }
 
-export function buildAutomationYamlDocument(rules: AutomationRecord[], maxIterations = ''): string {
+export function buildAutomationYamlDocument(rules: AutomationRecord[], maxIterations = '', shared?: unknown): string {
     const trimmedMaxIterations = maxIterations.trim()
-    if (!rules.length && !trimmedMaxIterations) {
+    if (!rules.length && !trimmedMaxIterations && shared === undefined) {
         return ''
     }
 
-    const automation: AutomationRecord = { rules }
+    const automation: AutomationRecord = shared === undefined ? { rules } : { shared, rules }
     if (trimmedMaxIterations) {
         const numeric = Number(trimmedMaxIterations)
         automation.max_iterations =

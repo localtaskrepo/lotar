@@ -1,0 +1,87 @@
+title: Document the instance record fallback in the environment variable reference
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-10T10:59:25.093354+00:00
+modified: 2026-12-10T11:00:31.845943+00:00
+relationships:
+  depends_on:
+  - DEV-1304
+  related:
+  - DEV-1304
+  - DEV-1305
+comments:
+- date: 2026-12-10T11:00:23.120429+00:00
+  author: claude
+  text: |-
+    Row updated and committed; waits for DEV-1304 so the doc doesn't land before the behavior.
+
+    - `docs/help/environment.md`: unset `LOTAR_INSTANCE_DIR` now says a served folder finds its instance from the hub's record, also after the hub stopped, with a link to [serve.md#hub](docs/help/serve.md#hub); no record or an unserved folder resolves alone.
+    - DEV-1304's code and its `serve.md` text are only on `agent/DEV-1304` (Reviewing), not main: added `depends-on DEV-1304` and tag `waits`.
+    - Other running thread (DEV-1305) doesn't touch this file.
+  report:
+    commits:
+    - hash: 512d0e7a4
+      what: LOTAR_INSTANCE_DIR row names the instance record fallback, links serve.md#hub
+    checks:
+    - command: npx prettier --check docs/help/environment.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: one docs table row, prettier and anchor checked
+    next: 'When DEV-1304 is merged: untag waits, review, merge'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78cdfc97454e5f52fcb404d4fbb541b9fcd7bfb14df05e2493d38c7cd285a828
+description: |-
+  After DEV-1304, `docs/help/environment.md:17` still says that leaving `LOTAR_INSTANCE_DIR` unset preserves prior resolution. A shell in a served folder can now discover the hub through its persisted instance record.
+
+  ## Done when
+
+  - [ ] The `LOTAR_INSTANCE_DIR` row links to the hub lookup in `serve.md` and states that the record is the fallback when the variable is unset.
+tags:
+- docs
+- waits
+- small-diff
+custom_fields:
+  finding: docs:instance-dir-fallback
+history:
+- at: 2026-12-10T10:59:29.272684+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T10:59:44.157107+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T10:59:46.568142+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78cdfc97454e5f52fcb404d4fbb541b9fcd7bfb14df05e2493d38c7cd285a828
+- at: 2026-12-10T11:00:17.092609+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1304"]}'
+- at: 2026-12-10T11:00:17.913575+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, waits, small-diff
+- at: 2026-12-10T11:00:23.671579+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1305"]}'
+- at: 2026-12-10T11:00:31.845943+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

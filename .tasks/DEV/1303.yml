@@ -1,0 +1,642 @@
+title: A folder the hub doesn't serve takes its agent profiles and gates from a named instance
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-10T10:40:33.846956+00:00
+modified: 2026-12-10T11:41:05.509133+00:00
+relationships:
+  blocks:
+  - DEV-1309
+  related:
+  - DEV-1304
+  - DEV-1307
+comments:
+- date: 2026-12-10T10:53:13.791005+00:00
+  author: claude
+  text: |-
+    Done: a folder sets `instance: <path>` in its own `.tasks/config.yml` and takes that instance's `config.yml` below its own, above home.
+
+    - Why a key, not `LOTAR_INSTANCE_DIR`: server, worker, jobs, `agent run` and shells all read the folder's file without env plumbing; an inherited env from a hub's job can't pull a hub's config into some other repo.
+    - `crates/lotar-core/src/config/instance.rs`: `named()`; `layer_root` = hub that serves it, else `named`; `hub_layer_root` keeps today's served-only logic. `serving()` unchanged, so no shared rules, no writes through, not served.
+    - A hub that serves the folder wins over the key; a path with no folder adds no layer and `lotar config validate` warns. `server.serve: all` on such a folder leaves out the instance's repos.
+    - `lotar config show --explain` now lists `agents:` per profile with its source: `hub-fix: { runner: command } # (instance)`.
+    - Validate's home-settings warning also fires in such a folder, pointing at the named instance; it stops once home holds none.
+    - Tests: queue worker runs a fix job with an instance-only profile (`agent_automation_integration_test.rs`); shell `config show --explain` labels it `instance` (`config_explain_test.rs`); 4 unit tests in `instance.rs`.
+    - Docs: `docs/help/serve.md` (new "A folder the hub doesn't serve"), `precedence.md`, `config-reference.md`.
+    - DEV-1304 (running) changes `serving/layer_root` in the same file; told its thread, the merge rebases.
+  report:
+    commits:
+    - hash: 5a1f08ec8
+      what: 'instance: key for unserved folders, agents in config show, docs'
+    checks:
+    - command: cargo nextest run --workspace -E 'package(lotar-core) | test(/config|instance|trust|serve_hub|hub_/)'
+      result: passed
+      reason: 621 tests
+    - command: cargo nextest run --workspace -E 'test(/instance|config_explain/)'
+      result: passed
+      reason: 46 tests, after the last edit
+    - command: cargo clippy --all-targets --all-features -- -D warnings
+      result: passed
+    - command: cargo fmt --all --check
+      result: passed
+    - command: npx prettier --check docs/help/{serve,precedence,config-reference}.md
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Review, then merge; rebase onto DEV-1304: its root_for() replaces root() in hub_layer_root'
+- date: 2026-12-10T10:59:56.443678+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-core/src/config/instance.rs:199` and `:209` — `server.serve: all` filters the list of repo names, then resolves each name through the full config chain. If home and the named instance both register `child`, the instance's path wins and the separate server can serve the instance's repo. Resolve names and paths from the same serving-only registry. The existing test uses an empty serving list, so it never enters this loop.
+    - `crates/lotar-lib/src/cli/handlers/config/render.rs:317` and `crates/lotar-core/src/config/source_labels.rs:135` — `config show --explain` omits the inherited disk gate, provider gate and job history. In a scratch named folder the JSON had the configured values but no source labels, and text omitted all three. Add provenance and render these settings alongside the agent profiles.
+    - `crates/lotar-lib/src/cli/handlers/mod.rs:146` and `:546` — with invalid YAML in the named instance, scratch `lotar add` exited 0 and wrote `APP-1`. `lotar status APP-1 InProgress` correctly rejected the same file. The local add path also bypasses strict instance validation for served folders when it writes locally. Check instance validity on the local create path before writing and cover it with a CLI test.
+    - Reviewed `5a1f08ec8` against `main`, the ticket and fix comment, `DEV-1304`, the owner's `STD-837` decision and the touched files' history. Worktree setup, both nextest filters (621 and 46 tests), lint and formatting passed. The checkout is clean.
+  report:
+    commits:
+    - hash: 5a1f08ec8
+      what: reviewed named-instance configuration
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-core) | test(/config|instance|trust|serve_hub|hub_/)'
+      result: passed
+      reason: 621 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/instance|config_explain/)'
+      result: passed
+      reason: 46 tests
+    - command: npm run lint:agent
+      result: passed
+      reason: includes all-targets all-features Clippy and Rust formatting
+    - command: cargo fmt --all --check
+      result: passed
+    - command: npx prettier --check docs/help/serve.md docs/help/precedence.md docs/help/config-reference.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: scratch CLI named-instance provenance and malformed-config add
+      result: failed
+      reason: gates lack labels and add writes
+    - command: scratch server.serve all with overlapping home alias
+      result: not_run
+      reason: tool blocked writing synthetic home fixture; traced the lookup in code
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Fix the three acceptance gaps and add regression coverage for each.
+- date: 2026-12-10T11:07:34.083308+00:00
+  author: claude
+  text: |-
+    Review findings fixed in amended `0e38994c6`.
+
+    - **1, serve: all / [names]:** `served_folders` takes names and paths from one registry, home plus the folder's own config, never the named instance's (`entry_tasks_dir` in `instance.rs`). New test: home and the instance both register `lib`; `serve: all` and `serve: [lib]` serve home's. Links (`repo_tasks_dir`) still use the instance's.
+    - **2, explain:** `agent.memory_gate`, `disk_gate`, `provider_gate`, `job_history` get source labels (`fields.rs`, `source_labels.rs`) and show under `agent:` in `config show`. `config_explain_test` checks `(instance)` in text and JSON.
+    - **3, broken instance YAML:** `lotar add` now fails with `Invalid instance config` and writes nothing (`handlers/mod.rs`). Test: `dev265_config_presence_test`. In a *served* folder, a hub config that doesn't parse lists no served folders, so there is no instance layer: `add` and `status` both use the folder's own config and agree (checked by hand).
+    - DEV-1304 (`3d95d94ff`) also adds `hub_layer_root`, `entry_tasks_dir`, `repo_entries(.., instance)` in `instance.rs`: the later rebase merges them.
+  report:
+    commits:
+    - hash: 0e38994c6
+      what: named instance layer, with the three review fixes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo clippy --all-targets --all-features -D warnings
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-core) | test(/config|instance|trust|serve|hub_|source|explain|dev265|add/)'
+      result: passed
+      reason: 1012 tests
+    - command: cargo nextest run -E 'test(a_folder_that_names_an_instance_runs_a_job)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs smoke
+    next: Re-review 0e38994c6; rebase onto DEV-1304 if it lands first
+- date: 2026-12-10T11:11:06.365255+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-core/src/config/instance.rs:129` caches the resolved path or its absence using only the app config text. I started a standalone server with `instance: ../hub`, then created `hub/.tasks/config.yml`. A fresh shell read the hub's 7 GB disk gate, while the running server still returned 60 GB from `GET /api/config/show`. Cache the parsed setting and resolve the target on each lookup so the server and worker see directory changes.
+    - `crates/lotar-core/src/config/source_labels.rs:54` and `:330` credit gates by value. With the instance explicitly setting `min_free_gb: 60`, `max_parallel_jobs: 3`, and `keep_days: 14`, all three disappear from `config show --explain` JSON sources. These are effective instance settings even when they equal the built-ins. Use layer key presence for attribution and test an explicit default.
+    - `crates/lotar-lib/src/cli/handlers/config/validate.rs:34` and `:57` skip malformed instance YAML. With `agent: [broken` in the named file, `config validate` exits 0 and prints “All configurations are valid”; `add` correctly rejects the same file. Validate the active instance config and name its path in the error.
+    - Read `0e38994c6` against `main`, all three ticket comments, DEV-1304, the STD-837/INBOX-3465 decision, the repo guidance and touched-file history. The serving registry collision, non-default gate labels, local add rejection and instance-only worker profile tests passed. Lint includes Clippy and Rust format checks. The checkout is clean.
+  report:
+    commits:
+    - hash: 0e38994c6
+      what: reviewed named-instance rework
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-core) | test(/config|instance|trust|serve|hub_|source|explain|dev265|add/)'
+      result: passed
+      reason: 1012 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(a_folder_that_names_an_instance_runs_a_job)'
+      result: passed
+      reason: 1 test
+    - command: npx prettier --check docs/help/serve.md docs/help/precedence.md docs/help/config-reference.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: scratch standalone serve and GET /api/config/show
+      result: failed
+      reason: absent instance directory remains cached after creation
+    - command: scratch config show --explain and config validate
+      result: failed
+      reason: missing gate provenance for explicit defaults and malformed instance reported valid
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Fix live instance path resolution, explicit-default provenance, and malformed instance validation, then re-review.
+- date: 2026-12-10T11:15:28.398326+00:00
+  author: claude
+  text: |-
+    Second review's three findings fixed in amended `d891bf5f7`.
+
+    - **Cache:** `named()` in `instance.rs` caches only the raw `instance` setting by config text and resolves the folder on every lookup. A running `lotar serve` now picks up an instance folder created later: `GET /api/config/show` went from `min_free_gb: 60` to `7` without a restart. Test: `an_instance_folder_that_appears_later_becomes_the_layer_without_a_restart`, which fails on the old cache.
+    - **Gate labels:** `agent.memory_gate`, `disk_gate`, `provider_gate` and `job_history` are credited to the file that sets the key, in resolution order (`scope_by_presence` in `source_labels.rs`, `Layers.tasks_dir`). `config_explain_test` sets `max_parallel_jobs: 3` and `keep_days: 14`, both the built-in values, and checks the `(instance)` label in text and JSON.
+    - **validate:** `config validate` errors with `Invalid instance config (<path>/config.yml): …` and exits non-zero (`validate.rs`). Test: `dev265_config_presence_test`.
+  report:
+    commits:
+    - hash: d891bf5f7
+      what: named instance layer, with both review rounds fixed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-core) | test(/config|instance|trust|serve|hub_|source|explain|dev265|add|validate|a_folder_that_names/)'
+      result: passed
+      reason: 1030 tests
+    - command: lotar serve, then create the instance folder, GET /api/config/show
+      result: passed
+      reason: min_free_gb 60 to 7 without restart
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs smoke
+    next: Re-review d891bf5f7
+- date: 2026-12-10T11:19:36.110874+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/src/cli/handlers/serve_handler.rs:121` — With `instance: ../hub` and only the hub setting `server.port: 18711`, `lotar config show --explain` correctly reports `18711 # (instance)`, but `lotar serve` binds to `8080`. The listener's selector skips the instance and always ranks home above the repository. Use the effective order for a named folder, preserve explicit CLI/env overrides, and test the actual bind.
+    - `crates/lotar-tasks/src/services/task_service.rs:874` — After changing the named config to `agent: [broken`, `lotar config validate`, `add` and `status` reject it, but `lotar comment APP-1 'scratch comment'` exits 0 and appends the comment. The comment path writes before loading config. Check the active instance config before the comment mutation and test that the task stays unchanged.
+    - The previous fixes passed: a running server picked up a newly created instance folder (disk gate `60 → 7`), explicit default gate values kept their `instance` labels, and malformed instance YAML failed validation with its path. The instance-only worker profile, serving registry collision and other targeted checks passed.
+    - Read the full `d891bf5f7` diff and touched-file history on `main`, all five ticket comments, DEV-1304, STD-837, INBOX-3465 and repo guidance. Filed DEV-1307 for repeated config parsing in provenance. The review checkout is clean.
+  report:
+    commits:
+    - hash: d891bf5f7
+      what: reviewed named-instance rework against main a61e75e16
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-core) | test(/config|instance|trust|serve|hub_|source|explain|dev265|add|validate|a_folder_that_names/)'
+      result: passed
+      reason: 1030 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npx prettier --check docs/help/serve.md docs/help/precedence.md docs/help/config-reference.md
+      result: passed
+    - command: scratch lotar serve and GET /api/config/show after creating the named folder
+      result: passed
+      reason: disk gate changed from 60 to 7
+    - command: scratch lotar serve port precedence
+      result: failed
+      reason: expected the reported 18711, bound 8080
+    - command: scratch task comment with malformed instance config
+      result: failed
+      reason: comment persisted
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs smoke
+    next: Make serve and config agree on the named-instance port precedence, and reject malformed instance YAML before a task comment writes.
+- date: 2026-12-10T11:19:48.687256+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-10T11:20:39.487249+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    Rework once more under the owner's 2026-12-03 decision (STD-534, `docs/decisions/2026-12-03-review-rounds.md` in standards).
+
+    - Round 1, `0e38994c6`: isolated the serving registry, added gate provenance, and rejected malformed instance configs on task creation.
+    - Round 2, `d891bf5f7`: refreshed instance path resolution, attributed explicitly configured defaults, and made validation reject malformed instance configs.
+    - Round 3 confirmed those fixes. Two narrower gaps remain: make `lotar serve` bind the effective port and validate the instance before a task comment writes. Both follow the existing acceptance criteria.
+  answer:
+    to: 2026-12-10T11:19:48.687256+00:00
+    choice:
+    - fix
+    note: |-
+      Rework once more under the owner's 2026-12-03 decision (STD-534, `docs/decisions/2026-12-03-review-rounds.md` in standards).
+
+      - Round 1, `0e38994c6`: isolated the serving registry, added gate provenance, and rejected malformed instance configs on task creation.
+      - Round 2, `d891bf5f7`: refreshed instance path resolution, attributed explicitly configured defaults, and made validation reject malformed instance configs.
+      - Round 3 confirmed those fixes. Two narrower gaps remain: make `lotar serve` bind the effective port and validate the instance before a task comment writes. Both follow the existing acceptance criteria.
+- date: 2026-12-10T11:26:07.315765+00:00
+  author: claude
+  text: |-
+    Third review's two findings fixed in amended `db62553f4`.
+
+    - **Serve port:** where home ranks lowest (a folder that names an instance), `resolve_serve_port` in `serve_handler.rs` now ranks the folder's `server.port`, then the instance's, above home's, as `config show` does. `--port`, `--config` and env still win. Test `named_instance_port_beats_home_config_port` checks the actual bind.
+    - **Comments:** `push_comment_unless`, comment edit and comment delete/restore in `task_service.rs` check the instance config first and fail with `Invalid instance config: …`. Test `a_broken_instance_config_fails_a_comment_without_writing`: the ticket file stays byte-identical.
+    - Both new tests fail on the old sources and pass now.
+    - `docs/help/serve.md`: the `--port` order now names folders that set `instance`.
+  report:
+    commits:
+    - hash: db62553f4
+      what: serve binds the named instance's port; comment writes check the instance config
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-core) | test(/config|instance|trust|serve|hub_|source|explain|dev265|add|validate|comment|a_folder_that_names/)'
+      result: passed
+      reason: 1133 tests
+    - command: new tests fail on d891bf5f7 sources
+      result: passed
+      reason: both failed before the fix
+    - command: npx prettier --check docs/help/serve.md
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs smoke
+    next: Review on another model, then merge
+- date: 2026-12-10T11:26:26.164012+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-1303 is assigned to @review-after-claude now.'
+- date: 2026-12-10T11:31:14.542834+00:00
+  author: codex
+  text: |-
+    Review: blocking. Malformed named-instance YAML still permits task archive and restore writes.
+
+    - `crates/lotar-tasks/src/services/task_service.rs:2164` and `:2213` — With `instance: ../hub` and `agent: [broken` in the hub config, scratch `config validate` exited 1 and named the malformed file. `task archive APP-1` exited 0 and moved the task into `@archive`. In a separate scratch fixture, `task restore APP-1` exited 0 and changed the tombstone. Archive skips the instance check, and restore validates the global, project and home files before resolving config permissively. Use strict instance validation before either write and cover both regressions.
+    - The rework's actual listener bind and comment rejection tests passed, along with the worker profile, shell provenance and serving isolation tests. All 1,133 targeted tests and lint passed.
+    - Reviewed the full diff, ticket comments, DEV-1304, DEV-1307, STD-837/INBOX-3465, STD-534, repo guidance and recent main history. DEV-1307 already tracks repeated provenance parsing. The worktree is clean.
+  report:
+    commits:
+    - hash: db62553f4
+      what: reviewed named-instance configuration against main a61e75e16
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace (targeted config/instance/trust/serve/hub/provenance/add/validate/comment/worker filter)
+      result: passed
+      reason: 1133 tests
+    - command: npx --no-install prettier --check docs/help/serve.md docs/help/precedence.md docs/help/config-reference.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: scratch CLI archive and tombstone restore with malformed named instance config
+      result: failed
+      reason: both wrote changes
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Reject malformed instance YAML before task mutations, including archive and restore, and check that failed commands leave the task file and path unchanged.
+- date: 2026-12-10T11:31:29.627167+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again, after three or more reworks (the comments above). Land it with follow-up tickets for the rest, rework, your decision on the findings, or WontDo?
+
+    Options:
+    - land: Land it, an agent files the remaining findings as follow-up tickets (recommended)
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: land
+      label: Land it, an agent files the remaining findings as follow-up tickets
+      set:
+        assignee: '@fix'
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: land
+- date: 2026-12-10T11:33:09.570879+00:00
+  author: triage
+  text: |-
+    Answer: land (Land it, an agent files the remaining findings as follow-up tickets)
+
+    Land with a follow-up under the owner’s 2026-12-03 decision in STD-534 and `docs/decisions/2026-12-03-review-rounds.md`. The fourth review confirmed that the standalone worker runs an instance-only profile, the shell credits the instance, and the server stays separate.
+
+    - Round 1, `0e38994c6`: isolated the serving registry, attributed inherited gates, and rejected malformed instance YAML on task creation.
+    - Round 2, `d891bf5f7`: refreshed instance discovery, attributed explicitly set default values, and made config validation reject malformed instance YAML.
+    - Round 3, `db62553f4`: made serve bind the effective port and rejected comment writes under malformed instance YAML.
+    - Round 4 passed 1,133 targeted tests. Archive and restore still write under malformed instance YAML. File a follow-up for strict validation on both paths and regression checks that rejected commands leave files and paths untouched. This is a narrower validation gap with an existing acceptance criterion.
+  answer:
+    to: 2026-12-10T11:31:29.627167+00:00
+    choice:
+    - land
+    note: |-
+      Land with a follow-up under the owner’s 2026-12-03 decision in STD-534 and `docs/decisions/2026-12-03-review-rounds.md`. The fourth review confirmed that the standalone worker runs an instance-only profile, the shell credits the instance, and the server stays separate.
+
+      - Round 1, `0e38994c6`: isolated the serving registry, attributed inherited gates, and rejected malformed instance YAML on task creation.
+      - Round 2, `d891bf5f7`: refreshed instance discovery, attributed explicitly set default values, and made config validation reject malformed instance YAML.
+      - Round 3, `db62553f4`: made serve bind the effective port and rejected comment writes under malformed instance YAML.
+      - Round 4 passed 1,133 targeted tests. Archive and restore still write under malformed instance YAML. File a follow-up for strict validation on both paths and regression checks that rejected commands leave files and paths untouched. This is a narrower validation gap with an existing acceptance criterion.
+- date: 2026-12-10T11:40:51.131881+00:00
+  author: claude
+  text: |-
+    Landing as triage answered: remaining finding filed as follow-up [DEV-1309](https://lotar.pyxzl.net/task/DEV-1309).
+
+    - DEV-1309: `task archive` and `task restore` still write under malformed named-instance YAML (`crates/lotar-tasks/src/services/task_service.rs`); done when both reject before writing, with tests that the task file and path stay unchanged.
+    - DEV-1309 depends on DEV-1303, so it starts after this lands.
+    - No code change in this job; branch holds `db62553f4` as reviewed.
+  report:
+    commits:
+    - hash: db62553f4
+      what: named instance for unserved folders (unchanged)
+    checks:
+    - command: lotar list (follow-up filed)
+      result: passed
+    - command: cargo nextest / npm run lint
+      result: not_run
+      reason: no code changed in this job; review 4 ran them on db62553f4 (1,133 passed)
+    next: Merge db62553f4; DEV-1309 starts once DEV-1303 is Done
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab84ed05c868c12c989d747eaf0be58085bac8d316456d6fd5cc46b669bc11ef
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11b42a331e24cec5cb3f573b09968ae3f4e2f21c653c83c110a4053634a050fc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3bfde6ce8241f7f9f5c687d481850422c9d0dffafd39ec763453a2ee6b8fa8a
+description: |-
+  Owner 2026-12-10 (STD-837, answered in INBOX-3465): "a: lotar feature: a separate server reads the instance's profiles (DEV ticket first)".
+
+  ## Today
+  - `instance::serving()` (`crates/lotar-core/src/config/instance.rs`) gives a folder the instance's config only when the instance serves it. `LOTAR_INSTANCE_DIR` alone does nothing for a folder outside the instance's `server.serve` list.
+  - lotar.pyxzl.net is a separate `lotar serve` on this repo (owner 2026-12-09: "Keep it separate"). Its `.tasks/config.yml` has no `agents` block, so its @fix, review and merge jobs take their profiles and gates from `~/.lotar`.
+  - The same holds for repos no server serves (harnessmux, opgate, autospec): their `lotar agent run` and shells read only home.
+  - So standards (STD-837) can't move `agents`, `agent.provider_gate`, `agent.disk_gate` and `agent.job_history` out of `~/.lotar` into its instance without stopping this repo's jobs.
+
+  ## Want
+  - A folder the instance doesn't serve can name an instance whose `config.yml` it resolves below its own and above home, as served folders do. Pick the form (a key in the folder's `.tasks/config.yml` such as `instance: <path>`, or `LOTAR_INSTANCE_DIR` honored for unserved folders) and say why.
+  - Its server, queue workers and agent jobs read the profiles and gates from there, and `lotar config show --explain` labels them `instance`.
+  - Its own server stays separate: it doesn't serve, write or run automation for the instance's folders, and the instance's shared automation rules don't apply to it unless chosen.
+  - `lotar config validate` in the instance folder stops warning about home once nothing in home is needed.
+  - docs/help/serve.md and precedence.md describe it.
+
+  ## Form (chosen 2026-12-10)
+  `instance: <path>` in the folder's own `.tasks/config.yml`: every process reading the folder (server, worker, job, shell, `agent run`) sees it without env plumbing, and an inherited `LOTAR_INSTANCE_DIR` (a hub's jobs touching other repos) can't pull a hub's config into a folder by accident.
+
+  ## Done when
+  - [ ] `instance: <path>` in a folder's `.tasks/config.yml` (`~/` = home, relative = from the folder's repository; a repository or its `.tasks` folder) adds that folder's `config.yml` below the folder's own and above home: CLI → env → project → global → instance → home → defaults.
+  - [ ] A hub that serves the folder wins over its `instance:` key; only the folder's own file counts (home or the instance's own `instance:` key is ignored, no chaining).
+  - [ ] A path with no folder: no instance layer (home stays above the repository, as before) and `lotar config validate` warns; an instance `config.yml` that doesn't parse fails writes as for a served folder.
+  - [ ] The queue worker of a folder outside the hub starts a fix job with a profile defined only in the instance's `config.yml` (test).
+  - [ ] A shell `lotar config show --explain` in such a folder labels `agents` (and other instance values) `instance` and names the instance config file (test).
+  - [ ] The folder stays separate: no shared automation rules, not in the instance's served folders, writes not routed to the instance's server; `server.serve: all` on it doesn't pick up the instance's repos.
+  - [ ] Commands need the named instance trusted too, as for a served folder.
+  - [ ] `lotar config validate` in such a folder warns about instance settings in home, pointing at the named instance.
+  - [ ] docs/help/serve.md, precedence.md and config-reference.md describe it.
+tags:
+- agent
+- review-returned
+- review-returned-twice
+- review-returned-thrice
+history:
+- at: 2026-12-10T10:40:34.649408+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T10:41:09.709119+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T10:41:11.792576+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab84ed05c868c12c989d747eaf0be58085bac8d316456d6fd5cc46b669bc11ef
+- at: 2026-12-10T10:41:39.974336+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1304"]}'
+- at: 2026-12-10T10:43:10.132359+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -2 lines
+- at: 2026-12-10T10:53:41.645231+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:00:01.341529+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent
+    new: agent, review-blocked
+- at: 2026-12-10T11:00:08.285513+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: agent, review-blocked
+    new: agent, review-returned
+- at: 2026-12-10T11:00:15.429873+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T11:07:55.885325+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:11:10.120133+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, review-returned
+    new: agent, review-returned, review-blocked
+- at: 2026-12-10T11:11:16.777676+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: agent, review-returned, review-blocked
+    new: agent, review-returned, review-returned-twice
+- at: 2026-12-10T11:11:22.711550+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T11:15:41.427910+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:19:10.183859+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1307"]}'
+- at: 2026-12-10T11:19:42.137969+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice
+    new: agent, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-10T11:19:48.268801+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-blocked
+    new: agent, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-10T11:20:39.527015+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-10T11:20:58.041939+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-10T11:21:01.228983+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11b42a331e24cec5cb3f573b09968ae3f4e2f21c653c83c110a4053634a050fc
+- at: 2026-12-10T11:26:21.771630+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T11:31:21.379084+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice
+    new: agent, review-returned, review-returned-twice, review-returned-thrice, review-blocked
+- at: 2026-12-10T11:31:28.774476+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice, review-blocked
+    new: agent, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-10T11:33:09.622217+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-10T11:40:18.114584+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-10T11:40:22.121156+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3bfde6ce8241f7f9f5c687d481850422c9d0dffafd39ec763453a2ee6b8fa8a
+- at: 2026-12-10T11:40:35.886502+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1309"]}'
+- at: 2026-12-10T11:41:05.509133+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
