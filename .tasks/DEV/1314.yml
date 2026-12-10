@@ -1,0 +1,36 @@
+title: A served folder loses its nested hub's shared rules once the outer hub starts after the inner hub
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-10T18:28:40.553388+00:00
+modified: 2026-12-10T19:41:35.814840+00:00
+relationships:
+  depends_on:
+  - DEV-1304
+  related:
+  - DEV-1303
+  - DEV-1315
+description: |-
+  Follow-up of DEV-1304 (owner 2026-12-10, INBOX-3484: "land", remaining findings as follow-up tickets). Review finding of DEV-1304 comment #11, not fixed there.
+
+  ## Found
+  - `crates/lotar-core/src/config/instance.rs` (record lookup, ~105–120) drops the `layer` from the served folder's own record and looks it up again in the inner hub's record.
+  - Starting the outer hub rewrites the inner hub's record (`crates/lotar-agent/src/services/instance.rs`, record writing ~45–64), while `app`'s record still names the inner hub with the right layer.
+  - Repro (real `lotar serve`): outer hub serves `inner` and registers `app`; start `inner` with `LOTAR_INSTANCE_DIR=<outer>`. In `app` without the variable, `automation simulate` finds the shared rule and `config show --explain` labels the assignee `instance`. Start outer: both lose them, `automation run` rejects the rule. Stays lost after both hubs stop.
+
+  ## Want
+  - Validate the current `server.serve` with the instance and layer from the same (served folder's) record.
+
+  ## Done when
+  - [ ] Test (failing first): outer hub starting after the inner hub; `app`'s shell still applies the inner hub's shared rule (simulate + run) and `config show --explain` labels `instance`, live and stopped.
+  - [ ] Existing DEV-1304 instance tests still pass.
+tags:
+- backend
+- waits
+history:
+- at: 2026-12-10T19:41:35.814840+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1315"]}'

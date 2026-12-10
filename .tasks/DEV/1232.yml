@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-10T04:53:54.727113+00:00
+modified: 2026-12-10T21:04:53.721615+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
@@ -22,6 +22,7 @@ relationships:
   - DEV-1237
   - DEV-1268
   - DEV-1293
+  - DEV-1275
 comments:
 - date: 2026-12-08T19:35:46.552514+00:00
   author: claude
@@ -698,3 +699,8 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-10T21:04:53.721615+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'

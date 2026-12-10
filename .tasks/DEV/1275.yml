@@ -1,11 +1,10 @@
 title: Release v0.16.14
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
 created: 2026-12-09T11:55:01.814363+00:00
-modified: 2026-12-10T12:27:51.146070+00:00
+modified: 2026-12-10T21:05:11.817093+00:00
 relationships:
   related:
   - DEV-1142
@@ -62,6 +61,95 @@ relationships:
   - DEV-1307
   - DEV-1305
   - DEV-1308
+  - DEV-1313
+  - DEV-1315
+  - DEV-1167
+  - DEV-1245
+  - DEV-1251
+  - DEV-1261
+  - DEV-1277
+  - DEV-1312
+  - DEV-1318
+  - DEV-1232
+  - DEV-1321
+comments:
+- date: 2026-12-10T19:43:31.193290+00:00
+  author: claude
+  text: |-
+    Release is agent work: back to the fix agent.
+
+    - Parked in Todo on mallox with no question or queue (repo health, DEV-1315).
+    - `lotar assignee DEV-1275 @fix` starts the release job per `.github/skills/release/SKILL.md`.
+- date: 2026-12-10T19:44:41.744546+00:00
+  author: claude
+  text: |-
+    Step 1, fixes on main: all 52 tickets in the 0.16.14 record have commits in `v0.16.13..origin/main` (`634b4c54e`); nothing depends on DEV-1275 through blocks.
+
+    - Added the 6 tickets merged since `v0.16.13` in no release: DEV-1167 (`328630cfe`), DEV-1245 (`994f11665`), DEV-1251 (`8e418e13e`), DEV-1261 (`288054240`), DEV-1277 (`118eae744`), DEV-1312 (`982bc3303`).
+- date: 2026-12-10T19:49:50.506334+00:00
+  author: claude
+  text: |-
+    Step 2, version bump: workspace version and the five `=X.Y.Z` pins to 0.16.14, `Cargo.lock` by `cargo build` (4m24s, ok). No local lint, test or smoke (DEV-1152: CI is the gate).
+
+    - Signed commit `ec0a8b2de` "DEV-1275 Release v0.16.14", pushed to `origin/main`; local `main` fast-forwarded.
+- date: 2026-12-10T20:05:55.431949+00:00
+  author: claude
+  text: |-
+    Step 3 and 4: QA green on `ec0a8b2de`, signed tag `v0.16.14` pushed, record released.
+
+    - QA run https://github.com/localtaskrepo/lotar/actions/runs/48632751525 succeeded (smoke included; UI unit tests and workflow lint skipped by the path filter, Cargo-only change).
+    - `git tag -s v0.16.14` verified, `git push origin v0.16.14`, `lotar release release 0.16.14` (#28).
+- date: 2026-12-10T20:59:29.009978+00:00
+  author: claude
+  text: 'Job `job-20261210T194332.057Z-169` was cancelled at step 6: `brew upgrade lotar` (0.16.14 installed, signed and notarized) made `lotar serve` exit, which cancels its jobs (bug DEV-1318). Restarted from step 6: live checks, close, open 0.16.15 ticket and record.'
+- date: 2026-12-10T21:04:17.041752+00:00
+  author: claude
+  text: |-
+    Step 6, live checks on the installed 0.16.14: all 57 shipped tickets have their commit in `v0.16.13..v0.16.14`; no live failure, no finding filed.
+
+    - Install: `lotar --version` 0.16.14; `lotar` and `lotar-agent-wrapper` both "Notarized Developer ID" (`spctl`). Both `lotar serve` and both workers run the brew 0.16.14 binary since 20:55 UTC; CLI checks ran in a scratch folder.
+    - DEV-1276 `9c03d0ec7`: ✓ brew installs `lotar-agent-wrapper` (`net.pyxzl.lotar-agent-wrapper`), and live agent sessions already run under it.
+    - DEV-1279 `ce0c947c4`: ✓ `scan --detailed` prints one `📄 path:line` header per finding, no bare path line.
+    - DEV-1285 `57a073b98`: ✓ `reference add upload --replace <name>` swaps the attachment; an unknown name is refused; `reference remove attachment` retires one.
+    - DEV-1292 `5016b1105`: ✓ `list "agent:running,queued"` on DEV lists the running jobs' tickets; `agent:bogus` is refused with the allowed states.
+    - DEV-1293 `52cb5a914`, DEV-1297 `a61e75e16`: ✓ `lotar agent usage --by sprint --split release` on DEV gives rows per release with tokens and list price.
+    - DEV-1305 `de6fb1f4c`: ✓ `config validate --project` accepts `shared: false` and fails `shared: 3` with the line. DEV-1308 `b7ea79c64`: explain note in the tag, covered by QA.
+    - DEV-1282 `880371f2a`: ✓ `~/.lotar.trust.yml` is 77 KB (was 5.9 MB).
+    - DEV-1222 `72c524243`: ✓ `help SKILL` is gone and points to `help topics`.
+    - DEV-1261 `288054240`, DEV-1277 `118eae744`, DEV-1245 `994f11665`, DEV-1312 `982bc3303`: ✓ docs in the tag (no `lotar automation show`, no `failed_start` claim, the job_paused entry names the before-session case).
+    - Server, worker, queue, load supervisor and merge side, now running 0.16.14, covered by QA on the tag: DEV-1167, DEV-1178, DEV-1189, DEV-1207, DEV-1230, DEV-1238, DEV-1239, DEV-1240, DEV-1246, DEV-1247, DEV-1250, DEV-1252, DEV-1253, DEV-1259, DEV-1263, DEV-1267, DEV-1268, DEV-1271, DEV-1274, DEV-1280, DEV-1284, DEV-1295, DEV-1296, DEV-1298, DEV-1299, DEV-1300.
+    - Web UI, covered by QA smoke on the tag: DEV-1283, DEV-1291, DEV-1301, DEV-1313.
+    - API contract, tests, refactors and repo upkeep, covered by QA: DEV-1181, DEV-1225, DEV-1251, DEV-1254, DEV-1255, DEV-1272, DEV-1273, DEV-1278, DEV-1286, DEV-1287, DEV-1289, DEV-1290, DEV-1294, DEV-1307.
+    - Known from this release: DEV-1318 (`brew upgrade` makes `lotar serve` exit and cancel its jobs) is filed.
+- date: 2026-12-10T21:04:53.084753+00:00
+  author: claude
+  text: |-
+    Steps 7 and 8: DEV-1275 Done (set when this job ends), next release ticket and record open.
+
+    - Correction to step 6: the release ships 58 tickets, not 57; every one is listed in the step 6 comment.
+    - Step 7: no ticket depends on DEV-1275, and no `live-pending` ticket waits for 0.16.14 (the only one, DEV-1232, is HelpNeeded with mallox for another reason). The Blocked tickets wait on other tickets, not this release.
+    - Step 8: [DEV-1321](https://lotar.pyxzl.net/task/DEV-1321) "Release v0.16.15" (Chore, assignee mallox), same steps; record #29 `0.16.15` holds it. Nothing has merged after `v0.16.14` yet (`git log v0.16.14..origin/main` is empty).
+  report:
+    commits:
+    - hash: ec0a8b2de
+      what: Release v0.16.14 version bump (steps 1-5, earlier job)
+    checks:
+    - command: live checks on installed 0.16.14
+      result: passed
+      reason: 14 tickets checked by hand, the rest covered by QA on the tag
+    - command: npm run lint
+      result: not_run
+      reason: no code changed in this job
+    - command: npm test
+      result: not_run
+      reason: no code changed; QA on the tag covers it
+    - command: npm run smoke
+      result: not_run
+      reason: no code changed; QA smoke on the tag covers it
+    next: Run DEV-1321 (Release v0.16.15) when the next fixes are on main
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af3315ea6c6928b5579d192c18c482fcbd5125bf5a5002da24c09ad0b438a99ac
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7757b7fc9393d06c0fcda8bb7955278b3d7689a8fe9b1a7e0a57bab3f853c5ec
 releases:
 - 28
 description: |-
@@ -345,3 +433,61 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1308"]}'
+- at: 2026-12-10T17:39:08.832971+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1313"]}'
+- at: 2026-12-10T19:41:35.812899+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1315"]}'
+- at: 2026-12-10T19:43:31.721800+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-10T19:44:01.455544+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T19:44:02.779324+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af3315ea6c6928b5579d192c18c482fcbd5125bf5a5002da24c09ad0b438a99ac
+- at: 2026-12-10T19:44:42.042824+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1167","DEV-1245","DEV-1251","DEV-1261","DEV-1277","DEV-1312"]}'
+- at: 2026-12-10T20:59:16.629088+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1318"]}'
+- at: 2026-12-10T21:02:51.383610+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7757b7fc9393d06c0fcda8bb7955278b3d7689a8fe9b1a7e0a57bab3f853c5ec
+- at: 2026-12-10T21:04:53.723312+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1232","DEV-1321"]}'
+- at: 2026-12-10T21:05:09.924032+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-10T21:05:11.817093+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done

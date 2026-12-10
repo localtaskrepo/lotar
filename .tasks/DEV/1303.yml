@@ -1,11 +1,11 @@
 title: A folder the hub doesn't serve takes its agent profiles and gates from a named instance
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix-fable'
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-10T13:34:14.555853+00:00
+modified: 2026-12-10T19:41:35.813264+00:00
 relationships:
   blocks:
   - DEV-1309
@@ -16,6 +16,8 @@ relationships:
   - DEV-1310
   - DEV-1311
   - DEV-1305
+  - DEV-1314
+  - DEV-1315
 comments:
 - date: 2026-12-10T10:53:13.791005+00:00
   author: claude
@@ -477,6 +479,20 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix-fable
+- date: 2026-12-10T18:23:18.934988+00:00
+  author: mallox
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    (answered in INBOX-3486)
+  answer:
+    to: 2026-12-10T13:34:09.684533+00:00
+    choice:
+    - fix-fable
+    note: (answered in INBOX-3486)
+- date: 2026-12-10T19:05:56.646872+00:00
+  author: claude
+  text: 'Stalled since 2026-12-10T18:28Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab84ed05c868c12c989d747eaf0be58085bac8d316456d6fd5cc46b669bc11ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11b42a331e24cec5cb3f573b09968ae3f4e2f21c653c83c110a4053634a050fc
@@ -776,3 +792,25 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
+- at: 2026-12-10T18:23:18.981207+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-10T18:28:41.385476+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1314"]}'
+- at: 2026-12-10T19:05:53.079559+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-10T19:41:35.813264+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1315"]}'

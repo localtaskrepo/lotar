@@ -61,7 +61,9 @@ A merged ticket does not wait for a release: once its checks pass on main, the f
 live check (`scripts/live.ts` in the standards repo) adds it to the open release's record and
 sets it Done. The release ticket then runs the live check for every ticket it ships, after
 `brew upgrade lotar`, and files a finding for one that fails live (owner 2026-12-07, DEV-1142;
-[release skill](../.github/skills/release/SKILL.md), step 6).
+[release skill](../.github/skills/release/SKILL.md), step 6). The upgrade restarts `lotar serve`
+(`--exit-on-upgrade`); a release run as an agent job goes on through it, as the restarted server
+takes the job over and follows its T3 Code thread (DEV-1318).
 
 Some tickets can only be checked once their fix is in an installed release (for example a
 change to how the agent worker restarts after an upgrade): an "After the install" section in

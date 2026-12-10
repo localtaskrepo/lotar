@@ -50,7 +50,7 @@ lotar serve --web-ui-embedded
 - `--open` - Automatically open browser after starting server
 - `--web-ui-path <PATH>` - Path to a directory containing custom web UI assets. When set and the directory exists, files are served from here first, falling back to the bundled UI if not found.
 - `--web-ui-embedded` - Force serving only the embedded/bundled UI assets, ignoring any custom web UI path. Useful for CI testing to ensure the bundled UI works correctly.
-- `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. Running agent jobs are stopped first. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
+- `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. Its started agent jobs keep running, and the restarted server [takes them over](agent.md#jobs-whose-process-died); a job only it queued is cancelled. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
 - `--format <FORMAT>` - Output format: text or json
 - `--verbose` - Enable verbose output
 - `--tasks-dir <PATH>` - Override tasks directory resolution

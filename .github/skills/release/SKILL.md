@@ -34,7 +34,8 @@ this is the order and the gates. Comment each step's result on the release ticke
    ([Cutting a Release](../../../docs/release-guide.md#cutting-a-release)). Re-run a failed
    job; report one that fails again.
 6. **Installed here and checked live**: `brew upgrade lotar`, then `lotar --version` prints
-   the new version. Then run the live check for every ticket the release ships
+   the new version. The upgrade restarts `lotar serve`; a release run as an agent job goes on,
+   as the restarted server takes the job over (DEV-1318). Then run the live check for every ticket the release ships
    (`lotar release show X.Y.Z`): a merged ticket goes Done once its checks pass on main and
    joins this record, so this check is its live check (owner 2026-12-07, DEV-1142). For each,
    its commit is in the tag (`git merge-base --is-ancestor <commit> vX.Y.Z`) and what its

@@ -1,0 +1,360 @@
+title: 'Web UI: choose sidebar or top bar navigation, and collapse the sidebar'
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-10T20:59:18.878111+00:00
+modified: 2026-12-10T21:15:50.958160+00:00
+relationships:
+  related:
+  - DEV-1059
+  - DEV-1136
+  - DEV-1283
+  - DEV-1318
+  - DEV-1320
+comments:
+- date: 2026-12-10T21:09:00.277429+00:00
+  author: claude
+  text: |-
+    Done: wide screens can switch Sidebar ↔ Top bar in Preferences, and the sidebar folds into an icon strip.
+
+    - **Preference**: Preferences → Navigation → "Navigation on wide screens" (`lotar.preferences.layout.navigation`, default Sidebar). Top bar is the phone nav widened to one row: brand and buttons left, links right, Preferences/Activity as icons, version at the page end.
+    - **Collapse**: "Collapse" button at the sidebar's bottom (`data-testid=sidebar-toggle`, `aria-expanded`, `aria-controls=main-nav`); collapsed it's a 3.75rem strip, every link an icon with its label as `title` and `aria-label`, group labels become dividers, page takes the freed width. Stored in `lotar.preferences.layout.sidebarCollapsed`.
+    - **Which wins**: up to 900px it's always the phone top bar; Top bar wins over a collapsed sidebar (toggle hidden, collapse choice kept for when Sidebar returns).
+    - 8 new nav icons in `view/components/IconGlyph.vue` (calendar, stopwatch, package, dependencies, chart, bolt, scan, sliders).
+    - Layout CSS moved from `@media (max-width: 900px)` to `.app-shell--topbar` (set by `view/App.vue` for phones or the preference); phone screenshots are byte-identical before/after.
+    - Smoke: `smoke/tests/ui.nav-layout.smoke.spec.ts` covers collapse (keyboard), reload, top bar from Preferences, reload, and phone width.
+    - Screenshots (ui-review): 37 under References: `before-*` (v0.16.14 = main) and `after-*-{sidebar,collapsed,topbar}`, Tasks and Preferences, light/dark, 1920/1440/390. The 3 `before-*-390` match their `after-*-sidebar-390` byte for byte, so lotar kept one copy.
+    - Overlap: none (`git merge-tree` clean, nothing new on main in these files). Other running threads (DEV-1318, DEV-1320) touch other files.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: bf6941c83
+      what: nav layout preference, collapsible sidebar, smoke spec, docs
+    checks:
+    - command: npx vitest run view/__tests__/App.spec.ts
+      result: passed
+      reason: 18 tests, 2 new (collapse + reload, top bar from Preferences)
+    - command: vitest smoke ui.nav-layout + ui.phone-layout (installed lotar serving target/web)
+      result: passed
+    - command: npm run lint:frontend, oxlint, eslint, fmt:js:check, lint:gates:js
+      result: passed
+    - command: cargo clippy / cargo fmt
+      result: not_run
+      reason: no Rust changed
+    - command: npm test, npm run smoke (full)
+      result: not_run
+      reason: the merge runs them
+    next: Review on another model, then merge
+- date: 2026-12-10T21:15:39.606467+00:00
+  author: claude
+  text: |-
+    Review: blocking. With Top bar chosen, at 901–1290 px wide the search button overlaps the first nav link.
+
+    - **Bug** `view/styles.css:859-877` (the `@media (min-width: 901px)` top bar row) with `view/App.vue:718`: `.brand-group` shrinks in the nowrap row while its buttons don't, so the search/⌘K button runs past it into the nav. Measured with Playwright: at 1000 px the brand group ends at 233 px, the palette button at 296 px and the first link starts at 253 px. At 1200 px they still overlap (279 / 296 / 299), and at 1300 px they clear. The "Tasks" link is drawn under "⌘K", on 1280 px laptops too. **Fix:** `flex-shrink: 0` on `.app-shell--topbar .brand-group` in that media query (the nav already scrolls with `min-width: 0`). Add a smoke check at about 1100 px that the palette trigger's right edge stays left of the first nav link. The attached screenshots are only at 1440/1920, where it fits.
+    - Everything else holds: the preference, the collapse with `aria-expanded`/`aria-controls`, labels as `title`/`aria-label`, Top bar winning over collapsed, phones unchanged, docs in `docs/help/preferences.md`. A collapsed strip in a short window scrolls, so its toggle stays reachable.
+    - Read: diff `main..bf6941c83`, the ticket, comment #1, DEV-1318, DEV-1320, and the attached before/after screenshots (Tasks and Preferences, all three layouts, light and dark, 1920/1440/390).
+    - Reran, all passed: `npx vitest run --config view/vitest.config.ts view/__tests__/App.spec.ts view/__tests__/Preferences*` (19), `npm run lint:frontend`, `oxlint`, `eslint`, and `prettier --check` on the changed files. Smoke ran against the installed lotar with `LOTAR_WEB_UI_EMBEDDED=0` serving a fresh `vite build`: `ui.nav-layout`, `ui.phone-layout`, `ui.branding`, `ui.compact-layout`, `ui.global-actions`, `ui.page-header`, `ui.sprints-responsive`, `ui.theming`, `ui.activity-filter` and `ui.board-layout` (23 tests).
+    - My own screenshots: sidebar, collapsed and top bar, light and dark, at 1920/1440/390, plus a top bar at 1000 px and a collapsed strip at 1440×500. They're outside the repo, in `/tmp/rev1319/shots`.
+    - `worktree.ts create`: ran, no output, nothing to install.
+references:
+- file: view/App.vue
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef592341c28b29c9fae4e44e6853cb93caa79b71b9c77050a84f8a492ad616c
+- attachment: after-preferences-collapsed-1440-dark.d9776585241371e79251b68cc424f4c6.png
+- attachment: after-preferences-collapsed-1440-light.8dd7dcfcec9ed809f0e836943e1ff176.png
+- attachment: after-preferences-collapsed-1920-dark.c216b94b13c03c4fc9e07362d7e0ebaf.png
+- attachment: after-preferences-collapsed-1920-light.8674ec5cf62f9000eee3bac3d56ff9b9.png
+- attachment: after-preferences-sidebar-1440-dark.956427ecb43f02b321d475fd8d4ca7a9.png
+- attachment: after-preferences-sidebar-1440-light.ab70da0db89a6e6f59ce4306ad4b2470.png
+- attachment: after-preferences-sidebar-1920-dark.0806319cf4dd94ae04fe55ec4f7e41c4.png
+- attachment: after-preferences-sidebar-1920-light.87cf512e3097c62f225ae8ad73e8b422.png
+- attachment: after-preferences-sidebar-390-dark.dddf7274da3b1b31150c7dace2244739.png
+- attachment: after-preferences-sidebar-390-light.3dba53dbb5d9c1edce3b2b237abd6796.png
+- attachment: after-preferences-topbar-1440-dark.f4db9bd5beb57a75de0d006eaed0c9de.png
+- attachment: after-preferences-topbar-1440-light.a71c925a1343f8bd32013517047fb7a6.png
+- attachment: after-preferences-topbar-1920-dark.9cf811a33e4ce836978dbb566601ce7a.png
+- attachment: after-preferences-topbar-1920-light.4cde4f2e86fe82c46947cd5423760cc5.png
+- attachment: after-tasks-collapsed-1440-dark.2eb4f31b4e39cfb9e1a44156d133b528.png
+- attachment: after-tasks-collapsed-1440-light.e8d906e1f1bf585fe378436a3a74cc1a.png
+- attachment: after-tasks-collapsed-1920-dark.bf8121cffaf12839b479682df8616dad.png
+- attachment: after-tasks-collapsed-1920-light.d32b98a61fb61b33e0c4331f66b6f05d.png
+- attachment: after-tasks-sidebar-1440-dark.09a6c261076b8e606c96d4927d741aa3.png
+- attachment: after-tasks-sidebar-1440-light.b030c2102a2ecd06d8a606d62d702039.png
+- attachment: after-tasks-sidebar-1920-dark.98b2d372ba88aba31923bb67efb49cda.png
+- attachment: after-tasks-sidebar-1920-light.b973d428c3236e3dcc0794a71c6558d1.png
+- attachment: after-tasks-sidebar-390-dark.d2e8cf1cf07e7d4c7f58979b61beec98.png
+- attachment: after-tasks-sidebar-390-light.f4ca114f755f1ca332bd982f620d1428.png
+- attachment: after-tasks-topbar-1440-dark.80f34e44894f58a5c5221a7c59c4aa23.png
+- attachment: after-tasks-topbar-1440-light.91cd98269eb8de06e95508d669df4f18.png
+- attachment: after-tasks-topbar-1920-dark.9012fc9f5e4cac84631e629c1a413100.png
+- attachment: after-tasks-topbar-1920-light.7b048b20c258f1e863779c2dbb1822c7.png
+- attachment: before-preferences-1440-dark.5eac80cb7e8358a0b959d56ddf60d111.png
+- attachment: before-preferences-1440-light.4546f1dde830bb12186ee45405009d1f.png
+- attachment: before-preferences-1920-dark.3ea63d1a456aebcaafd494c5b45a3474.png
+- attachment: before-preferences-1920-light.a7027dc701dd03f6ef28fc9551243ec2.png
+- attachment: before-tasks-1440-dark.aac684e6db991d0137477dbe270d363c.png
+- attachment: before-tasks-1440-light.9f2262f1251b9fdf721a3856564620b2.png
+- attachment: before-tasks-1920-dark.41432ad42883047d4540f589fed07a20.png
+- attachment: before-tasks-1920-light.cc40b74023037ad26dbaf93b9f7bf808.png
+- attachment: before-tasks-390-dark.d228525ea2ce0431f1e21ba130af50a8.png
+description: |-
+  The DEV-1059 redesign moved the main navigation into a sidebar on wide screens. mallox (2026-12-10): "Can we make it optional so that the old layout is still available through options (top bar) and then can we please also make it that it can be collapsed so it doesn't take up space when you don't need it?"
+
+  ## Plan
+
+  - **Layout preference**: Preferences gets "Navigation: Sidebar / Top bar" (default Sidebar). Top bar on wide screens reuses the phone top nav (DEV-1136, DEV-1283) widened, with the version, Preferences and Activity in it as on phones. Stored like the other UI preferences.
+  - **Collapsible sidebar**: a button in the sidebar folds it into a narrow icon strip (each link's label as tooltip and accessible name, group labels hidden), and back. The choice is remembered per browser. Keyboard-reachable, with `aria-expanded`.
+  - Phones keep their top nav; both settings only affect wide screens.
+
+  ## Done when
+
+  - [ ] Preferences switch flips sidebar ↔ top bar on wide screens, survives reload
+  - [ ] Sidebar collapses to icons and expands again, survives reload; content uses the freed width
+  - [ ] Light and dark, wide and phone widths checked; before/after screenshots attached (ui-review)
+  - [ ] Playwright smoke covers the switch and the collapse
+tags:
+- ui
+- web-ui
+- review-returned
+history:
+- at: 2026-12-10T20:59:19.305155+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1059","DEV-1136","DEV-1283"]}'
+- at: 2026-12-10T20:59:19.770119+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T20:59:28.545689+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:view/App.vue
+- at: 2026-12-10T21:01:38.181286+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T21:01:39.606960+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2ef592341c28b29c9fae4e44e6853cb93caa79b71b9c77050a84f8a492ad616c
+- at: 2026-12-10T21:08:33.824342+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-collapsed-1440-dark.d9776585241371e79251b68cc424f4c6.png
+- at: 2026-12-10T21:08:33.906657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-collapsed-1440-light.8dd7dcfcec9ed809f0e836943e1ff176.png
+- at: 2026-12-10T21:08:33.999987+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-collapsed-1920-dark.c216b94b13c03c4fc9e07362d7e0ebaf.png
+- at: 2026-12-10T21:08:34.083449+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-collapsed-1920-light.8674ec5cf62f9000eee3bac3d56ff9b9.png
+- at: 2026-12-10T21:08:34.172564+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-sidebar-1440-dark.956427ecb43f02b321d475fd8d4ca7a9.png
+- at: 2026-12-10T21:08:34.257506+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-sidebar-1440-light.ab70da0db89a6e6f59ce4306ad4b2470.png
+- at: 2026-12-10T21:08:34.342925+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-sidebar-1920-dark.0806319cf4dd94ae04fe55ec4f7e41c4.png
+- at: 2026-12-10T21:08:34.433448+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-sidebar-1920-light.87cf512e3097c62f225ae8ad73e8b422.png
+- at: 2026-12-10T21:08:34.524931+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-sidebar-390-dark.dddf7274da3b1b31150c7dace2244739.png
+- at: 2026-12-10T21:08:34.608689+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-sidebar-390-light.3dba53dbb5d9c1edce3b2b237abd6796.png
+- at: 2026-12-10T21:08:34.699517+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-topbar-1440-dark.f4db9bd5beb57a75de0d006eaed0c9de.png
+- at: 2026-12-10T21:08:34.802187+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-topbar-1440-light.a71c925a1343f8bd32013517047fb7a6.png
+- at: 2026-12-10T21:08:34.890361+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-topbar-1920-dark.9cf811a33e4ce836978dbb566601ce7a.png
+- at: 2026-12-10T21:08:34.975009+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-preferences-topbar-1920-light.4cde4f2e86fe82c46947cd5423760cc5.png
+- at: 2026-12-10T21:08:35.073456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-collapsed-1440-dark.2eb4f31b4e39cfb9e1a44156d133b528.png
+- at: 2026-12-10T21:08:35.160342+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-collapsed-1440-light.e8d906e1f1bf585fe378436a3a74cc1a.png
+- at: 2026-12-10T21:08:35.248396+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-collapsed-1920-dark.bf8121cffaf12839b479682df8616dad.png
+- at: 2026-12-10T21:08:35.354574+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-collapsed-1920-light.d32b98a61fb61b33e0c4331f66b6f05d.png
+- at: 2026-12-10T21:08:35.439576+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-sidebar-1440-dark.09a6c261076b8e606c96d4927d741aa3.png
+- at: 2026-12-10T21:08:35.522064+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-sidebar-1440-light.b030c2102a2ecd06d8a606d62d702039.png
+- at: 2026-12-10T21:08:35.611034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-sidebar-1920-dark.98b2d372ba88aba31923bb67efb49cda.png
+- at: 2026-12-10T21:08:35.708162+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-sidebar-1920-light.b973d428c3236e3dcc0794a71c6558d1.png
+- at: 2026-12-10T21:08:35.802193+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-sidebar-390-dark.d2e8cf1cf07e7d4c7f58979b61beec98.png
+- at: 2026-12-10T21:08:35.890795+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-sidebar-390-light.f4ca114f755f1ca332bd982f620d1428.png
+- at: 2026-12-10T21:08:35.971687+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-topbar-1440-dark.80f34e44894f58a5c5221a7c59c4aa23.png
+- at: 2026-12-10T21:08:36.060456+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-topbar-1440-light.91cd98269eb8de06e95508d669df4f18.png
+- at: 2026-12-10T21:08:36.142346+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-topbar-1920-dark.9012fc9f5e4cac84631e629c1a413100.png
+- at: 2026-12-10T21:08:36.227085+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-tasks-topbar-1920-light.7b048b20c258f1e863779c2dbb1822c7.png
+- at: 2026-12-10T21:08:36.316756+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-preferences-1440-dark.5eac80cb7e8358a0b959d56ddf60d111.png
+- at: 2026-12-10T21:08:36.402765+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-preferences-1440-light.4546f1dde830bb12186ee45405009d1f.png
+- at: 2026-12-10T21:08:36.489620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-preferences-1920-dark.3ea63d1a456aebcaafd494c5b45a3474.png
+- at: 2026-12-10T21:08:36.572817+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-preferences-1920-light.a7027dc701dd03f6ef28fc9551243ec2.png
+- at: 2026-12-10T21:08:36.772649+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-tasks-1440-dark.aac684e6db991d0137477dbe270d363c.png
+- at: 2026-12-10T21:08:36.861648+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-tasks-1440-light.9f2262f1251b9fdf721a3856564620b2.png
+- at: 2026-12-10T21:08:36.966139+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-tasks-1920-dark.41432ad42883047d4540f589fed07a20.png
+- at: 2026-12-10T21:08:37.054528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-tasks-1920-light.cc40b74023037ad26dbaf93b9f7bf808.png
+- at: 2026-12-10T21:08:37.137293+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-tasks-390-dark.d228525ea2ce0431f1e21ba130af50a8.png
+- at: 2026-12-10T21:09:01.017348+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1318","DEV-1320"]}'
+- at: 2026-12-10T21:09:19.018342+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T21:15:40.986690+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, web-ui
+    new: ui, web-ui, review-blocked
+- at: 2026-12-10T21:15:50.958160+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, web-ui, review-blocked
+    new: ui, web-ui, review-returned

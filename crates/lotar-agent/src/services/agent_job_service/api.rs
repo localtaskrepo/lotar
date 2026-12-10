@@ -894,16 +894,51 @@ impl AgentJobService {
     }
 
     /// The one upgrade reaction for long-running commands (`lotar mcp`, `lotar
-    /// serve --exit-on-upgrade`): once the binary is replaced, stop running
-    /// agent jobs and exit with status 0, so whatever started this process runs
-    /// the new version. The note goes to stderr; stdout may carry a protocol.
+    /// serve --exit-on-upgrade`): once the binary is replaced, hand the agent
+    /// jobs to the next lotar process ([`Self::leave_jobs_for_upgrade`]) and
+    /// exit with status 0, so whatever started this process runs the new
+    /// version. The note goes to stderr; stdout may carry a protocol.
     /// Returns false when there is nothing to watch.
     pub fn exit_when_binary_replaced() -> bool {
         crate::utils::binary_watch::spawn_watcher(|| {
             eprintln!("The lotar binary changed; exiting so the new version can start");
-            Self::shutdown_jobs(Duration::from_secs(10));
+            Self::leave_jobs_for_upgrade();
             std::process::exit(0);
         })
+    }
+
+    /// Before an upgrade exit: started jobs keep running for the next lotar
+    /// process to take over as orphans (DEV-378), which follows a `t3`
+    /// thread's run and resumes other sessions, instead of being cancelled:
+    /// a release job runs the `brew upgrade` that triggers the exit
+    /// (DEV-1318). A job waiting in this process's queue goes back to the
+    /// agent queue when it came from there (DEV-964); one that only this
+    /// process held is cancelled, as nothing else would start it.
+    pub fn leave_jobs_for_upgrade() {
+        let (unqueued, started) = {
+            let Ok(registry) = JOB_REGISTRY.lock() else {
+                return;
+            };
+            let pending: Vec<String> = registry.pending_queue.iter().map(|pending| pending.job_id.clone()).collect();
+            let unqueued = pending.iter().filter(|id| registry.jobs.get(*id).is_some_and(|state| state.queue_entry.is_none())).cloned().collect::<Vec<_>>();
+            let started = registry
+                .jobs
+                .iter()
+                .filter(|(id, state)| state.record.status == AgentJobStatus::Running && !pending.contains(id))
+                .map(|(id, _)| id.clone())
+                .collect::<Vec<_>>();
+            (unqueued, started)
+        };
+        for id in &unqueued {
+            let _ = Self::cancel_job(id);
+        }
+        let note = format!("lotar (pid {}) exits for an upgrade; the next lotar process takes this job over.", std::process::id());
+        for id in &started {
+            update_job(id, |state| {
+                record_and_emit(state, "agent_job_progress", Some(note.clone()));
+            });
+        }
+        flush_event_log();
     }
 
     pub fn events_for(id: &str) -> Vec<AgentJobEvent> {

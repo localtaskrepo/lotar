@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-08T02:57:17.896186+00:00
-modified: 2026-12-10T15:12:58.726262+00:00
+modified: 2026-12-10T19:44:42.041516+00:00
 relationships:
   related:
   - DEV-1046
@@ -17,6 +17,7 @@ relationships:
   - DEV-1229
   - DEV-1188
   - DEV-1221
+  - DEV-1275
 comments:
 - date: 2026-12-08T03:56:32.231564+00:00
   author: claude
@@ -226,6 +227,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A00984ec214af65d7e69ac1722e748a12055bec827bca2af3485450640eab8adf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cf1edfbf8840cd8ef69a472f5f28e9f3be8a0379e4b4315411f7e685d808ee8
+releases:
+- 28
 description: |-
   **Found:** on 2026-12-07/08, review jobs on antigravity failed with "the antigravity agent did not start its session within 300s". It happened twice in a row on QIS-311 (`lotar agent logs job-20261208T015653.195Z-8`, `job-20261208T023335.348Z-18`). The second one continued session `quarter-inch-studio-fc6886-QIS-311-review-after-claude`. The same text shows up on STAF-99, DEV-1158, DEV-1160 and INBOX-3008/3010/3011/3016. DEV-1046 (burst start hang) is Done, so this is either a different cause or it came back.
 
@@ -405,3 +408,13 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-10T19:44:40.268742+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T19:44:42.041516+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'

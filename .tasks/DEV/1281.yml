@@ -1,13 +1,57 @@
 title: 'Check: new job worktrees land under /Volumes/Builds/worktrees/<repo> (DEV-1262)'
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-09T14:07:10.033604+00:00
+modified: 2026-12-10T19:45:26.559302+00:00
 due_date: 2026-12-10
 relationships:
   depends_on:
   - DEV-1262
+comments:
+- date: 2026-12-10T19:45:04.597117+00:00
+  author: claude
+  text: |-
+    Check passed: new job worktrees land under `/Volumes/Builds/worktrees/<repo>`, older ones stay in `.lotar-worktrees`.
+
+    - `ls /Volumes/Builds/worktrees/*/` lists job worktrees in 12 repos started 2026-12-09/10, e.g. `lotar/DEV-1275`, `lotar/DEV-1281` (this job), `foundera/FND-114`, `standards/STD-862`
+    - `git -C ~/Development/@localtaskrepo/lotar worktree list`: older `DEV-1231`, `DEV-1232` still in `@localtaskrepo/.lotar-worktrees/lotar/`; all newer lotar jobs (`DEV-1275`–`DEV-1310`) under `/Volumes/Builds/worktrees/lotar/`
+    - lotar `0.16.13`; no files changed, DEV-1262 stays done
+  report:
+    checks:
+    - command: ls /Volumes/Builds/worktrees/*/
+      result: passed
+    - command: git -C ~/Development/@localtaskrepo/lotar worktree list
+      result: passed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8012b6da135a29d41c113d87d4c0a0df043e8b89ca60d6e5cd1cbd37eb5518dc
 description: 'DEV-1262 set agent.worktree.dir to /Volumes/Builds/worktrees/{repo} in ~/.lotar on 2026-12-09. Check: `ls /Volumes/Builds/worktrees/*/` lists job worktrees of tickets started after that, and `git -C <repo> worktree list` shows running older tickets still in .lotar-worktrees. Done when both hold; else reopen DEV-1262.'
-tags:
-- waits
+history:
+- at: 2026-12-10T19:42:23.982683+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-10T19:42:24.198473+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T19:44:52.005409+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8012b6da135a29d41c113d87d4c0a0df043e8b89ca60d6e5cd1cbd37eb5518dc
+- at: 2026-12-10T19:45:26.559302+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

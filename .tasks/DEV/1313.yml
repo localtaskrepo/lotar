@@ -1,16 +1,16 @@
 title: 'Refactor: drop useTaskStore''s legacy flat surface'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T17:07:02.535870+00:00
-modified: 2026-12-10T17:18:43.648312+00:00
+modified: 2026-12-10T17:39:18.376728+00:00
 relationships:
   related:
   - DEV-1217
   - DEV-65
   - DEV-66
+  - DEV-1275
 comments:
 - date: 2026-12-10T17:11:16.340984+00:00
   author: claude
@@ -144,6 +144,43 @@ comments:
       result: not_run
       reason: full suite at merge
     next: Merge gate
+- date: 2026-12-10T17:30:37.215730+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1313` is in `main`.
+
+    - Rebase onto `main` changed nothing (`909d5b69bbf2`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `909d5b69bbf2`: https://github.com/localtaskrepo/lotar/actions/runs/48602410485
+    - Fast-forwarded `main` to `909d5b69bbf2`
+    - Amended the pending `.tasks` changes into the merged commit: `5bae78150c6c`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[code-health:2026-W50]`
+  report:
+    commits:
+    - hash: 5bae78150
+      what: 'DEV-1313 Refactor: drop useTaskStore''s legacy flat surface'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48602410485'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48602410485'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48602410485'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-10T17:39:08.597513+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.14, whose release ticket DEV-1275 runs the live check.
+  report:
+    commits:
+    - hash: 5bae78150c6c3fbdd7e5db469eb5db6b87ef4a93
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.14 (DEV-1275)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A049ea37b27ee184d7852c553edc0f83cb6a8e9a1a84b88e560af3d749922cc3a
 - attachment: DEV-1313-tasks-after-1440-dark.80174cd49f3481c9bcd72a9eeeeffef9.png
@@ -158,6 +195,8 @@ references:
 - attachment: DEV-1313-tasks-before-1920-light.44b64711c7a57ae8c39fb2d13f516ab8.png
 - attachment: DEV-1313-tasks-before-390-dark.0e2d2bcfda56f9a78febbd3fea638062.png
 - attachment: DEV-1313-tasks-before-390-light.b6c385f6139fb368474a3643580d2552.png
+releases:
+- 28
 description: |-
   Found (weekly code-health pass, STD-668): a half-done migration. DEV-65 rebuilt view/composables/useTaskStore.ts (17 commits in 90 days, 1407 lines) around keyed query handles (getQuery(filter)) and kept the old flat surface "for legacy compat" until ProjectInsights moved (DEV-66). It has: all four pages now use handles (Calendar.vue:617, TasksList.vue:986, ProjectInsights.vue:277, Board.vue:886). Outside tests nothing in view/, smoke/, scripts/ or site/ calls hydrateAll, hydratePage, forceRefresh, items, count, orderIndex, serverTotal, status, error, lastSyncAt or hasData.
 
@@ -175,7 +214,6 @@ description: |-
   - npm run lint and npm run test:ui pass.
 tags:
 - health
-- review-returned
 - ui
 custom_fields:
   finding: code-health:2026-W50
@@ -324,3 +362,36 @@ history:
   - field: tags
     old: health, review-returned, ui, review-passed
     new: health, review-returned, ui
+- at: 2026-12-10T17:30:38.401503+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, ui
+    new: health, ui, live-pending
+- at: 2026-12-10T17:39:06.992426+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T17:39:08.833317+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-10T17:39:10.141076+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, ui, live-pending
+    new: health, ui
+- at: 2026-12-10T17:39:12.171389+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T17:39:18.376728+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

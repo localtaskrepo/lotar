@@ -1185,3 +1185,31 @@ fn push_event_sequences_start_positive_and_stay_strictly_monotonic() {
     assert_ne!(first.sequence, second.sequence);
     assert_eq!(state.events.iter().map(|event| event.sequence).collect::<Vec<_>>(), vec![1, 2, 3]);
 }
+
+/// DEV-1318: an upgrade exit leaves a started job running for the next
+/// lotar process to take over (DEV-378), noting why in its log, instead of
+/// cancelling it: a release job runs the `brew upgrade` that triggers the
+/// exit. A job only this process queued, which nothing else would start,
+/// is cancelled.
+#[test]
+fn an_upgrade_exit_leaves_started_jobs_for_the_next_process() {
+    let (tmp, tasks_dir) = dev56_workspace();
+    // SAFETY: nextest runs each test in its own process.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    }
+    let queued = AgentJobService::start_job_with_tasks_dir(dev56_job_request("AJB-1"), &tasks_dir).unwrap();
+    assert_eq!(queued.status, "queued");
+    JOB_REGISTRY.lock().unwrap().jobs.insert("job-release".to_string(), super::unit_job_state("job-release"));
+
+    AgentJobService::leave_jobs_for_upgrade();
+
+    assert_eq!(AgentJobService::get_job(&queued.id).unwrap().status, "cancelled");
+    assert_eq!(AgentJobService::get_job("job-release").unwrap().status, "running");
+    let events = AgentJobService::events_for("job-release");
+    assert!(
+        events.iter().any(|event| event.message.as_deref().is_some_and(|message| message.contains("the next lotar process takes this job over"))),
+        "{events:?}"
+    );
+}

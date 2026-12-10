@@ -1,0 +1,93 @@
+title: 'Repo health 2026-12-10: Agent tickets parked without a queue or a question: tickets and 2 more'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-10T19:41:34.939298+00:00
+modified: 2026-12-10T20:59:16.629543+00:00
+relationships:
+  related:
+  - DEV-1275
+  - DEV-1303
+  - DEV-1304
+  - DEV-1314
+  - DEV-1318
+comments:
+- date: 2026-12-10T19:43:35.544210+00:00
+  author: claude
+  text: |-
+    Only DEV-1275 was still listed; the other two findings had resolved themselves.
+
+    - `[parked:tickets]` DEV-1275 (release): assigned to `@fix` so the fix agent ships it.
+    - DEV-1303 is now InProgress on `@fix-fable`, DEV-1304 is Merging on `@merge`: both left HelpNeeded, `[question:...]` no longer listed.
+    - No file changes, nothing to commit.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2dcdb8bde334aeb0de3ad2c3e45bdbd97ef15e1957d6dac96a80a202479155b7
+description: |-
+  3 findings of the daily repo-health run on 2026-12-10 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Agent tickets parked without a queue or a question: tickets
+
+  1 agent-filed tickets wait in Todo with a person or session, no due date, no question and no agent queue: DEV-1275 (mallox) (lotar show <id>)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[parked:tickets]` while the problem is there.
+
+  Done when: Each listed ticket is with an agent queue or asks: an agent's work goes back to the fix agent (`lotar assignee <id> @fix` starts the fix job; the rule "Agent tickets: start the fix agent" runs only on creation, so `automation run` refuses it); one only the owner can decide is HelpNeeded on mallox with one question (skill lotar-workflow); one only he does gets tag owner; one waiting for a date gets that due date; one no longer needed is Done or WontDo with a comment. Ask the session or agent named on a ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1303
+
+  DEV-1303 (A folder the hub doesn't serve takes its agent profiles and gates from a named instance) is HelpNeeded, but its last comment asks no question: "Answer: fix-fable (Retry with @fix-fable) (answered in INBOX-3486)" (lotar show DEV-1303)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1303]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1304
+
+  DEV-1304 (A served folder's CLI finds its instance's shared automation rules without LOTAR_INSTANCE_DIR) is HelpNeeded, but its last comment asks no question: "Landing as decided ("land", INBOX-3484): the open review finding is filed as [DEV-1314](https://lotar.pyxzl.net/task/DE…" (lotar show DEV-1304)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1304]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+tags:
+- health
+- light
+custom_fields:
+  finding: health:2026-12-10
+history:
+- at: 2026-12-10T19:41:35.814896+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275","DEV-1303","DEV-1304","DEV-1314"]}'
+- at: 2026-12-10T19:41:36.180966+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'
+- at: 2026-12-10T19:42:27.229556+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T19:42:28.152917+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2dcdb8bde334aeb0de3ad2c3e45bdbd97ef15e1957d6dac96a80a202479155b7
+- at: 2026-12-10T19:44:33.232625+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-light'
+- at: 2026-12-10T20:59:16.629543+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1318"]}'

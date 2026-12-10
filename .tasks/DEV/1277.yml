@@ -4,12 +4,13 @@ priority: Low
 type: Chore
 reporter: claude
 created: 2026-12-09T13:05:43.595451+00:00
-modified: 2026-12-09T14:31:03.772415+00:00
+modified: 2026-12-10T19:44:42.043254+00:00
 relationships:
   depends_on:
   - DEV-1207
   related:
   - DEV-1207
+  - DEV-1275
 comments:
 - date: 2026-12-09T13:07:06.173473+00:00
   author: claude
@@ -75,6 +76,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b8c7118e3208cda26133991a710649c641fb6608847d27359013511891d8d47
+releases:
+- 28
 description: |-
   Found by the DEV-1207 review. Severity: minor (docs only).
 
@@ -190,3 +193,13 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-10T19:44:41.236845+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T19:44:42.043254+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'

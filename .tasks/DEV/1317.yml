@@ -1,0 +1,28 @@
+title: 'Agent assignment: the prerequisites-blocked and check-failed branches queue a job without a ticket-named step watch'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-10T20:53:24.909187+00:00
+modified: 2026-12-10T20:53:27.670659+00:00
+relationships:
+  related:
+  - DEV-1316
+description: |-
+  ## Found
+  DEV-1316 names each slow step of `tell_agent` and of the job start after an assignment on stderr. In `maybe_queue_agent_on_assignment` (`crates/lotar-agent/src/services/automation_service.rs`) three paths have no ticket-named watch:
+  - prerequisites still open: `mark_task_blocked` (ticket update and parking) and its fallback `AgentQueueService::enqueue`
+  - prerequisites check failed: `append_automation_note` and `AgentQueueService::enqueue`
+  - loop guard over its limit: the `automation-limit-reached` tag update
+
+  A queue-lock wait in these paths still prints `waiting for the agent queue lock <file>`, but without the ticket. A slow ticket update there prints nothing.
+
+  ## Done when
+  - [ ] These paths wrap their ticket update and queue call in `step(&task.id, ...)` as the main path does, so a stall over 10 s names the ticket and the step.
+history:
+- at: 2026-12-10T20:53:27.670659+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

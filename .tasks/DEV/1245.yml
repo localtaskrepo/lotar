@@ -4,12 +4,13 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-09T01:19:37.274269+00:00
-modified: 2026-12-09T20:29:04.128962+00:00
+modified: 2026-12-10T19:44:42.042093+00:00
 relationships:
   depends_on:
   - DEV-1178
   related:
   - DEV-1178
+  - DEV-1275
 comments:
 - date: 2026-12-09T11:32:18.727993+00:00
   author: claude
@@ -104,6 +105,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05d0e848ce456a171f2e22336d59251a1f7e98d1a1b7887f78e96052d1080bec
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11d24096f80eb388308290956b28a1cce9707586d2c288f4c53e67f0e604cb17
+releases:
+- 28
 description: 'Found in review of DEV-1178: docs/help/automation.md:281 (job_paused) says a taken-over job pauses when it can''t resume its session and a t3 job fails there; since DEV-1178 a taken-over job (t3 too) that hadn''t started its session also pauses and runs again first, and job.error then holds the ''before it started an agent session, at: <step>'' note. Check: read automation.md:281 against docs/help/agent.md ''Jobs whose process died''. Done: automation.md names both cases.'
 tags:
 - health
@@ -206,3 +209,13 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-10T19:44:40.512561+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#28'
+- at: 2026-12-10T19:44:42.042093+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275"]}'

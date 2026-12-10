@@ -1,0 +1,173 @@
+title: Release job cancels itself when its brew upgrade restarts lotar serve
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-10T20:59:16.093500+00:00
+modified: 2026-12-10T21:09:01.016858+00:00
+relationships:
+  related:
+  - DEV-1275
+  - DEV-1315
+  - DEV-305
+  - DEV-378
+  - DEV-964
+  - DEV-1319
+comments:
+- date: 2026-12-10T21:03:51.644234+00:00
+  author: claude
+  text: |-
+    Upgrade exit no longer cancels jobs: the restarted `lotar serve` takes them over, so a release job goes on after its own `brew upgrade`.
+
+    - Why this option: the orphan takeover (DEV-378) already follows a `t3` job's thread without sending a turn and resumes other sessions; only the upgrade exit (DEV-305, older) bypassed it by cancelling. No new mechanism, and it covers every job running during an upgrade.
+    - `AgentJobService::leave_jobs_for_upgrade` in `crates/lotar-agent/src/services/agent_job_service/api.rs` replaces `shutdown_jobs` in `exit_when_binary_replaced`: started jobs get a log note and stay; a queued job from the agent queue goes back to it (`restore_taken`, DEV-964); one only this process held is cancelled.
+    - An MCP session that ends without an upgrade still cancels its jobs (`mcp/server.rs`, unchanged).
+    - Docs: `docs/help/agent.md`, `docs/help/serve.md`, `docs/release-guide.md`, release `SKILL.md` step 6.
+    - Overlap with main: none (`git merge-tree` clean, nothing landed on these files).
+    - Predicts: the next agent-run release finishes steps 6-8; its job log shows the upgrade note, `agent_job_orphaned`, then its end, not `agent_job_cancelled`.
+    - Must not change: release steps and who closes the release ticket; MCP session end still cancels its jobs.
+    - Check on: the next release, via this ticket's "After the install" item (the release dependency holds it), so no separate ticket.
+  report:
+    commits:
+    - hash: f51f9340c
+      what: upgrade exit leaves started jobs to the next process's takeover
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_job_service
+      result: passed
+      reason: 260 tests, incl. new an_upgrade_exit_leaves_started_jobs_for_the_next_process
+    - command: cargo clippy -p lotar-agent --all-targets -D warnings
+      result: passed
+    - command: rustfmt + prettier --check on changed files
+      result: passed
+    - command: live release job through brew upgrade
+      result: not_run
+      reason: needs the next release; in the ticket's After the install
+    - command: npm run lint / test:agent / smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; the next release job checks the After the install item
+- date: 2026-12-10T21:07:03.901315+00:00
+  author: claude
+  text: |-
+    Review: passed. The upgrade exit leaves started jobs to the orphan takeover; an MCP session that ends still cancels its jobs.
+
+    - Read: `git diff main...HEAD` (`f51f9340c`, 6 files), the ticket, DEV-378 takeover (`orphans.rs`: a `t3` job follows its thread without a new turn), DEV-964 `restore_taken`/`stranded` in `agent_queue_service.rs`, recent main commits to `api.rs`.
+    - Done when: all 5 items hold. Started jobs get the note and keep running (`api.rs:917`). A pending job with `queue_entry` is left as taken by the dead pid, so the next worker's `restore_taken` re-queues it (`stranded`: owner not alive). An unqueued pending job is cancelled. `mcp/server.rs:582` still calls `shutdown_jobs` on session end. Docs agree in all 4 files.
+    - The test `an_upgrade_exit_leaves_started_jobs_for_the_next_process` would fail under the old cancel-all. It doesn't cover the re-queue path, which relies on the already-tested `restore_taken`. Not filed.
+    - The Predicts / Must not change / Check on lines are present; the release skill keeps its steps and who closes the ticket.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok), `cargo nextest run -p lotar-agent -E 'test(an_upgrade_exit_leaves)'` passed, `cargo clippy -p lotar-agent --all-targets -- -D warnings` clean, `npx prettier --check` on the 4 docs clean. Not rerun: full suites (the merge runs them) and the live check (After the install).
+    - No stray files, no second branch. Tickets filed: none.
+references:
+- code: crates/lotar-agent/src/services/agent_job_service/api.rs#895-907
+- file: .github/skills/release/SKILL.md
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d97cc482409b003503b9771f4a4824f399d493140c50a37964c883f826c996e
+description: |-
+  The release job cancels itself at step 6 of the release skill: `brew upgrade lotar` replaces the binary, `lotar serve` exits so launchd restarts the new version (DEV-305, `exit_when_binary_replaced` in `crates/lotar-agent/src/services/agent_job_service/api.rs`), and its shutdown cancels every running job, the release job included. Found by mallox on the Releases page 2026-12-10: v0.16.14 released with DEV-1275 still open and no next release planned.
+
+  ## Evidence
+
+  - Job `job-20261210T194332.057Z-169` (DEV-1275): `brew upgrade lotar` finished 20:55:42 UTC, `agent_job_cancelled` at 20:55:47, the T3 thread stopped. Steps 6 (live checks), 7 (close) and 8 (next release ticket and record) never ran.
+  - First release run as an agent job (DEV-1315 handed it to @fix), so every agent-run release hits this.
+
+  ## Fix (agent decides, say why)
+
+  Options, not exhaustive:
+  - The server's upgrade exit re-queues the jobs it cancels (continue their session) instead of only cancelling them; that also covers any other job running during an upgrade.
+  - Or the release skill runs the install from outside the job's server (hand step 6+ to a follow-up job queued for after the restart).
+
+  Chosen (agent, 2026-12-10): the upgrade exit no longer cancels started jobs; it leaves them to the existing orphan takeover (DEV-378) of the restarted server, which follows a `t3` job's thread without sending a turn and resumes other sessions. No new mechanism, and it covers every job running during an upgrade.
+
+  ## Done when
+
+  - [ ] The upgrade exit (`lotar serve --exit-on-upgrade`, `lotar mcp` autoreload) leaves started jobs running with a log note, not cancelled; the next lotar process takes them over
+  - [ ] A job waiting in the exiting process's queue that came from the agent queue goes back to it; one only that process held is cancelled
+  - [ ] An MCP session that ends (stdin closed, no upgrade) still cancels its jobs
+  - [ ] A test covers the chosen behaviour
+  - [ ] Docs (`docs/release-guide.md`, the release skill, `docs/help/agent.md`, `docs/help/serve.md`) describe it
+
+  ## After the install
+
+  - [ ] A release job survives its own `brew upgrade lotar` and finishes steps 6-8 without someone restarting it: its job log shows the upgrade note, then `agent_job_orphaned`, then its end
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-10T20:59:16.629672+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1275","DEV-1315","DEV-305"]}'
+- at: 2026-12-10T20:59:17.033677+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T20:59:28.415559+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: code:crates/lotar-agent/src/services/agent_job_service/api.rs#895-907
+- at: 2026-12-10T20:59:28.483528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: file:.github/skills/release/SKILL.md
+- at: 2026-12-10T20:59:35.805515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T20:59:37.421388+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d97cc482409b003503b9771f4a4824f399d493140c50a37964c883f826c996e
+- at: 2026-12-10T21:03:40.010942+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -2 lines
+- at: 2026-12-10T21:03:40.274879+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-378"]}'
+- at: 2026-12-10T21:03:52.071451+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-964"]}'
+- at: 2026-12-10T21:04:07.153053+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T21:07:05.666256+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, review-passed
+- at: 2026-12-10T21:07:11.585870+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, backend, review-passed
+    new: agent, backend
+- at: 2026-12-10T21:09:01.016858+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1319"]}'
