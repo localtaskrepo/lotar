@@ -1,11 +1,11 @@
 title: Quote agent profile names in config show YAML
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: codex
 assignee: '@fix'
 created: 2026-12-10T11:49:28.335268+00:00
-modified: 2026-12-10T11:58:22.016466+00:00
+modified: 2026-12-11T00:37:18.474063+00:00
 relationships:
   depends_on:
   - DEV-1303
@@ -31,7 +31,6 @@ description: |-
   - [ ] A CLI regression test parses the rendered YAML for a quoted name containing a colon and checks the original key.
 tags:
 - agent
-- waits
 custom_fields:
   finding: config:explain-profile-yaml
 history:
@@ -73,3 +72,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T00:37:18.474063+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agent, waits
+    new: agent

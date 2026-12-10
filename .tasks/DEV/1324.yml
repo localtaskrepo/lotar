@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T23:47:01.745022+00:00
-modified: 2026-12-11T00:34:44.650199+00:00
+modified: 2026-12-11T00:35:57.417401+00:00
 relationships:
   depends_on:
   - DEV-1323
   related:
   - DEV-1323
+  - DEV-1303
 comments:
 - date: 2026-12-10T23:55:35.521887+00:00
   author: claude
@@ -89,6 +90,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48681199272, on `fd480e53bc0f` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-11T00:35:51.853196+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `0b79b3837`.
+
+    - lotar's push failed because another push (`006c420ed`, DEV-1303) reached the remote first. `main` already contained that commit, so pushing again worked: `006c420ed..0b79b3837`.
+    - Ticket files in `.tasks` (DEV-1303, 1322, 1323, 1324) were amended into the merge commit.
+    - No rules or agent profiles changed, so `lotar trust` wasn't needed.
+    - Checks: lotar's CI run on `fd480e53b` passed, and the rebase onto `006c420ed` was clean. The ticket's check passes on Node 26.15.0. It didn't run on Node 24, which isn't installed here.
+  report:
+    commits:
+    - hash: 0b79b3837
+      what: short-children stall test skips where exited children's CPU is unreadable
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48681199272 on fd480e53b; clean rebase to 11b11af2c
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+    - command: node --test --test-name-pattern='short children' scripts/tests/check-lock.test.mjs
+      result: passed
+      reason: Node 26.15.0 here; Node 24 not installed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47302db50189b78529f712714c721d70a618a757903466f248ec56fef565665c
 description: |-
@@ -103,6 +130,7 @@ description: |-
 tags:
 - health
 - small-diff
+- live-pending
 custom_fields:
   finding: test:check-lock-node24
 history:
@@ -181,3 +209,14 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-11T00:35:52.338861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1303"]}'
+- at: 2026-12-11T00:35:57.417401+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending

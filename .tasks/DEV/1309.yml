@@ -1,11 +1,11 @@
 title: Task archive and restore write under a malformed named-instance config
-status: Blocked
+status: Todo
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-10T11:40:34.461424+00:00
-modified: 2026-12-10T11:40:39.276778+00:00
+modified: 2026-12-11T00:37:17.318605+00:00
 relationships:
   depends_on:
   - DEV-1303
@@ -33,3 +33,9 @@ history:
   - field: status
     old: Todo
     new: Blocked
+- at: 2026-12-11T00:37:17.318605+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo

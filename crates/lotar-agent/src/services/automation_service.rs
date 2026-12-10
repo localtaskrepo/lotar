@@ -3959,6 +3959,7 @@ fn maybe_queue_agent_on_assignment(
         drop(watch);
         if terminal_count >= limit as usize {
             let mut storage = Storage::new(tasks_dir);
+            let _watch = step(&task.id, "the ticket update (tag automation-limit-reached)");
             let _ = TaskService::update_with_context(
                 &mut storage,
                 &task.id,
@@ -4004,10 +4005,14 @@ fn maybe_queue_agent_on_assignment(
             let waits = format!("{} waits for {}", task.id, blocked_by.join(", "));
             // A job that can't be parked waits in the queue, which checks the
             // prerequisites again before it starts (DEV-530).
-            let Err(err) = mark_task_blocked(&mut storage, task, config, &AgentQueueEntry::retry_of(&req, None, None), &blocked_by) else {
+            let watch = step(&task.id, "the ticket update and the agent queue to park the job");
+            let parked = mark_task_blocked(&mut storage, task, config, &AgentQueueEntry::retry_of(&req, None, None), &blocked_by);
+            drop(watch);
+            let Err(err) = parked else {
                 return Some(waits);
             };
             report_automation_failure(&task.id, "agent assignment", &format!("Could not hold the job for its prerequisites: {err}"));
+            let _watch = step(&task.id, "the agent queue to take the job");
             if let Err(err) = AgentQueueService::enqueue(tasks_dir, req) {
                 report_automation_failure(&task.id, "agent assignment", &format!("Could not queue the agent job: {err}"));
                 return Some(format!("Could not queue the agent job: {err}"));
@@ -4019,8 +4024,11 @@ fn maybe_queue_agent_on_assignment(
         Err(err) => {
             let message =
                 format!("The prerequisites could not be checked ({err}). The @{agent_name} job waits in the queue, which checks them again before it starts.");
+            let watch = step(&task.id, "the ticket note on the failed prerequisites check");
             let _ = append_automation_note(&mut storage, &task.id, &message);
+            drop(watch);
             report_automation_failure(&task.id, "agent assignment", &message);
+            let _watch = step(&task.id, "the agent queue to take the job");
             if let Err(err) = AgentQueueService::enqueue(tasks_dir, req) {
                 report_automation_failure(&task.id, "agent assignment", &format!("Could not queue the agent job: {err}"));
                 return Some(format!("Could not queue the agent job: {err}"));

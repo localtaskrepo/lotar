@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T20:53:24.909187+00:00
-modified: 2026-12-10T23:24:53.869910+00:00
+modified: 2026-12-11T00:39:47.030857+00:00
 relationships:
   related:
   - DEV-1316
@@ -52,6 +52,45 @@ comments:
     - Reran `cargo clippy -p lotar-agent` (clean) and `rustfmt --check` (clean).
     - No failing-first test: a 10 s stall can't be tested cheaply; the step-watch module covers naming. Accepted.
     - No minor findings.
+- date: 2026-12-11T00:39:47.030857+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` was refused:
+    ```
+    ✓ Rust: formatting and clippy
+    ✓ Frontend: typecheck, oxlint, ESLint and Prettier
+    To github.com:localtaskrepo/lotar.git
+     ! [remote rejected]     main -> main (cannot lock ref 'refs/heads/main': is at 0b79b38370bf62b45872834478062ca7bebb552c but expected 006c420eda600b82dc93dc428080a79b71bd2579)
+    error: failed to push some refs to 'github.com:localtaskrepo/lotar.git'
+    ```.
+
+    - Rebased `agent/DEV-1317` onto `main` (`ae450531a957`): `e1d198eede73`
+    - Waited 16 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `e1d198eede73`: https://github.com/localtaskrepo/lotar/actions/runs/48678961456
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1317` onto `main` (`0b79b38370bf`): `a57444d8d103`
+    - The CI run passed on `e1d198eede73`, and the rebase onto `main` was clean: `a57444d8d103` landed without a new run
+    - Fast-forwarded `main` to `a57444d8d103`
+    - Amended the pending `.tasks` changes into the merged commit: `f7d7025e1929`
+  report:
+    commits:
+    - hash: 006c420ed
+      what: DEV-1303 A folder the hub doesn't serve takes its agent profiles and gates from a named instance
+    - hash: 0b79b3837
+      what: 'DEV-1324 check-lock.test.mjs: the exited-children stall test fails on macOS under Node 24'
+    - hash: a57444d8d
+      what: 'DEV-1317 Agent assignment: the prerequisites-blocked and check-failed branches queue a job without a ticket-named step watch'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48678961456, on `e1d198eede73` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48678961456, on `e1d198eede73` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48678961456, on `e1d198eede73` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76772b362c86ed34f577c1f6f2e7642e79dcfffd071fb10d95aa358fb96b600e
 description: |-

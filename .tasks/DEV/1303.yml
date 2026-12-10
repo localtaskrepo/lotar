@@ -1,11 +1,10 @@
 title: A folder the hub doesn't serve takes its agent profiles and gates from a named instance
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-11T00:34:51.102642+00:00
+modified: 2026-12-11T00:37:29.829036+00:00
 relationships:
   blocks:
   - DEV-1309
@@ -20,6 +19,8 @@ relationships:
   - DEV-1315
   - DEV-1322
   - DEV-1323
+  - DEV-1324
+  - DEV-1321
 comments:
 - date: 2026-12-10T10:53:13.791005+00:00
   author: claude
@@ -533,10 +534,22 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48680522136
+- date: 2026-12-11T00:37:05.850299+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 006c420eda600b82dc93dc428080a79b71bd2579
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab84ed05c868c12c989d747eaf0be58085bac8d316456d6fd5cc46b669bc11ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11b42a331e24cec5cb3f573b09968ae3f4e2f21c653c83c110a4053634a050fc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3bfde6ce8241f7f9f5c687d481850422c9d0dffafd39ec763453a2ee6b8fa8a
+releases:
+- 29
 description: |-
   Owner 2026-12-10 (STD-837, answered in INBOX-3465): "a: lotar feature: a separate server reads the instance's profiles (DEV ticket first)".
 
@@ -568,9 +581,6 @@ description: |-
   - [ ] docs/help/serve.md, precedence.md and config-reference.md describe it.
 tags:
 - agent
-- review-returned
-- review-returned-twice
-- review-returned-thrice
 history:
 - at: 2026-12-10T10:40:34.649408+00:00
   actor: claude
@@ -889,3 +899,47 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1322","DEV-1323"]}'
+- at: 2026-12-11T00:35:02.939024+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice
+    new: agent, live-pending
+- at: 2026-12-11T00:35:52.337882+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1324"]}'
+- at: 2026-12-11T00:37:04.297030+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T00:37:06.170903+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T00:37:08.527959+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-pending
+    new: agent, live-closing
+- at: 2026-12-11T00:37:12.106166+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T00:37:27.634426+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T00:37:29.829036+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-closing
+    new: agent
