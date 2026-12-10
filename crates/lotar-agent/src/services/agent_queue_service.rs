@@ -2992,6 +2992,9 @@ fn lock_queue(tasks_dir: &Path) -> LoTaRResult<(File, PathBuf)> {
         std::fs::create_dir_all(parent).map_err(LoTaRError::IoError)?;
     }
     let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&queue_path).map_err(LoTaRError::IoError)?;
+    // A worker's start pass holds the lock; under load that took minutes
+    // without a word (DEV-1316).
+    let _watch = crate::utils::step_watch::watch(None, &format!("the agent queue lock {}", queue_path.display()));
     file.lock_exclusive().map_err(LoTaRError::IoError)?;
     Ok((file, queue_path))
 }

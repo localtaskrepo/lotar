@@ -1,15 +1,15 @@
 title: 'Releases page: newest first, search releases and tickets, filter by status'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T20:59:21.119558+00:00
-modified: 2026-12-10T21:13:37.158376+00:00
+modified: 2026-12-10T21:54:22.244586+00:00
 relationships:
   related:
   - DEV-1319
   - DEV-464
+  - DEV-1321
 comments:
 - date: 2026-12-10T21:08:11.657653+00:00
   author: claude
@@ -59,6 +59,40 @@ comments:
     - **Screenshots**: the fix agent's before and after shots (plain and searching) at 1920, 1440 and 390, light and dark, are all present and look right
     - **My own run** (a seeded scratch workspace with 4 releases, served from this worktree's build): newest first; `?q=keyboard` opens 0.9.0 and shows only the matching tickets; `?state=planned&q=demo-1` and the no-match state with **Clear filters** are right in light and dark at 1440 and 390. In the browser, a collapse toggle beats the auto-open, the status picker writes `?state=`, and Clear filters drops both `q` and `state`
     - **Not run**: the full `npm test` and smoke suites (the merge runs them)
+- date: 2026-12-10T21:50:41.027315+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1320` is in `main`.
+
+    - Rebased `agent/DEV-1320` onto `main` (`c15bd3edb892`): `086e9d901111`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `086e9d901111`: https://github.com/localtaskrepo/lotar/actions/runs/48653728066
+    - Fast-forwarded `main` to `086e9d901111`
+    - Amended the pending `.tasks` changes into the merged commit: `c5ea2396896f`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: c5ea23968
+      what: 'DEV-1320 Releases page: newest first, search releases and tickets, filter by status'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48653728066'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48653728066'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48653728066'
+- date: 2026-12-10T21:54:07.383278+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: c5ea2396896f46dc20c89b441feda3c3a4bf1d23
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - file: view/pages/ReleasesList.vue
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab864eb36a53cb1473a7a1b850637e95d15de8459b432581aa69d7e59de9e859a
@@ -80,6 +114,8 @@ references:
 - attachment: dev1320-after-search-1920-light.53217a672ade6378b03ea0a9a98c46ae.png
 - attachment: dev1320-after-search-390-dark.e4e4617c7f9b6d1dffa3edb14680f54b.png
 - attachment: dev1320-after-search-390-light.ad2ee97dd96e30b802e89b7b68ac679a.png
+releases:
+- 29
 description: |-
   The Releases page lists releases oldest first and has no way to find a release or a ticket in a long list. mallox (2026-12-10): "we probably want to order them backwards and maybe allow some filtering or searching for releases as well as tickets to be able to find and move them around in the UI more easily."
 
@@ -256,4 +292,43 @@ history:
     new: '@merge'
   - field: tags
     old: ui, web-ui, review-passed
+    new: ui, web-ui
+- at: 2026-12-10T21:50:42.532461+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, web-ui
+    new: ui, web-ui, live-pending
+- at: 2026-12-10T21:54:06.211850+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-10T21:54:07.808922+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-10T21:54:09.705591+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, web-ui, live-pending
+    new: ui, web-ui, live-closing
+- at: 2026-12-10T21:54:12.699904+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T21:54:21.216644+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-10T21:54:22.244586+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, web-ui, live-closing
     new: ui, web-ui

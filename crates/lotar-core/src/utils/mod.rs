@@ -15,6 +15,7 @@ pub mod paths;
 pub mod project;
 pub mod scan;
 pub mod search_syntax;
+pub mod step_watch;
 pub mod tags;
 pub mod task_intel;
 pub mod text_search;

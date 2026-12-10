@@ -3943,7 +3943,10 @@ fn maybe_queue_agent_on_assignment(
     }
 
     // Don't queue if there's already an active job for this ticket
-    if AgentJobService::has_active_job_in(tasks_dir, &task.id) {
+    let watch = step(&task.id, "its running jobs");
+    let has_job = AgentJobService::has_active_job_in(tasks_dir, &task.id);
+    drop(watch);
+    if has_job {
         return Some(format!("{} already has a job; it reads the ticket when it starts", task.id));
     }
 
@@ -3951,7 +3954,9 @@ fn maybe_queue_agent_on_assignment(
     let project_prefix = crate::storage::TaskId::parse(&task.id).ok().map(|parsed| parsed.project).unwrap_or_default();
     if let Ok((automation, _)) = load_effective_automation(tasks_dir, Some(project_prefix.as_str()), Some(config)) {
         let limit = automation.automation.max_iterations().unwrap_or(DEFAULT_MAX_ITERATIONS);
+        let watch = step(&task.id, "the job logs of the last day (loop guard)");
         let terminal_count = count_terminal_jobs_for_ticket(tasks_dir, &task.id);
+        drop(watch);
         if terminal_count >= limit as usize {
             let mut storage = Storage::new(tasks_dir);
             let _ = TaskService::update_with_context(
@@ -3990,7 +3995,10 @@ fn maybe_queue_agent_on_assignment(
     };
 
     let mut storage = Storage::new(tasks_dir);
-    match find_blocked_dependencies(&storage, task) {
+    let watch = step(&task.id, "the prerequisites check");
+    let dependencies = find_blocked_dependencies(&storage, task);
+    drop(watch);
+    match dependencies {
         Ok(blocked_by) if blocked_by.is_empty() => {}
         Ok(blocked_by) => {
             let waits = format!("{} waits for {}", task.id, blocked_by.join(", "));
@@ -4024,6 +4032,7 @@ fn maybe_queue_agent_on_assignment(
 
     // This job replaces one still parked from an earlier assignment. Dropped
     // first: once the job is queued, the worker may park it again.
+    let _watch = step(&task.id, "the agent queue to take the job");
     if let Err(err) = AgentQueueService::take_parked(tasks_dir, &req.ticket_id) {
         report_automation_failure(&task.id, "agent assignment", &format!("Could not drop the job that waited for the prerequisites: {err}"));
     }
@@ -4043,6 +4052,13 @@ fn maybe_queue_agent_on_assignment(
             Some(message)
         }
     }
+}
+
+/// Name `what` on stderr while it keeps `ticket`'s automation waiting over
+/// 10 s (DEV-1316): a replay killed at its time limit said nothing about
+/// where it hung.
+fn step(ticket: &str, what: &str) -> crate::utils::step_watch::StepWatch {
+    crate::utils::step_watch::watch(Some(ticket), what)
 }
 
 /// Print an automation failure that belongs to no rule and send it as an
@@ -4078,11 +4094,17 @@ fn tell_agent(
     if let Some(reason) = crate::services::agent_job_service::epic_refuses_job(&task) {
         return Ok(Some(reason));
     }
-    if let Some(job) = crate::services::agent_active_jobs::for_ticket(&tasks_dir, &task.id) {
+    let watch = step(&task.id, "its running jobs");
+    let running = crate::services::agent_active_jobs::for_ticket(&tasks_dir, &task.id);
+    drop(watch);
+    if let Some(job) = running {
         if crate::utils::identity::job_var("LOTAR_AGENT_JOB_ID").is_some_and(|own| own == job.job_id) {
             return Ok(None);
         }
-        if crate::services::agent_job_service::tell_running_job(&job, message) {
+        let watch = step(&task.id, &format!("its running job {} to take the message", job.job_id));
+        let told = crate::services::agent_job_service::tell_running_job(&job, message);
+        drop(watch);
+        if told {
             return Ok(None);
         }
         let Some(agent) = job.agent.clone() else {
@@ -4100,6 +4122,7 @@ fn tell_agent(
             thread_name: run.thread_name,
             quota_function: None,
         };
+        let _watch = step(&task.id, "the agent queue to take the follow-up job");
         AgentQueueService::enqueue(&tasks_dir, req)?;
         return AgentQueueService::ensure_worker(&tasks_dir).map(|()| None);
     }
@@ -4119,6 +4142,7 @@ fn tell_agent(
         (None, task)
     } else {
         let patch = TaskUpdate { assignee: Some(assignee), ..TaskUpdate::default() };
+        let _watch = step(&task.id, "the assignee change");
         let updated = TaskService::update_with_context(storage, &task.id, patch, TaskUpdateContext::automation_disabled())?;
         (task.assignee.clone(), updated)
     };

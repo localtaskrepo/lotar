@@ -1,14 +1,18 @@
 title: 'Agent assignment: the prerequisites-blocked and check-failed branches queue a job without a ticket-named step watch'
-status: Todo
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-10T20:53:24.909187+00:00
-modified: 2026-12-10T20:53:27.670659+00:00
+modified: 2026-12-10T21:58:12.359705+00:00
 relationships:
   related:
   - DEV-1316
+comments:
+- date: 2026-12-10T21:58:12.359705+00:00
+  author: claude
+  text: 'Stalled since 2026-12-10T20:53Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 description: |-
   ## Found
   DEV-1316 names each slow step of `tell_agent` and of the job start after an assignment on stderr. In `maybe_queue_agent_on_assignment` (`crates/lotar-agent/src/services/automation_service.rs`) three paths have no ticket-named watch:
@@ -26,3 +30,9 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-10T21:58:09.510438+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
