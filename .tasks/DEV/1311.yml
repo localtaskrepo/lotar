@@ -1,0 +1,22 @@
+title: Flaky tests
+status: Todo
+priority: Medium
+type: Feature
+reporter: codex
+created: 2026-12-10T11:49:53.911147+00:00
+modified: 2026-12-10T11:50:00.214373+00:00
+relationships:
+  related:
+  - DEV-801
+  - DEV-1303
+description: 'DEV-1303 review at db62553f4, Nextest run a55842d5-d194-4afa-ab49-a7fcfbad9e03: `dev605_merge_without_agent_test::without_github_the_checks_run_here_and_the_merge_says_why` hit its 60s job deadline (still running) during 1,133 selected tests and passed alone in 6.536s. `web_api_integration_test::watcher_reports_config_edits_and_ignores_internal_files` passed on retry and passed in the 91-test focused rerun. Check serial wall-clock grouping for both. The DEV-1303 review was read-only.'
+tags:
+- flaky
+custom_fields:
+  finding: flaky:tests
+history:
+- at: 2026-12-10T11:50:00.214373+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1303"]}'

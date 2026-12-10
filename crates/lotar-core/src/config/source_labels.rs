@@ -131,10 +131,9 @@ pub fn build_global_source_labels_with_port(resolved: &ResolvedConfig, layers: L
     let snapshot = capture_env_override_snapshot();
     let env_resolved = &snapshot.resolved;
     let env_applied = snapshot.applied_keys();
+    let context = GlobalScopeContext::new(resolved, layers, env_resolved, env_applied, global_port_explicit);
     let mut labels = HashMap::new();
-    populate_source_labels(&mut labels, |entry| {
-        GlobalScopeContext::new(resolved, layers, env_resolved, env_applied, global_port_explicit).global_label(entry.label_key).to_string()
-    });
+    populate_source_labels(&mut labels, |entry| context.global_label(entry.label_key).to_string());
     labels
 }
 
@@ -676,6 +675,17 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
     use std::collections::HashMap;
+
+    #[test]
+    fn global_labels_read_home_layer_keys_once_per_build() {
+        use crate::config::resolution::HOME_LAYER_KEY_READS;
+        let resolved = ResolvedConfig::from_global(GlobalConfig::default());
+        let home = Some(GlobalConfig::default());
+        HOME_LAYER_KEY_READS.with(|reads| reads.set(0));
+        let labels = build_global_source_labels_with_port(&resolved, Layers { global: &None, home: &home, instance: &None, home_lowest: false }, false);
+        assert!(labels.len() > 1, "labels for several fields: {labels:?}");
+        assert_eq!(HOME_LAYER_KEY_READS.with(std::cell::Cell::get), 1);
+    }
 
     #[test]
     fn populate_source_labels_invokes_resolver_for_each_entry() {

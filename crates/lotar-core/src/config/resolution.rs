@@ -593,7 +593,16 @@ fn collect_layer_keys(value: &serde_yaml_ng::Value, prefix: &str, keys: &mut std
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Calls of [`home_layer_keys`] on this thread, so a test can see a
+    /// caller reads the home file once per request (DEV-1307).
+    pub(crate) static HOME_LAYER_KEY_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub(crate) fn home_layer_keys() -> LayerKeys {
+    #[cfg(test)]
+    HOME_LAYER_KEY_READS.with(|reads| reads.set(reads.get() + 1));
     if !crate::config::persistence::home_config_honored() {
         return LayerKeys::default();
     }

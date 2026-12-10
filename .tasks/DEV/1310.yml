@@ -1,0 +1,32 @@
+title: Quote agent profile names in config show YAML
+status: Todo
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-10T11:49:28.335268+00:00
+modified: 2026-12-10T11:49:29.230001+00:00
+relationships:
+  related:
+  - DEV-1303
+description: |-
+  DEV-1303 adds agent profile provenance to the CLI config YAML. In crates/lotar-lib/src/cli/handlers/config/render.rs:330 the renderer writes the profile name as a bare mapping key. A valid config with the quoted profile name "team: fix" renders the invalid YAML line `team: fix: { runner: command } # (instance)`. Reproduced with the built CLI using a scratch named instance.
+
+  ## Done when
+  - [ ] Agent profile names are emitted as valid YAML string keys and retain the correct source comments.
+  - [ ] A CLI regression test parses the rendered YAML for a quoted name containing a colon and checks the original key.
+tags:
+- agent
+custom_fields:
+  finding: config:explain-profile-yaml
+history:
+- at: 2026-12-10T11:49:28.856907+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1303"]}'
+- at: 2026-12-10T11:49:29.230001+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -1,17 +1,20 @@
 title: A folder the hub doesn't serve takes its agent profiles and gates from a named instance
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-10T11:41:05.509133+00:00
+modified: 2026-12-10T11:50:32.885930+00:00
 relationships:
   blocks:
   - DEV-1309
   related:
   - DEV-1304
   - DEV-1307
+  - DEV-1310
+  - DEV-1311
+  - DEV-1305
 comments:
 - date: 2026-12-10T10:53:13.791005+00:00
   author: claude
@@ -408,6 +411,45 @@ comments:
       result: not_run
       reason: no code changed in this job; review 4 ran them on db62553f4 (1,133 passed)
     next: Merge db62553f4; DEV-1309 starts once DEV-1303 is Done
+- date: 2026-12-10T11:50:20.228326+00:00
+  author: codex
+  text: |-
+    Review: passed. The named-instance behavior works and the approved archive/restore follow-up is filed.
+
+    - Reviewed the diff, ticket history, related tickets, STD-534 land decision and recent main history. The focused checks passed 91 tests, covering the instance-only worker profile, shell provenance, gates and serving isolation. A scratch CLI check confirmed the exact config path, no chaining, trust rejection and the missing-folder warning.
+    - DEV-1309 tracks malformed-config archive/restore writes and depends on DEV-1303. Filed DEV-1310 for unquoted agent names in explain YAML (`crates/lotar-lib/src/cli/handlers/config/render.rs:330`). DEV-1307 already tracks repeated provenance parsing.
+    - The broad run stopped after a merge test timed out. It passed alone, and a watcher test passed on retry and in the focused run. Recorded both in DEV-1311.
+    - Main advanced to `de6fb1f4c` during review. The merge preview found one conflict. Keep DEV-1305's `load_own_and_shared_automation` helper and use `hub_layer_root` for its guard at `crates/lotar-agent/src/services/automation_service.rs:2031`. The review worktree is clean.
+  report:
+    commits:
+    - hash: db62553f4
+      what: reviewed named-instance configuration
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace (broad review filter)
+      result: failed
+      reason: 1064 passed, one merge test timed out, 68 selected tests did not run
+    - command: cargo nextest run --cargo-profile dev --workspace (merge test alone)
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace (feature-focused filter, 8 threads)
+      result: passed
+      reason: 91 tests
+    - command: scratch CLI provenance, isolation from chained settings, trust, and missing-directory warning
+      result: passed
+    - command: npx --no-install prettier --check docs/help/serve.md docs/help/precedence.md docs/help/config-reference.md
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Merge with full checks. Preserve the hub_layer_root guard in the new load_own_and_shared_automation helper during rebase.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab84ed05c868c12c989d747eaf0be58085bac8d316456d6fd5cc46b669bc11ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11b42a331e24cec5cb3f573b09968ae3f4e2f21c653c83c110a4053634a050fc
@@ -446,6 +488,7 @@ tags:
 - review-returned
 - review-returned-twice
 - review-returned-thrice
+- automation-limit-reached
 history:
 - at: 2026-12-10T10:40:34.649408+00:00
   actor: claude
@@ -640,3 +683,42 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-10T11:49:28.856073+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1310"]}'
+- at: 2026-12-10T11:50:00.212933+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1311"]}'
+- at: 2026-12-10T11:50:21.010257+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1305"]}'
+- at: 2026-12-10T11:50:26.224859+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice
+    new: agent, review-returned, review-returned-twice, review-returned-thrice, review-passed
+- at: 2026-12-10T11:50:32.758516+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice, review-passed
+    new: agent, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-10T11:50:32.885930+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-returned-thrice
+    new: agent, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached

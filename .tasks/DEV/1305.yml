@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T10:41:47.562127+00:00
-modified: 2026-12-10T11:21:39.130612+00:00
+modified: 2026-12-10T11:50:21.012618+00:00
 relationships:
   blocks:
   - DEV-1308
@@ -14,6 +14,7 @@ relationships:
   - DEV-1306
   - DEV-1304
   - DEV-1261
+  - DEV-1303
 comments:
 - date: 2026-12-10T11:00:55.408052+00:00
   author: claude
@@ -173,6 +174,23 @@ comments:
       result: not_run
       reason: full merge CI gate
     next: Merge CI. DEV-1308 waits for DEV-1305.
+- date: 2026-12-10T11:44:07.011785+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1305` is in `main`.\n\n- Rebase onto `main` changed nothing (`46fac5d9cdd2`)\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `46fac5d9cdd2`: https://github.com/localtaskrepo/lotar/actions/runs/48534638190\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6746805Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6762457Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6763335Z     test dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree has been running for over 60 seconds\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6764403Z     test dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6764745Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6764837Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6764955Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6765042Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6765430Z         dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6765735Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6766019Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1900 filtered out; finished in 60.03s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6766453Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6766736Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6766918Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6767644Z     ^[[0m^[[31;1mthread 'dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree' (43610) panicked at crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs:44:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6768378Z     ^[[31;1mtimed out waiting for the build to stop^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6768835Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6769084Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6769518Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6769923Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6770382Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6771165Z        2: <integration::dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6772082Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6772658Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6773286Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6773574Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:29:05.6773866Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5772246Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5773711Z ^[[31;1m     Summary^[[0m [ 228.766s] ^[[1m2163^[[0m/^[[1m3232^[[0m tests run: ^[[1m2162^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5775750Z ^[[31;1m        FAIL^[[0m [  60.035s] (2160/3232) ^[[35;1mlotar-lib::integration^[[0m ^[[36mdev1188_orphaned_processes_test^[[0m^[[36m::^[[0m^[[34;1ma_takeover_continues_the_stopped_processes_of_the_jobs_worktree^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5776821Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5777088Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5777211Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5778068Z     test dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree has been running for over 60 seconds\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5779242Z     test dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5779785Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5779900Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5780065Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5780185Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5780782Z         dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5781269Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5781692Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1900 filtered out; finished in 60.03s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5782441Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5782845Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5783106Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5784231Z     ^[[0m^[[31;1mthread 'dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree' (43610) panicked at crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs:44:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5785649Z     ^[[31;1mtimed out waiting for the build to stop^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5786079Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5786418Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5787078Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5787714Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5788364Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5789623Z        2: <integration::dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5790828Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5791727Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5793081Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5793703Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5794688Z ^[[33;1mwarning^[[0m: ^[[1m1069^[[0m/^[[1m3232^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5932174Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-10T11:30:33.5964311Z ##[error]Process completed with exit code 100.\n```\n- Fast-forwarded `main` to `46fac5d9cdd2`\n- Amended the pending `.tasks` changes into the merged commit: `de6fb1f4c13a`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: de6fb1f4c
+      what: DEV-1305 An automation.yml can turn off all of its instance's shared rules with one switch
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48534638190'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48534638190'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48534638190'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52b22be1c15233938e281a6224557f722af53beebfbaf30678950ef1dba29495
 - attachment: DEV-1305-after-automations-dark-1440.e9003e5d708005a40d62cf5e21752c10.webp
@@ -225,8 +243,8 @@ description: |-
   - [ ] docs/help/automation.md (Shared rules of a hub) documents it.
 tags:
 - backend
-- review-returned
 - ui
+- live-pending
 history:
 - at: 2026-12-10T10:41:48.721672+00:00
   actor: claude
@@ -467,3 +485,14 @@ history:
   - field: tags
     old: backend, review-returned, ui, review-passed
     new: backend, review-returned, ui
+- at: 2026-12-10T11:44:09.149540+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, review-returned, ui
+    new: backend, ui, live-pending
+- at: 2026-12-10T11:50:21.012618+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1303"]}'
