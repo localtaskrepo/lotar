@@ -73,7 +73,8 @@ automation:
                  docs/decisions/2026-11-11-formatting.md; finished work only,
                  docs/decisions/2026-11-12-push-finished-work.md): push it as the merge agent's
                  step 6 does, also in this job; a config copy behind its source in ~/Development/standards/configs:
-                 copy it again; lotar trust after a rules change ("you can run lotar trust for me", 2026-11-11,
+                 copy it again and push the copy commit, also where "push": false, when no other unpushed commit
+                 precedes it on main (owner 2026-12-09, docs/decisions/2026-12-09-copy-push.md); lotar trust after a rules change ("you can run lotar trust for me", 2026-11-11,
                  docs/decisions/2026-11-11-repo-health.md).
                  He answers in this thread, also while your job still runs: finish steps 4 to 6, then start the
                  review with lotar automation run "Answered in the thread: review after Claude" --select 'id:${{ticket.id}}'
@@ -89,7 +90,11 @@ automation:
                  deployed (a live-behind finding): never run its command yourself; node
                  ~/Development/standards/scripts/live.ts --request <repo directory> ${{ticket.id}} <step> queues it
                  for the live check's preview, route check and the owner's answer, then comment and stop (STD-481).
-              6. Otherwise comment the outcome: what you changed, the commit hash, the checks that ran. When your job
+              6. Otherwise check for overlap with main first (owner 2026-12-09, STD-813): git merge-tree --write-tree
+                 <main> HEAD; on a conflict rebase onto <main>, then rerun your checks. git log HEAD..<main> -- <the
+                 files you changed>: adapt to what landed meanwhile. Before writing a shared helper, read the Related
+                 tickets' branches (git log <main>..agent/<ID>) and reuse theirs. Then comment the outcome: what you
+                 changed, the commit hash, the checks that ran, and any overlap found (ticket, hash). When your job
                  ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
                  light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
                  ui tag: lotar task edit ${{ticket.id}} --tag small-diff, unless you run on Claude Sonnet. Larger, or a
@@ -98,9 +103,11 @@ automation:
                  global/ or starter/) changed (git diff --name-only <main>...HEAD), no SKILL.md: lotar task edit
                  ${{ticket.id}} --tag docs-only, on any model: a diff check then replaces the review (owner 2026-12-07,
                  STD-707). Anything else on a ticket tagged docs-only: --untag docs-only.
-                 Changed pages, components or styles: tag the ticket ui (lotar task edit ${{ticket.id}} --tag ui)
-                 and attach the before and after screenshots of skill ui-review (lotar task reference add upload
-                 ${{ticket.id}} <file>), linked in that comment; the reviewer blocks without them.
+                 Changed pages, components or styles, or a ticket tagged ui (its tags: ${{ticket.tags}}): tag it ui
+                 (lotar task edit ${{ticket.id}} --tag ui) and attach skill ui-review's full set (lotar task reference
+                 add upload ${{ticket.id}} <file>), linked in that comment: every changed page or view (a list, board
+                 and panel each), before and after, light and dark, at 1920, 1440 and 390 px wide. The reviewer
+                 blocks on any one missing (STD-814).
                  Changed instructions, skills, rules, automation rules (configs/lotar/*.yml) or health checks
                  (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
                  fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
@@ -172,7 +179,9 @@ automation:
                  Never ask what he decided already (STD-156): a push of finished work where
                  ~/Development/standards/repos.json says "push": true ("On private repos you can decide to push in
                  general", docs/decisions/2026-11-11-formatting.md, docs/decisions/2026-11-12-push-finished-work.md),
-                 copying a config again from ~/Development/standards/configs, lotar trust after a rules change
+                 copying a config again from ~/Development/standards/configs and pushing that copy commit, also
+                 where "push": false, when no other unpushed commit precedes it on main (owner 2026-12-09,
+                 docs/decisions/2026-12-09-copy-push.md), lotar trust after a rules change
                  ("you can run lotar trust for me", docs/decisions/2026-11-11-repo-health.md): do them.
                  He answers in this thread, also while your job still runs: finish steps 3 to 6, then start the
                  review with lotar automation run "Answered in the thread: review after Claude" --select 'id:${{ticket.id}}'
@@ -186,7 +195,11 @@ automation:
                  (git log <main>..HEAD, main being the main checkout's branch): comment the reason in one line, then
                  lotar status ${{ticket.id}} Done (WontDo when the ticket's "Done when" says so) and
                  lotar assignee ${{ticket.id}} --clear, and stop. No review or merge follows.
-              6. Otherwise comment the outcome: what you changed, the commit hash, the checks that ran. When your job
+              6. Otherwise check for overlap with main first (owner 2026-12-09, STD-813): git merge-tree --write-tree
+                 <main> HEAD; on a conflict rebase onto <main>, then rerun your checks. git log HEAD..<main> -- <the
+                 files you changed>: adapt to what landed meanwhile. Before writing a shared helper, read the Related
+                 tickets' branches (git log <main>..agent/<ID>) and reuse theirs. Then comment the outcome: what you
+                 changed, the commit hash, the checks that ran, and any overlap found (ticket, hash). When your job
                  ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
                  light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
                  ui tag: lotar task edit ${{ticket.id}} --tag small-diff, unless you run on Claude Sonnet. Larger, or a
@@ -195,9 +208,11 @@ automation:
                  global/ or starter/) changed (git diff --name-only <main>...HEAD), no SKILL.md: lotar task edit
                  ${{ticket.id}} --tag docs-only, on any model: a diff check then replaces the review (owner 2026-12-07,
                  STD-707). Anything else on a ticket tagged docs-only: --untag docs-only.
-                 Changed pages, components or styles: tag the ticket ui (lotar task edit ${{ticket.id}} --tag ui)
-                 and attach the before and after screenshots of skill ui-review (lotar task reference add upload
-                 ${{ticket.id}} <file>), linked in that comment; the reviewer blocks without them.
+                 Changed pages, components or styles, or a ticket tagged ui (its tags: ${{ticket.tags}}): tag it ui
+                 (lotar task edit ${{ticket.id}} --tag ui) and attach skill ui-review's full set (lotar task reference
+                 add upload ${{ticket.id}} <file>), linked in that comment: every changed page or view (a list, board
+                 and panel each), before and after, light and dark, at 1920, 1440 and 390 px wide. The reviewer
+                 blocks on any one missing (STD-814).
                  Changed instructions, skills, rules, automation rules (configs/lotar/*.yml) or health checks
                  (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
                  fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
@@ -386,7 +401,10 @@ automation:
                  lotar task edit ${{ticket.id}} --tag review-blocked. The fix agent reworks it twice, then the
                  owner's inbox decides. The ticket has tag follow-ups-filed (the owner's answer land, STD-534): only a
                  finding that stops what the ticket set out to do blocks; the findings already filed as its related
-                 tickets are left out, and only new minor findings go to step 6 (STD-556).
+                 tickets are left out, and only new minor findings go to step 6 (STD-556). A finding that something
+                 is missing (a record, comment, file or state the ticket or a related ticket should hold): right
+                 before you post it, read the ticket and its related tickets again (lotar show <ID>) and drop the
+                 finding if it has appeared since you first read them (STD-819).
               6. Minor (real, but the merge can go ahead): file each as a ticket in its repo, related to
                  ${{ticket.id}} (skill lotar-workflow). Noise and taste: leave out.
               7. Don't end your turn while checks still run: the job ends with your turn. Comment the outcome, starting
@@ -711,8 +729,9 @@ automation:
             merged without a review. Review again, merge it yourself, or WontDo?" ${{agent.job_id}}
     # A review whose agent didn't start its session within 300 s fails (lotar DEV-1046: 44 Gemini reviews hung so on
     # 2026-12-04, STD-565) before it read anything, so it starts once more on the same profile, as the next turn
-    # (tell_agent: an unchanged assignee starts no job). Tag review-start-retried bounds it: a second such failure goes
-    # to mallox below (STD-629). The rules' conditions are checked before any of them acts, so the hand-to-mallox rule
+    # (tell_agent: an unchanged assignee starts no job). The timed-out start holds that provider for 30 minutes, so
+    # the retry runs on the profile's usage_fallback (lotar DEV-1177, STD-753). Tag review-start-retried bounds it: a
+    # second such failure goes to mallox below (STD-629). The rules' conditions are checked before any of them acts, so the hand-to-mallox rule
     # excludes the same case.
     - name: "Review session did not start: start it once more"
       when:
