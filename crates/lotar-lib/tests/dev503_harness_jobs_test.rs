@@ -1225,7 +1225,8 @@ printf '{"thread":{"threadId":"%s","link":"https://t3.test/%s","status":"%s","ac
 /// that file is there, and `t3_thread_send` gives a thread a run;
 /// the fake `t3 thread show` does it. `t3_thread_organize` fails with the text in `organize-error` while that file is
 /// there; else it marks the thread settled. `t3_thread_read` gives the thread's latest run the error in `limit-<id>` while
-/// that file is there. Each tool call is logged to `t3-mcp.log` (`<tool> <arguments>`). A WebSocket on `/ws` takes T3 Code's
+/// that file is there. `t3_thread_list` (harnessmux's lookup of a lost launch, HARN-87) lists the project's threads the
+/// fake `thread list` lists, with that title, and fails as it does. Each tool call is logged to `t3-mcp.log` (`<tool> <arguments>`). A WebSocket on `/ws` takes T3 Code's
 /// internal rename command (DEV-619), logs it there as `ws_rename <payload>` and answers success; a `thread.settle`
 /// command it logs as `ws_settle <payload>` and marks the thread settled; `orchestration.subscribeShell` (DEV-941) it
 /// logs as `ws_list` and answers with a snapshot of the threads the fake `thread list` lists ([`shell_snapshot`]),
@@ -1427,6 +1428,29 @@ fn fake_t3_server(dir: &Path, project: &Path) -> String {
                                         launched.insert(request, id.clone());
                                         Ok(run(&id, "launch", arguments["workspaceStrategy"]["worktreePath"].as_str()))
                                     }
+                                }
+                            }
+                            "t3_thread_list" => {
+                                let fails: u32 = std::fs::read_to_string(dir.join("list-fails")).ok().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
+                                if fails > 0 {
+                                    std::fs::write(dir.join("list-fails"), (fails - 1).to_string()).unwrap();
+                                    Err("Could not reach the T3 Code server".to_string())
+                                } else if !dir.join("list-threads").exists() {
+                                    Err("no list".to_string())
+                                } else {
+                                    let title = arguments["titleContains"].as_str().unwrap_or_default();
+                                    let listed: Vec<serde_json::Value> = shell_snapshot(&dir, &project)["threads"]
+                                        .as_array()
+                                        .into_iter()
+                                        .flatten()
+                                        .filter(|t| t["projectId"] == "p1" && t["title"].as_str().is_some_and(|t| t.contains(title)))
+                                        .map(|t| {
+                                            let id = t["id"].as_str().unwrap_or_default();
+                                            let created = std::fs::read_to_string(threads.join(id).join("created")).ok().map(|c| c.trim().to_string());
+                                            serde_json::json!({"threadId": id, "title": t["title"], "status": t["status"], "createdAt": created})
+                                        })
+                                        .collect();
+                                    Ok(serde_json::json!({"threads": listed}))
                                 }
                             }
                             "t3_thread_send" => Ok(run(arguments["threadId"].as_str().unwrap(), "send", None)),
@@ -3349,17 +3373,24 @@ fn a_logged_branch_name_another_ticket_reuses_is_not_the_tickets_work() {
 }
 
 /// `t3` whose server stops answering once the thread started: the launch (`thread start` behind
-/// [`FakeT3Code`]) names thread-1, and `thread show` fails with T3's error while `$FAKE_DOWN` holds a number above 0,
-/// then shows the thread completed.
+/// [`FakeT3Code`]) names thread-1; `thread show` shows it running once while the file `$FAKE_DOWN.running` exists
+/// (and removes it), fails while `$FAKE_DOWN` holds a number above 0, with the error in `$FAKE_DOWN.error`, else
+/// T3's error for a server that doesn't answer, then shows it completed.
 const FAKE_T3_OUTAGE: &str = r#"#!/bin/sh
 case "$1 $2" in
   "auth pairing") echo '{"credential":"pair-1"}' ;;
   "thread start") cat > /dev/null; echo "Thread thread-1" >&2 ;;
   "thread show")
+    if [ -e "$FAKE_DOWN.running" ]; then
+      rm "$FAKE_DOWN.running"
+      echo '{"thread":{"threadId":"thread-1","status":"running","activeRunId":"r1","latestRunId":"r1","pendingRequestCount":0},"messages":[]}'
+      exit 0
+    fi
     down=$(cat "$FAKE_DOWN" 2>/dev/null || echo 0)
     if [ "$down" -gt 0 ]; then
       echo $((down - 1)) > "$FAKE_DOWN"
-      echo "Could not reach the T3 Code server at http://127.0.0.1:3773" >&2
+      if [ -e "$FAKE_DOWN.error" ]; then cat "$FAKE_DOWN.error" >&2
+      else echo "Could not reach the T3 Code server at http://127.0.0.1:3773" >&2; fi
       exit 1
     fi
     echo '{"thread":{"threadId":"thread-1","status":"completed","activeRunId":null,"latestRunId":"r1","pendingRequestCount":0},"messages":[{"role":"assistant","runId":"r1","text":"Fixed while the server was down"}]}' ;;
@@ -3370,6 +3401,22 @@ esac
 /// The job now follows the thread until the server answers and ends from it.
 #[test]
 fn a_t3_job_that_loses_the_server_completes_from_its_thread_and_runs_its_end_rules() {
+    t3_job_through_an_outage(2, None);
+}
+
+/// DEV-1232: harnessmux before 0.6.2 failed a turn after 3 `t3 thread show` reads in a row that failed with an error
+/// other than an unreachable server, about 6 seconds, while the agent in the thread still worked, so the job counted
+/// as failed and a retry job redid finished work. The job now keeps following the running thread through more failed
+/// reads and ends with its reply.
+#[test]
+fn a_t3_job_keeps_following_a_running_thread_through_more_than_three_failed_reads() {
+    t3_job_through_an_outage(4, Some("Error: thread-1 could not be read"));
+}
+
+/// Runs a `fix` job on [`FAKE_T3_OUTAGE`] whose `thread show` fails `down_reads` times, and checks the job completes
+/// with the thread's reply and runs its end rule. With `read_error`, the reads fail with it, after one read that shows
+/// the thread running.
+fn t3_job_through_an_outage(down_reads: u32, read_error: Option<&str>) {
     let fixtures = TestFixtures::new();
     let root = fixtures.get_temp_path().to_path_buf();
     let t3 = root.join("fake-t3.sh");
@@ -3385,7 +3432,11 @@ fn a_t3_job_that_loses_the_server_completes_from_its_thread_and_runs_its_end_rul
     )
     .unwrap();
     let down = root.join("down");
-    std::fs::write(&down, "2").unwrap();
+    std::fs::write(&down, down_reads.to_string()).unwrap();
+    if let Some(error) = read_error {
+        std::fs::write(root.join("down.running"), "").unwrap();
+        std::fs::write(root.join("down.error"), error).unwrap();
+    }
     fixtures.create_config_in_dir(
         &fixtures.tasks_root,
         &format!("default:\n  project: TEST\nagents:\n  fix:\n    runner: t3\n    env:\n      FAKE_DOWN: \"{}\"\n", down.display()),
@@ -3403,6 +3454,7 @@ fn a_t3_job_that_loses_the_server_completes_from_its_thread_and_runs_its_end_rul
     ];
     run_t3(&fixtures, "fix").success().stdout(predicate::str::contains("Fixed while the server was down"));
     assert_eq!(std::fs::read_to_string(&down).unwrap().trim(), "0", "the job read the thread through the outage");
+    assert!(!root.join("down.running").exists(), "the job saw the thread running before the outage");
     let task = TaskService::get(&fixtures.create_storage(), "TEST-1", None).unwrap();
     assert_eq!(task.status.as_str(), "Done", "the job_completed rule ran");
 }

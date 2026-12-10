@@ -363,18 +363,30 @@ pub fn naming_the_agent(session: &str, text: &str) -> String {
     }
 }
 
-/// Opens a job's session: the existing one for `resume` (still open in this process, else resumed), otherwise a new
-/// one under `name`, which replaces an earlier session of that name nobody runs. The agent's start ends as
-/// [`started`] says; `stop` says the job was cancelled.
+/// Which session [`open_session`] opens.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Open {
+    /// A new one, which replaces an earlier session of that name nobody runs.
+    New,
+    /// The existing one (still open in this process, else resumed), for a prompt of its own.
+    Resume,
+    /// The existing one, to end a job whose process stopped: a t3 session cut off during a turn follows its thread's
+    /// run to the end instead of sending the next prompt after it (harnessmux's `resume_following`, DEV-510).
+    Follow,
+}
+
+/// Opens a job's session under `name`, as `open` says. The agent's start ends as [`started`] says; `stop` says the job
+/// was cancelled.
 pub fn open_session(
     name: &str,
     agent: &str,
     cwd: &std::path::Path,
     table: &harnessmux::AgentTable,
     profile: harnessmux::Profile,
-    resume: bool,
+    open: Open,
     stop: &dyn Fn() -> bool,
 ) -> Result<harnessmux::Session, OpenSessionError> {
+    let resume = open != Open::New;
     let registry = registry();
     let owned = OWNED.lock().ok().and_then(|owned| owned.get(name).cloned());
     let session = block_on(async {
@@ -407,7 +419,12 @@ pub fn open_session(
             let resume = |registry: harnessmux::Registry| {
                 started(agent, stop, async move {
                     let table = ending_with_this_process(table, agent, name).await?;
-                    harnessmux::Session::resume(registry, &table, name, Some(session_idle_ttl())).await.map_err(|err| match err {
+                    let idle_ttl = Some(session_idle_ttl());
+                    let session = match open {
+                        Open::Follow => harnessmux::Session::resume_following(registry, &table, name, idle_ttl).await,
+                        Open::New | Open::Resume => harnessmux::Session::resume(registry, &table, name, idle_ttl).await,
+                    };
+                    session.map_err(|err| match err {
                         harnessmux::Error::NotResumable(_) => OpenSessionError::NotResumable(naming_the_agent(name, &err.to_string())),
                         err => OpenSessionError::Other(naming_the_agent(name, &err.to_string())),
                     })
@@ -828,7 +845,7 @@ mod tests {
         std::fs::write(&script, format!("#!/bin/sh\necho $$ > '{}'\nexec sleep 600\n", pid_file.display())).expect("script");
         let detail = AgentProfileDetail { command: Some("/bin/sh".to_string()), args: vec![script.display().to_string()], ..profile("gemini") };
         let table = with_profile_command(harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table"), "gemini", &detail).expect("table");
-        let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, harnessmux::Profile::default(), false, &|| false);
+        let hung = open_session("lotar-DEV-1176-fix", "gemini", dir.path(), &table, harnessmux::Profile::default(), Open::New, &|| false);
         assert!(matches!(&hung, Err(OpenSessionError::StartTimedOut(msg)) if msg.contains("did not start its session within 1s")), "{:?}", hung.err());
         let pid = std::fs::read_to_string(&pid_file).expect("the agent started").trim().to_string();
         let running = || std::process::Command::new("kill").args(["-0", &pid]).status().is_ok_and(|status| status.success());

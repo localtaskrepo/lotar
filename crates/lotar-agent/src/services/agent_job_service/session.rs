@@ -1,6 +1,7 @@
 //! ACP and T3 sessions: launching, driving turns, recording session events.
 
 use super::*;
+use crate::services::agent_runner::Open;
 
 /// How a job's harnessmux session starts.
 pub(super) struct SessionLaunch<'a> {
@@ -143,7 +144,8 @@ pub(super) fn run_session(
         }
         should_stop_job(job_id)
     };
-    let opened = crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, session_profile, launch.resume, &stop);
+    let open = if launch.resume { Open::Resume } else { Open::New };
+    let opened = crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, session_profile, open, &stop);
     let session = match opened {
         Ok(session) => session,
         Err(crate::services::agent_runner::OpenSessionError::Stopped) => return RunEnd::Stopped,
@@ -163,7 +165,7 @@ pub(super) fn run_session(
             prompt.to_mut().append("Handoff", &handoff_text(tasks_dir, ticket_id, launch.ticket_ref, &record, &events, &why));
             resumed = false;
             let profile = fallback_profile.unwrap_or_default();
-            match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, profile, false, &stop) {
+            match crate::services::agent_runner::open_session(launch.name, launch.agent, launch.cwd, &table, profile, Open::New, &stop) {
                 Ok(session) => session,
                 Err(crate::services::agent_runner::OpenSessionError::Stopped) => return RunEnd::Stopped,
                 Err(err) => return start_failed(&err),

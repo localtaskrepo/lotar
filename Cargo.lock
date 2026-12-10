@@ -992,9 +992,9 @@ dependencies = [
 
 [[package]]
 name = "harnessmux"
-version = "0.6.1"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8ff794b8e1ab505b4690da76ed1f9da0e83bbf4b9bcc1027c76d19cb3ededb21"
+checksum = "7c64f8ad003f639f675321acb5730d0363153607977656e04ae53d150c95b954"
 dependencies = [
  "agent-client-protocol",
  "clap",
@@ -1004,7 +1004,7 @@ dependencies = [
  "sha2",
  "tokio",
  "toml",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

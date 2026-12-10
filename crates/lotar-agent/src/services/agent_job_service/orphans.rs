@@ -1,6 +1,7 @@
 //! Jobs left running by an earlier lotar: adoption, branch moves, resuming sessions.
 
 use super::*;
+use crate::services::agent_runner::Open;
 
 /// The worktrees of the T3 Code thread branches made from the ticket's
 /// branch, or detached from it, that have uncommitted changes, with their
@@ -575,7 +576,7 @@ pub(super) fn resume_session_to_end(
         let env = crate::services::agent_runner::registry().load(name).map(|record| record.profile.env.into_iter().collect()).unwrap_or_default();
         let profile = crate::services::agent_runner::session_profile(profile, env)?;
         let cwd = resolve_repo_root(tasks_dir).unwrap_or_else(|| tasks_dir.to_path_buf());
-        crate::services::agent_runner::open_session(name, agent, &cwd, &table, profile, true, &|| should_stop_job(job_id))
+        crate::services::agent_runner::open_session(name, agent, &cwd, &table, profile, Open::Follow, &|| should_stop_job(job_id))
             .map_err(|err| LoTaRError::ValidationError(err.to_string()))
     })();
     let session = match session {

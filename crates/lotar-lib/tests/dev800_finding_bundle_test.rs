@@ -168,8 +168,12 @@ fn a_running_fix_job_with_a_session_keeps_its_bundle_open() {
 fn session_owner(session: &str) -> std::sync::mpsc::Receiver<String> {
     use harnessmux::ipc::{Reply, Request};
     use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::fs::DirBuilderExt as _;
     let socket = std::path::PathBuf::from(harnessmux::Registry::default().socket_name(session));
-    std::fs::create_dir_all(socket.parent().unwrap()).unwrap();
+    // harnessmux reads its state directory's owner and refuses a socket directory other users can open.
+    for dir in [harnessmux::paths::state_dir().as_path(), socket.parent().unwrap()] {
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).unwrap();
+    }
     let _ = std::fs::remove_file(&socket);
     let listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
     let (sent, received) = std::sync::mpsc::channel();

@@ -1,7 +1,9 @@
 //! A fake T3 Code server for a test's fake `t3` script. harnessmux 0.6.1 starts a thread through T3 Code's MCP tool
-//! `t3_thread_launch`, not `t3 thread start` (DEV-1096); this server signs harnessmux in (the script's
+//! `t3_thread_launch`, not `t3 thread start` (DEV-1096), and 0.6.2 looks up a thread whose id wasn't saved with
+//! `t3_thread_list`, not `t3 thread list` (HARN-87, DEV-1232); this server signs harnessmux in (the script's
 //! `auth pairing create` makes the code) and hands the launch to the script's `thread start <project> --title <title> -`
-//! with the message on stdin, so each test keeps its fake thread behaviour in its script.
+//! with the message on stdin, and the list to its `thread list`, so each test keeps its fake thread behaviour in its
+//! script.
 
 use std::collections::HashMap;
 use std::io::{BufRead as _, Read as _, Write as _};
@@ -28,6 +30,8 @@ impl FakeT3Code {
     /// - `t3_thread_send` runs the script's `thread send <id> -` with the message on stdin.
     /// - `t3_thread_read` of the view `activity` answers with what the script's `thread activity <id>` prints, the run's
     ///   activity items, and fails when it prints nothing.
+    /// - `t3_thread_list` answers with the threads the script's `thread list --project <project> --json` prints, and
+    ///   fails with its stderr when it fails or prints no JSON list.
     /// - `t3_project_list` lists the project.
     /// - Any other tool (`t3_thread_read` of the messages among them) fails, so harnessmux reads threads with
     ///   `t3 thread show`, and
@@ -161,6 +165,15 @@ impl Server {
                 match output.status.success() {
                     true => Ok(serde_json::json!({"threadId": thread})),
                     false => Err(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+                }
+            }
+            "t3_thread_list" => {
+                let project = self.project.display().to_string();
+                let output =
+                    Command::new(&self.script).args(["thread", "list", "--project", &project, "--json"]).output().map_err(|error| error.to_string())?;
+                match serde_json::from_slice::<serde_json::Value>(&output.stdout) {
+                    Ok(threads) if output.status.success() && threads.is_array() => Ok(serde_json::json!({"threads": threads, "nextCursor": null})),
+                    _ => Err(format!("thread list: {}", String::from_utf8_lossy(&output.stderr).trim())),
                 }
             }
             "t3_thread_read" if arguments["view"] == "activity" => {

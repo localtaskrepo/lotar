@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T21:16:19.593678+00:00
-modified: 2026-12-11T22:23:12.869435+00:00
+modified: 2026-12-11T22:48:04.967739+00:00
 relationships:
   depends_on:
   - DEV-1338
@@ -55,6 +55,37 @@ comments:
     - New test `feed_values_are_cut_only_when_longer_than_the_limit` covers none, 199, 200, 201 `é` (multi-byte).
     - Reran `cargo nextest run -p lotar-lib -E 'test(feed_values) | test(long_change_values)'`: 2 passed.
     - Branch sits on main `936b51e6e`; no stray files.
+- date: 2026-12-11T22:48:03.935765+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1344` is in `main`.
+
+    - Rebased `agent/DEV-1344` onto `main` (`4c06005cea67`): `b493bf46c419`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `b493bf46c419`: https://github.com/localtaskrepo/lotar/actions/runs/48890589409
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1344` onto `main` (`7e5d6e3eeced`): `42d9fa392cc8`
+    - The CI run passed on `b493bf46c419`, and the rebase onto `main` was clean: `42d9fa392cc8` landed without a new run
+    - Fast-forwarded `main` to `42d9fa392cc8`
+    - Amended the pending `.tasks` changes into the merged commit: `7b79e7580b9c`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 938fba730
+      what: DEV-1314 A served folder loses its nested hub's shared rules once the outer hub starts after the inner hub
+    - hash: 7e5d6e3ee
+      what: 'DEV-1337 Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
+    - hash: 7b79e7580
+      what: DEV-1344 Activity feed cuts change values of exactly 200 characters to 199 and an ellipsis
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48890589409, on `b493bf46c419` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48890589409, on `b493bf46c419` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48890589409, on `b493bf46c419` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52b3e843f9bdd0b0eafcf2ef9fa031f688f69b3c7b92541fde349fc0ca598241
 description: |-
@@ -73,6 +104,7 @@ description: |-
 tags:
 - backend
 - small-diff
+- live-pending
 history:
 - at: 2026-12-11T21:16:24.236535+00:00
   actor: claude
@@ -159,3 +191,9 @@ history:
   - field: tags
     old: backend, small-diff, review-passed
     new: backend, small-diff
+- at: 2026-12-11T22:48:04.967739+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, small-diff
+    new: backend, small-diff, live-pending
