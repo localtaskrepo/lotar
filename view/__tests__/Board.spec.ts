@@ -33,7 +33,6 @@ describe('Board field visibility', () => {
         taskMap.value = new Map()
         taskVersion.value = 0
         boardQueryHandles.clear()
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         projectsStore.refresh.mockClear()
@@ -396,7 +395,6 @@ describe('Board group-by swimlanes', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         if (typeof localStorage !== 'undefined') {
@@ -603,7 +601,6 @@ describe('Board member badges', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         if (typeof localStorage !== 'undefined') {
@@ -635,7 +632,6 @@ describe('Board progressive disclosure', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         if (typeof localStorage !== 'undefined') {
@@ -732,7 +728,6 @@ describe('Board group-by type', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         if (typeof localStorage !== 'undefined') {
@@ -774,7 +769,6 @@ describe('Board collapsible groups', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         if (typeof localStorage !== 'undefined') {
@@ -831,7 +825,6 @@ describe('Board ticket highlight', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         if (typeof localStorage !== 'undefined') {
@@ -878,7 +871,6 @@ describe('Board aligned swimlanes', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         if (typeof localStorage !== 'undefined') {
@@ -926,7 +918,6 @@ describe('Board grouping persistence', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         if (typeof localStorage !== 'undefined') {

@@ -27,7 +27,6 @@ describe('Board overdue suppression for done tasks', () => {
         route.state.query = { project: 'ACME' }
         taskMap.value = new Map()
         taskVersion.value = 0
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         // Configured statuses: Todo, Doing, Done — server-resolved terminal
@@ -254,7 +253,6 @@ describe('Board unknown-status Other column (DEV-68)', () => {
         taskMap.value = new Map()
         taskVersion.value = 0
         boardQueryHandles.clear()
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         boardQueryHandle.refresh.mockClear()
         configStore.statuses.value = ['Todo', 'Doing', 'Done']

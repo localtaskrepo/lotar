@@ -79,21 +79,8 @@ export const boardQueryHandle = boardHandleFor({ project: 'ACME' })
 export const tasksStore = {
     _map: taskMap,
     version: taskVersion,
-    items: computed(() => {
-        track(taskVersion.value)
-        return Array.from(taskMap.value.values())
-    }),
-    count: computed(() => taskMap.value.size),
-    serverTotal: shallowRef(0),
-    status: shallowRef('ready' as const),
-    error: shallowRef(null as string | null),
-    lastSyncAt: shallowRef(0),
-    hasData: computed(() => taskMap.value.size > 0),
     getQuery: vi.fn((filter?: Record<string, unknown>) => boardHandleFor(filter)),
-    hydrateAll: vi.fn(async () => {}),
-    hydratePage: vi.fn(async () => ({ total: 0 })),
     fetchOne: vi.fn(async () => null),
-    forceRefresh: vi.fn(async () => {}),
     add: vi.fn(async (p: any) => p),
     update: vi.fn(async (_id: string, p: any) => p),
     remove: vi.fn(async () => {}),

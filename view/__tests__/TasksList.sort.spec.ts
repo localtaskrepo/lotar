@@ -34,13 +34,7 @@ const tasksQueryHandle = {
 }
 
 const tasksStore = {
-    items: _tasksItems,
-    orderIndex: _orderIndex,
-    count: computed(() => _tasksItems.value.length),
-    status: _status,
-    error: _error,
     getQuery: vi.fn(() => tasksQueryHandle),
-    hydrateAll: vi.fn(async (_filter?: Record<string, unknown>) => {}),
     upsert: vi.fn(),
     remove: vi.fn(async () => {}),
 }
@@ -254,9 +248,9 @@ describe('TasksList server-authoritative sorting', () => {
         localStorage.setItem('lotar.preferences.tasks.pageSize', '25')
 
         routeState.query = {}
-        tasksStore.items.value = []
+        _tasksItems.value = []
         _orderIndex.value = new Map()
-        tasksStore.status.value = 'idle'
+        _status.value = 'idle'
         _hasSnapshot.value = false
         tasksStore.getQuery.mockClear()
         tasksQueryHandle.refresh.mockClear()
@@ -415,10 +409,10 @@ describe('TasksList server-authoritative sorting', () => {
         expect(calls[calls.length - 1]![0].sort_by).toBe('bogus')
 
         // Server rejection surfaces through the query error and disables export.
-        tasksStore.error.value = "Invalid sort_by: 'bogus'"
+        _error.value = "Invalid sort_by: 'bogus'"
         await flushPromises()
         expect(vm.exportDisabled).toBe(true)
-        tasksStore.error.value = null
+        _error.value = null
         await flushPromises()
         expect(vm.exportDisabled).toBe(false)
         wrapper.unmount()

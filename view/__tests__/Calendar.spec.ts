@@ -13,7 +13,6 @@ const projectsStore = {
 }
 
 const _calendarItems = ref<any[]>([])
-const _calendarStatus = ref('idle' as string)
 const _calendarError = ref(null as string | null)
 const _calendarHasSnapshot = ref(false)
 
@@ -64,10 +63,7 @@ function calendarHandleFor(filter: Record<string, unknown> = {}) {
 }
 
 const tasksStore = {
-    items: _calendarItems,
     getQuery: vi.fn((filter?: Record<string, unknown>) => calendarHandleFor(filter)),
-    hydrateAll: vi.fn(async () => {}),
-    status: _calendarStatus,
 }
 
 /** Defer every refresh of the given handles until `complete()` is called. */
@@ -188,12 +184,10 @@ describe('Calendar sprint overlay', () => {
     beforeEach(() => {
         routeState.query = { month: '2024-02', sprints: '1' }
         projectsStore.projects.value = [{ prefix: 'ACME', name: 'Acme Co' }]
-        tasksStore.items.value = []
-        tasksStore.status.value = 'idle'
+        _calendarItems.value = []
         _calendarError.value = null
         _calendarHasSnapshot.value = false
         calendarHandles.clear()
-        tasksStore.hydrateAll.mockClear()
         tasksStore.getQuery.mockClear()
         projectsStore.refresh.mockClear()
         sprintsStore.refresh.mockClear()
@@ -328,10 +322,9 @@ describe('Calendar task hover cards', () => {
         localStorage.clear()
         calendarHandles.clear()
         tasksStore.getQuery.mockClear()
-        _calendarStatus.value = 'idle'
         _calendarError.value = null
         _calendarHasSnapshot.value = false
-        tasksStore.items.value = [
+        _calendarItems.value = [
             {
                 id: 'ACME-123',
                 title: 'Hover card title',
@@ -343,7 +336,7 @@ describe('Calendar task hover cards', () => {
     })
 
     it('keeps inline rows single-line and opens a day dialog for overflow', async () => {
-        tasksStore.items.value = Array.from({ length: 7 }).map((_, idx) => ({
+        _calendarItems.value = Array.from({ length: 7 }).map((_, idx) => ({
             id: `ACME-${idx + 1}`,
             title: `Task ${idx + 1} has a very long title that should be ellipsized`,
             status: 'Todo',
@@ -382,7 +375,7 @@ describe('Calendar task hover cards', () => {
     })
 
     it('opens the overflow day dialog from the keyboard (DEV-288)', async () => {
-        tasksStore.items.value = Array.from({ length: 7 }).map((_, idx) => ({
+        _calendarItems.value = Array.from({ length: 7 }).map((_, idx) => ({
             id: `ACME-${idx + 1}`,
             title: `Task ${idx + 1}`,
             status: 'Todo',

@@ -595,12 +595,10 @@ const store = useTaskStore()
 // surface, so simultaneous consumers cannot overwrite each other's results.
 const tasksQuery = shallowRef<TaskQueryHandle | null>(null)
 let activeQueryHandle: TaskQueryHandle | null = null
-let activeQueryKey = ''
 function adoptQuery(handle: TaskQueryHandle) {
-  if (activeQueryKey === handle.key) return
+  if (activeQueryHandle?.key === handle.key) return
   activeQueryHandle?.release()
   activeQueryHandle = handle
-  activeQueryKey = handle.key
   handle.retain()
   tasksQuery.value = handle
 }
@@ -1914,7 +1912,6 @@ onUnmounted(() => {
   if (debounceTimer) clearTimeout(debounceTimer)
   activeQueryHandle?.release()
   activeQueryHandle = null
-  activeQueryKey = ''
   tasksQuery.value = null
   sseUnsubscribers.splice(0).forEach((fn) => fn())
   if (sse) sse.close()

@@ -8,7 +8,7 @@
  * 1. **Entity layer** — `_map` is a normalized `Map<id, TaskDTO>` shared by
  *    every consumer. Entities are written only through guarded helpers:
  *    *live* writes (SSE DTOs, panel upserts, API mutation responses) always
- *    apply, while *response* writes (hydrate/fetchOne completions) are checked
+ *    apply, while *response* writes (query refresh/fetchOne completions) are checked
  *    against a monotonic write clock and delete tombstones so a late response
  *    can never overwrite a newer entity published by SSE/panel, nor resurrect
  *    a task deleted after that request started.
@@ -46,11 +46,6 @@
  * one whole server answer (`exact`), with more than `MAX_PENDING_IDS` tasks
  * pending, or when the `ids=` request fails. SSE reconnects and the calendar
  * day roll (`invalidateQueries`) always reload in full.
- *
- * The legacy flat surface (`items`/`count`/`orderIndex`/`serverTotal`/
- * `status`/`error`/`lastSyncAt`/`hydrateAll`/`hydratePage`/`forceRefresh`)
- * remains a view over the *active* (most recently hydrated) query, falling
- * back to the raw entity map before any query exists.
  *
  * ## DEV-92 soft deletion
  *
@@ -153,37 +148,12 @@ export interface TaskStoreState {
     readonly _map: ShallowRef<Map<string, TaskDTO>>
     /** Monotonically increasing counter bumped on every entity mutation. */
     readonly version: ShallowRef<number>
-    /**
-     * Flat array view over the ACTIVE query's membership (or, before any query
-     * exists, over the raw entity map). Foreign SSE entities are NOT included
-     * unless the server made them members.
-     */
-    readonly items: ComputedRef<TaskDTO[]>
-    readonly count: ComputedRef<number>
-    /**
-     * Authority order ledger of the ACTIVE query (DEV-57 server order; see
-     * `TaskQueryHandle.ranks` for the per-query contract).
-     */
-    readonly orderIndex: ComputedRef<Map<string, number>>
-    /** Total the server reported for the ACTIVE query. */
-    readonly serverTotal: ComputedRef<number>
-    readonly status: ComputedRef<StoreStatus>
-    readonly error: ComputedRef<string | null>
-    readonly lastSyncAt: ComputedRef<number>
 
     // -- Keyed queries ----------------------------------------------------------
     /** Get (or create) the keyed query handle for `filter`. */
     getQuery(filter?: TaskListFilter): TaskQueryHandle
 
-    // -- Hydration / refresh ----------------------------------------------------
-    /**
-     * Paginated fetch of ALL tasks matching `filter` into the keyed query.
-     * `clear: true` (replace membership) is the scoped form used by pages;
-     * the default merge keeps legacy entity-union semantics.
-     */
-    hydrateAll(filter?: TaskListFilter, opts?: HydrateOptions): Promise<void>
-    /** Fetch a single page (limit/offset) — merges entities, never replaces membership. */
-    hydratePage(filter?: TaskListFilter): Promise<{ total: number }>
+    // -- Fetch / refresh --------------------------------------------------------
     /**
      * Fetch or re-fetch a single task by ID and upsert it into the entity map.
      * On 404/410 the strict endpoint is retried with `include_deleted` (DEV-92)
@@ -194,16 +164,12 @@ export interface TaskStoreState {
     fetchOne(id: string, opts?: { includeDeleted?: boolean }): Promise<TaskDTO | null>
     /** Last transient fetchOne failure message (entity was retained). Cleared on the next call. */
     readonly fetchOneError: ShallowRef<string | null>
-    /** Force a full reload (clears entities first). */
-    forceRefresh(filter?: TaskListFilter): Promise<void>
     /**
      * DEV-21: schedule a debounced authoritative refresh of every RETAINED
      * query (same primitive task SSE events use). Used when the server
      * calendar day rolls so embedded task_state metadata is refetched.
      */
     invalidateQueries(): void
-    /** Returns true if the active query has data (regardless of freshness). */
-    readonly hasData: ComputedRef<boolean>
 
     // -- Mutations (API + store) -----------------------------------------------
     add(payload: TaskCreate): Promise<TaskDTO>
@@ -249,17 +215,6 @@ export interface TaskStoreState {
     onTaskError(cb: (payload: { id: string; message: string }) => void): () => void
 }
 
-export interface HydrateOptions {
-    /** Page size for pagination loop (default 200). */
-    pageSize?: number
-    /**
-     * If true, membership is REPLACED by the response (scoped hydrate).
-     * If false/omitted, legacy merge semantics apply (union with existing
-     * membership / entity keys).
-     */
-    clear?: boolean
-}
-
 // ---------------------------------------------------------------------------
 // Implementation
 // ---------------------------------------------------------------------------
@@ -282,8 +237,6 @@ interface QueryEntry {
     filter: TaskListFilter
     /** Per-query request generation; older completions are rejected. */
     generation: number
-    /** Number of completed refresh runs ( distinguishes the first merge seed ). */
-    runs: number
     liveHandles: number
     /** Currently running refreshes for this entry. */
     inFlight: number
@@ -407,8 +360,6 @@ function createTaskStore(client: ApiClient): TaskStoreState {
 
     // ---- keyed queries -------------------------------------------------------
     const queries = new Map<string, QueryEntry>()
-    const queriesVersion = shallowRef(0)
-    const activeQueryKey = shallowRef<string | null>(null)
 
     // SSE connection handle
     let sseHandle: ReturnType<typeof useSse> | null = null
@@ -646,7 +597,6 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 key,
                 filter: { ...filter },
                 generation: 0,
-                runs: 0,
                 liveHandles: 0,
                 inFlight: 0,
                 runningGeneration: null,
@@ -665,13 +615,8 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 idRequests: new Map(),
             }
             queries.set(key, entry)
-            queriesVersion.value += 1
         }
         return entry
-    }
-
-    function setActiveQuery(entry: QueryEntry): void {
-        if (activeQueryKey.value !== entry.key) activeQueryKey.value = entry.key
     }
 
     function clearEntryTimer(entry: QueryEntry): void {
@@ -821,16 +766,12 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         bump()
     }
 
-    async function runQueryRefresh(
-        entry: QueryEntry,
-        opts: QueryRefreshOptions & { merge?: boolean } = {},
-    ): Promise<void> {
+    async function runQueryRefresh(entry: QueryEntry, opts: QueryRefreshOptions = {}): Promise<void> {
         const generation = ++entry.generation
         const requestClock = writeClock
         // A full refresh answers pending `ids=` work too (DEV-692).
         clearPendingIds(entry)
         const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE
-        const merge = opts.merge === true
         entry.status.value = 'loading'
         entry.error.value = null
         entry.inFlight += 1
@@ -840,14 +781,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         entry.dirty = false
         entry.runningGeneration = generation
 
-        // Merge mode keeps the legacy union semantics: existing members (or, on
-        // the very first run, the raw entity keys) stay, response tasks append.
-        const seed: string[] = merge
-            ? entry.runs === 0 && entry.ids.value.length === 0
-                ? Array.from(_map.value.keys())
-                : [...entry.ids.value]
-            : []
-        const ids = new Set<string>(seed)
+        const ids = new Set<string>()
         const ranks = new Map<string, number>()
 
         try {
@@ -889,8 +823,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             }
 
             if (generation !== entry.generation) return
-            entry.runs += 1
-            entry.exact = !merge && ids.size === ranks.size
+            entry.exact = ids.size === ranks.size
             entry.ids.value = Array.from(ids)
             entry.ranks.value = ranks
             entry.total.value = expectedTotal || ids.size
@@ -900,7 +833,6 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             bump()
         } catch (err: unknown) {
             if (generation !== entry.generation) return
-            entry.runs += 1
             entry.exact = false
             entry.status.value = 'error'
             entry.error.value = errorText(err)
@@ -961,89 +893,6 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         return makeHandle(ensureQuery(filter))
     }
 
-    // ---- derived (legacy) state ---------------------------------------------
-
-    const activeEntry = computed<QueryEntry | null>(() => {
-        track(queriesVersion.value)
-        const key = activeQueryKey.value
-        return key ? (queries.get(key) ?? null) : null
-    })
-
-    const items = computed<TaskDTO[]>(() => {
-        track(version.value)
-        const entry = activeEntry.value
-        if (!entry) {
-            // No query yet: the flat fallback only ever shows active entities —
-            // trash rows belong to deletion=deleted queries.
-            return Array.from(_map.value.values()).filter((task) => matchesVisibility(task))
-        }
-        track(entry.ids.value)
-        const out: TaskDTO[] = []
-        for (const id of entry.ids.value) {
-            const task = _map.value.get(id)
-            if (task && matchesVisibility(task, entry.filter)) out.push(task)
-        }
-        return out
-    })
-
-    const count = computed(() => items.value.length)
-    const hasData = computed(() => items.value.length > 0)
-    const orderIndex = computed<Map<string, number>>(() => activeEntry.value?.ranks.value ?? new Map<string, number>())
-    const serverTotal = computed(() => activeEntry.value?.total.value ?? 0)
-    const status = computed<StoreStatus>(() => activeEntry.value?.status.value ?? 'idle')
-    const error = computed<string | null>(() => activeEntry.value?.error.value ?? null)
-    const lastSyncAt = computed(() => activeEntry.value?.lastSyncAt.value ?? 0)
-
-    // ---- hydration ---------------------------------------------------------
-
-    async function hydrateAll(filter: TaskListFilter = {}, opts: HydrateOptions = {}) {
-        const entry = ensureQuery(filter)
-        // Switch the legacy view immediately so a slow previous query's rows (or
-        // errors) cannot linger while the new query loads.
-        setActiveQuery(entry)
-        await runQueryRefresh(entry, {
-            merge: opts.clear !== true,
-            pageSize: opts.pageSize,
-        })
-    }
-
-    async function hydratePage(filter: TaskListFilter = {}) {
-        const entry = ensureQuery(filter)
-        setActiveQuery(entry)
-        const generation = ++entry.generation
-        const requestClock = writeClock
-        entry.status.value = 'loading'
-        entry.error.value = null
-        const seed =
-            entry.runs === 0 && entry.ids.value.length === 0 ? Array.from(_map.value.keys()) : [...entry.ids.value]
-
-        try {
-            const response = await client.listTasks(filter)
-            if (generation !== entry.generation) return { total: entry.total.value }
-            const batch = Array.isArray(response.tasks) ? response.tasks : []
-            const ids = new Set<string>(seed)
-            for (const task of batch) {
-                if (!task.id) continue
-                applyResponseEntity(task, requestClock)
-                ids.add(task.id)
-            }
-            entry.runs += 1
-            entry.exact = false
-            entry.ids.value = Array.from(ids)
-            if (typeof response.total === 'number') entry.total.value = response.total
-            entry.lastSyncAt.value = Date.now()
-            entry.status.value = 'ready'
-            bump()
-            return { total: entry.total.value }
-        } catch (err: unknown) {
-            if (generation !== entry.generation) return { total: 0 }
-            entry.runs += 1
-            entry.status.value = 'error'
-            entry.error.value = errorText(err)
-            return { total: 0 }
-        }
-    }
-
     // DEV-183: the server answers an old ID of a moved task with the task
     // under its new ID. The old ID no longer names a task of its own, so its
     // entry goes, unless a newer write decided otherwise meanwhile.
@@ -1102,15 +951,6 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             }
             return null
         }
-    }
-
-    async function forceRefresh(filter: TaskListFilter = {}) {
-        // DEV-65: force-refresh replaces THIS query's membership only. Clearing
-        // the shared entity map would evict entities other keyed queries still
-        // present; tombstones already protect against resurrection.
-        const entry = ensureQuery(filter)
-        setActiveQuery(entry)
-        await runQueryRefresh(entry)
     }
 
     // ---- mutations ----------------------------------------------------------
@@ -1345,19 +1185,8 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         _map,
         version,
         fetchOneError,
-        items,
-        count,
-        orderIndex,
-        serverTotal,
-        status,
-        error,
-        lastSyncAt,
-        hasData,
         getQuery,
-        hydrateAll,
-        hydratePage,
         fetchOne,
-        forceRefresh,
         invalidateQueries: invalidateRetainedQueries,
         add,
         update,

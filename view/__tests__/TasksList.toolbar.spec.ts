@@ -34,12 +34,7 @@ const tasksQueryHandle = {
 }
 
 const tasksStore = {
-    items: _tasksItems,
-    count: computed(() => _tasksItems.value.length),
-    status: _status,
-    error: _error,
     getQuery: vi.fn(() => tasksQueryHandle),
-    hydrateAll: vi.fn(async () => {}),
     upsert: vi.fn(),
     remove: vi.fn(async () => {}),
 }
@@ -226,15 +221,14 @@ describe('TasksList toolbar actions', () => {
         vi.setSystemTime(new Date('2026-01-09T12:00:00'))
 
         routeState.query = {}
-        tasksStore.items.value = []
-        tasksStore.status.value = 'idle'
+        _tasksItems.value = []
+        _status.value = 'idle'
         _hasSnapshot.value = false
         tasksQueryHandle.refresh.mockClear()
         tasksStore.getQuery.mockClear()
 
         routerPushMock.mockClear()
         routerReplaceMock.mockClear()
-        tasksStore.hydrateAll.mockClear()
         projectsStore.refresh.mockClear()
         sprintsStore.refresh.mockClear()
         configStore.refresh.mockClear()
@@ -245,7 +239,7 @@ describe('TasksList toolbar actions', () => {
     })
 
     it('renders the bulk toggle as an accessible pressed-state button without a local add-task button', async () => {
-        tasksStore.items.value = [baseTask({ id: 'PRJ-1' })]
+        _tasksItems.value = [baseTask({ id: 'PRJ-1' })]
         const wrapper = await mountSettled()
 
         const bulkButton = wrapper.find('button[aria-label="Bulk select"]')
@@ -263,7 +257,7 @@ describe('TasksList toolbar actions', () => {
     })
 
     it('toggling bulk on shows the selected-count badge and bulk menu control', async () => {
-        tasksStore.items.value = [baseTask({ id: 'PRJ-1' })]
+        _tasksItems.value = [baseTask({ id: 'PRJ-1' })]
         const wrapper = await mountSettled()
 
         const bulkButton = wrapper.find('button[aria-label="Bulk select"]')
@@ -285,7 +279,7 @@ describe('TasksList toolbar actions', () => {
     })
 
     it('toggling bulk off clears the selection and hides the badge', async () => {
-        tasksStore.items.value = [baseTask({ id: 'PRJ-1' })]
+        _tasksItems.value = [baseTask({ id: 'PRJ-1' })]
         const wrapper = await mountSettled()
 
         const bulkButton = wrapper.find('button[aria-label="Bulk select"]')
@@ -306,7 +300,7 @@ describe('TasksList toolbar actions', () => {
     })
 
     it('keeps Export and Columns controls accessible with expanded state on the columns trigger', async () => {
-        tasksStore.items.value = [baseTask({ id: 'PRJ-1' })]
+        _tasksItems.value = [baseTask({ id: 'PRJ-1' })]
         const wrapper = await mountSettled()
 
         const exportButton = wrapper.find('button[aria-label="Export CSV"]')

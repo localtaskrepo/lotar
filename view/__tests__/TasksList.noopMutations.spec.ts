@@ -35,13 +35,8 @@ const tasksQueryHandle = {
 }
 
 const tasksStore = {
-    items: _tasksItems,
     _map: _taskMap,
-    count: computed(() => _tasksItems.value.length),
-    status: _status,
-    error: _error,
     getQuery: vi.fn(() => tasksQueryHandle),
-    hydrateAll: vi.fn(async () => {}),
     upsert: vi.fn(),
     remove: vi.fn(async () => {}),
 }

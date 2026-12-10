@@ -1,0 +1,326 @@
+title: 'Refactor: drop useTaskStore''s legacy flat surface'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-10T17:07:02.535870+00:00
+modified: 2026-12-10T17:18:43.648312+00:00
+relationships:
+  related:
+  - DEV-1217
+  - DEV-65
+  - DEV-66
+comments:
+- date: 2026-12-10T17:11:16.340984+00:00
+  author: claude
+  text: |-
+    useTaskStore's legacy flat surface is gone; pages and tests use query handles only.
+
+    - `view/composables/useTaskStore.ts`: removed `items`/`count`/`orderIndex`/`serverTotal`/`status`/`error`/`lastSyncAt`/`hasData`, `hydrateAll`/`hydratePage`/`forceRefresh`, `HydrateOptions`, `activeQueryKey`/`setActiveQuery`, `queriesVersion`, `QueryEntry.runs` and `runQueryRefresh`'s merge option
+    - `view/pages/TasksList.vue`: its local `activeQueryKey` (which the Done-when grep would also match) is now `activeQueryHandle?.key`
+    - `grep -rnE 'hydrateAll|hydratePage|forceRefresh|activeQueryKey|HydrateOptions' view/` finds nothing
+    - `useTaskStore.spec.ts`: the entity-guard tests (stale responses, tombstones, deletion revisions, same-key generations, failed query + retry) now use `store.getQuery(filter).refresh()`, through a `loadedQuery()` helper
+    - Removed (tested only merge, hydratePage or the flat view): "merges into existing data without clear", "hydratePage adds a single page", "the flat fallback view (no query yet) hides trash entities"
+    - Merged: "clears store when clear option is set" into the ported forceRefresh test "replaces the query membership without clearing unrelated entities"
+    - Renamed: "rebuilds the ledger for a refiltered hydrate" is now "keeps a ledger per query"
+    - Page mocks (`boardHarness.ts`, `Board*.spec.ts`, `Calendar.spec.ts`, `TasksList.*.spec.ts`) no longer have the legacy keys. Their tests now set the fake handle's refs directly.
+  report:
+    commits:
+    - hash: 909d5b69b
+      what: drop the legacy flat surface, port its tests to query handles
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui
+      result: passed
+      reason: 153 files, 1727 tests
+    - command: npm test (Rust)
+      result: not_run
+      reason: no Rust changed; the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-10T17:14:18.319525+00:00
+  author: codex
+  text: |-
+    Review: blocking. The required TasksList before/after screenshots are missing.
+
+    - `view/pages/TasksList.vue:598` changes query adoption, so the page-diff screenshot requirement applies (STD-814). The fix comment links no screenshots and the ticket has no screenshot attachments. Attach and link TasksList before and after in light and dark at 1920, 1440 and 390 px.
+    - I ran the seeded app, captured and inspected all six after views in `/tmp/dev1313-review.vCOlLW`, and verified that `status:Blocked` switched the list from 40 to 5 matching tasks. I saw no visual issue in the after views.
+    - Reviewed `909d5b69b` against `main`, the ticket and fix comment, DEV-65/66/1217, repo guidance, owner decisions and recent file history. The legacy-name grep is clean, `runQueryRefresh` has no merge option, and the affected specs preserve the entity guards through query handles. The fix comment accounts for the removed and consolidated cases.
+    - Worktree setup, `git diff --check main...HEAD`, `npm run lint`, and targeted UI tests passed (261 tests). The full UI suite was reported passing by the fix agent. This review left the full suites to the merge gate. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 909d5b69b
+      what: reviewed query-handle migration
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui -- useTaskStore Board Calendar TasksList ProjectInsights
+      result: passed
+      reason: 261 tests in 18 files
+    - command: npm run test:ui
+      result: not_run
+      reason: fix agent passed full suite; review reran affected specs
+    - command: npm run test:rust
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    - command: TasksList browser check
+      result: passed
+      reason: six reviewer screenshots and filter transition
+    next: Attach and link the 12 required TasksList before/after screenshots, then return to review
+- date: 2026-12-10T17:15:45.228543+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the TasksList before/after screenshots are attached to the ticket.
+
+    - Review read HEAD `909d5b69b`; the code is unchanged, so there was nothing to amend
+    - 12 shots attached under References: `DEV-1313-tasks-{before,after}-{1920,1440,390}-{light,dark}.png`
+    - Before: `main` exported with `git archive` and served by vite on port 41314. After: this branch, served on 41313. Both used the same `npm run seed:test-tasks` DEMO data through `lotar serve` on 8080, captured with Playwright (Chrome)
+    - Before and after look the same: same 40 rows, columns, toolbar and mobile cards. Only the relative "Updated … seconds ago" times differ
+    - Tagged `ui`; `small-diff` removed (the diff is 618 lines)
+  report:
+    commits:
+    - hash: 909d5b69b
+      what: drop the legacy flat surface, port its tests to query handles (unchanged)
+    checks:
+    - command: screenshots TasksList before/after, light+dark, 1920/1440/390
+      result: passed
+      reason: 12 attached
+    - command: npm run lint
+      result: passed
+      reason: earlier round, code unchanged
+    - command: npm run test:ui
+      result: passed
+      reason: earlier round, code unchanged
+    - command: npm test (Rust)
+      result: not_run
+      reason: no Rust changed; the merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again, then merge
+- date: 2026-12-10T17:18:37.258766+00:00
+  author: codex
+  text: |-
+    Review: passed. The TasksList screenshots resolve the prior blocker for `909d5b69b`.
+
+    - Reviewed the full diff against `main`, recent history, DEV-65/66/1217, and the owner’s screenshot and merge-check decisions. The legacy-name scan of `view/` is clean, and `runQueryRefresh` has no merge option.
+    - Traced the 31 former `hydrateAll` calls in the store specs. Query handles retain coverage for stale responses, tombstones, deletion revisions, and retries. The clear-membership case is consolidated into the replacement test. Removed flat-only cases were “merges into existing data without clear”, “adds a single page of results to the store”, and “the flat fallback view (no query yet) hides trash entities”.
+    - Worktree setup, `git diff --check main...HEAD`, `npm run lint`, and eight targeted UI specs passed (178 tests). The fix reported a full UI pass on this commit. Full suites are reserved for merge.
+    - Compared all 12 attached screenshots and inspected six fresh Playwright captures at 1920, 1440, and 390 px in both themes. No visual regression observed. In the seeded app, `status:Blocked` narrowed 40 tasks to five matching rows. No follow-up tickets filed.
+
+    - 1920 px [light before](attachment:DEV-1313-tasks-before-1920-light.44b64711c7a57ae8c39fb2d13f516ab8.png) [light after](attachment:DEV-1313-tasks-after-1920-light.9d7466f953e51468fd91b59c4b77b6f0.png) [dark before](attachment:DEV-1313-tasks-before-1920-dark.1b3824e952272d1cf3c1060ed007f232.png) [dark after](attachment:DEV-1313-tasks-after-1920-dark.ff4a856220566643f8ef04da44b84d41.png)
+    - 1440 px [light before](attachment:DEV-1313-tasks-before-1440-light.582cb8ed288940aa61a3ad044f9577fd.png) [light after](attachment:DEV-1313-tasks-after-1440-light.13dc23a8e66daa8abe94ac418ee38f4a.png) [dark before](attachment:DEV-1313-tasks-before-1440-dark.4db6cd794ef66ccf6ab1646d79396553.png) [dark after](attachment:DEV-1313-tasks-after-1440-dark.80174cd49f3481c9bcd72a9eeeeffef9.png)
+    - 390 px [light before](attachment:DEV-1313-tasks-before-390-light.b6c385f6139fb368474a3643580d2552.png) [light after](attachment:DEV-1313-tasks-after-390-light.cfec775b1b825e767f44b7368c1a4b50.png) [dark before](attachment:DEV-1313-tasks-before-390-dark.0e2d2bcfda56f9a78febbd3fea638062.png) [dark after](attachment:DEV-1313-tasks-after-390-dark.9dbf47bd7290c2c64b439e6d448ecd92.png)
+  report:
+    commits:
+    - hash: 909d5b69b
+      what: reviewed legacy TaskStore removal
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui (eight affected specs)
+      result: passed
+      reason: 178 tests
+    - command: Playwright TasksList
+      result: passed
+      reason: both themes at three widths and Blocked filter
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge
+    next: Merge gate
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A049ea37b27ee184d7852c553edc0f83cb6a8e9a1a84b88e560af3d749922cc3a
+- attachment: DEV-1313-tasks-after-1440-dark.80174cd49f3481c9bcd72a9eeeeffef9.png
+- attachment: DEV-1313-tasks-after-1440-light.13dc23a8e66daa8abe94ac418ee38f4a.png
+- attachment: DEV-1313-tasks-after-1920-dark.ff4a856220566643f8ef04da44b84d41.png
+- attachment: DEV-1313-tasks-after-1920-light.9d7466f953e51468fd91b59c4b77b6f0.png
+- attachment: DEV-1313-tasks-after-390-dark.9dbf47bd7290c2c64b439e6d448ecd92.png
+- attachment: DEV-1313-tasks-after-390-light.cfec775b1b825e767f44b7368c1a4b50.png
+- attachment: DEV-1313-tasks-before-1440-dark.4db6cd794ef66ccf6ab1646d79396553.png
+- attachment: DEV-1313-tasks-before-1440-light.582cb8ed288940aa61a3ad044f9577fd.png
+- attachment: DEV-1313-tasks-before-1920-dark.1b3824e952272d1cf3c1060ed007f232.png
+- attachment: DEV-1313-tasks-before-1920-light.44b64711c7a57ae8c39fb2d13f516ab8.png
+- attachment: DEV-1313-tasks-before-390-dark.0e2d2bcfda56f9a78febbd3fea638062.png
+- attachment: DEV-1313-tasks-before-390-light.b6c385f6139fb368474a3643580d2552.png
+description: |-
+  Found (weekly code-health pass, STD-668): a half-done migration. DEV-65 rebuilt view/composables/useTaskStore.ts (17 commits in 90 days, 1407 lines) around keyed query handles (getQuery(filter)) and kept the old flat surface "for legacy compat" until ProjectInsights moved (DEV-66). It has: all four pages now use handles (Calendar.vue:617, TasksList.vue:986, ProjectInsights.vue:277, Board.vue:886). Outside tests nothing in view/, smoke/, scripts/ or site/ calls hydrateAll, hydratePage, forceRefresh, items, count, orderIndex, serverTotal, status, error, lastSyncAt or hasData.
+
+  Why it matters: two ways to load task lists, one dead. Every change to the store's guards (tombstones, write clock, ids refresh) must keep the merge/union path and the "active query" view working, with 31 tests for it.
+
+  Do (about 150 lines go):
+  - First step: port the legacy tests in view/__tests__/useTaskStore.spec.ts (31 of 89 use hydrateAll) that check entity guards (stale responses, tombstones, deletion revisions) to store.getQuery(filter).refresh(); hydrateAll({clear:true}) equals a non-merge runQueryRefresh. Tests only about merge/union, switching the active view or hydratePage go with the code.
+  - Remove from TaskStoreState those 11 members; HydrateOptions (252-261); activeQueryKey (411) and setActiveQuery (673-675); the "derived (legacy) state" block (964-995); hydrateAll (999-1008), hydratePage (1010-1045), forceRefresh (1106-1114); runQueryRefresh's merge option (826, 833, 843-850, 893); QueryEntry.runs (286, 649, 892, 903, 1018-1040); the header paragraph (50-53) and the matching returned keys (1349-1361).
+  - Drop the legacy members from the page spec mocks: boardHarness.ts, Board.spec.ts, Board.statusColumns.spec.ts, TasksList.sort/counts/toolbar/noopMutations.spec.ts, Calendar.spec.ts.
+  - DEV-1217 (load data the same way everywhere) is related, not the same work.
+
+  Done when:
+  - grep -rnE 'hydrateAll|hydratePage|forceRefresh|activeQueryKey|HydrateOptions' view/ finds nothing; runQueryRefresh has no merge option.
+  - Each of the 31 legacy tests is ported or named in the hand-off as removed.
+  - npm run lint and npm run test:ui pass.
+tags:
+- health
+- review-returned
+- ui
+custom_fields:
+  finding: code-health:2026-W50
+history:
+- at: 2026-12-10T17:07:04.303411+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-65","DEV-66"]}'
+- at: 2026-12-10T17:07:04.726176+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T17:07:15.290321+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T17:07:16.964447+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A049ea37b27ee184d7852c553edc0f83cb6a8e9a1a84b88e560af3d749922cc3a
+- at: 2026-12-10T17:11:33.349581+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T17:14:22.619383+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-10T17:14:28.254183+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-10T17:14:33.446170+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-10T17:15:33.698807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-after-1440-dark.80174cd49f3481c9bcd72a9eeeeffef9.png
+- at: 2026-12-10T17:15:33.803334+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-after-1440-light.13dc23a8e66daa8abe94ac418ee38f4a.png
+- at: 2026-12-10T17:15:33.898961+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-after-1920-dark.ff4a856220566643f8ef04da44b84d41.png
+- at: 2026-12-10T17:15:33.998991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-after-1920-light.9d7466f953e51468fd91b59c4b77b6f0.png
+- at: 2026-12-10T17:15:34.099297+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-after-390-dark.9dbf47bd7290c2c64b439e6d448ecd92.png
+- at: 2026-12-10T17:15:34.184820+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-after-390-light.cfec775b1b825e767f44b7368c1a4b50.png
+- at: 2026-12-10T17:15:34.284565+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-before-1440-dark.4db6cd794ef66ccf6ab1646d79396553.png
+- at: 2026-12-10T17:15:34.390823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-before-1440-light.582cb8ed288940aa61a3ad044f9577fd.png
+- at: 2026-12-10T17:15:34.490369+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-before-1920-dark.1b3824e952272d1cf3c1060ed007f232.png
+- at: 2026-12-10T17:15:34.589380+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-before-1920-light.44b64711c7a57ae8c39fb2d13f516ab8.png
+- at: 2026-12-10T17:15:34.685732+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-before-390-dark.0e2d2bcfda56f9a78febbd3fea638062.png
+- at: 2026-12-10T17:15:34.773561+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1313-tasks-before-390-light.b6c385f6139fb368474a3643580d2552.png
+- at: 2026-12-10T17:15:35.082234+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, ui
+- at: 2026-12-10T17:15:54.888783+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-10T17:18:37.962661+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned, ui
+    new: health, review-returned, ui, review-passed
+- at: 2026-12-10T17:18:43.648312+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, ui, review-passed
+    new: health, review-returned, ui

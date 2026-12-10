@@ -34,12 +34,7 @@ const tasksQueryHandle = {
 }
 
 const tasksStore = {
-    items: _tasksItems,
-    count: computed(() => _tasksItems.value.length),
-    status: _status,
-    error: _error,
     getQuery: vi.fn(() => tasksQueryHandle),
-    hydrateAll: vi.fn(async () => {}),
     upsert: vi.fn(),
     remove: vi.fn(async () => {}),
 }
@@ -226,15 +221,14 @@ describe('TasksList counts', () => {
         vi.setSystemTime(new Date('2026-01-09T12:00:00'))
 
         routeState.query = {}
-        tasksStore.items.value = []
-        tasksStore.status.value = 'idle'
+        _tasksItems.value = []
+        _status.value = 'idle'
         _hasSnapshot.value = false
         tasksQueryHandle.refresh.mockClear()
         tasksStore.getQuery.mockClear()
 
         routerPushMock.mockClear()
         routerReplaceMock.mockClear()
-        tasksStore.hydrateAll.mockClear()
         projectsStore.refresh.mockClear()
         sprintsStore.refresh.mockClear()
         configStore.refresh.mockClear()
@@ -246,7 +240,7 @@ describe('TasksList counts', () => {
 
     it('shows total count for the current server-filtered result set', async () => {
         routeState.query = { due: 'today' }
-        tasksStore.items.value = [baseTask({ id: 'PRJ-1', due_date: '2026-01-09' })]
+        _tasksItems.value = [baseTask({ id: 'PRJ-1', due_date: '2026-01-09' })]
 
         const wrapper = mount(TasksList, {
             global: {
@@ -265,7 +259,7 @@ describe('TasksList counts', () => {
     })
 
     it('preserves pagination selection but clears query changes and rejects old rows during loading', async () => {
-        tasksStore.items.value = [baseTask({ id: 'A-1' }), baseTask({ id: 'B-1' })]
+        _tasksItems.value = [baseTask({ id: 'A-1' }), baseTask({ id: 'B-1' })]
         const wrapper = mount(TasksList, { global: { stubs: { Teleport: true } } })
         await flushPromises()
         await vi.runAllTimersAsync()
@@ -306,7 +300,7 @@ describe('TasksList counts', () => {
             () =>
                 new Promise<void>((resolve) => {
                     finishA = () => {
-                        tasksStore.items.value = [baseTask({ id: 'A-1' })]
+                        _tasksItems.value = [baseTask({ id: 'A-1' })]
                         _hasSnapshot.value = true
                         resolve()
                     }
@@ -316,7 +310,7 @@ describe('TasksList counts', () => {
             () =>
                 new Promise<void>((resolve) => {
                     finishB = () => {
-                        tasksStore.items.value = [baseTask({ id: 'B-1' })]
+                        _tasksItems.value = [baseTask({ id: 'B-1' })]
                         _hasSnapshot.value = true
                         resolve()
                     }
@@ -340,7 +334,7 @@ describe('TasksList counts', () => {
     })
 
     it('pages through the shared footer pager and syncs the URL offset', async () => {
-        tasksStore.items.value = Array.from({ length: 120 }, (_, idx) => baseTask({ id: `PRJ-${idx + 1}` }))
+        _tasksItems.value = Array.from({ length: 120 }, (_, idx) => baseTask({ id: `PRJ-${idx + 1}` }))
         const wrapper = mount(TasksList, {
             global: {
                 stubs: {
@@ -372,7 +366,7 @@ describe('TasksList counts', () => {
         )
 
         // A single page renders no pager at all.
-        tasksStore.items.value = tasksStore.items.value.slice(0, 50)
+        _tasksItems.value = _tasksItems.value.slice(0, 50)
         await flushPromises()
         vi.runAllTimers()
         await flushPromises()
@@ -381,7 +375,7 @@ describe('TasksList counts', () => {
     })
 
     it('deletes only the captured selection even if the project changes during the request', async () => {
-        tasksStore.items.value = [baseTask({ id: 'A-1' }), baseTask({ id: 'A-2' }), baseTask({ id: 'B-1' })]
+        _tasksItems.value = [baseTask({ id: 'A-1' }), baseTask({ id: 'A-2' }), baseTask({ id: 'B-1' })]
         const wrapper = mount(TasksList, { global: { stubs: { Teleport: true } } })
         await flushPromises()
         await vi.runAllTimersAsync()

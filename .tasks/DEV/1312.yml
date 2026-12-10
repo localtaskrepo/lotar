@@ -1,11 +1,10 @@
 title: 'Docs out of date: lotar'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T15:11:03.232467+00:00
-modified: 2026-12-10T15:12:55.608839+00:00
+modified: 2026-12-10T15:29:04.845542+00:00
 relationships:
   related:
   - DEV-1223
@@ -64,6 +63,36 @@ comments:
       result: not_run
       reason: next scheduled run after merge
     next: Merge via CI, then confirm the three findings clear on the next weekly doc-drift run.
+- date: 2026-12-10T15:24:14.857316+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1312` is in `main`.
+
+    - Rebase onto `main` changed nothing (`d1735434c0d9`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `d1735434c0d9`: https://github.com/localtaskrepo/lotar/actions/runs/48577465600
+    - Fast-forwarded `main` to `d1735434c0d9`
+    - Amended the pending `.tasks` changes into the merged commit: `982bc33038be`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[docs:lotar]`
+  report:
+    commits:
+    - hash: 982bc3303
+      what: 'DEV-1312 Docs out of date: lotar'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48577465600'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48577465600'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48577465600'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-10T15:28:52.664840+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae70cecc765dfcd7665c3719a5bd8bea7d2660e6c495313e70c4b77f61a77bc0b
 description: |-
@@ -134,3 +163,26 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-10T15:24:16.608317+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-10T15:28:54.692765+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff
+- at: 2026-12-10T15:28:57.370839+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T15:29:04.845542+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
