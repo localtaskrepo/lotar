@@ -495,6 +495,32 @@ test(
     },
 );
 
+test(
+    'a holder whose CPU goes to short children that exit between two samples is no stalled one',
+    { timeout: LIMIT_TEST_MS },
+    async (t) => {
+        // One short busy child after another (DEV-1323): ~50 ms of CPU each, a sample sees at most one of them live,
+        // under the stall threshold (stallMs / 100: 80 ms); together ~180 ms between two samples, above it.
+        const busy = 'i=0; while [ $i -lt 20000 ]; do i=$((i + 1)); done';
+        const sleeper = ['sh', '-c', `while :; do sh -c '${busy}'; sleep 0.5; done`];
+        const limits = { maxMs: null, stallMs: 8000, sampleMs: 2000 };
+        const pidFile = path.join(queueDir(t), 'loop-pid');
+        const { child, held, ended } = fakeCheck({
+            port: await freePort(),
+            queue: queueDir(t),
+            pidFile,
+            limits,
+            sleeper,
+        });
+        t.after(() => child.kill('SIGKILL'));
+        await held;
+        const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+        t.after(() => alive(pid) && process.kill(pid, 'SIGKILL'));
+        const result = await Promise.race([ended, sleep(limits.stallMs + 3 * limits.sampleMs).then(() => undefined)]);
+        assert.equal(result, undefined, result?.stderr);
+    },
+);
+
 test('the limits read in minutes or with a unit, 0 for none', () => {
     assert.equal(readLimit('90'), 90 * 60_000);
     assert.equal(readLimit('30s'), 30_000);

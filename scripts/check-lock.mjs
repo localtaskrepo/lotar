@@ -19,7 +19,9 @@
 //
 // A run holds it for a limited time, as lotar's (DEV-1153, DEV-1161): one that holds it past LOTAR_CHECK_LOCK_MAX
 // (default 90 minutes) or whose process tree gains less than 1% of a core's CPU time for LOTAR_CHECK_LOCK_STALL (default
-// 10 minutes) kills every process below it and exits with 124, which frees the lock. A tree with an `sccache` process
+// 10 minutes) kills every process below it and exits with 124, which frees the lock. Its CPU time includes that of the
+// children its processes waited for (DEV-1323), as lotar's (DEV-1322): a run of one short process after another spends
+// it in processes no sample sees. A tree with an `sccache` process
 // below it counts as progressing (DEV-1189): cargo runs rustc through that client, and its server, a daemon outside
 // the tree, does the compiling. Both take minutes, or a number
 // with s, m or h; 0 sets no limit. Meanwhile its line says how long it held the lock and, after half the stall time,
@@ -98,17 +100,71 @@ function cpuMs(text) {
     return Math.round((Number(days) * 86_400 + seconds) * 1000);
 }
 
+/** macOS's proc_pid_rusage through node:ffi (Node 26) and the ns per Mach tick; null without them, undefined untried. */
+let rusage;
+
 /**
- * The processes below `root`, their CPU time with root's, in ms, and whether one of them is a CACHE_CLIENT; undefined
- * without `ps`.
+ * The CPU time, in ms, of the exited children `pid` waited for, theirs included: `cutime` and `cstime` in
+ * /proc/<pid>/stat on Linux, proc_pid_rusage's on macOS (whose `ps -S` doesn't sum them); 0 where neither can be read.
+ */
+function exitedChildrenCpu(pid) {
+    try {
+        if (process.platform === 'linux') {
+            const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+            // The fields after the command name, which may hold spaces, start at the 3rd (state).
+            const fields = stat
+                .slice(stat.lastIndexOf(')') + 1)
+                .trim()
+                .split(/\s+/);
+            // Clock ticks, 100 a second on every Linux Node runs on.
+            return (Number(fields[13]) + Number(fields[14])) * 10 || 0;
+        }
+        if (process.platform !== 'darwin') return 0;
+        rusage ??= macRusage();
+        if (rusage === null) return 0;
+        const info = Buffer.alloc(512);
+        if (rusage.proc_pid_rusage(pid, 2, info) !== 0) return 0;
+        // RUSAGE_INFO_V2's ri_child_user_time and ri_child_system_time, in Mach ticks, not ns, on Apple silicon.
+        return (Number(info.readBigUInt64LE(96) + info.readBigUInt64LE(104)) * rusage.nsPerTick) / 1e6;
+    } catch {
+        return 0;
+    }
+}
+
+/** libSystem's proc_pid_rusage and the Mach timebase, null without node:ffi or when it refuses them. */
+function macRusage() {
+    try {
+        const ffi = process.getBuiltinModule('node:ffi');
+        if (ffi === undefined) return null;
+        const { functions } = ffi.dlopen('/usr/lib/libSystem.B.dylib', {
+            proc_pid_rusage: { arguments: ['int32', 'int32', 'buffer'], return: 'int32' },
+            mach_timebase_info: { arguments: ['buffer'], return: 'int32' },
+        });
+        const timebase = Buffer.alloc(8);
+        if (functions.mach_timebase_info(timebase) !== 0 || timebase.readUInt32LE(4) === 0) return null;
+        return {
+            proc_pid_rusage: functions.proc_pid_rusage,
+            nsPerTick: timebase.readUInt32LE(0) / timebase.readUInt32LE(4),
+        };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The processes below `root`, their CPU time with root's and that of the children they waited for, in ms, and whether
+ * one of them is a CACHE_CLIENT; undefined without `ps`. `listed` is the CPU time of this call's own `ps`, a child of
+ * root when the watcher is root.
  */
 function processTree(root) {
     let listing;
+    const before = exitedChildrenCpu(root);
     try {
         listing = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,time=,comm='], { encoding: 'utf8' });
     } catch {
         return undefined;
     }
+    const listed = root === process.pid ? exitedChildrenCpu(root) - before : 0;
     const rows = listing
         .split('\n')
         .map((row) => /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(row))
@@ -124,9 +180,9 @@ function processTree(root) {
         for (const row of rows) if (row.ppid === tree[index] && !tree.includes(row.pid)) tree.push(row.pid);
     }
     const inTree = rows.filter((row) => tree.includes(row.pid));
-    const cpu = inTree.reduce((sum, row) => sum + row.cpu, 0);
+    const cpu = inTree.reduce((sum, row) => sum + row.cpu + exitedChildrenCpu(row.pid), 0);
     const compiling = inTree.some((row) => row.pid !== root && row.name === CACHE_CLIENT);
-    return { below: tree.slice(1), cpu, compiling };
+    return { below: tree.slice(1), cpu, compiling, listed };
 }
 
 /**
@@ -137,9 +193,15 @@ function processTree(root) {
 function watch({ maxMs, stallMs, sampleMs, note, log, end }) {
     const started = Date.now();
     let last = { at: started, cpu: 0 };
+    // The CPU time of the watch's own `ps` calls, children of this process, which is no progress of the run.
+    let listing = 0;
     const timer = setInterval(() => {
         const held = Date.now() - started;
         const tree = processTree(process.pid);
+        if (tree !== undefined) {
+            listing += tree.listed;
+            tree.cpu -= listing;
+        }
         if (stallMs !== null) {
             // Compiles in the cache's server, outside the tree, are progress too.
             if (tree === undefined || tree.compiling || tree.cpu - last.cpu >= stallMs / 100)

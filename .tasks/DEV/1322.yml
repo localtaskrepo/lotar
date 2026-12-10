@@ -1,16 +1,16 @@
 title: 'Check lock stall limit kills the finding check repos.ts under load: its CPU is in short-lived lotar children'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T22:46:44.241785+00:00
-modified: 2026-12-10T23:23:31.665613+00:00
+modified: 2026-12-10T23:51:03.271341+00:00
 relationships:
   related:
   - DEV-1316
   - DEV-1323
   - DEV-1189
+  - DEV-1321
 comments:
 - date: 2026-12-10T23:14:49.070935+00:00
   author: claude
@@ -56,8 +56,47 @@ comments:
     - `mach2` 0.8.1 is the latest release (`cargo search`), used only on macOS.
     - Not run here: the Linux path (CI runs the test on Linux at merge) and the ticket's real check (repos.ts under the lock with a load average above 50).
     - Findings: none new. The same problem in `scripts/check-lock.mjs` is already filed as DEV-1323.
+- date: 2026-12-10T23:37:42.722547+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1322` is in `main`.
+
+    - Rebase onto `main` changed nothing (`2e3f52ca1282`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `2e3f52ca1282`: https://github.com/localtaskrepo/lotar/actions/runs/48672013423
+    - Fast-forwarded `main` to `2e3f52ca1282`
+    - Amended the pending `.tasks` changes into the merged commit: `d0c3b956dc3d`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[check-lock-stall:finding-check]`
+  report:
+    commits:
+    - hash: d0c3b956d
+      what: 'DEV-1322 Check lock stall limit kills the finding check repos.ts under load: its CPU is in short-lived lotar children'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48672013423'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48672013423'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48672013423'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-10T23:50:45.340014+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: d0c3b956dc3de02d7e92976214a0457dff694170
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A935b0f92eadeacdaf68db4d77152eb524a5d4401debc21c1e76c232ef1fe3327
+releases:
+- 29
 description: |-
   ## Found
   On 2026-12-10 the merge of DEV-1316 ran the finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` under `lotar agent check-lock --cores 10`. Both runs (LoTaR's own, then the merge agent's) ended after 11 min with `no CPU progress since ... (LOTAR_CHECK_LOCK_STALL: 10 min)`, exit 124, and printed no findings. Load average was 80.
@@ -134,4 +173,43 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-10T23:37:43.635558+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-10T23:50:42.291974+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-10T23:50:46.049282+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-10T23:50:48.996432+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-10T23:50:52.089701+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-10T23:51:01.085740+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-10T23:51:03.271341+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
     new: health

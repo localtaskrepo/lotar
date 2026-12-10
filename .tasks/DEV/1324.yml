@@ -1,0 +1,71 @@
+title: 'check-lock.test.mjs: the exited-children stall test fails on macOS under Node 24'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-10T23:47:01.745022+00:00
+modified: 2026-12-10T23:55:45.213539+00:00
+relationships:
+  depends_on:
+  - DEV-1323
+  related:
+  - DEV-1323
+comments:
+- date: 2026-12-10T23:55:35.521887+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1323 to land on main: the code and test this fix skips aren't on main yet.
+
+    - `scripts/check-lock.mjs`'s `node:ffi` read (`macRusage`) and the "short children" test exist only on `agent/DEV-1323` (`42152c4b8`), now Merging.
+    - Plan once it lands: skip that test with a reason where `process.platform === 'darwin'` and `process.getBuiltinModule('node:ffi')` is undefined (Node 24); engines floor stays (owner's call, not asked).
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47302db50189b78529f712714c721d70a618a757903466f248ec56fef565665c
+description: |-
+  ## Found
+  Reviewing DEV-1323: `scripts/check-lock.mjs` reads exited children's CPU on macOS through `node:ffi`, which only Node 26 has; under Node 24 it counts 0, as before. `package.json` `engines` allows `^24.15.0`, so on a Mac with Node 24 the new test "a holder whose CPU goes to short children that exit between two samples is no stalled one" in `scripts/tests/check-lock.test.mjs` fails (it fails the same way with main's script). CI runs Linux, where `/proc` works, so CI doesn't see it.
+
+  ## Check
+  On macOS with Node 24: `node --test --test-name-pattern='short children' scripts/tests/check-lock.test.mjs`.
+
+  ## Done when
+  - [ ] The test skips, with a reason, where exited children's CPU can't be read (macOS without `node:ffi`), or the engines floor moves to Node 26 (owner's call).
+tags:
+- health
+- waits
+custom_fields:
+  finding: test:check-lock-node24
+history:
+- at: 2026-12-10T23:47:04.689085+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-10T23:55:12.574640+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-10T23:55:15.831654+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47302db50189b78529f712714c721d70a618a757903466f248ec56fef565665c
+- at: 2026-12-10T23:55:34.282263+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1323"]}'
+- at: 2026-12-10T23:55:35.261876+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-10T23:55:45.213539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
