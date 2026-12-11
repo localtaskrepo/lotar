@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:51:33.992156+00:00
-modified: 2026-12-11T21:20:49.473282+00:00
+modified: 2026-12-11T22:20:26.674239+00:00
 relationships:
   related:
   - DEV-1337
@@ -73,6 +73,46 @@ comments:
       - While a sweep briefly holds a worker lock, `is_worker_running` reads "running" for that moment. This only affects the status shown.
       - Until every process runs this build, an older `lotar` doesn't check the inode. It could lock a file in the microseconds a sweep removes it.
     - Tickets filed: none. Guidance: no lasting finding.
+- date: 2026-12-11T22:20:25.147556+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1342` is in `main`.
+
+    - Rebased `agent/DEV-1342` onto `main` (`4e371a41b0e0`): `200775e96b09`
+    - Waited 25 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `200775e96b09`: https://github.com/localtaskrepo/lotar/actions/runs/48882123976
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1342` onto `main` (`020ab887ca7b`): `6e12f0d1ccad`
+    - The CI run passed on `200775e96b09`, and the rebase onto `main` was clean: `6e12f0d1ccad` landed without a new run
+    - Fast-forwarded `main` to `6e12f0d1ccad`
+    - Amended the pending `.tasks` changes into the merged commit: `1fc5729bd496`
+    - Pushed 7 commits to `origin/main`
+  report:
+    commits:
+    - hash: 33f8b0502
+      what: DEV-1306 Document the instance record fallback in the environment variable reference
+    - hash: d2c9b0c97
+      what: 'DEV-1339 Task list takes 2 s for one project''s 45 KB: serve it from the in-memory index'
+    - hash: a0a01dfe7
+      what: 'DEV-1341 Perf budget in CI: time the main endpoints and count page requests on a standards-sized fixture'
+    - hash: c8baec193
+      what: 'DEV-1338 Activity feed: 50 items take 8 s and 437 KB; the default request returns 1.7 MB'
+    - hash: 1c4a56cbf
+      what: 'DEV-1334 Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
+    - hash: 020ab887c
+      what: 'DEV-1336 Project stats take 5–10 s on every call: /api/projects/stats does a full scan each time'
+    - hash: 1fc5729bd
+      what: 'DEV-1342 Agent queue folder keeps every job''s lock files: 18,000 stale .lock files slow each slot scan'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48882123976, on `200775e96b09` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48882123976, on `200775e96b09` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48882123976, on `200775e96b09` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06cee70c34b6c30482d0b8fdb5de988a85b279566d23595a7f9db2bd9a038df6
 description: |-
@@ -103,6 +143,7 @@ description: |-
   - [ ] Empty `active-*` folders stay: removing one races with a writer that just created it, and an empty folder costs one read.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-11T20:51:34.753522+00:00
   actor: claude
@@ -162,3 +203,9 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-11T22:20:26.674239+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending

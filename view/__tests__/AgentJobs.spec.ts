@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRouter, createWebHistory } from 'vue-router'
 import type {
     AgentJob,
     AgentJobCancelAllResponse,
@@ -1380,6 +1381,46 @@ describe('AgentJobs page context and actions', () => {
         try {
             await flushPromises()
             expect(wrapper.get('.log-list').text()).toContain('Linked.')
+        } finally {
+            window.history.replaceState(null, '', '/')
+            wrapper.unmount()
+        }
+    })
+
+    it('drops the job link when its log closes, not when another job closes (DEV-1343)', async () => {
+        window.history.replaceState(null, '', '/agents?job=job-linked&tab=all#top')
+        const router = createRouter({
+            history: createWebHistory(),
+            routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
+        })
+        await router.push(window.location.pathname + window.location.search + window.location.hash)
+        const linked = job('job-linked', { created_at: '2026-10-08T10:00:05.000Z' })
+        const other = job('job-other', { created_at: '2026-10-08T10:00:04.000Z' })
+        ;(api.listAgentJobs as any).mockResolvedValue({ jobs: [linked, other], queue_stats: null })
+        ;(api.getAgentJobLogs as any).mockResolvedValue({ job: linked, events: [] })
+        const wrapper = mount(AgentJobs, { attachTo: document.body, global: { stubs, plugins: [router] } })
+        const hideLogs = (id: string) =>
+            wrapper
+                .get(`#job-${id}`)
+                .findAll('button')
+                .find((button) => button.text() === 'Hide logs')!
+                .trigger('click')
+        try {
+            await flushPromises()
+            await wrapper
+                .get('#job-job-other')
+                .findAll('button')
+                .find((button) => button.text() === 'Show logs')!
+                .trigger('click')
+            await flushPromises()
+            await hideLogs('job-other')
+            await flushPromises()
+            expect(window.location.search).toBe('?job=job-linked&tab=all')
+
+            await hideLogs('job-linked')
+            await flushPromises()
+            expect(window.location.pathname + window.location.search + window.location.hash).toBe('/agents?tab=all#top')
+            expect(router.currentRoute.value.query).toEqual({ tab: 'all' })
         } finally {
             window.history.replaceState(null, '', '/')
             wrapper.unmount()

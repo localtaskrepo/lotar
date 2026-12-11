@@ -402,7 +402,8 @@
 <script setup lang="ts">
 import { errorText } from '../utils/errors'
 import PageHeader from '../components/PageHeader.vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
+import { routerKey } from 'vue-router'
 import { api } from '../api/client'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
 import { projectOf } from '../utils/text'
@@ -950,6 +951,7 @@ function sortJobs(list: AgentJob[]): AgentJob[] {
 
 async function toggleLogs(id: string) {
   openLogs.value[id] = !openLogs.value[id]
+  if (!openLogs.value[id]) forgetJobLink(id)
   // A cache entry only proves live events arrived, not that the persisted
   // history was loaded: progress emitted before the stream went live is
   // missing from it. Fetch on every newly-open so the server history is
@@ -1241,6 +1243,18 @@ async function openLinkedJob() {
   if (!isLogsOpen(id)) await toggleLogs(id)
   await nextTick()
   document.getElementById(`job-${id}`)?.scrollIntoView?.({ block: 'start' })
+}
+
+const router = inject(routerKey, null)
+
+// Closing the linked job's log drops `?job=` so a reload doesn't open it again (DEV-1343).
+// Through the router, so `route.query` agrees and the task panel doesn't write it back.
+function forgetJobLink(id: string) {
+  if (!router) return
+  const route = router.currentRoute.value
+  if (route.query.job !== id) return
+  const { job: _job, ...query } = route.query
+  void router.replace({ path: route.path, query, hash: route.hash })
 }
 
 onBeforeUnmount(() => {
