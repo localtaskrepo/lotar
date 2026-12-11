@@ -57,14 +57,23 @@ impl StorageSearch {
         // Read time and key before the read: a change after them leaves a
         // key that no longer matches.
         let read_at = crate::storage::task_index::now_ns();
-        let key = FileKey::of(path);
-        if let Some(key) = key
-            && let Ok(cache) = task_cache().read()
-            && let Some(hit) = cache.get(path)
-            && hit.key == Some(key)
-            && !key.racy(hit.read_at)
-        {
-            return Some((*hit.task).clone());
+        Self::load_task_file_keyed(path, FileKey::of(path), read_at)
+    }
+
+    /// The cached task of `path` when the file's `key` is the one it was
+    /// cached under, outside its racy window; no file access.
+    fn cached_by_key(path: &Path, key: Option<FileKey>) -> Option<Task> {
+        let key = key?;
+        let cache = task_cache().read().ok()?;
+        cache.get(path).filter(|hit| hit.key == Some(key) && !key.racy(hit.read_at)).map(|hit| (*hit.task).clone())
+    }
+
+    /// [`Self::load_task_file`] with the file's metadata `key`, taken by the
+    /// caller after `read_at` and before this call, so a list `stat`s each
+    /// file once (DEV-1346).
+    pub(crate) fn load_task_file_keyed(path: &Path, key: Option<FileKey>, read_at: i128) -> Option<Task> {
+        if let Some(task) = Self::cached_by_key(path, key) {
+            return Some(task);
         }
 
         READ_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -139,37 +148,53 @@ impl StorageSearch {
     /// parsed (DEV-1332).
     pub fn search_located(root_path: &Path, filter: &TaskFilter) -> Vec<(String, Task, PathBuf)> {
         let summarized = filter.text_query.is_none() && filter.custom_fields.is_empty();
-        let all_files: Vec<(String, crate::storage::layout::TaskFile, PathBuf)> = Self::project_files(root_path, filter)
-            .into_iter()
-            .flat_map(|(project_folder, project_path, root, files)| {
-                let files = if summarized {
-                    let summaries = crate::storage::task_index::summaries(&project_path, &files);
-                    files
-                        .into_iter()
-                        .zip(summaries)
-                        .filter(|(file, summary)| {
-                            let task_id = format!("{}-{}", project_folder, file.number);
-                            summary.as_ref().is_none_or(|summary| Self::task_matches_filter(&task_id, &summary.as_task(), filter))
-                        })
-                        .map(|(file, _)| file)
-                        .collect()
-                } else {
-                    files
-                };
-                files.into_iter().map(move |file| (project_folder.clone(), file, root.clone()))
-            })
-            .collect();
+        // Each file with its metadata key, `stat`ed once per list (DEV-1346).
+        let mut all_files: Vec<(String, crate::storage::layout::TaskFile, PathBuf, Option<FileKey>, i128)> = Vec::new();
+        for (project_folder, project_path, root, files) in Self::project_files(root_path, filter) {
+            if summarized {
+                let keyed = crate::storage::task_index::keyed_summaries(&project_path, &files);
+                for (file, (key, summary)) in files.into_iter().zip(keyed.summaries) {
+                    let task_id = format!("{}-{}", project_folder, file.number);
+                    if summary.as_ref().is_none_or(|summary| Self::task_matches_filter(&task_id, &summary.as_task(), filter)) {
+                        all_files.push((project_folder.clone(), file, root.clone(), key, keyed.read_at));
+                    }
+                }
+            } else {
+                let read_at = crate::storage::task_index::read_at();
+                for file in files {
+                    let key = crate::storage::task_index::key_of(&file.path);
+                    all_files.push((project_folder.clone(), file, root.clone(), key, read_at));
+                }
+            }
+        }
 
-        let load = |(project_folder, file, root): &(String, crate::storage::layout::TaskFile, PathBuf)| {
-            let task_id = format!("{}-{}", project_folder, file.number);
-            let mut task = Self::load_task_file(&file.path)?;
+        let matching = |task_id: String, mut task: Task, file: &crate::storage::layout::TaskFile, root: &Path| {
             task.archived = file.archived;
-            if Self::task_matches_filter(&task_id, &task, filter) { Some((task_id, task, root.clone())) } else { None }
+            Self::task_matches_filter(&task_id, &task, filter).then(|| (task_id, task, root.to_path_buf()))
+        };
+        // Cache hits on this thread; only files that must be read fan out:
+        // handing hits to rayon cost more than the lookups (DEV-1346).
+        let mut results = Vec::with_capacity(all_files.len());
+        let mut misses = Vec::new();
+        for entry in &all_files {
+            let (project_folder, file, root, key, _) = entry;
+            match Self::cached_by_key(&file.path, *key) {
+                Some(task) => results.extend(matching(format!("{}-{}", project_folder, file.number), task, file, root)),
+                None => misses.push(entry),
+            }
+        }
+        let load = |(project_folder, file, root, key, read_at): &&(String, crate::storage::layout::TaskFile, PathBuf, Option<FileKey>, i128)| {
+            let task = Self::load_task_file_keyed(&file.path, *key, *read_at)?;
+            matching(format!("{}-{}", project_folder, file.number), task, file, root)
         };
         #[cfg(feature = "parallel")]
-        let mut results: Vec<(String, Task, PathBuf)> = all_files.par_iter().filter_map(load).collect();
+        if misses.len() > 1 {
+            results.par_extend(misses.par_iter().filter_map(load));
+        } else {
+            results.extend(misses.iter().filter_map(load));
+        }
         #[cfg(not(feature = "parallel"))]
-        let mut results: Vec<(String, Task, PathBuf)> = all_files.iter().filter_map(load).collect();
+        results.extend(misses.iter().filter_map(load));
         // Deterministic order
         results.sort_by(|a, b| super::compare_task_ids(&a.0, &b.0));
         results

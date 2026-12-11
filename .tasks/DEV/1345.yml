@@ -1,11 +1,10 @@
 title: Perf budget spec fails a local smoke run under agent load when the worktree has only a release binary
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T21:16:49.662528+00:00
-modified: 2026-12-11T22:56:10.429848+00:00
+modified: 2026-12-11T23:01:24.319981+00:00
 relationships:
   depends_on:
   - DEV-1341
@@ -99,6 +98,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48891612873, on `2369814e7ab9` before a clean rebase'
+- date: 2026-12-11T23:01:14.280911+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e15340c3b6c83f27404d619add25dc5d2e1e36ad530f9ad04073ec5f1508ebc
 description: |-
@@ -109,7 +111,6 @@ description: |-
   - [ ] CI still enforces the times with the 2x margin.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-11T21:16:50.735498+00:00
   actor: claude
@@ -201,3 +202,26 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-11T23:01:15.423668+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-11T23:01:18.081680+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T23:01:23.669839+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T23:01:24.319981+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
+    new: backend

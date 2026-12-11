@@ -7,6 +7,7 @@ use lotar::api_types::TaskListFilter;
 use lotar::services::task_service::TaskService;
 use lotar::storage::manager::Storage;
 use lotar::storage::search::{StorageSearch, task_file_read_count};
+use lotar::storage::task_index::file_key_count;
 use std::path::PathBuf;
 
 fn workspace(count: u32) -> (tempfile::TempDir, PathBuf) {
@@ -50,6 +51,20 @@ fn a_second_list_reads_no_unchanged_task_file() {
     let (second, again) = list(&tasks);
     assert_eq!(again, listed);
     assert_eq!(second, 0, "the second list read {second} task files");
+}
+
+/// DEV-1346: the index lookup and the parse cache share one `stat` per file.
+#[test]
+fn a_list_stats_each_task_file_once() {
+    let (_tmp, tasks) = workspace(50);
+    StorageSearch::clear_parse_cache();
+    age_fixtures();
+    list(&tasks);
+    let before = file_key_count();
+    let (_, listed) = list(&tasks);
+    assert_eq!(listed.len(), 50);
+    let stats = file_key_count() - before;
+    assert_eq!(stats, 50, "a list of 50 task files took {stats} stats");
 }
 
 #[test]

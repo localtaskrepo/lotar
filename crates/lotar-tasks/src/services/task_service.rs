@@ -2301,6 +2301,11 @@ impl TaskService {
     }
 
     fn list_matching(storage: &Storage, filter: &TaskListFilter, include_moved: bool) -> Vec<(String, TaskDTO)> {
+        // The search and the epic progress scan read one key per file (DEV-1346).
+        crate::storage::task_index::with_one_stat_per_file(|| Self::list_matching_once(storage, filter, include_moved))
+    }
+
+    fn list_matching_once(storage: &Storage, filter: &TaskListFilter, include_moved: bool) -> Vec<(String, TaskDTO)> {
         // Map API filter to storage filter
         let storage_filter = crate::storage::TaskFilter {
             status: filter.status.clone(),

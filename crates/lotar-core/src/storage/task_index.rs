@@ -121,8 +121,19 @@ pub(crate) struct FileKey {
     ctime_ns: i128,
 }
 
+/// Task files [`FileKey::of`] `stat`ed, on any thread.
+static STAT_COUNT: AtomicU64 = AtomicU64::new(0);
+
+/// How many task files this process `stat`ed for their key so far, for
+/// tests that check a list `stat`s each file once (DEV-1346).
+#[doc(hidden)]
+pub fn file_key_count() -> u64 {
+    STAT_COUNT.load(Ordering::Relaxed)
+}
+
 impl FileKey {
     pub(crate) fn of(path: &Path) -> Option<Self> {
+        STAT_COUNT.fetch_add(1, Ordering::Relaxed);
         let meta = std::fs::metadata(path).ok()?;
         let mtime_ns = nanos(meta.modified().ok()?);
         #[cfg(unix)]
@@ -140,6 +151,54 @@ impl FileKey {
     pub(crate) fn racy(&self, read_at: i128) -> bool {
         read_at - self.mtime_ns.max(self.ctime_ns) < RACY_WINDOW_NS
     }
+}
+
+/// The keys taken in [`with_one_stat_per_file`] on one thread.
+struct KeyMemo {
+    /// When it began, before any key was taken.
+    began: i128,
+    keys: HashMap<PathBuf, Option<FileKey>>,
+}
+
+thread_local! {
+    static KEY_MEMO: std::cell::RefCell<Option<KeyMemo>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Run `body` with each task file `stat`ed at most once on this thread: a
+/// task list matches the index and the parse cache, then scans every
+/// project's summaries for epic progress, and all of it reads one key per
+/// file (DEV-1346). Only for reads: a file `body` writes keeps the key it
+/// had before. Nested calls share the outer one's keys.
+pub fn with_one_stat_per_file<T>(body: impl FnOnce() -> T) -> T {
+    struct Reset(bool);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            if self.0 {
+                KEY_MEMO.with(|memo| memo.borrow_mut().take());
+            }
+        }
+    }
+    let outermost = KEY_MEMO.with(|memo| {
+        let mut memo = memo.borrow_mut();
+        memo.is_none().then(|| *memo = Some(KeyMemo { began: now_ns(), keys: HashMap::new() })).is_some()
+    });
+    let _reset = Reset(outermost);
+    body()
+}
+
+/// The time before every key [`key_of`] returns from now on was taken: when
+/// [`with_one_stat_per_file`] began, else now.
+pub(crate) fn read_at() -> i128 {
+    KEY_MEMO.with(|memo| memo.borrow().as_ref().map(|memo| memo.began)).unwrap_or_else(now_ns)
+}
+
+/// The key of `path`: the one taken before in [`with_one_stat_per_file`],
+/// else a `stat`.
+pub(crate) fn key_of(path: &Path) -> Option<FileKey> {
+    KEY_MEMO.with(|memo| match memo.borrow_mut().as_mut() {
+        Some(memo) => *memo.keys.entry(path.to_path_buf()).or_insert_with(|| FileKey::of(path)),
+        None => FileKey::of(path),
+    })
 }
 
 /// The current time in nanoseconds, as [`FileKey::racy`] compares it.
@@ -239,39 +298,46 @@ fn prune(dir: &Path) {
 /// cannot be read or parsed, as [`crate::storage::search::StorageSearch::load_task_file`]
 /// skips it.
 pub fn summaries(project_dir: &Path, files: &[TaskFile]) -> Vec<Option<TaskSummary>> {
+    keyed_summaries(project_dir, files).summaries.into_iter().map(|(_, summary)| summary).collect()
+}
+
+/// [`summaries`] with the metadata key each file had when it was looked up.
+pub(crate) struct KeyedSummaries {
+    /// When the keys were taken, before any of them, for [`FileKey::racy`].
+    pub read_at: i128,
+    pub summaries: Vec<(Option<FileKey>, Option<TaskSummary>)>,
+}
+
+/// [`summaries`], keeping each file's key, so a caller that loads the files
+/// next does not `stat` them again (DEV-1346). Each file is `stat`ed once,
+/// on this thread: a list of index hits is a `stat` and a lookup per file,
+/// which costs less than handing it to rayon. Only files that must be
+/// parsed fan out.
+pub(crate) fn keyed_summaries(project_dir: &Path, files: &[TaskFile]) -> KeyedSummaries {
     let dir = index_dir();
     let path = dir.as_deref().map(|dir| index_path(dir, project_dir));
     let mut index = path.as_deref().map(load).unwrap_or_default();
-    let read_at = nanos(SystemTime::now());
+    let read_at = read_at();
 
-    let found = {
-        let relative = |file: &TaskFile| file.path.strip_prefix(project_dir).unwrap_or(&file.path).to_string_lossy().replace('\\', "/");
-        let lookup = |file: &TaskFile| -> (String, Option<FileKey>, Option<TaskSummary>) {
+    let relative = |file: &TaskFile| file.path.strip_prefix(project_dir).unwrap_or(&file.path).to_string_lossy().replace('\\', "/");
+    let mut found: Vec<(String, Option<FileKey>, Option<TaskSummary>)> = files
+        .iter()
+        .map(|file| {
             let name = relative(file);
-            let key = FileKey::of(&file.path);
+            let key = key_of(&file.path);
             let hit = key.and_then(|key| index.entries.get(&name).filter(|entry| entry.key == key && !key.racy(read_at)).map(|entry| entry.summary.clone()));
             (name, key, hit)
-        };
-        let parse = |file: &TaskFile| crate::storage::search::StorageSearch::load_task_file(&file.path).map(|task| TaskSummary::of(&task));
-
-        #[cfg(feature = "parallel")]
-        let found: Vec<(String, Option<FileKey>, Option<TaskSummary>, bool)> = files
-            .par_iter()
-            .map(|file| match lookup(file) {
-                (name, key, Some(hit)) => (name, key, Some(hit), false),
-                (name, key, None) => (name, key, parse(file), true),
-            })
-            .collect();
-        #[cfg(not(feature = "parallel"))]
-        let found: Vec<(String, Option<FileKey>, Option<TaskSummary>, bool)> = files
-            .iter()
-            .map(|file| match lookup(file) {
-                (name, key, Some(hit)) => (name, key, Some(hit), false),
-                (name, key, None) => (name, key, parse(file), true),
-            })
-            .collect();
-        found
+        })
+        .collect();
+    let misses: Vec<usize> = found.iter().enumerate().filter(|(_, (_, _, hit))| hit.is_none()).map(|(at, _)| at).collect();
+    let parse = |&at: &usize| {
+        let file: &TaskFile = &files[at];
+        crate::storage::search::StorageSearch::load_task_file_keyed(&file.path, found[at].1, read_at).map(|task| TaskSummary::of(&task))
     };
+    #[cfg(feature = "parallel")]
+    let parsed: Vec<Option<TaskSummary>> = if misses.len() > 1 { misses.par_iter().map(parse).collect() } else { misses.iter().map(parse).collect() };
+    #[cfg(not(feature = "parallel"))]
+    let parsed: Vec<Option<TaskSummary>> = misses.iter().map(parse).collect();
 
     // Entries of files this scan could have seen but did not are gone.
     let scanned_archive = files.iter().any(|file| file.archived);
@@ -284,25 +350,23 @@ pub fn summaries(project_dir: &Path, files: &[TaskFile]) -> Vec<Option<TaskSumma
     });
     let mut changed = index.entries.len() != before;
 
-    let mut out = Vec::with_capacity(found.len());
-    for (name, key, summary, parsed) in found {
-        if parsed {
-            match (key, &summary) {
-                (Some(key), Some(summary)) if !key.racy(read_at) => {
-                    index.entries.insert(name, Entry { key, summary: summary.clone() });
-                    changed = true;
-                }
-                _ => changed |= index.entries.remove(&name).is_some(),
+    for (at, summary) in misses.into_iter().zip(parsed) {
+        let (name, key, slot) = &mut found[at];
+        match (*key, &summary) {
+            (Some(key), Some(summary)) if !key.racy(read_at) => {
+                index.entries.insert(name.clone(), Entry { key, summary: summary.clone() });
+                changed = true;
             }
+            _ => changed |= index.entries.remove(name.as_str()).is_some(),
         }
-        out.push(summary);
+        *slot = summary;
     }
     if changed && let (Some(dir), Some(path)) = (dir.as_deref(), path.as_deref()) {
         index.version = INDEX_VERSION;
         index.lotar = env!("CARGO_PKG_VERSION").to_string();
         store(dir, path, &index);
     }
-    out
+    KeyedSummaries { read_at, summaries: found.into_iter().map(|(_, key, summary)| (key, summary)).collect() }
 }
 
 #[cfg(test)]

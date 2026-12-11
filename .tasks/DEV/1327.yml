@@ -1,11 +1,10 @@
 title: 'Agents page: running, queue and paged history with a detail panel for a job''s ticket and related tickets'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T22:41:19.606666+00:00
+modified: 2026-12-11T23:01:10.417684+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -15,6 +14,7 @@ relationships:
   - DEV-1343
   - DEV-1341
   - DEV-1335
+  - DEV-1321
 comments:
 - date: 2026-12-11T03:25:02.535694+00:00
   author: claude
@@ -290,6 +290,52 @@ comments:
       - Limit: this machine's load supervisor kept the jobs queued, so there is no running row this round. The last review saw one.
     - **Not run:** `npm test` and the full smoke suite; the merge runs them.
     - No new minor findings, no tickets filed.
+- date: 2026-12-11T22:56:38.244874+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1327` is in `main`.
+
+    - Rebased `agent/DEV-1327` onto `main` (`938fba730eab`): `44062e2b2490`
+    - Waited 12 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `44062e2b2490`: https://github.com/localtaskrepo/lotar/actions/runs/48891656796
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1327` onto `main` (`6d48457f2cbc`): `707a9328a7fa`
+    - The CI run passed on `44062e2b2490`, and the rebase onto `main` was clean: `707a9328a7fa` landed without a new run
+    - Fast-forwarded `main` to `707a9328a7fa`
+    - Amended the pending `.tasks` changes into the merged commit: `f1d44a6663a3`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7e5d6e3ee
+      what: 'DEV-1337 Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
+    - hash: 7b79e7580
+      what: DEV-1344 Activity feed cuts change values of exactly 200 characters to 199 and an ellipsis
+    - hash: 56942bbd9
+      what: DEV-1232 t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
+    - hash: 6d48457f2
+      what: DEV-1345 Perf budget spec fails a local smoke run under agent load when the worktree has only a release binary
+    - hash: f1d44a666
+      what: 'DEV-1327 Agents page: running, queue and paged history with a detail panel for a job''s ticket and related tickets'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48891656796, on `44062e2b2490` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48891656796, on `44062e2b2490` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48891656796, on `44062e2b2490` before a clean rebase'
+- date: 2026-12-11T23:00:55.503998+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: f1d44a6663a3de386b73a4cf009031152b658008
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08adf1a8d7d7018f30bd72f9124f550f109cc26b186bef1f693f31850d493393
 - attachment: DEV-1327-mockup-before-1440-light.c7688485690747b0b873b9308d0b08e2.png
@@ -332,6 +378,8 @@ references:
 - attachment: DEV-1327-after-detail-1920-light.24c538319c3c066ad527f0adee39f071.png
 - attachment: DEV-1327-after-detail-1920-dark.e1a792a3bcbc8e2257b3420706b3cdf5.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa87c7bb716282ab01c336349a2fca5727e7977f00d2cf96b8a66207b016d75ef
+releases:
+- 29
 description: |-
   The Agents page groups every job ever run by ticket in one long list, with 24 profile chips across the top on standards. The owner asked on 2026-12-10 for a page that allows "to dig into details like the ticket they are working on or what's related in other ways".
 
@@ -363,7 +411,6 @@ description: |-
 tags:
 - ui
 - agent
-- retry-fix
 history:
 - at: 2026-12-11T01:11:32.078427+00:00
   actor: claude
@@ -882,3 +929,42 @@ history:
   - field: tags
     old: ui, agent, retry-fix, review-passed
     new: ui, agent, retry-fix
+- at: 2026-12-11T22:56:39.713235+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, retry-fix
+    new: ui, agent, live-pending
+- at: 2026-12-11T23:00:48.060064+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T23:00:55.752872+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T23:00:58.936987+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-pending
+    new: ui, agent, live-closing
+- at: 2026-12-11T23:01:01.130750+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T23:01:08.987817+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T23:01:10.417684+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-closing
+    new: ui, agent
