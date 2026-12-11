@@ -147,6 +147,11 @@ impl Storage {
     pub fn summaries_located(&self) -> Vec<(String, crate::storage::task_index::TaskSummary, std::path::PathBuf)> {
         StorageSearch::summaries_located(&self.root_path)
     }
+
+    /// [`Self::summaries_located`] of one project (DEV-1336).
+    pub fn project_summaries_located(&self, project: &str) -> Vec<(String, crate::storage::task_index::TaskSummary, std::path::PathBuf)> {
+        StorageSearch::project_summaries_located(&self.root_path, project)
+    }
 }
 
 pub fn map_storage_error(err: Box<dyn std::error::Error>) -> LoTaRError {

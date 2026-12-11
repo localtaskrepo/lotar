@@ -233,6 +233,46 @@ mod cli_performance {
 mod large_datasets {
     use super::*;
 
+    /// DEV-1336: project stats on a project the size of LOCA (1,200 tasks
+    /// with history and comments) answer under 1 s cold and 100 ms warm.
+    #[test]
+    fn project_stats_on_1200_tasks() {
+        let test_fixtures = TestFixtures::new();
+        let tasks = test_fixtures.temp_dir.path().join(".tasks");
+        fs::create_dir_all(tasks.join("LOCA")).unwrap();
+        fs::write(tasks.join("config.yml"), "default:\n  project: LOCA\nissue:\n  states: [Todo, InProgress, Done]\n").unwrap();
+        let history: String = (1..=20)
+            .map(|day| format!("  - at: 2026-11-{day:02}T10:00:00Z\n    changes:\n      - field: status\n        old: Todo\n        new: InProgress\n"))
+            .collect();
+        let comments: String = (1..=10).map(|day| format!("  - date: 2026-11-{day:02}T11:00:00Z\n    text: {}\n", "progress note ".repeat(20))).collect();
+        for n in 1..=1200 {
+            let status = if n % 3 == 0 { "Done" } else { "Todo" };
+            fs::write(
+                tasks.join(format!("LOCA/{n}.yml")),
+                format!(
+                    "title: Task {n}\nstatus: {status}\npriority: Medium\ntype: Feature\ncreated: 2026-10-01T00:00:00Z\nmodified: 2026-11-20T00:00:00Z\ntags: [backend, t{}]\ndescription: |\n  {}\nhistory:\n{history}comments:\n{comments}",
+                    n % 25,
+                    "A paragraph of description. ".repeat(30)
+                ),
+            )
+            .unwrap();
+        }
+        // Files changed in the last two seconds are not indexed yet.
+        std::thread::sleep(Duration::from_millis(2_100));
+        let storage = lotar::Storage::open_read_only(&tasks);
+
+        let start = Instant::now();
+        let cold = lotar::services::project_service::ProjectService::stats(&storage, "LOCA");
+        perf_budget::check("project_stats_1200_cold", &start, Duration::from_secs(1));
+        assert_eq!((cold.open_count, cold.done_count), (800, 400));
+
+        lotar::storage::search::StorageSearch::clear_parse_cache();
+        let start = Instant::now();
+        let warm = lotar::services::project_service::ProjectService::stats(&storage, "LOCA");
+        perf_budget::check("project_stats_1200_warm", &start, Duration::from_millis(100));
+        assert_eq!((warm.open_count, warm.done_count, warm.recent_modified), (800, 400, cold.recent_modified));
+    }
+
     #[test]
     fn test_many_small_tasks_performance() {
         let test_fixtures = TestFixtures::new();

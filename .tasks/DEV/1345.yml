@@ -5,12 +5,13 @@ type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T21:16:49.662528+00:00
-modified: 2026-12-11T22:05:02.333371+00:00
+modified: 2026-12-11T22:17:20.425131+00:00
 relationships:
   depends_on:
   - DEV-1341
   related:
   - DEV-1341
+  parent: DEV-1335
 comments:
 - date: 2026-12-11T21:33:59.962024+00:00
   author: claude
@@ -78,3 +79,8 @@ history:
   - field: tags
     old: backend, waits
     new: backend
+- at: 2026-12-11T22:17:20.425131+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1335"}'

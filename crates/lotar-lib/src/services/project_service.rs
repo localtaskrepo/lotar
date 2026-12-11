@@ -1,10 +1,10 @@
 use crate::api_types::{ProjectDTO, ProjectStatsDTO, TaskValuesDTO};
 use crate::storage::manager::Storage;
-use crate::types::TaskChangeLogEntry;
 use crate::utils::time;
 use crate::utils::time::Rfc3339;
 use jiff::Timestamp;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::path::PathBuf;
 
 pub struct ProjectService;
 
@@ -28,32 +28,37 @@ impl ProjectService {
             .collect()
     }
 
+    /// Open and done counts, the latest activity and the ten most used tags
+    /// of a project's active tasks, from the task index: unchanged task
+    /// files are not parsed (DEV-1336).
     pub fn stats(storage: &Storage, name: &str) -> ProjectStatsDTO {
-        // Minimal placeholder; refine later as needed
-        let filter = crate::storage::TaskFilter { project: Some(name.to_string()), ..Default::default() };
-        let tasks = storage.search(&filter);
-        // DEV-21: project stats classify with THIS project's effective
-        // completion policy (explicit issue.done_states or the legacy
-        // inference over its resolved issue_states), not the global set.
-        let done_sets = crate::services::completion::resolve_task_done_sets(storage, tasks.iter().map(|(id, _)| id));
-        let (open, done) =
-            tasks.iter().fold(
-                (0_u64, 0_u64),
-                |(open_acc, done_acc), (id, task)| {
-                    if done_sets.is_done(id, &task.status) { (open_acc, done_acc + 1) } else { (open_acc + 1, done_acc) }
-                },
-            );
-
+        // DEV-21: each task classifies with its own project's completion
+        // policy, resolved once per (tasks root, project folder).
+        let mut done_sets: HashMap<(PathBuf, String), HashSet<String>> = HashMap::new();
+        let (mut open, mut done) = (0_u64, 0_u64);
         let mut latest: Option<Timestamp> = None;
         let mut tag_counts: HashMap<String, usize> = HashMap::new();
 
-        for (_, task) in tasks.iter() {
-            update_latest(&mut latest, &task.created);
-            update_latest(&mut latest, &task.modified);
-            task.history.iter().for_each(|entry| update_history_entry(&mut latest, entry));
-            task.comments.iter().for_each(|comment| update_latest(&mut latest, &comment.date));
+        for (id, summary, root) in storage.project_summaries_located(name) {
+            let prefix = crate::storage::TaskId::parse(&id).map(|parsed| parsed.project).unwrap_or_default();
+            let done_set = done_sets.entry((root, prefix)).or_insert_with_key(|(root, prefix)| {
+                crate::config::resolution::config_for_project(root, Some(prefix))
+                    .map(|config| crate::services::completion::effective_done_statuses(&config))
+                    .unwrap_or_default()
+            });
+            if done_set.contains(&summary.status.as_str().to_ascii_lowercase()) {
+                done += 1;
+            } else {
+                open += 1;
+            }
 
-            for tag in task.tags.iter() {
+            if let Some(at) = summary.latest.as_deref().and_then(|raw| time::parse_rfc3339(raw).ok())
+                && latest.is_none_or(|current| at > current)
+            {
+                latest = Some(at);
+            }
+
+            for tag in summary.tags.iter() {
                 let trimmed = tag.trim();
                 if trimmed.is_empty() {
                     continue;
@@ -114,17 +119,4 @@ impl ProjectService {
             custom_fields: fields.into_iter().map(|(name, values)| (name, values.into_iter().collect())).collect(),
         }
     }
-}
-
-fn update_latest(target: &mut Option<Timestamp>, value: &str) {
-    if let Ok(dt) = time::parse_rfc3339(value) {
-        let utc = dt;
-        if target.is_none_or(|current| utc > current) {
-            *target = Some(utc);
-        }
-    }
-}
-
-fn update_history_entry(target: &mut Option<Timestamp>, entry: &TaskChangeLogEntry) {
-    update_latest(target, &entry.at);
 }

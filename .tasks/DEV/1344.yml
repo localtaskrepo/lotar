@@ -1,11 +1,11 @@
 title: Activity feed cuts change values of exactly 200 characters to 199 and an ellipsis
-status: InProgress
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light-after-claude'
 created: 2026-12-11T21:16:19.593678+00:00
-modified: 2026-12-11T22:09:07.491543+00:00
+modified: 2026-12-11T22:09:17.608507+00:00
 relationships:
   depends_on:
   - DEV-1338
@@ -123,3 +123,12 @@ history:
   - field: tags
     old: backend
     new: backend, small-diff
+- at: 2026-12-11T22:09:17.608507+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'

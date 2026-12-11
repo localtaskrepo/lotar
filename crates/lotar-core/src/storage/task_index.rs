@@ -29,7 +29,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Bump when [`TaskSummary`] or the metadata key changes: older index files
 /// are then ignored and rebuilt. An index another lotar release wrote is
 /// rebuilt too, since it may parse task files differently.
-const INDEX_VERSION: u32 = 1;
+const INDEX_VERSION: u32 = 2;
 
 /// Files changed this recently before they were read are read again next
 /// time instead of trusted.
@@ -57,6 +57,10 @@ pub struct TaskSummary {
     /// The task's own `relationships.children`, as written.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub children: Vec<String>,
+    /// The newest of the task's created, modified, history and comment
+    /// times (RFC 3339), for project stats (DEV-1336).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest: Option<String>,
 }
 
 impl TaskSummary {
@@ -71,6 +75,7 @@ impl TaskSummary {
             moved_to: task.moved_to.clone(),
             parent: task.relationships.parent.clone(),
             children: task.relationships.children.clone(),
+            latest: latest_activity(task),
         }
     }
 
@@ -91,6 +96,19 @@ impl TaskSummary {
         task.relationships.children = self.children.clone();
         task
     }
+}
+
+/// The newest parseable time among the task's created, modified, history
+/// and comment times.
+fn latest_activity(task: &Task) -> Option<String> {
+    use crate::utils::time::Rfc3339;
+    [task.created.as_str(), task.modified.as_str()]
+        .into_iter()
+        .chain(task.history.iter().map(|entry| entry.at.as_str()))
+        .chain(task.comments.iter().map(|comment| comment.date.as_str()))
+        .filter_map(|raw| crate::utils::time::parse_rfc3339(raw).ok())
+        .max()
+        .map(|at| at.to_rfc3339())
 }
 
 /// What identifies a file's content without reading it. The in-memory

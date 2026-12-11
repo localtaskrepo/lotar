@@ -179,8 +179,16 @@ impl StorageSearch {
     /// the tasks root it was read from, in ID order: what scans that need a
     /// field or two of every task read instead of parsing them (DEV-1332).
     pub fn summaries_located(root_path: &Path) -> Vec<(String, crate::storage::task_index::TaskSummary, PathBuf)> {
-        let filter = TaskFilter::default();
-        let mut results: Vec<_> = Self::project_files(root_path, &filter)
+        Self::summaries_matching(root_path, &TaskFilter::default())
+    }
+
+    /// [`Self::summaries_located`] of one project's folders only (DEV-1336).
+    pub fn project_summaries_located(root_path: &Path, project: &str) -> Vec<(String, crate::storage::task_index::TaskSummary, PathBuf)> {
+        Self::summaries_matching(root_path, &TaskFilter { project: Some(project.to_string()), ..TaskFilter::default() })
+    }
+
+    fn summaries_matching(root_path: &Path, filter: &TaskFilter) -> Vec<(String, crate::storage::task_index::TaskSummary, PathBuf)> {
+        let mut results: Vec<_> = Self::project_files(root_path, filter)
             .into_iter()
             .flat_map(|(project_folder, project_path, root, files)| {
                 let summaries = crate::storage::task_index::summaries(&project_path, &files);

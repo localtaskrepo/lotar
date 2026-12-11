@@ -44,7 +44,6 @@ const ENDPOINTS: readonly EndpointBudget[] = [
         coldMs: 1_000,
         kb: 1,
         ticket: 'DEV-1336',
-        pending: 'DEV-1336',
     },
     {
         label: 'task list, one project',
