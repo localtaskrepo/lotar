@@ -1,11 +1,10 @@
 title: 'Task list takes 2 s for one project''s 45 KB: serve it from the in-memory index'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T20:10:02.703212+00:00
-modified: 2026-12-11T22:01:34.778309+00:00
+modified: 2026-12-11T22:05:41.562575+00:00
 relationships:
   blocks:
   - DEV-1346
@@ -17,6 +16,7 @@ relationships:
   - DEV-815
   - DEV-1346
   - DEV-1340
+  - DEV-1321
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:53:04.799522+00:00
@@ -98,8 +98,20 @@ comments:
       result: passed
       reason: https://github.com/localtaskrepo/lotar/actions/runs/48882733979
     next: 'Live check after the release: time /api/tasks/list on the standards server and write the numbers here'
+- date: 2026-12-11T22:05:25.883627+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: d2c9b0c97f58f73310137e49cb27a23060629e53
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26993b87c304cf8f992a7454edf2099c4bdfaa11d9772a50b3cdda64746ab3b0
+releases:
+- 29
 description: |-
   `GET /api/tasks/list?project=STD` (45 KB) took 2.0 s and the list across all projects (57 KB) 2.0 s, on the standards server (lotar 0.16.14, load around 40, 2026-12-11). The task list and board pages wait on it on every open and filter change. The task index (DEV-1333 is fixing its concurrent writes) should make this a lookup. Part of DEV-1335.
 
@@ -114,7 +126,6 @@ description: |-
   - [ ] Live check after the release, with the measurements written here.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-11T20:10:06.439216+00:00
   actor: claude
@@ -200,3 +211,36 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-11T22:05:24.139706+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T22:05:26.145994+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T22:05:27.997921+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-11T22:05:30.078603+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:05:40.155321+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:05:41.562575+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
+    new: backend

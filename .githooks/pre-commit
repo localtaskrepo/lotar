@@ -24,6 +24,29 @@ fi
 # Trailing whitespace and leftover conflict markers in the staged changes.
 git diff --cached --check || exit 1
 
+# Crates under 3 days old (DEV-1334): cargo has no setting that holds new versions back, so a commit that changes a
+# Cargo.lock runs the owner's shared supply-chain check on the staged lockfiles, as the standards gate does (STD-734).
+# It asks the registry (about a second); other commits skip it. Arguments for the urgent path or the owner's take
+# answers go in GATE_SUPPLY_CHAIN. A clone without ~/Development/standards skips it with a note.
+lockfiles=()
+while IFS= read -r -d '' file; do
+  case "$file" in
+    Cargo.lock | */Cargo.lock) lockfiles+=(--file "$file") ;;
+  esac
+done < <(git diff --cached --name-only -z)
+if [ "${#lockfiles[@]}" -gt 0 ]; then
+  supply_chain="$HOME/Development/standards/scripts/supply-chain.ts"
+  if [ -f "$supply_chain" ]; then
+    read -r -a supply_extra <<<"${GATE_SUPPLY_CHAIN:-}"
+    if ! node "$supply_chain" --staged "${lockfiles[@]}" "${supply_extra[@]+"${supply_extra[@]}"}"; then
+      echo "✗ Supply chain: hold back what it names (the command above), or run the urgent path"
+      exit 1
+    fi
+  else
+    echo "note: $supply_chain missing; skipped the 3-day release age check of the staged Cargo.lock"
+  fi
+fi
+
 # Tasks, configuration and TODO comments as this commit holds them (lotar verify, DEV-138): reads the index, writes
 # nothing, and blocks only on task errors the commit adds. Skipped when the lotar on PATH has no `verify` yet, or
 # the repository has no .tasks directory (the hook tests' fixture repos, DEV-1140).

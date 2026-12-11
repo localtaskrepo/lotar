@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:09:22.277206+00:00
-modified: 2026-12-11T21:43:59.120854+00:00
+modified: 2026-12-11T22:02:32.745271+00:00
 relationships:
   related:
   - DEV-1341
@@ -79,6 +79,12 @@ comments:
 - date: 2026-12-11T21:43:59.120854+00:00
   author: automation
   text: 'The queued @review-after-claude job didn''t start: DEV-1336 is assigned to @merge now.'
+- date: 2026-12-11T22:02:32.745271+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1336` onto `main` conflicts in `crates/lotar-core/src/storage/task_index.rs`, `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1336` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7d85ff6258f417ac45faee81c4825e36d1919a7d4fd219f731a8b5517d6d529
 description: |-

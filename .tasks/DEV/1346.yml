@@ -1,11 +1,11 @@
 title: 'Task list still 150–740 ms at load ~50: two stats per task file and rayon spin per request'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T21:36:40.228307+00:00
-modified: 2026-12-11T21:43:34.731567+00:00
+modified: 2026-12-11T22:05:36.475172+00:00
 relationships:
   depends_on:
   - DEV-1339
@@ -37,7 +37,6 @@ description: |-
   - [ ] Measured on a standards-sized copy at load ~40–50 and written here: STD under 150 ms, all projects under 300 ms.
 tags:
 - backend
-- waits
 history:
 - at: 2026-12-11T21:36:41.951401+00:00
   actor: claude
@@ -77,3 +76,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T22:05:36.475172+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, waits
+    new: backend

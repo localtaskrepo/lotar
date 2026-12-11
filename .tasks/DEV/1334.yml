@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T19:42:52.104063+00:00
-modified: 2026-12-11T21:47:09.676949+00:00
+modified: 2026-12-11T22:08:21.541373+00:00
 relationships:
   depends_on:
   - standards:STD-734
@@ -63,6 +63,45 @@ comments:
     - `prettier --check`, `oxlint` and `bash -n` passed on the changed files. `worktree.ts create` passed.
     - The skip note for a clone without standards is in place, so public clones can still commit. There are no stray files.
     - Findings: none. Not run: `npm test` and `npm run smoke` (the merge runs them).
+- date: 2026-12-11T22:08:21.541373+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` was refused:
+    ```
+    ✓ Rust: formatting and clippy
+    ✓ Frontend: typecheck, oxlint, ESLint and Prettier
+    To github.com:localtaskrepo/lotar.git
+     ! [remote rejected]     main -> main (cannot lock ref 'refs/heads/main': is at c8baec1936843cd286f4347b6e902b883b5c6de7 but expected a0a01dfe7352ba43362029014ac35fcc7c2b368a)
+    error: failed to push some refs to 'github.com:localtaskrepo/lotar.git'
+    ```.
+
+    - Rebased `agent/DEV-1334` onto `main` (`33f8b0502c68`): `5102cb5fa724`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `5102cb5fa724`: https://github.com/localtaskrepo/lotar/actions/runs/48883094739
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1334` onto `main` (`c8baec193684`): `936b51e6eda2`
+    - The CI run passed on `5102cb5fa724`, and the rebase onto `main` was clean: `936b51e6eda2` landed without a new run
+    - Fast-forwarded `main` to `936b51e6eda2`
+  report:
+    commits:
+    - hash: d2c9b0c97
+      what: 'DEV-1339 Task list takes 2 s for one project''s 45 KB: serve it from the in-memory index'
+    - hash: a0a01dfe7
+      what: 'DEV-1341 Perf budget in CI: time the main endpoints and count page requests on a standards-sized fixture'
+    - hash: c8baec193
+      what: 'DEV-1338 Activity feed: 50 items take 8 s and 437 KB; the default request returns 1.7 MB'
+    - hash: 936b51e6e
+      what: 'DEV-1334 Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48883094739, on `5102cb5fa724` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48883094739, on `5102cb5fa724` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48883094739, on `5102cb5fa724` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e6c35836929d34d210597720a91fc2c515b65d8d1c10d1f9530c7ea4ffe6f3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac10ea863a9313a86d3a96d6a85829e2c9e951cff60de9daf31fd8182b3484fe3

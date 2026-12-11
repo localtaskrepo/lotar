@@ -56,13 +56,44 @@ function scanner() {
     return spawnSync('betterleaks', ['version']).status === 0 ? 'betterleaks' : 'gitleaks';
 }
 
-function runHook(dir, hook, input = '') {
+function runHook(dir, hook, input = '', env = {}) {
     return spawnSync('bash', [path.join(ROOT, '.githooks', hook)], {
         cwd: dir,
         input,
         encoding: 'utf8',
-        env: gitEnv(),
+        env: { ...gitEnv(), ...env },
     });
+}
+
+// A HOME whose ~/Development/standards/scripts/supply-chain.ts stands in for the shared check (DEV-1334): it records
+// its arguments and refuses as the real one does for a crate under 3 days old, without asking a registry.
+function fakeStandardsHome(t) {
+    const home = mkdtempSync(path.join(tmpdir(), 'lotar-hooks-home-'));
+    t.after(() => rmSync(home, { recursive: true, force: true }));
+    const scripts = path.join(home, 'Development/standards/scripts');
+    mkdirSync(scripts, { recursive: true });
+    const calls = path.join(home, 'calls');
+    writeFileSync(
+        path.join(scripts, 'supply-chain.ts'),
+        `import { appendFileSync } from 'node:fs';
+appendFileSync(${JSON.stringify(calls)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+console.log('Cargo.lock: serde_json 1.0.200 under 3 days old');
+console.log('  cargo update -p serde_json@1.0.200 --precise 1.0.199');
+process.exit(1);
+`,
+    );
+    const recorded = () => {
+        try {
+            return readFileSync(calls, 'utf8')
+                .trim()
+                .split('\n')
+                .filter(Boolean)
+                .map((line) => JSON.parse(line));
+        } catch {
+            return [];
+        }
+    };
+    return { home, recorded };
 }
 
 function snapshot(dir) {
@@ -140,6 +171,38 @@ test('pre-commit reports oxlint findings and leaves partially staged files alone
     assert.match(result.stdout, /partially staged/);
     assert.match(result.stdout + result.stderr, /no-unused-vars/);
     assert.deepEqual(snapshot(dir), before);
+});
+
+test('pre-commit refuses a staged Cargo.lock the shared supply-chain check holds back (DEV-1334)', (t) => {
+    const dir = fixtureRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const { home, recorded } = fakeStandardsHome(t);
+    writeFileSync(path.join(dir, 'Cargo.lock'), 'version = 4\n');
+    git(dir, 'add', 'Cargo.lock');
+    const result = runHook(dir, 'pre-commit', '', { HOME: home, GATE_SUPPLY_CHAIN: '--urgent serde_json' });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /cargo update -p serde_json@1\.0\.200 --precise 1\.0\.199/);
+    assert.match(result.stdout, /Supply chain: hold back what it names/);
+    assert.deepEqual(recorded(), [['--staged', '--file', 'Cargo.lock', '--urgent', 'serde_json']]);
+});
+
+test('pre-commit runs no supply-chain check without a lockfile change, and skips it without standards (DEV-1334)', (t) => {
+    const dir = fixtureRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const { home, recorded } = fakeStandardsHome(t);
+    writeFileSync(path.join(dir, 'view/ok.ts'), "export const value = 'still ok'\n");
+    git(dir, 'add', 'view/ok.ts');
+    const plain = runHook(dir, 'pre-commit', '', { HOME: home });
+    assert.equal(plain.status, 0, plain.stdout + plain.stderr);
+    assert.deepEqual(recorded(), []);
+
+    const empty = mkdtempSync(path.join(tmpdir(), 'lotar-hooks-home-'));
+    t.after(() => rmSync(empty, { recursive: true, force: true }));
+    writeFileSync(path.join(dir, 'Cargo.lock'), 'version = 4\n');
+    git(dir, 'add', 'Cargo.lock');
+    const clone = runHook(dir, 'pre-commit', '', { HOME: empty });
+    assert.equal(clone.status, 0, clone.stdout + clone.stderr);
+    assert.match(clone.stdout, /supply-chain\.ts missing; skipped the 3-day release age check/);
 });
 
 test('pre-push skips all checks when only non-code files changed', (t) => {

@@ -1,11 +1,11 @@
 title: Perf budget spec fails a local smoke run under agent load when the worktree has only a release binary
-status: Blocked
+status: InProgress
 priority: Low
 type: Chore
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T21:16:49.662528+00:00
-modified: 2026-12-11T21:34:09.352308+00:00
+modified: 2026-12-11T22:05:02.333371+00:00
 relationships:
   depends_on:
   - DEV-1341
@@ -30,7 +30,6 @@ description: |-
   - [ ] CI still enforces the times with the 2x margin.
 tags:
 - backend
-- waits
 history:
 - at: 2026-12-11T21:16:50.735498+00:00
   actor: claude
@@ -70,3 +69,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T22:05:02.333371+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, waits
+    new: backend

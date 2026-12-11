@@ -1,11 +1,10 @@
 title: 'Activity feed: 50 items take 8 s and 437 KB; the default request returns 1.7 MB'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T20:09:49.265218+00:00
-modified: 2026-12-11T21:42:06.008937+00:00
+modified: 2026-12-11T22:04:46.462751+00:00
 relationships:
   blocks:
   - DEV-1344
@@ -13,6 +12,7 @@ relationships:
   - DEV-1341
   - DEV-1333
   - DEV-1344
+  - DEV-1321
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:51:44.770292+00:00
@@ -67,8 +67,56 @@ comments:
     - Minor, filed as DEV-1344: `feed_value` (`audit_service.rs:279`) also cuts a value of exactly 200 characters, to 199 characters plus `…`. `openapi.json` says only values longer than 200 are cut.
     - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok). `cargo nextest run --workspace -E 'test(dev1338) | test(dev276) | test(activity) | test(blob_batch) | test(audit)'`: 11/11 passed. `cargo clippy --workspace --all-targets -- -D warnings`: clean. `rustfmt --check` and `prettier --check` on the changed files: clean.
     - Not rerun: the full suites and smoke (the merge runs them), and the timing on standards' history (the fix agent measured 145–205 ms and 43 KB).
+- date: 2026-12-11T22:02:25.740257+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1338` is in `main`.
+
+    - Rebased `agent/DEV-1338` onto `main` (`4e371a41b0e0`): `9296ee7cf079`
+    - Waited 8 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `9296ee7cf079`: https://github.com/localtaskrepo/lotar/actions/runs/48881953511
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1338` onto `main` (`a0a01dfe7352`): `efff0dbf2105`
+    - The CI run passed on `9296ee7cf079`, and the rebase onto `main` was clean: `efff0dbf2105` landed without a new run
+    - Fast-forwarded `main` to `efff0dbf2105`
+    - Amended the pending `.tasks` changes into the merged commit: `c8baec193684`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 33f8b0502
+      what: DEV-1306 Document the instance record fallback in the environment variable reference
+    - hash: d2c9b0c97
+      what: 'DEV-1339 Task list takes 2 s for one project''s 45 KB: serve it from the in-memory index'
+    - hash: a0a01dfe7
+      what: 'DEV-1341 Perf budget in CI: time the main endpoints and count page requests on a standards-sized fixture'
+    - hash: c8baec193
+      what: 'DEV-1338 Activity feed: 50 items take 8 s and 437 KB; the default request returns 1.7 MB'
+    - hash: 936b51e6e
+      what: 'DEV-1334 Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48881953511, on `9296ee7cf079` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48881953511, on `9296ee7cf079` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48881953511, on `9296ee7cf079` before a clean rebase'
+- date: 2026-12-11T22:04:27.859972+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: c8baec1936843cd286f4347b6e902b883b5c6de7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e18a6e903f3728bac56e8202d6e7d96ad36c1a36be8881ba1dc607b6e35dbc5
+releases:
+- 29
 description: |-
   The activity feed is slow and large. `GET /api/activity/feed?limit=50` took 8.3 s and returned 437 KB, and without parameters it returned 1.7 MB in 2 s (standards server, lotar 0.16.14, load around 40, 2026-12-11). Fifty items shouldn't weigh 437 KB, and the limit doesn't make the request faster, which suggests a full history walk per request. Caller: `view/composables/useActivity.ts`. Part of DEV-1335.
 
@@ -162,3 +210,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1344"]}'
+- at: 2026-12-11T22:02:26.703361+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-11T22:04:25.794609+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T22:04:28.176658+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T22:04:30.209458+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-11T22:04:32.795135+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:04:44.771515+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:04:46.462751+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
+    new: backend

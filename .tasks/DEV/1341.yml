@@ -1,11 +1,10 @@
 title: 'Perf budget in CI: time the main endpoints and count page requests on a standards-sized fixture'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T20:10:46.622327+00:00
-modified: 2026-12-11T22:02:01.881764+00:00
+modified: 2026-12-11T22:05:13.078542+00:00
 relationships:
   blocks:
   - DEV-1345
@@ -134,6 +133,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48882039597, on `da83df0e5edc` before a clean rebase'
+- date: 2026-12-11T22:04:52.470140+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e441e58be5a62a33aa6601556accb102c85a3976633ebc3f8ab2c8aa9be5566
 description: |-
@@ -155,7 +157,6 @@ description: |-
   - [ ] CI's Quality Assurance smoke job runs it (it runs with the release binary), and docs/developers/performance-budgets.md says how to run it locally.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-11T20:10:50.918223+00:00
   actor: claude
@@ -231,3 +232,26 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-11T22:04:54.524577+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-11T22:04:56.935729+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:05:09.690587+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:05:13.078542+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
+    new: backend

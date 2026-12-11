@@ -1,11 +1,11 @@
 title: Activity feed cuts change values of exactly 200 characters to 199 and an ellipsis
-status: Blocked
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T21:16:19.593678+00:00
-modified: 2026-12-11T21:42:21.666767+00:00
+modified: 2026-12-11T22:09:07.491543+00:00
 relationships:
   depends_on:
   - DEV-1338
@@ -21,6 +21,31 @@ comments:
     - Fixing it on main now would conflict with or duplicate that commit, so this ticket now depends on DEV-1338 and is tagged `waits`.
     - "Done when" sharpened: 201+ characters become 199 characters + `…` (200 total), as DEV-1338's test already expects.
     - Next: once DEV-1338 is on main, change the check to `value.chars().count() > 200` and add the 199/200/201 test.
+- date: 2026-12-11T22:09:07.491543+00:00
+  author: claude
+  text: |-
+    Fixed: feed values of exactly 200 characters stay whole; longer ones become 199 + `…`.
+
+    - `feed_value` in `crates/lotar-lib/src/services/audit_service.rs` now cuts only when a 201st character exists.
+    - New unit test `feed_values_are_cut_only_when_longer_than_the_limit`: none, 199, 200, 201 `é` characters.
+    - DEV-1338's `long_change_values_are_cut` still passes (300 → 200 with `…`).
+    - Rebased onto main (`936b51e6e`), no overlap; `waits` removed, `small-diff` added (15+/2-).
+  report:
+    commits:
+    - hash: 4714f7d51
+      what: cut feed values only above 200 characters, unit test 199/200/201
+    checks:
+    - command: cargo nextest run --workspace -E 'test(dev1338_feed_limit_test) | test(feed_values_are_cut)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52b3e843f9bdd0b0eafcf2ef9fa031f688f69b3c7b92541fde349fc0ca598241
 description: |-
@@ -38,7 +63,7 @@ description: |-
   - [ ] A test covers 199, 200 and 201 characters, with multi-byte characters.
 tags:
 - backend
-- waits
+- small-diff
 history:
 - at: 2026-12-11T21:16:24.236535+00:00
   actor: claude
@@ -83,3 +108,18 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T22:04:38.913580+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, waits
+    new: backend
+- at: 2026-12-11T22:09:07.356387+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, small-diff

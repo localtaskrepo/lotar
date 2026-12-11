@@ -11,6 +11,11 @@ npm run hooks:install   # sets git config core.hooksPath .githooks
 stashes anything:
 - Secrets: betterleaks or gitleaks on the staged changes (`.gitleaks.toml`), when one is installed
 - Whitespace: `git diff --cached --check` (trailing whitespace, conflict markers)
+- Crates under 3 days old (DEV-1334): a commit that changes `Cargo.lock` runs the owner's shared check
+  `~/Development/standards/scripts/supply-chain.ts --staged --file Cargo.lock` (the registry, about a second) and
+  is refused with the `cargo update -p <crate>@<new> --precise <old>` that holds the version back; the urgent path
+  passes its arguments in `GATE_SUPPLY_CHAIN`. Other commits skip it; a clone without the standards repo skips it
+  with a note
 - Rust: `rustfmt --check` on staged `.rs` files
 - Frontend: Prettier check and oxlint on staged TypeScript/Vue/JS files, ESLint on staged Vue files (templates)
 - Tasks: `lotar verify --staged` (when the `lotar` on PATH has it): configuration and relationship errors the
