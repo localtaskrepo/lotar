@@ -1710,36 +1710,49 @@ fn a_failed_or_missing_clone_leaves_a_cold_build() {
 
 /// DEV-1257: a new worktree clones the main checkout's `node_modules` where
 /// the lockfile is the same (the root); where it differs (`app/`, changed in
-/// the main checkout), the install fills it.
+/// the main checkout), from an earlier worktree whose lockfile is the same
+/// (DEV-1331), and without one the install fills it (`web/`).
 #[test]
 fn a_new_worktree_clones_node_modules_where_the_lockfile_matches() {
     common::require_git();
     let (fixture, ticket) = setup("exit 0", true);
     let root = fixture.get_temp_path();
-    fs::create_dir_all(root.join("app")).unwrap();
     fs::write(root.join(".gitignore"), "node_modules/\n").unwrap();
-    fs::write(root.join("package-lock.json"), "{\"lockfileVersion\": 3}\n").unwrap();
-    fs::write(root.join("app/package-lock.json"), "{\"lockfileVersion\": 3}\n").unwrap();
-    git(root, &["add", ".gitignore", "package-lock.json", "app/package-lock.json"]);
-    git(root, &["commit", "-m", "Add lockfiles"]);
-    for dir in [root.to_path_buf(), root.join("app")] {
-        fs::create_dir_all(dir.join("node_modules/dep")).unwrap();
-        fs::write(dir.join("node_modules/dep/index.js"), "main").unwrap();
+    for dir in [root.to_path_buf(), root.join("app"), root.join("web")] {
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("package-lock.json"), "{\"lockfileVersion\": 3}\n").unwrap();
     }
-    fs::write(root.join("app/package-lock.json"), "{\"lockfileVersion\": 3, \"changed\": true}\n").unwrap();
+    git(root, &["add", ".gitignore", "package-lock.json", "app/package-lock.json", "web/package-lock.json"]);
+    git(root, &["commit", "-m", "Add lockfiles"]);
+    let elsewhere = tempfile::tempdir().unwrap();
+    let earlier = elsewhere.path().join("earlier");
+    git(root, &["worktree", "add", "-b", "earlier", earlier.to_str().unwrap()]);
+    for (dir, from) in [(root.to_path_buf(), "main"), (root.join("app"), "main"), (root.join("web"), "main"), (earlier.join("app"), "earlier")] {
+        fs::create_dir_all(dir.join("node_modules/dep")).unwrap();
+        fs::write(dir.join("node_modules/dep/index.js"), from).unwrap();
+    }
+    for dir in [root.join("app"), root.join("web")] {
+        fs::write(dir.join("package-lock.json"), "{\"lockfileVersion\": 3, \"changed\": true}\n").unwrap();
+    }
     let job = run_build_output_job(&fixture, &ticket);
     assert_eq!(job.status, "completed", "{:?}", job.last_message);
     let worktree = Path::new(job.worktree_path.as_deref().unwrap());
-    let left = "No node_modules cloned, the install fills them: `app` (its package-lock.json differs from the main checkout's)";
-    assert!(!worktree.join("app/node_modules").exists(), "a different lockfile gets no clone");
+    let left = "`web` (not from the main checkout: its package-lock.json differs; no earlier worktree on this volume has the same lockfiles and node_modules)";
+    assert!(!worktree.join("web/node_modules").exists(), "a different lockfile gets no clone");
     if cfg!(target_os = "macos") {
         assert_eq!(fs::read_to_string(worktree.join("node_modules/dep/index.js")).unwrap(), "main");
+        assert_eq!(fs::read_to_string(worktree.join("app/node_modules/dep/index.js")).unwrap(), "earlier");
         let note = job_note(&job, "Cloned node_modules").unwrap();
-        assert!(note.contains("Cloned node_modules from the main checkout (copy-on-write) in `.`."), "{note}");
-        assert!(note.contains(left), "{note}");
+        let from_earlier = format!("`app` from {}", fs::canonicalize(&earlier).unwrap().display());
+        assert!(note.contains("Cloned node_modules (copy-on-write) in `.` from the main checkout, "), "{note}");
+        assert!(note.contains(&from_earlier), "{note}");
+        assert!(note.contains(&format!("No node_modules cloned, the install fills them: {left}")), "{note}");
     } else {
         assert!(!worktree.join("node_modules").exists(), "no full copy without clonefile");
-        assert!(job_note(&job, "`.` (the clone failed: ").is_some());
+        assert!(!worktree.join("app/node_modules").exists(), "no full copy without clonefile");
+        let note = job_note(&job, "No node_modules cloned").unwrap();
+        assert!(note.contains("`.` (the clone from the main checkout failed: "), "{note}");
+        assert!(note.contains(left), "{note}");
     }
     assert!(root.join("node_modules/dep/index.js").exists(), "the source stays");
 }

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-10T21:04:53.721615+00:00
+modified: 2026-12-11T20:05:12.996564+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
@@ -373,6 +373,17 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-wait
+- date: 2026-12-11T20:05:12.974599+00:00
+  author: mallox
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    (answered in INBOX-3581)
+  answer:
+    to: 2026-12-10T04:53:50.349239+00:00
+    choice:
+    - live-wait
+    note: (answered in INBOX-3581)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T10:41:37.735548+00:00
-modified: 2026-12-11T19:37:02.717880+00:00
+modified: 2026-12-11T20:01:54.723695+00:00
 relationships:
   blocks:
   - DEV-1306
@@ -510,6 +510,30 @@ comments:
     - Tried by hand in a scratch hub: `config show --explain` in the served folder showed `assignee: hubperson # (instance)` with the hub running and after it was killed, and no value before the hub had first run.
     - Docs: the links `serve.md#hub` and `#writes-through-the-instance` work. serve.md says a missing record needs `LOTAR_INSTANCE_DIR`.
     - `node ~/Development/standards/scripts/worktree.ts create` ran with no errors. No new findings and no tickets filed. DEV-1314 and DEV-1306 already cover the follow-ups.
+- date: 2026-12-11T20:01:53.240773+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1304` is in `main`.
+
+    - Rebased `agent/DEV-1304` onto `main` (`038df8184987`): `de71bd222422`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `de71bd222422`: https://github.com/localtaskrepo/lotar/actions/runs/48862249538
+    - Fast-forwarded `main` to `de71bd222422`
+    - Amended the pending `.tasks` changes into the merged commit: `b99752291714`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: b99752291
+      what: DEV-1304 A served folder's CLI finds its instance's shared automation rules without LOTAR_INSTANCE_DIR
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48862249538'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48862249538'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48862249538'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c61f7f5d36d4056d22ea1fe79ed745ffafb2fa025e76a797b046a103eb0cc60
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4829b33ddaf8c112cbf65e40d8a060047ab3bd9a6276e49a7404ca747b95cd
@@ -542,11 +566,8 @@ description: |-
   - [ ] docs/help/automation.md (Shared rules of a hub) and serve.md say how the CLI finds the instance, and that a missing record (cache cleared, hub never started) needs `LOTAR_INSTANCE_DIR`.
 tags:
 - backend
-- review-returned
-- review-returned-twice
-- review-returned-thrice
 - automation-limit-reached
-- retry-fable
+- live-pending
 history:
 - at: 2026-12-10T10:41:39.974990+00:00
   actor: claude
@@ -886,3 +907,9 @@ history:
   - field: tags
     old: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable, review-passed
     new: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable
+- at: 2026-12-11T20:01:54.723695+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable
+    new: backend, automation-limit-reached, live-pending
