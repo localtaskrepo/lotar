@@ -3248,7 +3248,7 @@
     "/api/activity/feed": {
       "get": {
         "summary": "List recent activity feed entries",
-        "description": "Aggregates git commits touching task files into enriched feed items, including per-task change breakdowns.",
+        "description": "Aggregates git commits touching task files into enriched feed items, including per-task change breakdowns. Change values longer than 200 characters are cut and end in an ellipsis.",
         "parameters": [
           {
             "name": "since",
@@ -3287,9 +3287,10 @@
               "type": "integer",
               "format": "int32",
               "minimum": 1,
-              "default": 200
+              "maximum": 1000,
+              "default": 50
             },
-            "description": "Maximum number of feed items to return."
+            "description": "Maximum number of feed items to return, newest first (one item per commit and task). Values outside 1-1000 return 400."
           }
         ],
         "responses": {

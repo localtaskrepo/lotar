@@ -75,6 +75,12 @@ fn unknown_resources_and_wrong_methods_are_not_200s() {
     assert_eq!(status, 400);
     let (status, _) = api.call("GET", "/api/activity/series", &[("since", "garbage")], b"");
     assert_eq!(status, 400);
+    // The feed's limit counts items from 1 to 1000 (DEV-1338).
+    for bad in ["0", "1001", "many"] {
+        let (status, body) = api.call("GET", "/api/activity/feed", &[("limit", bad)], b"");
+        assert_eq!(status, 400, "limit={bad}: {body}");
+        assert!(body.to_string().contains("Invalid limit"), "limit={bad}: {body}");
+    }
 }
 
 #[test]

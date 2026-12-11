@@ -271,6 +271,20 @@ fn extract_new_history_entries(previous: &[TaskChangeLogEntry], current: &[TaskC
     current.iter().filter(|entry| !seen.contains(&history_signature(entry))).cloned().collect()
 }
 
+/// The longest change value a feed item carries, in characters: the feed
+/// shows values inline, and a ticket's own history keeps them whole (DEV-1338).
+const FEED_VALUE_MAX_CHARS: usize = 200;
+
+/// `value` cut to [`FEED_VALUE_MAX_CHARS`], ending in `…` when cut.
+fn feed_value(value: Option<String>) -> Option<String> {
+    let mut value = value?;
+    if let Some((cut, _)) = value.char_indices().nth(FEED_VALUE_MAX_CHARS - 1) {
+        value.truncate(cut);
+        value.push('…');
+    }
+    Some(value)
+}
+
 fn to_feed_history_entry(entry: TaskChangeLogEntry) -> ActivityFeedHistoryEntry {
     ActivityFeedHistoryEntry {
         at: entry.at,
@@ -280,7 +294,7 @@ fn to_feed_history_entry(entry: TaskChangeLogEntry) -> ActivityFeedHistoryEntry 
             .into_iter()
             .map(|change: TaskChange| {
                 let TaskChange { field, old, new } = change;
-                ActivityFeedChange { kind: classify_change(&field).to_string(), field, old, new }
+                ActivityFeedChange { kind: classify_change(&field).to_string(), field, old: feed_value(old), new: feed_value(new) }
             })
             .collect(),
     }
@@ -359,7 +373,7 @@ impl AuditService {
         until: Option<Timestamp>,
         with_message: bool,
         name_only: bool,
-        max_commits: usize,
+        page: Option<std::ops::Range<usize>>,
         pathspecs: &[PathBuf],
     ) -> Result<String, String> {
         let mut cmd = crate::utils::git::git_command(repo_root);
@@ -371,8 +385,9 @@ impl AuditService {
         if let Some(u) = until {
             cmd.arg(format!("--until={}", u.to_rfc3339()));
         }
-        if max_commits > 0 {
-            cmd.arg(format!("--max-count={}", max_commits));
+        if let Some(page) = page {
+            cmd.arg(format!("--skip={}", page.start));
+            cmd.arg(format!("--max-count={}", page.len()));
         }
         if name_only {
             cmd.arg("--name-only");
@@ -553,7 +568,7 @@ impl AuditService {
         since: Timestamp,
         until: Timestamp,
         project_filter: Option<&str>,
-        max_commits: usize,
+        limit: usize,
     ) -> Result<Vec<ActivityFeedItem>, String> {
         let tasks_root_abs = repo_root.join(tasks_rel);
         let tasks_tracked = Self::tasks_are_tracked(repo_root, tasks_rel);
@@ -577,13 +592,48 @@ impl AuditService {
             None
         };
 
-        let commits = Self::collect_commits(repo_root, since, until, max_commits, path_filters.as_deref().unwrap_or_default())?;
-
-        if tasks_tracked {
-            Self::build_tracked_activity_feed(repo_root, tasks_rel, commits, project_filter, BlobBatch::spawn(repo_root).ok())
+        let path_filters = path_filters.unwrap_or_default();
+        let mut feed = if tasks_tracked {
+            Self::newest_tracked_activity(repo_root, tasks_rel, since, until, project_filter, limit, &path_filters)?
         } else {
-            Self::build_untracked_activity_feed(&tasks_root_abs, tasks_rel, commits, since, until, project_filter)
+            // Untracked history comes from the files; commits only name the
+            // entries, so the newest `limit` of them are enough.
+            let commits = Self::collect_commits(repo_root, since, until, 0..limit, &path_filters)?;
+            Self::build_untracked_activity_feed(&tasks_root_abs, tasks_rel, commits, since, until, project_filter)?
+        };
+        feed.truncate(limit);
+        Ok(feed)
+    }
+
+    /// The newest `limit` feed items of tracked tickets: the window's commits
+    /// in pages from the newest, so a small limit reads few ticket files
+    /// instead of every commit of the window (DEV-1338).
+    fn newest_tracked_activity(
+        repo_root: &Path,
+        tasks_rel: &Path,
+        since: Timestamp,
+        until: Timestamp,
+        project_filter: Option<&str>,
+        limit: usize,
+        path_filters: &[PathBuf],
+    ) -> Result<Vec<ActivityFeedItem>, String> {
+        // One `git cat-file --batch` process serves every blob in the window
+        // instead of two `git show` spawns per (commit, file) (DEV-292).
+        let mut blobs = BlobBatch::spawn(repo_root).ok();
+        let mut feed = Vec::new();
+        let mut page = 0..limit.max(50);
+        loop {
+            let commits = Self::collect_commits(repo_root, since, until, page.clone(), path_filters)?;
+            let last_page = commits.len() < page.len();
+            Self::add_tracked_activity(&mut feed, limit, repo_root, tasks_rel, commits, project_filter, &mut blobs)?;
+            if last_page || feed.len() >= limit {
+                break;
+            }
+            page = page.end..page.end + page.len() * 2;
         }
+        // Stable: commits of the same second keep git's order, newest first.
+        feed.sort_by_key(|item| std::cmp::Reverse(item.date));
+        Ok(feed)
     }
 
     fn tasks_are_tracked(repo_root: &Path, tasks_rel: &Path) -> bool {
@@ -619,10 +669,10 @@ impl AuditService {
         repo_root: &Path,
         since: Timestamp,
         until: Timestamp,
-        max_commits: usize,
+        page: std::ops::Range<usize>,
         path_filters: &[PathBuf],
     ) -> Result<Vec<ParsedCommit>, String> {
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), true, true, max_commits, path_filters)?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), true, true, Some(page), path_filters)?;
 
         let mut commits: Vec<ParsedCommit> = Vec::new();
         let mut current: Option<ParsedCommit> = None;
@@ -657,18 +707,21 @@ impl AuditService {
         Ok(commits)
     }
 
-    fn build_tracked_activity_feed(
+    /// Appends the items of `commits`, newest first as git lists them, until
+    /// `feed` holds `limit` items; a commit's items are added whole.
+    fn add_tracked_activity(
+        feed: &mut Vec<ActivityFeedItem>,
+        limit: usize,
         repo_root: &Path,
         tasks_rel: &Path,
         commits: Vec<ParsedCommit>,
         project_filter: Option<&str>,
-        // One `git cat-file --batch` process serves every blob in the window
-        // instead of two `git show` spawns per (commit, file) (DEV-292).
-        mut blobs: Option<BlobBatch>,
-    ) -> Result<Vec<ActivityFeedItem>, String> {
-        let mut feed: Vec<ActivityFeedItem> = Vec::new();
-
+        blobs: &mut Option<BlobBatch>,
+    ) -> Result<(), String> {
         for commit in commits.into_iter() {
+            if feed.len() >= limit {
+                break;
+            }
             if commit.files.is_empty() {
                 continue;
             }
@@ -690,8 +743,8 @@ impl AuditService {
                     continue;
                 }
 
-                let current_task = Self::load_task_version_batched(&mut blobs, repo_root, &commit.sha, file_rel)?;
-                let previous_task = Self::load_task_version_batched(&mut blobs, repo_root, &format!("{}^", commit.sha), file_rel)?;
+                let current_task = Self::load_task_version_batched(blobs, repo_root, &commit.sha, file_rel)?;
+                let previous_task = Self::load_task_version_batched(blobs, repo_root, &format!("{}^", commit.sha), file_rel)?;
 
                 let current_history = current_task.as_ref().map(activity_entries).unwrap_or_default();
                 let previous_history = previous_task.as_ref().map(activity_entries).unwrap_or_default();
@@ -721,17 +774,14 @@ impl AuditService {
                 entry.history.extend(new_entries.into_iter().map(to_feed_history_entry));
             }
 
-            for mut item in per_task.into_values() {
+            let mut items: Vec<ActivityFeedItem> = per_task.into_values().filter(|item| !item.history.is_empty()).collect();
+            items.sort_by(|a, b| b.task_id.cmp(&a.task_id));
+            for mut item in items {
                 item.history.sort_by(|a, b| a.at.cmp(&b.at));
-                if !item.history.is_empty() {
-                    feed.push(item);
-                }
+                feed.push(item);
             }
         }
-
-        feed.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| b.commit.cmp(&a.commit)).then_with(|| b.task_id.cmp(&a.task_id)));
-
-        Ok(feed)
+        Ok(())
     }
 
     fn build_untracked_activity_feed(
@@ -998,7 +1048,7 @@ impl AuditService {
             }
         }
 
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, true, 0, &[tasks_rel.to_path_buf()])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, true, None, &[tasks_rel.to_path_buf()])?;
 
         let mut summaries: HashMap<String, ChangedTaskSummary> = HashMap::new();
         let mut current_commit: Option<(String, String, String, Timestamp)> = None; // (sha, author, email, date)
@@ -1079,7 +1129,7 @@ impl AuditService {
         project_filter: Option<&str>,
     ) -> Result<Vec<AuthorActivity>, String> {
         let pathspec = Self::resolve_project_pathspec(tasks_rel, project_filter)?;
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, false, 0, &[pathspec])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, false, None, &[pathspec])?;
 
         let mut map: HashMap<(String, String), AuthorActivity> = HashMap::new();
         for line in stdout.lines() {
@@ -1119,7 +1169,7 @@ impl AuditService {
         // If grouping by project we need file names; otherwise headers suffice
         let name_only = matches!(group_by, GroupBy::Project);
         let pathspec = Self::resolve_project_pathspec(tasks_rel, project_filter)?;
-        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, name_only, 0, &[pathspec])?;
+        let stdout = Self::run_git_log(repo_root, Some(since), Some(until), false, name_only, None, &[pathspec])?;
         let mut map: std::collections::HashMap<String, ActivityItem> = std::collections::HashMap::new();
         let mut current: Option<(String, String, String, Timestamp)> = None;
         let mut touched_projects: std::collections::HashSet<String> = std::collections::HashSet::new();
@@ -1358,7 +1408,7 @@ mod blob_batch_tests {
             message: "m".to_string(),
             files: vec![PathBuf::from(".tasks/DEV/1.yml")],
         };
-        let error = AuditService::build_tracked_activity_feed(dir.path(), Path::new(".tasks"), vec![commit], None, Some(blobs))
+        let error = AuditService::add_tracked_activity(&mut Vec::new(), 50, dir.path(), Path::new(".tasks"), vec![commit], None, &mut Some(blobs))
             .expect_err("a hanging cat-file must fail the feed");
         assert!(error.contains("did not finish"), "{error}");
         let pid = std::fs::read_to_string(&pid_file).expect("pid file");

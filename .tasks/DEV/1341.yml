@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:10:46.622327+00:00
-modified: 2026-12-11T21:33:59.383713+00:00
+modified: 2026-12-11T22:02:01.881764+00:00
 relationships:
   blocks:
   - DEV-1345
@@ -102,6 +102,38 @@ comments:
     - **Also passed:** `npx prettier --check` and `npx oxlint` on the changed files, and `tsc --project smoke/tsconfig.json --noEmit`. `worktree.ts create` passed.
     - **Filed:** [DEV-1345](https://lotar.pyxzl.net/task/DEV-1345). A worktree with only `target/release` (as this one has) enforces the times in a local `npm run smoke`, so the run fails under agent load.
     - Not a change to instructions or checks policy, so no Predicts / Must not change lines were needed.
+- date: 2026-12-11T22:02:01.030890+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1341` is in `main`.
+
+    - Rebased `agent/DEV-1341` onto `main` (`4e371a41b0e0`): `da83df0e5edc`
+    - Waited 7 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `da83df0e5edc`: https://github.com/localtaskrepo/lotar/actions/runs/48882039597
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1341` onto `main` (`d2c9b0c97f58`): `4e5785cb0bc0`
+    - The CI run passed on `da83df0e5edc`, and the rebase onto `main` was clean: `4e5785cb0bc0` landed without a new run
+    - Fast-forwarded `main` to `4e5785cb0bc0`
+    - Amended the pending `.tasks` changes into the merged commit: `a0a01dfe7352`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 33f8b0502
+      what: DEV-1306 Document the instance record fallback in the environment variable reference
+    - hash: d2c9b0c97
+      what: 'DEV-1339 Task list takes 2 s for one project''s 45 KB: serve it from the in-memory index'
+    - hash: a0a01dfe7
+      what: 'DEV-1341 Perf budget in CI: time the main endpoints and count page requests on a standards-sized fixture'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48882039597, on `da83df0e5edc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48882039597, on `da83df0e5edc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48882039597, on `da83df0e5edc` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e441e58be5a62a33aa6601556accb102c85a3976633ebc3f8ab2c8aa9be5566
 description: |-
@@ -123,6 +155,7 @@ description: |-
   - [ ] CI's Quality Assurance smoke job runs it (it runs with the release binary), and docs/developers/performance-budgets.md says how to run it locally.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-11T20:10:50.918223+00:00
   actor: claude
@@ -192,3 +225,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1345"]}'
+- at: 2026-12-11T22:02:01.881764+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
