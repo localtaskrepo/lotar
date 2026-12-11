@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:09:22.277206+00:00
-modified: 2026-12-11T22:20:01.668622+00:00
+modified: 2026-12-11T22:38:39.982426+00:00
 relationships:
+  depends_on:
+  - DEV-1321
   related:
   - DEV-1341
   - DEV-1333
@@ -110,6 +112,9 @@ comments:
       result: passed
       reason: 'CI run https://github.com/localtaskrepo/lotar/actions/runs/48885214677 on 43475aaad (same code); perf budget: project stats cold 743 ms, warm 21 ms'
     next: After the release, time /api/projects/stats?project=LOCA on the standards server (target under 200 ms) and write it in the ticket
+- date: 2026-12-11T22:38:39.982426+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1321 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7d85ff6258f417ac45faee81c4825e36d1919a7d4fd219f731a8b5517d6d529
 description: |-
@@ -218,3 +223,8 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-11T22:38:29.928496+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1321"]}'

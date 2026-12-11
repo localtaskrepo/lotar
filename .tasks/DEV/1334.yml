@@ -5,12 +5,13 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T19:42:52.104063+00:00
-modified: 2026-12-11T22:19:41.667254+00:00
+modified: 2026-12-11T22:38:56.669651+00:00
 relationships:
   depends_on:
   - standards:STD-734
   related:
   - DEV-1338
+  - DEV-1321
 comments:
 - date: 2026-12-11T19:44:05.120608+00:00
   author: claude
@@ -131,9 +132,21 @@ comments:
     - command: npm run -s test:hooks
       result: passed
       reason: 10/10 on main after push
+- date: 2026-12-11T22:38:55.962441+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 1c4a56cbf9e385ac7cf42cf5073483e731c40978
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e6c35836929d34d210597720a91fc2c515b65d8d1c10d1f9530c7ea4ffe6f3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac10ea863a9313a86d3a96d6a85829e2c9e951cff60de9daf31fd8182b3484fe3
+releases:
+- 29
 description: |-
   Found in the STD-734 review (standards, comment #17, codex, 2026-12-10), filed as a follow-up on the owner's "land" answer (2026-12-10, INBOX-3514).
 
@@ -233,3 +246,13 @@ history:
   - field: tags
     old: health
     new: health, live-pending
+- at: 2026-12-11T22:38:46.335829+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T22:38:56.669651+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'

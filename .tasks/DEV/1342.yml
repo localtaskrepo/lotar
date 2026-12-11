@@ -1,14 +1,14 @@
 title: 'Agent queue folder keeps every job''s lock files: 18,000 stale .lock files slow each slot scan'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T20:51:33.992156+00:00
-modified: 2026-12-11T22:20:26.674239+00:00
+modified: 2026-12-11T22:36:30.119741+00:00
 relationships:
   related:
   - DEV-1337
+  - DEV-1321
   parent: DEV-1335
 comments:
 - date: 2026-12-11T21:10:26.686849+00:00
@@ -113,8 +113,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48882123976, on `200775e96b09` before a clean rebase'
+- date: 2026-12-11T22:35:32.240039+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 1fc5729bd496f8520b893ff6462fe3fdc70ba2cd
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06cee70c34b6c30482d0b8fdb5de988a85b279566d23595a7f9db2bd9a038df6
+releases:
+- 29
 description: |-
   The agent queue folder (`~/Library/Caches/lotar/agent-queue`) never loses its per-job lock files, so every scan of the `active-*` folders reads more entries each day. Found while measuring DEV-1337 (2026-12-11).
 
@@ -143,7 +155,6 @@ description: |-
   - [ ] Empty `active-*` folders stay: removing one races with a writer that just created it, and an empty folder costs one read.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-11T20:51:34.753522+00:00
   actor: claude
@@ -209,3 +220,36 @@ history:
   - field: tags
     old: backend
     new: backend, live-pending
+- at: 2026-12-11T22:35:29.975784+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T22:35:33.043645+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T22:35:35.101321+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-11T22:35:38.688626+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:36:19.433755+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:36:30.119741+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
+    new: backend

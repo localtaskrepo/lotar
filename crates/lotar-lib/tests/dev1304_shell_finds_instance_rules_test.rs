@@ -140,3 +140,42 @@ fn a_hub_started_with_an_explicit_instance_shares_its_rules_with_a_shell() {
     assert!(simulates(&app, &queue), "the stopped inner hub's rule, from its record");
     assert!(run(&app, &queue, 2), "run with the inner hub stopped");
 }
+
+/// Whether `lotar config show --explain` in `app` labels the assignee the
+/// instance's.
+fn instance_assignee(app: &Path, queue: &Path) -> bool {
+    let out = lotar(app, queue).args(["config", "show", "--explain"]).output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+    assert!(out.status.success(), "{stdout}{}", String::from_utf8_lossy(&out.stderr));
+    stdout.lines().any(|line| line.contains("assignee: inner-person") && line.contains("(instance)"))
+}
+
+/// DEV-1314: as above, but the outer hub starts after the inner hub and
+/// rewrites the inner hub's record. `app`'s own record still names the inner
+/// hub and the layer it started with, and the shell keeps both.
+#[test]
+fn a_shell_keeps_the_inner_hubs_rules_after_the_outer_hub_starts() {
+    let (temp, outer, app) = workspace();
+    let queue = temp.path().join("queue");
+    let inner = temp.path().join("inner");
+    std::fs::create_dir_all(inner.join(".tasks")).unwrap();
+    std::fs::rename(outer.join(".tasks/automation.yml"), inner.join(".tasks/automation.yml")).unwrap();
+    std::fs::write(inner.join(".tasks/config.yml"), "default:\n  project: INN\n  assignee: inner-person\nserver:\n  serve: [app]\n").unwrap();
+    std::fs::write(outer.join(".tasks/config.yml"), "default:\n  project: HUB\nserver:\n  serve: [inner]\nrepos:\n  app: ../app\n  inner: ../inner\n").unwrap();
+
+    let mut start = lotar(&inner, &queue);
+    start.env("LOTAR_INSTANCE_DIR", outer.join(".tasks"));
+    let inner_server = serve_with(start);
+    assert!(simulates(&app, &queue) && instance_assignee(&app, &queue), "the inner hub alone");
+
+    let outer_server = serve(&outer, &queue);
+    assert!(simulates(&app, &queue), "the inner hub's rule with the outer hub running");
+    assert!(instance_assignee(&app, &queue), "the inner hub's config with the outer hub running");
+    assert!(run(&app, &queue, 1), "run with both hubs running");
+
+    drop(inner_server);
+    drop(outer_server);
+    assert!(simulates(&app, &queue), "the inner hub's rule with both hubs stopped");
+    assert!(instance_assignee(&app, &queue), "the inner hub's config with both hubs stopped");
+    assert!(run(&app, &queue, 2), "run with both hubs stopped");
+}

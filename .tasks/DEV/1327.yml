@@ -1,11 +1,11 @@
 title: 'Agents page: running, queue and paged history with a detail panel for a job''s ticket and related tickets'
-status: Merging
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@review-after-claude'
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T21:40:34.091374+00:00
+modified: 2026-12-11T22:34:07.781811+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -13,6 +13,7 @@ relationships:
   - DEV-1325
   - DEV-1326
   - DEV-1343
+  - DEV-1341
 comments:
 - date: 2026-12-11T03:25:02.535694+00:00
   author: claude
@@ -187,6 +188,83 @@ comments:
       - `worktree.ts create`: ran without errors
     - **Not run:** `npm test` and the full smoke suite. The merge runs those.
     - No new minor findings. The `?job=` URL finding is already filed from the last review.
+- date: 2026-12-11T22:21:35.991887+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/48885078969 failed on `ee09bd969f43`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 48885078969 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:21.0168096Z      ^[[33m^[[2m✓^[[22m^[[39m explains why two hops around a middle task can produce four ordering stages^[[33m 890^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9858451Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-jobs.smoke.spec.ts ^[[2m(^[[22m^[[2m19 tests^[[22m^[[2m)^[[22m^[[33m 7633^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9859232Z    ^[[32m✓^[[39m UI Agent Jobs page smoke tests ^[[2m(19)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9864831Z      ^[[33m^[[2m✓^[[22m^[[39m renders page heading and queue stats^[[33m 894^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9865338Z      ^[[33m^[[2m✓^[[22m^[[39m lists the queue by priority with kinds and moves an entry to the top^[[33m 1523^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9866265Z      ^[[33m^[[2m✓^[[22m^[[39m shows why work waits: a memory hold and provider holds, and marks the affected queue entries^[[33m 1689^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9866868Z      ^[[33m^[[2m✓^[[22m^[[39m shows a completed job in the job list^[[33m 1286^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9867467Z      ^[[33m^[[2m✓^[[22m^[[39m loads a long job history page by page and counts all of it (DEV-1325)^[[33m 1530^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9868143Z      ^[[33m^[[2m✓^[[22m^[[39m shows the prompt and settings a finished job ran with behind its Instructions button^[[33m 1738^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9868825Z      ^[[33m^[[2m✓^[[22m^[[39m keeps the Instructions panel opened while the logs load open once they arrive (DEV-888)^[[33m 1728^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9869430Z      ^[[33m^[[2m✓^[[22m^[[39m guides setting up the first agent when none is configured^[[33m 575^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9869880Z      ^[[33m^[[2m✓^[[22m^[[39m starts a job from the Run agent dialog and shows the ticket it ran on^[[33m 1339^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9870352Z      ^[[33m^[[2m✓^[[22m^[[39m completed filter removes non-matching jobs and keeps matching ones^[[33m 1738^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9870781Z      ^[[33m^[[2m✓^[[22m^[[39m streams log entries live while a job is running^[[33m 1689^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9871436Z      ^[[33m^[[2m✓^[[22m^[[39m shows a ticket's jobs as a chain in the drawer, with its related tickets (DEV-1327)^[[33m 2308^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9872263Z      ^[[33m^[[2m✓^[[22m^[[39m starts an agent job when the task panel picker assigns an agent profile found by typing^[[33m 1402^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9873007Z      ^[[33m^[[2m✓^[[22m^[[39m advances the reviewed template workflow live without reloads^[[33m 3254^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9873719Z      ^[[33m^[[2m✓^[[22m^[[39m stops queued and running jobs only after accessible confirmation^[[33m 2676^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9874740Z      ^[[33m^[[2m✓^[[22m^[[39m shows the agent's permission question in the job view and answers it^[[33m 1108^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9875685Z      ^[[33m^[[2m✓^[[22m^[[39m shows a job another process runs live from its log, without reload^[[33m 1352^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9876405Z      ^[[33m^[[2m✓^[[22m^[[39m scrolls the log to a search match deep in a long tool output (DEV-880)^[[33m 778^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:28.9877166Z      ^[[33m^[[2m✓^[[22m^[[39m filters the log, folds its tool calls and shows what a running job does (DEV-769)^[[33m 739^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:32.3532172Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/api.automation.smoke.spec.ts ^[[2m(^[[22m^[[2m11 tests^[[22m^[[2m)^[[22m^[[33m 3235^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:32.3532707Z    ^[[32m✓^[[39m REST API automation endpoints ^[[2m(11)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:32.3533217Z      ^[[33m^[[2m✓^[[22m^[[39m monitor counterfactual: wait-then-read wedges a chatty stderr child, concurrent drain completes^[[33m 3066^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:32.3533849Z      ^[[33m^[[2m✓^[[22m^[[39m server async run reports descendant-held stderr within the bounded grace^[[33m 1120^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:33.2062272Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/harness.agent-launcher.smoke.spec.ts ^[[2m(^[[22m^[[2m7 tests^[[22m^[[2m)^[[22m^[[33m 779^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:33.7120558Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/cli.automation.smoke.spec.ts ^[[2m(^[[22m^[[2m16 tests^[[22m^[[2m)^[[22m^[[33m 391^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:18:34.5073896Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/api.review-policy.smoke.spec.ts ^[[2m(^[[22m^[[2m9 tests^[[22m^[[2m)^[[22m^[[33m 668^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1057506Z  ^[[31m❯^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m | ^[[22m^[[31m1 failed^[[39m^[[2m)^[[22m^[[33m 104286^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1082590Z    ^[[31m❯^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1083472Z ^[[31m     ^[[31m×^[[31m keeps the main endpoints and pages under their budgets^[[39m^[[33m 104276^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1180131Z \nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1181620Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1182300Z \nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1184967Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts^[[2m > ^[[22mperf budget on a standards-sized folder (DEV-1341)^[[2m > ^[[22mkeeps the main endpoints and pages under their budgets\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1189514Z ^[[31m^[[1mTimeoutError^[[22m: locator.waitFor: Timeout 60000ms exceeded.\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1190088Z Call log:\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1190521Z   - waiting for locator('article.job-card').first() to be visible\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1191096Z ^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1191717Z ^[[36m ^[[2m❯^[[22m measurePage tests/perf.budgets.smoke.spec.ts:^[[2m175:45^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1237346Z     ^[[90m173|^[[39m     ^[[35mconst^[[39m started ^[[33m=^[[39m performance^[[33m.^[[39m^[[34mnow^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1239064Z     ^[[90m174|^[[39m     ^[[35mawait^[[39m page^[[33m.^[[39m^[[34mgoto^[[39m(url^[[33m,^[[39m { waitUntil^[[33m:^[[39m ^[[32m'commit'^[[39m })^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1240059Z     ^[[90m175|^[[39m     await page.locator(budget.data).first().waitFor({ timeout: PAGE_LI…\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1240803Z     ^[[90m   |^[[39m                                             ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1241784Z     ^[[90m176|^[[39m     ^[[35mconst^[[39m firstData ^[[33m=^[[39m performance^[[33m.^[[39m^[[34mnow^[[39m() ^[[33m-^[[39m started^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1242547Z     ^[[90m177|^[[39m     while (performance.now() - lastRequest < QUIET_MS && performance.n…\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1243172Z ^[[90m ^[[2m❯^[[22m tests/perf.budgets.smoke.spec.ts:^[[2m233:46^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1243675Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1244180Z ^[[90m ^[[2m❯^[[22m tests/perf.budgets.smoke.spec.ts:^[[2m229:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1244429Z \nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1244686Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1244891Z \nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1244926Z \nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1249688Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m124 passed^[[39m^[[22m^[[90m (125)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1252962Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m432 passed^[[39m^[[22m^[[90m (433)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1253474Z ^[[2m   Start at ^[[22m 22:15:48\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1257165Z ^[[2m   Duration ^[[22m 270.25s^[[2m (tests 88%, import 10%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1266080Z \nSmoke Tests\tRun smoke suite\t2026-12-11T22:20:19.1910510Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebased `agent/DEV-1327` onto `main` (`a0a01dfe7352`): `ee09bd969f43`\n- Waited 37 s after CI for the other merge job to land or hand off"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48885078969'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48885078969'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48885078969'
+    next: The merge agent takes over in a new session
+- date: 2026-12-11T22:22:20.204251+00:00
+  author: claude
+  text: |-
+    Merge stopped: CI failed because of this branch, and the rebase onto main now conflicts with DEV-1343.
+
+    - **CI failure** ([run 48885078969](https://github.com/localtaskrepo/lotar/actions/runs/48885078969)): `smoke/tests/perf.budgets.smoke.spec.ts` (DEV-1341, now on main) waits for `article.job-card` on `/agents`. This branch's new page has no job cards; its rows are `li.job-row` (`job-row--running`, `--queued`, `--history`). That selector and maybe the 6-request budget for `/agents` need updating for the new page.
+    - **Rebase conflict** onto main `4c06005ce`: `view/pages/AgentJobs.vue`. DEV-1343 (`4c06005ce`) made "Hide logs" on the job that `?job=` names remove `job` from the URL (`forgetJobLink` via the router), and added a test that clicks "Hide logs"/"Show logs" (`view/__tests__/AgentJobs.spec.ts`, "drops the job link…"). This branch replaces those buttons with the drawer (`closeDetail`). Keeping DEV-1343 means calling `forgetJobLink` from `closeDetail` and rewriting that test for the drawer. That is new work, not a mechanical merge, so I ran `git rebase --abort`. The branch is unchanged at `ee09bd969`.
+    - No checks ran. Nothing merged or pushed.
+- date: 2026-12-11T22:22:22.933759+00:00
+  author: claude
+  text: |-
+    Merge blocked: the perf smoke test needs a new selector for the Agents page, and DEV-1343's ?job= fix must move into the drawer's close. Send it back to the fix agent?
+
+    Options:
+    - fix: Back to @fix: rebase, port DEV-1343 into closeDetail, update perf selector (recommended)
+    - self: You resolve it yourself
+  question:
+    options:
+    - key: fix
+      label: 'Back to @fix: rebase, port DEV-1343 into closeDetail, update perf selector'
+    - key: self
+      label: You resolve it yourself
+    recommended: fix
+- date: 2026-12-11T22:24:15.223651+00:00
+  author: triage
+  text: |-
+    Answer: fix (Back to @fix: rebase, port DEV-1343 into closeDetail, update perf selector)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): merge blocked by perf smoke selector (article.job-card -> li.job-row) and DEV-1343 ?job= fix to port into closeDetail; fix agent does both.
+  answer:
+    to: 2026-12-11T22:22:22.933759+00:00
+    choice:
+    - fix
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): merge blocked by perf smoke selector (article.job-card -> li.job-row) and DEV-1343 ?job= fix to port into closeDetail; fix agent does both.'
+- date: 2026-12-11T22:33:53.112538+00:00
+  author: claude
+  text: |-
+    Rebased onto main, DEV-1343 ported to the drawer, perf test fixed; amended to `068c18b93` (signed, not pushed).
+
+    - **DEV-1343**: closing the drawer (close button, Escape, Run again, Open ticket) drops `?job=` through the router (`forgetJobLink` in `closeDetail`, `view/pages/AgentJobs.vue`). Open ticket waits for that first, so the task panel doesn't write `job` back. Its test now opens the linked job's drawer, switches to another job (link stays), closes (link gone). It fails without the port.
+    - **Perf smoke** (`smoke/tests/perf.budgets.smoke.spec.ts`): the Agents page waits for `button.job-row` (the rows are buttons, not `li`). The request budget goes 6 → 7: Running now reads `/api/jobs?active=true` apart from the history page, as the ticket asks. Logged list: theme.css, branding, events, profiles, history jobs, active jobs, projects.
+    - **Flaky smoke check found and fixed**: a queued job's age said "now" forever while nothing ran (the clock ticked only for running jobs), so the age-fit check in `ui.agent-jobs.smoke.spec.ts` failed whenever the page loaded within a second of the queueing. The clock now ticks while any job is active; new unit test fails before, passes after.
+  report:
+    commits:
+    - hash: 068c18b93
+      what: rebased onto main 4c06005ce; DEV-1343 ported to the drawer close; perf selector and budget; queued ages tick
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: 55 tests, both new tests failed before the fix
+    - command: smoke perf.budgets + ui.agent-jobs
+      result: passed
+      reason: 20 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: full smoke suite
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge: CI on 068c18b93'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08adf1a8d7d7018f30bd72f9124f550f109cc26b186bef1f693f31850d493393
 - attachment: DEV-1327-mockup-before-1440-light.c7688485690747b0b873b9308d0b08e2.png
@@ -228,6 +306,7 @@ references:
 - attachment: DEV-1327-after-1920-dark.18459aa1d92baf8be71aec21fade9201.png
 - attachment: DEV-1327-after-detail-1920-light.24c538319c3c066ad527f0adee39f071.png
 - attachment: DEV-1327-after-detail-1920-dark.e1a792a3bcbc8e2257b3420706b3cdf5.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa87c7bb716282ab01c336349a2fca5727e7977f00d2cf96b8a66207b016d75ef
 description: |-
   The Agents page groups every job ever run by ticket in one long list, with 24 profile chips across the top on standards. The owner asked on 2026-12-10 for a page that allows "to dig into details like the ticket they are working on or what's related in other ways".
 
@@ -259,7 +338,7 @@ description: |-
 tags:
 - ui
 - agent
-- review-returned
+- retry-fix
 history:
 - at: 2026-12-11T01:11:32.078427+00:00
   actor: claude
@@ -697,3 +776,61 @@ history:
   - field: tags
     old: ui, agent, review-returned, review-passed
     new: ui, agent, review-returned
+- at: 2026-12-11T22:22:20.850027+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1341"]}'
+- at: 2026-12-11T22:22:39.996424+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, review-returned
+    new: ui, agent, live-pending
+- at: 2026-12-11T22:22:40.735607+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-11T22:22:41.729820+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent, live-pending
+    new: ui, agent
+- at: 2026-12-11T22:24:34.640665+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-11T22:25:18.271862+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, retry-fix
+- at: 2026-12-11T22:25:53.457450+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-11T22:26:13.217716+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa87c7bb716282ab01c336349a2fca5727e7977f00d2cf96b8a66207b016d75ef
+- at: 2026-12-11T22:34:07.781811+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

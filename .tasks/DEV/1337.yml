@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:09:36.967012+00:00
-modified: 2026-12-11T21:49:51.382182+00:00
+modified: 2026-12-11T22:35:24.631182+00:00
 relationships:
   related:
   - DEV-1325
   - DEV-1341
   - DEV-1342
   - DEV-1336
+  - DEV-1345
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:52:34.509711+00:00
@@ -255,3 +256,8 @@ history:
   - field: tags
     old: backend, review-returned, review-passed
     new: backend, review-returned
+- at: 2026-12-11T22:35:24.631182+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1345"]}'

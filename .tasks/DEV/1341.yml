@@ -4,7 +4,7 @@ priority: High
 type: Chore
 reporter: claude
 created: 2026-12-11T20:10:46.622327+00:00
-modified: 2026-12-11T22:05:13.078542+00:00
+modified: 2026-12-11T22:22:20.852081+00:00
 relationships:
   blocks:
   - DEV-1345
@@ -16,6 +16,7 @@ relationships:
   - DEV-1338
   - DEV-1339
   - DEV-1345
+  - DEV-1327
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:58:46.830065+00:00
@@ -255,3 +256,8 @@ history:
   - field: tags
     old: backend, live-closing
     new: backend
+- at: 2026-12-11T22:22:20.852081+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1327"]}'

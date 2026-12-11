@@ -25,7 +25,9 @@ use std::sync::{OnceLock, RwLock};
 pub const INSTANCE_DIR_ENV: &str = "LOTAR_INSTANCE_DIR";
 
 static REGISTERED: OnceLock<RwLock<Option<PathBuf>>> = OnceLock::new();
-static SERVED: OnceLock<RwLock<HashMap<PathBuf, Vec<PathBuf>>>> = OnceLock::new();
+/// Per instance and layer: the folders it serves.
+type ServedCache = HashMap<(PathBuf, Option<PathBuf>), Vec<PathBuf>>;
+static SERVED: OnceLock<RwLock<ServedCache>> = OnceLock::new();
 /// Per folder: the `config.yml` content last read and the instance it names.
 /// A folder's config text and the `instance` setting in it, unresolved: the
 /// named folder can appear or go while a server runs.
@@ -57,7 +59,7 @@ fn registered() -> &'static RwLock<Option<PathBuf>> {
     REGISTERED.get_or_init(|| RwLock::new(None))
 }
 
-fn served_cache() -> &'static RwLock<HashMap<PathBuf, Vec<PathBuf>>> {
+fn served_cache() -> &'static RwLock<ServedCache> {
     SERVED.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
@@ -70,10 +72,10 @@ pub fn register(root: &Path, folders: impl IntoIterator<Item = PathBuf>) {
     let root = canonical(root);
     let layer = start_layer(&root);
     if let Ok(mut guard) = REGISTERED_LAYER.get_or_init(|| RwLock::new(None)).write() {
-        *guard = layer;
+        guard.clone_from(&layer);
     }
     if let Ok(mut cache) = served_cache().write() {
-        cache.insert(root.clone(), folders.into_iter().map(|folder| canonical(&folder)).collect());
+        cache.insert((root.clone(), layer), folders.into_iter().map(|folder| canonical(&folder)).collect());
     }
     if let Ok(mut guard) = registered().write() {
         *guard = Some(root);
@@ -105,48 +107,72 @@ pub fn registered_layer() -> Option<PathBuf> {
 pub fn start_layer(primary: &Path) -> Option<PathBuf> {
     let root = root()?;
     let folder = canonical(primary);
-    (root != folder && served(&root).contains(&folder)).then_some(root)
+    (root != folder && served(&root, own_layer(&root).as_deref()).contains(&folder)).then_some(root)
 }
 
-/// The instance a folder's lookup starts at: [`root`], else the one the
-/// finder names for `tasks_dir`. Either must still serve it to count.
-fn root_for(tasks_dir: &Path) -> Option<PathBuf> {
-    root().or_else(|| FINDER.get()?(tasks_dir).map(|found| found.instance).filter(|path| path.is_dir()).map(|path| canonical(&path)))
+/// The instance a folder's lookup starts at, with the layer its
+/// `server.serve` names resolve with: [`root`] and its own layer, else the
+/// instance and layer from the record the finder holds for `tasks_dir`
+/// itself (DEV-1314: the instance's own record can name another instance
+/// since). Either must still serve it to count.
+fn root_for(tasks_dir: &Path) -> Option<(PathBuf, Option<PathBuf>)> {
+    if let Some(root) = root() {
+        let layer = own_layer(&root);
+        return Some((root, layer));
+    }
+    let found = FINDER.get()?(tasks_dir)?;
+    let root = found.instance.is_dir().then(|| canonical(&found.instance))?;
+    Some((root, existing(found.layer)))
 }
 
-/// The folders `root` serves, itself first; empty when it is no hub. Its
-/// `server.serve` names resolve as when it started: with its [`start_layer`]
-/// here, else the one its own record names.
-fn served(root: &Path) -> Vec<PathBuf> {
-    if let Some(folders) = served_cache().read().ok().and_then(|cache| cache.get(root).cloned()) {
+fn existing(path: Option<PathBuf>) -> Option<PathBuf> {
+    path.filter(|path| path.is_dir()).map(|path| canonical(&path))
+}
+
+/// The layer `root` started with: this process's, its [`start_layer`] here,
+/// else the one its own record names.
+fn own_layer(root: &Path) -> Option<PathBuf> {
+    if registered().read().ok().and_then(|guard| guard.clone()).as_deref() == Some(root) {
+        return registered_layer();
+    }
+    start_layer(root).or_else(|| {
+        let found = FINDER.get()?(root)?;
+        if canonical(&found.instance) != root {
+            return None;
+        }
+        existing(found.layer)
+    })
+}
+
+/// The folders `root` serves, itself first, its `server.serve` names
+/// resolved with `layer`; empty when it is no hub.
+fn served(root: &Path, layer: Option<&Path>) -> Vec<PathBuf> {
+    let key = (root.to_path_buf(), layer.map(Path::to_path_buf));
+    if let Some(folders) = served_cache().read().ok().and_then(|cache| cache.get(&key).cloned()) {
         return folders;
     }
-    let layer = start_layer(root).or_else(|| {
-        let found = FINDER.get()?(root)?;
-        (canonical(&found.instance) == root).then_some(found.layer?).filter(|path| path.is_dir()).map(|path| canonical(&path))
-    });
-    let folders: Vec<PathBuf> = folders_with(root, layer.as_deref()).ok().flatten().unwrap_or_default().into_iter().map(|(_, path)| path).collect();
+    let folders: Vec<PathBuf> = folders_with(root, layer).ok().flatten().unwrap_or_default().into_iter().map(|(_, path)| path).collect();
     if let Ok(mut cache) = served_cache().write() {
-        cache.insert(root.to_path_buf(), folders.clone());
+        cache.insert(key, folders.clone());
     }
     folders
 }
 
 /// The instance that serves `tasks_dir`, which may be the instance's own folder.
 pub fn serving(tasks_dir: &Path) -> Option<PathBuf> {
-    let root = root_for(tasks_dir)?;
+    let (root, layer) = root_for(tasks_dir)?;
     let folder = canonical(tasks_dir);
-    served(&root).contains(&folder).then_some(root)
+    served(&root, layer.as_deref()).contains(&folder).then_some(root)
 }
 
 /// The other folders the instance that serves `tasks_dir` serves, its own
 /// first; empty when no instance serves it (DEV-1164).
 pub fn other_served(tasks_dir: &Path) -> Vec<PathBuf> {
-    let Some(root) = root_for(tasks_dir) else {
+    let Some((root, layer)) = root_for(tasks_dir) else {
         return Vec::new();
     };
     let folder = canonical(tasks_dir);
-    let folders = served(&root);
+    let folders = served(&root, layer.as_deref());
     if !folders.contains(&folder) {
         return Vec::new();
     }
@@ -162,10 +188,10 @@ pub fn home_lowest(tasks_dir: &Path) -> bool {
 
 /// The instance that serves `tasks_dir` from another folder.
 pub fn hub_layer_root(tasks_dir: &Path) -> Option<PathBuf> {
-    let root = root_for(tasks_dir)?;
+    let (root, layer) = root_for(tasks_dir)?;
     let folder = canonical(tasks_dir);
     // The instance's own folder first: finding what it serves reads its repos.
-    (root != folder && served(&root).contains(&folder)).then_some(root)
+    (root != folder && served(&root, layer.as_deref()).contains(&folder)).then_some(root)
 }
 
 /// The instance whose config is a layer of `tasks_dir`'s: one that serves it

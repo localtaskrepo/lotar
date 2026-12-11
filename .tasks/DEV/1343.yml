@@ -1,14 +1,14 @@
 title: 'Agents page: closing the job drawer leaves ?job= in the URL, so a reload reopens it'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T21:00:54.131498+00:00
-modified: 2026-12-11T21:37:23.690509+00:00
+modified: 2026-12-11T22:35:23.790654+00:00
 relationships:
   related:
   - DEV-1327
+  - DEV-1321
 comments:
 - date: 2026-12-11T21:23:53.352760+00:00
   author: claude
@@ -58,6 +58,52 @@ comments:
     - Screenshots: I read the fix agent's 12 shots (before/after, light/dark, 1920/1440/390), then took my own after shots in light and dark at all three widths. Neither set shows a visible problem.
     - `worktree.ts create` ran without errors. The checkout is clean, and the scratch server and workspace are removed.
     - Findings: none.
+- date: 2026-12-11T22:21:35.135455+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1343` is in `main`.
+
+    - Rebased `agent/DEV-1343` onto `main` (`a0a01dfe7352`): `d90d3085e779`
+    - Waited 6 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `d90d3085e779`: https://github.com/localtaskrepo/lotar/actions/runs/48885063771
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1343` onto `main` (`1fc5729bd496`): `44346036cf3f`
+    - The CI run passed on `d90d3085e779`, and the rebase onto `main` was clean: `44346036cf3f` landed without a new run
+    - Fast-forwarded `main` to `44346036cf3f`
+    - Amended the pending `.tasks` changes into the merged commit: `4c06005cea67`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: c8baec193
+      what: 'DEV-1338 Activity feed: 50 items take 8 s and 437 KB; the default request returns 1.7 MB'
+    - hash: 1c4a56cbf
+      what: 'DEV-1334 Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
+    - hash: 020ab887c
+      what: 'DEV-1336 Project stats take 5–10 s on every call: /api/projects/stats does a full scan each time'
+    - hash: 1fc5729bd
+      what: 'DEV-1342 Agent queue folder keeps every job''s lock files: 18,000 stale .lock files slow each slot scan'
+    - hash: 4c06005ce
+      what: 'DEV-1343 Agents page: closing the job drawer leaves ?job= in the URL, so a reload reopens it'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48885063771, on `d90d3085e779` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48885063771, on `d90d3085e779` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48885063771, on `d90d3085e779` before a clean rebase'
+- date: 2026-12-11T22:35:05.237985+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 4c06005cea67e3de90f5cdb0cc8fdbe99285bcac
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A83d97aaee01b2765c9efb1490eddc8bfd5013415e097c89ae350a194b99f7167
 - attachment: agents-hide-logs-after-dark-1440.e9db229a9aa938466f935efef911a831.png
@@ -72,6 +118,8 @@ references:
 - attachment: agents-hide-logs-before-light-1440.c608630151840995a8829c6f3387e459.png
 - attachment: agents-hide-logs-before-light-1920.d31a2005069d65096809f52c8b093575.png
 - attachment: agents-hide-logs-before-light-390.09628f5cc9aabf909b3d5e768299289d.png
+releases:
+- 29
 description: |-
   Found in the DEV-1327 review: `openLinkedJob` in `view/pages/AgentJobs.vue` reads `?job=<id>` on mount, but closing that job's log doesn't clear it, and selecting another job doesn't update it. So after you close a log you opened from a link, a reload (or the SSE reconnect path, if it ever rereads the URL) opens it again, and the URL names a job the page no longer shows.
 
@@ -197,4 +245,43 @@ history:
     new: '@merge'
   - field: tags
     old: ui, agent, review-passed
+    new: ui, agent
+- at: 2026-12-11T22:21:36.536755+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, live-pending
+- at: 2026-12-11T22:35:00.731655+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T22:35:06.286906+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T22:35:13.600319+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-pending
+    new: ui, agent, live-closing
+- at: 2026-12-11T22:35:15.732061+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:35:22.183122+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:35:23.790654+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-closing
     new: ui, agent
