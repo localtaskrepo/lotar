@@ -1,11 +1,10 @@
 title: 'Task list still 150–740 ms at load ~50: two stats per task file and rayon spin per request'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T21:36:40.228307+00:00
-modified: 2026-12-11T22:46:37.622484+00:00
+modified: 2026-12-11T23:08:18.955311+00:00
 relationships:
   depends_on:
   - DEV-1339
@@ -13,6 +12,7 @@ relationships:
   - DEV-1339
   - DEV-1335
   - DEV-1340
+  - DEV-1321
   parent: DEV-1335
 comments:
 - date: 2026-12-11T21:43:23.871825+00:00
@@ -78,8 +78,51 @@ comments:
     - Rerun: `node ~/Development/standards/scripts/worktree.ts create` ok; `cargo nextest run -p lotar-lib --test integration dev1339` 4/4 passed; the integration tests matching `/epic|task_list|list|index|cache|racy/` 172/172 passed; `cargo nextest run -p lotar-tasks` 182/182 passed; `cargo nextest run -p lotar-core task_index search` 17/17 passed; `cargo clippy -p lotar-core -p lotar-tasks --all-targets -D warnings` and `--no-default-features` (no rayon) both clean; `rustfmt --check` on the 4 files clean.
     - Not run: full `npm run lint`, `test:agent` and smoke; the merge runs them.
     - No UI change (tag backend). No stray files. No follow-up tickets filed.
+- date: 2026-12-11T23:04:08.030304+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1346` is in `main`.
+
+    - Rebased `agent/DEV-1346` onto `main` (`56942bbd9090`): `354cc8645a14`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `354cc8645a14`: https://github.com/localtaskrepo/lotar/actions/runs/48892757725
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1346` onto `main` (`f1d44a6663a3`): `e2f6e4057bed`
+    - The CI run passed on `354cc8645a14`, and the rebase onto `main` was clean: `e2f6e4057bed` landed without a new run
+    - Fast-forwarded `main` to `e2f6e4057bed`
+    - Amended the pending `.tasks` changes into the merged commit: `04fcb2430c28`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 6d48457f2
+      what: DEV-1345 Perf budget spec fails a local smoke run under agent load when the worktree has only a release binary
+    - hash: f1d44a666
+      what: 'DEV-1327 Agents page: running, queue and paged history with a detail panel for a job''s ticket and related tickets'
+    - hash: 04fcb2430
+      what: 'DEV-1346 Task list still 150–740 ms at load ~50: two stats per task file and rayon spin per request'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48892757725, on `354cc8645a14` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48892757725, on `354cc8645a14` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48892757725, on `354cc8645a14` before a clean rebase'
+- date: 2026-12-11T23:08:08.183328+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 04fcb2430c281452efe0c4c6a89d1afd364a0b66
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9a23ff85d360639b53e12a78faf503bd65643efeaf47e538c4ac41fd098bca2
+releases:
+- 29
 description: |-
   Found in the DEV-1339 review on 2026-12-11. That fix (`e98d0535b`) stops `/api/tasks/list` from reading task files. On a copy of standards' tasks (4,526 files, STD 917 tasks) at load 45–60, though, it still answers in 150–280 ms for `?project=STD` and 300–740 ms for all projects. DEV-1339 aims for 150 and 300 ms.
 
@@ -191,4 +234,43 @@ history:
     new: '@merge'
   - field: tags
     old: backend, review-passed
+    new: backend
+- at: 2026-12-11T23:04:08.891314+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-11T23:08:06.839848+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T23:08:08.444365+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T23:08:09.929590+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-11T23:08:11.627922+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T23:08:17.228377+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T23:08:18.955311+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
     new: backend

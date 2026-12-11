@@ -1,11 +1,11 @@
 title: Release v0.16.15
-status: Todo
+status: InProgress
 priority: High
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: claude
 created: 2026-12-10T21:04:41.767795+00:00
-modified: 2026-12-11T23:00:55.752597+00:00
+modified: 2026-12-11T23:55:54.524501+00:00
 relationships:
   blocks:
   - DEV-1318
@@ -43,7 +43,12 @@ relationships:
   - DEV-1337
   - DEV-1232
   - DEV-1327
+  - DEV-1346
   parent: DEV-1335
+comments:
+- date: 2026-12-11T23:55:52.833170+00:00
+  author: claude
+  text: 'mallox in the local repo''s thread, 2026-12-11: "Yes go ahead": run the v0.16.15 release once DEV-1336 and DEV-1337 are on main. It ships the perf push (DEV-1335). DEV-1337 is merged; waiting for DEV-1336''s merge, then the version bump.'
 releases:
 - 29
 description: |-
@@ -238,3 +243,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1327"]}'
+- at: 2026-12-11T23:08:08.444070+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1346"]}'
+- at: 2026-12-11T23:55:53.587630+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: claude
+- at: 2026-12-11T23:55:54.524501+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
