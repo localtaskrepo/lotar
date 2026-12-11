@@ -1,11 +1,10 @@
 title: 'Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T19:42:52.104063+00:00
-modified: 2026-12-11T22:38:56.669651+00:00
+modified: 2026-12-11T22:39:20.840509+00:00
 relationships:
   depends_on:
   - standards:STD-734
@@ -157,7 +156,6 @@ description: |-
   - Done when: that commit is refused with the `cargo update -p <crate> --precise <old>` line, a commit without lockfile changes runs no registry lookup, and the hook tests cover both.
 tags:
 - health
-- live-pending
 custom_fields:
   finding: hook:release-age
 history:
@@ -256,3 +254,26 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T22:39:08.390053+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-11T22:39:10.876494+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:39:19.719003+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:39:20.840509+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health

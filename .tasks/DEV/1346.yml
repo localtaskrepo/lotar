@@ -1,11 +1,11 @@
 title: 'Task list still 150–740 ms at load ~50: two stats per task file and rayon spin per request'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-11T21:36:40.228307+00:00
-modified: 2026-12-11T22:17:20.976743+00:00
+modified: 2026-12-11T22:42:40.501095+00:00
 relationships:
   depends_on:
   - DEV-1339
@@ -23,6 +23,47 @@ comments:
     - Both stats per file and the second `FileKey::of` come from `e98d0535b` (DEV-1339), only on `agent/DEV-1339`, not on `main` (`4e371a41b`).
     - DEV-1339 is in Merging, and its `load_task_file` conflicts with DEV-1340's digest cache (`4e371a41b`, `crates/lotar-core/src/storage/search.rs`). The merge agent settles that conflict; if I built on the unmerged commit now, I'd have to redo the work after that rebase.
     - Plan once it lands: `task_index::summaries` hands each file's `FileKey` to the load (one `stat`), and both `par_iter`s run serially when every file is an index/cache hit. Then I'll time it on a copy of standards' tasks at load ~40–50.
+- date: 2026-12-11T22:42:23.775642+00:00
+  author: claude
+  text: |-
+    List requests now `stat` each task file once instead of 3 times and keep cache hits off rayon. CPU per request is about halved; wall time is unchanged and under target.
+
+    - Main took **3** `stat`s per file per list, not 2. The third came from the epic progress scan (`attach_progress` → `summaries_located`), which reads every project's summaries on every list, `?project=STD` included.
+    - `crates/lotar-core/src/storage/task_index.rs`: `keyed_summaries` stats each file once on the request thread and returns the keys. Only files that must be parsed fan out to rayon. A new `with_one_stat_per_file` scope keeps the keys of one list request, so the epic scan reuses the search's `stat`s. Its read time is the scope's start, which keeps the racy window check conservative.
+    - `crates/lotar-core/src/storage/search.rs`: `search_located` checks cache hits by the key it already has, on the request thread. Only misses go to rayon, through `load_task_file_keyed`.
+    - `crates/lotar-tasks/src/services/task_service.rs`: `list_matching` runs inside that scope.
+    - Test `a_list_stats_each_task_file_once` in `crates/lotar-lib/tests/dev1339_list_from_memory_test.rs`: 150 stats for 50 files on main, 50 now.
+    - Timed on a copy of standards' tasks, load 45–48, before (`4c06005ce`) and after side by side; the table is in the description. STD median 89–94 ms (before 82–85), all 194–223 ms (before 181–186). CPU per request: STD 135 → 87 ms, all 357 → 188–282 ms. Both are under 150 / 300 ms.
+    - Trade-off: the serial `stat`s cost ~10 ms of wall time against the old parallel ones, at less CPU. On this loaded machine (48 load, 14 cores), less CPU helps everything else.
+    - Profile after (`sample`, 40 all-project lists): rayon workers sleep instead of spinning. Left on the request thread: `stat` (~24 ms per list), `read_dir` of each project twice, task-index JSON parsed per call, config YAML, string clones. None of these is needed for the targets.
+    - Overlap: none (`git merge-tree` clean). Built on DEV-1339 (`e98d0535b`, on main).
+  report:
+    commits:
+    - hash: 9d4af3f8a
+      what: one stat per task file per list; cache hits stay off rayon
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/a_list_stats_each_task_file_once/)'
+      result: passed
+      reason: fails on main (150 stats for 50 files), 50 after
+    - command: cargo nextest run --workspace -E 'test(/dev1346|dev1339|dev1336|dev1332|dev815|parse_cache|epic|child_progress|relationship|search|list|task_index|archive/)'
+      result: passed
+      reason: 411 tests
+    - command: cargo nextest run -p lotar-core
+      result: passed
+      reason: 240 tests
+    - command: cargo clippy -p lotar-core -p lotar-tasks -p lotar-lib --all-targets -- -D warnings
+      result: passed
+    - command: cargo clippy -p lotar-core --no-default-features -- -D warnings
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9a23ff85d360639b53e12a78faf503bd65643efeaf47e538c4ac41fd098bca2
 description: |-
@@ -33,9 +74,18 @@ description: |-
 
   ## Done when
 
-  - [ ] Each task file is `stat`ed at most once per list request.
-  - [ ] The rayon fan-out is skipped when the work per file is a cache hit, or is shown to help in a profile.
-  - [ ] Measured on a standards-sized copy at load ~40–50 and written here: STD under 150 ms, all projects under 300 ms.
+  - [x] Each task file is `stat`ed at most once per list request.
+  - [x] The rayon fan-out is skipped when the work per file is a cache hit, or is shown to help in a profile.
+  - [x] Measured on a standards-sized copy at load ~40–50 and written here: STD under 150 ms, all projects under 300 ms.
+
+  ## Measured 2026-12-11
+
+  Copy of standards' tasks (4,553 files), `lotar serve` before (main `4c06005ce`, with DEV-1339) and after (`9d4af3f8a`) side by side, release build at opt-level 2, load 45–48, 15–20 requests each after warm-up:
+
+  | Request | Before: median (max) | After: median (max) | CPU per request, before → after |
+  |---|---|---|---|
+  | `?project=STD` | 82–85 ms (134) | 89–94 ms (113) | 131–139 → 87 ms |
+  | all projects | 181–186 ms (285) | 194–223 ms (270) | 356–359 → 188–282 ms |
 tags:
 - backend
 history:
@@ -91,3 +141,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"parent":"DEV-1335"}'
+- at: 2026-12-11T22:42:05.517292+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -3 lines
+- at: 2026-12-11T22:42:12.300029+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-11T22:42:40.501095+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

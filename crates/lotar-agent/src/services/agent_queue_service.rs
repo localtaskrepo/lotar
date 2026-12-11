@@ -1759,6 +1759,11 @@ fn entries_wait_for(
     holds: Holds<'_>,
     check_hosts: bool,
 ) -> Vec<String> {
+    // The slots and records below are the whole machine's: a folder with
+    // nothing queued, most of a hub's, reads none of them (DEV-1337).
+    if pending.is_empty() {
+        return Vec::new();
+    }
     let own = AgentJobService::folder_active_jobs(tasks_dir);
     let mut running: HashMap<String, String> = own.iter().cloned().collect();
     running.extend(crate::services::agent_active_jobs::list(tasks_dir).into_iter().map(|job| (job.ticket_id, job.job_id)));

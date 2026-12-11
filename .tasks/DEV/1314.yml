@@ -1,17 +1,17 @@
 title: A served folder loses its nested hub's shared rules once the outer hub starts after the inner hub
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T18:28:40.553388+00:00
-modified: 2026-12-11T22:38:32.360058+00:00
+modified: 2026-12-11T22:43:51.065968+00:00
 relationships:
   depends_on:
   - DEV-1304
   related:
   - DEV-1303
   - DEV-1315
+  - DEV-1321
 comments:
 - date: 2026-12-11T21:11:13.979359+00:00
   author: claude
@@ -82,8 +82,43 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48888848789'
     next: The merge agent takes over in a new session
+- date: 2026-12-11T22:39:35.486866+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `938fba730` on origin.
+
+    - LoTaR had already rebased, run CI (passed, run `48888848789`) and fast-forwarded `main`. Its push stopped on ticket edits from other jobs.
+    - Amended the pending `.tasks` changes (`1314`, `1321`, `1334`, `1336`) into the merged commit, then pushed `4c06005ce..938fba730`. Only this ticket's commit was unpushed.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+    - Checks were not rerun: the code is the same as CI's `96989915c`, only `.tasks` changed.
+  report:
+    commits:
+    - hash: 938fba730
+      what: DEV-1314 fix plus pending .tasks changes, pushed to main
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48888848789 on 96989915c
+    - command: npm run -s test:agent
+      result: passed
+      reason: same run
+    - command: npm run -s smoke
+      result: passed
+      reason: same run
+- date: 2026-12-11T22:43:39.350106+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 938fba730eab94fbcc4a258066dfe1a98feea43f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fb014603d6d76492cadc09650800c4268fec6fa879eb3d1982be0ee0293366b
+releases:
+- 29
 description: |-
   Follow-up of DEV-1304 (owner 2026-12-10, INBOX-3484: "land", remaining findings as follow-up tickets). Review finding of DEV-1304 comment #11, not fixed there.
 
@@ -151,4 +186,43 @@ history:
     new: '@merge'
   - field: tags
     old: backend, review-passed
+    new: backend
+- at: 2026-12-11T22:39:40.722105+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-11T22:43:38.681472+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T22:43:39.613881+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T22:43:41.008537+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-11T22:43:42.222960+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:43:49.711895+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:43:51.065968+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
     new: backend

@@ -111,7 +111,8 @@ pub(super) struct CheckLock {
     holder: String,
     line: Arc<Mutex<String>>,
     stop: Arc<AtomicBool>,
-    server: Option<JoinHandle<()>>,
+    /// Each listener's thread, waiting in `accept`, with the address that wakes it.
+    servers: Vec<(SocketAddr, JoinHandle<()>)>,
     /// Kept here when the listeners can't serve the holder's line.
     _listeners: Vec<TcpListener>,
 }
@@ -119,8 +120,13 @@ pub(super) struct CheckLock {
 impl Drop for CheckLock {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(server) = self.server.take() {
-            let _ = server.join();
+        for (addr, server) in self.servers.drain(..) {
+            // A connection wakes the thread's `accept`; it sees the stop and
+            // closes its port. Not woken, it isn't waited for: the next run
+            // that asks for the holder wakes it.
+            if (0..3).any(|_| TcpStream::connect_timeout(&addr, HOLDER_TIMEOUT).is_ok()) {
+                let _ = server.join();
+            }
         }
     }
 }
@@ -917,31 +923,40 @@ impl Drop for Entry {
     }
 }
 
-/// Answer each connection on `listeners` with the holder's line until the lock is dropped.
+/// Answer each connection on `listeners` with the holder's line until the
+/// lock is dropped: a thread per listener waits in `accept`, so a run that
+/// asks gets the line at once, also under load (DEV-1337).
 fn serve(listeners: Vec<TcpListener>, holder: String, waited: Option<Duration>) -> CheckLock {
     let stop = Arc::new(AtomicBool::new(false));
     let line = Arc::new(Mutex::new(format!("{holder}\n")));
-    if listeners.iter().any(|listener| listener.set_nonblocking(true).is_err()) {
-        return CheckLock { waited, holder, line, stop, server: None, _listeners: listeners };
+    let addrs: Vec<SocketAddr> = listeners.iter().filter_map(|listener| listener.local_addr().ok()).collect();
+    if addrs.len() != listeners.len() || listeners.iter().any(|listener| listener.set_nonblocking(false).is_err()) {
+        return CheckLock { waited, holder, line, stop, servers: Vec::new(), _listeners: listeners };
     }
-    let (stopped, answer) = (Arc::clone(&stop), Arc::clone(&line));
-    let server = std::thread::spawn(move || {
-        while !stopped.load(Ordering::Relaxed) {
-            let mut answered = false;
-            for listener in &listeners {
-                if let Ok((mut stream, _)) = listener.accept() {
-                    let _ = stream.set_nonblocking(false);
-                    let line = answer.lock().map(|line| line.clone()).unwrap_or_default();
-                    let _ = stream.write_all(line.as_bytes());
-                    answered = true;
+    let servers = addrs
+        .into_iter()
+        .zip(listeners)
+        .map(|(addr, listener)| {
+            let (stopped, answer) = (Arc::clone(&stop), Arc::clone(&line));
+            let server = std::thread::spawn(move || {
+                for stream in listener.incoming() {
+                    if stopped.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    match stream {
+                        Ok(mut stream) => {
+                            let line = answer.lock().map(|line| line.clone()).unwrap_or_default();
+                            let _ = stream.write_all(line.as_bytes());
+                        }
+                        // Out of file descriptors, say: no busy loop until they free.
+                        Err(_) => std::thread::sleep(Duration::from_millis(50)),
+                    }
                 }
-            }
-            if !answered {
-                std::thread::sleep(Duration::from_millis(50));
-            }
-        }
-    });
-    CheckLock { waited, holder, line, stop, server: Some(server), _listeners: Vec::new() }
+            });
+            (addr, server)
+        })
+        .collect();
+    CheckLock { waited, holder, line, stop, servers, _listeners: Vec::new() }
 }
 
 /// The holder's line, `None` when no run holds the port or it sends none (an older smoke run).
@@ -1125,6 +1140,23 @@ mod tests {
         let mut told = None;
         assert!(matches!(acquire(port, port.budget, queue.path(), "me", |wait| told = started(&wait), || true), Acquired::Cancelled));
         assert_eq!(told.as_deref(), Some("run ahead (pid 1)"));
+    }
+
+    /// DEV-1337: the holder names itself at once. The Agents page and each
+    /// `GET /api/jobs` ask it, one port after another; at 50 ms between
+    /// looks a held lock added about 100 ms to every request, and 20
+    /// answers took 1.1 s. Waiting in `accept`, it answers within
+    /// milliseconds also under load.
+    #[test]
+    fn the_holder_answers_within_a_few_milliseconds() {
+        let (port, queue) = (free_ports(2), queue());
+        let Acquired::Held(_lock) = acquire(port, 1, queue.path(), "DEV-1's merge checks (pid 1)", |_| {}, || false) else { panic!("the free lock") };
+        let core = port.cores().find(|core| holder_of(address(*core)).is_some()).expect("the core it holds");
+        let started = Instant::now();
+        for _ in 0..20 {
+            assert!(holder_of(address(core)).is_some_and(|line| line.starts_with("DEV-1's merge checks (pid 1)")));
+        }
+        assert!(started.elapsed() < Duration::from_millis(500), "20 answers took {:?}", started.elapsed());
     }
 
     /// An older lotar or script holds only the base port and sends no line:
