@@ -275,3 +275,24 @@ fn lock_acquisition_preserves_live_atomic_writer_temp_and_rename() {
         assert_eq!(fs::read_to_string(&target).unwrap(), "active writer value");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn an_unused_lock_file_is_removed_and_a_lock_on_the_removed_file_is_taken_again() {
+    use lotar::storage::safety::{acquire_storage_lock_within, is_current_lock_file, remove_unused_lock_file};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(".job-1.outcome.lock");
+    let held = acquire_storage_lock_within(dir.path(), "job-1.outcome", Duration::from_secs(1)).unwrap();
+    assert!(!remove_unused_lock_file(&path, Duration::ZERO), "a held lock stays");
+    drop(held);
+    assert!(!remove_unused_lock_file(&path, Duration::from_secs(3600)), "a recent lock stays");
+    // A writer opened the file before the sweep removed it.
+    let opened_before = File::options().write(true).open(&path).unwrap();
+    assert!(remove_unused_lock_file(&path, Duration::ZERO));
+    assert!(!path.exists());
+    opened_before.try_lock_exclusive().unwrap();
+    assert!(!is_current_lock_file(&opened_before, &path), "its lock no longer guards anything");
+    let lock = acquire_storage_lock_within(dir.path(), "job-1.outcome", Duration::from_secs(1)).unwrap();
+    assert!(path.exists() && is_current_lock_file(&lock, &path), "the next writer locks a new file");
+}

@@ -5,10 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T19:42:52.104063+00:00
-modified: 2026-12-11T22:08:21.541373+00:00
+modified: 2026-12-11T22:19:41.667254+00:00
 relationships:
   depends_on:
   - standards:STD-734
+  related:
+  - DEV-1338
 comments:
 - date: 2026-12-11T19:44:05.120608+00:00
   author: claude
@@ -102,6 +104,33 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48883094739, on `5102cb5fa724` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-11T22:19:33.015902+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `1c4a56cbf` on GitHub.
+
+    - The earlier push was refused because another push (DEV-1338, `c8baec193`) landed at the same time. `main` was already rebased on top of it, so I didn't need a new rebase or CI run.
+    - The `.tasks` changes were amended into the merge commit as `1c4a56cbf`. `git push` passed the hook and fast-forwarded `c8baec193..1c4a56cbf`.
+    - No rule or profile files changed, so `lotar trust` wasn't needed.
+    - Health re-check: `npm run -s test:hooks` passed 10/10. The review already checked the end-to-end refusal with `cargo update -p mio`.
+    - `.tasks/DEV/1344.yml` changed again after the amend. Another session's live edit was left alone.
+  report:
+    commits:
+    - hash: 1c4a56cbf
+      what: 'DEV-1334 Pre-commit hook: check new Cargo.lock versions for the 3-day release age (lotar files amended in)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48883094739 on 5102cb5fa724; clean rebase since
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+    - command: npm run -s test:hooks
+      result: passed
+      reason: 10/10 on main after push
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e6c35836929d34d210597720a91fc2c515b65d8d1c10d1f9530c7ea4ffe6f3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac10ea863a9313a86d3a96d6a85829e2c9e951cff60de9daf31fd8182b3484fe3
@@ -115,6 +144,7 @@ description: |-
   - Done when: that commit is refused with the `cargo update -p <crate> --precise <old>` line, a commit without lockfile changes runs no registry lookup, and the hook tests cover both.
 tags:
 - health
+- live-pending
 custom_fields:
   finding: hook:release-age
 history:
@@ -192,3 +222,14 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-11T22:19:33.345762+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1338"]}'
+- at: 2026-12-11T22:19:41.667254+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending

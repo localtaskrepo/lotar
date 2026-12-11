@@ -554,12 +554,14 @@ fn read_outcome(path: &Path) -> Option<JobOutcome> {
 }
 
 /// Every record, live or orphaned; expired end markers and takeover
-/// counters are removed on the way.
+/// counters are removed on the way, stale lock files now and then
+/// ([`sweep_stale_locks`]).
 pub(super) fn records(tasks_dir: &Path) -> Vec<ActiveJob> {
     records_in(&dir(tasks_dir)).into_iter().map(|record| record.job).collect()
 }
 
 fn records_in(dir: &Path) -> Vec<Stamped> {
+    sweep_stale_locks();
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -584,6 +586,70 @@ fn records_in(dir: &Path) -> Vec<Stamped> {
     }
     jobs.sort_by(|a, b| a.job.started_at.cmp(&b.job.started_at));
     jobs
+}
+
+/// How often a process sweeps the queue's stale lock files.
+const LOCK_SWEEP_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Sweep the queue's stale lock files ([`sweep_stale_locks_in`]) on a thread
+/// of its own, at most once per [`LOCK_SWEEP_INTERVAL`] per process.
+fn sweep_stale_locks() {
+    static LAST: std::sync::Mutex<Option<(PathBuf, std::time::Instant)>> = std::sync::Mutex::new(None);
+    let queue = crate::services::agent_queue_service::queue_dir();
+    {
+        let Ok(mut last) = LAST.lock() else {
+            return;
+        };
+        if last.as_ref().is_some_and(|(swept, at)| *swept == queue && at.elapsed() < LOCK_SWEEP_INTERVAL) {
+            return;
+        }
+        *last = Some((queue.clone(), std::time::Instant::now()));
+    }
+    let _ = std::thread::Builder::new().name("lock-sweep".into()).spawn(move || sweep_stale_locks_in(&queue));
+}
+
+/// Remove the queue's lock files nobody has held for [`ENDED_MARKER_TTL`]
+/// (DEV-1342): `.{job}.{kind}.lock` and `.{ticket}.resumed.lock` in the
+/// `active-*` folders, `.{hash}.lock` in the `end-actions-*` folders, each
+/// only when no other file of its job, ticket or checkpoint is left, and
+/// `worker-*.lock`. The Mac's `.mac-slots.lock` stays.
+fn sweep_stale_locks_in(queue: &Path) {
+    let Ok(entries) = std::fs::read_dir(queue) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        if name.starts_with("active-") || name.starts_with("end-actions-") {
+            sweep_owned_locks(&path);
+            sweep_owned_locks(&path.join("jobs"));
+        } else if name.starts_with("worker-") && name.ends_with(".lock") {
+            crate::storage::safety::remove_unused_lock_file(&path, ENDED_MARKER_TTL);
+        }
+    }
+}
+
+/// [`sweep_stale_locks_in`] for one folder: a `.{owner}.{kind}.lock` or
+/// `.{owner}.lock` goes when no file `{owner}.*` is left beside it.
+fn sweep_owned_locks(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let names: Vec<String> = entries.flatten().filter_map(|entry| entry.file_name().to_str().map(str::to_string)).collect();
+    // Every name a file belongs to: `job-1.outcome.json` to `job-1` and `job-1.outcome`.
+    let owners: std::collections::HashSet<&str> =
+        names.iter().filter(|name| !name.starts_with('.')).flat_map(|name| name.match_indices('.').map(|(at, _)| &name[..at])).collect();
+    for name in &names {
+        let Some(stem) = name.strip_prefix('.').and_then(|name| name.strip_suffix(".lock")) else {
+            continue;
+        };
+        let owner = stem.rsplit_once('.').map_or(stem, |(owner, _)| owner);
+        if stem != "mac-slots" && !owners.contains(owner) {
+            crate::storage::safety::remove_unused_lock_file(&dir.join(name), ENDED_MARKER_TTL);
+        }
+    }
 }
 
 /// Holds a ticket's lock for its T3 Code threads that run again after their
@@ -1084,5 +1150,95 @@ mod tests {
         records(tasks.path());
         assert!(!counter.exists(), "an expired counter is removed like an end marker");
         assert!(fresh.exists(), "a recent one stays");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn lock_files_of_jobs_gone_for_a_day_are_swept() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let tasks = tempfile::tempdir().unwrap();
+        let active = dir(tasks.path());
+        let queue = crate::services::agent_queue_service::queue_dir();
+        let outcome = |job_id: &str| JobOutcome { job_id: job_id.into(), status: Some("Done".into()), ..JobOutcome::default() };
+        let job = |job_id: &str| ActiveJob {
+            job_id: job_id.into(),
+            ticket_id: "T-1".into(),
+            runner: "command".into(),
+            agent: None,
+            owner_pid: std::process::id(),
+            owner_started: own_started(),
+            child_pid: std::process::id(),
+            started_at: "2026-01-01T00:00:00Z".into(),
+            session_id: None,
+            merge: false,
+            assignee_at_start: None,
+            in_setup: false,
+            request: None,
+            unrouted_request: None,
+            fallback_not_before: None,
+            fallback_limited: Vec::new(),
+            host: Default::default(),
+            provider: None,
+            starting_since: None,
+            child_started: None,
+            check: None,
+        };
+        // A job that ended a day ago: its end marker expired.
+        register(tasks.path(), &job("job-1"));
+        record_outcome(tasks.path(), &outcome("job-1")).unwrap();
+        unregister(tasks.path(), "job-1");
+        std::fs::remove_file(active.join("job-1.ended")).unwrap();
+        // A job that still runs, one that ended an hour ago, and two tickets' resumed-thread locks, one held.
+        register(tasks.path(), &job("job-2"));
+        record_outcome(tasks.path(), &outcome("job-2")).unwrap();
+        register(tasks.path(), &job("job-3"));
+        unregister(tasks.path(), "job-3");
+        drop(lock_resumed_threads(tasks.path(), "T-1"));
+        let held = lock_resumed_threads(tasks.path(), "T-2").unwrap();
+        let worker = queue.join(format!("worker-{}.lock", "a".repeat(64)));
+        std::fs::write(&worker, b"").unwrap();
+        let mac_slots = lock_mac_slots().unwrap();
+        drop(mac_slots);
+        let end_actions = queue.join("end-actions-x");
+        std::fs::create_dir_all(end_actions.join("jobs")).unwrap();
+        for name in [".gone.lock", ".kept.lock", "kept.json", "jobs/.gone.lock"] {
+            std::fs::write(end_actions.join(name), b"").unwrap();
+        }
+        let day_old = std::time::SystemTime::now() - ENDED_MARKER_TTL - std::time::Duration::from_secs(60);
+        for path in [
+            active.join(".job-1.outcome.lock"),
+            active.join(".job-2.outcome.lock"),
+            active.join(".job-3.outcome.lock"),
+            active.join(".T-1.resumed.lock"),
+            active.join(".T-2.resumed.lock"),
+            worker.clone(),
+            queue.join(".mac-slots.lock"),
+            end_actions.join(".gone.lock"),
+            end_actions.join(".kept.lock"),
+            end_actions.join("jobs/.gone.lock"),
+        ] {
+            std::fs::File::options().write(true).open(&path).unwrap().set_modified(day_old).unwrap();
+        }
+        let fresh = active.join(".T-3.resumed.lock");
+        drop(lock_resumed_threads(tasks.path(), "T-3"));
+
+        sweep_stale_locks_in(&queue);
+
+        let exists = |path: PathBuf| path.exists();
+        assert!(!exists(active.join(".job-1.outcome.lock")), "an ended job's lock goes once its end marker expired");
+        assert!(!exists(active.join(".T-1.resumed.lock")), "an unused day-old ticket lock goes");
+        assert!(!exists(worker.clone()), "an unused day-old worker lock goes");
+        assert!(!exists(end_actions.join(".gone.lock")) && !exists(end_actions.join("jobs/.gone.lock")), "a job end's lock without its checkpoint goes");
+        assert!(exists(active.join(".job-2.outcome.lock")), "a running job keeps its lock");
+        assert!(exists(active.join(".job-3.outcome.lock")), "a job ended within the day keeps its lock");
+        assert!(exists(active.join(".T-2.resumed.lock")), "a held lock stays");
+        assert!(exists(fresh), "a lock younger than a day stays");
+        assert!(exists(queue.join(".mac-slots.lock")), "the Mac's slot lock is never swept");
+        assert!(exists(end_actions.join(".kept.lock")), "a checkpoint keeps its lock");
+        drop(held);
+        assert!(lock_resumed_threads(tasks.path(), "T-1").is_some(), "a swept lock is taken again");
+        assert!(record_outcome(tasks.path(), &outcome("job-2")).unwrap().is_some());
     }
 }

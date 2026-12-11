@@ -147,7 +147,8 @@ pub fn names_busy_storage_lock(text: &str) -> bool {
 
 /// Acquire an exclusive advisory directory lock, retrying contention for up
 /// to two seconds. The returned file owns the lock; dropping it releases the
-/// lock on success, error, or panic. The lock file itself must not be removed.
+/// lock on success, error, or panic. Only [`remove_unused_lock_file`] removes a
+/// lock file: a lock taken on a file it removed is taken again on the new one.
 /// Do not sweep atomic-write temp files here: other writers need not hold this
 /// lock, so even an exclusive lock does not prove that their temp files are orphaned.
 pub fn acquire_storage_lock(target_dir: &Path, lock_name: &str) -> std::io::Result<StorageLock> {
@@ -165,16 +166,20 @@ pub fn acquire_storage_lock_within(target_dir: &Path, lock_name: &str, wait: Dur
     {
         crate::storage::manager::ensure_runtime_gitignore(root);
     }
-    let file = File::options().write(true).create(true).truncate(false).open(&lock_path).map_err(|e| {
-        std::io::Error::new(
-            e.kind(),
-            format!("Cannot open storage lock {}: {e}; check the directory and permissions; mutation was not run", lock_path.display()),
-        )
-    })?;
+    let open = || {
+        File::options().write(true).create(true).truncate(false).open(&lock_path).map_err(|e| {
+            std::io::Error::new(
+                e.kind(),
+                format!("Cannot open storage lock {}: {e}; check the directory and permissions; mutation was not run", lock_path.display()),
+            )
+        })
+    };
+    let mut file = open()?;
     let start = Instant::now();
     let contention_code = fs2::lock_contended_error().raw_os_error();
     loop {
         match file.try_lock_exclusive() {
+            Ok(()) if !is_current_lock_file(&file, &lock_path) => file = open()?,
             Ok(()) => {
                 let shared = matches!(lock_name, "task" | SPRINT_LOCK_NAME);
                 return Ok(if shared { StorageLock::tracked(file, lock_path) } else { StorageLock { file, tracked: None } });
@@ -203,9 +208,43 @@ pub fn acquire_storage_lock_within(target_dir: &Path, lock_name: &str, wait: Dur
     }
 }
 
+/// Whether the locked `file` is still the one at `path`, and not one
+/// [`remove_unused_lock_file`] removed after it was opened (DEV-1342).
+pub fn is_current_lock_file(file: &File, path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (file.metadata(), fs::metadata(path)) {
+            (Ok(open), Ok(named)) => open.dev() == named.dev() && open.ino() == named.ino(),
+            (_, Err(err)) => err.kind() != std::io::ErrorKind::NotFound,
+            (Err(_), Ok(_)) => true,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (file, path);
+        true
+    }
+}
+
+/// Remove the lock file at `path` when nobody holds it and it is older than
+/// `older_than`, under its own lock, so a lock taken on it meanwhile is taken
+/// again on a new file ([`is_current_lock_file`], DEV-1342). Whether it went.
+/// Unix only: elsewhere an open file can't be removed.
+pub fn remove_unused_lock_file(path: &Path, older_than: Duration) -> bool {
+    if cfg!(not(unix)) {
+        return false;
+    }
+    let Ok(file) = File::options().write(true).open(path) else {
+        return false;
+    };
+    let old = file.metadata().and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age >= older_than);
+    old && file.try_lock_exclusive().is_ok() && is_current_lock_file(&file, path) && fs::remove_file(path).is_ok()
+}
+
 /// Run a mutation only after acquiring an exclusive advisory directory lock.
 /// Contention is retried for up to two seconds. Dropping the file releases the
-/// lock on success, error, or panic; the lock file itself must not be removed.
+/// lock on success, error, or panic; only [`remove_unused_lock_file`] removes a lock file.
 /// Do not sweep atomic-write temp files here: other writers need not hold this
 /// lock, so even an exclusive lock does not prove that their temp files are orphaned.
 pub fn with_storage_lock<T, E: From<std::io::Error>>(target_dir: &Path, lock_name: &str, f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {

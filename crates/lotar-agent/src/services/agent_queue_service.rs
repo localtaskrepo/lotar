@@ -1911,11 +1911,16 @@ fn try_worker_lock(tasks_dir: &Path) -> LoTaRResult<Option<std::fs::File>> {
     if let Some(parent) = lock_path.parent() {
         std::fs::create_dir_all(parent).map_err(LoTaRError::IoError)?;
     }
-    let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&lock_path).map_err(LoTaRError::IoError)?;
-    if file.try_lock_exclusive().is_err() {
-        return Ok(None);
+    loop {
+        let file = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&lock_path).map_err(LoTaRError::IoError)?;
+        if file.try_lock_exclusive().is_err() {
+            return Ok(None);
+        }
+        // A sweep removed the file after it was opened: lock the new one (DEV-1342).
+        if crate::storage::safety::is_current_lock_file(&file, &lock_path) {
+            return Ok(Some(file));
+        }
     }
-    Ok(Some(file))
 }
 
 fn held_folders(held: &[(PathBuf, std::fs::File)]) -> Vec<PathBuf> {

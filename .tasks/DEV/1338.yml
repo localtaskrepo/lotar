@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-11T20:09:49.265218+00:00
-modified: 2026-12-11T22:04:46.462751+00:00
+modified: 2026-12-11T22:19:33.346306+00:00
 relationships:
   blocks:
   - DEV-1344
@@ -13,6 +13,7 @@ relationships:
   - DEV-1333
   - DEV-1344
   - DEV-1321
+  - DEV-1334
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:51:44.770292+00:00
@@ -249,3 +250,8 @@ history:
   - field: tags
     old: backend, live-closing
     new: backend
+- at: 2026-12-11T22:19:33.346306+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1334"]}'

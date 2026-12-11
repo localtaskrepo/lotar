@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:09:22.277206+00:00
-modified: 2026-12-11T22:02:32.745271+00:00
+modified: 2026-12-11T22:20:01.668622+00:00
 relationships:
   related:
   - DEV-1341
@@ -85,6 +85,31 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1336` onto `main` conflicts in `crates/lotar-core/src/storage/task_index.rs`, `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1336` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-11T22:19:55.039877+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `020ab887c` is on main and origin.
+
+    - **Conflicts resolved:** `task_index.rs` (DEV-1339's doc comment on `FileKey` + this ticket's new `latest_activity` fn) and `tests/integration.rs` (both new test modules). Both sides kept; no overlap.
+    - **Perf spec:** dropped `pending: 'DEV-1336'` from `smoke/tests/perf.budgets.smoke.spec.ts`, since DEV-1341 landed first. Project stats are now enforced: cold 743 ms (limit 2 s), warm 21 ms (limit 200 ms) on CI.
+    - **Checks:** lint, test:agent and smoke passed in CI run `48885214677` on `43475aaad`. Main then moved on only in `.tasks` (`1c4a56cbf`), so the rebase to `7e075e959` left the code unchanged and I didn't rerun the checks. `merge/DEV-1336` deleted.
+    - **Setup:** `worktree.ts create`: OK. Main checkout's pending `.tasks` edits amended into the merge commit. No rules or config changed, so no `lotar trust` was needed.
+    - **Still open:** the live check on the standards server after the release.
+  report:
+    commits:
+    - hash: 020ab887c
+      what: DEV-1336 project stats from the task index (rebased on main, pending perf entry dropped)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48885214677 on 43475aaad (same code; main then moved only in .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48885214677 on 43475aaad (same code)
+    - command: npm run -s smoke
+      result: passed
+      reason: 'CI run https://github.com/localtaskrepo/lotar/actions/runs/48885214677 on 43475aaad (same code); perf budget: project stats cold 743 ms, warm 21 ms'
+    next: After the release, time /api/projects/stats?project=LOCA on the standards server (target under 200 ms) and write it in the ticket
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7d85ff6258f417ac45faee81c4825e36d1919a7d4fd219f731a8b5517d6d529
 description: |-
@@ -101,6 +126,7 @@ description: |-
   - [ ] After the release, a live check on the standards server answers under 200 ms. Write the measurement here.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-11T20:09:27.179847+00:00
   actor: claude
@@ -186,3 +212,9 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-11T22:20:01.668622+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
