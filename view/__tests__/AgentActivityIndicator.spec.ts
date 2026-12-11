@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import AgentActivityIndicator from '../components/AgentActivityIndicator.vue'
 import { applyAgentJobEvent } from '../composables/useAgentActivity'
+import { api } from '../api/client'
 
 // DEV-249: tasks an agent is working on show an indicator that says what the
 // agent last reported.
@@ -52,6 +53,8 @@ describe('AgentActivityIndicator', () => {
         const two = mount(AgentActivityIndicator, { props: { taskId: 'DEV-2' } })
         const three = mount(AgentActivityIndicator, { props: { taskId: 'DEV-3' } })
         await flushPromises()
+        // DEV-1325: only the running and queued jobs, not the whole history.
+        expect(api.listAgentJobs).toHaveBeenCalledWith({ active: true })
 
         const running = one.get('[data-testid="agent-activity"]')
         expect(running.attributes('title')).toBe('Implementer is working on this: Reading the tests')

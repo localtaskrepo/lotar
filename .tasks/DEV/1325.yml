@@ -1,11 +1,11 @@
 title: 'Agents page: loading every job and one request per ticket makes it slow on a long history'
-status: InProgress
+status: Done
 priority: High
 type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-11T01:11:23.891242+00:00
-modified: 2026-12-11T01:11:39.829444+00:00
+modified: 2026-12-11T03:24:20.674095+00:00
 relationships:
   blocks:
   - DEV-1326
@@ -13,30 +13,62 @@ relationships:
   related:
   - DEV-1326
   - DEV-1327
+comments:
+- date: 2026-12-11T03:24:19.587746+00:00
+  author: claude
+  text: |-
+    Done, not committed yet (waits for the owner's commit request).
+
+    **Measured** on a copy of standards' folder (2,131 job logs, 24 agent profiles, agents and automation removed from the copy), both release builds, same browser:
+
+    | | before (0.16.14) | after |
+    | --- | --- | --- |
+    | Cards on screen | 1.1–1.6 s | 0.2–0.7 s |
+    | Page quiet | 80–120 s | 1.5–6 s |
+    | API requests | 242 | 6–7 |
+    | Cards rendered | 2,131 | 50 |
+    | First jobs response | 3.6 MB | 100 KB, 0.09 s |
+
+    Screenshots: ![before](attachment:dev1325-before.d74b29bdd96d8fd59f2b390f34bbf205.png) ![after](attachment:dev1325-after.d8acccb357e826770ebe851e6260ef13.png) ![after, Load older jobs](attachment:dev1325-after-load-more.ae1c83955a39fb60613401cdddd6b3f1.png)
+
+    Found while measuring and fixed: the ticket titles first cost 3.8 s a page (the full task view reads sprints and links; finding a task file walks the whole project folder), now 0.09 s; and the page read the first page twice on open (the stream-open reconcile), now once.
+
+    **Checks:** `npm run lint` passes; `npm test` passes (3,255 Rust, 1,735 UI, release, hooks, seed); `npm run smoke` 432/432. Route tests `dev1325_jobs_route_pages_test`, UI specs `AgentJobs.spec.ts`, smoke "loads a long job history page by page".
+
+    **Wall-clock group:** `terminate_child_kills_a_runner_that_ignores_sigterm_with_its_children` failed once under the full run ("killed after the grace") and passed alone; it joined the `wall-clock` group in `.config/nextest.toml`.
+
+    The full Rust suite ran before the last ticket-lookup change; the 126 job route tests and Clippy ran after it.
+
+    Next: DEV-1326 (current-state strip) and DEV-1327 (layout and detail panel).
+references:
+- attachment: dev1325-before.d74b29bdd96d8fd59f2b390f34bbf205.png
+- attachment: dev1325-after.d8acccb357e826770ebe851e6260ef13.png
+- attachment: dev1325-after-load-more.ae1c83955a39fb60613401cdddd6b3f1.png
 description: |-
-  The Agents page on a hub with a long job history (standards) takes seconds to open and keeps the browser busy while it stays open. The owner asked for it to be fixed on 2026-12-10 ("The agent page loads very slow and is very overloaded when there are a lot of agents configured").
+  The Agents page on a hub with a long job history (standards) took seconds to open and kept the browser busy while it stayed open. The owner asked for it to be fixed on 2026-12-10 ("The agent page loads very slow and is very overloaded when there are a lot of agents configured"). Fixed: the page now loads one page of 50 jobs.
 
   ## Cause (measured on standards, 2026-12-10)
 
-  - `GET /api/jobs` returns every job ever logged: 4,960 jobs on 2,192 tickets, 8.3 MB, 5 s the first time, ~1.1 s after. 4.4 MB of it is `summary`, which the page only uses for search; `last_message` is 0.8 MB. The server reads every job log from disk per request (`saved_job_summaries`).
-  - The page fetches that whole list again every 15 s (`QUEUE_POLL_MS`) and on each job start or end (`refreshQueue` calls `listAgentJobs`): ~8 MB every 15 s per open tab.
+  - `GET /api/jobs` returns every job ever logged: 4,960 jobs on 2,192 tickets, 8.3 MB, 5 s the first time, ~1.1 s after.
+  - The page fetched that whole list again every 15 s (`QUEUE_POLL_MS`) and on each job start or end.
   - One `GET /api/tasks/<id>` per ticket on open (`loadTicket`): ~2,200 requests, and more on `task_updated`.
-  - All 2,192 ticket cards render at once, each with Markdown; each progress event re-sorts and replaces the whole job array.
+  - All 2,192 ticket cards rendered at once, each with Markdown.
 
-  ## Plan
+  ## What changed
 
-  - `/api/jobs`: paging (`limit` plus a `before` cursor on `created_at`) and `active=true` (running and queued only); list entries without `summary` (the job detail keeps it); each entry carries its ticket's `title`, `status` and `assignee`.
-  - A queue-only read (the queue overview of `/api/jobs` without jobs) for the 15 s refresh and the job-end refresh.
-  - Cache the saved job summaries per log folder until a log changes.
-  - Page: load active jobs plus the first page of history, "Load more" for older ones, search and filters on the server; no per-ticket requests; SSE updates change one job, not the whole array.
-  - REST shape: `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help docs agree.
+  - `/api/jobs` takes `limit`, a `before` cursor (`<created_at>|<id>`, newest first), `status` (comma list), `active=true`, `agent`, `q` (also ticket titles and descriptions) and `tickets=true`. With `limit` it adds `status_counts`, `agents` and `next_before`; `tickets=true` adds each listed ticket's title, status and assignee, read from its own file (each project folder listed once per request). Without parameters the answer is the full list as before (staff and standards `scripts/repos.ts` read it). Bad values get 400.
+  - The queue-only read is `limit=0`: the 15 s refresh and job-end refresh use it.
+  - The page loads 50 jobs with their tickets in one request, after the event stream opened, so a page open reads the jobs once. "Load older jobs" pages further; tabs, search, agent and ticket filters ask the server; tab counts come from `status_counts`. No request per ticket. The agent activity indicator reads `active=true`.
+  - Saved job summaries were already cached per log (`SUMMARY_CACHE`), so no new cache.
+  - Deviation from the first plan: list entries keep `summary` (a 50-job page is ~100 KB with it).
+  - REST shape: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/api-quick-reference.md` and `docs/help/agent.md` agree.
 
   ## Done when
 
-  - [ ] Opening the Agents page on a workspace with ~5,000 job logs transfers under 300 KB and shows running jobs in under a second.
-  - [ ] No request per ticket; the periodic refresh does not download job history.
-  - [ ] Search and the agent and ticket filters still find old jobs.
-  - [ ] Tests for paging, the cursor, `active` and the queue-only read; smoke covers Load more.
+  - [x] Opening the Agents page on a workspace with ~5,000 job logs transfers under 300 KB and shows running jobs in under a second.
+  - [x] No request per ticket; the periodic refresh does not download job history.
+  - [x] Search and the agent and ticket filters still find old jobs.
+  - [x] Tests for paging, the cursor, `active` and the queue-only read; smoke covers Load more.
 tags:
 - ui
 - agent
@@ -67,3 +99,29 @@ history:
   - field: status
     old: Todo
     new: InProgress
+- at: 2026-12-11T03:23:57.492845+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1325-before.d74b29bdd96d8fd59f2b390f34bbf205.png
+- at: 2026-12-11T03:23:57.605023+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1325-after.d8acccb357e826770ebe851e6260ef13.png
+- at: 2026-12-11T03:23:57.700866+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1325-after-load-more.ae1c83955a39fb60613401cdddd6b3f1.png
+- at: 2026-12-11T03:24:19.383525+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +15 -14 lines
+- at: 2026-12-11T03:24:20.674095+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done

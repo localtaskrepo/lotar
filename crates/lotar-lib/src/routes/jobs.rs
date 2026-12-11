@@ -20,8 +20,12 @@ pub(super) fn register(api_server: &mut ApiServer) {
     // and the agent queue of every process (DEV-771)
 
     api_server.register_handler("GET", "/api/jobs", |req: &HttpRequest| {
+        let query = match JobQuery::parse(req) {
+            Ok(query) => query,
+            Err(response) => return response,
+        };
         if let Some(hub) = hub::unscoped() {
-            return list_hub_jobs(&hub, req);
+            return list_hub_jobs(&hub, req, &query);
         }
         let resolver = resolve_tasks_dir().ok();
         let mut jobs = match &resolver {
@@ -38,19 +42,23 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 None => jobs.retain(|job| job.ticket_id == *ticket_id),
             }
         }
-        if let Some(status) = req.query.get("status") {
-            jobs.retain(|job| job.status.eq_ignore_ascii_case(status));
-        }
-        jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        let roots: Vec<&Path> = resolver.iter().map(|resolver| resolver.path.as_path()).collect();
+        let mut response = query.page(jobs, &roots);
         // The counts and waiting tickets of every process, as `lotar agent queue` shows them (DEV-771).
         let overview = resolver.as_ref().and_then(|resolver| crate::services::agent_queue_service::AgentQueueService::overview(&resolver.path).ok());
         match overview {
-            Some(overview) => ok_json(200, json!({"data": {"jobs": jobs, "queue_stats": overview.stats, "queue": overview.to_api()}})),
-            None => {
-                let queue_stats = crate::services::agent_job_service::AgentJobService::queue_stats();
-                ok_json(200, json!({"data": {"jobs": jobs, "queue_stats": queue_stats}}))
+            Some(overview) => {
+                response.queue = Some(overview.to_api());
+                response.queue_stats = Some(overview.stats);
             }
+            None => response.queue_stats = Some(crate::services::agent_job_service::AgentJobService::queue_stats()),
         }
+        if query.tickets
+            && let Some(resolver) = &resolver
+        {
+            response.tickets = job_tickets(&response, |_| Some(resolver.path.clone()));
+        }
+        ok_json(200, json!({"data": response}))
     });
 
     // GET /api/agent-usage?group=&split=&project=&ticket=&since=&until= -> ended jobs' usage summed from the usage
@@ -241,7 +249,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     });
 }
 
-fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest) -> HttpResponse {
+fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest, query: &JobQuery) -> HttpResponse {
     let mut jobs = Vec::new();
     let mut queues = std::collections::BTreeMap::new();
     let mut queue = AgentQueueOverview {
@@ -286,12 +294,168 @@ fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest) -> HttpResponse {
         }
         queues.insert(folder.repo.clone(), snapshot);
     }
-    if let Some(status) = req.query.get("status") {
-        jobs.retain(|job| job.status.eq_ignore_ascii_case(status));
-    }
-    jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| a.ticket_id.cmp(&b.ticket_id)));
     queue.reason = (!reasons.is_empty()).then(|| reasons.join("; "));
-    ok_json(200, json!({"data": AgentJobListResponse { jobs, queue_stats: Some(stats), queue: Some(queue), queues }}))
+    let mut response = query.page(jobs, &hub.roots().collect::<Vec<_>>());
+    response.queue_stats = Some(stats);
+    response.queue = Some(queue);
+    response.queues = queues;
+    if query.tickets {
+        response.tickets = job_tickets(&response, |id| {
+            let project = crate::storage::TaskId::parse(id).ok()?.project;
+            Some(hub.project_owner(&project).unwrap_or_else(|| hub.primary()).to_path_buf())
+        });
+    }
+    ok_json(200, json!({"data": response}))
+}
+
+/// The filters and paging of `GET /api/jobs` besides `ticket_id` (DEV-1325). Without `limit` the list holds every
+/// job, as before paging, for the scripts that read it whole.
+struct JobQuery {
+    /// `status`: one status or several, comma-separated
+    statuses: Vec<String>,
+    /// `active=true`: running and queued jobs only
+    active: bool,
+    /// `agent`: one profile's jobs
+    agent: Option<String>,
+    /// `q`: text in the ticket ID, the ticket's title or description, the profile, the runner or the job's messages
+    text: Option<String>,
+    limit: Option<usize>,
+    /// `before`: the `next_before` of the previous page, `<created_at>|<id>`
+    before: Option<(String, String)>,
+    /// `tickets=true`: add the tickets' title, status and assignee
+    tickets: bool,
+}
+
+const ACTIVE_JOB_STATUSES: [&str; 4] = ["running", "queued", "starting", "pending"];
+
+impl JobQuery {
+    fn parse(req: &HttpRequest) -> Result<Self, HttpResponse> {
+        let param = |name: &str| req.query.get(name).map(|value| value.trim()).filter(|value| !value.is_empty());
+        let flag = |name: &str| match param(name) {
+            None | Some("false") => Ok(false),
+            Some("true") => Ok(true),
+            Some(other) => Err(bad_request(format!("Invalid {name} value: '{other}' (expected true or false)"))),
+        };
+        let limit = match param("limit") {
+            None => None,
+            Some(value) => Some(value.parse::<usize>().map_err(|_| bad_request(format!("Invalid limit: '{value}' (expected a number)")))?),
+        };
+        let before = match param("before") {
+            None => None,
+            Some(value) => match value.rsplit_once('|') {
+                Some((created_at, id)) => Some((created_at.to_string(), id.to_string())),
+                None => return Err(bad_request(format!("Invalid before: '{value}' (use the next_before of the previous page)"))),
+            },
+        };
+        Ok(Self {
+            statuses: param("status")
+                .map(|value| value.split(',').map(|status| status.trim().to_ascii_lowercase()).filter(|status| !status.is_empty()).collect())
+                .unwrap_or_default(),
+            active: flag("active")?,
+            agent: param("agent").map(|agent| agent.trim_start_matches('@').to_string()),
+            text: param("q").map(str::to_lowercase),
+            limit,
+            before,
+            tickets: flag("tickets")?,
+        })
+    }
+
+    /// Filter, count and page the jobs, newest first; `roots` are the task folders the ticket text search reads.
+    fn page(&self, mut jobs: Vec<AgentJob>, roots: &[&Path]) -> AgentJobListResponse {
+        let paged = self.limit.is_some();
+        let mut agents: Vec<String> = if paged { jobs.iter().filter_map(|job| job.agent.clone()).collect() } else { Vec::new() };
+        agents.sort();
+        agents.dedup();
+        if let Some(agent) = &self.agent {
+            jobs.retain(|job| job.agent.as_deref() == Some(agent.as_str()));
+        }
+        if let Some(text) = &self.text {
+            let tickets = tickets_matching(roots, text);
+            jobs.retain(|job| {
+                tickets.contains(&job.ticket_id)
+                    || [Some(&job.ticket_id), job.agent.as_ref(), Some(&job.runner), job.summary.as_ref(), job.last_message.as_ref()]
+                        .into_iter()
+                        .flatten()
+                        .any(|value| value.to_lowercase().contains(text))
+            });
+        }
+        let mut status_counts = std::collections::BTreeMap::new();
+        if paged {
+            for job in &jobs {
+                *status_counts.entry(job.status.to_ascii_lowercase()).or_insert(0) += 1;
+            }
+        }
+        if !self.statuses.is_empty() {
+            jobs.retain(|job| self.statuses.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
+        }
+        if self.active {
+            jobs.retain(|job| ACTIVE_JOB_STATUSES.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
+        }
+        jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
+        if let Some((created_at, id)) = &self.before {
+            jobs.retain(|job| (job.created_at.as_str(), job.id.as_str()) < (created_at.as_str(), id.as_str()));
+        }
+        let mut next_before = None;
+        if let Some(limit) = self.limit
+            && jobs.len() > limit
+        {
+            jobs.truncate(limit);
+            next_before = jobs.last().map(|job| format!("{}|{}", job.created_at, job.id));
+        }
+        AgentJobListResponse {
+            jobs,
+            queue_stats: None,
+            queue: None,
+            queues: Default::default(),
+            status_counts,
+            next_before,
+            agents,
+            tickets: Default::default(),
+        }
+    }
+}
+
+/// The IDs of the tickets whose title or description holds `text`, for the job search.
+fn tickets_matching(roots: &[&Path], text: &str) -> std::collections::HashSet<String> {
+    let filter = crate::storage::filter::TaskFilter { text_query: Some(text.to_string()), ..Default::default() };
+    roots.iter().flat_map(|root| crate::storage::manager::Storage::open_read_only(root).search(&filter)).map(|(id, _)| id).collect()
+}
+
+/// Title, status and assignee of the tickets of the listed jobs and of the waiting entries, read from the folder
+/// `root_of` names for each ID. A ticket that can't be read is left out.
+fn job_tickets(
+    response: &AgentJobListResponse,
+    root_of: impl Fn(&str) -> Option<std::path::PathBuf>,
+) -> std::collections::BTreeMap<String, crate::api_types::AgentJobTicket> {
+    let mut ids: Vec<&str> = response.jobs.iter().map(|job| job.ticket_id.as_str()).collect();
+    if let Some(queue) = &response.queue {
+        ids.extend(queue.pending.iter().map(|entry| entry.ticket_id.as_str()));
+        ids.extend(queue.waiting_for_prerequisites.iter().map(|entry| entry.ticket_id.as_str()));
+    }
+    // Each project folder is listed once: finding one task file walks the whole folder, 8 ms a ticket in a folder
+    // of 4,000 tickets. Only the task's own file is read: the full task view also reads its sprints and links.
+    let mut folders: std::collections::HashMap<std::path::PathBuf, std::collections::HashMap<u64, Vec<std::path::PathBuf>>> = std::collections::HashMap::new();
+    let mut tickets = std::collections::BTreeMap::new();
+    for id in ids {
+        if tickets.contains_key(id) {
+            continue;
+        }
+        let (Some(root), Ok(parsed)) = (root_of(id), crate::storage::TaskId::parse(id)) else { continue };
+        let project_dir = root.join(&parsed.project);
+        let files = folders.entry(project_dir.clone()).or_insert_with(|| {
+            let mut files: std::collections::HashMap<u64, Vec<std::path::PathBuf>> = std::collections::HashMap::new();
+            for file in crate::storage::layout::task_files(&project_dir, crate::storage::layout::ArchiveFilter::All) {
+                files.entry(file.number).or_default().push(file.path);
+            }
+            files
+        });
+        // A number stored twice is ambiguous, as for any task read.
+        let Some([file]) = files.get(&parsed.number).map(Vec::as_slice) else { continue };
+        if let Some(task) = crate::storage::search::StorageSearch::load_task_file(file).filter(|task| task.deleted_at.is_none()) {
+            tickets.insert(id.to_string(), crate::api_types::AgentJobTicket { title: task.title, status: task.status.to_string(), assignee: task.assignee });
+        }
+    }
+    tickets
 }
 
 pub(super) struct FolderJob<'a> {

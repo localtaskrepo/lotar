@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
     AgentJob,
     AgentJobCancelAllResponse,
+    AgentJobListQuery,
     AgentJobLogEntry,
     AgentJobLogsResponse,
     AgentQueuedTicket,
@@ -32,6 +33,7 @@ vi.mock('../api/client', () => ({
         getAgentJobT3Thread: vi.fn(),
         moveAgentQueueEntry: vi.fn(),
         getAgentJobInputs: vi.fn(),
+        getAgentJob: vi.fn(),
     },
 }))
 
@@ -55,6 +57,8 @@ vi.mock('../composables/useSse', () => ({
                 if (event === 'open') {
                     if (!lifecycle.has(event)) lifecycle.set(event, new Set())
                     lifecycle.get(event)!.add(handler as unknown as () => void)
+                    // An EventSource opens on its own: the first open starts the page's first load.
+                    queueMicrotask(() => (handler as unknown as () => void)())
                     return
                 }
                 if (!handlers.has(event)) handlers.set(event, new Set())
@@ -147,7 +151,7 @@ function emitSse(kind: string, payload: unknown) {
         ?.forEach((handler) => handler(ev))
 }
 
-/** Simulate the EventSource transition to OPEN (first open or reconnect). */
+/** Simulate the EventSource opening again (a reconnect); the mock opens it once on its own. */
 function openSse() {
     currentSse()
         .lifecycle.get('open')
@@ -201,6 +205,8 @@ beforeEach(() => {
     ;(api.listAgentJobs as any).mockResolvedValue({
         jobs: [runningJob, queuedJob, completedJob],
         queue_stats: { running: 1, queued: 1, max_parallel: 2 },
+        status_counts: { running: 1, queued: 1, completed: 1 },
+        tickets: { 'DEV-1': { title: 'Ship the parser', status: 'InProgress', assignee: '@reviewer' } },
     })
     ;(api.getAgentJobLogs as any).mockResolvedValue({ job: runningJob, events: [] })
     ;(api.listAgentProfiles as any).mockResolvedValue({
@@ -231,6 +237,16 @@ afterEach(() => {
 })
 
 describe('AgentJobs stop-all confirmation', () => {
+    it('reads the jobs once when the page opens, after the event stream opened', async () => {
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(api.listAgentJobs).toHaveBeenCalledTimes(1)
+            expect(api.listAgentJobs).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, tickets: true }))
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
     it('settles the initial loading state when stream-open reconciliation supersedes its request', async () => {
         const initial = deferred<{ jobs: AgentJob[] }>()
         const reconcile = deferred<{ jobs: AgentJob[] }>()
@@ -1073,7 +1089,8 @@ describe('AgentJobs page context and actions', () => {
         const wrapper = await mountAgentJobs()
         try {
             await flushPromises()
-            expect(api.getTask).toHaveBeenCalledWith('DEV-1')
+            // DEV-1325: the job list names the tickets; no request per ticket.
+            expect(api.getTask).not.toHaveBeenCalled()
             const header = wrapper.find('.ticket-group-card__header').text()
             expect(header).toContain('Ship the parser')
             expect(header).toContain('InProgress')
@@ -1220,37 +1237,134 @@ describe('AgentJobs page context and actions', () => {
         }
     })
 
-    it('filters the jobs list by search, agent and ticket next to the status tabs', async () => {
-        ;(api.listAgentJobs as any).mockResolvedValue({
-            jobs: [
-                job('job-a', { ticket_id: 'DEV-1', agent: 'review', last_message: 'Parser reviewed' }),
-                job('job-b', { ticket_id: 'DEV-2', agent: 'fix', created_at: '2026-10-08T10:00:05.000Z' }),
-                job('job-c', {
-                    ticket_id: 'DEV-2',
-                    agent: null,
-                    runner: 'codex',
-                    created_at: '2026-10-08T10:00:06.000Z',
-                }),
-            ],
-            queue_stats: null,
+    // DEV-1325: the server filters, counts and pages; the page sends what is chosen.
+    it('asks the server for the jobs the search, agent, ticket and tab leave', async () => {
+        const all = [
+            job('job-a', { ticket_id: 'DEV-1', agent: 'review', last_message: 'Parser reviewed' }),
+            job('job-b', { ticket_id: 'DEV-2', agent: 'fix', created_at: '2026-10-08T10:00:05.000Z' }),
+            job('job-c', {
+                ticket_id: 'DEV-2',
+                agent: 'fix',
+                status: 'failed',
+                created_at: '2026-10-08T10:00:06.000Z',
+            }),
+        ]
+        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) => {
+            const matching = all.filter(
+                (candidate) =>
+                    (!query.q || (candidate.last_message ?? '').toLowerCase().includes(query.q)) &&
+                    (!query.agent || candidate.agent === query.agent) &&
+                    (!query.ticket_id || candidate.ticket_id === query.ticket_id),
+            )
+            const status_counts: Record<string, number> = {}
+            for (const candidate of matching)
+                status_counts[candidate.status] = (status_counts[candidate.status] ?? 0) + 1
+            const listed = matching.filter(
+                (candidate) => !query.status || query.status.split(',').includes(candidate.status),
+            )
+            return {
+                jobs: query.limit === 0 ? [] : listed,
+                status_counts,
+                agents: ['fix', 'review'],
+                queue_stats: null,
+            }
         })
+        const typed = () => new Promise((resolve) => setTimeout(resolve, 350)).then(flushPromises)
         const wrapper = await mountAgentJobs()
         try {
             const cards = () => wrapper.findAll('article.job-card').map((card) => card.attributes('id'))
             expect(cards()).toHaveLength(3)
+            expect(api.listAgentJobs).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 50, tickets: true }))
+            const agents = wrapper.findAll('select[aria-label="Agent"] option').map((option) => option.text())
+            expect(agents).toEqual(['All agents', '@fix', '@review'])
 
             await wrapper.get('input[aria-label="Search jobs"]').setValue('reviewed')
+            await typed()
+            expect(api.listAgentJobs).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'reviewed', limit: 50 }))
             expect(cards()).toEqual(['job-job-a'])
             expect(wrapper.findAll('.filter-tab')[0]?.text()).toBe('All 1')
 
             await wrapper.get('button.link-button').trigger('click')
-            await wrapper.get('select[aria-label="Agent or runner"]').setValue('runner:codex')
+            await typed()
+            await wrapper.get('select[aria-label="Agent"]').setValue('fix')
+            await flushPromises()
+            expect(cards()).toEqual(['job-job-b', 'job-job-c'])
+
+            const failedTab = wrapper.findAll('.filter-tab').find((tab) => tab.text().startsWith('Failed'))!
+            expect(failedTab.text()).toBe('Failed 1')
+            await failedTab.trigger('click')
+            await flushPromises()
+            expect(api.listAgentJobs).toHaveBeenLastCalledWith(
+                expect.objectContaining({ agent: 'fix', status: 'failed,cancelled' }),
+            )
             expect(cards()).toEqual(['job-job-c'])
 
-            await wrapper.get('select[aria-label="Agent or runner"]').setValue('')
-            await wrapper.get('select[aria-label="Ticket"]').setValue('DEV-2')
-            expect(cards().sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['job-job-b', 'job-job-c'])
+            // A job an event starts doesn't join the Failed tab, nor a filter it doesn't match.
+            emitSse('agent_job_started', { id: 'job-new', ticket_id: 'DEV-3', agent: 'fix', status: 'running' })
+            await flushPromises()
+            expect(cards()).toEqual(['job-job-c'])
+
+            await wrapper.findAll('.filter-tab')[0]!.trigger('click')
+            await wrapper.get('select[aria-label="Agent"]').setValue('')
+            await wrapper.get('input[aria-label="Ticket"]').setValue('DEV-2')
+            await typed()
+            expect(api.listAgentJobs).toHaveBeenLastCalledWith(expect.objectContaining({ ticket_id: 'DEV-2' }))
+            expect(cards()).toEqual(['job-job-b', 'job-job-c'])
         } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('loads older jobs page by page', async () => {
+        const newer = job('job-newer', { status: 'completed', created_at: '2026-10-08T10:00:09.000Z' })
+        const older = job('job-older', { status: 'completed', created_at: '2026-10-07T10:00:00.000Z' })
+        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) =>
+            query.before
+                ? {
+                      jobs: [older],
+                      status_counts: { completed: 2 },
+                      tickets: { 'DEV-1': { title: 'Old', status: 'Done' } },
+                  }
+                : { jobs: [newer], status_counts: { completed: 2 }, next_before: '2026-10-08T10:00:09.000Z|job-newer' },
+        )
+        const wrapper = await mountAgentJobs()
+        try {
+            const cards = () => wrapper.findAll('article.job-card').map((card) => card.attributes('id'))
+            expect(cards()).toEqual(['job-job-newer'])
+            await wrapper.get('[data-testid="agent-jobs-load-more"]').trigger('click')
+            await flushPromises()
+            expect(api.listAgentJobs).toHaveBeenLastCalledWith(
+                expect.objectContaining({ limit: 50, before: '2026-10-08T10:00:09.000Z|job-newer' }),
+            )
+            expect(cards()).toEqual(['job-job-older', 'job-job-newer'])
+            expect(wrapper.find('[data-testid="agent-jobs-load-more"]').exists()).toBe(false)
+            expect(wrapper.find('.ticket-group-card__header').text()).toContain('Old')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('shows a linked job past the first page with its ticket', async () => {
+        window.history.replaceState(null, '', '/agents?job=job-old')
+        const old = job('job-old', { ticket_id: 'DEV-9', status: 'completed' })
+        ;(api.getAgentJob as any).mockResolvedValue({ job: old })
+        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) => ({
+            jobs: query.ticket_id === 'DEV-9' ? [old] : [runningJob],
+            queue_stats: null,
+        }))
+        ;(api.getAgentJobLogs as any).mockResolvedValue({
+            job: old,
+            events: [{ kind: 'agent_job_message', sequence: 1, at: '2026-10-08T10:00:01.000Z', message: 'Old run.' }],
+        })
+        const wrapper = await mountAgentJobs()
+        try {
+            await new Promise((resolve) => setTimeout(resolve, 350))
+            await flushPromises()
+            expect(api.getAgentJob).toHaveBeenCalledWith('job-old')
+            expect((wrapper.get('input[aria-label="Ticket"]').element as HTMLInputElement).value).toBe('DEV-9')
+            expect(wrapper.get('.log-list').text()).toContain('Old run.')
+        } finally {
+            window.history.replaceState(null, '', '/')
             wrapper.unmount()
         }
     })
@@ -1376,6 +1490,7 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
         ;(api.listAgentJobs as any).mockResolvedValue({
             jobs: [runningJob, queuedJob],
             queue_stats: { running: 2, queued: 4, max_parallel: 2 },
+            status_counts: { running: 1, queued: 1 },
             queue: {
                 worker_state: 'active',
                 reason: 'waiting for a free slot (2 of the global agent.worktree.max_parallel_jobs 2 running)',

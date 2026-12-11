@@ -68,7 +68,7 @@ function fromJob(job: AgentJob): AgentActivity | null {
 
 async function reload() {
     try {
-        const response = await api.listAgentJobs()
+        const response = await api.listAgentJobs({ active: true })
         const next = new Map<string, AgentActivity>()
         for (const job of response.jobs) {
             const activity = fromJob(job)

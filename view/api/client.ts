@@ -12,7 +12,9 @@ import type {
     AgentJobCancelResponse,
     AgentJobCreateRequest,
     AgentJobCreateResponse,
+    AgentJobListQuery,
     AgentJobListResponse,
+    AgentJobStatusResponse,
     AgentJobInputsResponse,
     AgentJobT3ThreadResponse,
     AgentJobTranscriptResponse,
@@ -485,8 +487,11 @@ export const api = {
     },
 
     // Agent jobs
-    listAgentJobs(params: { status?: string; ticket_id?: string } = {}): Promise<AgentJobListResponse> {
+    listAgentJobs(params: AgentJobListQuery = {}): Promise<AgentJobListResponse> {
         return get('/api/jobs', params)
+    },
+    getAgentJob(id: string): Promise<AgentJobStatusResponse> {
+        return get('/api/jobs/get', { id })
     },
     agentUsage(params: AgentUsageQuery = {}): Promise<AgentUsageReport> {
         return get('/api/agent-usage', params)

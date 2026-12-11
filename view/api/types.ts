@@ -2224,6 +2224,39 @@ export interface AgentJobListResponse {
     queue?: AgentQueueOverview | null
     /** Per-repository snapshots in hub mode. "." is the server's own queue. */
     queues?: Record<string, AgentFolderQueue>
+    /** Jobs per status among those the filters match, before paging; only with `limit` (DEV-1325). */
+    status_counts?: Record<string, number>
+    /** The `before` cursor of the next page; absent on the last one. */
+    next_before?: string
+    /** Every agent profile that ran a job, to filter by; only with `limit`. */
+    agents?: string[]
+    /** Title, status and assignee of the listed and queued jobs' tickets; with `tickets=true`. */
+    tickets?: Record<string, AgentJobTicket>
+}
+
+/** Query of `GET /api/jobs`. Without `limit` it lists every job (DEV-1325). */
+export interface AgentJobListQuery {
+    /** One status or several, comma-separated. */
+    status?: string
+    ticket_id?: string
+    /** Only running and queued jobs. */
+    active?: boolean
+    /** Agent profile name, with or without the leading `@`. */
+    agent?: string
+    /** Text in the ticket id or title, agent, runner, summary or last message. */
+    q?: string
+    /** Jobs per page; 0 reads only the queue. */
+    limit?: number
+    /** `next_before` of the previous page. */
+    before?: string
+    /** Add the tickets' titles and statuses. */
+    tickets?: boolean
+}
+
+export interface AgentJobTicket {
+    title: string
+    status: string
+    assignee?: string
 }
 
 export interface AgentJobCancelRequest {

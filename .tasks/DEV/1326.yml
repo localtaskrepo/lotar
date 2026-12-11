@@ -3,14 +3,19 @@ status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-11T01:11:26.608593+00:00
-modified: 2026-12-11T01:11:34.854429+00:00
+modified: 2026-12-11T03:25:00.538276+00:00
 relationships:
   depends_on:
   - DEV-1325
   related:
   - DEV-1325
   - DEV-1327
+comments:
+- date: 2026-12-11T03:25:00.538276+00:00
+  author: claude
+  text: 'Stopped this ticket''s queued job before it started: DEV-1325''s change (paged `/api/jobs`, the reworked `view/pages/AgentJobs.vue`) is done but not committed yet, so a job would start from main without it. Blocked until that commit is on main; then back to Todo for @fix.'
 description: |-
   The Agents page shows "Worker active" and three counts, while `lotar agent queue` says why nothing starts. On standards on 2026-12-10 the CLI said "waiting for memory: macOS reports memory pressure warn"; the page didn't. The owner asked on 2026-12-10 that the page "show the current state similar with what the status already gives us".
 
@@ -51,3 +56,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1325"]}'
+- at: 2026-12-11T03:24:22.503946+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-11T03:24:22.698553+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T03:24:59.688672+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

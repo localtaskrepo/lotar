@@ -97,7 +97,7 @@
         </button>
       </div>
 
-      <div v-if="jobs.length" class="job-filters" role="search" aria-label="Find jobs">
+      <div v-if="showFilters" class="job-filters" role="search" aria-label="Find jobs">
         <UiInput
           v-model="jobSearch"
           type="search"
@@ -105,14 +105,11 @@
           placeholder="Search ticket, title or summary"
           aria-label="Search jobs"
         />
-        <UiSelect v-model="profileFilter" aria-label="Agent or runner">
+        <UiSelect v-model="profileFilter" aria-label="Agent">
           <option value="">All agents</option>
           <option v-for="option in profileOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
         </UiSelect>
-        <UiSelect v-model="ticketFilter" aria-label="Ticket">
-          <option value="">All tickets</option>
-          <option v-for="id in ticketSuggestions" :key="id" :value="id">{{ id }}</option>
-        </UiSelect>
+        <UiInput v-model="ticketFilter" class="job-filters__ticket" placeholder="Ticket ID" aria-label="Ticket" />
         <button v-if="hasJobFilters" type="button" class="link-button" @click="clearJobFilters">Clear</button>
       </div>
 
@@ -203,7 +200,7 @@
       <div v-else-if="error" class="error">{{ error }}</div>
 
       <UiEmptyState
-        v-else-if="!filteredJobs.length && !showQueue"
+        v-else-if="!jobs.length && !showQueue"
         :title="hasJobFilters ? 'No jobs match' : activeTab === 'all' ? 'No agent jobs yet' : `No ${activeTab} jobs`"
         :description="
           hasJobFilters
@@ -366,6 +363,17 @@
             </article>
           </div>
         </UiCard>
+        <div v-if="nextBefore" class="load-more">
+          <UiButton
+            variant="ghost"
+            type="button"
+            data-testid="agent-jobs-load-more"
+            :disabled="loadingMore"
+            @click="loadMore"
+          >
+            {{ loadingMore ? 'Loading…' : 'Load older jobs' }}
+          </UiButton>
+        </div>
       </div>
     </template>
   </section>
@@ -422,6 +430,7 @@ import { formatDateTime, formatRelativeTime } from '../utils/date'
 import { projectOf } from '../utils/text'
 import type {
   AgentJob,
+  AgentJobListQuery,
   AgentJobListResponse,
   AgentJobLogEntry,
   AgentJobPlanEntry,
@@ -463,9 +472,24 @@ const jobs = ref<AgentJob[]>([])
 const queueStats = ref<AgentQueueStats | null>(null)
 // The tickets waiting in the queue of every process, which have no job yet (DEV-771).
 const queue = ref<AgentQueueOverview | null>(null)
-const loading = ref(false)
+const loading = ref(true)
 const error = ref('')
-const activeTab = ref<'all' | 'running' | 'queued' | 'completed' | 'failed'>('all')
+type JobTab = 'all' | 'running' | 'queued' | 'completed' | 'failed'
+const activeTab = ref<JobTab>('all')
+// The page reads one page of jobs at a time; the server filters, counts and
+// names the tickets (DEV-1325), so a history of thousands of jobs stays cheap.
+const PAGE_SIZE = 50
+const nextBefore = ref<string | null>(null)
+const loadingMore = ref(false)
+const statusCounts = ref<Record<string, number>>({})
+const agentNames = ref<string[]>([])
+const TAB_STATUSES: Record<JobTab, string[]> = {
+  all: [],
+  running: ['running', 'starting'],
+  queued: ['queued', 'pending'],
+  completed: ['completed'],
+  failed: ['failed', 'cancelled'],
+}
 const { openTaskPanel } = useTaskPanelController()
 const logsByJob = ref<Record<string, AgentJobLogEntry[]>>({})
 const logsLoading = ref<Record<string, boolean>>({})
@@ -499,14 +523,44 @@ const showQueue = computed(() => queueWaiting.value > 0 && (activeTab.value === 
 function applyQueue(response: AgentJobListResponse) {
   queueStats.value = response.queue_stats || null
   queue.value = response.queue || null
+  statusCounts.value = response.status_counts ?? {}
+  agentNames.value = response.agents ?? []
+  applyTickets(response)
 }
 
+function applyTickets(response: AgentJobListResponse) {
+  if (response.tickets) ticketInfo.value = { ...ticketInfo.value, ...response.tickets }
+}
+
+/** The server-side filters of what the page shows. */
+function viewQuery(): AgentJobListQuery {
+  const statuses = TAB_STATUSES[activeTab.value]
+  return {
+    status: statuses.length ? statuses.join(',') : undefined,
+    agent: profileFilter.value || undefined,
+    ticket_id: ticketFilter.value.trim() || undefined,
+    q: jobSearch.value.trim() || undefined,
+    tickets: true,
+  }
+}
+
+// The queue and the tab counts without any job (limit 0).
 async function refreshQueue() {
   try {
-    applyQueue(await api.listAgentJobs())
+    applyQueue(await api.listAgentJobs({ ...viewQuery(), limit: 0 }))
   } catch {
     // The next refresh tries again.
   }
+}
+
+// Job events come in bursts; read the queue once they settle.
+let queueTimer: ReturnType<typeof setTimeout> | null = null
+function scheduleQueueRefresh() {
+  if (queueTimer) clearTimeout(queueTimer)
+  queueTimer = setTimeout(() => {
+    queueTimer = null
+    void refreshQueue()
+  }, 500)
 }
 
 // Moving a waiting entry (DEV-786): entries being started sit first and can't move.
@@ -547,6 +601,7 @@ async function moveQueueEntry(entry: AgentQueuedTicket, to: AgentQueueMove) {
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // Search and filters next to the status tabs; the tabs count what they leave.
+// The server applies them; a job an event adds is checked here (matchesView).
 const jobSearch = ref('')
 const profileFilter = ref('')
 const ticketFilter = ref('')
@@ -557,66 +612,48 @@ function clearJobFilters() {
   ticketFilter.value = ''
 }
 
-// "@review" for a profile's jobs, "runner:claude" for jobs run without one.
-const profileKey = (job: AgentJob) => (job.agent ? `@${job.agent}` : `runner:${job.runner}`)
+// The agent profiles that ran a job; one picked stays listed.
 const profileOptions = computed(() =>
-  [...new Set(jobs.value.map(profileKey))]
+  [...new Set([...agentNames.value, ...(profileFilter.value ? [profileFilter.value] : [])])]
     .sort()
-    .map((value) => ({ value, label: value.startsWith('@') ? value : value.slice('runner:'.length) })),
+    .map((name) => ({ value: name, label: `@${name}` })),
 )
 
-const searchedJobs = computed(() => {
+/** Whether a job belongs in the list as filtered; `inserting` also checks the search text. */
+function matchesView(job: AgentJob, inserting: boolean) {
+  const statuses = TAB_STATUSES[activeTab.value]
+  if (statuses.length && !statuses.includes(job.status)) return false
+  if (profileFilter.value && job.agent !== profileFilter.value) return false
+  const ticket = ticketFilter.value.trim()
+  if (ticket && job.ticket_id.toLowerCase() !== ticket.toLowerCase()) return false
   const query = jobSearch.value.trim().toLowerCase()
-  return jobs.value.filter((job) => {
-    if (profileFilter.value && profileKey(job) !== profileFilter.value) return false
-    if (ticketFilter.value && job.ticket_id !== ticketFilter.value) return false
-    if (!query) return true
-    const text = [
-      job.ticket_id,
-      ticketInfo.value[job.ticket_id]?.title,
-      job.summary,
-      job.last_message,
-      job.agent,
-      job.runner,
-    ]
-    return text.some((value) => value?.toLowerCase().includes(query))
-  })
-})
+  if (!inserting || !query) return true
+  const text = [
+    job.ticket_id,
+    ticketInfo.value[job.ticket_id]?.title,
+    job.summary,
+    job.last_message,
+    job.agent,
+    job.runner,
+  ]
+  return text.some((value) => value?.toLowerCase().includes(query))
+}
 
+const countOf = (...statuses: string[]) => statuses.reduce((sum, status) => sum + (statusCounts.value[status] ?? 0), 0)
+const jobTotal = computed(() => Object.values(statusCounts.value).reduce((sum, count) => sum + count, 0))
 const tabs = computed(() => [
-  { value: 'all' as const, label: 'All', count: searchedJobs.value.length + queueWaiting.value },
-  {
-    value: 'running' as const,
-    label: 'Running',
-    count: searchedJobs.value.filter((j) => j.status === 'running').length,
-  },
-  {
-    value: 'queued' as const,
-    label: 'Queued',
-    count: searchedJobs.value.filter((j) => j.status === 'queued').length + queuePending.value,
-  },
-  {
-    value: 'completed' as const,
-    label: 'Completed',
-    count: searchedJobs.value.filter((j) => j.status === 'completed').length,
-  },
-  {
-    value: 'failed' as const,
-    label: 'Failed',
-    count: searchedJobs.value.filter(isFailedJob).length,
-  },
+  { value: 'all' as const, label: 'All', count: jobTotal.value + queueWaiting.value },
+  { value: 'running' as const, label: 'Running', count: countOf(...TAB_STATUSES.running) },
+  { value: 'queued' as const, label: 'Queued', count: countOf(...TAB_STATUSES.queued) + queuePending.value },
+  { value: 'completed' as const, label: 'Completed', count: countOf(...TAB_STATUSES.completed) },
+  { value: 'failed' as const, label: 'Failed', count: countOf(...TAB_STATUSES.failed) },
 ])
-
-const filteredJobs = computed(() => {
-  if (activeTab.value === 'all') return searchedJobs.value
-  if (activeTab.value === 'failed') return searchedJobs.value.filter(isFailedJob)
-  return searchedJobs.value.filter((j) => j.status === activeTab.value)
-})
+const showFilters = computed(() => jobs.value.length > 0 || jobTotal.value > 0 || hasJobFilters.value)
 
 const groupedJobs = computed(() => {
   const grouped = new Map<string, AgentJob[]>()
 
-  filteredJobs.value.forEach((job) => {
+  jobs.value.forEach((job) => {
     const bucket = grouped.get(job.ticket_id) || []
     bucket.push(job)
     grouped.set(job.ticket_id, bucket)
@@ -645,7 +682,10 @@ const groupedJobs = computed(() => {
     .sort((a, b) => (b.latest?.created_at ?? '').localeCompare(a.latest?.created_at ?? ''))
 })
 
-const hasCancelableJobs = computed(() => jobs.value.some(isActiveJob))
+// An active job may sit past the loaded page or outside the filters; the counts know it.
+const hasCancelableJobs = computed(
+  () => jobs.value.some(isActiveJob) || countOf(...TAB_STATUSES.running, ...TAB_STATUSES.queued) > 0,
+)
 const ticketSuggestions = computed(() => [...new Set(jobs.value.map((job) => job.ticket_id))])
 
 async function loadProfiles() {
@@ -679,19 +719,6 @@ async function loadTicket(id: string) {
     ticketRequests.delete(id)
   }
 }
-
-watch(
-  () => [
-    ...new Set([
-      ...jobs.value.map((job) => job.ticket_id),
-      ...(queue.value?.pending ?? []).map((entry) => entry.ticket_id),
-      ...(queue.value?.waiting_for_prerequisites ?? []).map((entry) => entry.ticket_id),
-    ]),
-  ],
-  (ids) => {
-    for (const id of ids) if (!ticketInfo.value[id]) void loadTicket(id)
-  },
-)
 
 // Automation moves the ticket right after a job event; read it again shortly after.
 function refreshTicketSoon(id: string) {
@@ -729,9 +756,10 @@ function openRunDialog(prefill: { ticket?: string; agent?: string | null } = {})
 }
 
 function onRunStarted(job: AgentJob) {
-  mergeJob(job)
   runDialog.open = false
+  if (activeTab.value === 'all' && !hasJobFilters.value) mergeJob(job)
   activeTab.value = 'all'
+  clearJobFilters()
 }
 
 let sse: ReturnType<typeof useSse> | null = null
@@ -758,7 +786,7 @@ async function refresh(options: { silent?: boolean } = {}) {
   }
   const seqAtRequest = eventSeq
   try {
-    const jobsResponse = await api.listAgentJobs()
+    const jobsResponse = await api.listAgentJobs({ ...viewQuery(), limit: PAGE_SIZE })
     if (myRefresh !== refreshSeq) {
       // A newer refresh superseded this one; its snapshot is at least as
       // fresh and owns the application (and the loading flag).
@@ -770,9 +798,11 @@ async function refresh(options: { silent?: boolean } = {}) {
     for (const { job: next, seq } of recentEventJobs.values()) {
       if (seq <= seqAtRequest) continue
       const existing = byId.get(next.id)
-      byId.set(next.id, existing ? mergeJobFields(existing, next) : next)
+      if (existing) byId.set(next.id, mergeJobFields(existing, next))
+      else if (matchesView(next, true)) byId.set(next.id, next)
     }
     jobs.value = sortJobs([...byId.values()])
+    nextBefore.value = jobsResponse.next_before ?? null
     applyQueue(jobsResponse)
   } catch (err) {
     if (reportErrors && myRefresh === refreshSeq) {
@@ -784,6 +814,37 @@ async function refresh(options: { silent?: boolean } = {}) {
     }
   }
 }
+
+// The next page of older jobs, under the same filters.
+async function loadMore() {
+  const before = nextBefore.value
+  if (!before || loadingMore.value) return
+  const myRefresh = refreshSeq
+  loadingMore.value = true
+  try {
+    const response = await api.listAgentJobs({ ...viewQuery(), limit: PAGE_SIZE, before })
+    if (myRefresh !== refreshSeq) return
+    const known = new Set(jobs.value.map((job) => job.id))
+    jobs.value.push(...response.jobs.filter((job) => !known.has(job.id)))
+    nextBefore.value = response.next_before ?? null
+    applyTickets(response)
+  } catch (err) {
+    error.value = errorText(err)
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+// A filter or tab change reads the first page again; typing waits for a pause.
+watch([activeTab, profileFilter], () => void refresh())
+let typingTimer: ReturnType<typeof setTimeout> | null = null
+watch([jobSearch, ticketFilter], () => {
+  if (typingTimer) clearTimeout(typingTimer)
+  typingTimer = setTimeout(() => {
+    typingTimer = null
+    void refresh()
+  }, 300)
+})
 
 /** An agent_job_* SSE payload: the job's fields plus the event's message, time and log sequence. */
 type AgentJobEventPayload = Partial<Omit<AgentJob, 'last_message'>> & {
@@ -849,21 +910,40 @@ function updateFromEvent(payload: AgentJobEventPayload | null, kind: string) {
     ].includes(kind)
   ) {
     refreshTicketSoon(next.ticket_id)
-    void refreshQueue()
+    scheduleQueueRefresh()
   }
 }
 
+/**
+ * Applies a job from an event or an answer in place: a new job joins at its
+ * place when it matches the filters, a changed one leaves when it no longer
+ * does (a finished job on the Running tab).
+ */
 function mergeJob(next: AgentJob) {
-  const idx = jobs.value.findIndex((job) => job.id === next.id)
+  const list = jobs.value
+  const idx = list.findIndex((job) => job.id === next.id)
   if (idx === -1) {
-    jobs.value = sortJobs([...jobs.value, next])
+    if (!matchesView(next, true)) return
+    const at = list.findIndex((job) => compareJobs(next, job) < 0)
+    // Older than every loaded job while more pages remain: it is on a later page.
+    if (at === -1 && nextBefore.value) return
+    list.splice(at === -1 ? list.length : at, 0, next)
+    if (!ticketInfo.value[next.ticket_id]) void loadTicket(next.ticket_id)
     return
   }
-  const existing = jobs.value[idx]
+  const existing = list[idx]
   if (!existing) return
-  const updated = [...jobs.value]
-  updated[idx] = mergeJobFields(existing, next)
-  jobs.value = sortJobs(updated)
+  const merged = mergeJobFields(existing, next)
+  recount(existing.status, merged.status)
+  if (matchesView(merged, false)) list[idx] = merged
+  else list.splice(idx, 1)
+}
+
+// A loaded job changed status: move it between the tab counts until the next read.
+function recount(from: string, to: string) {
+  const counts = statusCounts.value
+  if (from === to || !counts[from]) return
+  statusCounts.value = { ...counts, [from]: counts[from] - 1, [to]: (counts[to] ?? 0) + 1 }
 }
 
 /** Field-level merge of an event-derived job over known state; event wins. */
@@ -879,8 +959,11 @@ function mergeJobFields(existing: AgentJob, next: AgentJob): AgentJob {
   }
 }
 
+// Newest first, as the server pages them.
+const compareJobs = (a: AgentJob, b: AgentJob) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)
+
 function sortJobs(list: AgentJob[]): AgentJob[] {
-  return [...list].sort((a, b) => b.created_at.localeCompare(a.created_at))
+  return [...list].sort(compareJobs)
 }
 
 async function toggleLogs(id: string) {
@@ -944,7 +1027,7 @@ async function cancel(id: string) {
     if (response.job) {
       mergeJob(response.job)
     }
-    await refreshQueue()
+    scheduleQueueRefresh()
   } catch (err) {
     error.value = errorText(err)
   }
@@ -978,7 +1061,7 @@ async function confirmStopAll() {
   stopAllSubmitting.value = true
   try {
     const response = await api.cancelAllAgentJobs()
-    jobs.value = sortJobs(response.jobs)
+    for (const job of response.jobs) mergeJob(job)
     await refreshQueue()
     stopAllDialogOpen.value = false
   } catch (err) {
@@ -1054,6 +1137,7 @@ function setupSse() {
       'agent_job_paused',
       'agent_job_orphaned',
       'agent_job_stalled',
+      'agent_queue_changed',
       'task_updated',
     ].join(','),
   })
@@ -1068,6 +1152,8 @@ function setupSse() {
   }
   sse?.on('task_updated', onTaskUpdated)
   sseUnsubscribers.push(() => sse?.off('task_updated', onTaskUpdated))
+  sse?.on('agent_queue_changed', scheduleQueueRefresh)
+  sseUnsubscribers.push(() => sse?.off('agent_queue_changed', scheduleQueueRefresh))
 
   const handlers = [
     'agent_job_started',
@@ -1106,8 +1192,31 @@ function setupSse() {
   // the pre-open snapshot cannot be trusted once the stream is live. The
   // reconcile is silent so a slow or dropped fetch can never blank the
   // already-visible list.
+  // The first open starts the first load instead (onMounted waits for it), so
+  // a page open reads the jobs once.
   sse?.on('open', () => {
+    if (!firstLoadStarted) {
+      streamOpened?.()
+      return
+    }
     void refresh({ silent: true })
+  })
+}
+
+// How long the first load waits for the event stream to open (it usually opens
+// within a tenth of a second); past it, the load starts and the open reconciles.
+const STREAM_OPEN_WAIT_MS = 1000
+let firstLoadStarted = false
+let streamOpened: (() => void) | null = null
+
+function waitForStreamOpen(): Promise<void> {
+  if (!sse) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, STREAM_OPEN_WAIT_MS)
+    streamOpened = () => {
+      clearTimeout(timer)
+      resolve()
+    }
   })
 }
 
@@ -1120,24 +1229,39 @@ onMounted(async () => {
     if (document.visibilityState === 'visible' && movingKey.value === null) void refreshQueue()
   }, QUEUE_POLL_MS)
   void loadProfiles()
+  await waitForStreamOpen()
+  streamOpened = null
+  firstLoadStarted = true
   await refresh()
   await openLinkedJob()
 })
 
 // `/agents?job=<id>` (the log's Link) opens that job's log, also when the job
 // joins the list later (a job another process runs shows up after the first load).
+// A job past the first page shows with its ticket's jobs.
 const linkedJob = ref(new URLSearchParams(window.location.search).get('job'))
-watch(
-  () => jobs.value.length,
-  () => void openLinkedJob(),
-)
+let linkedJobLookedUp = false
+watch(jobs, () => void openLinkedJob())
 
 async function openLinkedJob() {
   const id = linkedJob.value
-  if (!id || !jobs.value.some((job) => job.id === id)) return
+  if (!id) return
+  if (!jobs.value.some((job) => job.id === id)) {
+    if (linkedJobLookedUp || loading.value) return
+    linkedJobLookedUp = true
+    try {
+      const { job } = await api.getAgentJob(id)
+      activeTab.value = 'all'
+      profileFilter.value = ''
+      jobSearch.value = ''
+      ticketFilter.value = job.ticket_id
+    } catch {
+      // Not found yet: a job another process runs may still join the list.
+      linkedJobLookedUp = false
+    }
+    return
+  }
   linkedJob.value = null
-  activeTab.value = 'all'
-  clearJobFilters()
   if (!isLogsOpen(id)) await toggleLogs(id)
   await nextTick()
   document.getElementById(`job-${id}`)?.scrollIntoView?.({ block: 'start' })
@@ -1146,6 +1270,8 @@ async function openLinkedJob() {
 onBeforeUnmount(() => {
   if (clock) clearInterval(clock)
   if (queuePoll) clearInterval(queuePoll)
+  if (queueTimer) clearTimeout(queueTimer)
+  if (typingTimer) clearTimeout(typingTimer)
   sseUnsubscribers.splice(0).forEach((fn) => fn())
   sse?.close()
 })
@@ -1385,6 +1511,16 @@ onBeforeUnmount(() => {
 .job-filters__search {
   flex: 1 1 16rem;
   min-width: 0;
+}
+
+.job-filters__ticket {
+  flex: 0 1 9rem;
+  min-width: 0;
+}
+
+.load-more {
+  display: flex;
+  justify-content: center;
 }
 
 .filter-tabs {

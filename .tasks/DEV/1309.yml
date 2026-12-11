@@ -1,16 +1,16 @@
 title: Task archive and restore write under a malformed named-instance config
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T11:40:34.461424+00:00
-modified: 2026-12-11T01:27:45.545075+00:00
+modified: 2026-12-11T01:56:54.115263+00:00
 relationships:
   depends_on:
   - DEV-1303
   related:
   - DEV-1317
+  - DEV-1321
 comments:
 - date: 2026-12-11T00:46:07.374915+00:00
   author: claude
@@ -57,8 +57,44 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1309` onto `main` conflicts in `.tasks/DEV/1303.yml`; lotar aborted the rebase, `agent/DEV-1309` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-11T01:45:22.917090+00:00
+  author: claude
+  text: |-
+    Merged into main as `a0a079d11`. Not pushed: the main checkout has someone else's uncommitted changes.
+
+    - **Rebase:** `git rebase --onto main f7d7025e1` dropped the old copy of DEV-1317. Outside `.tasks/` its code matches `bfe4ff4e9` on main. The rebased fix is `397aea08e`, and it changes only `task_service.rs` and `dev265_config_presence_test.rs`. `worktree.ts create` passed.
+    - **Checks:** the CI run [48690518866](https://github.com/localtaskrepo/lotar/actions/runs/48690518866) passed on `397aea08e`: lint, Rust tests, smoke and all the other jobs. The `merge/DEV-1309` branch has been deleted.
+    - **Main:** fast-forwarded from `0fff0ec52`. I amended the pending `.tasks` files into the commit, which is now `a0a079d11`.
+    - **Trust:** not needed. The merge didn't change any rules or config.
+    - **Push:** skipped. The main checkout has uncommitted work on agent jobs from another session (`api_types.rs`, `routes/jobs.rs`, `view/…`, `docs/openapi.json`). `a0a079d11` is the only unpushed commit, so the next push once the checkout is clean will include it.
+  report:
+    commits:
+    - hash: a0a079d11
+      what: DEV-1309 archive and restore fail on a broken instance config (rebased 397aea08e plus pending .tasks files)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48690518866 on 397aea08e
+    - command: npm run -s test:agent
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48690518866 on 397aea08e
+    - command: npm run -s smoke
+      result: passed
+      reason: GitHub Actions https://github.com/localtaskrepo/lotar/actions/runs/48690518866 on 397aea08e
+- date: 2026-12-11T01:56:30.219283+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: a0a079d11a4b9d45e134e95bdf3d68132f9449b5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59bee7ea9acebf496c3cfe99ee99658348ca5b69d95bd4d84f4b44d6579c9092
+releases:
+- 29
 description: |-
   Follow-up of DEV-1303 (land decision, triage 2026-12-10, comment 13; review finding in comment 11).
 
@@ -131,4 +167,43 @@ history:
     new: '@merge'
   - field: tags
     old: agent, review-passed
+    new: agent
+- at: 2026-12-11T01:45:54.566759+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, live-pending
+- at: 2026-12-11T01:56:26.377707+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T01:56:30.481550+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T01:56:34.604818+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-pending
+    new: agent, live-closing
+- at: 2026-12-11T01:56:38.492502+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T01:56:49.668192+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T01:56:54.115263+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-closing
     new: agent

@@ -1165,6 +1165,28 @@ pub struct AgentJobListResponse {
     /// Per-repository queue snapshots in hub mode. "." is the server's own queue.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub queues: std::collections::BTreeMap<String, AgentFolderQueue>,
+    /// With `limit`: the jobs that match the `ticket_id`, `agent` and `q` filters by status, before `status`,
+    /// `active` and paging (DEV-1325)
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub status_counts: std::collections::BTreeMap<String, usize>,
+    /// With `limit`: the `before` cursor of the next page, when more jobs match (DEV-1325)
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub next_before: Option<String>,
+    /// With `limit`: the agent profiles of all jobs, for a filter (DEV-1325)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agents: Vec<String>,
+    /// With `tickets=true`: title, status and assignee of each listed job's and waiting entry's ticket (DEV-1325)
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub tickets: std::collections::BTreeMap<String, AgentJobTicket>,
+}
+
+/// A job's ticket as `GET /api/jobs?tickets=true` lists it (DEV-1325).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentJobTicket {
+    pub title: String,
+    pub status: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub assignee: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -400,6 +400,67 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
+    it('loads a long job history page by page and counts all of it (DEV-1325)', async () => {
+        const agents = await createFixtureAgents({ mock: {} }, 'lotar-smoke-agents-pages-');
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: { '.tasks/config.yml': configWithAgents(agents.yaml) },
+        });
+        try {
+            const task = await workspace.addTask('Ticket with a long history', { args: ['-p', 'UIAG'] });
+            const line = (value: Record<string, unknown>) => `${JSON.stringify(value)}\n`;
+            // 55 ended jobs, one a minute; every fifth failed.
+            for (let index = 0; index < 55; index += 1) {
+                const id = `job-history-${String(index).padStart(2, '0')}`;
+                const at = new Date(Date.UTC(2026, 11, 1, 8, index)).toISOString();
+                const status = index % 5 === 0 ? 'failed' : 'completed';
+                await fs.outputFile(
+                    path.join(workspace.root, '.logs', `${id}.jsonl`),
+                    line({
+                        type: 'header',
+                        job_id: id,
+                        ticket_id: task.id,
+                        runner: 'command',
+                        created_at: at,
+                        agent_profile: 'mock',
+                    }) +
+                        line({
+                            type: 'status',
+                            status,
+                            at,
+                            exit_code: status === 'failed' ? 1 : 0,
+                            summary: `Run ${index}`,
+                        }),
+                );
+            }
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/agents`, async (page) => {
+                    const cards = page.locator('article.job-card');
+                    await waitUntil('the first page of jobs', 15_000, async () => (await cards.count()) === 50);
+                    const tab = (label: string) =>
+                        page.locator('.filter-tab', { hasText: label }).locator('.tab-count');
+                    expect(await tab('All').textContent()).toBe('55');
+                    expect(await tab('Failed').textContent()).toBe('11');
+                    expect(await page.locator('.ticket-title', { hasText: 'Ticket with a long history' }).count()).toBe(
+                        1,
+                    );
+
+                    await page.click('[data-testid="agent-jobs-load-more"]');
+                    await waitUntil('the older jobs', 15_000, async () => (await cards.count()) === 55);
+                    expect(await page.locator('[data-testid="agent-jobs-load-more"]').count()).toBe(0);
+
+                    await page.click('.filter-tab:has-text("Failed")');
+                    await waitUntil('the failed jobs', 15_000, async () => (await cards.count()) === 11);
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+            await agents.dispose();
+        }
+    });
+
     it('shows the prompt and settings a finished job ran with behind its Instructions button', async () => {
         const agents = await createFixtureAgents({ mock: {} }, 'lotar-smoke-agents-inputs-');
 

@@ -3,14 +3,19 @@ status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T01:11:37.036140+00:00
+modified: 2026-12-11T03:25:02.535694+00:00
 relationships:
   depends_on:
   - DEV-1325
   related:
   - DEV-1325
   - DEV-1326
+comments:
+- date: 2026-12-11T03:25:02.535694+00:00
+  author: claude
+  text: 'Stopped this ticket''s queued job before it started: DEV-1325''s change (paged `/api/jobs`, the reworked `view/pages/AgentJobs.vue`) is done but not committed yet, so a job would start from main without it. Blocked until that commit is on main; then back to Todo for @fix.'
 description: |-
   The Agents page groups every job ever run by ticket in one long list, with 24 profile chips across the top on standards. The owner asked on 2026-12-10 for a page that allows "to dig into details like the ticket they are working on or what's related in other ways".
 
@@ -47,3 +52,20 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1325"]}'
+- at: 2026-12-11T03:24:28.123130+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-11T03:24:28.327808+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T03:25:01.685904+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
