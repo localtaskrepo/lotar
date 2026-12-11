@@ -1221,6 +1221,81 @@ pub struct AgentQueueOverview {
     /// Active memory-gate hold, including when no entries are waiting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_hold: Option<AgentMemoryHold>,
+    /// Why the memory reading failed, so the queue doesn't wait for memory or CPU (DEV-1326).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_error: Option<String>,
+    /// Active disk-gate hold: new jobs in job worktrees wait for disk space (DEV-837, DEV-1326).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disk_hold: Option<AgentMemoryHold>,
+    /// The open pauses of the queue, usage holds included, as `lotar agent queue` lists them (DEV-1326).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pauses: Vec<AgentQueuePause>,
+    /// This Mac's running jobs the load supervisor paused (DEV-1241, DEV-1326); the server's own folder only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub load_paused: Vec<AgentLoadPaused>,
+    /// How many jobs the load supervisor lets this Mac run now (DEV-1233, DEV-1326); the server's own folder only,
+    /// unset while it doesn't read the load.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load_allowance: Option<AgentLoadAllowance>,
+    /// Who holds the machine's check lock that merges wait for (DEV-1076, DEV-1326); the server's own folder only,
+    /// unset while it is free.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_lock: Option<AgentCheckLock>,
+}
+
+/// An open pause of the agent queue (DEV-604): a job failed on something every job like it would fail on.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentQueuePause {
+    /// `signing`, `disk`, `auth` or `usage`
+    pub reason: String,
+    /// The provider of an `auth` or `usage` pause.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// The quota function of a `usage` hold (DEV-1010).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub function: Option<String>,
+    /// The output line that showed it.
+    pub message: String,
+    pub since: String,
+    /// When one held job tries again; a usage hold's deadline.
+    pub next_try_at: String,
+    /// The job that paused the queue, and its ticket.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ticket_id: Option<String>,
+}
+
+/// A running job the load supervisor paused (DEV-1241).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentLoadPaused {
+    pub job_id: String,
+    pub ticket_id: String,
+    pub since: String,
+    pub why: String,
+}
+
+/// The load supervisor's allowance (DEV-1233).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentLoadAllowance {
+    /// How many jobs this Mac may run now, `light` profiles' not counted.
+    pub jobs: usize,
+    pub why: String,
+    /// When it last changed (RFC 3339).
+    pub adjusted_at: String,
+    /// Since when the load has been too high, while it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overloaded_since: Option<String>,
+}
+
+/// The machine's check lock while a run holds it (DEV-1076).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentCheckLock {
+    /// The holder's line: what runs, where and since when; after a minute, how long it held it.
+    pub held_by: String,
+    /// The first run waiting in its line, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -121,7 +121,11 @@ impl DiskHold {
     }
 
     pub fn to_json(&self) -> serde_json::Value {
-        serde_json::json!({ "reason": self.reason, "since": stamp(self.since) })
+        serde_json::json!(self.to_api())
+    }
+
+    pub(crate) fn to_api(&self) -> crate::api_types::AgentMemoryHold {
+        crate::api_types::AgentMemoryHold { reason: self.reason.clone(), since: stamp(self.since) }
     }
 }
 

@@ -1,21 +1,116 @@
 title: 'Agents page: show why work waits (gates, slots, pauses, check lock) per folder, as lotar agent queue does'
-status: Blocked
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-11T01:11:26.608593+00:00
-modified: 2026-12-11T03:25:00.538276+00:00
+modified: 2026-12-11T05:35:00.856521+00:00
 relationships:
   depends_on:
   - DEV-1325
+  blocks:
+  - DEV-1328
   related:
   - DEV-1325
   - DEV-1327
+  - DEV-1328
 comments:
 - date: 2026-12-11T03:25:00.538276+00:00
   author: claude
   text: 'Stopped this ticket''s queued job before it started: DEV-1325''s change (paged `/api/jobs`, the reworked `view/pages/AgentJobs.vue`) is done but not committed yet, so a job would start from main without it. Blocked until that commit is on main; then back to Todo for @fix.'
+- date: 2026-12-11T03:35:25.724441+00:00
+  author: claude
+  text: 'DEV-1325 is on main (commit 4c553338b): back to Todo for @fix.'
+- date: 2026-12-11T04:38:59.341712+00:00
+  author: claude
+  text: 'Stalled since 2026-12-11T03:35Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-11T05:01:01.340615+00:00
+  author: claude
+  text: |-
+    The Agents page now has a **Why work waits** card, one row per served folder, each item with since when.
+
+    - **API:** `GET /api/jobs` queue overviews carry `memory_error`, `disk_hold`, `pauses`, `load_paused`, `load_allowance` and `check_lock`, named as in `lotar agent queue --format json` (which now also prints `load_allowance` and `check_lock`). types.ts, openapi.json and agent.md agree.
+    - **Per folder:** worker state, slots (N of max_parallel M, plus what the load supervisor allows), memory, disk, provider and quota-function holds, pauses, load-paused jobs and the check lock holder. Machine-wide items (load supervisor, check lock) show on the server's own folder. The card replaces the provider-holds card and refreshes with the queue.
+    - **Smoke:** the provider-hold test now also covers a memory hold. The server's worker records it with `max_parallel_jobs: 0`, and the test flushes the queue so the worker exits.
+    - **Screenshots:** before and after, light and dark, at 1920, 1440 and 390 px, on a two-folder hub (attached).
+  report:
+    commits:
+    - hash: c20e538b3
+      what: Why work waits strip on the Agents page, new queue overview fields
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- AgentQueueState AgentJobs agentJobsUtils
+      result: passed
+    - command: 'cargo nextest run (queue, overview, check lock, load supervisor, gates, jobs route, status feed: 248 tests)'
+      result: passed
+    - command: smoke ui.agent-jobs.smoke.spec.ts (19 tests)
+      result: passed
+    - command: npm test, npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: review agent checks the UI and the 12 screenshots
+- date: 2026-12-11T05:21:47.542400+00:00
+  author: claude
+  text: |-
+    Review: passed. `c20e538b3` does what "Done when" asks; one minor gap filed as DEV-1328.
+
+    - **Read:** the diff (API types, queue overview, check lock probe, load supervisor, hub merge in `routes/jobs.rs`, `AgentQueueState.vue`, smoke), the ticket, DEV-1325, DEV-1327, AGENTS.md. Branch is one commit on main `4c553338b`, so main has nothing newer on the touched files.
+    - **Contract:** `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/agent.md` agree. Field names match `lotar agent queue --format json`. The machine-wide items (`load_allowance`, `load_paused`, `check_lock`) come only from the server's own folder (`.`), which the card sorts first.
+    - **Reran:**
+      - `node ~/Development/standards/scripts/worktree.ts create`: ok.
+      - `npm run lint`: passed.
+      - `npm run test:ui:agent -- view/__tests__/AgentQueueState.spec.ts view/__tests__/AgentJobs`: 59 passed.
+      - `cargo nextest run -p lotar-agent` (overview, check_lock, load_supervisor, disk_gate): 56 passed.
+      - `cargo nextest run -p lotar-lib` (jobs, agent_queue): 128 passed.
+      - `npm run test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts`: 19 passed.
+    - **UI:** read the 12 before/after screenshots; none shows a problem. I also took my own at 1440, 390 and 1920 against a scratch `lotar serve`, with a provider hold, a held check-lock port and a stopped worker. API and card show the worker reason, slots with the load allowance, the provider hold with since when, and the check lock holder. The layout is clean at every width.
+    - **Minor, filed:** [DEV-1328](https://lotar.pyxzl.net/task/DEV-1328). With an active worker the card shows no `reason` (`AgentQueueState.vue:123`). It says "Nothing holds work back." while tickets wait for a project slot or their ticket's running job. The queue list's `waits_for` still says why. The stopped reason also shows raw backticks.
+    - Not run: `npm test`, `npm run smoke` (the merge runs them).
+- date: 2026-12-11T05:35:00.856521+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    4c553338b DEV-1325 Agents page: loading every job and one request per ticket makes it slow on a long history
+    a0a079d11 DEV-1309 Task archive and restore write under a malformed named-instance config
+    ```.
+
+    - Rebase onto `main` changed nothing (`c20e538b30c8`)
+    - Deleting `merge/DEV-1326` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `c20e538b30c8`: https://github.com/localtaskrepo/lotar/actions/runs/48720176749
+    - Fast-forwarded `main` to `c20e538b30c8`
+    - Amended the pending `.tasks` changes into the merged commit: `e363343aeecc`
+  report:
+    commits:
+    - hash: c20e538b3
+      what: 'DEV-1326 Agents page: show why work waits (gates, slots, pauses, check lock) per folder, as lotar agent queue does'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48720176749'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48720176749'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48720176749'
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7bffff40166e1cc3a98649d205fa100592eeb07e7103668ea2eb28a2743d1f9
+- attachment: DEV-1326-agents-after-dark-1440.f3fb4c85bf2ad84d73f0501c054c9b6d.png
+- attachment: DEV-1326-agents-after-dark-1920.7eafd32d39ef0a117c14c5dc4561a1fe.png
+- attachment: DEV-1326-agents-after-dark-390.f54e2080fd52b3da72c35311004227b0.png
+- attachment: DEV-1326-agents-after-light-1440.1f1c79192f68543436c47773b90d6600.png
+- attachment: DEV-1326-agents-after-light-1920.9e8665f49a1f5d16b1a7885ac15503b0.png
+- attachment: DEV-1326-agents-after-light-390.dbe8ddf227eeb73b9e8f69dfad787bb9.png
+- attachment: DEV-1326-agents-before-dark-1440.579dfac4a471e2a4619de064c2f50fa3.png
+- attachment: DEV-1326-agents-before-dark-1920.d934922958e6f8eb6b166f8a493477a9.png
+- attachment: DEV-1326-agents-before-dark-390.bd1d32df8a455b64e1dc866796134c7b.png
+- attachment: DEV-1326-agents-before-light-1440.9f953704ce051670c5164baaf054be50.png
+- attachment: DEV-1326-agents-before-light-1920.824d446841fc277363420d8e096968f4.png
+- attachment: DEV-1326-agents-before-light-390.39e25d963ede632c2cb5fdc3084396fd.png
 description: |-
   The Agents page shows "Worker active" and three counts, while `lotar agent queue` says why nothing starts. On standards on 2026-12-10 the CLI said "waiting for memory: macOS reports memory pressure warn"; the page didn't. The owner asked on 2026-12-10 that the page "show the current state similar with what the status already gives us".
 
@@ -73,3 +168,117 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T03:35:28.028621+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-11T04:38:55.195246+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T04:42:11.198580+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7bffff40166e1cc3a98649d205fa100592eeb07e7103668ea2eb28a2743d1f9
+- at: 2026-12-11T05:00:51.875043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-after-dark-1440.f3fb4c85bf2ad84d73f0501c054c9b6d.png
+- at: 2026-12-11T05:00:51.961495+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-after-dark-1920.7eafd32d39ef0a117c14c5dc4561a1fe.png
+- at: 2026-12-11T05:00:52.040273+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-after-dark-390.f54e2080fd52b3da72c35311004227b0.png
+- at: 2026-12-11T05:00:52.118955+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-after-light-1440.1f1c79192f68543436c47773b90d6600.png
+- at: 2026-12-11T05:00:52.196732+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-after-light-1920.9e8665f49a1f5d16b1a7885ac15503b0.png
+- at: 2026-12-11T05:00:52.281455+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-after-light-390.dbe8ddf227eeb73b9e8f69dfad787bb9.png
+- at: 2026-12-11T05:00:52.373604+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-before-dark-1440.579dfac4a471e2a4619de064c2f50fa3.png
+- at: 2026-12-11T05:00:52.455906+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-before-dark-1920.d934922958e6f8eb6b166f8a493477a9.png
+- at: 2026-12-11T05:00:52.537764+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-before-dark-390.bd1d32df8a455b64e1dc866796134c7b.png
+- at: 2026-12-11T05:00:52.617248+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-before-light-1440.9f953704ce051670c5164baaf054be50.png
+- at: 2026-12-11T05:00:52.695539+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-before-light-1920.824d446841fc277363420d8e096968f4.png
+- at: 2026-12-11T05:00:52.782070+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1326-agents-before-light-390.39e25d963ede632c2cb5fdc3084396fd.png
+- at: 2026-12-11T05:01:22.364067+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T05:21:35.536233+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1328"]}'
+- at: 2026-12-11T05:21:48.694927+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, review-passed
+- at: 2026-12-11T05:21:56.440124+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, review-passed
+    new: ui, agent
+- at: 2026-12-11T05:21:58.798207+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1328"]}'

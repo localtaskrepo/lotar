@@ -215,6 +215,21 @@ impl QueuePause {
         self.reason == PauseReason::Usage && time::parse_rfc3339(&self.next_try_at).is_ok_and(|at| at <= jiff::Timestamp::now())
     }
 
+    /// The pause as `GET /api/jobs` lists it (DEV-1326).
+    pub fn to_api(&self) -> crate::api_types::AgentQueuePause {
+        let some = |value: &String| Some(value.clone()).filter(|value| !value.is_empty());
+        crate::api_types::AgentQueuePause {
+            reason: self.reason.as_str().to_string(),
+            provider: self.provider.clone(),
+            function: self.function.clone(),
+            message: self.message.clone(),
+            since: self.since.clone(),
+            next_try_at: self.next_try_at.clone(),
+            job_id: some(&self.job_id),
+            ticket_id: some(&self.ticket_id),
+        }
+    }
+
     fn provider_hold(&self) -> Option<AgentProviderHold> {
         if self.reason != PauseReason::Usage {
             return None;
@@ -1028,7 +1043,13 @@ impl AgentQueueService {
     /// The queue as `lotar agent queue`, `GET /api/jobs` and the Agents page
     /// show it, with what each waiting ticket waits for (DEV-771).
     pub fn overview(tasks_dir: &Path) -> LoTaRResult<QueueOverview> {
-        Self::overview_with(tasks_dir, AgentJobService::queue_stats(), true)
+        let mut overview = Self::overview_with(tasks_dir, AgentJobService::queue_stats(), true)?;
+        overview.machine = Some(MachineState {
+            load_allowance: crate::services::load_supervisor::current(),
+            load_paused: crate::services::load_supervisor::paused(),
+            check_lock: AgentJobService::check_lock_holder(),
+        });
+        Ok(overview)
     }
 
     /// The status poll reports local slot limits without asking or waking hosts.
@@ -1065,6 +1086,7 @@ impl AgentQueueService {
             memory,
             disk,
             pauses: one_hold_per_provider(pauses),
+            machine: None,
         })
     }
 
@@ -1667,6 +1689,16 @@ pub struct QueueOverview {
     /// Why new jobs in job worktrees wait for disk space (DEV-837).
     pub disk: Option<DiskHold>,
     pub pauses: Vec<QueuePause>,
+    /// What holds this Mac's jobs back besides the folder's queue (DEV-1326):
+    /// read only for the server's own folder.
+    pub machine: Option<MachineState>,
+}
+
+/// The load supervisor and the check lock, which every folder on this Mac shares (DEV-1326).
+pub struct MachineState {
+    pub load_allowance: Option<crate::services::load_supervisor::Allowance>,
+    pub load_paused: Vec<crate::services::load_supervisor::Paused>,
+    pub check_lock: Option<crate::api_types::AgentCheckLock>,
 }
 
 /// A waiting entry of [`QueueOverview`].
@@ -1686,6 +1718,12 @@ impl QueueOverview {
             pending: self.pending.iter().map(|queued| queued.entry.to_api(queued.waits_for.clone(), queued.starting)).collect(),
             provider_holds: self.pauses.iter().filter_map(QueuePause::provider_hold).collect(),
             memory_hold: self.memory.hold.as_ref().map(MemoryHold::to_api),
+            memory_error: self.memory.error.clone(),
+            disk_hold: self.disk.as_ref().map(DiskHold::to_api),
+            pauses: self.pauses.iter().map(QueuePause::to_api).collect(),
+            load_paused: self.machine.iter().flat_map(|machine| machine.load_paused.iter().map(crate::services::load_supervisor::Paused::to_api)).collect(),
+            load_allowance: self.machine.as_ref().and_then(|machine| machine.load_allowance.as_ref().map(crate::services::load_supervisor::Allowance::to_api)),
+            check_lock: self.machine.as_ref().and_then(|machine| machine.check_lock.clone()),
             waiting_for_prerequisites: self
                 .parked
                 .iter()
@@ -3595,6 +3633,30 @@ mod tests {
         assert_eq!(why_of("TEST-3"), "waiting for the machine's check lock: the merge of TEST-2 starts before it");
         let taken: Vec<String> = dequeue_startable(&tasks_dir, None, false).unwrap().into_iter().map(|entry| entry.ticket_id).collect();
         assert_eq!(taken, ["TEST-2"], "one merge a round, in queue order");
+    }
+
+    /// DEV-1326: the queue overview the Agents page reads names the check
+    /// lock's holder while one holds it, and its open pauses.
+    #[test]
+    fn the_overview_names_the_check_lock_holder_and_the_pauses() {
+        let dir = tempdir().unwrap();
+        let _guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker_guard = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let (port, _lock) = own_check_lock();
+        let tasks_dir = dir.path().join("tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        assert!(AgentQueueService::overview(&tasks_dir).unwrap().to_api().check_lock.is_none(), "the lock is free");
+
+        let holder = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+        AgentQueueService::hold_provider(&tasks_dir, "claude", "2099-01-01T00:00:00Z").unwrap();
+        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        assert_eq!(queue.check_lock.map(|lock| lock.held_by).as_deref(), Some("another check run"));
+        assert_eq!(queue.pauses.len(), 1, "{:?}", queue.pauses);
+        assert_eq!((queue.pauses[0].reason.as_str(), queue.pauses[0].provider.as_deref()), ("usage", Some("claude")));
+        assert_eq!(queue.pauses[0].next_try_at, "2099-01-01T00:00:00+00:00");
+        assert!(AgentQueueService::external_overview(&tasks_dir).unwrap().to_api().check_lock.is_none(), "another folder's queue leaves the Mac's out");
+        drop(holder);
+        assert!(AgentQueueService::overview(&tasks_dir).unwrap().to_api().check_lock.is_none());
     }
 
     /// DEV-1192: while a merge job runs, the next queued merge waits for it

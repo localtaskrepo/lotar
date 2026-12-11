@@ -666,9 +666,9 @@ impl AgentHandler {
                 let overview = AgentQueueService::overview(tasks_dir).map_err(|e| e.to_string())?;
                 let (stats, state, reason, memory) = (&overview.stats, overview.state, &overview.reason, &overview.memory);
                 let load_paused = crate::services::load_supervisor::paused();
+                let queue = overview.to_api();
 
                 if matches!(renderer.format, OutputFormat::Json) {
-                    let queue = overview.to_api();
                     renderer.emit_json(&serde_json::json!({
                         "pending": queue.pending,
                         "waiting_for_prerequisites": queue.waiting_for_prerequisites,
@@ -682,6 +682,8 @@ impl AgentHandler {
                         "pauses": overview.pauses,
                         "provider_holds": queue.provider_holds,
                         "load_paused": load_paused,
+                        "load_allowance": queue.load_allowance,
+                        "check_lock": queue.check_lock,
                         "running_jobs": stats.running,
                         "queued_jobs": stats.queued,
                     }));
@@ -698,6 +700,13 @@ impl AgentHandler {
                 }
                 for pause in overview.pauses.iter().filter(|pause| pause.reason == crate::services::agent_queue_service::PauseReason::Usage) {
                     renderer.emit_info(pause.summary());
+                }
+                if let Some(allowance) = &queue.load_allowance {
+                    renderer.emit_info(format_args!("Load supervisor: allows {} jobs now ({})", allowance.jobs, allowance.why));
+                }
+                if let Some(lock) = &queue.check_lock {
+                    let next = lock.next.as_ref().map(|next| format!("; next in line: {next}")).unwrap_or_default();
+                    renderer.emit_info(format_args!("Check lock: held by {}{next}", lock.held_by));
                 }
                 for paused in &load_paused {
                     renderer.emit_info(format_args!(

@@ -1033,6 +1033,11 @@ impl AgentJobService {
         })
     }
 
+    /// Who holds the machine's check lock now, for the Agents page (DEV-1326).
+    pub fn check_lock_holder() -> Option<crate::api_types::AgentCheckLock> {
+        check_lock::held().map(|(held_by, next)| crate::api_types::AgentCheckLock { held_by, next })
+    }
+
     /// Why a merge job of `tasks_dir` that started now would wait for the
     /// machine's check lock (DEV-1076), `None` when it would take it at
     /// once. Its entry waits in the queue meanwhile, holding no slot. A

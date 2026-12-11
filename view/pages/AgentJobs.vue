@@ -49,29 +49,7 @@
       </div>
     </div>
 
-    <UiCard
-      v-if="queue?.provider_holds?.length"
-      class="queue-card"
-      aria-label="Provider usage holds"
-      data-testid="agent-provider-holds"
-    >
-      <ul class="provider-holds">
-        <li
-          v-for="hold in queue.provider_holds"
-          :key="`${hold.provider}:${hold.function ?? ''}`"
-          data-testid="agent-provider-hold"
-        >
-          <template v-if="hold.function">
-            <strong>{{ hold.provider }}</strong> jobs of quota function <strong>{{ hold.function }}</strong> held until
-          </template>
-          <template v-else>
-            <strong>{{ hold.provider }}</strong> held for usage until
-          </template>
-          <time :datetime="hold.until">{{ formatDate(hold.until) }}</time>
-          <span v-if="holdReason(hold)" class="provider-holds__reason"> · {{ holdReason(hold) }}</span>
-        </li>
-      </ul>
-    </UiCard>
+    <AgentQueueState v-if="queue" :queue="queue" :stats="queueStats" :queues="queues" />
 
     <AgentSetupPanel
       v-if="profilesLoaded && !profiles.length"
@@ -436,13 +414,14 @@ import type {
   AgentJobPlanEntry,
   AgentJobTool,
   AgentProfileInfo,
-  AgentProviderHold,
+  AgentFolderQueue,
   AgentQueueMove,
   AgentQueueOverview,
   AgentQueueStats,
   AgentQueuedTicket,
 } from '../api/types'
 import AgentJobLog from '../components/AgentJobLog.vue'
+import AgentQueueState from '../components/AgentQueueState.vue'
 import AgentRunInputs from '../components/AgentRunInputs.vue'
 import AgentT3Thread from '../components/AgentT3Thread.vue'
 import AgentRunDialog from '../components/AgentRunDialog.vue'
@@ -472,6 +451,8 @@ const jobs = ref<AgentJob[]>([])
 const queueStats = ref<AgentQueueStats | null>(null)
 // The tickets waiting in the queue of every process, which have no job yet (DEV-771).
 const queue = ref<AgentQueueOverview | null>(null)
+// Each served folder's queue on a hub, for the state strip (DEV-1326).
+const queues = ref<Record<string, AgentFolderQueue> | null>(null)
 const loading = ref(true)
 const error = ref('')
 type JobTab = 'all' | 'running' | 'queued' | 'completed' | 'failed'
@@ -523,6 +504,7 @@ const showQueue = computed(() => queueWaiting.value > 0 && (activeTab.value === 
 function applyQueue(response: AgentJobListResponse) {
   queueStats.value = response.queue_stats || null
   queue.value = response.queue || null
+  queues.value = response.queues ?? null
   statusCounts.value = response.status_counts ?? {}
   agentNames.value = response.agents ?? []
   applyTickets(response)
@@ -1110,12 +1092,6 @@ function openTask(taskId: string) {
 
 const formatDate = (value?: string | null) => formatDateTime(value, { empty: 'unknown' })
 
-// A hold's reason, unless it is the default the queue names when none was given.
-const holdReason = (hold: AgentProviderHold) => {
-  const fallback = hold.function ? `${hold.provider} ${hold.function} quota hold` : `${hold.provider} usage hold`
-  return hold.reason && hold.reason !== fallback ? hold.reason : ''
-}
-
 function setupSse() {
   if (sse) sse.close()
   sseUnsubscribers.splice(0).forEach((fn) => fn())
@@ -1324,18 +1300,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.provider-holds {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.provider-holds__reason {
-  color: var(--color-muted);
 }
 
 .queue-card__header {

@@ -2097,9 +2097,53 @@ export interface AgentMemoryHold {
     since: string
 }
 
+/** An open pause of the agent queue (DEV-604): `usage` ones are also in `provider_holds` */
+export interface AgentQueuePause {
+    reason: 'signing' | 'disk' | 'auth' | 'usage'
+    provider?: string
+    function?: string
+    message: string
+    since: string
+    /** When one held job tries again; a usage hold's deadline */
+    next_try_at: string
+    job_id?: string
+    ticket_id?: string
+}
+
+/** A running job the load supervisor paused (DEV-1241) */
+export interface AgentLoadPaused {
+    job_id: string
+    ticket_id: string
+    since: string
+    why: string
+}
+
+/** How many jobs the load supervisor lets this Mac run now (DEV-1233) */
+export interface AgentLoadAllowance {
+    jobs: number
+    why: string
+    adjusted_at: string
+    overloaded_since?: string
+}
+
+/** The machine's check lock while a run holds it (DEV-1076) */
+export interface AgentCheckLock {
+    /** What runs, where and since when; after a minute, how long it held it */
+    held_by: string
+    next?: string
+}
+
 export interface AgentQueueOverview {
     provider_holds?: AgentProviderHold[]
     memory_hold?: AgentMemoryHold
+    /** The memory reading failed: the queue doesn't wait for memory or CPU (DEV-1326) */
+    memory_error?: string
+    disk_hold?: AgentMemoryHold
+    pauses?: AgentQueuePause[]
+    /** The server's own folder only: the load supervisor and check lock are the machine's (DEV-1326) */
+    load_paused?: AgentLoadPaused[]
+    load_allowance?: AgentLoadAllowance
+    check_lock?: AgentCheckLock
     worker_state: 'active' | 'stopped' | 'idle'
     reason?: string | null
     /** In start order: priority, kind, arrival; moved entries keep their place (DEV-786) */

@@ -1,11 +1,11 @@
 title: 'Agents page: running, queue and paged history with a detail panel for a job''s ticket and related tickets'
-status: Blocked
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T03:25:02.535694+00:00
+modified: 2026-12-11T04:42:58.905102+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -16,6 +16,66 @@ comments:
 - date: 2026-12-11T03:25:02.535694+00:00
   author: claude
   text: 'Stopped this ticket''s queued job before it started: DEV-1325''s change (paged `/api/jobs`, the reworked `view/pages/AgentJobs.vue`) is done but not committed yet, so a job would start from main without it. Blocked until that commit is on main; then back to Todo for @fix.'
+- date: 2026-12-11T03:35:28.480434+00:00
+  author: claude
+  text: 'DEV-1325 is on main (commit 4c553338b): back to Todo for @fix.'
+- date: 2026-12-11T04:38:50.661027+00:00
+  author: claude
+  text: 'Stalled since 2026-12-11T03:35Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-11T04:42:28.642489+00:00
+  author: claude
+  text: |-
+    Mockup ready: three layouts for the Agents page, same invented content. I recommend B. Nothing built yet.
+
+    - **Today** (live, 1440): 24 profile chips fill the first screen, and the jobs are grouped by ticket further down. [light 1440](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-before-1440-light.c7688485690747b0b873b9308d0b08e2.png) · [390](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-before-390-light.ba61e01574200bb5a1dc885de6305af3.png)
+    - **A: sections + drawer.** State strip, then Running, Queue (prerequisites folded with a count), History (paged, failures first) and a Profiles table. A click opens the detail in a drawer from the right, like the ticket panel. It's familiar, but the drawer covers the list, so you close it before you can pick the next job. [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-a-1440-light.c9bd1d5d05114720d0d830ddfbb510a4.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-a-1440-dark.08df87f70d48baa352e9722c6ac86fd9.png) · [390](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-a-390-light.61e1f8c55db3ca748db72d52c7853d01.png)
+    - **B: sections + docked detail (recommended).** The same sections, with the detail pane always visible on the right on wide screens: click a row and the pane changes while the list stays in view. Below 1100 px the pane becomes A's drawer, so phones get A. [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-b-1440-light.1fb2ba142af1ae1103e7795a2f2ce4d8.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-b-1440-dark.247ac822b7ce5673eb3b7f2cb42abd9f.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-b-390-light.c1edd0e1f88e76141aaa8e701ef585ce.png) · [390 dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-b-390-dark.38f082a776512c735f56758c2f9e41cb.png)
+    - **C: lanes + tickets.** Three lanes on top (Queue, Running, Needs attention), then history grouped by ticket with its job chain inline; the detail opens under a ticket's row. It shows the chain best, but grouping by ticket breaks "failures first" paging by job, the lanes have uneven heights, and on a phone it's one long page. [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-c-1440-light.4f12889d387e789bfa50abf3c9c9f6a1.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-c-1440-dark.e157994caa49e872747ac7d7eedc406c.png) · [390](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-mockup-mock-c-390-light.6184427c6f7e7e6ebab97140db2e8b3d.png)
+    - **Detail panel, the same in all three:** ticket status and assignee; the job's agent, model, runtime and cost; branch and worktree; the ticket's job chain with costs; related tickets (depends on, blocks, parent) with their status; the log and message box; Open ticket and Stop.
+    - **Profiles:** the 24 chips go. Pick the profile in Run agent, and see each one's jobs, failure rate and cost in a table (4 rows shown, "+ 20 more").
+    - **State strip:** a placeholder here; DEV-1326 builds it.
+- date: 2026-12-11T04:42:34.899271+00:00
+  author: claude
+  text: |-
+    Which Agents page layout should I build? Previews in the comment above.
+
+    Options:
+    - b: B, sections with a docked detail pane (drawer on phones) (recommended)
+    - a: A, sections, detail in a drawer like the ticket panel
+    - c: C, lanes on top, history grouped by ticket
+  question:
+    options:
+    - key: b
+      label: B, sections with a docked detail pane (drawer on phones)
+    - key: a
+      label: A, sections, detail in a drawer like the ticket panel
+    - key: c
+      label: C, lanes on top, history grouped by ticket
+    recommended: b
+- date: 2026-12-11T04:42:58.905102+00:00
+  author: claude
+  text: |-
+    Note for the build: DEV-1326 adds the state strip as `view/components/AgentQueueState.vue` and mounts it at the top of `view/pages/AgentJobs.vue`.
+
+    - DEV-1326 also removes the separate provider-holds card; the strip replaces it.
+    - New optional fields on `AgentQueueOverview`: `memory_error`, `disk_hold`, `pauses`, `load_paused`, `load_allowance`, `check_lock`.
+    - This build places `<AgentQueueState>` where the mockup shows the strip, reuses it unchanged, and starts from DEV-1326's commit once it's on main.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08adf1a8d7d7018f30bd72f9124f550f109cc26b186bef1f693f31850d493393
+- attachment: DEV-1327-mockup-before-1440-light.c7688485690747b0b873b9308d0b08e2.png
+- attachment: DEV-1327-mockup-before-390-light.ba61e01574200bb5a1dc885de6305af3.png
+- attachment: DEV-1327-mockup-mock-a-1440-dark.08df87f70d48baa352e9722c6ac86fd9.png
+- attachment: DEV-1327-mockup-mock-a-1440-light.c9bd1d5d05114720d0d830ddfbb510a4.png
+- attachment: DEV-1327-mockup-mock-a-390-dark.85be75f4ac28dd42fa6585fbd663415a.png
+- attachment: DEV-1327-mockup-mock-a-390-light.61e1f8c55db3ca748db72d52c7853d01.png
+- attachment: DEV-1327-mockup-mock-b-1440-dark.247ac822b7ce5673eb3b7f2cb42abd9f.png
+- attachment: DEV-1327-mockup-mock-b-1440-light.1fb2ba142af1ae1103e7795a2f2ce4d8.png
+- attachment: DEV-1327-mockup-mock-b-390-dark.38f082a776512c735f56758c2f9e41cb.png
+- attachment: DEV-1327-mockup-mock-b-390-light.c1edd0e1f88e76141aaa8e701ef585ce.png
+- attachment: DEV-1327-mockup-mock-c-1440-dark.e157994caa49e872747ac7d7eedc406c.png
+- attachment: DEV-1327-mockup-mock-c-1440-light.4f12889d387e789bfa50abf3c9c9f6a1.png
+- attachment: DEV-1327-mockup-mock-c-390-dark.e4eae072bbfd50067941c31313480fec.png
+- attachment: DEV-1327-mockup-mock-c-390-light.6184427c6f7e7e6ebab97140db2e8b3d.png
 description: |-
   The Agents page groups every job ever run by ticket in one long list, with 24 profile chips across the top on standards. The owner asked on 2026-12-10 for a page that allows "to dig into details like the ticket they are working on or what's related in other ways".
 
@@ -69,3 +129,99 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T03:35:30.224566+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-11T04:38:46.408920+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T04:39:39.168030+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08adf1a8d7d7018f30bd72f9124f550f109cc26b186bef1f693f31850d493393
+- at: 2026-12-11T04:42:06.301562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-before-1440-light.c7688485690747b0b873b9308d0b08e2.png
+- at: 2026-12-11T04:42:06.393520+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-before-390-light.ba61e01574200bb5a1dc885de6305af3.png
+- at: 2026-12-11T04:42:06.483799+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-a-1440-dark.08df87f70d48baa352e9722c6ac86fd9.png
+- at: 2026-12-11T04:42:06.573750+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-a-1440-light.c9bd1d5d05114720d0d830ddfbb510a4.png
+- at: 2026-12-11T04:42:06.670855+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-a-390-dark.85be75f4ac28dd42fa6585fbd663415a.png
+- at: 2026-12-11T04:42:06.758228+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-a-390-light.61e1f8c55db3ca748db72d52c7853d01.png
+- at: 2026-12-11T04:42:06.849772+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-b-1440-dark.247ac822b7ce5673eb3b7f2cb42abd9f.png
+- at: 2026-12-11T04:42:06.941367+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-b-1440-light.1fb2ba142af1ae1103e7795a2f2ce4d8.png
+- at: 2026-12-11T04:42:07.028072+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-b-390-dark.38f082a776512c735f56758c2f9e41cb.png
+- at: 2026-12-11T04:42:07.117528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-b-390-light.c1edd0e1f88e76141aaa8e701ef585ce.png
+- at: 2026-12-11T04:42:07.206286+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-c-1440-dark.e157994caa49e872747ac7d7eedc406c.png
+- at: 2026-12-11T04:42:07.291498+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-c-1440-light.4f12889d387e789bfa50abf3c9c9f6a1.png
+- at: 2026-12-11T04:42:07.377269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-c-390-dark.e4eae072bbfd50067941c31313480fec.png
+- at: 2026-12-11T04:42:07.466290+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-mockup-mock-c-390-light.6184427c6f7e7e6ebab97140db2e8b3d.png
+- at: 2026-12-11T04:42:58.677064+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

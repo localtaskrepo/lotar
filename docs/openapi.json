@@ -11403,10 +11403,62 @@
           "reason": {"type": ["string", "null"], "description": "What the waiting tickets wait for."},
           "provider_holds": {"type": "array", "description": "Active provider usage holds.", "items": {"$ref": "#/components/schemas/AgentProviderHold"}},
           "memory_hold": {"$ref": "#/components/schemas/AgentMemoryHold"},
+          "memory_error": {"type": "string", "description": "Why the memory reading failed, so the queue doesn't wait for memory or CPU."},
+          "disk_hold": {"$ref": "#/components/schemas/AgentMemoryHold", "description": "Active disk-gate hold: new jobs in job worktrees wait for disk space."},
+          "pauses": {"type": "array", "description": "The open pauses of the queue, usage holds included.", "items": {"$ref": "#/components/schemas/AgentQueuePause"}},
+          "load_paused": {"type": "array", "description": "This machine's running jobs the load supervisor paused. The server's own folder only.", "items": {"$ref": "#/components/schemas/AgentLoadPaused"}},
+          "load_allowance": {"$ref": "#/components/schemas/AgentLoadAllowance"},
+          "check_lock": {"$ref": "#/components/schemas/AgentCheckLock"},
           "pending": {"type": "array", "description": "The waiting tickets in start order: priority, kind, arrival; moved entries keep their place. Entries being started come first.", "items": {"$ref": "#/components/schemas/AgentQueuedTicket"}},
           "waiting_for_prerequisites": {"type": "array", "items": {"$ref": "#/components/schemas/AgentParkedTicket"}}
         },
         "required": ["worker_state", "pending", "waiting_for_prerequisites"]
+      },
+      "AgentQueuePause": {
+        "type": "object",
+        "description": "An open pause of the agent queue: a job failed on something every job like it would fail on.",
+        "properties": {
+          "reason": {"type": "string", "enum": ["signing", "disk", "auth", "usage"]},
+          "provider": {"type": "string", "description": "The provider of an auth or usage pause."},
+          "function": {"type": "string", "description": "The quota function of a usage hold."},
+          "message": {"type": "string", "description": "The output line that showed it."},
+          "since": {"type": "string", "format": "date-time"},
+          "next_try_at": {"type": "string", "format": "date-time", "description": "When one held job tries again; a usage hold's deadline."},
+          "job_id": {"type": "string", "description": "The job that paused the queue."},
+          "ticket_id": {"type": "string"}
+        },
+        "required": ["reason", "message", "since", "next_try_at"]
+      },
+      "AgentLoadPaused": {
+        "type": "object",
+        "description": "A running job the load supervisor paused.",
+        "properties": {
+          "job_id": {"type": "string"},
+          "ticket_id": {"type": "string"},
+          "since": {"type": "string", "format": "date-time"},
+          "why": {"type": "string"}
+        },
+        "required": ["job_id", "ticket_id", "since", "why"]
+      },
+      "AgentLoadAllowance": {
+        "type": "object",
+        "description": "How many jobs the load supervisor lets this machine run now; the server's own folder only, absent while it doesn't read the load.",
+        "properties": {
+          "jobs": {"type": "integer", "description": "Jobs it allows now; light profiles' jobs don't count."},
+          "why": {"type": "string"},
+          "adjusted_at": {"type": "string", "format": "date-time"},
+          "overloaded_since": {"type": "string", "format": "date-time", "description": "Since when the load has been too high, while it is."}
+        },
+        "required": ["jobs", "why", "adjusted_at"]
+      },
+      "AgentCheckLock": {
+        "type": "object",
+        "description": "The machine's check lock while a run holds it; the server's own folder only.",
+        "properties": {
+          "held_by": {"type": "string", "description": "The holder's line: what runs, where and since when; after a minute, how long it held it."},
+          "next": {"type": "string", "description": "The first run waiting in its line."}
+        },
+        "required": ["held_by"]
       },
       "AgentMemoryHold": {
         "type": "object",

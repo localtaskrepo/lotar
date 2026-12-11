@@ -21,10 +21,16 @@ interface JobRecord {
     readonly exit_code?: number | null;
 }
 
-function configWithAgents(agentsYaml: string, options: { maxParallelJobs?: number } = {}): string {
+function configWithAgents(
+    agentsYaml: string,
+    options: { maxParallelJobs?: number; memoryGate?: boolean } = {},
+): string {
     const worktreeLines = ['  worktree:', '    enabled: false'];
     if (options.maxParallelJobs !== undefined) {
         worktreeLines.push(`    max_parallel_jobs: ${options.maxParallelJobs}`);
+    }
+    if (options.memoryGate) {
+        worktreeLines.push('  memory_gate:', '    enabled: true');
     }
     return `default:
   project: UIAG
@@ -307,28 +313,43 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('shows provider holds and marks the affected queue entries', async () => {
-        const env = { LOTAR_AGENT_QUEUE_DISABLE_WORKER: '1' };
+    it('shows why work waits: a memory hold and provider holds, and marks the affected queue entries', async () => {
+        // DEV-1326: the memory gate reads memory pressure on this machine.
+        // The server's worker records the hold when it looks at the queue;
+        // a job limit of 0 keeps it from starting anything.
+        const reading = { LOTAR_MEMORY_READING: 'pressure=warn' };
+        const env = { ...reading, LOTAR_AGENT_QUEUE_DISABLE_WORKER: '1' };
         const workspace = await SmokeWorkspace.create({
-            seedFiles: { '.tasks/config.yml': configWithAgents('agents:\n  review: claude\n  fix: codex\n') },
+            seedFiles: {
+                '.tasks/config.yml': configWithAgents('agents:\n  review: claude\n  fix: codex\n', {
+                    maxParallelJobs: 0,
+                    memoryGate: true,
+                }),
+            },
         });
         try {
             const review = await workspace.addTask('Example review');
             const fix = await workspace.addTask('Example fix');
-            const server = await startLotarServer(workspace, { env });
+            const until = '2099-12-01T16:00:00+00:00';
+            await workspace.runLotar(['agent', 'queue', 'hold', 'claude', '--until', until], { env });
+            for (const [task, agent] of [
+                [review, 'review'],
+                [fix, 'fix'],
+            ] as const) {
+                await workspace.runLotar(['agent', 'run', task.id, `Work ${task.id}`, '--agent', agent], { env });
+            }
+            // The server starts the queue worker for the waiting entries.
+            const server = await startLotarServer(workspace, { env: reading });
             try {
-                const until = '2099-12-01T16:00:00+00:00';
-                await workspace.runLotar(['agent', 'queue', 'hold', 'claude', '--until', until], { env });
-                for (const [task, agent] of [
-                    [review, 'review'],
-                    [fix, 'fix'],
-                ] as const) {
-                    await workspace.runLotar(['agent', 'run', task.id, `Work ${task.id}`, '--agent', agent], { env });
-                }
                 await withPage(`${server.url}/agents`, async (page) => {
-                    const holds = page.getByTestId('agent-provider-holds');
-                    await holds.getByText('claude', { exact: true }).waitFor();
-                    expect(await holds.locator('time').getAttribute('datetime')).toBe(until);
+                    const holds = page.getByTestId('agent-queue-state');
+                    const memory = holds.locator('[data-kind="memory"]');
+                    await memory.waitFor();
+                    expect(await memory.textContent()).toContain('macOS reports memory pressure warn');
+                    expect(await memory.locator('time').getAttribute('datetime')).toMatch(/Z$/);
+                    const providerHold = holds.getByTestId('agent-provider-hold');
+                    expect(await providerHold.textContent()).toMatch(/claude usage held until .+ since /);
+                    expect(await providerHold.locator('time').getAttribute('datetime')).toBeTruthy();
                     const entry = (id: string) =>
                         page.locator(`[data-testid="agent-queue-entry"][data-ticket-id="${id}"]`);
                     expect(await entry(review.id).textContent()).toContain(`claude usage hold until ${until}`);
@@ -345,9 +366,11 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await expect.poll(() => lines.count(), { timeout: 10_000 }).toBe(2);
                     const texts = (await lines.allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim());
                     expect(texts.find((text) => text.includes('research'))).toMatch(
-                        /^claude jobs of quota function research held until .+ · research share spent$/,
+                        /^Provider hold claude jobs of quota function research held until .+ · research share spent since /,
                     );
-                    expect(texts.find((text) => !text.includes('research'))).toMatch(/^claude held for usage until /);
+                    expect(texts.find((text) => !text.includes('research'))).toMatch(
+                        /^Provider hold claude usage held until /,
+                    );
 
                     for (const release of [{ provider: 'claude' }, { provider: 'claude', function: 'research' }]) {
                         const response = await page.request.post(`${server.url}/api/agent-queue/hold`, {
@@ -356,10 +379,13 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         expect(response.ok()).toBe(true);
                     }
                     await page.getByRole('button', { name: 'Refresh jobs' }).click();
-                    await holds.waitFor({ state: 'hidden' });
+                    await expect.poll(() => lines.count(), { timeout: 10_000 }).toBe(0);
                     expect(await entry(review.id).textContent()).not.toContain('claude usage hold');
+                    expect(await memory.count()).toBe(1);
                 });
             } finally {
+                // With the queue empty, the worker exits.
+                await workspace.runLotar(['agent', 'queue', 'flush'], { env });
                 await server.stop();
             }
         } finally {

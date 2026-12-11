@@ -1,0 +1,81 @@
+title: 'Agents page: Why work waits says ''Nothing holds work back'' while tickets wait with an active worker'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T05:21:34.970198+00:00
+modified: 2026-12-11T05:22:07.640194+00:00
+relationships:
+  depends_on:
+  - DEV-1326
+  related:
+  - DEV-1326
+comments:
+- date: 2026-12-11T05:21:59.342815+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1326 to land on main: the file to fix isn't there yet.
+
+    - `view/components/AgentQueueState.vue` and `view/__tests__/AgentQueueState.spec.ts` exist only on `agent/DEV-1326` (`c20e538b3`); `main` is at `4c553338b`.
+    - DEV-1326 is review-passed, waiting for the merge agent.
+    - Added depends-on DEV-1326 and tag `waits`; no code changed, no commit.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0de0e79ce14ccaae2fc5ef9089c9cf839757afe95938a6dac9556b273b983b61
+description: |-
+  Found in the review of DEV-1326 (2026-12-10).
+
+  `view/components/AgentQueueState.vue:123` adds the queue's `reason` only when `worker_state` is `stopped`. With an active worker the reason `lotar agent queue` prints as `Queue: …` is not on the card when no gate, pause or hold item explains it, and the card then says "Nothing holds work back." (`:33`) while tickets wait. Cases from `AgentQueueService::worker_state` (`crates/lotar-agent/src/services/agent_queue_service.rs`):
+
+  - a project's `agent.worktree.max_parallel_jobs` is full (the slots line shows only the global limit);
+  - "waiting for the running jobs of their tickets to end";
+  - "waiting for a provider's usage limit to reset" from an entry's `not_before`;
+  - jobs `lotar serve` holds in its memory (`held_in_memory`, idle or active).
+
+  Each waiting ticket's `waits_for` in the queue list below says it, so the page isn't silent, but the card contradicts it.
+
+  Also: the stopped-worker reason shows raw backticks (`` `lotar agent queue resume` ``); the queue list renders `waits_for` as Markdown.
+
+  ## Done when
+
+  - [ ] With an active worker and a `reason` no card item already covers, the card shows the reason for that folder.
+  - [ ] "Nothing holds work back." shows only when the folder has no reason and no item.
+  - [ ] Unit test in `view/__tests__/AgentQueueState.spec.ts` for an active worker waiting for a project slot (fails before the fix).
+tags:
+- ui
+- agent
+- waits
+history:
+- at: 2026-12-11T05:21:36.161978+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T05:21:43.561708+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T05:21:45.266174+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0de0e79ce14ccaae2fc5ef9089c9cf839757afe95938a6dac9556b273b983b61
+- at: 2026-12-11T05:21:58.798540+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1326"]}'
+- at: 2026-12-11T05:21:59.227662+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, waits
+- at: 2026-12-11T05:22:07.640194+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

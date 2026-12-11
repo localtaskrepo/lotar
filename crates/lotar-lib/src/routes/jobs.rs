@@ -259,6 +259,12 @@ fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest, query: &JobQuery) -> HttpRes
         waiting_for_prerequisites: Vec::new(),
         provider_holds: Vec::new(),
         memory_hold: None,
+        memory_error: None,
+        disk_hold: None,
+        pauses: Vec::new(),
+        load_paused: Vec::new(),
+        load_allowance: None,
+        check_lock: None,
     };
     let mut stats = AgentQueueStats { running: 0, queued: 0, max_parallel: Some(0) };
     let mut reasons = Vec::new();
@@ -291,6 +297,19 @@ fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest, query: &JobQuery) -> HttpRes
         queue.provider_holds.extend(snapshot.queue.provider_holds.iter().cloned());
         if queue.memory_hold.is_none() {
             queue.memory_hold.clone_from(&snapshot.queue.memory_hold);
+        }
+        if queue.memory_error.is_none() {
+            queue.memory_error.clone_from(&snapshot.queue.memory_error);
+        }
+        if queue.disk_hold.is_none() {
+            queue.disk_hold.clone_from(&snapshot.queue.disk_hold);
+        }
+        queue.pauses.extend(snapshot.queue.pauses.iter().cloned());
+        // The load supervisor and the check lock are this Mac's: only the server's own folder reads them (DEV-1326).
+        if index == 0 {
+            queue.load_paused.clone_from(&snapshot.queue.load_paused);
+            queue.load_allowance.clone_from(&snapshot.queue.load_allowance);
+            queue.check_lock.clone_from(&snapshot.queue.check_lock);
         }
         queues.insert(folder.repo.clone(), snapshot);
     }

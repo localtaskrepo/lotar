@@ -117,6 +117,29 @@ pub fn paused() -> Vec<Paused> {
     read(&state_path()).map(|allowance| allowance.paused).unwrap_or_default()
 }
 
+/// The allowance its last step left, while that step is recent: an older
+/// one is from before the load reading was switched off (DEV-1326).
+pub fn current() -> Option<Allowance> {
+    read(&state_path()).filter(|allowance| adjusted_at(allowance).is_some_and(|at| Timestamp::now() - at < SignedDuration::from_secs(2 * STEP_SECS)))
+}
+
+impl Allowance {
+    pub fn to_api(&self) -> crate::api_types::AgentLoadAllowance {
+        crate::api_types::AgentLoadAllowance {
+            jobs: self.jobs,
+            why: self.why.clone(),
+            adjusted_at: self.adjusted_at.clone(),
+            overloaded_since: self.overloaded_since.clone(),
+        }
+    }
+}
+
+impl Paused {
+    pub fn to_api(&self) -> crate::api_types::AgentLoadPaused {
+        crate::api_types::AgentLoadPaused { job_id: self.job_id.clone(), ticket_id: self.ticket_id.clone(), since: self.since.clone(), why: self.why.clone() }
+    }
+}
+
 fn read(path: &Path) -> Option<Allowance> {
     std::fs::read_to_string(path).ok().and_then(|raw| serde_json::from_str(&raw).ok())
 }

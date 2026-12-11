@@ -1,11 +1,11 @@
 title: A served folder's CLI finds its instance's shared automation rules without LOTAR_INSTANCE_DIR
-status: InProgress
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix-fable'
+assignee: mallox
 created: 2026-12-10T10:41:37.735548+00:00
-modified: 2026-12-10T21:21:11.660037+00:00
+modified: 2026-12-11T03:37:18.160245+00:00
 relationships:
   blocks:
   - DEV-1306
@@ -422,6 +422,29 @@ comments:
 - date: 2026-12-10T21:21:11.660037+00:00
   author: claude
   text: 'Stalled since 2026-12-10T20:22Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-11T03:36:52.396619+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted @fix-fable as the next turn of its thread, with the fix prompt (lotar rule "Stalled: restart the fix agent") at 2026-12-10T21:20Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c61f7f5d36d4056d22ea1fe79ed745ffafb2fa025e76a797b046a103eb0cc60
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4829b33ddaf8c112cbf65e40d8a060047ab3bd9a6276e49a7404ca747b95cd
@@ -736,3 +759,15 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-11T03:36:58.378196+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+- at: 2026-12-11T03:37:18.160245+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix-fable'
+    new: mallox

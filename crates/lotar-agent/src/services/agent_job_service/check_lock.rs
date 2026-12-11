@@ -562,6 +562,18 @@ pub(super) fn taken_by(cores: Option<usize>, named: bool, own: Option<&str>) -> 
     taken_on(ports, ports.share(cores), &queue_dir(ports.port), named, own)
 }
 
+/// Who holds the machine's check lock, all of it or cores of it, and the
+/// first run waiting in its line (DEV-1326); `None` while it is free.
+pub(super) fn held() -> Option<(String, Option<String>)> {
+    let ports = Ports::machine();
+    let free = |port: u16| !matches!(bind(port), Ok(None));
+    if free(ports.port) && ports.cores().all(free) {
+        return None;
+    }
+    let holder = holders(ports).unwrap_or_else(|| "another check run".to_string());
+    Some((holder, first_in_line(&queue_dir(ports.port), None)))
+}
+
 /// Whether the ports hold `cores` free: each is tried as [`take`] tries it
 /// (DEV-1192), so a program that listens on all addresses, which doesn't
 /// keep a run from binding 127.0.0.1 on macOS, doesn't hold it either.
