@@ -1,0 +1,165 @@
+title: 'Single-ticket CLI commands load the whole tasks dir: ~0.8 CPU-s and 175 MB per ''lotar show'''
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-11T19:03:24.330786+00:00
+modified: 2026-12-11T19:33:23.624218+00:00
+relationships:
+  blocks:
+  - DEV-1333
+  related:
+  - DEV-1333
+  - DEV-1125
+  - DEV-1127
+  - DEV-815
+comments:
+- date: 2026-12-11T19:15:31.378597+00:00
+  author: claude
+  text: |-
+    `lotar show` and status-filtered `list` no longer parse every ticket: ~15x less CPU, ~5x less memory.
+
+    - Cause (profiled with `xctrace`): `epic::attach_progress` → `scan` YAML-parsed every ticket on each `show`/`get` to find tasks whose `parent` names it (~90% of samples).
+    - Fix: new `crates/lotar-core/src/storage/task_index.rs`, a per-project index in the user cache dir (`LOTAR_TASK_INDEX_DIR` overrides it) with each file's title, status, priority, type, tags, deleted, moved, parent and children. An entry is trusted only while inode, size, mtime and ctime match and the file wasn't changed within 2 s of indexing. A missing, corrupt or other-version index gets rebuilt.
+    - Epic progress (`show`, `get`, list) and `close_finished_parents` read the index. `search_located` skips files whose indexed fields don't match the filter. Text and custom-field filters (`finding=`) still parse every ticket, and so does unfiltered `list`.
+    - Measured with a debug build, warm index, standards `.tasks` (8.8k tickets): `show STD-909` 0.79 → 0.05 s user, 186 → 36 MB. `list status:New --project INBOX` 0.91 → 0.06 s user, 173 → 34 MB. This repo: `show` 0.49 → 0.03 s, 106 → 30 MB.
+    - The first run after an upgrade parses everything once to build the index.
+    - Test `crates/lotar-lib/tests/dev1332_task_index_test.rs`: `show` parses the same number of files at 30 and 300 tickets (≤2; without the fix 30 vs 300). An edit with the same size and a restored mtime is still seen, and a corrupt index is rebuilt. `list status:Done` parses only its matches. It sleeps 2 s to get past the racy window, but has no wall-clock budget.
+    - Docs: `docs/help/environment.md` (`LOTAR_TASK_INDEX_DIR`). No overlap with main (`git merge-tree` clean).
+    - Not done: the `serve` CPU (369 CPU-min) was not measured. It uses the same code paths, but whether this fixes it is unverified.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: c7d9ea3a6
+      what: persistent task index; show and filtered list parse only what they return
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --test integration dev1332 dev1061 dev1063 dev1125 epic relationship
+      result: passed
+      reason: 55 tests
+    - command: cargo nextest run --test integration list search lock pars show move archive trash restore
+      result: passed
+      reason: 392 tests
+    - command: cargo nextest run -p lotar-core -p lotar-tasks
+      result: passed
+      reason: 420 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-11T19:17:56.493326+00:00
+  author: claude
+  text: |-
+    Review: passed. `c7d9ea3a6` does what "Done when" asks; one minor finding filed as DEV-1333.
+
+    - Read: the ticket, the hand-off comment, the full diff (`task_index.rs`, `search.rs`, `epic.rs`, `task.rs`, tests, `docs/help/environment.md`) and the recent main commits to these files (DEV-1127, DEV-1125, DEV-815). main has no commits that this branch lacks.
+    - Checked: the index prefilter reuses `task_matches_filter` on the summary. It reads only fields the summary holds (deletion, status, priority, type, tags) and turns off for text or custom-field filters. An unreadable summary still parses the file. A corrupt or other-version index is rebuilt. A failed write is ignored.
+    - Checked: the racy-window and ctime key match "Done when". `summaries_located` skips tombstones as the old `search_located(default)` did. `close_finished_parents` uses the index.
+    - Before the fix, `epic::scan` called `search_located(default)` and parsed every file, so the new count test fails without it.
+    - Reran: `cargo nextest run --test integration dev1332 dev1061 dev1063 dev1125 epic relationship`: 55 passed. `cargo nextest run -p lotar-core -p lotar-tasks`: 420 passed. `npm run lint`: passed. `worktree.ts create`: ok.
+    - Measured (debug build, scratch `LOTAR_TASK_INDEX_DIR`, standards `.tasks`): `show STD-909` 0.74 s user / 187 MB (installed 0.16.14) → 0.06 s / 36 MB once warm (first cold run 0.63 s / 116 MB). `list --project INBOX --status New` 0.06–0.07 s / 34 MB.
+    - Minor, filed: DEV-1333. `store` uses a per-pid temp name, but `serve` runs each connection on its own thread, so writes at the same moment can corrupt the index. The only cost is a rebuild.
+    - Not rerun: `npm test`, smoke (the merge runs them). Serve CPU was not measured, as the ticket allows.
+    - UI review: not applicable (tag perf, no page changes).
+- date: 2026-12-11T19:33:23.624218+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/48856914226 failed on `c7d9ea3a67e8`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 48856914226 --log-failed`):\n```\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:32:59.0710480Z  ^[[32m✓^[[39m ^[[30m^[[46m parallel ^[[49m^[[39m __tests__/useCopyModifier.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[32m 14^[[2mms^[[22m^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:32:59.3309352Z  ^[[32m✓^[[39m ^[[30m^[[46m parallel ^[[49m^[[39m __tests__/lookup.spec.ts ^[[2m(^[[22m^[[2m3 tests^[[22m^[[2m)^[[22m^[[32m 10^[[2mms^[[22m^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:32:59.5640556Z  ^[[32m✓^[[39m ^[[30m^[[46m parallel ^[[49m^[[39m __tests__/OpenQuestion.spec.ts ^[[2m(^[[22m^[[2m2 tests^[[22m^[[2m)^[[22m^[[32m 27^[[2mms^[[22m^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:32:59.6044142Z  ^[[32m✓^[[39m ^[[30m^[[46m parallel ^[[49m^[[39m __tests__/NotFound.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[32m 28^[[2mms^[[22m^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1676366Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m __tests__/SprintsList.backlogPagination.spec.ts ^[[2m(^[[22m^[[2m36 tests^[[22m^[[2m)^[[22m^[[33m 2928^[[2mms^[[22m^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1781926Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1782808Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1783153Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1788358Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m __tests__/AgentQueueState.spec.ts^[[2m > ^[[22mAgentQueueState^[[2m > ^[[22mshows one row per folder, with each folder its own holds and the machine state on the own folder\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1795577Z ^[[31m^[[1mAssertionError^[[22m: expected [ …(4) ] to deeply equal [ …(4) ]^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1796019Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1796564Z ^[[32m- Expected^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1799957Z ^[[31m+ Received^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1800569Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1801041Z ^[[2m  [^[[22m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1801927Z ^[[32m-   \"Memory gate macOS reports memory pressure warn\",^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1802963Z ^[[32m-   \"Load supervisor halved: macOS reports memory pressure warn\",^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1804031Z ^[[32m-   \"Job paused DEV-9 by the load supervisor: load high for 5 min\",^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1805697Z ^[[31m+   \"Memory gate macOS reports memory pressure warn since yesterday\",^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1806630Z ^[[31m+   \"Load supervisor halved: macOS reports memory pressure warn since yesterday\",^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1807400Z ^[[31m+   \"Job paused DEV-9 by the load supervisor: load high for 5 min since yesterday\",^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1808249Z ^[[2m    \"Check lock held by the merge of DEV-7 (pid 42), since 10:01 UTC; next in line: the check `npm test`\",^[[22m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1808762Z ^[[2m  ]^[[22m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1808882Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1809246Z ^[[36m ^[[2m❯^[[22m __tests__/AgentQueueState.spec.ts:^[[2m78:97^[[22m^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1848404Z     ^[[90m 76|^[[39m             '2 of max_parallel 4 running · the load supervisor allows …\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1849128Z     ^[[90m 77|^[[39m         )\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1849883Z     ^[[90m 78|^[[39m         expect(texts(here, '[data-kind]').map((text) => text.replace(/…\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1850910Z     ^[[90m   |^[[39m                                                                                                 ^[[31m^^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1851975Z     ^[[90m 79|^[[39m             ^[[32m'Memory gate macOS reports memory pressure warn'^[[39m^[[33m,^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1852964Z     ^[[90m 80|^[[39m             'Load supervisor halved: macOS reports memory pressure war…\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1853437Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1853830Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1854148Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1854403Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1861266Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m153 passed^[[39m^[[22m^[[90m (154)^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1871779Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m1737 passed^[[39m^[[22m^[[90m (1738)^[[39m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1872376Z ^[[2m   Start at ^[[22m 11:32:01\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1877819Z ^[[2m   Duration ^[[22m 61.98s^[[2m (environment 52%, tests 31%, import 10%, transform 6%, setup 1%, worker 1%)^[[22m\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1893519Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1920291Z \nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.1949366Z ##[error]AssertionError: expected [ …(4) ] to deeply equal [ …(4) ]\nUI Unit Tests\tRun Vitest suite\t\nUI Unit Tests\tRun Vitest suite\t- Expected\nUI Unit Tests\tRun Vitest suite\t+ Received\nUI Unit Tests\tRun Vitest suite\t\nUI Unit Tests\tRun Vitest suite\t  [\nUI Unit Tests\tRun Vitest suite\t-   \"Memory gate macOS reports memory pressure warn\",\nUI Unit Tests\tRun Vitest suite\t-   \"Load supervisor halved: macOS reports memory pressure warn\",\nUI Unit Tests\tRun Vitest suite\t-   \"Job paused DEV-9 by the load supervisor: load high for 5 min\",\nUI Unit Tests\tRun Vitest suite\t+   \"Memory gate macOS reports memory pressure warn since yesterday\",\nUI Unit Tests\tRun Vitest suite\t+   \"Load supervisor halved: macOS reports memory pressure warn since yesterday\",\nUI Unit Tests\tRun Vitest suite\t+   \"Job paused DEV-9 by the load supervisor: load high for 5 min since yesterday\",\nUI Unit Tests\tRun Vitest suite\t    \"Check lock held by the merge of DEV-7 (pid 42), since 10:01 UTC; next in line: the check `npm test`\",\nUI Unit Tests\tRun Vitest suite\t  ]\nUI Unit Tests\tRun Vitest suite\t\nUI Unit Tests\tRun Vitest suite\t ❯ __tests__/AgentQueueState.spec.ts:78:97\nUI Unit Tests\tRun Vitest suite\t\nUI Unit Tests\tRun Vitest suite\t\nUI Unit Tests\tRun Vitest suite\t2026-12-11T19:33:03.3048714Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebase onto `main` changed nothing (`c7d9ea3a67e8`)"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48856914226'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48856914226'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48856914226'
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21a67ec5a633eb968761a3695e1e4aede16ccdda6ccde654a35acd89ba31f44
+description: |-
+  Measured 2026-12-11 on lotar 0.16.14 (14-core Mac). 'lotar --format json show <id>' costs 0.13 s wall but 0.8 s user + 0.2 s sys CPU and 175 MB RSS in ~/Development/standards/.tasks (8.8k tickets, INBOX 7,129, 239 MB); 0.62 s user in this repo (2.3k DEV tickets). 'list --page-size 1' costs the same (0.87 s user, 198 MB). 'config show' costs 0.01 s / 13 MB, so the cost is in task storage, not startup: the CPU and memory grow with the number of tickets in the folder, not with what the command needs. Impact: scripts that call the CLI many times (standards repos.ts in repo-health, live-checks, the staff briefing; STD-908) drove the Mac's load average to 25 with 3-4 calls running at once, and repo-health went from 26 min to ~1h45 in five days. The standards serve process also used 369 CPU-minutes in 22 h uptime, worth checking in the same pass. Not yet profiled: which step loads everything (ID resolution, storage open, relationship/agent-cost lookup or the parallel scan). Done when show/get of one ticket reads only that ticket's file (plus config) or a persistent index/cache that stays valid across processes, its CPU time no longer grows with ticket count (benchmark in tests), and list --page-size N doesn't parse every ticket when filters allow it. Owner direction 2026-12-11: 'the real solution would probably be performance improvements in the tool itself'; cached data should be used instead of rereading everything.
+
+  ## Done when
+  Owner direction 2026-12-11: "the real solution would probably be performance improvements in the tool itself"; cached data is used instead of rereading everything.
+
+  - [ ] `lotar show` / `TaskService::get` of one ticket parses only that ticket's file (plus config); the other tickets' fields it needs (who names it as `parent`, its children's title and status) come from a persistent per-project index in the user cache dir (`LOTAR_TASK_INDEX_DIR` overrides), valid across processes.
+  - [ ] An index entry is trusted only while the file's inode, size, mtime and ctime are unchanged and it was not changed within 2 s of being indexed; otherwise the file is parsed again. A hand edit with the same size and a restored mtime is still seen (ctime changes).
+  - [ ] The index only saves work: no cache dir, an unreadable/corrupt index or a failed write falls back to parsing, as before, with no error.
+  - [ ] A test shows the number of tickets parsed by `show` stays the same at 30 and 300 tickets once the index is warm.
+  - [ ] `list` with status/priority/type/tag/project filters parses only the tickets whose indexed fields match; a text query or custom-field filter (e.g. `finding=`) still parses every ticket. Unfiltered `list --page-size N` still parses every active ticket (totals and sorting need them): not in this ticket.
+  - [ ] Finishing a child (`close_finished_parents`) finds the epics that list it from the index too.
+  - [ ] Measured before/after on this repo and ~/Development/standards: `show` and filtered `list` CPU and RSS, in the hand-off comment.
+  - [ ] The serve process's CPU use is not part of this change; it gets the same index through the shared code paths (checked by the measurement only).
+tags:
+- perf
+history:
+- at: 2026-12-11T19:03:25.020904+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T19:03:32.180548+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T19:03:33.905381+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa21a67ec5a633eb968761a3695e1e4aede16ccdda6ccde654a35acd89ba31f44
+- at: 2026-12-11T19:09:45.463078+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +12 -0 lines
+- at: 2026-12-11T19:15:49.509275+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T19:17:34.616363+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1333"]}'
+- at: 2026-12-11T19:17:56.737026+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1125","DEV-1127","DEV-815"]}'
+- at: 2026-12-11T19:17:57.265819+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: perf
+    new: perf, review-passed
+- at: 2026-12-11T19:17:58.793371+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1333"]}'
+- at: 2026-12-11T19:18:06.438791+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: perf, review-passed
+    new: perf

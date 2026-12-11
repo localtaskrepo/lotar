@@ -1,10 +1,11 @@
 title: 'Agents page: show why work waits (gates, slots, pauses, check lock) per folder, as lotar agent queue does'
-status: Done
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
+assignee: mallox
 created: 2026-12-11T01:11:26.608593+00:00
-modified: 2026-12-11T05:49:12.251985+00:00
+modified: 2026-12-11T19:30:25.745580+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -132,6 +133,33 @@ comments:
     - command: live:lotar
       result: not_run
       reason: ships in v0.16.15 (DEV-1321)
+- date: 2026-12-11T19:30:12.719645+00:00
+  author: claude
+  text: |-
+    This card shipped (`3f4319a6c`, v0.16.15) without your seeing it first. Since STD-910 (owner 2026-12-11) a change to page structure waits for your OK on a mockup, so I'm asking after the fact. It is a **Why work waits** card at the top of the Agents page, one row per folder: worker, slots, memory, disk and provider holds, pauses and the check lock. It replaces the provider-holds card.
+
+    ![after, light 1440](attachment:DEV-1326-agents-after-light-1440.1f1c79192f68543436c47773b90d6600.png)
+    ![after, dark 390](attachment:DEV-1326-agents-after-dark-390.f54e2080fd52b3da72c35311004227b0.png)
+    ![before, light 1440](attachment:DEV-1326-agents-before-light-1440.9f953704ce051670c5164baaf054be50.png)
+- date: 2026-12-11T19:30:13.873753+00:00
+  author: claude
+  text: |-
+    Keep the Why work waits card on the Agents page as built? Screenshots in the comment above. DEV-1327's layout puts it in the same place.
+
+    Options:
+    - keep: Keep it as built (recommended)
+    - change: Change it (say what in a comment)
+  question:
+    options:
+    - key: keep
+      label: Keep it as built
+      set:
+        status: Done
+    - key: change
+      label: Change it (say what in a comment)
+      set:
+        status: Todo
+    recommended: keep
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7bffff40166e1cc3a98649d205fa100592eeb07e7103668ea2eb28a2743d1f9
 - attachment: DEV-1326-agents-after-dark-1440.f3fb4c85bf2ad84d73f0501c054c9b6d.png
@@ -363,3 +391,14 @@ history:
   - field: tags
     old: ui, agent, live-closing
     new: ui, agent
+- at: 2026-12-11T19:30:20.665489+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Done
+    new: HelpNeeded
+- at: 2026-12-11T19:30:25.745580+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox

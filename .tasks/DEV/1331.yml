@@ -1,0 +1,225 @@
+title: 'Job worktrees on another volume than the main checkout get no node_modules clones: clonefile fails with Cross-device link'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-11T18:56:50.984273+00:00
+modified: 2026-12-11T19:24:16.286536+00:00
+relationships:
+  related:
+  - standards:STD-780
+  - DEV-1257
+  - DEV-1262
+comments:
+- date: 2026-12-11T18:59:54.810247+00:00
+  author: claude
+  text: |-
+    Fixed: node_modules clones now come from a same-volume source; the job log names it.
+
+    - `clone_dependencies` (`crates/lotar-agent/src/services/agent_job_service/build_root.rs`) now checks `same_volume` before cloning. It uses the main checkout when its lockfiles match and it's on the worktree's volume. Otherwise it uses the earlier worktree of the repo (newest `node_modules` first) with equal lockfiles on that volume.
+    - Note per folder: ``Cloned node_modules (copy-on-write) in `.` from the main checkout, `app` from /Volumes/…``. When no source fits, the note gives the main checkout's reason (lockfile differs, no node_modules, other volume) plus "no earlier worktree on this volume…".
+    - Test `a_new_worktree_clones_node_modules_where_the_lockfile_matches` covers the fallback to an earlier worktree. `docs/help/agent.md` is updated.
+    - Didn't add a configured `build_root` source: the earlier-worktree fallback covers QIS, where worktrees share `/Volumes/Builds`.
+    - No overlap with main (`git merge-tree` clean).
+  report:
+    commits:
+    - hash: 53e41a785
+      what: node_modules clones check same_volume and fall back to an earlier worktree on the new one's volume
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration node_modules
+      result: passed
+    - command: cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check + prettier --check (changed files)
+      result: passed
+    - command: cross-volume job worktree end to end
+      result: not_run
+      reason: needs a second volume; same_volume is the existing check build output uses
+    next: Review, then merge; the next QIS job log should say `from /Volumes/Builds/worktrees/...` instead of Cross-device link
+- date: 2026-12-11T19:01:08.609751+00:00
+  author: claude
+  text: |-
+    Review: passed. `53e41a785` checks `same_volume` before it clones and falls back to an earlier worktree on the new worktree's volume. The job log names the source used or says why none fit.
+
+    - Read: the diff (`build_root.rs`, `agent_safety_test.rs`, `docs/help/agent.md`), the helpers it uses (`same_volume`, `linked_worktrees`, `clonefile`), the ticket and the fix comment. The recent commits to these files on main don't touch this code.
+    - Done when: clones from the main checkout only when it is on the same volume, else from the newest earlier worktree with equal lockfiles and `node_modules`; the note names each folder's source or gives the reason. The ticket's `build_root` source was only an example ("e.g."), so leaving it out is fine.
+    - Test: `a_new_worktree_clones_node_modules_where_the_lockfile_matches` now asserts that `app/` is cloned from an earlier worktree. Before the fix, that folder got no clone because its lockfile differs, so the test fails on the old code (checked by reading it, not by running it).
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(node_modules) | test(clone)'` passed 4 of 4. `cargo clippy -p lotar-agent --all-targets` gave no warnings. `rustfmt --check` on the changed files passed.
+    - Not tested: a real second volume (the fixture has only one), so the `Cross-device link` case is covered only by reading `same_volume`, which compares `dev()` values.
+    - No stray files. No tickets filed.
+- date: 2026-12-11T19:21:10.685105+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/48853686689 failed on `53e41a785f72`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 48853686689 --log-failed`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4472715Z     test agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4473347Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4473622Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4473960Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4474231Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4474916Z         agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4475513Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4476304Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1908 filtered out; finished in 0.41s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4477366Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4478004Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4478421Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4479570Z     ^[[0m^[[31;1mthread 'agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches' (26065) panicked at crates/lotar-lib/tests/agent_safety_test.rs:1752:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4480983Z     ^[[31;1massertion failed: job_note(&job, \"`.` (the clone failed: \").is_some()^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4481722Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4482241Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4483061Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4484124Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4484679Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4485205Z        2: core::panicking::panic\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4485735Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:150:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4487043Z        3: <integration::agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4488323Z        4: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4489075Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4490114Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4490553Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:17:58.4491012Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5739517Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5740931Z ^[[31;1m     Summary^[[0m [ 235.569s] ^[[1m1192^[[0m/^[[1m3254^[[0m tests run: ^[[1m1191^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5742955Z ^[[31;1m        FAIL^[[0m [   0.423s] (1189/3254) ^[[35;1mlotar-lib::integration^[[0m ^[[36magent_safety_test^[[0m^[[36m::^[[0m^[[34;1ma_new_worktree_clones_node_modules_where_the_lockfile_matches^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5743989Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5744252Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5744376Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5744983Z     test agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5745295Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5745381Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5745508Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5745582Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5745915Z         agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5746390Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5746663Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1908 filtered out; finished in 0.41s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5747057Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5747324Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5747489Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5748094Z     ^[[0m^[[31;1mthread 'agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches' (26065) panicked at crates/lotar-lib/tests/agent_safety_test.rs:1752:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5748805Z     ^[[31;1massertion failed: job_note(&job, \"`.` (the clone failed: \").is_some()^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5749363Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5749595Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5750009Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5750432Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5750853Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5751278Z        2: core::panicking::panic\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5751687Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:150:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5752446Z        3: <integration::agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5753180Z        4: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5753750Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5754362Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5754782Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5755392Z ^[[33;1mwarning^[[0m: ^[[1m2062^[[0m/^[[1m3254^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5838781Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T19:20:53.5866471Z ##[error]Process completed with exit code 100.\n```.\n\n- Rebase onto `main` changed nothing (`53e41a785f72`)"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48853686689'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48853686689'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48853686689'
+    next: The merge agent takes over in a new session
+- date: 2026-12-11T19:21:33.592293+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch's updated test fails on Linux CI, back to fix.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/48853686689 on `53e41a785` (also its rerun): `agent_safety_test::a_new_worktree_clones_node_modules_where_the_lockfile_matches` panics at `crates/lotar-lib/tests/agent_safety_test.rs:1752`. The failing assertion is `job_note(&job, "`.` (the clone failed: ").is_some()`.
+    - Cause: `clone_dependencies` (`crates/lotar-agent/src/services/agent_job_service/build_root.rs:220`) now writes ``"`{shown}` (the clone from {named} failed: {err})"``. On Linux, where `clonefile` returns Unsupported, the note reads ``"`.` (the clone from the main checkout failed: …"``. The test's non-macOS `else` branch still expects the old wording. The review ran only on macOS, so this branch never ran there.
+    - Fix: in that `else` branch, assert ``"`.` (the clone from the main checkout failed: "``. Also check what `app/` gets on Linux: the earlier worktree is the source there too, and its clone fails the same way.
+    - Not merged and nothing pushed. lint/smoke weren't run because the test suite failed first.
+- date: 2026-12-11T19:22:40.419948+00:00
+  author: claude
+  text: |-
+    Fixed the CI failure: the test's Linux branch now expects the new job-log wording.
+
+    - Cause: on Linux `clonefile` is unsupported, so the note reads "`.` (the clone from the main checkout failed: …" but the test still expected "the clone failed: ".
+    - `crates/lotar-lib/tests/agent_safety_test.rs`: the non-macOS branch now asserts that wording, that `app/` gets no `node_modules`, and that `web` gets the "no earlier worktree" reason.
+    - Amended into the branch's one commit: `0deabbdb4` (was `53e41a785`). `git merge-tree` with main: clean.
+    - Not run: the Linux branch itself (checked by reading `clone_dependencies` and the non-macOS `clonefile`).
+  report:
+    commits:
+    - hash: 0deabbdb4
+      what: same-volume node_modules source; Linux test branch expects the new note
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(node_modules) | test(clone)'
+      result: passed
+      reason: 4 of 4 on macOS
+    - command: cargo clippy -p lotar-lib --tests
+      result: passed
+    - command: rustfmt --check agent_safety_test.rs
+      result: passed
+    - command: Linux branch of the test
+      result: not_run
+      reason: no Linux runner here (docker daemon down); CI runs it
+    - command: npm run lint, smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; CI checks the Linux branch
+- date: 2026-12-11T19:24:09.193143+00:00
+  author: claude
+  text: |-
+    Review: passed. `0deabbdb4` clones `node_modules` from the main checkout only when it is on the same volume. Otherwise it clones from the newest earlier worktree with equal lockfiles. The Linux test now expects the new wording.
+
+    - Read: the diff (`build_root.rs`, `agent_safety_test.rs`, `docs/help/agent.md`), the helpers (`same_volume`, `linked_worktrees`, both `clonefile` versions), the ticket, the fix comments and the CI failure in comment #3. The recent commits to these files on main don't touch this code.
+    - Done when: `same_volume` is checked before each clone, an earlier worktree on the new worktree's volume is the fallback, and the note names each folder's source or why none fit. The `build_root` source was only an example ("e.g."), so leaving it out is fine.
+    - Test: `a_new_worktree_clones_node_modules_where_the_lockfile_matches` asserts that `app/` is cloned from the earlier worktree. The old code skipped that folder because its lockfile differs, so the test fails there (checked by reading the old code, not by running it).
+    - Linux branch (CI's earlier failure): I traced it by reading the code. `.` fits the main checkout, then the stub `clonefile` fails, which gives "the clone from the main checkout failed: ". `app/` gets no clone either way. `web` gets the "no earlier worktree" reason. That matches the new assertions. I couldn't run it here: CI runs it first.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(node_modules) | test(clone)'` passed 4 of 4. `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` gave no warnings. `rustfmt --check` and `prettier --check` on the changed files passed.
+    - Not tested: a real second volume (the `Cross-device link` case). It is covered only by reading `same_volume`, which compares `dev()` values.
+    - No stray files, no second branch. No minor findings filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7b2070eef3b961d9be2c278cfafab4cb85eb07e0d542ba733afc82366955fb3
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa48dfc9d321d2920e6aa0af1eabb512e26db4ccd5d23e6a647f539ca2a7c79ad
+description: |-
+  Found by the STD-794 check on standards STD-780 (2026-12-11).
+
+  - DEV-1257's `clone_dependencies` (`crates/lotar-agent/src/services/agent_job_service/build_root.rs`) clones each folder's `node_modules` from the main checkout. Since DEV-1262 (`d189415a`) job worktrees live in `/Volumes/Builds/worktrees/{repo}`, while main checkouts stay on the Data volume (`~/Development/...`). clonefile works only within one volume, so every clone fails.
+  - Seen: every new QIS job worktree since 2026-12-10 logs "No node_modules cloned, the install fills them: `.` (the clone failed: Cross-device link (os error 18)), `infra/cloudflare` (...)" (QIS-406, 407, 409, 411, 412, 417 in `~/Development/quarter-inch-studio/.tasks/@agent-logs`). The install then copies ~1.5 GB per QIS worktree.
+  - Check: create a job worktree for a repo with tracked npm lockfiles whose main checkout is on another volume than `agent.worktree.dir`; the job log's node_modules note.
+  - Done: a worktree on another volume still gets copy-on-write `node_modules` when lockfiles match, e.g. cloned from an earlier job worktree of the repo on the worktree's volume whose lockfiles equal the new one's (as `target/` falls back to an earlier worktree), or from a configured same-volume source like `build_root`. Check `same_volume` before trying, and say in the note which source was used or why none fit. Standards' `scripts/worktree.ts create` then keeps the clone when npm's `.package-lock.json` record matches the lockfile (STD-780).
+tags:
+- health
+- live-pending
+custom_fields:
+  finding: dependency-clone:cross-volume
+history:
+- at: 2026-12-11T18:56:51.900941+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1257","DEV-1262"]}'
+- at: 2026-12-11T18:56:52.381047+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T18:57:06.676015+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T18:57:09.036507+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7b2070eef3b961d9be2c278cfafab4cb85eb07e0d542ba733afc82366955fb3
+- at: 2026-12-11T19:00:09.915123+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T19:01:08.838082+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-11T19:01:14.558985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+- at: 2026-12-11T19:21:39.614464+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-11T19:21:39.744539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-11T19:21:46.671866+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa48dfc9d321d2920e6aa0af1eabb512e26db4ccd5d23e6a647f539ca2a7c79ad
+- at: 2026-12-11T19:22:54.285985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T19:24:09.422835+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, review-passed
+- at: 2026-12-11T19:24:16.286536+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, live-pending, review-passed
+    new: health, live-pending

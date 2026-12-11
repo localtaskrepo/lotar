@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-11T01:11:23.891242+00:00
-modified: 2026-12-11T03:24:20.674095+00:00
+modified: 2026-12-11T19:33:43.061380+00:00
 relationships:
   blocks:
   - DEV-1326
@@ -13,6 +13,7 @@ relationships:
   related:
   - DEV-1326
   - DEV-1327
+  - DEV-1304
 comments:
 - date: 2026-12-11T03:24:19.587746+00:00
   author: claude
@@ -125,3 +126,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-11T19:33:43.061380+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1304"]}'

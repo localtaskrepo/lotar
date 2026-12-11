@@ -1,0 +1,70 @@
+title: 'Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T19:42:52.104063+00:00
+modified: 2026-12-11T19:44:16.580623+00:00
+relationships:
+  depends_on:
+  - standards:STD-734
+comments:
+- date: 2026-12-11T19:44:05.120608+00:00
+  author: claude
+  text: |-
+    Waits for STD-734: the shared staged-lockfile check isn't on standards main yet.
+
+    - `git merge-base --is-ancestor 39c9ff22 main` in `~/Development/standards`: not merged; STD-734 is in Reviewing (only on `agent/STD-734`)
+    - Without it `scripts/supply-chain.ts` has no staged-lockfile mode for `.githooks/pre-commit` to call
+    - Tagged `waits`, as the ticket says; no file changes in this job
+    - Next: once STD-734 lands on standards main, add the Cargo.lock step to `.githooks/pre-commit` (skip with a note when the script is missing) plus hook tests
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e6c35836929d34d210597720a91fc2c515b65d8d1c10d1f9530c7ea4ffe6f3
+description: |-
+  Found in the STD-734 review (standards, comment #17, codex, 2026-12-10), filed as a follow-up on the owner's "land" answer (2026-12-10, INBOX-3514).
+
+  - Found: `.githooks/pre-commit` (`core.hooksPath=.githooks`) accepts a commit that changes only `Cargo.lock`, so a crate published under 3 days ago can be locked in an everyday commit. Staff and harnessmux call the shared gate (`~/Development/standards/gate/gate.ts`), which refuses it since STD-734; lotar has its own hook and skips it. The owner approved the check for every repo (INBOX-3004).
+  - Needs first: STD-734 merged on standards main (branch `agent/STD-734`, `39c9ff22`); before that `scripts/supply-chain.ts` has no staged-lockfile mode. Not merged yet: tag this ticket `waits` and comment.
+  - Fix: when the staged files include `Cargo.lock`, run the shared check as the shared gate does (see `gate/gate.ts` and `gate/README.md` in standards). Keep the hook's other checks. lotar is public: a clone without `~/Development/standards` must still commit, so skip with a note when the script is missing.
+  - Check: a scratch commit that adds a crate under 3 days old to `Cargo.lock` through the installed lotar hook.
+  - Done when: that commit is refused with the `cargo update -p <crate> --precise <old>` line, a commit without lockfile changes runs no registry lookup, and the hook tests cover both.
+tags:
+- health
+- waits
+custom_fields:
+  finding: hook:release-age
+history:
+- at: 2026-12-11T19:42:53.219516+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T19:43:51.089059+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T19:43:53.591433+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e6c35836929d34d210597720a91fc2c515b65d8d1c10d1f9530c7ea4ffe6f3
+- at: 2026-12-11T19:44:04.925013+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-11T19:44:08.673390+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-734"]}'
+- at: 2026-12-11T19:44:16.580623+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

@@ -1,0 +1,66 @@
+title: Live response-schema conformance test for every GET endpoint
+status: Done
+priority: Low
+type: Chore
+reporter: claude
+created: 2026-12-11T18:45:01.895521+00:00
+modified: 2026-12-11T18:46:34.285140+00:00
+relationships:
+  related:
+  - DEV-276
+  - DEV-1329
+  duplicate_of: DEV-1289
+comments:
+- date: 2026-12-11T18:46:24.434750+00:00
+  author: claude
+  text: |-
+    Duplicate of DEV-1289: the conformance test already exists on main; nothing to change.
+
+    - DEV-1289 (same title, Done) added `crates/lotar-lib/tests/dev82_get_conformance_test.rs` in `cdcedf758`.
+    - It reads every GET from `docs/openapi.json`, calls each with seeded data, and validates every 200 body against its schema (`SpecValidator`). A GET with no schema or no request recipe fails the test.
+    - `/api/events`, `/api/tasks/stream` and `/api/openapi.json` are listed with a reason. The spec is validated against the `openapi.json` schema.
+    - Difference: it calls `ApiServer::handle_request`, the handler map the live server uses, not a TCP socket. The socket path is covered by `web_api_integration_test.rs`.
+    - No commits on `agent/DEV-1330`. Linked as duplicate-of DEV-1289.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8e016e8543c42306be4957b9d381dff1f8f7b769a825af0a1a8b3480cf67909
+description: 'Open step from DEV-276 (comment 1): tests/dev276_rest_contract_test.rs checks only the fields named in that finding. Add a test that calls every GET endpoint on a live server and validates the response against its docs/openapi.json schema, so contract drift fails a test.'
+history:
+- at: 2026-12-11T18:45:02.256231+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-276"]}'
+- at: 2026-12-11T18:45:02.663184+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T18:45:11.626444+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T18:45:13.579467+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8e016e8543c42306be4957b9d381dff1f8f7b769a825af0a1a8b3480cf67909
+- at: 2026-12-11T18:45:49.917087+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1329"]}'
+- at: 2026-12-11T18:46:24.106620+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"duplicate_of":"DEV-1289"}'
+- at: 2026-12-11T18:46:34.285140+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

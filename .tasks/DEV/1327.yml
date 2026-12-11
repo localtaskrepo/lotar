@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T04:42:58.905102+00:00
+modified: 2026-12-11T19:46:52.197794+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -60,6 +60,17 @@ comments:
     - DEV-1326 also removes the separate provider-holds card; the strip replaces it.
     - New optional fields on `AgentQueueOverview`: `memory_error`, `disk_hold`, `pauses`, `load_paused`, `load_allowance`, `check_lock`.
     - This build places `<AgentQueueState>` where the mockup shows the strip, reuses it unchanged, and starts from DEV-1326's commit once it's on main.
+- date: 2026-12-11T19:46:50.608378+00:00
+  author: mallox
+  text: |-
+    Answer: a (A, sections, detail in a drawer like the ticket panel)
+
+    (answered in INBOX-3582)
+  answer:
+    to: 2026-12-11T04:42:34.899271+00:00
+    choice:
+    - a
+    note: (answered in INBOX-3582)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08adf1a8d7d7018f30bd72f9124f550f109cc26b186bef1f693f31850d493393
 - attachment: DEV-1327-mockup-before-1440-light.c7688485690747b0b873b9308d0b08e2.png
@@ -225,3 +236,9 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-11T19:46:52.197794+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

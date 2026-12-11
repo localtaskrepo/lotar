@@ -1,11 +1,11 @@
 title: A served folder's CLI finds its instance's shared automation rules without LOTAR_INSTANCE_DIR
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-10T10:41:37.735548+00:00
-modified: 2026-12-11T03:37:18.160245+00:00
+modified: 2026-12-11T19:37:02.717880+00:00
 relationships:
   blocks:
   - DEV-1306
@@ -17,6 +17,7 @@ relationships:
   - DEV-1306
   - DEV-1305
   - DEV-1315
+  - DEV-1325
 comments:
 - date: 2026-12-10T10:55:07.875415+00:00
   author: claude
@@ -445,10 +446,75 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix-fable
+- date: 2026-12-11T19:29:10.341858+00:00
+  author: mallox
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    (answered in INBOX-3578)
+  answer:
+    to: 2026-12-11T03:36:52.396619+00:00
+    choice:
+    - fix-fable
+    note: (answered in INBOX-3578)
+- date: 2026-12-11T19:33:42.369618+00:00
+  author: claude
+  text: |-
+    The merge stalled on three conflicts with `main`; the branch is rebased and merges cleanly now (`d1e0e4baf`, was `69fc1bbf3`).
+
+    - Why it stalled: `git merge-tree --write-tree main HEAD` conflicted in `crates/lotar-core/src/config/instance.rs` (DEV-1303, `006c420ed`), `docs/help/automation.md` (DEV-1305, `de6fb1f4c`) and `crates/lotar-lib/tests/integration.rs` (DEV-1325, `4c553338b`). The review at `69fc1bbf3` had named only the docs one.
+    - `instance.rs`: both forms kept. `hub_layer_root` (DEV-1303) now starts at the record lookup `root_for`, so a shell in a served folder finds its hub; `layer_root` stays hub first, then the folder's `instance:` key. A hub's `server.serve` names still resolve with its start layer only, never a named instance's `repos`.
+    - `automation.md`: the `shared:` section (DEV-1305) and the paragraph on how the CLI finds the instance both stand. `integration.rs`: both test modules listed.
+    - No behaviour change beyond the merge: the DEV-1304 tests (live, stopped, stale and missing record) and the DEV-1303 and DEV-1305 tests pass together.
+    - Not tagged `small-diff`: 317 added lines.
+  report:
+    commits:
+    - hash: d1e0e4baf
+      what: DEV-1304 rebased onto main 9f61ccf18, conflicts with DEV-1303, DEV-1305 and DEV-1325 resolved
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -E 'binary(integration) & package(lotar-lib) & (test(dev1304) | test(dev1030) | test(dev1171) | test(config_explain) | test(dev265) | test(cli_serve_port_resolution) | test(config_validation) | test(shared) | test(instance))'
+      result: passed
+      reason: 105 tests
+    - command: cargo nextest run -E 'test(named) | test(dev1305) | test(/shared_rules|instance_rules|served_folder/)'
+      result: passed
+      reason: 44 tests
+    - command: cargo nextest run -p lotar-core -E 'test(instance)'
+      result: passed
+      reason: 15 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review the rebased commit d1e0e4baf, then merge
+- date: 2026-12-11T19:34:02.869032+00:00
+  author: claude
+  text: |-
+    Your answer "fix-fable" (INBOX-3578) is already acted on: the retry ran and the work is ready for review and merge.
+
+    - Nothing changed in this turn: the branch is still at `d1e0e4baf`, clean, and level with `main` (`git merge-tree --write-tree main HEAD` gives no conflict, `git log HEAD..main` is empty).
+    - What the retry did and its checks: the comment before this one.
+- date: 2026-12-11T19:36:55.888832+00:00
+  author: claude
+  text: |-
+    Review: passed. The rebased branch (`d1e0e4baf`, was `69fc1bbf3`) still lets a served folder's shell find the hub's shared rules and settings, with the hub running and stopped.
+
+    - Read: `git diff main...HEAD` (7 files) and `git range-diff` against the reviewed `69fc1bbf3`. The only changes are where the rebase met DEV-1303: `served_folders` now takes the hub's `start_layer` (from `root()` only, as `hub_layer_root` was on `main`), and `layer_root` still falls back to the folder's `instance:` key after a hub that serves it. Nothing is missing from the rebase.
+    - `main` has no commits past the branch (`git log HEAD..main` is empty). The worktree is clean, no stray files.
+    - Order matches the ticket's decision: the serving process, then `LOTAR_INSTANCE_DIR`, then the record (`root_for`). The record only counts if the hub's `server.serve` still lists the folder.
+    - Reran `cargo nextest run -p lotar-core -p lotar-agent -p lotar-lib -E 'test(/instance|dev1304|dev1303|dev1030|dev1164/)'`: 58 passed, including both `dev1304_shell_finds_instance_rules_test` tests and `a_hub_started_with_an_explicit_instance_is_found_with_its_registry`.
+    - `npm run lint`: passed. The knip and jscpd output was already there and is not from this diff.
+    - Tried by hand in a scratch hub: `config show --explain` in the served folder showed `assignee: hubperson # (instance)` with the hub running and after it was killed, and no value before the hub had first run.
+    - Docs: the links `serve.md#hub` and `#writes-through-the-instance` work. serve.md says a missing record needs `LOTAR_INSTANCE_DIR`.
+    - `node ~/Development/standards/scripts/worktree.ts create` ran with no errors. No new findings and no tickets filed. DEV-1314 and DEV-1306 already cover the follow-ups.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c61f7f5d36d4056d22ea1fe79ed745ffafb2fa025e76a797b046a103eb0cc60
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4829b33ddaf8c112cbf65e40d8a060047ab3bd9a6276e49a7404ca747b95cd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A633265466a30c0a43c5cd49868d52884822c2959c82093f95fe8bbfe64b74011
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78916233964189a462af28ada442b7ca5081995364c7ab3f30ffad7d5b9e6afa
 description: |-
   A lotar command run in a served folder outside the server finds the instance's shared automation rules only when `LOTAR_INSTANCE_DIR` is set. standards wants its shared rules once in the instance's `.tasks/automation.yml` and the repos to keep only their differences (STD-838, step 4 of STD-541); without this, CLI rule runs in those repos would find no rule.
 
@@ -771,3 +837,52 @@ history:
   - field: assignee
     old: '@fix-fable'
     new: mallox
+- at: 2026-12-11T19:29:10.373158+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-11T19:29:19.133437+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-11T19:29:21.332807+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78916233964189a462af28ada442b7ca5081995364c7ab3f30ffad7d5b9e6afa
+- at: 2026-12-11T19:33:43.059190+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1325"]}'
+- at: 2026-12-11T19:34:11.735358+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-claude'
+- at: 2026-12-11T19:36:56.418626+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable
+    new: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable, review-passed
+- at: 2026-12-11T19:37:02.717880+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable, review-passed
+    new: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable

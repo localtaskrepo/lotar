@@ -1,0 +1,71 @@
+title: 'Task index: serve threads write the same temp file when they update one project''s index at once'
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T19:17:34.165290+00:00
+modified: 2026-12-11T19:18:06.323689+00:00
+relationships:
+  depends_on:
+  - DEV-1332
+  related:
+  - DEV-1332
+comments:
+- date: 2026-12-11T19:17:59.350681+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1332: the file to fix isn't on main yet.
+
+    - `crates/lotar-core/src/storage/task_index.rs` exists only on `agent/DEV-1332` (commit `c7d9ea3a6`, status Reviewing), not on `main`.
+    - Fixing it here would mean branching off unreviewed work; once DEV-1332 lands, this job makes the temp name unique per write and adds the multi-thread test.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0040cec71df3fd1c57f17fa9279a3a7952b08b23b4bdaaf32d59f3dad83a5d1
+description: |-
+  Found reviewing DEV-1332: `crates/lotar-core/src/storage/task_index.rs` `store` names its temp file `<hash>.<pid>.tmp`. `lotar serve` handles each connection on its own thread (`crates/lotar-lib/src/web_server.rs` accept loop, `scope.spawn`), so two requests that update one project's index write the same temp file at once. The result can be a corrupt or partly lost index. That only costs a rebuild (every task parsed again), not wrong data, because `load` drops an index it can't parse.
+
+  ## Done when
+  - [ ] The temp name is unique per write (e.g. pid plus thread id or a counter), or writes to one index are serialized within the process.
+  - [ ] A test writes one project's index from several threads at once; the index loads afterwards.
+tags:
+- perf
+- waits
+history:
+- at: 2026-12-11T19:17:34.616554+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1332"]}'
+- at: 2026-12-11T19:17:34.963093+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T19:17:42.893498+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T19:17:44.617306+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0040cec71df3fd1c57f17fa9279a3a7952b08b23b4bdaaf32d59f3dad83a5d1
+- at: 2026-12-11T19:17:58.793592+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1332"]}'
+- at: 2026-12-11T19:17:59.241665+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: perf
+    new: perf, waits
+- at: 2026-12-11T19:18:06.323689+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

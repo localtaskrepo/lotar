@@ -1,0 +1,78 @@
+title: 'Done with an open step no ticket tracks: DEV-276'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-11T18:43:49.886370+00:00
+modified: 2026-12-11T18:45:59.029345+00:00
+relationships:
+  related:
+  - DEV-1287
+  - DEV-276
+  - DEV-1330
+comments:
+- date: 2026-12-11T18:45:49.652592+00:00
+  author: claude
+  text: |-
+    Filed DEV-1330 for the open step and linked it to DEV-276.
+
+    - DEV-1287 was a bundle of other findings; it never covered this step, so nothing was fixed that could have held.
+    - `lotar task relationships add DEV-1330 DEV-276 --kind related`; comment on DEV-276 names it.
+    - No file changes, nothing to commit.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf9e93beb8241a7502d6987307f86925f56abc4ca21bb433bffac66e6eb1fbbb
+description: |-
+  DEV-276 (REST contract consistency: bad JSON accepted, OpenAPI drift, status codes, upload cap, missing endpoint docs) is Done, but a comment names a step still open and no open ticket is linked: "Not done: a live response-schema conformance test for every GET endpoint;" (lotar show DEV-276)
+
+  Recurs after DEV-1287 (closed 2026-12-09, commit `7d2c9b2b30db98a2e7acaacb4cb7d4cad519e855`): read that fix first and why it didn't hold.
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `untracked:DEV-276`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[untracked:DEV-276]` while the problem is there.
+
+  ## Done when
+
+  The open step is a ticket of its own, linked to the Done ticket (lotar task relationships add <new> <ID> --kind related), or the Done ticket is reopened when its own work is not finished. When the step needs nothing more, say so in a comment on the Done ticket ("The step named above is done.", or dropped, or not needed): that comment clears it, and the finding is not filed again.
+tags:
+- health
+- light
+- recurring-fix
+custom_fields:
+  finding: untracked:DEV-276
+history:
+- at: 2026-12-11T18:43:50.374021+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1287","DEV-276"]}'
+- at: 2026-12-11T18:43:50.731270+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'
+- at: 2026-12-11T18:44:12.090477+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T18:44:13.950495+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf9e93beb8241a7502d6987307f86925f56abc4ca21bb433bffac66e6eb1fbbb
+- at: 2026-12-11T18:45:49.916973+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1330"]}'
+- at: 2026-12-11T18:45:59.029345+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-light'

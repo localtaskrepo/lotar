@@ -1,16 +1,16 @@
 title: 'Agents page: Why work waits says ''Nothing holds work back'' while tickets wait with an active worker'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T05:21:34.970198+00:00
-modified: 2026-12-11T05:54:19.578927+00:00
+modified: 2026-12-11T06:14:08.195427+00:00
 relationships:
   depends_on:
   - DEV-1326
   related:
   - DEV-1326
+  - DEV-1321
 comments:
 - date: 2026-12-11T05:21:59.342815+00:00
   author: claude
@@ -62,6 +62,41 @@ comments:
     - **Reran:** `npx vitest run` for the AgentQueueState and AgentJobs specs (60 passed). `vue-tsc` passed. Prettier, oxlint and ESLint on the changed files passed. `worktree.ts create` passed.
     - **UI:** I read the fix agent's before and after screenshots (light and dark, 1920, 1440 and 390 px); no visible problems. My own: this branch's web build, served by `lotar serve` 0.16.14 from a scratch workspace, with `/api/jobs` mocked to three folders. Active worker waiting for a project slot: the Queue line shows. Stopped worker: the Worker line shows with code. Idle with no reason: "Nothing holds work back." No problems in either theme at any of the three widths.
     - **Scope:** nothing outside what the ticket asked, no stray files, no owner decisions touched. No minor findings filed.
+- date: 2026-12-11T06:08:02.786875+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1328` is in `main`.
+
+    - Rebase onto `main` changed nothing (`9fa57815f11f`)
+    - Deleting `merge/DEV-1328` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `9fa57815f11f`: https://github.com/localtaskrepo/lotar/actions/runs/48724316694
+    - Fast-forwarded `main` to `9fa57815f11f`
+    - Amended the pending `.tasks` changes into the merged commit: `9f61ccf18676`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 9f61ccf18
+      what: 'DEV-1328 Agents page: Why work waits says ''Nothing holds work back'' while tickets wait with an active worker'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48724316694'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48724316694'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48724316694'
+- date: 2026-12-11T06:13:56.683306+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 9f61ccf186767a10fec77f34cda48b4a24b9cfc7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0de0e79ce14ccaae2fc5ef9089c9cf839757afe95938a6dac9556b273b983b61
 - attachment: DEV-1328-agents-after-dark-1440.a532d596ac4bd361b67ca2139a8552dc.png
@@ -76,6 +111,8 @@ references:
 - attachment: DEV-1328-agents-before-light-1440.f6d03127369f9030edd44b60e672ad28.png
 - attachment: DEV-1328-agents-before-light-1920.1f13fb8b92062386db36667b040b9451.png
 - attachment: DEV-1328-agents-before-light-390.1682ba10f72493a642cfc5d62c262d11.png
+releases:
+- 29
 description: |-
   Found in the review of DEV-1326 (2026-12-10).
 
@@ -227,4 +264,43 @@ history:
     new: '@merge'
   - field: tags
     old: ui, agent, review-passed
+    new: ui, agent
+- at: 2026-12-11T06:08:03.939372+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, live-pending
+- at: 2026-12-11T06:13:55.939786+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T06:13:56.909484+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T06:13:58.017767+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-pending
+    new: ui, agent, live-closing
+- at: 2026-12-11T06:14:00.340593+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T06:14:06.908894+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T06:14:08.195427+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-closing
     new: ui, agent

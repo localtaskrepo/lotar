@@ -1,5 +1,5 @@
 import { mount, type DOMWrapper } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentQueueOverview } from '../api/types'
 import AgentQueueState from '../components/AgentQueueState.vue'
 
@@ -16,7 +16,14 @@ const texts = (wrapper: DOMWrapper<Element>, selector: string) =>
     wrapper.findAll(selector).map((item) => item.text().replace(/\s+/g, ' '))
 
 describe('AgentQueueState', () => {
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
     it('shows one row per folder, with each folder its own holds and the machine state on the own folder', () => {
+        // The holds below read "since N min ago" only while they are recent: pin the clock.
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(new Date('2026-12-10T10:10:00Z'))
         const own = idle({
             worker_state: 'active',
             memory_hold: { reason: 'macOS reports memory pressure warn', since: '2026-12-10T10:00:00Z' },
