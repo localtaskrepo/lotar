@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-10T23:11:04.674699+00:00
+modified: 2026-12-11T00:34:51.102642+00:00
 relationships:
   blocks:
   - DEV-1309
@@ -18,6 +18,8 @@ relationships:
   - DEV-1305
   - DEV-1314
   - DEV-1315
+  - DEV-1322
+  - DEV-1323
 comments:
 - date: 2026-12-10T10:53:13.791005+00:00
   author: claude
@@ -508,6 +510,29 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1303` onto `main` conflicts in `crates/lotar-agent/src/services/automation_service.rs`, `crates/lotar-core/src/config/source_labels.rs`; lotar aborted the rebase, `agent/DEV-1303` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-11T00:34:50.766128+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `006c420ed` on main.
+
+    - Rebase conflicts resolved: `automation_service.rs` keeps DEV-1305's `load_own_and_shared_automation`, its guard now `hub_layer_root`; `source_labels.rs` keeps main's hoisted `context` plus the branch's per-profile `agents.<name>` labels.
+    - First CI run failed to compile: DEV-1307's test in `source_labels.rs:751` built `Layers` without the branch's new `tasks_dir` field; added `tasks_dir: None`.
+    - Main moved twice during checks (DEV-1322, DEV-1323); rebased cleanly each time and reran CI. Final run passed: https://github.com/localtaskrepo/lotar/actions/runs/48680522136
+    - `.tasks` changes amended into the merge commit; no rules or profiles changed, so no `lotar trust` needed. `merge/DEV-1303` deleted.
+  report:
+    commits:
+    - hash: 006c420ed
+      what: DEV-1303 named instance layer, rebased onto main
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48680522136 on c14d69910 (same tree as 006c420ed)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48680522136
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48680522136
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab84ed05c868c12c989d747eaf0be58085bac8d316456d6fd5cc46b669bc11ef
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11b42a331e24cec5cb3f573b09968ae3f4e2f21c653c83c110a4053634a050fc
@@ -859,3 +884,8 @@ history:
   - field: tags
     old: agent, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
     new: agent, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-11T00:34:51.102642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1322","DEV-1323"]}'

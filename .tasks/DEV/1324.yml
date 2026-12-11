@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-10T23:47:01.745022+00:00
-modified: 2026-12-11T00:22:14.884141+00:00
+modified: 2026-12-11T00:34:44.650199+00:00
 relationships:
   depends_on:
   - DEV-1323
@@ -54,6 +54,41 @@ comments:
     - Reran: `npx oxlint` and `npx prettier --check` on the file pass. `node:ffi` loads on this Node 26.15.0.
     - Not run: a real Node 24 run (not installed here); the test itself, as the full file is a wall-clock test.
     - No Predicts / Must not change lines: not an instruction change, so not needed.
+- date: 2026-12-11T00:34:44.650199+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` was refused:
+    ```
+    ✓ Rust: formatting and clippy
+    ✓ Frontend: typecheck, oxlint, ESLint and Prettier
+    To github.com:localtaskrepo/lotar.git
+     ! [remote rejected]     main -> main (cannot lock ref 'refs/heads/main': is at 006c420eda600b82dc93dc428080a79b71bd2579 but expected ae450531a957a119e2b71538711b89091abd3531)
+    error: failed to push some refs to 'github.com:localtaskrepo/lotar.git'
+    ```.
+
+    - Rebase onto `main` changed nothing (`fd480e53bc0f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `fd480e53bc0f`: https://github.com/localtaskrepo/lotar/actions/runs/48681199272
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1324` onto `main` (`006c420eda60`): `11b11af2ccfd`
+    - The CI run passed on `fd480e53bc0f`, and the rebase onto `main` was clean: `11b11af2ccfd` landed without a new run
+    - Fast-forwarded `main` to `11b11af2ccfd`
+  report:
+    commits:
+    - hash: 006c420ed
+      what: DEV-1303 A folder the hub doesn't serve takes its agent profiles and gates from a named instance
+    - hash: 11b11af2c
+      what: 'DEV-1324 check-lock.test.mjs: the exited-children stall test fails on macOS under Node 24'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48681199272, on `fd480e53bc0f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48681199272, on `fd480e53bc0f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48681199272, on `fd480e53bc0f` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47302db50189b78529f712714c721d70a618a757903466f248ec56fef565665c
 description: |-

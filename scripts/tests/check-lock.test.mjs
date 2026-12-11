@@ -495,9 +495,17 @@ test(
     },
 );
 
+// Where check-lock.mjs reads exited children's CPU: /proc on Linux, node:ffi (Node 26) on macOS (DEV-1324).
+const exitedChildrenCpuReadable =
+    process.platform === 'linux' ||
+    (process.platform === 'darwin' && process.getBuiltinModule('node:ffi') !== undefined);
+
 test(
     'a holder whose CPU goes to short children that exit between two samples is no stalled one',
-    { timeout: LIMIT_TEST_MS },
+    {
+        timeout: LIMIT_TEST_MS,
+        skip: !exitedChildrenCpuReadable && `exited children's CPU is unreadable here (macOS needs node:ffi, Node 26)`,
+    },
     async (t) => {
         // One short busy child after another (DEV-1323): ~50 ms of CPU each, a sample sees at most one of them live,
         // under the stall threshold (stallMs / 100: 80 ms); together ~180 ms between two samples, above it.

@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-10T23:13:45.255421+00:00
-modified: 2026-12-11T00:13:47.208852+00:00
+modified: 2026-12-11T00:34:51.104211+00:00
 relationships:
   blocks:
   - DEV-1324
@@ -12,6 +12,7 @@ relationships:
   - DEV-1322
   - DEV-1324
   - DEV-1321
+  - DEV-1303
 comments:
 - date: 2026-12-10T23:30:22.858958+00:00
   author: claude
@@ -209,3 +210,8 @@ history:
   - field: tags
     old: health, live-closing
     new: health
+- at: 2026-12-11T00:34:51.104211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1303"]}'
