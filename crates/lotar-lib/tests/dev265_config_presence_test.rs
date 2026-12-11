@@ -182,3 +182,37 @@ fn a_broken_instance_config_fails_a_comment_without_writing() {
     lotar().args(["comment", "APP-1", "scratch comment"]).assert().failure().stderr(predicate::str::contains("Invalid instance config"));
     assert_eq!(std::fs::read_to_string(&ticket).unwrap(), before, "the ticket stays unchanged");
 }
+
+/// DEV-1309: a broken instance config fails archive and restore before they
+/// write: the ticket keeps its bytes and its path.
+#[test]
+fn a_broken_instance_config_fails_archive_and_restore_without_writing() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let hub = root.join("hub/.tasks");
+    let app = root.join("app/.tasks");
+    std::fs::create_dir_all(&hub).unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(hub.join("config.yml"), "default:\n  tags: [shared]\n").unwrap();
+    std::fs::write(app.join("config.yml"), "instance: ../hub\ndefault:\n  project: APP\n").unwrap();
+    let lotar = || {
+        let mut cmd = common::lotar_cmd().unwrap();
+        cmd.current_dir(root.join("app")).env_remove("LOTAR_TASKS_DIR").env_remove("LOTAR_INSTANCE_DIR");
+        cmd
+    };
+    lotar().args(["add", "archived"]).assert().success();
+    lotar().args(["add", "deleted"]).assert().success();
+    lotar().args(["task", "delete", "APP-2", "--yes"]).assert().success();
+    let ticket = app.join("APP/1.yml");
+    let tombstone = app.join("APP/2.yml");
+    let archived = std::fs::read(&ticket).unwrap();
+    let deleted = std::fs::read(&tombstone).unwrap();
+    std::fs::write(hub.join("config.yml"), "agent: [broken\n").unwrap();
+
+    lotar().args(["task", "archive", "APP-1"]).assert().failure().stderr(predicate::str::contains("Invalid instance config"));
+    assert_eq!(std::fs::read(&ticket).unwrap(), archived, "the archived ticket keeps its bytes");
+    assert!(!app.join("APP/@archive").exists(), "the ticket stays in place");
+
+    lotar().args(["task", "restore", "APP-2"]).assert().failure().stderr(predicate::str::contains("Invalid instance config"));
+    assert_eq!(std::fs::read(&tombstone).unwrap(), deleted, "the tombstone keeps its bytes");
+}

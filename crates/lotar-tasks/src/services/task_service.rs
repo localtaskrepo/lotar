@@ -838,7 +838,7 @@ impl TaskService {
         Ok(Self::finish_comment(storage, pushed, fire_commented))
     }
 
-    /// A comment write fails on a broken instance config, as other writes do (DEV-1303).
+    /// A write fails on a broken instance config before it changes a file (DEV-1303, DEV-1309).
     fn ensure_instance_config(storage: &Storage) -> LoTaRResult<()> {
         match crate::config::instance::layer_config(&storage.root_path) {
             Some(Err(err)) => Err(LoTaRError::ValidationError(format!("Invalid instance config: {err}"))),
@@ -2122,6 +2122,7 @@ impl TaskService {
     /// the response body contract is unchanged.
     pub fn restore_with_receipt(storage: &mut Storage, id: &str, project: Option<&str>) -> LoTaRResult<TaskUpdateReceipt> {
         let (canonical, derived) = Self::ensure_deletable(storage, id, project)?;
+        Self::ensure_instance_config(storage)?;
 
         let config = Self::restore_config(storage.root_path.as_path(), &derived)?;
         let root_path = storage.root_path.clone();
@@ -2163,6 +2164,7 @@ impl TaskService {
     /// [`Self::restore`]. Already in the requested place: no-op, unchanged.
     pub fn archive_with_receipt(storage: &mut Storage, id: &str, project: Option<&str>, archive: bool) -> LoTaRResult<TaskUpdateReceipt> {
         let (canonical, derived) = Self::ensure_deletable(storage, id, project)?;
+        Self::ensure_instance_config(storage)?;
         if !archive {
             let config = Self::restore_config(storage.root_path.as_path(), &derived)?;
             let stored = storage.get(&canonical, &derived).ok_or_else(|| LoTaRError::TaskNotFound(canonical.clone()))?;

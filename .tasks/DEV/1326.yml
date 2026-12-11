@@ -1,0 +1,53 @@
+title: 'Agents page: show why work waits (gates, slots, pauses, check lock) per folder, as lotar agent queue does'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-11T01:11:26.608593+00:00
+modified: 2026-12-11T01:11:34.854429+00:00
+relationships:
+  depends_on:
+  - DEV-1325
+  related:
+  - DEV-1325
+  - DEV-1327
+description: |-
+  The Agents page shows "Worker active" and three counts, while `lotar agent queue` says why nothing starts. On standards on 2026-12-10 the CLI said "waiting for memory: macOS reports memory pressure warn"; the page didn't. The owner asked on 2026-12-10 that the page "show the current state similar with what the status already gives us".
+
+  ## Missing on the page
+
+  - Memory, CPU and disk gate holds (`memory_hold`, `disk_hold`, `memory_error`) and the open pauses: `/api/jobs` `queue` doesn't carry them (only `worker_state`, `reason`, `pending`, `waiting_for_prerequisites`, `provider_holds`).
+  - Slots: running, what the load supervisor allows now, `max_parallel`; today only inside the long `reason` text.
+  - The check lock holder for merges, and how long it has held it.
+  - Per folder on a hub: `/api/jobs` already returns `queues` per folder; the page ignores it and shows one merged `reason`.
+
+  ## Plan
+
+  - Add the holds, pauses, slot numbers and check lock to the queue overview API (same names as `lotar agent queue --format json`).
+  - A state strip at the top of the page, one row per folder: worker, slots, gates, provider holds, pauses, check lock; each with since when.
+  - Updates with the queue-only refresh from DEV-1325 (depends on it).
+
+  ## Done when
+
+  - [ ] Everything `lotar agent queue` reports about why work waits is on the page, per folder.
+  - [ ] API types, `openapi.json` and help docs agree; smoke test for a memory hold and a provider hold.
+  - [ ] Before and after screenshots (tag ui).
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-11T01:11:28.437309+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1325"]}'
+- at: 2026-12-11T01:11:32.077704+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1327"]}'
+- at: 2026-12-11T01:11:34.854429+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1325"]}'

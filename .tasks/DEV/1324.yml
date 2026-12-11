@@ -1,11 +1,10 @@
 title: 'check-lock.test.mjs: the exited-children stall test fails on macOS under Node 24'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T23:47:01.745022+00:00
-modified: 2026-12-11T00:41:10.741192+00:00
+modified: 2026-12-11T01:21:51.496726+00:00
 relationships:
   depends_on:
   - DEV-1323
@@ -13,6 +12,7 @@ relationships:
   - DEV-1323
   - DEV-1303
   - DEV-1317
+  - DEV-1321
 comments:
 - date: 2026-12-10T23:55:35.521887+00:00
   author: claude
@@ -117,8 +117,20 @@ comments:
     - command: node --test --test-name-pattern='short children' scripts/tests/check-lock.test.mjs
       result: passed
       reason: Node 26.15.0 here; Node 24 not installed
+- date: 2026-12-11T01:21:38.793428+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 0b79b38370bf62b45872834478062ca7bebb552c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47302db50189b78529f712714c721d70a618a757903466f248ec56fef565665c
+releases:
+- 29
 description: |-
   ## Found
   Reviewing DEV-1323: `scripts/check-lock.mjs` reads exited children's CPU on macOS through `node:ffi`, which only Node 26 has; under Node 24 it counts 0, as before. `package.json` `engines` allows `^24.15.0`, so on a Mac with Node 24 the new test "a holder whose CPU goes to short children that exit between two samples is no stalled one" in `scripts/tests/check-lock.test.mjs` fails (it fails the same way with main's script). CI runs Linux, where `/proc` works, so CI doesn't see it.
@@ -131,7 +143,6 @@ description: |-
 tags:
 - health
 - small-diff
-- live-pending
 custom_fields:
   finding: test:check-lock-node24
 history:
@@ -226,3 +237,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1317"]}'
+- at: 2026-12-11T01:21:37.598098+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T01:21:39.361340+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T01:21:40.981650+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-closing
+- at: 2026-12-11T01:21:43.583736+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T01:21:49.967477+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T01:21:51.496726+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-closing
+    new: health, small-diff

@@ -1,0 +1,49 @@
+title: 'Agents page: running, queue and paged history with a detail panel for a job''s ticket and related tickets'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-11T01:11:30.175507+00:00
+modified: 2026-12-11T01:11:37.036140+00:00
+relationships:
+  depends_on:
+  - DEV-1325
+  related:
+  - DEV-1325
+  - DEV-1326
+description: |-
+  The Agents page groups every job ever run by ticket in one long list, with 24 profile chips across the top on standards. The owner asked on 2026-12-10 for a page that allows "to dig into details like the ticket they are working on or what's related in other ways".
+
+  ## Proposed layout
+
+  - Current state strip (DEV-1326).
+  - **Running now**: one row per job: ticket and title, profile, runtime, last action, cost. A click opens the detail panel.
+  - **Queue**: waiting jobs; "waiting for prerequisites" folded with its count.
+  - **History**: paged (DEV-1325), failures first, server-side filters.
+  - **Detail panel** for a job and its ticket: log and message box, ticket status and assignee, the ticket's job chain (triage, fix, review, merge) with costs, related tickets (prerequisites, blocks, blocked by, parent), branch and worktree, link to the ticket panel.
+  - **Profiles**: into the Run dialog, plus a table per profile (jobs, failure rate, cost) from `/api/agent-usage`.
+
+  ## Plan
+
+  1. Mockup of the layout for the owner (skill ui-review) before building; his choice goes in this ticket.
+  2. Build it on the paged API.
+
+  ## Done when
+
+  - [ ] Owner approved the mockup.
+  - [ ] Page built; Playwright smoke for running, queue, history and the detail panel.
+  - [ ] Before and after screenshots (tag ui).
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-11T01:11:32.078427+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1325","DEV-1326"]}'
+- at: 2026-12-11T01:11:37.036140+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1325"]}'

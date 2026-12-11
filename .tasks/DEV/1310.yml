@@ -1,16 +1,16 @@
 title: Quote agent profile names in config show YAML
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-10T11:49:28.335268+00:00
-modified: 2026-12-11T00:53:13.748347+00:00
+modified: 2026-12-11T01:21:32.194546+00:00
 relationships:
   depends_on:
   - DEV-1303
   related:
   - DEV-1303
+  - DEV-1321
 comments:
 - date: 2026-12-10T11:58:14.231224+00:00
   author: claude
@@ -57,9 +57,48 @@ comments:
     - Put back the `main` version of `render.rs`: the new test fails. Restored it afterwards; the worktree is clean.
     - `node ~/Development/standards/scripts/worktree.ts create` ran without error.
     - No owner decisions involved. No UI change. No minor findings to file.
+- date: 2026-12-11T01:12:10.389547+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1310` is in `main`.
+
+    - Rebase onto `main` changed nothing (`463e7945b5b6`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `463e7945b5b6`: https://github.com/localtaskrepo/lotar/actions/runs/48686247852
+    - Fast-forwarded `main` to `463e7945b5b6`
+    - Amended the pending `.tasks` changes into the merged commit: `0fff0ec528b8`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[config:explain-profile-yaml]`
+  report:
+    commits:
+    - hash: 0fff0ec52
+      what: DEV-1310 Quote agent profile names in config show YAML
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48686247852'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48686247852'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48686247852'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-11T01:21:18.287675+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 0fff0ec528b8fca37d0e0d74eb7a6c363a4ac83f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1549dedb2656f6d923edf829a9b4ed8792813a68b77b7d5a6da721a92d84c225
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b644fcd7da2a05fb89020f5a1f98ec7018c2e4c6b290bfeb096dc009e722d8f
+releases:
+- 29
 description: |-
   DEV-1303 adds agent profile provenance to the CLI config YAML. In crates/lotar-lib/src/cli/handlers/config/render.rs:330 the renderer writes the profile name as a bare mapping key. A valid config with the quoted profile name "team: fix" renders the invalid YAML line `team: fix: { runner: command } # (instance)`. Reproduced with the built CLI using a scratch named instance.
 
@@ -149,4 +188,43 @@ history:
     new: '@merge'
   - field: tags
     old: agent, review-passed
+    new: agent
+- at: 2026-12-11T01:12:11.639798+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent
+    new: agent, live-pending
+- at: 2026-12-11T01:21:16.194236+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T01:21:18.591567+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T01:21:20.667730+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-pending
+    new: agent, live-closing
+- at: 2026-12-11T01:21:22.875373+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T01:21:30.942336+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T01:21:32.194546+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, live-closing
     new: agent

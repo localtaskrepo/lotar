@@ -1,0 +1,69 @@
+title: 'Agents page: loading every job and one request per ticket makes it slow on a long history'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: claude
+created: 2026-12-11T01:11:23.891242+00:00
+modified: 2026-12-11T01:11:39.829444+00:00
+relationships:
+  blocks:
+  - DEV-1326
+  - DEV-1327
+  related:
+  - DEV-1326
+  - DEV-1327
+description: |-
+  The Agents page on a hub with a long job history (standards) takes seconds to open and keeps the browser busy while it stays open. The owner asked for it to be fixed on 2026-12-10 ("The agent page loads very slow and is very overloaded when there are a lot of agents configured").
+
+  ## Cause (measured on standards, 2026-12-10)
+
+  - `GET /api/jobs` returns every job ever logged: 4,960 jobs on 2,192 tickets, 8.3 MB, 5 s the first time, ~1.1 s after. 4.4 MB of it is `summary`, which the page only uses for search; `last_message` is 0.8 MB. The server reads every job log from disk per request (`saved_job_summaries`).
+  - The page fetches that whole list again every 15 s (`QUEUE_POLL_MS`) and on each job start or end (`refreshQueue` calls `listAgentJobs`): ~8 MB every 15 s per open tab.
+  - One `GET /api/tasks/<id>` per ticket on open (`loadTicket`): ~2,200 requests, and more on `task_updated`.
+  - All 2,192 ticket cards render at once, each with Markdown; each progress event re-sorts and replaces the whole job array.
+
+  ## Plan
+
+  - `/api/jobs`: paging (`limit` plus a `before` cursor on `created_at`) and `active=true` (running and queued only); list entries without `summary` (the job detail keeps it); each entry carries its ticket's `title`, `status` and `assignee`.
+  - A queue-only read (the queue overview of `/api/jobs` without jobs) for the 15 s refresh and the job-end refresh.
+  - Cache the saved job summaries per log folder until a log changes.
+  - Page: load active jobs plus the first page of history, "Load more" for older ones, search and filters on the server; no per-ticket requests; SSE updates change one job, not the whole array.
+  - REST shape: `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help docs agree.
+
+  ## Done when
+
+  - [ ] Opening the Agents page on a workspace with ~5,000 job logs transfers under 300 KB and shows running jobs in under a second.
+  - [ ] No request per ticket; the periodic refresh does not download job history.
+  - [ ] Search and the agent and ticket filters still find old jobs.
+  - [ ] Tests for paging, the cursor, `active` and the queue-only read; smoke covers Load more.
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-11T01:11:28.437007+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1326"]}'
+- at: 2026-12-11T01:11:32.077487+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1327"]}'
+- at: 2026-12-11T01:11:34.853967+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1326"]}'
+- at: 2026-12-11T01:11:37.035888+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1327"]}'
+- at: 2026-12-11T01:11:39.829444+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
