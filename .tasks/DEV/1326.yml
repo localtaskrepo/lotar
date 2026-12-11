@@ -1,11 +1,10 @@
 title: 'Agents page: show why work waits (gates, slots, pauses, check lock) per folder, as lotar agent queue does'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T01:11:26.608593+00:00
-modified: 2026-12-11T05:35:00.856521+00:00
+modified: 2026-12-11T05:49:12.251985+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -15,6 +14,8 @@ relationships:
   - DEV-1325
   - DEV-1327
   - DEV-1328
+  - DEV-1309
+  - DEV-1321
 comments:
 - date: 2026-12-11T03:25:00.538276+00:00
   author: claude
@@ -97,6 +98,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48720176749'
     next: The merge agent takes over in a new session
+- date: 2026-12-11T05:43:42.914303+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `3f4319a6c` on `origin`.
+
+    - lotar had already fast-forwarded `main` to `c20e538b3` and run the checks on CI (run `48720176749`, passed). I didn't rerun them: nothing changed since.
+    - Amended the pending `.tasks/DEV/1326.yml` change into the merged commit: `e363343ae` → `3f4319a6c`.
+    - Pushed `main`, along with the unpushed `4c553338b` (DEV-1325) and `a0a079d11` (DEV-1309), both Done. The first push hit my 5-min timeout inside the pre-push hook; the retry passed the hook (Rust, frontend) and pushed.
+    - Deleted `merge/DEV-1326` on `origin` (lotar's attempt had timed out).
+    - No rules or config changed: no `lotar trust` needed. No health checks to rerun.
+  report:
+    commits:
+    - hash: 3f4319a6c
+      what: Agents page state strip per folder (DEV-1326), .tasks amended in
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48720176749 on c20e538b3
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48720176749 on c20e538b3
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/48720176749 on c20e538b3
+- date: 2026-12-11T05:48:59.398326+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 3f4319a6c4ac311bb4874740f2388b0169e6ab2d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7bffff40166e1cc3a98649d205fa100592eeb07e7103668ea2eb28a2743d1f9
 - attachment: DEV-1326-agents-after-dark-1440.f3fb4c85bf2ad84d73f0501c054c9b6d.png
@@ -111,6 +146,8 @@ references:
 - attachment: DEV-1326-agents-before-light-1440.9f953704ce051670c5164baaf054be50.png
 - attachment: DEV-1326-agents-before-light-1920.824d446841fc277363420d8e096968f4.png
 - attachment: DEV-1326-agents-before-light-390.39e25d963ede632c2cb5fdc3084396fd.png
+releases:
+- 29
 description: |-
   The Agents page shows "Worker active" and three counts, while `lotar agent queue` says why nothing starts. On standards on 2026-12-10 the CLI said "waiting for memory: macOS reports memory pressure warn"; the page didn't. The owner asked on 2026-12-10 that the page "show the current state similar with what the status already gives us".
 
@@ -282,3 +319,47 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1328"]}'
+- at: 2026-12-11T05:43:43.351125+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1309"]}'
+- at: 2026-12-11T05:43:52.875816+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, live-pending
+- at: 2026-12-11T05:48:57.552581+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T05:48:59.639006+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T05:49:01.560266+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-pending
+    new: ui, agent, live-closing
+- at: 2026-12-11T05:49:04.153913+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T05:49:11.381659+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T05:49:12.251985+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, agent, live-closing
+    new: ui, agent

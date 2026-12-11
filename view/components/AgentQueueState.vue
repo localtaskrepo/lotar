@@ -26,7 +26,8 @@
           :data-kind="item.kind"
         >
           <span class="queue-state__label">{{ item.label }}</span>{{ ' ' }}
-          <span class="queue-state__text">{{ item.text }}</span>{{ item.since ? ' ' : '' }}
+          <MarkdownContent v-if="item.markdown" class="queue-state__text" :source="item.text" />
+          <span v-else class="queue-state__text">{{ item.text }}</span>{{ item.since ? ' ' : '' }}
           <span v-if="item.since" class="queue-state__since">
             since <time :datetime="item.since" :title="formatDateTime(item.since)">{{ relative(item.since) }}</time>
           </span>
@@ -41,6 +42,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { AgentFolderQueue, AgentProviderHold, AgentQueueOverview, AgentQueueStats } from '../api/types'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
+import MarkdownContent from './MarkdownContent.vue'
 import UiCard from './UiCard.vue'
 
 // What `lotar agent queue` says about why work waits, one row per served
@@ -63,6 +65,7 @@ interface Item {
   label: string
   text: string
   since?: string
+  markdown?: boolean
 }
 
 const folders = computed<Folder[]>(() => {
@@ -120,8 +123,22 @@ const PAUSES: Record<string, string> = {
 
 function items({ queue }: Folder): Item[] {
   const list: Item[] = []
-  if (queue.worker_state === 'stopped' && queue.reason) {
-    list.push({ key: 'worker', kind: 'worker', label: 'Worker', text: queue.reason })
+  // The reason `lotar agent queue` prints as `Queue: …` (DEV-1328). With a
+  // worker running it names the first of: a pause, the memory or disk gate,
+  // a usage limit, a full slot, the tickets' running jobs, jobs `lotar serve`
+  // holds; the items below already show the first three.
+  const covered =
+    queue.worker_state !== 'stopped' &&
+    (Boolean(queue.memory_hold || queue.disk_hold) || (queue.pauses ?? []).some((pause) => pause.reason !== 'usage'))
+  if (queue.reason && !covered) {
+    const stopped = queue.worker_state === 'stopped'
+    list.push({
+      key: 'reason',
+      kind: stopped ? 'worker' : 'queue',
+      label: stopped ? 'Worker' : 'Queue',
+      text: queue.reason,
+      markdown: true,
+    })
   }
   if (queue.memory_hold) {
     list.push({
@@ -272,6 +289,10 @@ function items({ queue }: Folder): Item[] {
 .queue-state__since,
 .queue-state__clear {
   color: var(--color-muted);
+}
+
+.queue-state__text :deep(p) {
+  margin: 0;
 }
 
 .queue-state__clear {

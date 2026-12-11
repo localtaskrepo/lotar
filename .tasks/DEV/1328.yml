@@ -1,11 +1,11 @@
 title: 'Agents page: Why work waits says ''Nothing holds work back'' while tickets wait with an active worker'
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-11T05:21:34.970198+00:00
-modified: 2026-12-11T05:22:07.640194+00:00
+modified: 2026-12-11T05:54:19.578927+00:00
 relationships:
   depends_on:
   - DEV-1326
@@ -20,8 +20,62 @@ comments:
     - `view/components/AgentQueueState.vue` and `view/__tests__/AgentQueueState.spec.ts` exist only on `agent/DEV-1326` (`c20e538b3`); `main` is at `4c553338b`.
     - DEV-1326 is review-passed, waiting for the merge agent.
     - Added depends-on DEV-1326 and tag `waits`; no code changed, no commit.
+- date: 2026-12-11T05:52:14.323447+00:00
+  author: claude
+  text: |-
+    The Why work waits card now shows the queue's reason with an active worker; it no longer says "Nothing holds work back." while tickets wait.
+
+    - `view/components/AgentQueueState.vue`: the folder's `reason` is a **Queue** item (or **Worker** when stopped) unless the memory gate, disk gate or a non-usage pause item already shows it: those come first in `AgentQueueService::worker_state`, so the reason repeats them.
+    - Covers a full project slot, the tickets' running jobs, a usage limit's `not_before` and jobs `lotar serve` holds (also with an idle worker).
+    - The reason renders as Markdown, like the queue list's `waits_for`: `` `lotar agent queue resume` `` is code, no raw backticks.
+    - "Nothing holds work back." shows only with no reason and no item.
+    - Test: `view/__tests__/AgentQueueState.spec.ts` covers an active worker waiting for DEMO's project slot, a reason the memory item covers, and the stopped reason's code. It fails on main's component.
+    - Screenshots (attached): before and after, light and dark, at 1920, 1440 and 390 px. `lotar serve` served each build, and `/api/jobs` was mocked to an active worker waiting for a project slot. The provider hold in them is the machine's real one.
+    - Rebased onto `main` `3f4319a6c` (DEV-1326); `git merge-tree` shows no conflict.
+  report:
+    commits:
+    - hash: 9fa57815f
+      what: Why work waits shows the queue's reason with an active worker; Markdown in the reason
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts AgentQueueState AgentJobs (52 tests)
+      result: passed
+    - command: new AgentQueueState test against main's component
+      result: failed
+      reason: as expected before the fix
+    - command: npm run lint:frontend, oxlint, eslint, prettier --check, lint:gates:js
+      result: passed
+    - command: cargo clippy, cargo fmt, lint:gates (machete, vulture)
+      result: not_run
+      reason: no Rust or Python changed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: 'Review: check the UI and the 12 attached screenshots'
+- date: 2026-12-11T05:54:13.806624+00:00
+  author: claude
+  text: |-
+    Review: passed. `9fa57815f` meets all three "Done when" items. The card shows the queue's reason with an active worker, and "Nothing holds work back." shows only when a folder has no reason and no item.
+
+    - **Read:** the diff (`view/components/AgentQueueState.vue`, `view/__tests__/AgentQueueState.spec.ts`), the ticket, the fix comment, DEV-1326 (`3f4319a6c`, the only earlier commit to these files) and `AgentQueueService::worker_state` in `crates/lotar-agent/src/services/agent_queue_service.rs:976`.
+    - **The `covered` check matches the server's order:** non-usage pauses, then the memory gate, then the disk gate come first and already have card items. A usage limit, a project slot, the tickets' running jobs and `held_in_memory` reach the card as a **Queue** item. The stopped reason renders as Markdown, with no raw backticks.
+    - **Test fails before the fix:** with main's component swapped in, the new spec fails (1 failed, 2 passed); with the fix, it passes.
+    - **Reran:** `npx vitest run` for the AgentQueueState and AgentJobs specs (60 passed). `vue-tsc` passed. Prettier, oxlint and ESLint on the changed files passed. `worktree.ts create` passed.
+    - **UI:** I read the fix agent's before and after screenshots (light and dark, 1920, 1440 and 390 px); no visible problems. My own: this branch's web build, served by `lotar serve` 0.16.14 from a scratch workspace, with `/api/jobs` mocked to three folders. Active worker waiting for a project slot: the Queue line shows. Stopped worker: the Worker line shows with code. Idle with no reason: "Nothing holds work back." No problems in either theme at any of the three widths.
+    - **Scope:** nothing outside what the ticket asked, no stray files, no owner decisions touched. No minor findings filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0de0e79ce14ccaae2fc5ef9089c9cf839757afe95938a6dac9556b273b983b61
+- attachment: DEV-1328-agents-after-dark-1440.a532d596ac4bd361b67ca2139a8552dc.png
+- attachment: DEV-1328-agents-after-dark-1920.db4f149034202000b48ba4e772206625.png
+- attachment: DEV-1328-agents-after-dark-390.35ee95b63c073ea2708e9f635c7e40ba.png
+- attachment: DEV-1328-agents-after-light-1440.b0a5264ebdf9eb2e89c1526a56553555.png
+- attachment: DEV-1328-agents-after-light-1920.46465d9a3467cbab493b554740ee530a.png
+- attachment: DEV-1328-agents-after-light-390.da04bdcb5c68e45653163453c8f3e551.png
+- attachment: DEV-1328-agents-before-dark-1440.a464e7137fcddf5c220104525044f958.png
+- attachment: DEV-1328-agents-before-dark-1920.e24f332c87fd088ad07400715aeef88e.png
+- attachment: DEV-1328-agents-before-dark-390.3bb3d756c699c94ad6429c489272b17b.png
+- attachment: DEV-1328-agents-before-light-1440.f6d03127369f9030edd44b60e672ad28.png
+- attachment: DEV-1328-agents-before-light-1920.1f13fb8b92062386db36667b040b9451.png
+- attachment: DEV-1328-agents-before-light-390.1682ba10f72493a642cfc5d62c262d11.png
 description: |-
   Found in the review of DEV-1326 (2026-12-10).
 
@@ -44,7 +98,6 @@ description: |-
 tags:
 - ui
 - agent
-- waits
 history:
 - at: 2026-12-11T05:21:36.161978+00:00
   actor: claude
@@ -79,3 +132,99 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T05:49:06.850388+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: ui, agent, waits
+    new: ui, agent
+- at: 2026-12-11T05:52:04.547514+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-after-dark-1440.a532d596ac4bd361b67ca2139a8552dc.png
+- at: 2026-12-11T05:52:04.632544+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-after-dark-1920.db4f149034202000b48ba4e772206625.png
+- at: 2026-12-11T05:52:04.699540+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-after-dark-390.35ee95b63c073ea2708e9f635c7e40ba.png
+- at: 2026-12-11T05:52:04.767498+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-after-light-1440.b0a5264ebdf9eb2e89c1526a56553555.png
+- at: 2026-12-11T05:52:04.834655+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-after-light-1920.46465d9a3467cbab493b554740ee530a.png
+- at: 2026-12-11T05:52:04.920784+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-after-light-390.da04bdcb5c68e45653163453c8f3e551.png
+- at: 2026-12-11T05:52:04.988868+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-before-dark-1440.a464e7137fcddf5c220104525044f958.png
+- at: 2026-12-11T05:52:05.056696+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-before-dark-1920.e24f332c87fd088ad07400715aeef88e.png
+- at: 2026-12-11T05:52:05.123530+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-before-dark-390.3bb3d756c699c94ad6429c489272b17b.png
+- at: 2026-12-11T05:52:05.197464+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-before-light-1440.f6d03127369f9030edd44b60e672ad28.png
+- at: 2026-12-11T05:52:05.265207+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-before-light-1920.1f13fb8b92062386db36667b040b9451.png
+- at: 2026-12-11T05:52:05.341583+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1328-agents-before-light-390.1682ba10f72493a642cfc5d62c262d11.png
+- at: 2026-12-11T05:52:28.682429+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T05:54:14.288420+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, review-passed
+- at: 2026-12-11T05:54:19.578927+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, agent, review-passed
+    new: ui, agent

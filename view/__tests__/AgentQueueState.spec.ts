@@ -104,4 +104,45 @@ describe('AgentQueueState', () => {
         expect(text).toContain('0 running, no max_parallel')
         expect(text).toContain('Nothing holds work back.')
     })
+
+    // DEV-1328: with a worker running, the reason no item explains is on the card.
+    it("shows an active worker's reason when no item covers it, and Markdown in the reason", () => {
+        const slot = "waiting for a free slot (2 of DEV's agent.worktree.max_parallel_jobs 2 running)"
+        const wrapper = mount(AgentQueueState, {
+            props: {
+                queue: idle(),
+                stats: null,
+                queues: {
+                    '.': {
+                        queue: idle({ worker_state: 'active', reason: slot }),
+                        queue_stats: { running: 2, queued: 1, max_parallel: 4 },
+                    },
+                    gated: {
+                        queue: idle({
+                            worker_state: 'active',
+                            reason: 'waiting for memory: macOS reports memory pressure warn',
+                            memory_hold: {
+                                reason: 'macOS reports memory pressure warn',
+                                since: '2026-12-10T10:00:00Z',
+                            },
+                        }),
+                        queue_stats: { running: 0, queued: 0 },
+                    },
+                    stopped: {
+                        queue: idle({
+                            worker_state: 'stopped',
+                            reason: 'no worker process runs; start one with `lotar agent queue resume`',
+                        }),
+                        queue_stats: { running: 0, queued: 0 },
+                    },
+                },
+            },
+        })
+        const [here, gated, stopped] = wrapper.findAll('[data-testid="agent-queue-state-folder"]')
+        expect(texts(here!, '[data-kind]')).toEqual([`Queue ${slot}`])
+        expect(here!.text()).not.toContain('Nothing holds work back.')
+        expect(gated!.findAll('[data-kind]').map((item) => item.attributes('data-kind'))).toEqual(['memory'])
+        expect(stopped!.get('[data-kind="worker"] code').text()).toBe('lotar agent queue resume')
+        expect(stopped!.text()).not.toContain('`')
+    })
 })

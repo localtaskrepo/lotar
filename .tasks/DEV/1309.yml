@@ -4,13 +4,14 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-10T11:40:34.461424+00:00
-modified: 2026-12-11T01:56:54.115263+00:00
+modified: 2026-12-11T05:43:43.350859+00:00
 relationships:
   depends_on:
   - DEV-1303
   related:
   - DEV-1317
   - DEV-1321
+  - DEV-1326
 comments:
 - date: 2026-12-11T00:46:07.374915+00:00
   author: claude
@@ -207,3 +208,8 @@ history:
   - field: tags
     old: agent, live-closing
     new: agent
+- at: 2026-12-11T05:43:43.350859+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1326"]}'
