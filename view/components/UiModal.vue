@@ -3,6 +3,7 @@
     <div
       v-if="open"
       class="ui-modal__overlay"
+      :class="{ 'ui-modal__overlay--drawer': size === 'drawer' }"
       ref="overlay"
       @pointerdown="recordBackdropStart"
       @click.self="closeFromBackdrop"
@@ -136,8 +137,9 @@ const props = withDefaults(
     ariaDescribedby?: string
     dismissible?: boolean
     initialFocus?: string
-    /** `full` fills most of the viewport, with no padding, for content that scrolls itself. */
-    size?: 'sm' | 'md' | 'lg' | 'xl' | 'full'
+    /** `full` fills most of the viewport, with no padding, for content that scrolls itself; `drawer` slides in
+     * from the right at full height, like the ticket panel. */
+    size?: 'sm' | 'md' | 'lg' | 'xl' | 'full' | 'drawer'
   }>(),
   { dismissible: true },
 )
@@ -260,6 +262,8 @@ const sizeClass = computed(() => {
       return 'ui-modal__card--xl'
     case 'full':
       return 'ui-modal__card--full'
+    case 'drawer':
+      return 'ui-modal__card--drawer'
     default:
       return 'ui-modal__card--md'
   }
@@ -319,6 +323,21 @@ const sizeClass = computed(() => {
   overflow: hidden;
 }
 
+.ui-modal__overlay--drawer {
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 0;
+}
+
+.ui-modal__card--drawer {
+  width: min(640px, 100%);
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  border-width: 0 0 0 1px;
+  padding: var(--space-4, 1rem);
+}
+
 @media (max-width: 640px) {
   .ui-modal__overlay {
     padding: 12px;
@@ -337,6 +356,15 @@ const sizeClass = computed(() => {
   .ui-modal__card--lg,
   .ui-modal__card--xl {
     padding: var(--space-4, 1rem);
+  }
+
+  .ui-modal__overlay--drawer {
+    padding: 0;
+  }
+
+  .ui-modal__card--drawer {
+    max-height: none;
+    border-width: 0;
   }
 }
 </style>

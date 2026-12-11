@@ -2293,6 +2293,8 @@ export interface AgentJobListQuery {
     limit?: number
     /** `next_before` of the previous page. */
     before?: string
+    /** `failed_first`: failed and cancelled jobs first, each group newest first (DEV-1327). */
+    order?: 'newest' | 'failed_first'
     /** Add the tickets' titles and statuses. */
     tickets?: boolean
 }

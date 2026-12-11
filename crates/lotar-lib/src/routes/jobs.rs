@@ -339,8 +339,11 @@ struct JobQuery {
     /// `q`: text in the ticket ID, the ticket's title or description, the profile, the runner or the job's messages
     text: Option<String>,
     limit: Option<usize>,
-    /// `before`: the `next_before` of the previous page, `<created_at>|<id>`
-    before: Option<(String, String)>,
+    /// `order=failed_first`: failed and cancelled jobs before the others, each newest first (DEV-1327)
+    failed_first: bool,
+    /// `before`: the `next_before` of the previous page, `<created_at>|<id>`; with `failed_first`
+    /// `<rank>|<created_at>|<id>`, rank 0 for a failed or cancelled job, 1 for the others
+    before: Option<(u8, String, String)>,
     /// `tickets=true`: add the tickets' title, status and assignee
     tickets: bool,
 }
@@ -359,12 +362,27 @@ impl JobQuery {
             None => None,
             Some(value) => Some(value.parse::<usize>().map_err(|_| bad_request(format!("Invalid limit: '{value}' (expected a number)")))?),
         };
+        let failed_first = match param("order") {
+            None | Some("newest") => false,
+            Some("failed_first") => true,
+            Some(other) => return Err(bad_request(format!("Invalid order: '{other}' (expected newest or failed_first)"))),
+        };
         let before = match param("before") {
             None => None,
-            Some(value) => match value.rsplit_once('|') {
-                Some((created_at, id)) => Some((created_at.to_string(), id.to_string())),
-                None => return Err(bad_request(format!("Invalid before: '{value}' (use the next_before of the previous page)"))),
-            },
+            Some(value) => {
+                let invalid = || bad_request(format!("Invalid before: '{value}' (use the next_before of the previous page)"));
+                let (rest, id) = value.rsplit_once('|').ok_or_else(invalid)?;
+                let (rank, created_at) = if failed_first {
+                    match rest.split_once('|') {
+                        Some(("0", created_at)) => (0, created_at),
+                        Some(("1", created_at)) => (1, created_at),
+                        _ => return Err(invalid()),
+                    }
+                } else {
+                    (0, rest)
+                };
+                Some((rank, created_at.to_string(), id.to_string()))
+            }
         };
         Ok(Self {
             statuses: param("status")
@@ -374,12 +392,19 @@ impl JobQuery {
             agent: param("agent").map(|agent| agent.trim_start_matches('@').to_string()),
             text: param("q").map(str::to_lowercase),
             limit,
+            failed_first,
             before,
             tickets: flag("tickets")?,
         })
     }
 
-    /// Filter, count and page the jobs, newest first; `roots` are the task folders the ticket text search reads.
+    /// The job's group in the order: failed and cancelled jobs first with `failed_first`, else one group.
+    fn rank(&self, job: &AgentJob) -> u8 {
+        u8::from(self.failed_first && !["failed", "cancelled"].iter().any(|status| job.status.eq_ignore_ascii_case(status)))
+    }
+
+    /// Filter, count and page the jobs, newest first (failed first with `failed_first`); `roots` are the task
+    /// folders the ticket text search reads.
     fn page(&self, mut jobs: Vec<AgentJob>, roots: &[&Path]) -> AgentJobListResponse {
         let paged = self.limit.is_some();
         let mut agents: Vec<String> = if paged { jobs.iter().filter_map(|job| job.agent.clone()).collect() } else { Vec::new() };
@@ -410,16 +435,21 @@ impl JobQuery {
         if self.active {
             jobs.retain(|job| ACTIVE_JOB_STATUSES.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
         }
-        jobs.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
-        if let Some((created_at, id)) = &self.before {
-            jobs.retain(|job| (job.created_at.as_str(), job.id.as_str()) < (created_at.as_str(), id.as_str()));
+        jobs.sort_by(|a, b| self.rank(a).cmp(&self.rank(b)).then_with(|| b.created_at.cmp(&a.created_at)).then_with(|| b.id.cmp(&a.id)));
+        if let Some((rank, created_at, id)) = &self.before {
+            jobs.retain(|job| {
+                let own = self.rank(job);
+                own > *rank || (own == *rank && (job.created_at.as_str(), job.id.as_str()) < (created_at.as_str(), id.as_str()))
+            });
         }
         let mut next_before = None;
         if let Some(limit) = self.limit
             && jobs.len() > limit
         {
             jobs.truncate(limit);
-            next_before = jobs.last().map(|job| format!("{}|{}", job.created_at, job.id));
+            next_before = jobs.last().map(|job| {
+                if self.failed_first { format!("{}|{}|{}", self.rank(job), job.created_at, job.id) } else { format!("{}|{}", job.created_at, job.id) }
+            });
         }
         AgentJobListResponse {
             jobs,

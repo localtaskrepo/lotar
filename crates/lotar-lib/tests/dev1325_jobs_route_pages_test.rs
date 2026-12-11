@@ -107,14 +107,27 @@ fn the_jobs_route_pages_filters_and_names_the_tickets() {
     let by_title = jobs(&api, &[("limit", "10"), ("q", "login")]);
     assert_eq!(ids(&by_title), ["job-4", "job-2", "job-0"], "{by_title}");
 
+    // DEV-1327: failed and cancelled jobs first, each group newest first, across pages.
+    let failed_first = jobs(&api, &[("limit", "3"), ("order", "failed_first")]);
+    assert_eq!(ids(&failed_first), ["job-4", "job-3", "job-5"], "{failed_first}");
+    let cursor = failed_first["next_before"].as_str().unwrap().to_string();
+    let rest = jobs(&api, &[("limit", "3"), ("order", "failed_first"), ("before", &cursor)]);
+    assert_eq!(ids(&rest), ["job-2", "job-1", "job-0"], "{rest}");
+    let cut = jobs(&api, &[("limit", "1"), ("order", "failed_first")]);
+    let cursor = cut["next_before"].as_str().unwrap().to_string();
+    let after_first_failure = jobs(&api, &[("limit", "2"), ("order", "failed_first"), ("before", &cursor)]);
+    assert_eq!(ids(&after_first_failure), ["job-3", "job-5"], "{after_first_failure}");
+
     // A queue-only read and the running jobs: no history.
     let queue_only = jobs(&api, &[("limit", "0")]);
     assert_eq!(ids(&queue_only), Vec::<String>::new(), "{queue_only}");
     assert!(queue_only.get("queue").is_some(), "{queue_only}");
     assert_eq!(ids(&jobs(&api, &[("active", "true")])), Vec::<String>::new());
 
-    for bad in [("limit", "ten"), ("before", "job-3"), ("active", "yes"), ("tickets", "1")] {
+    for bad in [("limit", "ten"), ("before", "job-3"), ("active", "yes"), ("tickets", "1"), ("order", "oldest")] {
         let (status, body) = get(&api, &[bad]);
         assert_eq!(status, 400, "{bad:?}: {body}");
     }
+    let (status, body) = get(&api, &[("order", "failed_first"), ("before", "2026-12-10T10:01:00Z|job-1")]);
+    assert_eq!(status, 400, "a newest-first cursor in a failed-first read: {body}");
 }

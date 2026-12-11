@@ -173,10 +173,9 @@ describe.skipIf(!existsSync(resolveBinaryPath()))('hub', () => {
                             .poll(() => dialog.locator('#agent-run-agent').getAttribute('data-value'))
                             .toBe('@run');
                         await dialog.getByRole('button', { name: 'Start job', exact: true }).click();
-                        await page.waitForSelector('.job-card.job-completed', { timeout: 20_000 });
-                        await expect
-                            .poll(() => page.locator('.ticket-group-card__header').first().textContent())
-                            .toContain('External job ticket');
+                        const finished = page.getByTestId('agent-history-job').first();
+                        await expect.poll(() => finished.textContent(), { timeout: 20_000 }).toContain('✓ Done');
+                        await expect.poll(() => finished.textContent()).toContain('External job ticket');
                     });
                     const ran = await readFile(join(external.root, 'ran.txt'), 'utf8');
                     expect(ran.trim()).toContain(external.root.split('/').pop());

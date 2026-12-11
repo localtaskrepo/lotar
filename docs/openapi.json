@@ -440,7 +440,7 @@
       },
       "get": {
         "summary": "List agent jobs",
-        "description": "Newest first. Includes jobs only the saved job logs hold (earlier server runs, other processes); a logged job without an end is running while a live process holds it, else failed. `ticket_id` also matches a moved task's old ID. Without `limit` every matching job is listed; with it one page, `next_before` for the next, `status_counts` and `agents` (DEV-1325).",
+        "description": "Newest first (`order=failed_first`: failed and cancelled first). Includes jobs only the saved job logs hold (earlier server runs, other processes); a logged job without an end is running while a live process holds it, else failed. `ticket_id` also matches a moved task's old ID. Without `limit` every matching job is listed; with it one page, `next_before` for the next, `status_counts` and `agents` (DEV-1325).",
         "parameters": [
           { "name": "ticket_id", "in": "query", "description": "Only this ticket's jobs.", "schema": { "type": "string" } },
           { "name": "status", "in": "query", "description": "One status or several, comma-separated (`failed,cancelled`).", "schema": { "type": "string" } },
@@ -448,7 +448,8 @@
           { "name": "agent", "in": "query", "description": "Only this agent profile's jobs, with or without the leading `@`.", "schema": { "type": "string" } },
           { "name": "q", "in": "query", "description": "Text in the ticket ID, agent, runner, summary or last message, or in the ticket's title or description.", "schema": { "type": "string" } },
           { "name": "limit", "in": "query", "description": "Jobs per page; 0 reads only the queue and the counts.", "schema": { "type": "integer", "minimum": 0 } },
-          { "name": "before", "in": "query", "description": "`next_before` of the previous page (`<created_at>|<id>`).", "schema": { "type": "string" } },
+          { "name": "before", "in": "query", "description": "`next_before` of the previous page (`<created_at>|<id>`; with `order=failed_first` `<rank>|<created_at>|<id>`).", "schema": { "type": "string" } },
+          { "name": "order", "in": "query", "description": "`newest` (default) or `failed_first`: failed and cancelled jobs first, each group newest first (DEV-1327).", "schema": { "type": "string", "enum": ["newest", "failed_first"] } },
           { "name": "tickets", "in": "query", "description": "Add `tickets`: the listed jobs' and the waiting entries' tickets.", "schema": { "type": "boolean" } }
         ],
         "responses": {

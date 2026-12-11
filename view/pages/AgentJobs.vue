@@ -1,6 +1,6 @@
 <template>
   <section class="col agents-page">
-    <PageHeader reload-label="Refresh jobs" :reloading="loading" @reload="refresh()">
+    <PageHeader reload-label="Refresh jobs" :reloading="loading" @reload="refreshAll()">
       <template #title>Agents</template>
       <template #subtitle>Run agents on tickets and follow their jobs.</template>
       <template #toolbar>
@@ -20,35 +20,6 @@
       </template>
     </PageHeader>
 
-    <div class="agents-overview">
-      <div v-if="queueStats" class="queue-stats-card" aria-label="Queue">
-        <span class="stat-item"
-          ><span class="stat-value running">{{ queueStats.running }}</span>
-          <span class="stat-label">Running</span></span
-        >
-        <span class="stat-item"
-          ><span class="stat-value queued">{{ queueStats.queued }}</span> <span class="stat-label">Queued</span></span
-        >
-        <span class="stat-item"
-          ><span class="stat-value">{{ queueStats.max_parallel ?? '∞' }}</span>
-          <span class="stat-label">Max parallel{{ queueStats.max_parallel === 0 ? ' (paused)' : '' }}</span></span
-        >
-      </div>
-      <div v-if="profiles.length" class="profile-list" aria-label="Agent profiles">
-        <button
-          v-for="profile in profiles"
-          :key="profile.name"
-          type="button"
-          class="profile-chip"
-          :title="`Run @${profile.name} on a ticket`"
-          @click="openRunDialog({ agent: profile.name })"
-        >
-          <span class="profile-chip__name">@{{ profile.name }}</span>
-          <span class="profile-chip__meta">{{ profileSummary(profile) }}</span>
-        </button>
-      </div>
-    </div>
-
     <AgentQueueState v-if="queue" :queue="queue" :stats="queueStats" :queues="queues" />
 
     <AgentSetupPanel
@@ -58,49 +29,53 @@
       @added="loadProfiles"
     />
 
-    <template v-if="profiles.length || jobs.length || !profilesLoaded">
-      <div class="filter-tabs" role="tablist" aria-label="Filter jobs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.value"
-          class="filter-tab"
-          :class="{ active: activeTab === tab.value }"
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === tab.value"
-          @click="activeTab = tab.value"
-        >
-          {{ tab.label }}
-          <span v-if="tab.count !== undefined" class="tab-count">{{ tab.count }}</span>
-        </button>
-      </div>
+    <template v-if="profiles.length || jobs.length || activeJobs.length || !profilesLoaded">
+      <div v-if="error" class="error" role="alert">{{ error }}</div>
 
-      <div v-if="showFilters" class="job-filters" role="search" aria-label="Find jobs">
-        <UiInput
-          v-model="jobSearch"
-          type="search"
-          class="job-filters__search"
-          placeholder="Search ticket, title or summary"
-          aria-label="Search jobs"
-        />
-        <UiSelect v-model="profileFilter" aria-label="Agent">
-          <option value="">All agents</option>
-          <option v-for="option in profileOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-        </UiSelect>
-        <UiInput v-model="ticketFilter" class="job-filters__ticket" placeholder="Ticket ID" aria-label="Ticket" />
-        <button v-if="hasJobFilters" type="button" class="link-button" @click="clearJobFilters">Clear</button>
-      </div>
+      <UiCard class="agents-section" data-testid="agent-running" aria-label="Running now">
+        <div class="agents-section__header">
+          <h2 class="section-title">Running now</h2>
+          <span class="section-note">{{ runningJobs.length }}</span>
+        </div>
+        <p v-if="!runningJobs.length" class="section-empty">Nothing is running.</p>
+        <ul v-else class="job-rows">
+          <li v-for="job in runningJobs" :key="job.id">
+            <button
+              type="button"
+              class="job-row job-row--running"
+              :class="{ 'job-row--selected': job.id === selectedJobId }"
+              data-testid="agent-running-job"
+              :data-job-id="job.id"
+              @click="selectJob(job)"
+            >
+              <span class="job-row__ticket">
+                <span class="ticket-id">{{ job.ticket_id }}</span>
+                <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
+              </span>
+              <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : job.runner }}</span>
+              <span class="job-row__num" :title="formatDate(job.started_at || job.created_at)">{{
+                jobDuration(job, now) || job.status
+              }}</span>
+              <span class="job-row__last">
+                <span v-if="job.question" class="job-row__asks">Asks: {{ job.question.title }}</span>
+                <template v-else>{{ firstLine(job.last_message) }}</template>
+              </span>
+              <span class="job-row__num">{{ costOf(job) }}</span>
+            </button>
+          </li>
+        </ul>
+      </UiCard>
 
-      <UiCard v-if="showQueue && queue" class="queue-card" data-testid="agent-queue" aria-label="Waiting in the queue">
-        <div class="queue-card__header">
-          <h2 class="queue-card__title">Waiting in the queue</h2>
-          <span class="queue-card__state" data-testid="agent-queue-worker">Worker {{ queue.worker_state }}</span>
-          <span v-if="queue.pending.length" class="queue-card__hint"
-            >Starts top first: priority, then kind, then arrival.</span
+      <UiCard class="agents-section" data-testid="agent-queue" aria-label="Queue">
+        <div class="agents-section__header">
+          <h2 class="section-title">Queue</h2>
+          <span class="section-note" data-testid="agent-queue-count"
+            >{{ queueCount }} waiting<template v-if="queueCount"> · starts top first</template></span
           >
         </div>
-        <div v-if="moveError" class="queue-card__error" role="alert">{{ moveError }}</div>
-        <ol v-if="queue.pending.length" class="queue-list">
+        <div v-if="moveError" class="queue-error" role="alert">{{ moveError }}</div>
+        <p v-if="!queueCount && !queueParked" class="section-empty">Nothing waits.</p>
+        <ol v-if="queue?.pending.length" class="queue-list">
           <li
             v-for="(entry, index) in queue.pending"
             :key="queueKey(entry)"
@@ -150,13 +125,36 @@
             </div>
           </li>
         </ol>
-        <template v-if="queue.waiting_for_prerequisites.length">
-          <h3 class="queue-card__subtitle">Waiting for prerequisites</h3>
+        <ul v-if="queuedJobs.length" class="job-rows">
+          <li v-for="job in queuedJobs" :key="job.id">
+            <button
+              type="button"
+              class="job-row job-row--queued"
+              :class="{ 'job-row--selected': job.id === selectedJobId }"
+              data-testid="agent-queued-job"
+              :data-job-id="job.id"
+              @click="selectJob(job)"
+            >
+              <span class="job-row__ticket">
+                <span class="ticket-id">{{ job.ticket_id }}</span>
+                <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
+              </span>
+              <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : job.runner }}</span>
+              <span class="job-row__num" :title="formatDate(job.created_at)">{{ ageOf(job.created_at) }}</span>
+              <span class="job-row__last">Queued in this server</span>
+              <span class="job-row__num"></span>
+            </button>
+          </li>
+        </ul>
+        <details v-if="queueParked" class="queue-parked" data-testid="agent-queue-parked-group">
+          <summary>
+            Waiting for prerequisites <strong>{{ queueParked }}</strong>
+          </summary>
           <ul class="queue-list">
             <li
-              v-for="entry in queue.waiting_for_prerequisites"
+              v-for="entry in queue?.waiting_for_prerequisites"
               :key="`${entry.ticket_id}:${entry.agent}`"
-              class="queue-row"
+              class="queue-row queue-row--parked"
               data-testid="agent-queue-parked"
             >
               <div class="queue-row__identity">
@@ -171,190 +169,126 @@
               </div>
             </li>
           </ul>
+        </details>
+      </UiCard>
+
+      <UiCard class="agents-section" data-testid="agent-history" aria-label="History">
+        <div class="agents-section__header">
+          <h2 class="section-title">History</h2>
+          <span v-if="activeTab === 'all'" class="section-note">failures first</span>
+        </div>
+        <div class="filter-tabs" role="tablist" aria-label="Filter jobs">
+          <button
+            v-for="tab in tabs"
+            :key="tab.value"
+            class="filter-tab"
+            :class="{ active: activeTab === tab.value }"
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === tab.value"
+            @click="activeTab = tab.value"
+          >
+            {{ tab.label }}
+            <span class="tab-count">{{ tab.count }}</span>
+          </button>
+        </div>
+
+        <div class="job-filters" role="search" aria-label="Find jobs">
+          <UiInput
+            v-model="jobSearch"
+            type="search"
+            class="job-filters__search"
+            placeholder="Search ticket, title or summary"
+            aria-label="Search jobs"
+          />
+          <UiSelect v-model="profileFilter" aria-label="Agent">
+            <option value="">All agents</option>
+            <option v-for="option in profileOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </UiSelect>
+          <UiInput v-model="ticketFilter" class="job-filters__ticket" placeholder="Ticket ID" aria-label="Ticket" />
+          <button v-if="hasJobFilters" type="button" class="link-button" @click="clearJobFilters">Clear</button>
+        </div>
+
+        <div v-if="loading && !jobs.length" class="muted">Loading jobs…</div>
+        <UiEmptyState
+          v-else-if="!jobs.length"
+          :title="
+            hasJobFilters ? 'No jobs match' : activeTab === 'all' ? 'No finished jobs yet' : `No ${activeTab} jobs`
+          "
+          :description="
+            hasJobFilters
+              ? 'Change the search or the filters to see more jobs.'
+              : activeTab === 'all'
+                ? 'Assign a ticket to an agent profile (for example @implement), or use Run agent to start a job.'
+                : 'Jobs with this status will show up here.'
+          "
+        />
+        <template v-else>
+          <ul class="job-rows">
+            <li v-for="job in jobs" :key="job.id">
+              <button
+                type="button"
+                class="job-row job-row--history"
+                :class="{ 'job-row--selected': job.id === selectedJobId }"
+                data-testid="agent-history-job"
+                :data-job-id="job.id"
+                @click="selectJob(job)"
+              >
+                <span class="job-row__status" :class="`job-row__status--${job.status}`">{{
+                  statusLabel(job.status)
+                }}</span>
+                <span class="job-row__ticket">
+                  <span class="ticket-id">{{ job.ticket_id }}</span>
+                  <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
+                </span>
+                <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : job.runner }}</span>
+                <span class="job-row__num" :title="formatDate(job.finished_at || job.created_at)">{{
+                  formatRelativeTime(job.finished_at || job.created_at)
+                }}</span>
+                <span class="job-row__num">{{ costOf(job) }}</span>
+              </button>
+            </li>
+          </ul>
+          <div class="history-footer">
+            <span class="section-note">{{ jobs.length }} of {{ historyTotal }}</span>
+            <UiButton
+              v-if="nextBefore"
+              variant="ghost"
+              type="button"
+              data-testid="agent-jobs-load-more"
+              :disabled="loadingMore"
+              @click="loadMore"
+            >
+              {{ loadingMore ? 'Loading…' : 'Older jobs' }}
+            </UiButton>
+          </div>
         </template>
       </UiCard>
 
-      <div v-if="loading && !jobs.length" class="muted">Loading jobs…</div>
-      <div v-else-if="error" class="error">{{ error }}</div>
-
-      <UiEmptyState
-        v-else-if="!jobs.length && !showQueue"
-        :title="hasJobFilters ? 'No jobs match' : activeTab === 'all' ? 'No agent jobs yet' : `No ${activeTab} jobs`"
-        :description="
-          hasJobFilters
-            ? 'Change the search or the filters to see more jobs.'
-            : activeTab === 'all'
-              ? 'Assign a ticket to an agent profile (for example @implement), or use Run agent to start a job.'
-              : 'Jobs with this status will show up here.'
-        "
-      />
-
-      <div v-else class="col" style="gap: 12px">
-        <UiCard v-for="group in groupedJobs" :key="group.ticketId" class="ticket-group-card">
-          <div class="ticket-group-card__header">
-            <div class="ticket-group-card__identity">
-              <div class="ticket-group-card__title-row">
-                <button class="chip" type="button" @click="openTask(group.ticketId)">{{ group.ticketId }}</button>
-                <span v-if="group.ticket?.title" class="ticket-title">{{ group.ticket.title }}</span>
-              </div>
-              <div class="ticket-meta">
-                <span v-if="group.ticket" class="ticket-status">{{ group.ticket.status }}</span>
-                <span v-if="group.ticket?.assignee">{{ group.ticket.assignee }}</span>
-                <span>{{ group.jobs.length }} {{ group.jobs.length === 1 ? 'job' : 'jobs' }}</span>
-                <span v-if="group.cost !== null" class="ticket-cost" title="Total cost of these jobs">{{
-                  formatCost(group.cost)
-                }}</span>
-              </div>
-              <ol v-if="group.jobs.length > 1" class="phase-trail" aria-label="Job sequence">
-                <li v-for="job in group.jobs" :key="job.id" :class="`phase-step phase-step--${job.status}`">
-                  {{ job.agent ? `@${job.agent}` : job.runner }}
-                </li>
-              </ol>
-            </div>
-            <UiButton
-              variant="ghost"
-              type="button"
-              class="ticket-group-card__run"
-              :disabled="!profiles.length"
-              @click="openRunDialog({ ticket: group.ticketId, agent: group.latest?.agent })"
-            >
-              Run again
-            </UiButton>
-          </div>
-
-          <div class="ticket-group-jobs">
-            <article
-              v-for="job in group.jobs"
-              :id="`job-${job.id}`"
-              :key="job.id"
-              class="job-card"
-              :class="`job-${job.status}`"
-            >
-              <div class="job-card__top">
-                <div class="job-card__identity">
-                  <span class="status-chip" :class="`status-${job.status}`">{{ job.status }}</span>
-                  <span v-if="job.agent" class="phase-chip">@{{ job.agent }}</span>
-                  <span class="job-runner"
-                    >{{ job.runner
-                    }}<span v-if="job.model || job.effort" data-testid="agent-job-settings">
-                      · {{ runSettings(job.model, job.effort) }}</span
-                    ></span
-                  >
-                </div>
-                <div class="job-card__actions">
-                  <UiButton variant="ghost" type="button" @click="toggleLogs(job.id)">
-                    {{ isLogsOpen(job.id) ? 'Hide logs' : 'Show logs' }}
-                  </UiButton>
-                  <UiButton v-if="isActiveJob(job)" variant="danger" type="button" @click="cancel(job.id)">
-                    {{ job.status === 'queued' ? 'Remove' : 'Stop' }}
-                  </UiButton>
-                </div>
-              </div>
-
-              <div class="job-card__meta">
-                <span :title="formatDate(job.created_at)">{{ jobTiming(job) }}</span>
-                <span
-                  v-if="job.exit_code !== null && job.exit_code !== undefined && job.exit_code !== 0"
-                  class="job-exit"
-                  >exit {{ job.exit_code }}</span
-                >
-                <span v-if="describeUsage(job.usage)" class="job-usage" :title="usageDetail(job.usage) || undefined">{{
-                  describeUsage(job.usage)
-                }}</span>
-                <span v-if="job.worktree_branch" class="branch-chip" :title="job.worktree_path || undefined">{{
-                  job.worktree_branch
-                }}</span>
-              </div>
-
-              <div v-if="job.last_message && !isLogsOpen(job.id)" class="job-summary">
-                <p v-if="isToolLine(job.last_message)" class="job-summary__text job-summary__text--tool">
-                  {{ job.last_message }}
-                </p>
-                <MarkdownContent
-                  v-else
-                  :file-project="projectOf(job.ticket_id)"
-                  class="job-summary__text"
-                  :class="{
-                    'job-summary__text--clamped': isLongSummary(job.last_message) && !expandedSummaries[job.id],
-                  }"
-                  :source="job.last_message"
-                />
-                <button
-                  v-if="isLongSummary(job.last_message)"
-                  type="button"
-                  class="link-button"
-                  @click="expandedSummaries[job.id] = !expandedSummaries[job.id]"
-                >
-                  {{ expandedSummaries[job.id] ? 'Show less' : 'Show more' }}
-                </button>
-              </div>
-
-              <div
-                v-if="job.question && job.status === 'running'"
-                class="job-question"
-                role="group"
-                :aria-label="`The agent asks: ${job.question.title}`"
-              >
-                <p class="job-question__title">The agent asks: {{ job.question.title }}</p>
-                <div class="job-question__options">
-                  <UiButton
-                    v-for="option in job.question.options"
-                    :key="option.id"
-                    type="button"
-                    :variant="option.kind.startsWith('allow') ? 'primary' : 'ghost'"
-                    @click="answerQuestion(job, option.id)"
-                  >
-                    {{ option.name }}
-                  </UiButton>
-                </div>
-              </div>
-
-              <div v-if="isLogsOpen(job.id)" class="log-panel">
-                <AgentT3Thread v-if="job.runner === 't3'" :job-id="job.id" />
-                <div v-if="logsLoading[job.id]" class="muted">Loading logs…</div>
-                <div v-else-if="logsError[job.id]" class="error">{{ logsError[job.id] }}</div>
-                <div v-else-if="(logsByJob[job.id] || []).length === 0" class="muted">No log entries yet.</div>
-                <AgentJobLog
-                  v-else
-                  v-model:instructions-open="instructionsOpen[job.id]"
-                  :entries="logsByJob[job.id] || []"
-                  :job="job"
-                  instructions
-                  viewer="agents"
-                />
-                <AgentRunInputs
-                  v-if="logsLoading[job.id] || logsError[job.id] || !(logsByJob[job.id] || []).length"
-                  v-model:open="instructionsOpen[job.id]"
-                  :job-id="job.id"
-                />
-
-                <form v-if="canMessage(job)" class="job-message" @submit.prevent="sendMessage(job.id)">
-                  <UiInput
-                    :model-value="messageDrafts[job.id] || ''"
-                    placeholder="Send a message to the agent"
-                    aria-label="Message to the agent"
-                    @update:modelValue="(value: string) => setMessageDraft(job.id, value)"
-                  />
-                  <UiButton variant="ghost" type="submit" :disabled="!messageDrafts[job.id]"> Send </UiButton>
-                </form>
-              </div>
-            </article>
-          </div>
-        </UiCard>
-        <div v-if="nextBefore" class="load-more">
-          <UiButton
-            variant="ghost"
-            type="button"
-            data-testid="agent-jobs-load-more"
-            :disabled="loadingMore"
-            @click="loadMore"
-          >
-            {{ loadingMore ? 'Loading…' : 'Load older jobs' }}
-          </UiButton>
-        </div>
-      </div>
+      <AgentProfilesTable v-if="profiles.length" :profiles="profiles" @run="(agent) => openRunDialog({ agent })" />
     </template>
   </section>
+
+  <AgentJobDetail
+    v-model:instructions-open="detailInstructionsOpen"
+    v-model:message-draft="detailMessageDraft"
+    :job="selectedJob"
+    :ticket="selectedJob ? ticketInfo[selectedJob.ticket_id] : undefined"
+    :entries="selectedJob ? logsByJob[selectedJob.id] || [] : []"
+    :logs-loading="!!(selectedJob && logsLoading[selectedJob.id])"
+    :logs-error="(selectedJob && logsError[selectedJob.id]) || ''"
+    :now="now"
+    :can-run="profiles.length > 0"
+    @close="closeDetail"
+    @select="selectJob"
+    @cancel="cancel"
+    @send="sendMessage"
+    @answer="answerQuestion"
+    @open-ticket="openTicketFromDetail"
+    @run-again="runAgain"
+  />
 
   <AgentRunDialog
     :open="runDialog.open"
@@ -402,7 +336,7 @@
 <script setup lang="ts">
 import { errorText } from '../utils/errors'
 import PageHeader from '../components/PageHeader.vue'
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { routerKey } from 'vue-router'
 import { api } from '../api/client'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
@@ -421,24 +355,14 @@ import type {
   AgentQueueStats,
   AgentQueuedTicket,
 } from '../api/types'
-import AgentJobLog from '../components/AgentJobLog.vue'
+import AgentJobDetail from '../components/AgentJobDetail.vue'
+import AgentProfilesTable from '../components/AgentProfilesTable.vue'
 import AgentQueueState from '../components/AgentQueueState.vue'
-import AgentRunInputs from '../components/AgentRunInputs.vue'
-import AgentT3Thread from '../components/AgentT3Thread.vue'
 import AgentRunDialog from '../components/AgentRunDialog.vue'
 import IconGlyph from '../components/IconGlyph.vue'
 import AgentSetupPanel from '../components/AgentSetupPanel.vue'
 import MarkdownContent from '../components/MarkdownContent.vue'
-import {
-  describeUsage,
-  formatCost,
-  isActiveJob,
-  isFailedJob,
-  isToolLine,
-  jobDuration,
-  runSettings,
-  usageDetail,
-} from '../utils/agentJobs'
+import { formatCost, isFailedJob, jobDuration } from '../utils/agentJobs'
 import UiButton from '../components/UiButton.vue'
 import UiCard from '../components/UiCard.vue'
 import UiEmptyState from '../components/UiEmptyState.vue'
@@ -448,7 +372,13 @@ import UiSelect from '../components/UiSelect.vue'
 import { useSse } from '../composables/useSse'
 import { useTaskPanelController } from '../composables/useTaskPanelController'
 
+// The page in sections (DEV-1327, the owner's layout A): what runs, what waits,
+// the finished jobs paged with failures first, and one job's details in a drawer.
+
+/** The finished jobs of the History tab; the running and queued ones are in `activeJobs`. */
 const jobs = ref<AgentJob[]>([])
+/** Running and queued jobs, read apart from the history's filters. */
+const activeJobs = ref<AgentJob[]>([])
 const queueStats = ref<AgentQueueStats | null>(null)
 // The tickets waiting in the queue of every process, which have no job yet (DEV-771).
 const queue = ref<AgentQueueOverview | null>(null)
@@ -456,58 +386,58 @@ const queue = ref<AgentQueueOverview | null>(null)
 const queues = ref<Record<string, AgentFolderQueue> | null>(null)
 const loading = ref(true)
 const error = ref('')
-type JobTab = 'all' | 'running' | 'queued' | 'completed' | 'failed'
+type JobTab = 'all' | 'failed' | 'completed'
 const activeTab = ref<JobTab>('all')
-// The page reads one page of jobs at a time; the server filters, counts and
-// names the tickets (DEV-1325), so a history of thousands of jobs stays cheap.
+// The history reads one page at a time; the server filters, counts and names the
+// tickets (DEV-1325), so a history of thousands of jobs stays cheap.
 const PAGE_SIZE = 50
+// Running and queued jobs read at once; more would be a stuck queue, not a page.
+const ACTIVE_LIMIT = 200
 const nextBefore = ref<string | null>(null)
 const loadingMore = ref(false)
 const statusCounts = ref<Record<string, number>>({})
 const agentNames = ref<string[]>([])
+const RUNNING_STATUSES = ['running', 'starting']
+const QUEUED_STATUSES = ['queued', 'pending']
+const ACTIVE_STATUSES = [...RUNNING_STATUSES, ...QUEUED_STATUSES]
 const TAB_STATUSES: Record<JobTab, string[]> = {
-  all: [],
-  running: ['running', 'starting'],
-  queued: ['queued', 'pending'],
-  completed: ['completed'],
+  all: ['failed', 'cancelled', 'paused', 'completed'],
   failed: ['failed', 'cancelled'],
+  completed: ['completed'],
 }
 const { openTaskPanel } = useTaskPanelController()
 const logsByJob = ref<Record<string, AgentJobLogEntry[]>>({})
 const logsLoading = ref<Record<string, boolean>>({})
 const logsError = ref<Record<string, string>>({})
-const openLogs = ref<Record<string, boolean>>({})
-// The Instructions panel per job, shared by the button shown while the log loads and the log's own.
-const instructionsOpen = ref<Record<string, boolean>>({})
 const messageDrafts = ref<Record<string, string>>({})
+const instructionsOpen = ref<Record<string, boolean>>({})
 
 const profiles = ref<AgentProfileInfo[]>([])
 const profilesLoaded = ref(false)
 const installedRunners = ref<string[]>([])
 const profilesProject = ref<string | null>(null)
 const ticketInfo = ref<Record<string, { title: string; status: string; assignee?: string | null }>>({})
-const expandedSummaries = ref<Record<string, boolean>>({})
 const runDialog = reactive<{ open: boolean; ticket?: string; agent?: string | null }>({ open: false })
 // Ticks while a job runs so its duration stays current.
 const now = ref(Date.now())
+// A queued job's age, kept current by the clock while jobs are active.
+function ageOf(value: string): string {
+  return now.value ? formatRelativeTime(value) : ''
+}
 let clock: ReturnType<typeof setInterval> | null = null
 // Other processes change the queue without job events; read it again now and then.
 let queuePoll: ReturnType<typeof setInterval> | null = null
 const QUEUE_POLL_MS = 15000
 
-// Tickets waiting in the queue count as queued, like the Queued count at the
-// top; jobs waiting for prerequisites don't, but All counts them (DEV-798).
-const queuePending = computed(() => queue.value?.pending.length ?? 0)
+const runningJobs = computed(() => activeJobs.value.filter((job) => RUNNING_STATUSES.includes(job.status)))
+const queuedJobs = computed(() => activeJobs.value.filter((job) => QUEUED_STATUSES.includes(job.status)))
 const queueParked = computed(() => queue.value?.waiting_for_prerequisites.length ?? 0)
-const queueWaiting = computed(() => queuePending.value + queueParked.value)
-const showQueue = computed(() => queueWaiting.value > 0 && (activeTab.value === 'all' || activeTab.value === 'queued'))
+const queueCount = computed(() => (queue.value?.pending.length ?? 0) + queuedJobs.value.length)
 
 function applyQueue(response: AgentJobListResponse) {
   queueStats.value = response.queue_stats || null
   queue.value = response.queue || null
   queues.value = response.queues ?? null
-  statusCounts.value = response.status_counts ?? {}
-  agentNames.value = response.agents ?? []
   applyTickets(response)
 }
 
@@ -515,34 +445,25 @@ function applyTickets(response: AgentJobListResponse) {
   if (response.tickets) ticketInfo.value = { ...ticketInfo.value, ...response.tickets }
 }
 
-/** The server-side filters of what the page shows. */
+/** The server-side filters of the history. */
 function viewQuery(): AgentJobListQuery {
-  const statuses = TAB_STATUSES[activeTab.value]
   return {
-    status: statuses.length ? statuses.join(',') : undefined,
+    status: TAB_STATUSES[activeTab.value].join(','),
     agent: profileFilter.value || undefined,
     ticket_id: ticketFilter.value.trim() || undefined,
     q: jobSearch.value.trim() || undefined,
+    order: activeTab.value === 'all' ? 'failed_first' : undefined,
     tickets: true,
   }
 }
 
-// The queue and the tab counts without any job (limit 0).
-async function refreshQueue() {
-  try {
-    applyQueue(await api.listAgentJobs({ ...viewQuery(), limit: 0 }))
-  } catch {
-    // The next refresh tries again.
-  }
-}
-
-// Job events come in bursts; read the queue once they settle.
+// Job events come in bursts; read the running jobs and the queue once they settle.
 let queueTimer: ReturnType<typeof setTimeout> | null = null
 function scheduleQueueRefresh() {
   if (queueTimer) clearTimeout(queueTimer)
   queueTimer = setTimeout(() => {
     queueTimer = null
-    void refreshQueue()
+    void refreshActive()
   }, 500)
 }
 
@@ -582,8 +503,18 @@ async function moveQueueEntry(entry: AgentQueuedTicket, to: AgentQueueMove) {
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+const firstLine = (text?: string | null) => (text ?? '').split('\n', 1)[0] ?? ''
+const costOf = (job: AgentJob) => (job.usage?.cost_usd !== undefined ? formatCost(job.usage.cost_usd) : '')
 
-// Search and filters next to the status tabs; the tabs count what they leave.
+function statusLabel(status: string) {
+  if (status === 'completed') return '✓ Done'
+  if (status === 'failed') return '✕ Failed'
+  if (status === 'cancelled') return '✕ Stopped'
+  if (status === 'paused') return '⏸ Paused'
+  return status
+}
+
+// Search and filters of the history; the tabs count what they leave.
 // The server applies them; a job an event adds is checked here (matchesView).
 const jobSearch = ref('')
 const profileFilter = ref('')
@@ -602,10 +533,13 @@ const profileOptions = computed(() =>
     .map((name) => ({ value: name, label: `@${name}` })),
 )
 
-/** Whether a job belongs in the list as filtered; `inserting` also checks the search text. */
+/** Whether a job belongs in the history as filtered; `inserting` also checks the search text. */
 function matchesView(job: AgentJob, inserting: boolean) {
-  const statuses = TAB_STATUSES[activeTab.value]
-  if (statuses.length && !statuses.includes(job.status)) return false
+  return TAB_STATUSES[activeTab.value].includes(job.status) && matchesFilters(job, inserting)
+}
+
+/** Whether a job matches the history's filters besides the tab, which the counts follow. */
+function matchesFilters(job: AgentJob, inserting: boolean) {
   if (profileFilter.value && job.agent !== profileFilter.value) return false
   const ticket = ticketFilter.value.trim()
   if (ticket && job.ticket_id.toLowerCase() !== ticket.toLowerCase()) return false
@@ -623,53 +557,16 @@ function matchesView(job: AgentJob, inserting: boolean) {
 }
 
 const countOf = (...statuses: string[]) => statuses.reduce((sum, status) => sum + (statusCounts.value[status] ?? 0), 0)
-const jobTotal = computed(() => Object.values(statusCounts.value).reduce((sum, count) => sum + count, 0))
 const tabs = computed(() => [
-  { value: 'all' as const, label: 'All', count: jobTotal.value + queueWaiting.value },
-  { value: 'running' as const, label: 'Running', count: countOf(...TAB_STATUSES.running) },
-  { value: 'queued' as const, label: 'Queued', count: countOf(...TAB_STATUSES.queued) + queuePending.value },
-  { value: 'completed' as const, label: 'Completed', count: countOf(...TAB_STATUSES.completed) },
+  { value: 'all' as const, label: 'All', count: countOf(...TAB_STATUSES.all) },
   { value: 'failed' as const, label: 'Failed', count: countOf(...TAB_STATUSES.failed) },
+  { value: 'completed' as const, label: 'Completed', count: countOf(...TAB_STATUSES.completed) },
 ])
-const showFilters = computed(() => jobs.value.length > 0 || jobTotal.value > 0 || hasJobFilters.value)
+const historyTotal = computed(() => countOf(...TAB_STATUSES[activeTab.value]))
 
-const groupedJobs = computed(() => {
-  const grouped = new Map<string, AgentJob[]>()
-
-  jobs.value.forEach((job) => {
-    const bucket = grouped.get(job.ticket_id) || []
-    bucket.push(job)
-    grouped.set(job.ticket_id, bucket)
-  })
-
-  return Array.from(grouped.entries())
-    .map(([ticketId, ticketJobs]) => {
-      const latest = [...ticketJobs].sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
-      const jobs = [...ticketJobs].sort((a, b) => a.created_at.localeCompare(b.created_at))
-      return {
-        ticketId,
-        ticket: ticketInfo.value[ticketId],
-        latest,
-        jobs,
-        cost: ticketJobs.some((job) => job.usage?.cost_usd !== undefined)
-          ? ticketJobs.reduce((sum, job) => sum + (job.usage?.cost_usd ?? 0), 0)
-          : null,
-        counts: {
-          running: ticketJobs.filter((job) => job.status === 'running').length,
-          queued: ticketJobs.filter((job) => job.status === 'queued').length,
-          completed: ticketJobs.filter((job) => job.status === 'completed').length,
-          failed: ticketJobs.filter(isFailedJob).length,
-        },
-      }
-    })
-    .sort((a, b) => (b.latest?.created_at ?? '').localeCompare(a.latest?.created_at ?? ''))
-})
-
-// An active job may sit past the loaded page or outside the filters; the counts know it.
-const hasCancelableJobs = computed(
-  () => jobs.value.some(isActiveJob) || countOf(...TAB_STATUSES.running, ...TAB_STATUSES.queued) > 0,
-)
-const ticketSuggestions = computed(() => [...new Set(jobs.value.map((job) => job.ticket_id))])
+// The running and queued jobs are read apart from the history, and events keep them current.
+const hasCancelableJobs = computed(() => activeJobs.value.length > 0)
+const ticketSuggestions = computed(() => [...new Set([...activeJobs.value, ...jobs.value].map((job) => job.ticket_id))])
 
 async function loadProfiles() {
   try {
@@ -697,7 +594,7 @@ async function loadTicket(id: string) {
       }
     }
   } catch {
-    // The ticket may be deleted or unreadable; the group still shows its ID.
+    // The ticket may be deleted or unreadable; the row still shows its ID.
   } finally {
     ticketRequests.delete(id)
   }
@@ -708,41 +605,21 @@ function refreshTicketSoon(id: string) {
   setTimeout(() => void loadTicket(id), 400)
 }
 
-function profileSummary(profile: AgentProfileInfo) {
-  return [
-    profile.runner,
-    runSettings(profile.model, profile.effort),
-    profile.permissions !== 'workspace' ? profile.permissions : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-function jobTiming(job: AgentJob) {
-  if (job.status === 'queued') return `Queued ${formatRelativeTime(job.created_at)}`
-  if (!job.started_at) return `Removed ${formatRelativeTime(job.finished_at || job.created_at)}`
-  const duration = jobDuration(job, now.value)
-  const started = `Started ${formatRelativeTime(job.started_at)}`
-  if (!duration) return started
-  return job.status === 'running' ? `${started} · running for ${duration}` : `${started} · ran ${duration}`
-}
-
-const isLongSummary = (text: string) => text.length > 280 || text.split('\n').length > 3
-
-// A message is the next turn of the job's session; a command runner has none.
-const canMessage = (job: AgentJob) => job.status === 'running' && job.runner !== 'command'
-
 function openRunDialog(prefill: { ticket?: string; agent?: string | null } = {}) {
   runDialog.ticket = prefill.ticket
   runDialog.agent = prefill.agent
   runDialog.open = true
 }
 
+// The run dialog opens over the page, so the drawer closes first.
+function runAgain(job: AgentJob) {
+  void closeDetail()
+  openRunDialog({ ticket: job.ticket_id, agent: job.agent })
+}
+
 function onRunStarted(job: AgentJob) {
   runDialog.open = false
-  if (activeTab.value === 'all' && !hasJobFilters.value) mergeJob(job)
-  activeTab.value = 'all'
-  clearJobFilters()
+  mergeJob(job)
 }
 
 let sse: ReturnType<typeof useSse> | null = null
@@ -757,6 +634,36 @@ const recentEventJobs = new Map<string, { job: AgentJob; seq: number }>()
 // Concurrent list requests can complete out of order (separate connections);
 // only the most recently issued refresh may apply its snapshot.
 let refreshSeq = 0
+let activeSeq = 0
+
+/** A list response with the events that arrived during its flight merged over it. */
+function withRecentEvents(listed: AgentJob[], seqAtRequest: number, belongs: (job: AgentJob) => boolean) {
+  const byId = new Map(listed.map((existing) => [existing.id, existing]))
+  for (const { job: next, seq } of recentEventJobs.values()) {
+    if (seq <= seqAtRequest) continue
+    const existing = byId.get(next.id)
+    const merged = existing ? mergeJobFields(existing, next) : next
+    if (belongs(merged)) byId.set(next.id, merged)
+    else byId.delete(next.id)
+  }
+  return [...byId.values()]
+}
+
+const isActiveStatus = (job: AgentJob) => ACTIVE_STATUSES.includes(job.status)
+
+/** The running and queued jobs and the queue, without the history's filters. */
+async function refreshActive() {
+  const mine = ++activeSeq
+  const seqAtRequest = eventSeq
+  try {
+    const response = await api.listAgentJobs({ active: true, limit: ACTIVE_LIMIT, tickets: true })
+    if (mine !== activeSeq) return
+    activeJobs.value = sortActive(withRecentEvents(response.jobs, seqAtRequest, isActiveStatus))
+    applyQueue(response)
+  } catch {
+    // The next refresh tries again.
+  }
+}
 
 async function refresh(options: { silent?: boolean } = {}) {
   const myRefresh = ++refreshSeq
@@ -777,16 +684,11 @@ async function refresh(options: { silent?: boolean } = {}) {
     }
     // The response is a snapshot from before any event that arrived during
     // the flight; those events win and are merged back over the list.
-    const byId = new Map(jobsResponse.jobs.map((existing) => [existing.id, existing]))
-    for (const { job: next, seq } of recentEventJobs.values()) {
-      if (seq <= seqAtRequest) continue
-      const existing = byId.get(next.id)
-      if (existing) byId.set(next.id, mergeJobFields(existing, next))
-      else if (matchesView(next, true)) byId.set(next.id, next)
-    }
-    jobs.value = sortJobs([...byId.values()])
+    jobs.value = sortJobs(withRecentEvents(jobsResponse.jobs, seqAtRequest, (job) => matchesView(job, true)))
     nextBefore.value = jobsResponse.next_before ?? null
-    applyQueue(jobsResponse)
+    statusCounts.value = jobsResponse.status_counts ?? {}
+    agentNames.value = jobsResponse.agents ?? []
+    applyTickets(jobsResponse)
   } catch (err) {
     if (reportErrors && myRefresh === refreshSeq) {
       error.value = errorText(err)
@@ -796,6 +698,10 @@ async function refresh(options: { silent?: boolean } = {}) {
       loading.value = false
     }
   }
+}
+
+function refreshAll(options: { silent?: boolean } = {}) {
+  return Promise.all([refresh(options), refreshActive()])
 }
 
 // The next page of older jobs, under the same filters.
@@ -882,7 +788,6 @@ function updateFromEvent(payload: AgentJobEventPayload | null, kind: string) {
     }
     updateLogEntries(next.id, [entry])
   }
-  // Update queue stats on job state changes
   if (
     [
       'agent_job_started',
@@ -898,35 +803,51 @@ function updateFromEvent(payload: AgentJobEventPayload | null, kind: string) {
 }
 
 /**
- * Applies a job from an event or an answer in place: a new job joins at its
- * place when it matches the filters, a changed one leaves when it no longer
- * does (a finished job on the Running tab).
+ * Applies a job from an event or an answer in place: a running or queued job
+ * is in Running or Queue, a finished one joins the history at its place when
+ * it matches the filters, and leaves it when it no longer does.
  */
 function mergeJob(next: AgentJob) {
+  const activeIdx = activeJobs.value.findIndex((job) => job.id === next.id)
+  const historyIdx = jobs.value.findIndex((job) => job.id === next.id)
+  const known =
+    activeJobs.value[activeIdx] ??
+    jobs.value[historyIdx] ??
+    (detailJob.value?.id === next.id ? detailJob.value : undefined)
+  const merged = known ? mergeJobFields(known, next) : next
+  if (matchesFilters(merged, !known)) {
+    if (known) recount(known.status, merged.status)
+    else statusCounts.value = { ...statusCounts.value, [merged.status]: (statusCounts.value[merged.status] ?? 0) + 1 }
+  }
+  if (detailJob.value?.id === merged.id) detailJob.value = merged
+
+  if (isActiveStatus(merged)) {
+    if (activeIdx === -1) activeJobs.value = sortActive([...activeJobs.value, merged])
+    else activeJobs.value[activeIdx] = merged
+  } else if (activeIdx !== -1) {
+    activeJobs.value.splice(activeIdx, 1)
+  }
+
   const list = jobs.value
-  const idx = list.findIndex((job) => job.id === next.id)
-  if (idx === -1) {
-    if (!matchesView(next, true)) return
-    const at = list.findIndex((job) => compareJobs(next, job) < 0)
-    // Older than every loaded job while more pages remain: it is on a later page.
+  if (historyIdx === -1) {
+    if (!matchesView(merged, true)) return
+    const at = list.findIndex((job) => compareJobs(merged, job) < 0)
+    // Past every loaded job while more pages remain: it is on a later page.
     if (at === -1 && nextBefore.value) return
-    list.splice(at === -1 ? list.length : at, 0, next)
-    if (!ticketInfo.value[next.ticket_id]) void loadTicket(next.ticket_id)
+    list.splice(at === -1 ? list.length : at, 0, merged)
+    if (!ticketInfo.value[merged.ticket_id]) void loadTicket(merged.ticket_id)
     return
   }
-  const existing = list[idx]
-  if (!existing) return
-  const merged = mergeJobFields(existing, next)
-  recount(existing.status, merged.status)
-  if (matchesView(merged, false)) list[idx] = merged
-  else list.splice(idx, 1)
+  if (matchesView(merged, false)) list[historyIdx] = merged
+  else list.splice(historyIdx, 1)
+  if (!known && !ticketInfo.value[merged.ticket_id]) void loadTicket(merged.ticket_id)
 }
 
-// A loaded job changed status: move it between the tab counts until the next read.
+// A job changed status: move it between the tab counts until the next read.
 function recount(from: string, to: string) {
   const counts = statusCounts.value
-  if (from === to || !counts[from]) return
-  statusCounts.value = { ...counts, [from]: counts[from] - 1, [to]: (counts[to] ?? 0) + 1 }
+  if (from === to) return
+  statusCounts.value = { ...counts, [from]: Math.max(0, (counts[from] ?? 0) - 1), [to]: (counts[to] ?? 0) + 1 }
 }
 
 /** Field-level merge of an event-derived job over known state; event wins. */
@@ -938,32 +859,67 @@ function mergeJobFields(existing: AgentJob, next: AgentJob): AgentJob {
     last_message: next.last_message || existing.last_message,
     summary: next.summary || existing.summary,
     session_id: next.session_id || existing.session_id,
+    worktree_path: next.worktree_path || existing.worktree_path,
+    worktree_branch: next.worktree_branch || existing.worktree_branch,
     usage: next.usage ?? existing.usage ?? null,
   }
 }
 
-// Newest first, as the server pages them.
-const compareJobs = (a: AgentJob, b: AgentJob) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)
+// Newest first, as the server pages them; on All failed and cancelled jobs first.
+const failedRank = (job: AgentJob) => (activeTab.value === 'all' && !isFailedJob(job) ? 1 : 0)
+const compareJobs = (a: AgentJob, b: AgentJob) =>
+  failedRank(a) - failedRank(b) || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)
 
 function sortJobs(list: AgentJob[]): AgentJob[] {
   return [...list].sort(compareJobs)
 }
 
-async function toggleLogs(id: string) {
-  openLogs.value[id] = !openLogs.value[id]
-  if (!openLogs.value[id]) forgetJobLink(id)
-  // A cache entry only proves live events arrived, not that the persisted
-  // history was loaded: progress emitted before the stream went live is
-  // missing from it. Fetch on every newly-open so the server history is
-  // visible while the job is still running; loadLogs dedupes concurrent
-  // requests per job.
-  if (openLogs.value[id]) {
-    await loadLogs(id)
-  }
+// Running jobs oldest first, so a new one joins at the bottom; the queue in its order.
+function sortActive(list: AgentJob[]): AgentJob[] {
+  return [...list].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
 }
 
-function isLogsOpen(id: string) {
-  return !!openLogs.value[id]
+// The job the drawer shows: the live one of the lists, else the one picked from
+// the chain or a link.
+const selectedJobId = ref<string | null>(null)
+const detailJob = ref<AgentJob | null>(null)
+const selectedJob = computed(() => {
+  const id = selectedJobId.value
+  if (!id) return null
+  return activeJobs.value.find((job) => job.id === id) ?? jobs.value.find((job) => job.id === id) ?? detailJob.value
+})
+
+const detailInstructionsOpen = computed({
+  get: () => (selectedJobId.value ? !!instructionsOpen.value[selectedJobId.value] : false),
+  set: (value: boolean) => {
+    if (selectedJobId.value) instructionsOpen.value = { ...instructionsOpen.value, [selectedJobId.value]: value }
+  },
+})
+const detailMessageDraft = computed({
+  get: () => (selectedJobId.value ? (messageDrafts.value[selectedJobId.value] ?? '') : ''),
+  set: (value: string) => {
+    if (selectedJobId.value) messageDrafts.value = { ...messageDrafts.value, [selectedJobId.value]: value }
+  },
+})
+
+function selectJob(job: AgentJob) {
+  selectedJobId.value = job.id
+  detailJob.value = job
+  if (!ticketInfo.value[job.ticket_id]) void loadTicket(job.ticket_id)
+  // A log a live event started holds only what arrived since; read the saved one.
+  void loadLogs(job.id)
+}
+
+function closeDetail(): Promise<void> {
+  selectedJobId.value = null
+  detailJob.value = null
+  return forgetJobLink()
+}
+
+// The task panel writes its query from the current route: drop `?job=` first.
+async function openTicketFromDetail(id: string) {
+  await closeDetail()
+  openTask(id)
 }
 
 const logEvents = new Map<string, Map<number, AgentJobLogEntry>>()
@@ -1046,20 +1002,13 @@ async function confirmStopAll() {
   try {
     const response = await api.cancelAllAgentJobs()
     for (const job of response.jobs) mergeJob(job)
-    await refreshQueue()
+    await refreshActive()
     stopAllDialogOpen.value = false
   } catch (err) {
     // Keep the dialog open so the failure is visible and retry remains possible.
     stopAllError.value = errorText(err)
   } finally {
     stopAllSubmitting.value = false
-  }
-}
-
-function setMessageDraft(id: string, value: string) {
-  messageDrafts.value = {
-    ...messageDrafts.value,
-    [id]: value,
   }
 }
 
@@ -1072,7 +1021,7 @@ async function sendMessage(id: string) {
     // The input entry renders from its agent_job_input SSE echo, which
     // carries the server sequence and timestamp; a local append could not
     // participate in the sequence-keyed dedup.
-    setMessageDraft(id, '')
+    messageDrafts.value = { ...messageDrafts.value, [id]: '' }
   } catch (err) {
     error.value = errorText(err)
   }
@@ -1094,30 +1043,30 @@ function openTask(taskId: string) {
 
 const formatDate = (value?: string | null) => formatDateTime(value, { empty: 'unknown' })
 
+const JOB_EVENT_KINDS = [
+  'agent_job_started',
+  'agent_job_init',
+  'agent_job_progress',
+  'agent_job_message',
+  'agent_job_tool',
+  'agent_job_thought',
+  'agent_job_plan',
+  'agent_job_input',
+  'agent_job_question',
+  'agent_job_result',
+  'agent_job_completed',
+  'agent_job_failed',
+  'agent_job_cancelled',
+  'agent_job_paused',
+  'agent_job_orphaned',
+  'agent_job_stalled',
+]
+
 function setupSse() {
   if (sse) sse.close()
   sseUnsubscribers.splice(0).forEach((fn) => fn())
   sse = useSse('/api/events', {
-    kinds: [
-      'agent_job_started',
-      'agent_job_init',
-      'agent_job_progress',
-      'agent_job_message',
-      'agent_job_tool',
-      'agent_job_thought',
-      'agent_job_plan',
-      'agent_job_input',
-      'agent_job_question',
-      'agent_job_result',
-      'agent_job_completed',
-      'agent_job_failed',
-      'agent_job_cancelled',
-      'agent_job_paused',
-      'agent_job_orphaned',
-      'agent_job_stalled',
-      'agent_queue_changed',
-      'task_updated',
-    ].join(','),
+    kinds: [...JOB_EVENT_KINDS, 'agent_queue_changed', 'task_updated'].join(','),
   })
 
   const onTaskUpdated = (ev: MessageEvent) => {
@@ -1133,26 +1082,7 @@ function setupSse() {
   sse?.on('agent_queue_changed', scheduleQueueRefresh)
   sseUnsubscribers.push(() => sse?.off('agent_queue_changed', scheduleQueueRefresh))
 
-  const handlers = [
-    'agent_job_started',
-    'agent_job_init',
-    'agent_job_progress',
-    'agent_job_message',
-    'agent_job_tool',
-    'agent_job_thought',
-    'agent_job_plan',
-    'agent_job_input',
-    'agent_job_question',
-    'agent_job_result',
-    'agent_job_completed',
-    'agent_job_failed',
-    'agent_job_cancelled',
-    'agent_job_paused',
-    'agent_job_orphaned',
-    'agent_job_stalled',
-  ]
-
-  handlers.forEach((kind) => {
+  JOB_EVENT_KINDS.forEach((kind) => {
     const wrapped = (ev: MessageEvent) => {
       if (!ev.data) return
       try {
@@ -1177,7 +1107,7 @@ function setupSse() {
       streamOpened?.()
       return
     }
-    void refresh({ silent: true })
+    void refreshAll({ silent: true })
   })
 }
 
@@ -1201,60 +1131,47 @@ function waitForStreamOpen(): Promise<void> {
 onMounted(async () => {
   setupSse()
   clock = setInterval(() => {
-    if (jobs.value.some((job) => job.status === 'running')) now.value = Date.now()
+    if (activeJobs.value.length) now.value = Date.now()
   }, 1000)
   queuePoll = setInterval(() => {
-    if (document.visibilityState === 'visible' && movingKey.value === null) void refreshQueue()
+    if (document.visibilityState === 'visible' && movingKey.value === null) void refreshActive()
   }, QUEUE_POLL_MS)
   void loadProfiles()
   await waitForStreamOpen()
   streamOpened = null
   firstLoadStarted = true
-  await refresh()
+  await refreshAll()
   await openLinkedJob()
 })
 
-// `/agents?job=<id>` (the log's Link) opens that job's log, also when the job
-// joins the list later (a job another process runs shows up after the first load).
-// A job past the first page shows with its ticket's jobs.
-const linkedJob = ref(new URLSearchParams(window.location.search).get('job'))
-let linkedJobLookedUp = false
-watch(jobs, () => void openLinkedJob())
-
+// `/agents?job=<id>` (the log's Link) opens that job's drawer, also for a job
+// past the first page or one no list shows yet.
 async function openLinkedJob() {
-  const id = linkedJob.value
+  const id = new URLSearchParams(window.location.search).get('job')
   if (!id) return
-  if (!jobs.value.some((job) => job.id === id)) {
-    if (linkedJobLookedUp || loading.value) return
-    linkedJobLookedUp = true
-    try {
-      const { job } = await api.getAgentJob(id)
-      activeTab.value = 'all'
-      profileFilter.value = ''
-      jobSearch.value = ''
-      ticketFilter.value = job.ticket_id
-    } catch {
-      // Not found yet: a job another process runs may still join the list.
-      linkedJobLookedUp = false
-    }
+  const listed = activeJobs.value.find((job) => job.id === id) ?? jobs.value.find((job) => job.id === id)
+  if (listed) {
+    selectJob(listed)
     return
   }
-  linkedJob.value = null
-  if (!isLogsOpen(id)) await toggleLogs(id)
-  await nextTick()
-  document.getElementById(`job-${id}`)?.scrollIntoView?.({ block: 'start' })
+  try {
+    const { job } = await api.getAgentJob(id)
+    selectJob(job)
+  } catch (err) {
+    error.value = `Couldn't open job ${id}: ${errorText(err)}`
+  }
 }
 
 const router = inject(routerKey, null)
 
-// Closing the linked job's log drops `?job=` so a reload doesn't open it again (DEV-1343).
+// Closing the drawer drops `?job=` so a reload doesn't open it again (DEV-1343).
 // Through the router, so `route.query` agrees and the task panel doesn't write it back.
-function forgetJobLink(id: string) {
+async function forgetJobLink() {
   if (!router) return
   const route = router.currentRoute.value
-  if (route.query.job !== id) return
+  if (route.query.job === undefined) return
   const { job: _job, ...query } = route.query
-  void router.replace({ path: route.path, query, hash: route.hash })
+  await router.replace({ path: route.path, query, hash: route.hash })
 }
 
 onBeforeUnmount(() => {
@@ -1272,80 +1189,166 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 
-.agents-overview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-}
-
-/* DEV-1059: the queue reads as one line of text ("1 Running · 0 Queued ·
-   2 Max parallel"), not as large counters. */
-.queue-stats-card {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: baseline;
-  font-size: 13px;
-}
-
-.stat-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.stat-item + .stat-item::before {
-  content: '·';
-  margin-right: 4px;
-  color: var(--color-muted);
-}
-
-.stat-value {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-label {
-  color: var(--color-muted);
-}
-
-.queue-card {
+.agents-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.queue-card__header {
+.agents-section__header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
+  gap: 4px 10px;
 }
 
-.queue-card__title {
+.section-title {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
 }
 
-.queue-card__subtitle {
-  margin: 6px 0 0;
+.section-note {
   font-size: 13px;
-  font-weight: 600;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-empty {
+  margin: 0;
+  font-size: 13px;
   color: var(--color-muted);
 }
 
-.queue-card__state {
+.job-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.job-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(5rem, 0.6fr) 7.5rem minmax(0, 2fr) 4.5rem;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-fg);
+  font: inherit;
   font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.job-row--history {
+  grid-template-columns: 6.5rem minmax(0, 3fr) minmax(5rem, 0.8fr) 7.5rem 4.5rem;
+}
+
+.job-row:hover {
+  background: var(--color-surface);
+}
+
+.job-row:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.job-row--selected {
+  background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+}
+
+.job-row__ticket {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ticket-id {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ticket-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-row__agent {
+  font-weight: 600;
+  color: var(--color-accent-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-row__num {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.job-row__last {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.job-row__asks {
+  font-family: var(--font-sans, inherit);
+  font-weight: 600;
+  color: var(--color-warning-strong);
+}
+
+.job-row__status {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.job-row__status--completed {
+  color: var(--color-success);
+}
+
+.job-row__status--failed,
+.job-row__status--cancelled {
+  color: var(--color-danger);
+}
+
+.job-row__status--paused {
+  color: var(--color-warning);
+}
+
+.history-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .queue-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1358,6 +1361,11 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 8px 0;
   border-top: 1px solid var(--color-border);
+}
+
+.queue-row--parked {
+  display: block;
+  padding-left: 8px;
 }
 
 .queue-row__place {
@@ -1378,6 +1386,18 @@ onBeforeUnmount(() => {
 .queue-row__actions {
   display: flex;
   gap: 2px;
+}
+
+.queue-row__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.queue-row__identity .ticket-title {
+  font-weight: 600;
 }
 
 .queue-kind {
@@ -1406,35 +1426,6 @@ onBeforeUnmount(() => {
   color: var(--color-warning-strong);
 }
 
-.queue-card__hint {
-  flex-basis: 100%;
-  font-size: 13px;
-  color: var(--color-muted);
-}
-
-.queue-card__error {
-  font-size: 13px;
-  color: var(--color-danger-strong);
-}
-
-@media (max-width: 600px) {
-  .queue-row {
-    grid-template-columns: 2ch minmax(0, 1fr);
-  }
-
-  .queue-row__actions {
-    grid-column: 2;
-  }
-}
-
-.queue-row__identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .queue-row__time {
   font-size: 12px;
   color: var(--color-muted);
@@ -1446,37 +1437,30 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 
-.profile-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.profile-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-fg);
+.queue-error {
   font-size: 13px;
+  color: var(--color-danger-strong);
+}
+
+.queue-parked {
+  border-top: 1px solid var(--color-border);
+  padding-top: 8px;
+  font-size: 13px;
+}
+
+.queue-parked summary {
   cursor: pointer;
-}
-
-.profile-chip:hover,
-.profile-chip:focus-visible {
-  border-color: var(--color-accent);
-}
-
-.profile-chip__name {
-  font-weight: 600;
-}
-
-.profile-chip__meta {
   color: var(--color-muted);
+}
+
+.phase-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-pill);
+  padding: 1px 8px;
+  border: 1px solid var(--color-border);
   font-size: 12px;
+  font-weight: 500;
 }
 
 .job-filters {
@@ -1496,17 +1480,10 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.load-more {
-  display: flex;
-  justify-content: center;
-}
-
 .filter-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  border-bottom: 1px solid var(--color-border);
-  padding-bottom: 8px;
 }
 
 .filter-tab {
@@ -1541,236 +1518,6 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 
-.ticket-group-card {
-  padding: 16px;
-}
-
-.ticket-group-card__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.ticket-group-card__identity {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.ticket-group-card__title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.ticket-title {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ticket-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.ticket-status {
-  font-weight: 600;
-  color: var(--color-fg);
-}
-
-.ticket-group-card__run {
-  flex-shrink: 0;
-}
-
-.phase-trail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-}
-
-.phase-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-muted);
-}
-
-.phase-step + .phase-step::before {
-  content: '→';
-  margin-right: 4px;
-  color: var(--color-muted);
-}
-
-.phase-step::after {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-border-strong, var(--color-border));
-}
-
-.phase-step--completed::after {
-  background: var(--color-success);
-}
-
-.phase-step--running::after {
-  background: var(--color-accent);
-}
-
-.phase-step--queued::after,
-.phase-step--paused::after {
-  background: var(--color-warning);
-}
-
-.phase-step--failed::after,
-.phase-step--cancelled::after {
-  background: var(--color-danger);
-}
-
-.ticket-group-jobs {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.job-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-popover);
-  background: var(--color-surface);
-  border-left: 3px solid var(--color-border);
-  min-width: 0;
-}
-
-.job-card.job-running {
-  border-left-color: var(--color-accent);
-}
-
-.job-card.job-queued,
-.job-card.job-paused {
-  border-left-color: var(--color-warning);
-}
-
-.job-card.job-completed {
-  border-left-color: var(--color-success);
-}
-
-.job-card.job-failed,
-.job-card.job-cancelled {
-  border-left-color: var(--color-danger);
-}
-
-.job-card__top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.job-card__identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.job-card__actions {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.job-runner {
-  font-size: 13px;
-  color: var(--color-muted);
-}
-
-.job-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  font-size: 12px;
-  color: var(--color-muted);
-}
-
-.job-usage {
-  font-variant-numeric: tabular-nums;
-}
-
-.ticket-cost {
-  font-variant-numeric: tabular-nums;
-}
-
-.job-exit {
-  color: var(--color-danger);
-  font-weight: 600;
-}
-
-.branch-chip {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  color: var(--color-fg);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.job-summary {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-
-.job-summary__text {
-  font-size: 14px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.job-summary__text--tool {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--color-muted);
-  white-space: pre-wrap;
-}
-
-.ticket-group-card__title-row .chip {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.job-summary__text--clamped {
-  max-height: 4.5em;
-  overflow: hidden;
-  /* Mask: only alpha matters, so the colour is irrelevant to theming. */
-  mask-image: linear-gradient(to bottom, #000 60%, transparent);
-}
-
 .link-button {
   padding: 0;
   border: none;
@@ -1778,89 +1525,6 @@ onBeforeUnmount(() => {
   color: var(--color-accent-strong);
   font-size: 12px;
   cursor: pointer;
-}
-
-.status-chip,
-.phase-chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--radius-pill);
-  padding: 1px 8px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.status-chip {
-  font-size: 12px;
-  color: var(--color-muted);
-  background: color-mix(in oklab, var(--color-muted) 15%, transparent);
-}
-
-.status-chip.status-running {
-  color: var(--color-accent-strong);
-  background: color-mix(in oklab, var(--color-accent) 15%, transparent);
-}
-
-.status-chip.status-queued,
-.status-chip.status-paused {
-  color: var(--color-warning);
-  background: color-mix(in oklab, var(--color-warning) 15%, transparent);
-}
-
-.status-chip.status-completed {
-  color: var(--color-success);
-  background: color-mix(in oklab, var(--color-success) 15%, transparent);
-}
-
-.status-chip.status-failed,
-.status-chip.status-cancelled {
-  color: var(--color-danger);
-  background: color-mix(in oklab, var(--color-danger) 15%, transparent);
-}
-
-.phase-chip {
-  border: 1px solid var(--color-border);
-  color: var(--color-fg);
-  font-weight: 500;
-}
-
-.log-panel {
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.job-message {
-  display: flex;
-  gap: 8px;
-}
-
-.job-question {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-warning);
-  border-radius: 6px;
-}
-
-.job-question__title {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.job-question__options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.job-message :deep(input) {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .stop-all-dialog {
@@ -1889,17 +1553,30 @@ onBeforeUnmount(() => {
   gap: 8px;
 }
 
-@media (max-width: 640px) {
-  .ticket-group-card {
-    padding: 12px;
+@media (max-width: 760px) {
+  .job-row,
+  .job-row--history {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .ticket-group-card__header {
-    flex-direction: column;
+  .job-row__ticket {
+    grid-column: 1 / -1;
   }
 
-  .ticket-title {
+  .job-row__ticket .ticket-title {
     white-space: normal;
+  }
+
+  .job-row__last {
+    grid-column: 1 / -1;
+  }
+
+  .queue-row {
+    grid-template-columns: 2ch minmax(0, 1fr);
+  }
+
+  .queue-row__actions {
+    grid-column: 2;
   }
 }
 </style>

@@ -35,6 +35,7 @@ vi.mock('../api/client', () => ({
         moveAgentQueueEntry: vi.fn(),
         getAgentJobInputs: vi.fn(),
         getAgentJob: vi.fn(),
+        agentUsage: vi.fn(),
     },
 }))
 
@@ -159,6 +160,65 @@ function openSse() {
         ?.forEach((handler) => handler())
 }
 
+const ACTIVE_STATUSES = ['running', 'starting', 'queued', 'pending']
+
+/** What the server answers for a list query over these jobs: the active ones, a history tab, or a ticket's jobs. */
+function respond(list: AgentJob[], query: AgentJobListQuery = {}, extra: Record<string, unknown> = {}) {
+    let jobs = list
+    if (query.active) jobs = jobs.filter((candidate) => ACTIVE_STATUSES.includes(candidate.status))
+    else if (query.status) jobs = jobs.filter((candidate) => query.status!.split(',').includes(candidate.status))
+    if (query.ticket_id) jobs = jobs.filter((candidate) => candidate.ticket_id === query.ticket_id)
+    // Newest first, as the server lists them.
+    jobs = [...jobs].sort((a, b) => b.created_at.localeCompare(a.created_at))
+    return { jobs, ...extra }
+}
+
+/** Serve these jobs to every list request. */
+function serve(list: AgentJob[], extra: Record<string, unknown> = {}) {
+    ;(api.listAgentJobs as any).mockImplementation(async (query?: AgentJobListQuery) => respond(list, query, extra))
+}
+
+/** The queries of the history's list requests, apart from the running jobs' and a ticket's chain. */
+function historyQueries(): AgentJobListQuery[] {
+    return (api.listAgentJobs as any).mock.calls
+        .map((call: [AgentJobListQuery]) => call[0])
+        .filter((query: AgentJobListQuery) => !query.active && query.limit === 50 && query.status)
+}
+
+const lastHistoryQuery = () => {
+    const queries = historyQueries()
+    return queries[queries.length - 1]
+}
+
+/** The job rows of a section: running, queued or history. */
+function rowIds(wrapper: ReturnType<typeof mount>, testid: string) {
+    return wrapper.findAll(`[data-testid="${testid}"]`).map((row) => row.attributes('data-job-id'))
+}
+
+function rowFor(wrapper: ReturnType<typeof mount>, marker: string) {
+    const row = wrapper
+        .findAll('.job-row')
+        .find((candidate) => candidate.attributes('data-job-id') === marker || candidate.text().includes(marker))
+    expect(row, `job row ${marker}`).toBeTruthy()
+    return row!
+}
+
+function drawer(wrapper: ReturnType<typeof mount>) {
+    return wrapper.find('[data-testid="agent-job-detail"]')
+}
+
+/** Open the drawer of the job a row names. */
+async function openJob(wrapper: ReturnType<typeof mount>, marker: string) {
+    await rowFor(wrapper, marker).trigger('click')
+    await flushPromises()
+    return drawer(wrapper)
+}
+
+async function closeDrawer(wrapper: ReturnType<typeof mount>) {
+    await drawer(wrapper).get('[data-detail-close]').trigger('click')
+    await flushPromises()
+}
+
 async function mountAgentJobs() {
     // Attached mounting lets the shared modal primitive activate its dialog stack,
     // focus management and Escape handling the way a real document would.
@@ -203,12 +263,13 @@ async function pressEscape(wrapper: ReturnType<typeof mount>) {
 beforeEach(() => {
     sseCalls.splice(0)
     vi.clearAllMocks()
-    ;(api.listAgentJobs as any).mockResolvedValue({
-        jobs: [runningJob, queuedJob, completedJob],
+    serve([runningJob, queuedJob, completedJob], {
         queue_stats: { running: 1, queued: 1, max_parallel: 2 },
         status_counts: { running: 1, queued: 1, completed: 1 },
         tickets: { 'DEV-1': { title: 'Ship the parser', status: 'InProgress', assignee: '@reviewer' } },
     })
+    ;(api.agentUsage as any).mockResolvedValue({ rows: [] })
+    ;(api.getAgentJobInputs as any).mockReturnValue(new Promise(() => {}))
     ;(api.getAgentJobLogs as any).mockResolvedValue({ job: runningJob, events: [] })
     ;(api.listAgentProfiles as any).mockResolvedValue({
         profiles: [
@@ -238,11 +299,19 @@ afterEach(() => {
 })
 
 describe('AgentJobs stop-all confirmation', () => {
-    it('reads the jobs once when the page opens, after the event stream opened', async () => {
+    it('reads the history and the running jobs once each when the page opens, after the event stream opened', async () => {
         const wrapper = await mountAgentJobs()
         try {
-            expect(api.listAgentJobs).toHaveBeenCalledTimes(1)
-            expect(api.listAgentJobs).toHaveBeenCalledWith(expect.objectContaining({ limit: 50, tickets: true }))
+            expect(api.listAgentJobs).toHaveBeenCalledTimes(2)
+            expect(api.listAgentJobs).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    limit: 50,
+                    tickets: true,
+                    order: 'failed_first',
+                    status: 'failed,cancelled,paused,completed',
+                }),
+            )
+            expect(api.listAgentJobs).toHaveBeenCalledWith({ active: true, limit: 200, tickets: true })
         } finally {
             wrapper.unmount()
         }
@@ -251,7 +320,10 @@ describe('AgentJobs stop-all confirmation', () => {
     it('settles the initial loading state when stream-open reconciliation supersedes its request', async () => {
         const initial = deferred<{ jobs: AgentJob[] }>()
         const reconcile = deferred<{ jobs: AgentJob[] }>()
-        ;(api.listAgentJobs as any).mockReturnValueOnce(initial.promise).mockReturnValueOnce(reconcile.promise)
+        const history = [initial, reconcile]
+        ;(api.listAgentJobs as any).mockImplementation((query: AgentJobListQuery) =>
+            query.active ? Promise.resolve({ jobs: [] }) : history.shift()!.promise,
+        )
         const wrapper = await mountAgentJobs()
         try {
             expect(wrapper.text()).toContain('Loading jobs')
@@ -259,9 +331,9 @@ describe('AgentJobs stop-all confirmation', () => {
             reconcile.resolve({ jobs: [] })
             await flushPromises()
             expect(wrapper.text()).not.toContain('Loading jobs')
-            initial.resolve({ jobs: [runningJob] })
+            initial.resolve({ jobs: [completedJob] })
             await flushPromises()
-            expect(wrapper.findAll('.job-card')).toHaveLength(0)
+            expect(wrapper.findAll('.job-row')).toHaveLength(0)
         } finally {
             wrapper.unmount()
         }
@@ -270,7 +342,10 @@ describe('AgentJobs stop-all confirmation', () => {
     it('reports a superseding initial reconciliation failure instead of a permanent loader or false empty success', async () => {
         const initial = deferred<{ jobs: AgentJob[] }>()
         const reconcile = deferred<{ jobs: AgentJob[] }>()
-        ;(api.listAgentJobs as any).mockReturnValueOnce(initial.promise).mockReturnValueOnce(reconcile.promise)
+        const history = [initial, reconcile]
+        ;(api.listAgentJobs as any).mockImplementation((query: AgentJobListQuery) =>
+            query.active ? Promise.resolve({ jobs: [] }) : history.shift()!.promise,
+        )
         const wrapper = await mountAgentJobs()
         try {
             openSse()
@@ -363,9 +438,9 @@ describe('AgentJobs stop-all confirmation', () => {
         await flushPromises()
 
         expect(dialog(wrapper).exists()).toBe(false)
-        // The returned job list replaces the page state and the queue stats refresh.
-        expect(wrapper.text()).toContain('cancelled')
-        expect(api.listAgentJobs).toHaveBeenCalledTimes(2)
+        // The stopped jobs join the history and the running jobs and the queue are read again.
+        expect(wrapper.get('[data-testid="agent-history"]').text()).toContain('✕ Stopped')
+        expect(api.listAgentJobs).toHaveBeenCalledTimes(3)
         wrapper.unmount()
     })
 
@@ -447,12 +522,13 @@ describe('AgentJobs stop-all confirmation', () => {
     it('keeps single-job cancel immediate without any confirmation dialog', async () => {
         const wrapper = await mountAgentJobs()
 
-        const stop = wrapper.findAll('button').find((candidate) => candidate.text() === 'Stop')!
+        const detail = await openJob(wrapper, 'job-running')
+        const stop = detail.findAll('button').find((candidate) => candidate.text() === 'Stop')!
         await stop.trigger('click')
         await flushPromises()
 
         expect(api.cancelAgentJob).toHaveBeenCalledWith('job-running')
-        expect(dialog(wrapper).exists()).toBe(false)
+        expect(wrapper.find('.stop-all-dialog').exists()).toBe(false)
         expect(api.cancelAllAgentJobs).not.toHaveBeenCalled()
         wrapper.unmount()
     })
@@ -484,7 +560,7 @@ describe('AgentJobs live synchronization', () => {
         list.resolve({ jobs: [], queue_stats: null })
         await flushPromises()
 
-        expect(wrapper.findAll('.job-card').length).toBe(1)
+        expect(rowIds(wrapper, 'agent-running-job')).toEqual(['job-live'])
         expect(wrapper.text()).toContain('live-marker')
         wrapper.unmount()
     })
@@ -497,17 +573,16 @@ describe('AgentJobs live synchronization', () => {
             agent: 'late-marker',
             created_at: '2026-10-08T10:09:00.000Z',
         })
-        ;(api.listAgentJobs as any)
-            .mockResolvedValueOnce({ jobs: [], queue_stats: null })
-            .mockResolvedValueOnce({ jobs: [lateJob], queue_stats: { running: 1, queued: 0, max_parallel: 2 } })
+        serve([], { queue_stats: null })
         const wrapper = await mountAgentJobs()
-        expect(wrapper.findAll('.job-card').length).toBe(0)
+        expect(wrapper.findAll('.job-row').length).toBe(0)
 
+        serve([lateJob], { queue_stats: { running: 1, queued: 0, max_parallel: 2 } })
         openSse()
         await flushPromises()
 
-        expect(api.listAgentJobs).toHaveBeenCalledTimes(2)
-        expect(wrapper.findAll('.job-card').length).toBe(1)
+        expect(api.listAgentJobs).toHaveBeenCalledTimes(4)
+        expect(rowIds(wrapper, 'agent-running-job')).toEqual(['job-late'])
         expect(wrapper.text()).toContain('late-marker')
         wrapper.unmount()
     })
@@ -518,25 +593,15 @@ describe('AgentJobs log sequence join', () => {
     const logJobB = job('job-logs-b', { agent: 'logs-beta', created_at: '2026-10-08T10:20:02.000Z' })
 
     function listJobs(...jobs: AgentJob[]) {
-        ;(api.listAgentJobs as any).mockResolvedValue({
-            jobs,
-            queue_stats: { running: jobs.length, queued: 0, max_parallel: 2 },
-        })
+        serve(jobs, { queue_stats: { running: jobs.length, queued: 0, max_parallel: 2 } })
     }
 
-    function cardFor(wrapper: ReturnType<typeof mount>, marker: string) {
-        const card = wrapper.findAll('.job-card').find((candidate) => candidate.text().includes(marker))
-        expect(card, `job card ${marker}`).toBeTruthy()
-        return card!
-    }
-
+    /** Open the job's drawer, or close it when it shows that job. */
     async function clickLogsToggle(wrapper: ReturnType<typeof mount>, marker: string) {
-        const card = cardFor(wrapper, marker)
-        const label = card.find('.log-panel').exists() ? 'Hide logs' : 'Show logs'
-        const button = card.findAll('button').find((candidate) => candidate.text() === label)
-        expect(button, `${label} button`).toBeTruthy()
-        await button!.trigger('click')
-        await flushPromises()
+        const id = rowFor(wrapper, marker).attributes('data-job-id')
+        const open = drawer(wrapper)
+        if (open.exists() && open.attributes('data-job-id') === id) await closeDrawer(wrapper)
+        else await openJob(wrapper, marker)
     }
 
     function logEntry(kind: string, sequence: number, at: string, message?: string): AgentJobLogEntry {
@@ -548,8 +613,12 @@ describe('AgentJobs log sequence join', () => {
         emitSse(kind, { id: 'job-logs-a', ticket_id: 'DEV-1', ...payload })
     }
 
-    function panelText(wrapper: ReturnType<typeof mount>, marker = 'logs-alpha') {
-        return cardFor(wrapper, marker).find('.log-panel').text()
+    function logPanel(wrapper: ReturnType<typeof mount>) {
+        return drawer(wrapper).get('section[aria-label="Log"]')
+    }
+
+    function panelText(wrapper: ReturnType<typeof mount>) {
+        return logPanel(wrapper).text()
     }
 
     function occurrences(text: string, needle: string) {
@@ -565,7 +634,7 @@ describe('AgentJobs log sequence join', () => {
         try {
             await clickLogsToggle(wrapper, 'logs-alpha')
             expect(panelText(wrapper)).toContain('Loading logs')
-            const panel = cardFor(wrapper, 'logs-alpha').find('.log-panel')
+            const panel = logPanel(wrapper)
             const placeholder = panel.findAll('button').find((candidate) => candidate.text() === 'Instructions')
             expect(placeholder, 'Instructions button while loading').toBeTruthy()
             await placeholder!.trigger('click')
@@ -574,7 +643,7 @@ describe('AgentJobs log sequence join', () => {
             logs.resolve({ job: logJobA, events: [logEntry('agent_job_started', 1, '2026-10-08T10:20:01.100Z')] })
             await flushPromises()
 
-            const after = cardFor(wrapper, 'logs-alpha').find('.log-panel')
+            const after = logPanel(wrapper)
             expect(after.find('.job-log').exists()).toBe(true)
             const toggle = after.get('.job-log__instructions')
             expect(toggle.text()).toBe('Hide instructions')
@@ -604,14 +673,19 @@ describe('AgentJobs log sequence join', () => {
         const wrapper = await mountAgentJobs()
         try {
             await clickLogsToggle(wrapper, 'logs-alpha')
+            expect(drawer(wrapper).find('[data-testid="agent-t3-thread"]').exists()).toBe(false)
+            await clickLogsToggle(wrapper, 'logs-alpha')
             await clickLogsToggle(wrapper, 'logs-t3')
 
-            expect(cardFor(wrapper, 'logs-alpha').find('[data-testid="agent-t3-thread"]').exists()).toBe(false)
-            const row = cardFor(wrapper, 'logs-t3').get('[data-testid="agent-t3-thread"]')
+            const row = drawer(wrapper).get('[data-testid="agent-t3-thread"]')
             expect(row.get('[data-testid="agent-t3-thread-state"]').text()).toBe('Running')
             expect(row.get('a').attributes('href')).toBe('https://t3.example.com/threads/env-1/thread-1')
-            expect(api.getAgentJobT3Thread).toHaveBeenCalledTimes(1)
-            expect(api.getAgentJobT3Thread).toHaveBeenCalledWith('job-logs-t3')
+            // The Teleport stub remounts the drawer's content as the modal renders, so
+            // only which job is asked about is checked here.
+            expect(api.getAgentJobT3Thread).toHaveBeenCalled()
+            expect(new Set((api.getAgentJobT3Thread as any).mock.calls.map((call: [string]) => call[0]))).toEqual(
+                new Set(['job-logs-t3']),
+            )
         } finally {
             wrapper.unmount()
         }
@@ -647,7 +721,7 @@ describe('AgentJobs log sequence join', () => {
             expect(api.getAgentJobLogs).toHaveBeenCalledWith('job-logs-a')
             expect(panelText(wrapper)).toContain('phase one complete')
             expect(panelText(wrapper)).toContain('runner ready')
-            expect(cardFor(wrapper, 'logs-alpha').find('.status-chip').text()).toBe('running')
+            expect(drawer(wrapper).get('[data-testid="agent-job-detail-status"]').text()).toBe('running')
         } finally {
             wrapper.unmount()
         }
@@ -844,7 +918,7 @@ describe('AgentJobs log sequence join', () => {
 
             await clickLogsToggle(wrapper, 'logs-alpha')
 
-            const rows = cardFor(wrapper, 'logs-alpha').findAll('.log-row')
+            const rows = logPanel(wrapper).findAll('.log-row')
             expect(rows.map((row) => row.text())).toEqual([
                 expect.stringContaining('Job started'),
                 expect.stringContaining('ord-twenty'),
@@ -894,7 +968,7 @@ describe('AgentJobs log sequence join', () => {
 
             const text = panelText(wrapper)
             // Every overlapped sequence appears exactly once.
-            const messages = cardFor(wrapper, 'logs-alpha')
+            const messages = logPanel(wrapper)
                 .findAll('.log-message')
                 .map((row) => row.text())
             expect(messages.filter((message) => message === 'bulk-900')).toHaveLength(1)
@@ -1056,8 +1130,8 @@ describe('AgentJobs log sequence join', () => {
                 sequence: 1,
                 at: '2026-10-08T10:20:02.100Z',
             })
-            await clickLogsToggle(wrapper, 'logs-alpha')
-            await clickLogsToggle(wrapper, 'logs-beta')
+            await openJob(wrapper, 'logs-alpha')
+            await openJob(wrapper, 'logs-beta')
             expect(api.getAgentJobLogs).toHaveBeenCalledWith('job-logs-a')
             expect(api.getAgentJobLogs).toHaveBeenCalledWith('job-logs-b')
             expect(api.getAgentJobLogs).toHaveBeenCalledTimes(2)
@@ -1069,16 +1143,18 @@ describe('AgentJobs log sequence join', () => {
                 events: [logEntry('agent_job_progress', 4, '2026-10-08T10:20:03.000Z', 'beta history')],
             })
             await flushPromises()
-            expect(panelText(wrapper, 'logs-beta')).toContain('beta history')
-            expect(panelText(wrapper, 'logs-alpha')).toContain('Loading logs')
+            expect(panelText(wrapper)).toContain('beta history')
+            await openJob(wrapper, 'logs-alpha')
+            expect(panelText(wrapper)).toContain('Loading logs')
+            expect(api.getAgentJobLogs).toHaveBeenCalledTimes(2)
 
             alpha.resolve({
                 job: logJobA,
                 events: [logEntry('agent_job_progress', 7, '2026-10-08T10:20:04.000Z', 'alpha history')],
             })
             await flushPromises()
-            expect(panelText(wrapper, 'logs-alpha')).toContain('alpha history')
-            expect(panelText(wrapper, 'logs-beta')).toContain('beta history')
+            expect(panelText(wrapper)).toContain('alpha history')
+            expect(panelText(wrapper)).not.toContain('beta history')
         } finally {
             wrapper.unmount()
         }
@@ -1086,42 +1162,163 @@ describe('AgentJobs log sequence join', () => {
 })
 
 describe('AgentJobs page context and actions', () => {
-    it('shows the ticket title, status and assignee next to its jobs', async () => {
+    it('shows each job in its section with its ticket, and the ticket status and assignee in the drawer', async () => {
         const wrapper = await mountAgentJobs()
         try {
-            await flushPromises()
             // DEV-1325: the job list names the tickets; no request per ticket.
             expect(api.getTask).not.toHaveBeenCalled()
-            const header = wrapper.find('.ticket-group-card__header').text()
-            expect(header).toContain('Ship the parser')
-            expect(header).toContain('InProgress')
-            expect(header).toContain('@reviewer')
-            expect(wrapper.findAll('.phase-step')).toHaveLength(3)
+            expect(rowIds(wrapper, 'agent-running-job')).toEqual(['job-running'])
+            expect(rowIds(wrapper, 'agent-queued-job')).toEqual(['job-queued'])
+            expect(rowIds(wrapper, 'agent-history-job')).toEqual(['job-done'])
+            expect(wrapper.get('[data-testid="agent-running-job"]').text()).toContain('Ship the parser')
+            expect(wrapper.get('[data-testid="agent-history-job"]').text()).toContain('✓ Done')
+
+            const detail = await openJob(wrapper, 'job-running')
+            expect(detail.get('[data-testid="agent-job-detail-ticket"]').text()).toBe('InProgress · @reviewer')
+            expect(detail.get('.job-detail__title').text()).toBe('Ship the parser')
+            // The chain is the ticket's jobs, oldest first, the shown one marked.
+            const steps = detail.findAll('.job-chain__step')
+            expect(steps).toHaveLength(3)
+            expect(steps[1]!.attributes('aria-current')).toBe('true')
+            expect(api.listAgentJobs).toHaveBeenCalledWith({ ticket_id: 'DEV-1', limit: 50 })
         } finally {
             wrapper.unmount()
         }
     })
 
-    it('lists the configured profiles with their run settings', async () => {
+    it('shows the related tickets of the job ticket with their title and status', async () => {
+        ;(api.getTask as any).mockImplementation(async (id: string) =>
+            id === 'DEV-1'
+                ? {
+                      id,
+                      title: 'Ship the parser',
+                      status: 'InProgress',
+                      relationships: { depends_on: ['DEV-2'], related: ['DEV-404'] },
+                  }
+                : id === 'DEV-2'
+                  ? { id, title: 'Lexer', status: 'Done' }
+                  : Promise.reject(new Error('not found')),
+        )
         const wrapper = await mountAgentJobs()
         try {
-            const chips = wrapper.findAll('.profile-chip').map((chip) => chip.text())
-            expect(chips[0]).toContain('@implement')
-            expect(chips[0]).toContain('claude · sonnet, high effort')
-            expect(chips[1]).toContain('codex · read-only')
+            const detail = await openJob(wrapper, 'job-running')
+            const rows = detail
+                .findAll('.related-row')
+                .map((row) => row.findAll('span, button').map((part) => part.text()))
+            expect(rows).toEqual([
+                ['Depends on', 'DEV-2', 'Lexer', 'Done'],
+                ['Related', 'DEV-404', '', 'not found'],
+            ])
         } finally {
             wrapper.unmount()
         }
     })
 
-    it('starts a run from the dialog, prefilled from the ticket group', async () => {
+    it("says so in the drawer when the ticket or its jobs can't be read", async () => {
+        const wrapper = await mountAgentJobs()
+        try {
+            ;(api.getTask as any).mockRejectedValue(new Error('ticket gone'))
+            ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) =>
+                query.ticket_id ? Promise.reject(new Error('jobs unreadable')) : respond([], query),
+            )
+            const detail = await openJob(wrapper, 'job-running')
+            expect(detail.get('[data-testid="agent-job-detail-chain"]').text()).toContain(
+                "Couldn't read the ticket's jobs: jobs unreadable",
+            )
+            expect(detail.get('[data-testid="agent-job-detail-related"]').text()).toContain(
+                "Couldn't read the ticket: ticket gone",
+            )
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('switches the drawer to a step of the chain and closes it for the ticket panel', async () => {
+        const wrapper = await mountAgentJobs()
+        try {
+            const detail = await openJob(wrapper, 'job-running')
+            await detail.findAll('.job-chain__step')[0]!.trigger('click')
+            await flushPromises()
+            expect(drawer(wrapper).attributes('data-job-id')).toBe('job-done')
+            expect(api.getAgentJobLogs).toHaveBeenLastCalledWith('job-done')
+
+            await drawer(wrapper).get('[data-testid="agent-job-detail-open-ticket"]').trigger('click')
+            await flushPromises()
+            expect(drawer(wrapper).exists()).toBe(false)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it("keeps a queued job's age current while nothing runs", async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+        vi.setSystemTime(new Date('2026-10-08T10:00:02.000Z'))
+        serve([queuedJob])
+        const wrapper = await mountAgentJobs()
+        const age = () => wrapper.get('[data-testid="agent-queued-job"] .job-row__num').text()
+        try {
+            expect(age()).toBe('now')
+            vi.advanceTimersByTime(10_000)
+            await flushPromises()
+            expect(age()).toBe('10 seconds ago')
+        } finally {
+            wrapper.unmount()
+            vi.useRealTimers()
+        }
+    })
+
+    it('lists the configured profiles with their run settings, jobs, failures and cost', async () => {
+        ;(api.agentUsage as any).mockResolvedValue({
+            rows: [
+                { key: 'reviewer', jobs: 4, failed: 1, cancelled: 0, cost_usd: 1.5 },
+                { key: 'retired', jobs: 2, failed: 0, cancelled: 0, cost_usd: 0 },
+                { key: '(none)', jobs: 9, failed: 0, cancelled: 0 },
+            ],
+        })
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(api.agentUsage).toHaveBeenCalledWith(expect.objectContaining({ group: 'profile' }))
+            const rows = wrapper.findAll('[data-testid="agent-profile-row"]')
+            expect(rows.map((row) => row.attributes('data-profile'))).toEqual(['reviewer', 'retired', 'implement'])
+            expect(rows[0]!.text()).toContain('codex · read-only')
+            expect(rows[0]!.text()).toContain('25%')
+            expect(rows[0]!.text()).toContain('$1.50')
+            expect(rows[2]!.text()).toContain('claude · sonnet, high effort')
+            // A profile no longer configured has no Run button.
+            expect(rows[1]!.find('button').exists()).toBe(false)
+
+            await rows[2]!.get('button[aria-label="Run @implement"]').trigger('click')
+            await flushPromises()
+            const dialog = wrapper.get('[data-testid="agent-run-dialog"]')
+            expect(dialog.find('#agent-run-agent').attributes('data-value')).toBe('@implement')
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it("says so when the profiles' usage can't be read", async () => {
+        ;(api.agentUsage as any).mockRejectedValue(new Error('usage unreadable'))
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(wrapper.get('[data-testid="agent-profiles"]').text()).toContain(
+                "Couldn't read the usage history: usage unreadable",
+            )
+            expect(wrapper.findAll('[data-testid="agent-profile-row"]')).toHaveLength(2)
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('starts a run from the dialog, prefilled from the job', async () => {
         const started = job('job-new', { agent: 'reviewer', created_at: '2026-10-08T11:00:00.000Z' })
         ;(api.runAgentJob as any).mockResolvedValue({ job: started })
         const wrapper = await mountAgentJobs()
         try {
-            const runAgain = wrapper.findAll('button').find((button) => button.text() === 'Run again')!
+            const detail = await openJob(wrapper, 'job-running')
+            const runAgain = detail.findAll('button').find((button) => button.text() === 'Run again')!
             await runAgain.trigger('click')
             await flushPromises()
+            expect(drawer(wrapper).exists()).toBe(false)
             const dialog = wrapper.find('[data-testid="agent-run-dialog"]')
             expect(dialog.exists()).toBe(true)
             expect((dialog.find('#agent-run-ticket').element as HTMLInputElement).value).toBe('DEV-1')
@@ -1136,7 +1333,7 @@ describe('AgentJobs page context and actions', () => {
             )
             expect((api.runAgentJob as any).mock.calls[0][0]).not.toHaveProperty('model')
             expect(wrapper.find('[data-testid="agent-run-dialog"]').exists()).toBe(false)
-            expect(wrapper.findAll('.job-card')).toHaveLength(4)
+            expect(rowIds(wrapper, 'agent-running-job')).toEqual(['job-running', 'job-new'])
         } finally {
             wrapper.unmount()
         }
@@ -1159,7 +1356,7 @@ describe('AgentJobs page context and actions', () => {
     })
 
     it('shows each tool call as its own labelled row', async () => {
-        ;(api.listAgentJobs as any).mockResolvedValue({ jobs: [runningJob], queue_stats: null })
+        serve([runningJob])
         ;(api.getAgentJobLogs as any).mockResolvedValue({
             job: runningJob,
             events: [
@@ -1171,23 +1368,21 @@ describe('AgentJobs page context and actions', () => {
         })
         const wrapper = await mountAgentJobs()
         try {
-            const toggle = wrapper.findAll('button').find((button) => button.text() === 'Show logs')!
-            await toggle.trigger('click')
-            await flushPromises()
+            const detail = await openJob(wrapper, 'job-running')
             // Old "Tool: …" lines between two messages fold into one row, each call inside it.
-            const group = wrapper.get('details.log-group--tools')
+            const group = detail.get('details.log-group--tools')
             expect(group.get('.log-group__text').text()).toBe('2 tool calls')
             expect(group.findAll('.tool-call__what').map((what) => what.text())).toEqual([
                 'Bash: npm test',
                 'Read: src/a.rs',
             ])
-            expect(wrapper.get('.log-list').text()).toContain('All green.')
+            expect(detail.get('.log-list').text()).toContain('All green.')
         } finally {
             wrapper.unmount()
         }
     })
 
-    it('keeps the card line when a tool finishes, as the server does', async () => {
+    it('keeps the row line when a tool finishes, as the server does', async () => {
         const wrapper = await mountAgentJobs()
         try {
             const tool = (status: string, message: string, sequence: number) =>
@@ -1199,7 +1394,7 @@ describe('AgentJobs page context and actions', () => {
                     message,
                     tool: { id: 't1', title: message, status },
                 })
-            const line = () => wrapper.find('.job-summary').text()
+            const line = () => wrapper.get('[data-job-id="job-tool"] .job-row__last').text()
 
             tool('running', 'Bash: npm test', 1)
             await flushPromises()
@@ -1217,12 +1412,12 @@ describe('AgentJobs page context and actions', () => {
         }
     })
 
-    it('keeps the card line through a takeover and a stall, as the server does (DEV-1013)', async () => {
+    it('keeps the row line through a takeover and a stall, as the server does (DEV-1013)', async () => {
         const wrapper = await mountAgentJobs()
         try {
             const emit = (kind: string, message: string, sequence: number) =>
                 emitSse(kind, { id: 'job-warn', ticket_id: 'DEV-1', status: 'running', sequence, message })
-            const line = () => wrapper.find('.job-summary').text()
+            const line = () => wrapper.get('[data-job-id="job-warn"] .job-row__last').text()
 
             emit('agent_job_progress', 'Running checks', 1)
             await flushPromises()
@@ -1231,7 +1426,7 @@ describe('AgentJobs page context and actions', () => {
             emit('agent_job_orphaned', 'Owner exited; taken over', 2)
             emit('agent_job_stalled', 'No output for 10m', 3)
             await flushPromises()
-            expect(wrapper.find('.log-panel').exists()).toBe(false)
+            expect(drawer(wrapper).exists()).toBe(false)
             expect(line()).toBe('Running checks')
         } finally {
             wrapper.unmount()
@@ -1241,8 +1436,13 @@ describe('AgentJobs page context and actions', () => {
     // DEV-1325: the server filters, counts and pages; the page sends what is chosen.
     it('asks the server for the jobs the search, agent, ticket and tab leave', async () => {
         const all = [
-            job('job-a', { ticket_id: 'DEV-1', agent: 'review', last_message: 'Parser reviewed' }),
-            job('job-b', { ticket_id: 'DEV-2', agent: 'fix', created_at: '2026-10-08T10:00:05.000Z' }),
+            job('job-a', { ticket_id: 'DEV-1', agent: 'review', status: 'completed', last_message: 'Parser reviewed' }),
+            job('job-b', {
+                ticket_id: 'DEV-2',
+                agent: 'fix',
+                status: 'completed',
+                created_at: '2026-10-08T10:00:05.000Z',
+            }),
             job('job-c', {
                 ticket_id: 'DEV-2',
                 agent: 'fix',
@@ -1251,6 +1451,7 @@ describe('AgentJobs page context and actions', () => {
             }),
         ]
         ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) => {
+            if (query.active) return { jobs: [], queue_stats: null }
             const matching = all.filter(
                 (candidate) =>
                     (!query.q || (candidate.last_message ?? '').toLowerCase().includes(query.q)) &&
@@ -1263,54 +1464,67 @@ describe('AgentJobs page context and actions', () => {
             const listed = matching.filter(
                 (candidate) => !query.status || query.status.split(',').includes(candidate.status),
             )
-            return {
-                jobs: query.limit === 0 ? [] : listed,
-                status_counts,
-                agents: ['fix', 'review'],
-                queue_stats: null,
-            }
+            return { jobs: listed, status_counts, agents: ['fix', 'review'] }
         })
         const typed = () => new Promise((resolve) => setTimeout(resolve, 350)).then(flushPromises)
         const wrapper = await mountAgentJobs()
         try {
-            const cards = () => wrapper.findAll('article.job-card').map((card) => card.attributes('id'))
-            expect(cards()).toHaveLength(3)
-            expect(api.listAgentJobs).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 50, tickets: true }))
+            const history = () => rowIds(wrapper, 'agent-history-job')
+            // All shows the failed jobs first, then the newest.
+            expect(history()).toEqual(['job-c', 'job-b', 'job-a'])
+            expect(lastHistoryQuery()).toEqual(expect.objectContaining({ limit: 50, order: 'failed_first' }))
             const agents = wrapper.findAll('select[aria-label="Agent"] option').map((option) => option.text())
             expect(agents).toEqual(['All agents', '@fix', '@review'])
 
             await wrapper.get('input[aria-label="Search jobs"]').setValue('reviewed')
             await typed()
-            expect(api.listAgentJobs).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'reviewed', limit: 50 }))
-            expect(cards()).toEqual(['job-job-a'])
+            expect(lastHistoryQuery()).toEqual(expect.objectContaining({ q: 'reviewed', limit: 50 }))
+            expect(history()).toEqual(['job-a'])
             expect(wrapper.findAll('.filter-tab')[0]?.text()).toBe('All 1')
 
             await wrapper.get('button.link-button').trigger('click')
             await typed()
             await wrapper.get('select[aria-label="Agent"]').setValue('fix')
             await flushPromises()
-            expect(cards()).toEqual(['job-job-b', 'job-job-c'])
+            expect(history()).toEqual(['job-c', 'job-b'])
 
             const failedTab = wrapper.findAll('.filter-tab').find((tab) => tab.text().startsWith('Failed'))!
             expect(failedTab.text()).toBe('Failed 1')
             await failedTab.trigger('click')
             await flushPromises()
-            expect(api.listAgentJobs).toHaveBeenLastCalledWith(
-                expect.objectContaining({ agent: 'fix', status: 'failed,cancelled' }),
-            )
-            expect(cards()).toEqual(['job-job-c'])
+            expect(lastHistoryQuery()).toEqual(expect.objectContaining({ agent: 'fix', status: 'failed,cancelled' }))
+            expect(lastHistoryQuery()).not.toHaveProperty('order', 'failed_first')
+            expect(history()).toEqual(['job-c'])
 
-            // A job an event starts doesn't join the Failed tab, nor a filter it doesn't match.
+            // A job an event starts is in Running, not in the history, nor in its counts.
             emitSse('agent_job_started', { id: 'job-new', ticket_id: 'DEV-3', agent: 'fix', status: 'running' })
             await flushPromises()
-            expect(cards()).toEqual(['job-job-c'])
+            expect(history()).toEqual(['job-c'])
+            expect(rowIds(wrapper, 'agent-running-job')).toEqual(['job-new'])
+            expect(failedTab.text()).toBe('Failed 1')
 
             await wrapper.findAll('.filter-tab')[0]!.trigger('click')
             await wrapper.get('select[aria-label="Agent"]').setValue('')
             await wrapper.get('input[aria-label="Ticket"]').setValue('DEV-2')
             await typed()
-            expect(api.listAgentJobs).toHaveBeenLastCalledWith(expect.objectContaining({ ticket_id: 'DEV-2' }))
-            expect(cards()).toEqual(['job-job-b', 'job-job-c'])
+            expect(lastHistoryQuery()).toEqual(expect.objectContaining({ ticket_id: 'DEV-2' }))
+            expect(history()).toEqual(['job-c', 'job-b'])
+        } finally {
+            wrapper.unmount()
+        }
+    })
+
+    it('puts a job that fails while All is shown with the failures', async () => {
+        const done = job('job-ok', { status: 'completed', created_at: '2026-10-08T09:00:00.000Z' })
+        serve([runningJob, done], { status_counts: { running: 1, completed: 1 } })
+        const wrapper = await mountAgentJobs()
+        try {
+            emitSse('agent_job_failed', { id: 'job-running', ticket_id: 'DEV-1', status: 'failed', exit_code: 1 })
+            await flushPromises()
+            expect(rowIds(wrapper, 'agent-running-job')).toEqual([])
+            expect(rowIds(wrapper, 'agent-history-job')).toEqual(['job-running', 'job-ok'])
+            const tabs = wrapper.findAll('.filter-tab').map((tab) => tab.text())
+            expect(tabs).toEqual(['All 2', 'Failed 1', 'Completed 1'])
         } finally {
             wrapper.unmount()
         }
@@ -1318,52 +1532,70 @@ describe('AgentJobs page context and actions', () => {
 
     it('loads older jobs page by page', async () => {
         const newer = job('job-newer', { status: 'completed', created_at: '2026-10-08T10:00:09.000Z' })
-        const older = job('job-older', { status: 'completed', created_at: '2026-10-07T10:00:00.000Z' })
+        const older = job('job-older', {
+            ticket_id: 'DEV-5',
+            status: 'completed',
+            created_at: '2026-10-07T10:00:00.000Z',
+        })
         ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) =>
-            query.before
-                ? {
-                      jobs: [older],
-                      status_counts: { completed: 2 },
-                      tickets: { 'DEV-1': { title: 'Old', status: 'Done' } },
-                  }
-                : { jobs: [newer], status_counts: { completed: 2 }, next_before: '2026-10-08T10:00:09.000Z|job-newer' },
+            query.active
+                ? { jobs: [] }
+                : query.before
+                  ? {
+                        jobs: [older],
+                        status_counts: { completed: 2 },
+                        tickets: { 'DEV-5': { title: 'Old', status: 'Done' } },
+                    }
+                  : {
+                        jobs: [newer],
+                        status_counts: { completed: 2 },
+                        next_before: '1|2026-10-08T10:00:09.000Z|job-newer',
+                    },
         )
         const wrapper = await mountAgentJobs()
         try {
-            const cards = () => wrapper.findAll('article.job-card').map((card) => card.attributes('id'))
-            expect(cards()).toEqual(['job-job-newer'])
+            expect(rowIds(wrapper, 'agent-history-job')).toEqual(['job-newer'])
+            expect(wrapper.get('.history-footer').text()).toContain('1 of 2')
             await wrapper.get('[data-testid="agent-jobs-load-more"]').trigger('click')
             await flushPromises()
             expect(api.listAgentJobs).toHaveBeenLastCalledWith(
-                expect.objectContaining({ limit: 50, before: '2026-10-08T10:00:09.000Z|job-newer' }),
+                expect.objectContaining({ limit: 50, before: '1|2026-10-08T10:00:09.000Z|job-newer' }),
             )
-            expect(cards()).toEqual(['job-job-older', 'job-job-newer'])
+            expect(rowIds(wrapper, 'agent-history-job')).toEqual(['job-newer', 'job-older'])
             expect(wrapper.find('[data-testid="agent-jobs-load-more"]').exists()).toBe(false)
-            expect(wrapper.find('.ticket-group-card__header').text()).toContain('Old')
+            expect(wrapper.get('[data-job-id="job-older"]').text()).toContain('Old')
         } finally {
             wrapper.unmount()
         }
     })
 
-    it('shows a linked job past the first page with its ticket', async () => {
+    it('opens the drawer of a linked job past the first page', async () => {
         window.history.replaceState(null, '', '/agents?job=job-old')
         const old = job('job-old', { ticket_id: 'DEV-9', status: 'completed' })
         ;(api.getAgentJob as any).mockResolvedValue({ job: old })
-        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) => ({
-            jobs: query.ticket_id === 'DEV-9' ? [old] : [runningJob],
-            queue_stats: null,
-        }))
+        serve([runningJob])
         ;(api.getAgentJobLogs as any).mockResolvedValue({
             job: old,
             events: [{ kind: 'agent_job_message', sequence: 1, at: '2026-10-08T10:00:01.000Z', message: 'Old run.' }],
         })
         const wrapper = await mountAgentJobs()
         try {
-            await new Promise((resolve) => setTimeout(resolve, 350))
-            await flushPromises()
             expect(api.getAgentJob).toHaveBeenCalledWith('job-old')
-            expect((wrapper.get('input[aria-label="Ticket"]').element as HTMLInputElement).value).toBe('DEV-9')
-            expect(wrapper.get('.log-list').text()).toContain('Old run.')
+            expect(drawer(wrapper).attributes('data-job-id')).toBe('job-old')
+            expect(drawer(wrapper).get('.log-list').text()).toContain('Old run.')
+        } finally {
+            window.history.replaceState(null, '', '/')
+            wrapper.unmount()
+        }
+    })
+
+    it("says so when a linked job can't be read", async () => {
+        window.history.replaceState(null, '', '/agents?job=job-gone')
+        ;(api.getAgentJob as any).mockRejectedValue(new Error('no such job'))
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(wrapper.get('[role="alert"]').text()).toBe("Couldn't open job job-gone: no such job")
+            expect(drawer(wrapper).exists()).toBe(false)
         } finally {
             window.history.replaceState(null, '', '/')
             wrapper.unmount()
@@ -1372,22 +1604,22 @@ describe('AgentJobs page context and actions', () => {
 
     it('opens the log of the job its link names', async () => {
         window.history.replaceState(null, '', '/agents?job=job-linked')
-        ;(api.listAgentJobs as any).mockResolvedValue({ jobs: [job('job-linked')], queue_stats: null })
+        serve([job('job-linked')])
         ;(api.getAgentJobLogs as any).mockResolvedValue({
             job: job('job-linked'),
             events: [{ kind: 'agent_job_message', sequence: 1, at: '2026-10-08T10:00:01.000Z', message: 'Linked.' }],
         })
         const wrapper = await mountAgentJobs()
         try {
-            await flushPromises()
-            expect(wrapper.get('.log-list').text()).toContain('Linked.')
+            expect(api.getAgentJob).not.toHaveBeenCalled()
+            expect(drawer(wrapper).get('.log-list').text()).toContain('Linked.')
         } finally {
             window.history.replaceState(null, '', '/')
             wrapper.unmount()
         }
     })
 
-    it('drops the job link when its log closes, not when another job closes (DEV-1343)', async () => {
+    it('keeps the job link while the drawer is open and drops it when the drawer closes (DEV-1343)', async () => {
         window.history.replaceState(null, '', '/agents?job=job-linked&tab=all#top')
         const router = createRouter({
             history: createWebHistory(),
@@ -1399,26 +1631,15 @@ describe('AgentJobs page context and actions', () => {
         ;(api.listAgentJobs as any).mockResolvedValue({ jobs: [linked, other], queue_stats: null })
         ;(api.getAgentJobLogs as any).mockResolvedValue({ job: linked, events: [] })
         const wrapper = mount(AgentJobs, { attachTo: document.body, global: { stubs, plugins: [router] } })
-        const hideLogs = (id: string) =>
-            wrapper
-                .get(`#job-${id}`)
-                .findAll('button')
-                .find((button) => button.text() === 'Hide logs')!
-                .trigger('click')
         try {
             await flushPromises()
-            await wrapper
-                .get('#job-job-other')
-                .findAll('button')
-                .find((button) => button.text() === 'Show logs')!
-                .trigger('click')
-            await flushPromises()
-            await hideLogs('job-other')
-            await flushPromises()
+            expect(drawer(wrapper).attributes('data-job-id')).toBe('job-linked')
+            await openJob(wrapper, 'job-other')
+            expect(drawer(wrapper).attributes('data-job-id')).toBe('job-other')
             expect(window.location.search).toBe('?job=job-linked&tab=all')
 
-            await hideLogs('job-linked')
-            await flushPromises()
+            await closeDrawer(wrapper)
+            expect(drawer(wrapper).exists()).toBe(false)
             expect(window.location.pathname + window.location.search + window.location.hash).toBe('/agents?tab=all#top')
             expect(router.currentRoute.value.query).toEqual({ tab: 'all' })
         } finally {
@@ -1430,15 +1651,11 @@ describe('AgentJobs page context and actions', () => {
     it('offers the message box for running agent sessions, not for commands', async () => {
         const commandJob = job('job-command', { runner: 'command', created_at: '2026-10-08T10:00:05.000Z' })
         const claudeJob = job('job-claude', { runner: 'claude', created_at: '2026-10-08T10:00:06.000Z' })
-        ;(api.listAgentJobs as any).mockResolvedValue({ jobs: [commandJob, claudeJob], queue_stats: null })
+        serve([commandJob, claudeJob])
         const wrapper = await mountAgentJobs()
         try {
-            for (const button of wrapper.findAll('button').filter((b) => b.text() === 'Show logs')) {
-                await button.trigger('click')
-            }
-            await flushPromises()
-            const boxes = wrapper.findAll('.job-card').map((card) => card.find('.job-message').exists())
-            expect(boxes).toEqual([false, true])
+            expect((await openJob(wrapper, 'job-command')).find('.job-message').exists()).toBe(false)
+            expect((await openJob(wrapper, 'job-claude')).find('.job-message').exists()).toBe(true)
         } finally {
             wrapper.unmount()
         }
@@ -1456,17 +1673,19 @@ describe('AgentJobs page context and actions', () => {
                 ],
             },
         })
-        ;(api.listAgentJobs as any).mockResolvedValue({ jobs: [asking], queue_stats: null })
+        serve([asking])
         ;(api.answerAgentJob as any).mockResolvedValue({ accepted: true, job: { ...asking, question: null } })
         const wrapper = await mountAgentJobs()
         try {
-            const question = wrapper.find('.job-question')
+            expect(rowFor(wrapper, 'job-asking').text()).toContain('Asks: Edit notes.md')
+            const question = (await openJob(wrapper, 'job-asking')).find('.job-question')
             expect(question.text()).toContain('The agent asks: Edit notes.md')
             const reject = question.findAll('button').find((button) => button.text() === 'Reject')
             await reject!.trigger('click')
             await flushPromises()
             expect(api.answerAgentJob).toHaveBeenCalledWith({ id: 'job-asking', request: 'req-1', option: 'reject' })
             expect(wrapper.find('.job-question').exists()).toBe(false)
+            expect(rowFor(wrapper, 'job-asking').text()).not.toContain('Asks:')
         } finally {
             wrapper.unmount()
         }
@@ -1497,7 +1716,7 @@ describe('AgentJobs setup when no agents exist', () => {
 
             expect(api.addAgentProfile).toHaveBeenCalledWith({ name: 'implement', runner: 'codex', project: 'APP' })
             expect(wrapper.find('[data-testid="agent-setup"]').exists()).toBe(false)
-            expect(wrapper.find('.profile-chip').text()).toContain('@implement')
+            expect(wrapper.get('[data-testid="agent-profile-row"]').attributes('data-profile')).toBe('implement')
         } finally {
             wrapper.unmount()
         }
@@ -1528,8 +1747,7 @@ describe('AgentJobs setup when no agents exist', () => {
 
 describe('AgentJobs queue of every process (DEV-771)', () => {
     it('lists the waiting tickets in queue order with what they wait for', async () => {
-        ;(api.listAgentJobs as any).mockResolvedValue({
-            jobs: [runningJob, queuedJob],
+        serve([runningJob, queuedJob], {
             queue_stats: { running: 2, queued: 4, max_parallel: 2 },
             status_counts: { running: 1, queued: 1 },
             queue: {
@@ -1580,9 +1798,8 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
         const wrapper = await mountAgentJobs()
         try {
             // DEV-865: 1 queued job and 3 waiting tickets; the job waiting for prerequisites doesn't count.
-            expect(wrapper.find('.queue-stats-card').text()).toContain('4 Queued')
-            const queuedTab = wrapper.findAll('.filter-tab').find((tab) => tab.text().startsWith('Queued'))!
-            expect(queuedTab.find('.tab-count').text()).toBe('4')
+            expect(wrapper.get('[data-testid="agent-queue-count"]').text()).toBe('4 waiting · starts top first')
+            expect(rowIds(wrapper, 'agent-queued-job')).toEqual(['job-queued'])
             const entries = wrapper.findAll('[data-testid="agent-queue-entry"]')
             expect(entries.map((entry) => entry.find('.chip').text())).toEqual(['DEV-7', 'DEV-3', 'DEV-4'])
             expect(entries[0]!.text()).toContain('@fix')
@@ -1595,20 +1812,15 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
             const parked = wrapper.findAll('[data-testid="agent-queue-parked"]')
             expect(parked).toHaveLength(1)
             expect(parked[0]!.text()).toContain('DEV-8')
-
-            await queuedTab.trigger('click')
-            expect(wrapper.find('[data-testid="agent-queue"]').exists()).toBe(true)
-            expect(wrapper.findAll('[data-testid="agent-queue-parked"]')).toHaveLength(1)
-            expect(wrapper.text()).not.toContain('No queued jobs')
-            const completedTab = wrapper.findAll('.filter-tab').find((tab) => tab.text().startsWith('Completed'))!
-            await completedTab.trigger('click')
-            expect(wrapper.find('[data-testid="agent-queue"]').exists()).toBe(false)
+            expect(wrapper.get('[data-testid="agent-queue-parked-group"] summary').text()).toBe(
+                'Waiting for prerequisites 1',
+            )
         } finally {
             wrapper.unmount()
         }
     })
 
-    it('counts the waiting tickets in the All and Queued tabs as the top counts do (DEV-798)', async () => {
+    it('counts the waiting tickets, not the ones held back for prerequisites (DEV-798)', async () => {
         const entry = (ticket_id: string) => ({
             ticket_id,
             agent: 'fix',
@@ -1616,8 +1828,7 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
             attempts: 0,
             waits_for: 'waiting for a free slot',
         })
-        ;(api.listAgentJobs as any).mockResolvedValue({
-            jobs: [],
+        serve([], {
             queue_stats: { running: 0, queued: 3, max_parallel: 2 },
             queue: {
                 worker_state: 'active',
@@ -1630,37 +1841,20 @@ describe('AgentJobs queue of every process (DEV-771)', () => {
         })
         const wrapper = await mountAgentJobs()
         try {
-            const count = (label: string) =>
-                wrapper
-                    .findAll('.filter-tab')
-                    .find((tab) => tab.text().startsWith(label))!
-                    .find('.tab-count')
-                    .text()
-            expect(wrapper.find('.queue-stats-card').text()).toContain('3 Queued')
-            expect(count('All')).toBe('4')
-            expect(count('Queued')).toBe('3')
-            expect(count('Running')).toBe('0')
+            expect(wrapper.get('[data-testid="agent-queue-count"]').text()).toBe('3 waiting · starts top first')
+            expect(wrapper.get('[data-testid="agent-running"]').text()).toContain('Nothing is running.')
         } finally {
             wrapper.unmount()
         }
     })
-})
 
-describe('AgentJobs Max parallel stat (DEV-856)', () => {
-    it.each([
-        [0, '0', 'Max parallel (paused)'],
-        [null, '∞', 'Max parallel'],
-        [3, '3', 'Max parallel'],
-    ])('shows max_parallel %s as %s', async (maxParallel, value, label) => {
-        ;(api.listAgentJobs as any).mockResolvedValue({
-            jobs: [],
-            queue_stats: { running: 0, queued: 0, max_parallel: maxParallel },
-        })
+    it('says when nothing waits', async () => {
+        serve([completedJob], { queue: { worker_state: 'active', pending: [], waiting_for_prerequisites: [] } })
         const wrapper = await mountAgentJobs()
         try {
-            const stat = wrapper.findAll('.queue-stats-card .stat-item')[2]!
-            expect(stat.find('.stat-value').text()).toBe(value)
-            expect(stat.find('.stat-label').text()).toBe(label)
+            expect(wrapper.get('[data-testid="agent-queue-count"]').text()).toBe('0 waiting')
+            expect(wrapper.get('[data-testid="agent-queue"]').text()).toContain('Nothing waits.')
+            expect(wrapper.find('[data-testid="agent-queue-parked-group"]').exists()).toBe(false)
         } finally {
             wrapper.unmount()
         }
@@ -1698,11 +1892,7 @@ describe('AgentJobs queue order and moves (DEV-786)', () => {
         wrapper.findAll('[data-testid="agent-queue-entry"]').map((item) => item.find('.chip').text())
 
     beforeEach(() => {
-        ;(api.listAgentJobs as any).mockResolvedValue({
-            jobs: [],
-            queue_stats: { running: 0, queued: 4, max_parallel: 1 },
-            queue: overview(pending),
-        })
+        serve([], { queue_stats: { running: 0, queued: 4, max_parallel: 1 }, queue: overview(pending) })
     })
 
     it('shows each entry with its place, kind and priority, and which moves it allows', async () => {
@@ -1755,7 +1945,7 @@ describe('AgentJobs queue order and moves (DEV-786)', () => {
             await row(wrapper, 'DEV-13').get('[data-testid="agent-queue-move-up"]').trigger('click')
             await flushPromises()
 
-            expect(wrapper.get('.queue-card [role="alert"]').text()).toContain(
+            expect(wrapper.get('[data-testid="agent-queue"] [role="alert"]').text()).toContain(
                 "Couldn't move DEV-13: DEV-13's job is starting",
             )
             expect(order(wrapper)).toEqual(['DEV-14', 'DEV-15', 'DEV-13', 'DEV-11'])

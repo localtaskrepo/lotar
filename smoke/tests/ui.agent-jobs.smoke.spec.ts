@@ -117,12 +117,6 @@ async function waitForTaskRowText(page: import('@playwright/test').Page, taskLab
     throw new Error(`Timed out after ${JOB_END_LIMIT_MS}ms waiting for task ${taskLabel} to include ${expected}`);
 }
 
-async function waitForTicketChip(page: import('@playwright/test').Page, taskId: string) {
-    const ticketChip = page.locator('button.chip', { hasText: taskId }).first();
-    await ticketChip.waitFor({ state: 'visible', timeout: 20_000 });
-    return ticketChip;
-}
-
 async function waitForText(page: import('@playwright/test').Page, selector: string, expected: string) {
     const deadline = Date.now() + WAIT_BUDGET_MS;
     while (Date.now() < deadline) {
@@ -133,6 +127,18 @@ async function waitForText(page: import('@playwright/test').Page, selector: stri
         await page.waitForTimeout(250);
     }
     throw new Error(`Timed out waiting for ${selector} to include ${expected}`);
+}
+
+// The job drawer (DEV-1327) and its log.
+const DETAIL = '[data-testid="agent-job-detail"]';
+const LOG = `${DETAIL} section[aria-label="Log"]`;
+
+// Opens the drawer of the first row in a section (running, queued or history) that shows `text`.
+async function openJobRow(page: import('@playwright/test').Page, testId: string, text: string) {
+    const row = page.getByTestId(testId).filter({ hasText: text }).first();
+    await row.waitFor({ state: 'visible', timeout: WAIT_BUDGET_MS });
+    await row.click();
+    await page.locator(DETAIL).waitFor({ state: 'visible', timeout: 15_000 });
 }
 
 async function startJobViaApi(serverUrl: string, ticketId: string, agent: string, prompt: string) {
@@ -241,12 +247,12 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         const heading = await page.textContent('h1');
                         expect(heading).toContain('Agents');
 
-                        // Queue stats should render
-                        await page.waitForSelector('.queue-stats-card', { timeout: 10_000 });
-                        const statsText = await page.textContent('.queue-stats-card');
-                        expect(statsText).toContain('Running');
-                        expect(statsText).toContain('Queued');
-                        expect(statsText).toContain('Max parallel');
+                        // Running now, the queue and the history, each its own section (DEV-1327).
+                        await page.getByTestId('agent-history').waitFor({ timeout: 10_000 });
+                        expect(await page.getByTestId('agent-running').textContent()).toContain('Nothing is running.');
+                        expect(await page.getByTestId('agent-queue-count').textContent()).toBe('0 waiting');
+                        expect(await page.getByTestId('agent-queue-state-slots').textContent()).toContain('running');
+                        expect(await page.getByTestId('agent-profile-row').count()).toBe(1);
                     });
                 } finally {
                     await server.stop();
@@ -289,7 +295,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                             (await rows.locator('.chip').allTextContents()).map((text) => text.trim());
                         expect(await order()).toEqual([high.id, medium.id, low.id]);
                         // The stats count the same entries the list shows.
-                        expect(await page.locator('.stat-value.queued').textContent()).toBe('3');
+                        expect(await page.getByTestId('agent-queue-count').textContent()).toBe(
+                            '3 waiting · starts top first',
+                        );
                         const reviewRow = page.locator(
                             `[data-testid="agent-queue-entry"][data-ticket-id="${medium.id}"]`,
                         );
@@ -409,11 +417,10 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await waitForJobStatusViaApi(server.url, task.id, 'completed');
 
                     await withPage(`${server.url}/agents`, async (page) => {
-                        // Wait for the job card to appear
-                        await page.waitForSelector('.job-card', { timeout: 15_000 });
-                        const cardText = await page.textContent('.job-card');
-                        expect(cardText).toContain('completed');
-                        expect(await (await waitForTicketChip(page, task.id)).count()).toBe(1);
+                        const row = page.getByTestId('agent-history-job').first();
+                        await row.waitFor({ timeout: 15_000 });
+                        expect(await row.textContent()).toContain('✓ Done');
+                        expect(await row.textContent()).toContain(task.id);
                     });
                 } finally {
                     await server.stop();
@@ -461,15 +468,21 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             const server = await startLotarServer(workspace);
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
-                    const cards = page.locator('article.job-card');
+                    const cards = page.getByTestId('agent-history-job');
                     await waitUntil('the first page of jobs', 15_000, async () => (await cards.count()) === 50);
                     const tab = (label: string) =>
                         page.locator('.filter-tab', { hasText: label }).locator('.tab-count');
                     expect(await tab('All').textContent()).toBe('55');
                     expect(await tab('Failed').textContent()).toBe('11');
-                    expect(await page.locator('.ticket-title', { hasText: 'Ticket with a long history' }).count()).toBe(
-                        1,
+                    expect(await page.locator('.history-footer').textContent()).toContain('50 of 55');
+                    // Failures first (DEV-1327): the 11 failed jobs, newest first, then the rest.
+                    const statuses = (await cards.locator('.job-row__status').allTextContents()).map((text) =>
+                        text.trim(),
                     );
+                    expect(statuses.slice(0, 11)).toEqual(Array(11).fill('✕ Failed'));
+                    expect(statuses.slice(11).every((text) => text === '✓ Done')).toBe(true);
+                    expect(await cards.first().getAttribute('data-job-id')).toBe('job-history-50');
+                    expect(await cards.first().textContent()).toContain('Ticket with a long history');
 
                     await page.click('[data-testid="agent-jobs-load-more"]');
                     await waitUntil('the older jobs', 15_000, async () => (await cards.count()) === 55);
@@ -503,9 +516,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await waitForJobStatusViaApi(server.url, task.id, 'completed');
 
                     await withPage(`${server.url}/agents`, async (page) => {
-                        await page.waitForSelector('.job-card', { timeout: 15_000 });
-                        await page.getByRole('button', { name: 'Show logs', exact: true }).click();
-                        // While the logs load, the card shows its own Instructions button. This test checks the
+                        await openJobRow(page, 'agent-history-job', task.id);
+                        // While the logs load, the drawer shows its own Instructions button. This test checks the
                         // button in the loaded log's header, so wait for that header first.
                         const header = page.locator('.job-log__header');
                         await header.waitFor({ state: 'visible', timeout: 15_000 });
@@ -572,7 +584,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     await waitForJobStatusViaApi(server.url, task.id, 'completed');
 
                     await withPage(`${server.url}/agents`, async (page) => {
-                        await page.waitForSelector('.job-card', { timeout: 15_000 });
+                        const row = page.getByTestId('agent-history-job').filter({ hasText: task.id });
+                        await row.waitFor({ timeout: 15_000 });
                         let releaseLogs = () => {};
                         const logsHeld = new Promise<void>((resolve) => (releaseLogs = resolve));
                         await page.route('**/api/jobs/logs?**', async (route) => {
@@ -580,7 +593,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                             await route.continue();
                         });
 
-                        await page.getByRole('button', { name: 'Show logs', exact: true }).click();
+                        await row.click();
                         await page.getByText('Loading logs…').waitFor();
                         await page.getByRole('button', { name: 'Instructions', exact: true }).click();
                         await page.getByRole('table', { name: 'Settings' }).waitFor({ state: 'visible' });
@@ -616,7 +629,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     expect(await page.locator('.filter-tab').count()).toBe(0);
                     await panel.locator('#agent-setup-name').fill('helper');
                     await panel.getByRole('button', { name: 'Add agent', exact: true }).click();
-                    await page.locator('.profile-chip', { hasText: '@helper' }).waitFor({ timeout: 10_000 });
+                    await page
+                        .locator('[data-testid="agent-profile-row"][data-profile="helper"]')
+                        .waitFor({ timeout: 10_000 });
                     expect(await panel.count()).toBe(0);
                 });
                 const profiles = await (await fetch(`${server.url}/api/agents/profiles`)).json();
@@ -650,10 +665,9 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                             .toBe('@mock');
                         await dialog.getByRole('button', { name: 'Start job', exact: true }).click();
 
-                        await page.waitForSelector('.job-card.job-completed', { timeout: 20_000 });
-                        await expect
-                            .poll(() => page.locator('.ticket-group-card__header').first().textContent())
-                            .toContain('Dialog started job');
+                        const row = page.getByTestId('agent-history-job').first();
+                        await expect.poll(() => row.textContent(), { timeout: 20_000 }).toContain('✓ Done');
+                        expect(await row.textContent()).toContain('Dialog started job');
                         expect(await dialog.count()).toBe(0);
                     });
                     const jobs = await fetchJobsViaApi(server.url, task.id);
@@ -702,38 +716,36 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                         await page.waitForSelector('.filter-tab', { timeout: 15_000 });
 
                         const tabs = await page.$$eval('.filter-tab', (els) => els.map((el) => el.textContent.trim()));
-                        expect(tabs.some((t) => t.includes('All'))).toBe(true);
-                        expect(tabs.some((t) => t.includes('Running'))).toBe(true);
-                        expect(tabs.some((t) => t.includes('Completed'))).toBe(true);
-                        expect(tabs.some((t) => t.includes('Failed'))).toBe(true);
+                        expect(tabs.map((tab) => tab.replace(/\s*\d+$/, ''))).toEqual(['All', 'Failed', 'Completed']);
 
-                        const completedCards = page.locator('.job-card.job-completed');
-                        const failedCards = page.locator('.job-card.job-failed');
+                        const rows = page.getByTestId('agent-history-job');
+                        const completedCards = rows.filter({ hasText: '✓ Done' });
+                        const failedCards = rows.filter({ hasText: '✕ Failed' });
                         await waitUntil(
-                            'both job cards to render with terminal statuses',
+                            'both job rows to render with terminal statuses',
                             20_000,
                             async () => (await completedCards.count()) === 1 && (await failedCards.count()) === 1,
                         );
 
                         await page.click('.filter-tab:has-text("Completed")');
                         await waitUntil(
-                            'the failed job card to be removed by the Completed filter',
+                            'the failed job row to be removed by the Completed filter',
                             5_000,
                             async () => (await failedCards.count()) === 0,
                         );
                         expect(await completedCards.count()).toBe(1);
-                        expect(
-                            await page.locator('button.chip', { hasText: completedTask.id }).first().isVisible(),
-                        ).toBe(true);
-                        expect(await page.locator('button.chip', { hasText: failedTask.id }).count()).toBe(0);
+                        expect(await completedCards.textContent()).toContain(completedTask.id);
+                        expect(await rows.filter({ hasText: failedTask.id }).count()).toBe(0);
 
                         // Switching back to All restores the unfiltered list.
                         await page.click('.filter-tab:has-text("All")');
                         await waitUntil(
-                            'both job cards to return on the All filter',
+                            'both job rows to return on the All filter',
                             5_000,
                             async () => (await completedCards.count()) === 1 && (await failedCards.count()) === 1,
                         );
+                        // Failures first.
+                        expect(await rows.first().textContent()).toContain(failedTask.id);
                     });
                 } finally {
                     await server.stop();
@@ -774,12 +786,13 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     const jobStartedAt = Date.now();
                     await startJobViaApi(server.url, task.id, 'slow', 'Stream the logs slowly');
                     const startReturnedAfterMs = Date.now() - jobStartedAt;
-                    await page.waitForSelector('.job-card', { timeout: WAIT_BUDGET_MS });
+                    // The running job shows in Running now; its row opens the drawer (DEV-1327).
+                    await page.getByTestId('agent-running-job').waitFor({ timeout: WAIT_BUDGET_MS });
                     const cardObservedAfterMs = Date.now() - jobStartedAt;
-                    await page.click('button:has-text("Show logs")');
+                    await openJobRow(page, 'agent-running-job', task.id);
                     const logsOpenedAfterMs = Date.now() - jobStartedAt;
 
-                    const liveLogText = await waitForText(page, '.log-panel', 'phase one');
+                    const liveLogText = await waitForText(page, LOG, 'phase one');
                     const phaseObservedAfterMs = Date.now() - jobStartedAt;
                     expect(liveLogText).toContain('phase one');
 
@@ -814,16 +827,19 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
 
                     await gate.release();
 
-                    const completedLogText = await waitForText(page, '.log-panel', 'phase one / phase two done');
+                    const completedLogText = await waitForText(page, LOG, 'phase one / phase two done');
                     expect(completedLogText).toContain('phase one / phase two done');
                     await waitForJobStatusViaApi(server.url, task.id, 'completed');
-                    await page.getByRole('button', { name: 'Hide logs', exact: true }).click();
+                    await waitForText(page, `${DETAIL} [data-testid="agent-job-detail-status"]`, 'completed');
+                    await page.locator(`${DETAIL} [data-detail-close]`).click();
+                    await page.locator(DETAIL).waitFor({ state: 'detached' });
+                    // The finished job moved to the history; reopening it loads the log again.
                     const reopenedSnapshot = page.waitForResponse(
                         (response) => new URL(response.url()).pathname === '/api/jobs/logs',
                     );
-                    await page.getByRole('button', { name: 'Show logs', exact: true }).click();
+                    await openJobRow(page, 'agent-history-job', task.id);
                     expect((await reopenedSnapshot).ok()).toBe(true);
-                    await waitForText(page, '.log-panel', 'phase one / phase two done');
+                    await waitForText(page, LOG, 'phase one / phase two done');
                     expect(
                         await page.locator('.log-message').filter({ hasText: 'phase one / phase two done' }).count(),
                     ).toBe(1);
@@ -857,7 +873,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
         }
     });
 
-    it('groups multiple jobs for the same ticket into one card', { retry: 2 }, async () => {
+    it("shows a ticket's jobs as a chain in the drawer, with its related tickets (DEV-1327)", async () => {
         const agents = await createFixtureAgents({ mock: {} }, 'lotar-smoke-agents-grouped-');
 
         try {
@@ -866,7 +882,10 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             });
 
             try {
-                const task = await workspace.addTask('Grouped jobs test', { args: ['-p', 'UIAG'] });
+                const parent = await workspace.addTask('Grouped jobs parent', { args: ['-p', 'UIAG'] });
+                const task = await workspace.addTask('Grouped jobs test', {
+                    args: ['-p', 'UIAG', '--parent', parent.id],
+                });
                 const server = await startLotarServer(workspace);
 
                 try {
@@ -877,8 +896,33 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     expect(await waitForCompletedJobCountViaApi(server.url, task.id, 2)).toBeGreaterThanOrEqual(2);
 
                     await withPage(`${server.url}/agents`, async (page) => {
-                        expect(await (await waitForTicketChip(page, task.id)).count()).toBe(1);
-                        expect(await page.locator('.job-card').count()).toBe(2);
+                        const rows = page.getByTestId('agent-history-job').filter({ hasText: task.id });
+                        await waitUntil('both jobs in the history', 15_000, async () => (await rows.count()) === 2);
+                        const [newer, older] = await rows.evaluateAll((els) =>
+                            els.map((el) => el.getAttribute('data-job-id')),
+                        );
+                        await rows.last().click();
+                        const detail = page.locator(DETAIL);
+                        await expect.poll(() => detail.getAttribute('data-job-id')).toBe(older);
+                        const steps = detail.locator('.job-chain__step');
+                        await expect.poll(() => steps.count()).toBe(2);
+                        // The chain runs oldest first and marks the job the drawer shows.
+                        expect(await steps.nth(0).getAttribute('aria-current')).toBe('true');
+                        await steps.nth(1).click();
+                        await expect.poll(() => detail.getAttribute('data-job-id')).toBe(newer);
+                        expect(await steps.nth(1).getAttribute('aria-current')).toBe('true');
+
+                        const related = detail.locator('.related-row');
+                        await expect.poll(() => related.count()).toBe(1);
+                        expect(await related.textContent()).toContain(parent.id);
+                        expect(await related.textContent()).toContain('Grouped jobs parent');
+
+                        // Open ticket closes the drawer and opens the ticket panel.
+                        await detail.getByTestId('agent-job-detail-open-ticket').click();
+                        await detail.waitFor({ state: 'detached' });
+                        await expect
+                            .poll(() => page.locator('.task-panel').textContent(), { timeout: 15_000 })
+                            .toContain('Grouped jobs test');
                     });
                 } finally {
                     await server.stop();
@@ -1040,6 +1084,10 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                     });
                     const trigger = page.getByRole('button', { name: 'Stop all', exact: true });
                     await page.setViewportSize({ width: 1280, height: 900 });
+                    // A queued job's age fits its column instead of running into the next one.
+                    const queuedAge = page.getByTestId('agent-queued-job').locator('.job-row__num').first();
+                    await expect.poll(() => queuedAge.textContent(), { timeout: 15_000 }).toMatch(/ago$/);
+                    expect(await queuedAge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
                     await trigger.click();
                     const dialog = page.getByRole('dialog', { name: 'Stop all agent jobs', exact: true });
                     await dialog.waitFor({ state: 'visible' });
@@ -1114,13 +1162,14 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
                     await startJobViaApi(server.url, task.id, 'asker', 'Edit the notes');
-                    const question = page.locator('.job-question');
+                    await openJobRow(page, 'agent-running-job', task.id);
+                    const question = page.locator(`${DETAIL} .job-question`);
                     await question.waitFor({ timeout: WAIT_BUDGET_MS });
                     expect(await question.textContent()).toContain('The agent asks: Edit notes.md');
                     await question.getByRole('button', { name: 'Allow', exact: true }).click();
                     await waitForJobStatusViaApi(server.url, task.id, 'completed');
                     await page.locator('.job-question').waitFor({ state: 'detached', timeout: WAIT_BUDGET_MS });
-                    await waitForText(page, '.job-card', 'Permission: allow');
+                    await waitForText(page, LOG, 'Permission: allow');
                 });
             } finally {
                 await server.stop();
@@ -1148,7 +1197,7 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                 line({ type: 'event', kind, at, sequence, ...(message ? { message } : {}) });
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
-                    await page.waitForSelector('.queue-stats-card', { timeout: 15_000 });
+                    await page.getByTestId('agent-history').waitFor({ timeout: 15_000 });
                     await fs.outputFile(
                         log,
                         line({
@@ -1162,20 +1211,24 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                             event('agent_job_started', 1) +
                             event('agent_job_message', 2, 'Reading the ticket'),
                     );
-                    await waitForTicketChip(page, task.id);
-                    await page.click('button:has-text("Show logs")');
-                    await waitForText(page, '.log-panel', 'Reading the ticket');
+                    await openJobRow(page, 'agent-running-job', task.id);
+                    await waitForText(page, LOG, 'Reading the ticket');
 
                     // Lines appended once the panel shows the log arrive only live.
                     await fs.appendFile(log, event('agent_job_progress', 3, 'Bash: npm test'));
-                    await waitForText(page, '.log-panel', 'npm test');
+                    await waitForText(page, LOG, 'npm test');
                     await fs.appendFile(
                         log,
                         line({ type: 'status', status: 'completed', at, exit_code: 0 }) +
                             event('agent_job_completed', 4, 'Finished elsewhere'),
                     );
-                    await waitForText(page, '.log-panel', 'Finished elsewhere');
-                    await waitForText(page, '.job-card', 'completed');
+                    await waitForText(page, LOG, 'Finished elsewhere');
+                    await waitForText(page, `${DETAIL} [data-testid="agent-job-detail-status"]`, 'completed');
+                    // The finished job left Running now for the history.
+                    expect(await page.getByTestId('agent-running-job').count()).toBe(0);
+                    expect(await page.getByTestId('agent-history-job').getAttribute('data-job-id')).toBe(
+                        'job-elsewhere-1',
+                    );
                 });
             } finally {
                 await server.stop();
@@ -1233,8 +1286,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                 );
                 await withPage(`${server.url}/agents?job=job-log-seek-1`, async (page) => {
                     await page.setViewportSize({ width: 1440, height: 900 });
-                    await waitForText(page, '.log-panel', 'All green.');
-                    const panel = page.locator('.log-panel');
+                    await waitForText(page, LOG, 'All green.');
+                    const panel = page.locator(LOG);
                     const list = panel.locator('.log-list');
                     // Scroll to the top, so the match starts below the list's visible part.
                     await list.evaluate((el) => (el.scrollTop = 0));
@@ -1306,8 +1359,8 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                 );
                 await withPage(`${server.url}/agents?job=job-log-view-1`, async (page) => {
                     // The link opens the job's log.
-                    await waitForText(page, '.log-panel', 'One test fails');
-                    const panel = page.locator('.log-panel');
+                    await waitForText(page, LOG, 'One test fails');
+                    const panel = page.locator(LOG);
                     await expect
                         .poll(() => panel.locator('.log-group--tools .log-group__text').first().textContent())
                         .toBe('3 commands · 1 failed');

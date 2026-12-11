@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T21:16:49.662528+00:00
-modified: 2026-12-11T22:35:30.633248+00:00
+modified: 2026-12-11T22:56:10.429848+00:00
 relationships:
   depends_on:
   - DEV-1341
@@ -66,6 +66,39 @@ comments:
     - The run still failed on sizes and request counts (active jobs 3.6 MB, agents page 1657 requests). These are expected from 0.16.14, which predates DEV-1337 and DEV-1325. They are not time checks and are outside this ticket.
     - The fix comment has no Predicts / Must not change / Check on lines, though the change is to a check (STD-390). The diff keeps CI enforcement, so this doesn't block.
     - No minor findings filed.
+- date: 2026-12-11T22:56:08.994093+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1345` is in `main`.
+
+    - Rebased `agent/DEV-1345` onto `main` (`938fba730eab`): `2369814e7ab9`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `2369814e7ab9`: https://github.com/localtaskrepo/lotar/actions/runs/48891612873
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1345` onto `main` (`56942bbd9090`): `e9f1556abff0`
+    - The CI run passed on `2369814e7ab9`, and the rebase onto `main` was clean: `e9f1556abff0` landed without a new run
+    - Fast-forwarded `main` to `e9f1556abff0`
+    - Amended the pending `.tasks` changes into the merged commit: `6d48457f2cbc`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7e5d6e3ee
+      what: 'DEV-1337 Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
+    - hash: 7b79e7580
+      what: DEV-1344 Activity feed cuts change values of exactly 200 characters to 199 and an ellipsis
+    - hash: 56942bbd9
+      what: DEV-1232 t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
+    - hash: 6d48457f2
+      what: DEV-1345 Perf budget spec fails a local smoke run under agent load when the worktree has only a release binary
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48891612873, on `2369814e7ab9` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48891612873, on `2369814e7ab9` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48891612873, on `2369814e7ab9` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e15340c3b6c83f27404d619add25dc5d2e1e36ad530f9ad04073ec5f1508ebc
 description: |-
@@ -76,6 +109,7 @@ description: |-
   - [ ] CI still enforces the times with the 2x margin.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-11T21:16:50.735498+00:00
   actor: claude
@@ -161,3 +195,9 @@ history:
   - field: tags
     old: backend, review-passed
     new: backend
+- at: 2026-12-11T22:56:10.429848+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending

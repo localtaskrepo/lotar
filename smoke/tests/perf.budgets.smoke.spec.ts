@@ -110,9 +110,10 @@ const PAGES: readonly PageBudget[] = [
     {
         label: 'agents',
         path: '/agents',
-        data: 'article.job-card',
+        data: 'button.job-row',
         firstDataMs: 1_000,
-        requests: 6,
+        // DEV-1327: Running now reads `/api/jobs?active=true` apart from the history page.
+        requests: 7,
         ticket: 'DEV-1335',
     },
 ];
