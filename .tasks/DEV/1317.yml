@@ -1,14 +1,16 @@
 title: 'Agent assignment: the prerequisites-blocked and check-failed branches queue a job without a ticket-named step watch'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T20:53:24.909187+00:00
-modified: 2026-12-11T00:39:47.030857+00:00
+modified: 2026-12-11T01:01:35.343582+00:00
 relationships:
   related:
   - DEV-1316
+  - DEV-1324
+  - DEV-1309
+  - DEV-1321
 comments:
 - date: 2026-12-10T21:58:12.359705+00:00
   author: claude
@@ -91,8 +93,44 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48678961456, on `e1d198eede73` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-11T00:41:10.385251+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `bfe4ff4e9` on GitHub
+
+    - LoTaR had fast-forwarded `main` to `a57444d8d`; its push was refused because `origin/main` moved to `0b79b3837` (DEV-1324), which was already in the rebase
+    - Amended the newer `.tasks` changes into the merged commit: `bfe4ff4e9`
+    - `git push` passed its hook and landed `0b79b3837..bfe4ff4e9`
+    - Checks: not rerun; CI run 48678961456 passed on `e1d198e`, and the rebase onto `0b79b3837` was clean
+    - No rules or profiles changed: `lotar trust` not needed
+  report:
+    commits:
+    - hash: bfe4ff4e9
+      what: DEV-1317 step watches on the prerequisites-blocked, check-failed and loop-guard paths
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48678961456 on e1d198e; a57444d is a clean rebase of it
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48678961456 on e1d198e; a57444d is a clean rebase of it
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/48678961456 on e1d198e; a57444d is a clean rebase of it
+- date: 2026-12-11T01:00:48.514971+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: bfe4ff4e9f315258c60e399251cbdff1c9c55612
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76772b362c86ed34f577c1f6f2e7642e79dcfffd071fb10d95aa358fb96b600e
+releases:
+- 29
 description: |-
   ## Found
   DEV-1316 names each slow step of `tell_agent` and of the job start after an assignment on stderr. In `maybe_queue_agent_on_assignment` (`crates/lotar-agent/src/services/automation_service.rs`) three paths have no ticket-named watch:
@@ -106,6 +144,7 @@ description: |-
   - [ ] These paths wrap their ticket update and queue call in `step(&task.id, ...)` as the main path does, so a stall over 10 s names the ticket and the step.
 tags:
 - small-diff
+- live-closing
 history:
 - at: 2026-12-10T20:53:27.670659+00:00
   actor: claude
@@ -156,3 +195,46 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
+- at: 2026-12-11T00:41:10.740936+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1324"]}'
+- at: 2026-12-11T00:41:23.024809+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending
+- at: 2026-12-11T00:46:08.764849+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1309"]}'
+- at: 2026-12-11T00:59:55.071640+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T01:00:49.197547+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T01:00:57.097413+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff, live-closing
+- at: 2026-12-11T01:01:01.937145+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T01:01:35.343582+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'

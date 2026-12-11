@@ -1,14 +1,48 @@
 title: Task archive and restore write under a malformed named-instance config
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-10T11:40:34.461424+00:00
-modified: 2026-12-11T00:37:17.318605+00:00
+modified: 2026-12-11T00:48:28.608717+00:00
 relationships:
   depends_on:
   - DEV-1303
+  related:
+  - DEV-1317
+comments:
+- date: 2026-12-11T00:46:07.374915+00:00
+  author: claude
+  text: |-
+    Archive and restore now fail with `Invalid instance config: …` before they write.
+
+    - `crates/lotar-tasks/src/services/task_service.rs`: `archive_with_receipt` and `restore_with_receipt` call `ensure_instance_config` right after the task lookup, before the `archived` hook, the move and the tombstone rewrite. CLI, REST, MCP and automation all go through them.
+    - New test `a_broken_instance_config_fails_archive_and_restore_without_writing` in `crates/lotar-lib/tests/dev265_config_presence_test.rs`: before the fix it failed at the archive step. Now it checks that the bytes stay the same, that `APP/1.yml` doesn't move to `@archive`, and that the tombstone `APP/2.yml` is unchanged.
+    - Note: this branch also holds `f7d7025e1`, an earlier copy of the DEV-1317 commit; main has it as `bfe4ff4e9`. The two differ only in `.tasks/` ticket files, so the rebase should drop it.
+  report:
+    commits:
+    - hash: 9433e1dbf
+      what: archive and restore check the instance config before writing
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev265_config_presence_test dev92 dev1038 task_noop
+      result: passed
+    - command: cargo clippy -p lotar-tasks -p lotar-lib --all-targets -D warnings
+      result: passed
+    - command: rustfmt --edition 2024 (changed files)
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: targeted checks only, the merge runs the suites
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59bee7ea9acebf496c3cfe99ee99658348ca5b69d95bd4d84f4b44d6579c9092
 description: |-
   Follow-up of DEV-1303 (land decision, triage 2026-12-10, comment 13; review finding in comment 11).
 
@@ -39,3 +73,28 @@ history:
   - field: status
     old: Blocked
     new: Todo
+- at: 2026-12-11T00:40:47.938278+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T00:40:59.563782+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59bee7ea9acebf496c3cfe99ee99658348ca5b69d95bd4d84f4b44d6579c9092
+- at: 2026-12-11T00:46:08.764677+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1317"]}'
+- at: 2026-12-11T00:48:28.608717+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

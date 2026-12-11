@@ -157,3 +157,37 @@ fn config_show_in_a_folder_that_names_an_instance_labels_instance_values() {
         assert_eq!(payload["sources"][key], "instance", "{key} credited to the instance: {payload}");
     }
 }
+
+/// DEV-1310: a profile name that needs quoting renders as a valid YAML key,
+/// still labelled with its source.
+#[test]
+fn config_show_quotes_agent_profile_names_that_need_it() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let hub = root.join("hub/.tasks");
+    let app = root.join("app/.tasks");
+    std::fs::create_dir_all(&hub).unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(hub.join("config.yml"), "agents:\n  \"team: fix\":\n    runner: command\n    command: \"true\"\n").unwrap();
+    std::fs::write(app.join("config.yml"), "instance: ../hub\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+
+    let output = crate::common::lotar_cmd()
+        .unwrap()
+        .current_dir(root.join("app"))
+        .env("HOME", home.path())
+        .env_remove("LOTAR_INSTANCE_DIR")
+        .args(["config", "show", "--explain"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+
+    let stdout = String::from_utf8_lossy(&output);
+    let yaml = stdout.split_once("---\n").map(|(_, rest)| rest).unwrap_or_else(|| panic!("YAML document\n{stdout}"));
+    let line = yaml.lines().find(|line| line.contains("team: fix")).unwrap_or_else(|| panic!("the profile's line\n{stdout}"));
+    assert!(line.ends_with("# (instance)"), "labelled with its source\n{stdout}");
+    let parsed: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).unwrap_or_else(|err| panic!("valid YAML: {err}\n{stdout}"));
+    assert_eq!(parsed["agents"]["team: fix"]["runner"], "command", "the original key\n{stdout}");
+}

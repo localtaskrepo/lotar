@@ -324,10 +324,11 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     }
 
     // Profiles by name and runner, each with the file that defines it (DEV-1303).
+    // A name is a YAML key: quote it when it needs quoting (DEV-1310).
     let mut agents_body = String::new();
     for (name, profile) in &resolved.agent_profiles {
         if let Some(source) = sources.get(&format!("agents.{name}")) {
-            write_scalar_line(&mut agents_body, 2, name, &format!("{{ runner: {} }}", profile.runner), Some(source), options);
+            write_scalar_line(&mut agents_body, 2, &yaml_scalar(name), &format!("{{ runner: {} }}", profile.runner), Some(source), options);
         }
     }
     if !agents_body.is_empty() {

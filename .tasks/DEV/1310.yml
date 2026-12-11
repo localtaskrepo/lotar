@@ -1,11 +1,11 @@
 title: Quote agent profile names in config show YAML
-status: InProgress
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-10T11:49:28.335268+00:00
-modified: 2026-12-11T00:37:18.474063+00:00
+modified: 2026-12-11T00:53:13.748347+00:00
 relationships:
   depends_on:
   - DEV-1303
@@ -21,8 +21,45 @@ comments:
     - DEV-1303 is in Merging (`git merge-base --is-ancestor agent/DEV-1303 main`: not merged).
     - Added depends-on DEV-1303 and tag `waits`; no commits on `agent/DEV-1310`.
     - Fix plan once it lands: emit the profile name through `yaml_scalar(name)` as key, plus a CLI test parsing the YAML for `"team: fix"`.
+- date: 2026-12-11T00:47:18.224083+00:00
+  author: claude
+  text: |-
+    Fixed: agent profile names are now quoted YAML keys in `config show`
+
+    - `render.rs`: the profile name goes through `yaml_scalar(name)`, so `"team: fix"` renders as `'team: fix': { runner: command } # (instance)`
+    - New test `config_show_quotes_agent_profile_names_that_need_it` (`config_explain_test.rs`) parses the rendered YAML and finds `agents["team: fix"].runner == command`, with the `# (instance)` label; it fails without the fix
+    - Rebased `agent/DEV-1310` onto `main` (DEV-1303 is in); removed tag `waits`
+  report:
+    commits:
+    - hash: 463e7945b
+      what: quote agent profile names as YAML keys, plus regression test
+    checks:
+    - command: cargo nextest run config_explain config_show
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Merge agent/DEV-1310
+- date: 2026-12-11T00:53:06.835923+00:00
+  author: claude
+  text: |-
+    Review: passed. `463e7945b` writes agent profile names as quoted YAML keys, and its test fails without the fix.
+
+    - Diff: one line in `crates/lotar-lib/src/cli/handlers/config/render.rs:331` (the name now goes through `yaml_scalar`, the helper the rest of the renderer already uses) and one new test in `crates/lotar-lib/tests/config_explain_test.rs`. It changes nothing else and adds no stray files.
+    - Done when 1: `team: fix` now renders as `'team: fix': { runner: command } # (instance)`. The source comment is unchanged because the label is looked up by the raw name.
+    - Done when 2: the test parses the rendered YAML, reads back `agents["team: fix"].runner`, and checks the `# (instance)` label.
+    - Reran `cargo nextest run -p lotar-lib --test integration config_show`: 21 passed.
+    - Put back the `main` version of `render.rs`: the new test fails. Restored it afterwards; the worktree is clean.
+    - `node ~/Development/standards/scripts/worktree.ts create` ran without error.
+    - No owner decisions involved. No UI change. No minor findings to file.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1549dedb2656f6d923edf829a9b4ed8792813a68b77b7d5a6da721a92d84c225
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b644fcd7da2a05fb89020f5a1f98ec7018c2e4c6b290bfeb096dc009e722d8f
 description: |-
   DEV-1303 adds agent profile provenance to the CLI config YAML. In crates/lotar-lib/src/cli/handlers/config/render.rs:330 the renderer writes the profile name as a bare mapping key. A valid config with the quoted profile name "team: fix" renders the invalid YAML line `team: fix: { runner: command } # (instance)`. Reproduced with the built CLI using a scratch named instance.
 
@@ -80,4 +117,36 @@ history:
     new: InProgress
   - field: tags
     old: agent, waits
+    new: agent
+- at: 2026-12-11T00:41:12.429796+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b644fcd7da2a05fb89020f5a1f98ec7018c2e4c6b290bfeb096dc009e722d8f
+- at: 2026-12-11T00:47:38.389082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T00:53:07.415704+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent
+    new: agent, review-passed
+- at: 2026-12-11T00:53:13.748347+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, review-passed
     new: agent
