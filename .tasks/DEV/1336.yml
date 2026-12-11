@@ -1,0 +1,43 @@
+title: 'Project stats take 5–10 s on every call: /api/projects/stats does a full scan each time'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T20:09:22.277206+00:00
+modified: 2026-12-11T20:10:32.724899+00:00
+relationships:
+  parent: DEV-1335
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7d85ff6258f417ac45faee81c4825e36d1919a7d4fd219f731a8b5517d6d529
+description: |-
+  `GET /api/projects/stats?project=LOCA` took 5.5, 5.1 and 9.7 s on three calls in a row (standards server, lotar 0.16.14, load around 40, 2026-12-11). It answers 230 bytes, and each call does all the work again. Every page that loads project stats waits on it (`view/composables/useProjects.ts` `loadStats`). Part of DEV-1335.
+
+  ## Plan
+
+  - Profile the handler (`crates/lotar-lib/src/routes/`, projects stats) on a copy of the standards tasks folder and find where the time goes.
+  - Compute stats from the task index, or cache them per project and invalidate on that project's file events, so a call does no full scan.
+
+  ## Done when
+
+  - [ ] A test or bench on a fixture the size of LOCA (about 1,200 tickets) answers under 100 ms warm and under 1 s cold.
+  - [ ] After the release, a live check on the standards server answers under 200 ms. Write the measurement here.
+tags:
+- backend
+history:
+- at: 2026-12-11T20:09:27.179847+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T20:10:24.299441+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T20:10:32.724899+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7d85ff6258f417ac45faee81c4825e36d1919a7d4fd219f731a8b5517d6d529

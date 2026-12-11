@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-11T01:11:23.891242+00:00
-modified: 2026-12-11T19:33:43.061380+00:00
+modified: 2026-12-11T20:10:50.917583+00:00
 relationships:
   blocks:
   - DEV-1326
@@ -14,6 +14,9 @@ relationships:
   - DEV-1326
   - DEV-1327
   - DEV-1304
+  - DEV-1335
+  - DEV-1337
+  - DEV-1341
 comments:
 - date: 2026-12-11T03:24:19.587746+00:00
   author: claude
@@ -131,3 +134,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1304"]}'
+- at: 2026-12-11T20:08:53.467166+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1335"]}'
+- at: 2026-12-11T20:09:40.431381+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1337"]}'
+- at: 2026-12-11T20:10:50.917583+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1341"]}'

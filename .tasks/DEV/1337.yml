@@ -1,0 +1,52 @@
+title: 'Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T20:09:36.967012+00:00
+modified: 2026-12-11T20:10:53.081513+00:00
+relationships:
+  related:
+  - DEV-1325
+  parent: DEV-1335
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963
+description: |-
+  Every `/api/jobs` request reads the whole job history. On the standards server (lotar 0.16.14, 2026-12-11) the request took 11–14 s and returned 8.6 MB. Since DEV-1325 (on main, not yet released), `active=true` and `limit` cut the answer, but the server probably still loads every job record from disk per request to filter them. `scripts/repos.ts` in standards calls `/api/jobs?status=queued` for every repo on each live run, and `lotar agent list-jobs` reads every job too. Part of DEV-1335.
+
+  ## Plan
+
+  - On main, measure `/api/jobs?active=true`, `?limit=50`, `?status=queued` and no parameters against a copy of the standards job store. Profile where the time goes.
+  - Keep a job index in memory (or a summary file), updated on job events, so a filtered or paged request doesn't read every job file. Leave full transcripts and logs on disk.
+  - The unparameterized full list stays, for scripts that use it. Check that it no longer costs seconds.
+
+  ## Done when
+
+  - [ ] `active=true`, `status=queued` and `limit=50` answer under 100 ms on a store the size of standards', and their answers stay under 100 KB.
+  - [ ] `lotar agent list-jobs` and `lotar agent queue` take under 0.5 s there.
+  - [ ] Live check after the release, with the measurements written here.
+tags:
+- backend
+history:
+- at: 2026-12-11T20:09:40.431602+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1325"]}'
+- at: 2026-12-11T20:09:41.720757+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T20:10:45.341935+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T20:10:53.081513+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963

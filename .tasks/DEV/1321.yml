@@ -1,11 +1,11 @@
 title: Release v0.16.15
 status: Todo
-priority: Medium
+priority: High
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-10T21:04:41.767795+00:00
-modified: 2026-12-11T19:52:31.285769+00:00
+modified: 2026-12-11T20:10:43.179476+00:00
 relationships:
   blocks:
   - DEV-1318
@@ -26,6 +26,8 @@ relationships:
   - DEV-1326
   - DEV-1328
   - DEV-1332
+  - DEV-1335
+  parent: DEV-1335
 releases:
 - 29
 description: |-
@@ -124,3 +126,19 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1332"]}'
+- at: 2026-12-11T20:08:53.466741+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1335"]}'
+- at: 2026-12-11T20:10:41.080565+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1335"}'
+- at: 2026-12-11T20:10:43.179476+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: Medium
+    new: High

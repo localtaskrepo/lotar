@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T19:48:41.754556+00:00
+modified: 2026-12-11T20:10:54.791227+00:00
 relationships:
   depends_on:
   - DEV-1325
@@ -88,6 +88,14 @@ references:
 - attachment: DEV-1327-mockup-mock-c-390-dark.e4eae072bbfd50067941c31313480fec.png
 - attachment: DEV-1327-mockup-mock-c-390-light.6184427c6f7e7e6ebab97140db2e8b3d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adac230c60f6336e71e7f2c15fdd5e0fdde2db681298f74e5158b4c320cb69135
+- attachment: DEV-1327-after-1440-light.5f1c17162a61b750e8bc50c1f807cfe9.png
+- attachment: DEV-1327-after-1440-dark.edd9caa3d1a070ac7a23d9fe92b908da.png
+- attachment: DEV-1327-after-390-light.c9bcbd4e6186d2775a062a57717ab248.png
+- attachment: DEV-1327-after-390-dark.4afdf747ba6ec54b866687d4856c67c5.png
+- attachment: DEV-1327-after-drawer-1440-light.7368775c8c7b78e4e2e318dd7ef2c055.png
+- attachment: DEV-1327-after-drawer-1440-dark.cd602ec9fae4b1f7e43bb5bd2c7c9aaa.png
+- attachment: DEV-1327-after-drawer-390-light.cd386eb4f4d03bae127f9a956d1525c3.png
+- attachment: DEV-1327-after-drawer-390-dark.dffd0542b6331fe1aa234c1ba146e4e3.png
 description: |-
   The Agents page groups every job ever run by ticket in one long list, with 24 profile chips across the top on standards. The owner asked on 2026-12-10 for a page that allows "to dig into details like the ticket they are working on or what's related in other ways".
 
@@ -265,3 +273,43 @@ history:
   changes:
   - field: description
     new: +19 -13 lines
+- at: 2026-12-11T20:10:54.145123+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-1440-light.5f1c17162a61b750e8bc50c1f807cfe9.png
+- at: 2026-12-11T20:10:54.238093+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-1440-dark.edd9caa3d1a070ac7a23d9fe92b908da.png
+- at: 2026-12-11T20:10:54.330045+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-390-light.c9bcbd4e6186d2775a062a57717ab248.png
+- at: 2026-12-11T20:10:54.422908+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-390-dark.4afdf747ba6ec54b866687d4856c67c5.png
+- at: 2026-12-11T20:10:54.517954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-drawer-1440-light.7368775c8c7b78e4e2e318dd7ef2c055.png
+- at: 2026-12-11T20:10:54.614641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-drawer-1440-dark.cd602ec9fae4b1f7e43bb5bd2c7c9aaa.png
+- at: 2026-12-11T20:10:54.704719+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-drawer-390-light.cd386eb4f4d03bae127f9a956d1525c3.png
+- at: 2026-12-11T20:10:54.791227+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-drawer-390-dark.dffd0542b6331fe1aa234c1ba146e4e3.png

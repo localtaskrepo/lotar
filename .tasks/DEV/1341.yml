@@ -1,0 +1,39 @@
+title: 'Perf budget in CI: time the main endpoints and count page requests on a standards-sized fixture'
+status: Todo
+priority: High
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T20:10:46.622327+00:00
+modified: 2026-12-11T20:10:52.404433+00:00
+relationships:
+  related:
+  - DEV-1325
+  - DEV-1332
+  parent: DEV-1335
+description: |-
+  No check catches a slow endpoint or a page that makes too many requests. DEV-1325 and DEV-1332 fixed hotspots after the owner felt them. Part of DEV-1335: keep the gains.
+
+  ## Plan
+
+  - Add a bench: a script or test that builds a fixture the size of the standards folder (tickets, job history, activity) and times the main endpoints, for example `/api/tasks/list`, `/api/projects/stats`, `/api/jobs?active=true`, `/api/jobs?limit=50` and `/api/activity/feed?limit=50`. Each gets a budget in time and answer size.
+  - Count the requests that opening the task list, board and agents pages makes (smoke), with a budget.
+  - Run it in CI (Quality Assurance), with a margin for slow runners, and document how to run it locally.
+
+  ## Done when
+
+  - [ ] The bench fails when an endpoint goes over its budget, and CI runs it.
+  - [ ] The budgets match the targets of DEV-1335's children.
+tags:
+- backend
+history:
+- at: 2026-12-11T20:10:50.918223+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1325","DEV-1332"]}'
+- at: 2026-12-11T20:10:52.404433+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

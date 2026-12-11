@@ -1,0 +1,93 @@
+title: 'Performance push: the web UI and lotar serve are too slow to use under agent load'
+status: Todo
+priority: High
+type: Epic
+reporter: claude
+assignee: mallox
+created: 2026-12-11T20:08:49.725599+00:00
+modified: 2026-12-11T20:10:48.723465+00:00
+relationships:
+  related:
+  - DEV-1321
+  - DEV-1325
+  - DEV-1332
+  children:
+  - DEV-1336
+  - DEV-1337
+  - DEV-1338
+  - DEV-1339
+  - DEV-1340
+  - DEV-1321
+  - DEV-1341
+description: |-
+  The lotar web UI crawls and the Mac is under heavy load. On 2026-12-11 the owner said: "We really need to focus on performance improvements for the tool. The Web interface is crawling ... we need a major push towards performance and need to prioritize this ahead of everything else because right now I can barely interact with the system." He chose to file this epic without holding other jobs ("Epic only, no hold", 2026-12-11).
+
+  ## Measured 2026-12-11 11:56 PST
+
+  The machine had load 40–46 on 14 cores and 23 of its 24 GB of RAM in use, and it was swapping. lotar 0.16.14 was installed. Requests went to the standards/local server (port 19305) with curl:
+
+  | Request | Time | Size |
+  |---|---|---|
+  | `/api/jobs?active=true` (task table agent indicator) | 11–14 s | 8.6 MB |
+  | `/api/jobs?limit=50` | 11 s | 8.6 MB |
+  | `/api/projects/stats?project=LOCA` | 5–10 s, every call | 230 B |
+  | `/api/activity/feed?limit=50` | 8 s | 437 KB |
+  | `/api/activity/feed` | 2 s | 1.7 MB |
+  | `/api/tasks/list?project=STD` | 2 s | 45 KB |
+  | `/api/projects/list` | 0.07 s | 343 B |
+
+  The two `lotar serve` processes held 0.9 GB (lotar) and 1.3 GB (standards) RSS. The standards server used 407 CPU-minutes in 23 hours.
+
+  ## Children
+
+  - DEV-1321: release v0.16.15. It ships DEV-1325, so `active=true` and `limit` work, plus DEV-1332. This is the fastest relief, because 0.16.14 ignores both parameters and every task table pulls all 8.6 MB.
+  - The other children each cover one hotspot, with a target measured the same way.
+
+  ## Done when
+
+  - [ ] Every child is done.
+  - [ ] Opening the task list, board and agents pages on the standards server takes under 1 s to first data on a normal agent load (load around 40). Measure it with the perf budget check and write the result here.
+tags:
+- backend
+- web-ui
+history:
+- at: 2026-12-11T20:08:53.469020+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321","DEV-1325","DEV-1332"]}'
+- at: 2026-12-11T20:09:23.433279+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1336"]}'
+- at: 2026-12-11T20:09:38.528461+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1337"]}'
+- at: 2026-12-11T20:09:51.740196+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1338"]}'
+- at: 2026-12-11T20:10:04.098594+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1339"]}'
+- at: 2026-12-11T20:10:16.245770+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1340"]}'
+- at: 2026-12-11T20:10:41.081161+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1321"]}'
+- at: 2026-12-11T20:10:48.723465+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1341"]}'

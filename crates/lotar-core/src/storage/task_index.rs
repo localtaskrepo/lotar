@@ -23,6 +23,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Bump when [`TaskSummary`] or the metadata key changes: older index files
@@ -175,7 +176,9 @@ fn store(dir: &Path, path: &Path, index: &IndexFile) {
     let Ok(bytes) = serde_json::to_vec(index) else {
         return;
     };
-    let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+    // Unique per write: `lotar serve` threads update one index at once (DEV-1333).
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let temp = path.with_extension(format!("{}.{}.tmp", std::process::id(), WRITES.fetch_add(1, Ordering::Relaxed)));
     if std::fs::write(&temp, bytes).is_ok() && std::fs::rename(&temp, path).is_err() {
         let _ = std::fs::remove_file(&temp);
     }
@@ -287,5 +290,34 @@ mod tests {
         let key = FileKey { ino: 1, len: 1, mtime_ns: 10_000_000_000, ctime_ns: 10_000_000_000 };
         assert!(key.racy(11_000_000_000));
         assert!(!key.racy(12_000_000_001));
+    }
+
+    /// DEV-1333: `lotar serve` threads update one project's index at once.
+    #[test]
+    fn concurrent_stores_of_one_index_leave_a_loadable_index() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("project.json");
+        std::thread::scope(|scope| {
+            for thread in 0..8_usize {
+                let (dir, path) = (dir.path(), path.as_path());
+                scope.spawn(move || {
+                    for round in 0..50_usize {
+                        let mut index = IndexFile { version: INDEX_VERSION, lotar: env!("CARGO_PKG_VERSION").to_string(), ..IndexFile::default() };
+                        for n in 0..(1 + (thread * 50 + round) % 400) {
+                            let key = FileKey { ino: n as u64, len: 1, mtime_ns: 0, ctime_ns: 0 };
+                            let summary = TaskSummary { title: format!("thread {thread} round {round} task {n}"), ..TaskSummary::default() };
+                            index.entries.insert(format!("{n}.yml"), Entry { key, summary });
+                        }
+                        store(dir, path, &index);
+                        // Whichever thread wrote last, the index holds one whole write.
+                        assert!(!load(path).entries.is_empty(), "the index loads after a concurrent write");
+                    }
+                });
+            }
+        });
+        assert!(!load(&path).entries.is_empty(), "the index written last loads");
+        let leftovers: Vec<_> =
+            std::fs::read_dir(dir.path()).expect("read dir").flatten().filter(|entry| entry.path().extension().is_some_and(|ext| ext == "tmp")).collect();
+        assert!(leftovers.is_empty(), "no temp files left: {leftovers:?}");
     }
 }

@@ -1,0 +1,37 @@
+title: 'Task list takes 2 s for one project''s 45 KB: serve it from the in-memory index'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T20:10:02.703212+00:00
+modified: 2026-12-11T20:10:07.932451+00:00
+relationships:
+  related:
+  - DEV-1333
+  parent: DEV-1335
+description: |-
+  `GET /api/tasks/list?project=STD` (45 KB) took 2.0 s and the list across all projects (57 KB) 2.0 s, on the standards server (lotar 0.16.14, load around 40, 2026-12-11). The task list and board pages wait on it on every open and filter change. The task index (DEV-1333 is fixing its concurrent writes) should make this a lookup. Part of DEV-1335.
+
+  ## Plan
+
+  - On main, profile the request against a copy of the standards tasks folder: index reads, per-ticket file reads, filtering, serialization.
+  - Serve from the in-memory index without per-request file reads. Invalidate it on file events.
+
+  ## Done when
+
+  - [ ] One project's list answers under 150 ms, and all projects under 300 ms, on a folder the size of standards'.
+  - [ ] Live check after the release, with the measurements written here.
+tags:
+- backend
+history:
+- at: 2026-12-11T20:10:06.439216+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1333"]}'
+- at: 2026-12-11T20:10:07.932451+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

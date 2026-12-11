@@ -1,0 +1,31 @@
+title: 'Activity feed: 50 items take 8 s and 437 KB; the default request returns 1.7 MB'
+status: Todo
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T20:09:49.265218+00:00
+modified: 2026-12-11T20:09:55.927813+00:00
+relationships:
+  parent: DEV-1335
+description: |-
+  The activity feed is slow and large. `GET /api/activity/feed?limit=50` took 8.3 s and returned 437 KB, and without parameters it returned 1.7 MB in 2 s (standards server, lotar 0.16.14, load around 40, 2026-12-11). Fifty items shouldn't weigh 437 KB, and the limit doesn't make the request faster, which suggests a full history walk per request. Caller: `view/composables/useActivity.ts`. Part of DEV-1335.
+
+  ## Plan
+
+  - On main, measure the same requests and profile them: git log walks, per-item ticket reads, fields the page doesn't show.
+  - Return only what the feed shows (large diffs or descriptions on demand), and page from the newest entries without walking everything.
+
+  ## Done when
+
+  - [ ] `limit=50` answers under 300 ms and under 50 KB on a folder the size of standards'.
+  - [ ] The default request no longer returns the whole history.
+  - [ ] Live check after the release, with the measurements written here.
+tags:
+- backend
+history:
+- at: 2026-12-11T20:09:55.927813+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T18:56:50.984273+00:00
-modified: 2026-12-11T19:53:39.207354+00:00
+modified: 2026-12-11T20:09:50.469735+00:00
 relationships:
   related:
   - standards:STD-780
@@ -200,6 +200,38 @@ comments:
     - Done when: unchanged from the earlier review. `same_volume` is checked first, an earlier worktree on the same volume is the fallback, and the note names each folder's source or reason.
     - Reran: `node ~/Development/standards/scripts/worktree.ts create` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(node_modules) | test(clone)'` passed 4 of 4 on macOS.
     - Findings: none. No tickets filed.
+- date: 2026-12-11T20:09:47.485172+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1331` is in `main`.
+
+    - Rebased `agent/DEV-1331` onto `main` (`038df8184987`): `2c331faf1ed7`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `2c331faf1ed7`: https://github.com/localtaskrepo/lotar/actions/runs/48863055265
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1331` onto `main` (`b99752291714`): `477e6a06cf4c`
+    - The CI run passed on `2c331faf1ed7`, and the rebase onto `main` was clean: `477e6a06cf4c` landed without a new run
+    - Fast-forwarded `main` to `477e6a06cf4c`
+    - Amended the pending `.tasks` changes into the merged commit: `a2fee5ed1fd8`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[dependency-clone:cross-volume]`
+  report:
+    commits:
+    - hash: b99752291
+      what: DEV-1304 A served folder's CLI finds its instance's shared automation rules without LOTAR_INSTANCE_DIR
+    - hash: a2fee5ed1
+      what: 'DEV-1331 Job worktrees on another volume than the main checkout get no node_modules clones: clonefile fails with Cross-device link'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48863055265, on `2c331faf1ed7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48863055265, on `2c331faf1ed7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48863055265, on `2c331faf1ed7` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7b2070eef3b961d9be2c278cfafab4cb85eb07e0d542ba733afc82366955fb3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa48dfc9d321d2920e6aa0af1eabb512e26db4ccd5d23e6a647f539ca2a7c79ad
@@ -212,7 +244,7 @@ description: |-
   - Done: a worktree on another volume still gets copy-on-write `node_modules` when lockfiles match, e.g. cloned from an earlier job worktree of the repo on the worktree's volume whose lockfiles equal the new one's (as `target/` falls back to an earlier worktree), or from a configured same-volume source like `build_root`. Check `same_volume` before trying, and say in the note which source was used or why none fit. Standards' `scripts/worktree.ts create` then keeps the clone when npm's `.package-lock.json` record matches the lockfile (STD-780).
 tags:
 - health
-- retry-fix
+- live-pending
 custom_fields:
   finding: dependency-clone:cross-volume
 history:
@@ -371,3 +403,9 @@ history:
   - field: tags
     old: health, retry-fix, review-passed
     new: health, retry-fix
+- at: 2026-12-11T20:09:50.469735+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, retry-fix
+    new: health, live-pending
