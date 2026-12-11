@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:10:02.703212+00:00
-modified: 2026-12-11T21:43:22.529544+00:00
+modified: 2026-12-11T21:46:46.086526+00:00
 relationships:
   blocks:
   - DEV-1346
@@ -67,6 +67,12 @@ comments:
     - Profile (`sample`, opt-level 2 with symbols): ~85 ms per STD list on the request thread, matching the fix comment's 80–110 ms at load ~40. No `read_to_string` on the list path. What's left is `stat` (twice per file) and rayon spinning: filed as DEV-1346.
     - Done when: the first box holds at load ~40 per the fix agent, not at load 50–60 in my runs. The second box (live check) waits for the release, so it stays open after the merge.
     - No UI changes; no instruction or skill changes.
+- date: 2026-12-11T21:46:46.086526+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1339` onto `main` conflicts in `crates/lotar-core/src/storage/search.rs`; lotar aborted the rebase, `agent/DEV-1339` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26993b87c304cf8f992a7454edf2099c4bdfaa11d9772a50b3cdda64746ab3b0
 description: |-

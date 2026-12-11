@@ -93,9 +93,10 @@ impl TaskSummary {
     }
 }
 
-/// What identifies a file's content without reading it.
+/// What identifies a file's content without reading it. The in-memory
+/// parse cache trusts it the same way (DEV-1339).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-struct FileKey {
+pub(crate) struct FileKey {
     ino: u64,
     len: u64,
     mtime_ns: i128,
@@ -103,7 +104,7 @@ struct FileKey {
 }
 
 impl FileKey {
-    fn of(path: &Path) -> Option<Self> {
+    pub(crate) fn of(path: &Path) -> Option<Self> {
         let meta = std::fs::metadata(path).ok()?;
         let mtime_ns = nanos(meta.modified().ok()?);
         #[cfg(unix)]
@@ -118,9 +119,14 @@ impl FileKey {
 
     /// Changed so shortly before `read_at` that a later write could leave the
     /// same key.
-    fn racy(&self, read_at: i128) -> bool {
+    pub(crate) fn racy(&self, read_at: i128) -> bool {
         read_at - self.mtime_ns.max(self.ctime_ns) < RACY_WINDOW_NS
     }
+}
+
+/// The current time in nanoseconds, as [`FileKey::racy`] compares it.
+pub(crate) fn now_ns() -> i128 {
+    nanos(SystemTime::now())
 }
 
 fn nanos(time: SystemTime) -> i128 {

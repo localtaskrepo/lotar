@@ -1,11 +1,11 @@
 title: 'Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-11T19:42:52.104063+00:00
-modified: 2026-12-11T21:42:55.778654+00:00
+modified: 2026-12-11T21:47:09.676949+00:00
 relationships:
   depends_on:
   - standards:STD-734
@@ -52,6 +52,17 @@ comments:
       result: not_run
       reason: merge runs it
     next: Merge agent lands agent/DEV-1334
+- date: 2026-12-11T21:47:02.104759+00:00
+  author: claude
+  text: |-
+    Review: passed. The hook refuses a new crate in `Cargo.lock` with the hold-back line; commits without a lockfile change don't run the check.
+
+    - Read: the ticket, STD-734, and the diff of `ff4930821` (`.githooks/pre-commit`, `.githooks/SETUP.md`, `scripts/tests/git-hooks.test.mjs`). The hook call matches `supplyChain()` in standards `gate/gate.ts`: NUL-separated staged names, `--staged --file <lockfile>`, extra arguments from `GATE_SUPPLY_CHAIN`. There have been no newer commits to these files on main.
+    - End-to-end check in a scratch clone with the installed hook: after `cargo update -p mio` (1.2.6, published 2026-12-11), `git commit` was refused in 3.4 s with `cargo update -p mio@1.2.6 --precise 1.2.5`.
+    - Tests: `npm run test:hooks` passed 10/10. With main's `pre-commit`, both new DEV-1334 tests fail, so they do test the fix.
+    - `prettier --check`, `oxlint` and `bash -n` passed on the changed files. `worktree.ts create` passed.
+    - The skip note for a clone without standards is in place, so public clones can still commit. There are no stray files.
+    - Findings: none. Not run: `npm test` and `npm run smoke` (the merge runs them).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e6c35836929d34d210597720a91fc2c515b65d8d1c10d1f9530c7ea4ffe6f3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac10ea863a9313a86d3a96d6a85829e2c9e951cff60de9daf31fd8182b3484fe3
@@ -124,3 +135,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-11T21:47:03.735234+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-11T21:47:09.676949+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

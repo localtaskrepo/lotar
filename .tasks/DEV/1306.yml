@@ -1,17 +1,17 @@
 title: Document the instance record fallback in the environment variable reference
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-10T10:59:25.093354+00:00
-modified: 2026-12-11T21:43:57.985920+00:00
+modified: 2026-12-11T21:48:58.119398+00:00
 relationships:
   depends_on:
   - DEV-1304
   related:
   - DEV-1304
   - DEV-1305
+  - DEV-1232
 comments:
 - date: 2026-12-10T11:00:23.120429+00:00
   author: claude
@@ -97,6 +97,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48880592709, on `5a27ca8a40d0` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-11T21:44:19.113886+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `33f8b0502` on origin.
+
+    - LoTaR had already fast-forwarded `main`. I amended the pending `.tasks` changes (`DEV/1306.yml`, `DEV/1336.yml`) into the merged commit: `92f6d58ef` → `33f8b0502`.
+    - After the amend the main checkout was clean, and `33f8b0502` was the only unpushed commit. Ran `git push`, without `--no-verify`: `4e371a41b..33f8b0502`.
+    - Checks: I reran none. Lint, test:agent and smoke passed on CI on `5a27ca8a40d0` (run 48880592709). The rebase onto `4e371a41b` was clean.
+    - Trust: not needed. The merge changes no automation or config files.
+  report:
+    commits:
+    - hash: 33f8b0502
+      what: DEV-1306 env reference row for the instance record fallback
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48880592709
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48880592709
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48880592709
+- date: 2026-12-11T21:47:47.756421+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78cdfc97454e5f52fcb404d4fbb541b9fcd7bfb14df05e2493d38c7cd285a828
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A278fb7bbe52a87832d4894b85249c2a84d69e698c8f793f0ba443ded81791449
@@ -191,3 +217,37 @@ history:
   - field: tags
     old: docs, small-diff, review-passed
     new: docs, small-diff
+- at: 2026-12-11T21:44:24.359076+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, small-diff
+    new: docs, small-diff, live-pending
+- at: 2026-12-11T21:47:48.991244+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, small-diff, live-pending
+    new: docs, small-diff, live-closing
+- at: 2026-12-11T21:47:51.075295+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T21:48:00.441825+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T21:48:01.442129+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, small-diff, live-closing
+    new: docs, small-diff
+- at: 2026-12-11T21:48:58.119398+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1232"]}'

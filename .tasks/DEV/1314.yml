@@ -1,11 +1,11 @@
 title: A served folder loses its nested hub's shared rules once the outer hub starts after the inner hub
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-10T18:28:40.553388+00:00
-modified: 2026-12-11T21:11:28.798671+00:00
+modified: 2026-12-11T21:46:36.834291+00:00
 relationships:
   depends_on:
   - DEV-1304
@@ -42,6 +42,18 @@ comments:
       result: not_run
       reason: merge runs full suites
     next: Merge agent lands agent/DEV-1314
+- date: 2026-12-11T21:46:30.493286+00:00
+  author: claude
+  text: |-
+    Review: passed. `f1952a11f` does what "Done when" asks and nothing more.
+
+    - **Read:** the diff of `crates/lotar-core/src/config/instance.rs` and the new test in `crates/lotar-lib/tests/dev1304_shell_finds_instance_rules_test.rs`. Also the record writer and finder in `crates/lotar-agent/src/services/instance.rs`, related DEV-1304/1303/1315, and the commits to the touched files on main (none since `b99752291`).
+    - **Logic:** `root_for` now takes the instance and layer from the served folder's own record. `served()` caches by (instance, layer), and `register` fills that same key. `own_layer` → `start_layer` can't loop: when `root == folder` it stops before `served`.
+    - **Failing first:** in a detached copy with main's `instance.rs`, the new test failed at line 172 ("the inner hub's rule with the outer hub running"). The two older DEV-1304 tests passed there.
+    - **Reran on the branch:** `cargo nextest run --workspace -E 'test(/dev1304_shell/)'` 3/3 passed. `-E 'test(/dev1304|dev1303|instance|serve|hub/)'` 417/417 passed. `cargo clippy --workspace --all-targets` and `rustfmt --check` on both files are clean.
+    - **Setup:** `worktree.ts create` ran fine.
+    - **Note:** the scratch copy shared this worktree's `target/`, so its pre-fix `lotar` binary stayed in place until a forced relink. Before the relink the branch test failed. It was a review artifact, not the fix.
+    - **Not run:** `npm test` and `npm run smoke`; the merge runs them. No UI changes. No new tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fb014603d6d76492cadc09650800c4268fec6fa879eb3d1982be0ee0293366b
 description: |-
@@ -94,3 +106,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-11T21:46:31.000473+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-11T21:46:36.834291+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

@@ -1,11 +1,11 @@
 title: 'Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-11T20:09:36.967012+00:00
-modified: 2026-12-11T21:38:18.470313+00:00
+modified: 2026-12-11T21:49:51.382182+00:00
 relationships:
   related:
   - DEV-1325
@@ -124,6 +124,24 @@ comments:
       result: not_run
       reason: needs the release
     next: Review again; after the release time /api/jobs?active=true, ?status=queued, ?limit=50 on the standards server and write the numbers here
+- date: 2026-12-11T21:49:45.459723+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `fd9f8fb8f` fixes the earlier finding: the check-lock holder now answers at once, also under load.
+
+    - **Read:** `git diff main...HEAD` (3 files, +62/−24), comments #1–#6, and AGENTS.md. Main has no newer commits to the touched files, and `merge-tree` with main is clean.
+    - **Previous finding fixed:** `serve` (`check_lock.rs:929`) runs one thread per listener, each waiting in a blocking `accept`. `Drop` (`check_lock.rs:121`) sets the stop flag, wakes each thread with a connect and joins it. If a thread can't be woken, its port stays bound until the next `holder_of` connect wakes it. The thread then closes the port without answering, so `holder_of` returns `None`. That behavior is correct.
+    - **Earlier part unchanged:** the `pending.is_empty()` early return in `agent_queue_service.rs:1762`.
+    - **Test:** `the_holder_answers_within_a_few_milliseconds` took 1.14 s before the fix, against a 500 ms budget.
+    - **Reran:**
+      - New test alone, load 22–37: 6 of 6 passed, 16–33 ms.
+      - New test with 40 extra busy processes: 4 of 4 passed, 31–47 ms.
+      - `cargo nextest run -p lotar-agent --lib -E 'test(/agent_queue_service|check_lock|provider_gate/)'`: 134 passed.
+      - lotar-lib integration tests (queue, jobs_route, cross_process_jobs, hub, check_lock): 60 passed.
+      - `rustfmt --check` on both files: clean. `cargo clippy -p lotar-agent --all-targets`: clean.
+      - `worktree.ts create`: ok.
+    - **Done when:** items 1 and 2 are met by the measurements in #1 and #4. Item 3, the live check after the release, stays open as planned.
+    - No UI change, no stray files. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963
 description: |-
@@ -219,3 +237,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-11T21:49:45.701642+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, review-returned, review-passed
+- at: 2026-12-11T21:49:51.382182+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-returned, review-passed
+    new: backend, review-returned

@@ -2,6 +2,7 @@ use crate::storage::TaskFilter;
 use crate::storage::filter::DeletionFilter;
 use crate::storage::locator::StorageLocator;
 use crate::storage::task::Task;
+use crate::storage::task_index::FileKey;
 #[cfg(feature = "parallel")]
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -9,12 +10,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
 
-/// Cache the parsed task, not a promise that metadata uniquely identifies bytes.
-/// Content is read each time so equal-size edits, preserved timestamps and atomic
-/// replacements cannot hide changes. Unchanged files still skip YAML parsing.
-/// The content's digest stands in for the text, which a server serving several
-/// folders would otherwise hold in full a second time (DEV-1340).
+/// A parsed task file, with the digest of the content it was parsed from and
+/// the file's metadata key when it was read. A file whose key is unchanged, and
+/// was not changed within the racy window before that read, is not read again:
+/// the key's inode and change time see atomic replacements, equal-size edits and
+/// preserved modification times, as for the persistent task index
+/// (DEV-1332). Lists in a long-running `lotar serve` then cost a `stat` per
+/// task instead of reading every file (DEV-1339). Otherwise the content is
+/// read and compared by digest, so an unchanged file still skips YAML parsing.
+/// The digest stands in for the text, which a server serving several folders
+/// would otherwise hold in full a second time (DEV-1340).
 struct CachedTask {
+    key: Option<FileKey>,
+    read_at: i128,
     digest: blake3::Hash,
     task: Arc<Task>,
 }
@@ -29,19 +37,46 @@ fn task_cache() -> &'static RwLock<HashMap<PathBuf, CachedTask>> {
     CACHE.get_or_init(|| RwLock::new(HashMap::new()))
 }
 
+/// Task files [`StorageSearch::load_task_file`] read, on any thread.
+static READ_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How many task files this process read through the parse cache so far,
+/// for tests that check a list reads only changed files (DEV-1339).
+#[doc(hidden)]
+pub fn task_file_read_count() -> usize {
+    READ_COUNT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Search and filtering functionality for task storage
 pub struct StorageSearch;
 
 impl StorageSearch {
-    /// Load and parse a task file, using a content-validated parse cache.
+    /// Load and parse a task file through the parse cache ([`CachedTask`]).
     /// Corrupt files warn once and return None, mirroring uncached behavior.
     pub fn load_task_file(path: &Path) -> Option<Task> {
+        // Read time and key before the read: a change after them leaves a
+        // key that no longer matches.
+        let read_at = crate::storage::task_index::now_ns();
+        let key = FileKey::of(path);
+        if let Some(key) = key
+            && let Ok(cache) = task_cache().read()
+            && let Some(hit) = cache.get(path)
+            && hit.key == Some(key)
+            && !key.racy(hit.read_at)
+        {
+            return Some((*hit.task).clone());
+        }
+
+        READ_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let content = fs::read_to_string(path).ok()?;
         let cache_key = path.to_path_buf();
-        if let Ok(cache) = task_cache().read()
-            && let Some(hit) = cache.get(&cache_key)
-            && hit.digest == blake3::hash(content.as_bytes())
+        let digest = blake3::hash(content.as_bytes());
+        if let Ok(mut cache) = task_cache().write()
+            && let Some(hit) = cache.get_mut(&cache_key)
+            && hit.digest == digest
         {
+            hit.key = key;
+            hit.read_at = read_at;
             return Some((*hit.task).clone());
         }
 
@@ -66,7 +101,7 @@ impl StorageSearch {
             if cache.len() >= TASK_CACHE_MAX_ENTRIES {
                 cache.clear();
             }
-            cache.insert(cache_key, CachedTask { digest: blake3::hash(content.as_bytes()), task: Arc::new(task.clone()) });
+            cache.insert(cache_key, CachedTask { key, read_at, digest, task: Arc::new(task.clone()) });
         }
         Some(task)
     }
