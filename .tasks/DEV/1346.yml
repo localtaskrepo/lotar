@@ -1,0 +1,31 @@
+title: 'Task list still 150–740 ms at load ~50: two stats per task file and rayon spin per request'
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T21:36:40.228307+00:00
+modified: 2026-12-11T21:36:41.951401+00:00
+relationships:
+  related:
+  - DEV-1339
+  - DEV-1335
+description: |-
+  Found in the DEV-1339 review on 2026-12-11. That fix (`e98d0535b`) stops `/api/tasks/list` from reading task files. On a copy of standards' tasks (4,526 files, STD 917 tasks) at load 45–60, though, it still answers in 150–280 ms for `?project=STD` and 300–740 ms for all projects. DEV-1339 aims for 150 and 300 ms.
+
+  - CPU per request with `e98d0535b`: STD ~230 ms, all ~780 ms (0.16.14: ~590 ms and ~1,580 ms).
+  - `sample` profile (opt-level 2, symbols): the request thread spends ~85 ms per STD list in `tasks::list` → matching. The rayon work is mostly `stat` from `std::fs::metadata` (via `FileKey::of`, called twice per file: once in `task_index::summaries`, once in `StorageSearch::load_task_file`), plus `swtch_pri` rayon spinning and `Task` clones.
+
+  ## Done when
+
+  - [ ] Each task file is `stat`ed at most once per list request.
+  - [ ] The rayon fan-out is skipped when the work per file is a cache hit, or is shown to help in a profile.
+  - [ ] Measured on a standards-sized copy at load ~40–50 and written here: STD under 150 ms, all projects under 300 ms.
+tags:
+- backend
+history:
+- at: 2026-12-11T21:36:41.951401+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

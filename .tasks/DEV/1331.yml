@@ -1,16 +1,16 @@
 title: 'Job worktrees on another volume than the main checkout get no node_modules clones: clonefile fails with Cross-device link'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T18:56:50.984273+00:00
-modified: 2026-12-11T20:09:50.469735+00:00
+modified: 2026-12-11T20:49:32.276501+00:00
 relationships:
   related:
   - standards:STD-780
   - DEV-1257
   - DEV-1262
+  - DEV-1321
 comments:
 - date: 2026-12-11T18:59:54.810247+00:00
   author: claude
@@ -232,9 +232,21 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48863055265, on `2c331faf1ed7` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-11T20:49:16.986374+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: a2fee5ed1fd81163dbb386e4b4150ca5dae96d37
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7b2070eef3b961d9be2c278cfafab4cb85eb07e0d542ba733afc82366955fb3
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa48dfc9d321d2920e6aa0af1eabb512e26db4ccd5d23e6a647f539ca2a7c79ad
+releases:
+- 29
 description: |-
   Found by the STD-794 check on standards STD-780 (2026-12-11).
 
@@ -244,7 +256,6 @@ description: |-
   - Done: a worktree on another volume still gets copy-on-write `node_modules` when lockfiles match, e.g. cloned from an earlier job worktree of the repo on the worktree's volume whose lockfiles equal the new one's (as `target/` falls back to an earlier worktree), or from a configured same-volume source like `build_root`. Check `same_volume` before trying, and say in the note which source was used or why none fit. Standards' `scripts/worktree.ts create` then keeps the clone when npm's `.package-lock.json` record matches the lockfile (STD-780).
 tags:
 - health
-- live-pending
 custom_fields:
   finding: dependency-clone:cross-volume
 history:
@@ -409,3 +420,36 @@ history:
   - field: tags
     old: health, retry-fix
     new: health, live-pending
+- at: 2026-12-11T20:49:16.186962+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T20:49:17.478291+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T20:49:19.136493+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-11T20:49:22.159520+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T20:49:31.511639+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T20:49:32.276501+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health

@@ -1,11 +1,11 @@
 title: Document the instance record fallback in the environment variable reference
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-10T10:59:25.093354+00:00
-modified: 2026-12-10T11:00:31.845943+00:00
+modified: 2026-12-11T21:10:35.094738+00:00
 relationships:
   depends_on:
   - DEV-1304
@@ -32,8 +32,41 @@ comments:
       result: not_run
       reason: one docs table row, prettier and anchor checked
     next: 'When DEV-1304 is merged: untag waits, review, merge'
+- date: 2026-12-11T20:55:07.761713+00:00
+  author: claude
+  text: |-
+    DEV-1304 is on main (`b99752291`); the doc row now matches it. Ready to merge, no new edits.
+
+    - `docs/help/environment.md`: unset `LOTAR_INSTANCE_DIR` → a served folder finds its instance from the hub's record, also after the hub stopped; links [serve.md#hub](docs/help/serve.md#hub).
+    - Checked against main's `serve.md` Hub section (line 169): same behavior, record in the queue dir, no record or unserved folder resolves alone.
+    - `waits` tag already removed; branch holds only `512d0e7a4`.
+  report:
+    commits:
+    - hash: 512d0e7a4
+      what: LOTAR_INSTANCE_DIR row names the instance record fallback, links serve.md#hub
+    checks:
+    - command: npx prettier --check docs/help/environment.md
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: merges cleanly onto main
+    - command: npm run lint
+      result: not_run
+      reason: one doc table row
+    next: Merge agent rebases agent/DEV-1306 onto main and merges
+- date: 2026-12-11T21:10:29.008301+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `512d0e7a4` (one table row in `docs/help/environment.md:17`) against main's `docs/help/serve.md:169` (DEV-1304, `b99752291`, on main).
+    - The row links `serve.md#hub`, which exists, and says the record is the fallback when `LOTAR_INSTANCE_DIR` is unset, also after the hub stopped. Without a record, or when the instance doesn't serve the folder, the folder resolves alone. That matches serve.md.
+    - The change is limited to the row. No stray files, no owner decisions touched.
+    - Reran `npx prettier --check docs/help/environment.md`: passed. No code changed, so no other checks apply.
+    - Not a UI change: no screenshots needed. No tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78cdfc97454e5f52fcb404d4fbb541b9fcd7bfb14df05e2493d38c7cd285a828
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A278fb7bbe52a87832d4894b85249c2a84d69e698c8f793f0ba443ded81791449
 description: |-
   After DEV-1304, `docs/help/environment.md:17` still says that leaving `LOTAR_INSTANCE_DIR` unset preserves prior resolution. A shell in a served folder can now discover the hub through its persisted instance record.
 
@@ -42,7 +75,6 @@ description: |-
   - [ ] The `LOTAR_INSTANCE_DIR` row links to the hub lookup in `serve.md` and states that the record is the fallback when the variable is unset.
 tags:
 - docs
-- waits
 - small-diff
 custom_fields:
   finding: docs:instance-dir-fallback
@@ -85,3 +117,44 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T20:49:44.927357+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: docs, waits, small-diff
+    new: docs, small-diff
+- at: 2026-12-11T20:54:50.867672+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A278fb7bbe52a87832d4894b85249c2a84d69e698c8f793f0ba443ded81791449
+- at: 2026-12-11T20:55:24.060486+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-11T21:10:30.328720+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, small-diff
+    new: docs, small-diff, review-passed
+- at: 2026-12-11T21:10:35.094738+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: docs, small-diff, review-passed
+    new: docs, small-diff

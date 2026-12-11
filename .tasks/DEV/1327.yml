@@ -1,17 +1,18 @@
 title: 'Agents page: running, queue and paged history with a detail panel for a job''s ticket and related tickets'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-11T01:11:30.175507+00:00
-modified: 2026-12-11T20:10:54.791227+00:00
+modified: 2026-12-11T21:09:49.792891+00:00
 relationships:
   depends_on:
   - DEV-1325
   related:
   - DEV-1325
   - DEV-1326
+  - DEV-1343
 comments:
 - date: 2026-12-11T03:25:02.535694+00:00
   author: claude
@@ -71,6 +72,102 @@ comments:
     choice:
     - a
     note: (answered in INBOX-3582)
+- date: 2026-12-11T20:11:23.122750+00:00
+  author: claude
+  text: |-
+    Built layout A: Agents page in sections, the job detail in a drawer from the right. Committed `580a98863` on `agent/DEV-1327`, not pushed.
+
+    - **Running now**, **Queue** (moves, prerequisites folded) and **History** (All/Failed/Completed, failures first, 50 a page) each have a section; **Profiles** is a table (jobs, failed share, cost in 30 days, Run); the 24 chips are gone.
+    - **Drawer** (`view/components/AgentJobDetail.vue`): status, Open ticket, Run again, Stop; ticket status and assignee; the job chain (a click switches jobs); related tickets; log, question, message box. `/agents?job=<id>` opens it.
+    - **REST**: `GET /api/jobs?order=failed_first`, cursor `<rank>|<created_at>|<id>` (`crates/lotar-lib/src/routes/jobs.rs`); types, `docs/openapi.json` and the help doc agree.
+    - **Tests**: `view/__tests__/AgentJobs.spec.ts` rewritten; `smoke/tests/ui.agent-jobs.smoke.spec.ts` on the new sections, plus a drawer test (chain, related, Open ticket).
+    - **After** (scratch data): [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1440-light.5f1c17162a61b750e8bc50c1f807cfe9.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1440-dark.edd9caa3d1a070ac7a23d9fe92b908da.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-390-light.c9bcbd4e6186d2775a062a57717ab248.png) · [390 dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-390-dark.4afdf747ba6ec54b866687d4856c67c5.png); drawer [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-drawer-1440-light.7368775c8c7b78e4e2e318dd7ef2c055.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-drawer-1440-dark.cd602ec9fae4b1f7e43bb5bd2c7c9aaa.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-drawer-390-light.cd386eb4f4d03bae127f9a956d1525c3.png) · [390 dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-drawer-390-dark.dffd0542b6331fe1aa234c1ba146e4e3.png). Before: the mockup's "Today" shots in comment #4.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 580a98863
+      what: Agents page in sections (Running now, Queue, History failures first, Profiles) with a job drawer
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(the_jobs_route_pages)'
+      result: passed
+    - command: vitest view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: 53 tests
+    - command: vitest view/__tests__/UiModal* view/__tests__/*Agent*
+      result: passed
+      reason: 103 tests
+    - command: smoke ui.agent-jobs, ui.hub, ui.phone-layout, ui.page-header, ui.lazy-routes
+      result: passed
+      reason: 26 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke (full)
+      result: not_run
+      reason: the merge runs it
+    next: 'Merge: rebase agent/DEV-1327 onto main, run the agent.merge checks'
+- date: 2026-12-11T21:00:49.536575+00:00
+  author: claude
+  text: |-
+    Review: blocking. The backend, drawer and sections do what "Done when" asks, but a queued job's row overlaps itself and the screenshots are incomplete.
+
+    **Blocking**
+    - **Queued job row overlaps.** In `view/pages/AgentJobs.vue:143-146`, a job queued in this server shows its age ("15 seconds ago") in the `5rem` column of `.job-row` (`:1216`). The column has `white-space: nowrap`, so the text runs into "Queued in this server": "15 seconds agQueued in this server". Seen at 1920 and 1440, light and dark. The fix agent's shots don't show it because they only have queue entries, no queued jobs. Fix: give that column room (`max-content`, or about 7rem), or ellipsize it, and add a queued job to the screenshot data.
+    - **Screenshots missing.** There are no 1920 px shots, before or after. The "before" set is only the mockup's 1440 and 390 light shots. Fix: before (main) and after, light and dark, at 1920, 1440 and 390, including the drawer.
+
+    **Checked and fine**
+    - `order=failed_first` and the cursor `<rank>|<created_at>|<id>` keep the order across pages, and a cursor from the other order gets 400. `docs/openapi.json`, `view/api/types.ts` and the help doc agree. `api_types.rs` has no query type for jobs (the route parses the query), so nothing to change there.
+    - In my own app run (build of `580a98863`, scratch workspace, command agents):
+      - `/agents?job=<id>` opens that job's drawer, and Escape closes it.
+      - A running job's drawer shows Stop, its ticket status and assignee, the chain (✓ → ✕ → ▶) and related tickets (Depends on, Related).
+      - Clicking a related ticket closes the drawer and opens the ticket panel.
+      - No console errors.
+    - Profiles table: 4 rows, then "Show all 5"; the 24 chips are gone. The 390 px layout is fine in both themes.
+    - No stray files, and only this one commit.
+
+    **Reran**
+    - `npm run lint`: passed
+    - `cargo nextest run --workspace -E 'test(the_jobs_route_pages)'`: passed
+    - `vitest --config view/vitest.config.ts` on `AgentJobs.spec.ts`, `UiModal*` and `Agent*`: 114 passed
+    - `ui.agent-jobs.smoke.spec.ts`: 19 passed
+    - `worktree.ts create` ran without errors.
+    - Not run: `npm test` and the full smoke suite; the merge runs those.
+
+    **Minor, filed separately:** closing the drawer leaves `?job=` in the URL.
+- date: 2026-12-11T21:08:28.134380+00:00
+  author: claude
+  text: |-
+    Both review findings fixed; amended to `e11daa295` (signed, not pushed).
+
+    - **Queued job row overlap**: the age column is `7.5rem` in running/queued and history rows (was `5rem`/`6rem`) and ellipsizes as a fallback (`view/pages/AgentJobs.vue`, `.job-row`, `.job-row__num`). New check in the stop-all smoke test: the queued job's age fits its column at 1280 px. It failed before the fix and passes now.
+    - **Screenshots**: before (base `038df8184` web UI) and after, light and dark, 1920/1440/390, page and job detail, the same scratch data with 2 queued jobs, 2 waiting tickets and 6 finished jobs. This machine's memory and check-lock holds kept the queued jobs from starting, so there is no running row this round. Last round's after shots are replaced.
+      - Page after: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1920-light.5e1877595fd205f7441ae0f02f4ec31e.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1920-dark.18459aa1d92baf8be71aec21fade9201.png) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1440-light.860bd97306daa957df5a599fbef17ccf.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1440-dark.b0097fd28cacfef746dc66b807f5621e.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-390-light.4532d9619bb943941b4a8a98affd16e5.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-390-dark.455f23740d21d8501c68a941a437024b.png)
+      - Drawer after: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-1920-light.24c538319c3c066ad527f0adee39f071.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-1920-dark.e1a792a3bcbc8e2257b3420706b3cdf5.png) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-1440-light.dfc84282e93cb0ff7f827ea7628f6fdb.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-1440-dark.41dacddb392ab4ddc7152072b17dccb2.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-390-light.741bd3c38db194cd1c80c0d933541fff.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-390-dark.88602eb09fdf2eeffbe58043a15dc6b6.png)
+      - Page before: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-1920-light.0e262d56fca2e5d7ae537baab3d703ab.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-1920-dark.969973f67f99edea2aff6b6117f24443.png) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-1440-light.16a36dd9e02ae724629c7562b6ccb76e.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-1440-dark.474ec1a9db2d41e5737dfcf0512d2769.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-390-light.eac497ba39b979e9cdc99979f057f97e.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-390-dark.767298497644ae2e6e88ad36d0980e37.png)
+      - Log before (Show logs): [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-1920-light.1bae1480e31f309588211632511a1dc0.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-1920-dark.c30e84f7f97ff378c950310a48a1f657.png) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-1440-light.b19ad7edb130e330ae84479114382cbb.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-1440-dark.89c88d425181d70cdcefb95d89c63efd.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-390-light.aa38fd5b8570a01694e404d66ddd6409.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-390-dark.8e4970537c094d55475a1088c5fae278.png)
+    - No guidance correction.
+  report:
+    commits:
+    - hash: e11daa295
+      what: Agents page in sections with a job drawer; queued job's age fits its column
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: 53 tests
+    - command: smoke ui.agent-jobs.smoke.spec.ts
+      result: passed
+      reason: 19 tests; the new overlap check failed before the CSS fix
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke (full)
+      result: not_run
+      reason: the merge runs it
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A08adf1a8d7d7018f30bd72f9124f550f109cc26b186bef1f693f31850d493393
 - attachment: DEV-1327-mockup-before-1440-light.c7688485690747b0b873b9308d0b08e2.png
@@ -88,14 +185,30 @@ references:
 - attachment: DEV-1327-mockup-mock-c-390-dark.e4eae072bbfd50067941c31313480fec.png
 - attachment: DEV-1327-mockup-mock-c-390-light.6184427c6f7e7e6ebab97140db2e8b3d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adac230c60f6336e71e7f2c15fdd5e0fdde2db681298f74e5158b4c320cb69135
-- attachment: DEV-1327-after-1440-light.5f1c17162a61b750e8bc50c1f807cfe9.png
-- attachment: DEV-1327-after-1440-dark.edd9caa3d1a070ac7a23d9fe92b908da.png
-- attachment: DEV-1327-after-390-light.c9bcbd4e6186d2775a062a57717ab248.png
-- attachment: DEV-1327-after-390-dark.4afdf747ba6ec54b866687d4856c67c5.png
-- attachment: DEV-1327-after-drawer-1440-light.7368775c8c7b78e4e2e318dd7ef2c055.png
-- attachment: DEV-1327-after-drawer-1440-dark.cd602ec9fae4b1f7e43bb5bd2c7c9aaa.png
-- attachment: DEV-1327-after-drawer-390-light.cd386eb4f4d03bae127f9a956d1525c3.png
-- attachment: DEV-1327-after-drawer-390-dark.dffd0542b6331fe1aa234c1ba146e4e3.png
+- attachment: DEV-1327-after-1440-light.860bd97306daa957df5a599fbef17ccf.png
+- attachment: DEV-1327-after-1440-dark.b0097fd28cacfef746dc66b807f5621e.png
+- attachment: DEV-1327-after-390-light.4532d9619bb943941b4a8a98affd16e5.png
+- attachment: DEV-1327-after-390-dark.455f23740d21d8501c68a941a437024b.png
+- attachment: DEV-1327-after-detail-1440-light.dfc84282e93cb0ff7f827ea7628f6fdb.png
+- attachment: DEV-1327-after-detail-1440-dark.41dacddb392ab4ddc7152072b17dccb2.png
+- attachment: DEV-1327-after-detail-390-light.741bd3c38db194cd1c80c0d933541fff.png
+- attachment: DEV-1327-after-detail-390-dark.88602eb09fdf2eeffbe58043a15dc6b6.png
+- attachment: DEV-1327-before-1920-light.0e262d56fca2e5d7ae537baab3d703ab.png
+- attachment: DEV-1327-before-1920-dark.969973f67f99edea2aff6b6117f24443.png
+- attachment: DEV-1327-before-1440-light.16a36dd9e02ae724629c7562b6ccb76e.png
+- attachment: DEV-1327-before-1440-dark.474ec1a9db2d41e5737dfcf0512d2769.png
+- attachment: DEV-1327-before-390-light.eac497ba39b979e9cdc99979f057f97e.png
+- attachment: DEV-1327-before-390-dark.767298497644ae2e6e88ad36d0980e37.png
+- attachment: DEV-1327-before-detail-1920-light.1bae1480e31f309588211632511a1dc0.png
+- attachment: DEV-1327-before-detail-1920-dark.c30e84f7f97ff378c950310a48a1f657.png
+- attachment: DEV-1327-before-detail-1440-light.b19ad7edb130e330ae84479114382cbb.png
+- attachment: DEV-1327-before-detail-1440-dark.89c88d425181d70cdcefb95d89c63efd.png
+- attachment: DEV-1327-before-detail-390-light.aa38fd5b8570a01694e404d66ddd6409.png
+- attachment: DEV-1327-before-detail-390-dark.8e4970537c094d55475a1088c5fae278.png
+- attachment: DEV-1327-after-1920-light.5e1877595fd205f7441ae0f02f4ec31e.png
+- attachment: DEV-1327-after-1920-dark.18459aa1d92baf8be71aec21fade9201.png
+- attachment: DEV-1327-after-detail-1920-light.24c538319c3c066ad527f0adee39f071.png
+- attachment: DEV-1327-after-detail-1920-dark.e1a792a3bcbc8e2257b3420706b3cdf5.png
 description: |-
   The Agents page groups every job ever run by ticket in one long list, with 24 profile chips across the top on standards. The owner asked on 2026-12-10 for a page that allows "to dig into details like the ticket they are working on or what's related in other ways".
 
@@ -115,18 +228,19 @@ description: |-
   ## Done when
 
   - [x] Owner approved the mockup (A, 2026-12-11).
-  - [ ] Running now lists running and starting jobs from `GET /api/jobs?active=true`, apart from the history filters; a job that finishes leaves it and joins History live; none: "Nothing is running".
-  - [ ] Queue lists queued jobs and the waiting tickets (place, kind, priority, waits for, moves as before); "Waiting for prerequisites N" is folded and opens to its list; empty queue: the section says nothing waits.
-  - [ ] History lists completed, failed, cancelled and paused jobs; tabs All, Failed, Completed with counts; search, agent and ticket filters run on the server; All lists failed and cancelled jobs first, each group newest first (`GET /api/jobs?order=failed_first`, cursor keeps the order across pages); 50 a page, "Older jobs" loads the next.
-  - [ ] A click on a job in any section opens the drawer: ticket and job status, title, Open ticket (closes the drawer, opens the ticket panel), Stop while active, Run again; ticket status and assignee; agent, runner, model, runtime, cost; branch and worktree; the ticket's job chain oldest first with each status and cost and the total, a click switches the drawer to that job; related tickets (depends on, blocks, parent, children, related) with title and status, a click opens that ticket; the log, the agent's question, the message box for a running agent session. Escape and the close button close it.
-  - [ ] A section of the drawer whose request fails shows its error; the others still show.
-  - [ ] `/agents?job=<id>` opens that job's drawer, also for a job past the first page.
-  - [ ] Profiles table: every configured profile, jobs, failed share, cost of the last 30 days; the 4 with most jobs first, "Show all N" for the rest; Run opens Run agent with it.
-  - [ ] REST: `order` in `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help doc agree.
-  - [ ] Unit tests and Playwright smoke for running, queue, history and the drawer; before and after screenshots (tag ui).
+  - [x] Running now lists running and starting jobs from `GET /api/jobs?active=true`, apart from the history filters; a job that finishes leaves it and joins History live; none: "Nothing is running".
+  - [x] Queue lists queued jobs and the waiting tickets (place, kind, priority, waits for, moves as before); "Waiting for prerequisites N" is folded and opens to its list; empty queue: the section says nothing waits.
+  - [x] History lists completed, failed, cancelled and paused jobs; tabs All, Failed, Completed with counts; search, agent and ticket filters run on the server; All lists failed and cancelled jobs first, each group newest first (`GET /api/jobs?order=failed_first`, cursor keeps the order across pages); 50 a page, "Older jobs" loads the next.
+  - [x] A click on a job in any section opens the drawer: ticket and job status, title, Open ticket (closes the drawer, opens the ticket panel), Stop while active, Run again; ticket status and assignee; agent, runner, model, runtime, cost; branch and worktree; the ticket's job chain oldest first with each status and cost and the total, a click switches the drawer to that job; related tickets (depends on, blocks, parent, children, related) with title and status, a click opens that ticket; the log, the agent's question, the message box for a running agent session. Escape and the close button close it.
+  - [x] A section of the drawer whose request fails shows its error; the others still show.
+  - [x] `/agents?job=<id>` opens that job's drawer, also for a job past the first page.
+  - [x] Profiles table: every configured profile, jobs, failed share, cost of the last 30 days; the 4 with most jobs first, "Show all N" for the rest; Run opens Run agent with it.
+  - [x] REST: `order` in `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help doc agree.
+  - [x] Unit tests and Playwright smoke for running, queue, history and the drawer; before and after screenshots (tag ui).
 tags:
 - ui
 - agent
+- review-returned
 history:
 - at: 2026-12-11T01:11:32.078427+00:00
   actor: claude
@@ -313,3 +427,236 @@ history:
   changes:
   - field: reference_added
     new: attachment:DEV-1327-after-drawer-390-dark.dffd0542b6331fe1aa234c1ba146e4e3.png
+- at: 2026-12-11T20:11:11.590699+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -9 lines
+- at: 2026-12-11T20:11:41.602610+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T21:00:55.147367+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1343"]}'
+- at: 2026-12-11T21:01:11.014971+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, review-blocked
+- at: 2026-12-11T21:01:21.553393+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, agent, review-blocked
+    new: ui, agent, review-returned
+- at: 2026-12-11T21:02:39.746922+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-11T21:07:30.402842+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-1920-light.0e262d56fca2e5d7ae537baab3d703ab.png
+- at: 2026-12-11T21:07:30.514798+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-1920-dark.969973f67f99edea2aff6b6117f24443.png
+- at: 2026-12-11T21:07:30.624329+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-1440-light.16a36dd9e02ae724629c7562b6ccb76e.png
+- at: 2026-12-11T21:07:30.747858+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-1440-dark.474ec1a9db2d41e5737dfcf0512d2769.png
+- at: 2026-12-11T21:07:30.848457+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-390-light.eac497ba39b979e9cdc99979f057f97e.png
+- at: 2026-12-11T21:07:30.952468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-390-dark.767298497644ae2e6e88ad36d0980e37.png
+- at: 2026-12-11T21:07:31.066664+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-detail-1920-light.1bae1480e31f309588211632511a1dc0.png
+- at: 2026-12-11T21:07:31.176189+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-detail-1920-dark.c30e84f7f97ff378c950310a48a1f657.png
+- at: 2026-12-11T21:07:31.287657+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-detail-1440-light.b19ad7edb130e330ae84479114382cbb.png
+- at: 2026-12-11T21:07:31.401640+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-detail-1440-dark.89c88d425181d70cdcefb95d89c63efd.png
+- at: 2026-12-11T21:07:31.526609+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-detail-390-light.aa38fd5b8570a01694e404d66ddd6409.png
+- at: 2026-12-11T21:07:31.630957+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-before-detail-390-dark.8e4970537c094d55475a1088c5fae278.png
+- at: 2026-12-11T21:07:31.755009+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-1920-light.5e1877595fd205f7441ae0f02f4ec31e.png
+- at: 2026-12-11T21:07:31.876975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-1920-dark.18459aa1d92baf8be71aec21fade9201.png
+- at: 2026-12-11T21:07:31.972855+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-1440-light.860bd97306daa957df5a599fbef17ccf.png
+- at: 2026-12-11T21:07:32.050773+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:DEV-1327-after-1440-light.5f1c17162a61b750e8bc50c1f807cfe9.png
+- at: 2026-12-11T21:07:32.164852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-1440-dark.b0097fd28cacfef746dc66b807f5621e.png
+- at: 2026-12-11T21:07:32.227472+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:DEV-1327-after-1440-dark.edd9caa3d1a070ac7a23d9fe92b908da.png
+- at: 2026-12-11T21:07:32.327665+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-390-light.4532d9619bb943941b4a8a98affd16e5.png
+- at: 2026-12-11T21:07:32.395941+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:DEV-1327-after-390-light.c9bcbd4e6186d2775a062a57717ab248.png
+- at: 2026-12-11T21:07:32.504631+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-390-dark.455f23740d21d8501c68a941a437024b.png
+- at: 2026-12-11T21:07:32.574531+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:DEV-1327-after-390-dark.4afdf747ba6ec54b866687d4856c67c5.png
+- at: 2026-12-11T21:07:32.676012+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-detail-1920-light.24c538319c3c066ad527f0adee39f071.png
+- at: 2026-12-11T21:07:32.779953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-detail-1920-dark.e1a792a3bcbc8e2257b3420706b3cdf5.png
+- at: 2026-12-11T21:07:32.880755+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-detail-1440-light.dfc84282e93cb0ff7f827ea7628f6fdb.png
+- at: 2026-12-11T21:07:32.953797+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:DEV-1327-after-drawer-1440-light.7368775c8c7b78e4e2e318dd7ef2c055.png
+- at: 2026-12-11T21:07:33.052102+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-detail-1440-dark.41dacddb392ab4ddc7152072b17dccb2.png
+- at: 2026-12-11T21:07:33.124793+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:DEV-1327-after-drawer-1440-dark.cd602ec9fae4b1f7e43bb5bd2c7c9aaa.png
+- at: 2026-12-11T21:07:33.226100+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-detail-390-light.741bd3c38db194cd1c80c0d933541fff.png
+- at: 2026-12-11T21:07:33.299618+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:DEV-1327-after-drawer-390-light.cd386eb4f4d03bae127f9a956d1525c3.png
+- at: 2026-12-11T21:07:33.399943+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1327-after-detail-390-dark.88602eb09fdf2eeffbe58043a15dc6b6.png
+- at: 2026-12-11T21:07:33.482663+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:DEV-1327-after-drawer-390-dark.dffd0542b6331fe1aa234c1ba146e4e3.png
+- at: 2026-12-11T21:08:48.957728+00:00
+  actor: claude
+  changes:
+  - field: comment#10
+    old: |-
+      Both review findings fixed; amended to `e11daa295` (signed, not pushed).
+
+      - **Queued job row overlap**: the age column is `7.5rem` in running/queued and history rows (was `5rem`/`6rem`) and ellipsizes as a fallback (`view/pages/AgentJobs.vue`, `.job-row`, `.job-row__num`). New check in the stop-all smoke test: the queued job's age fits its column at 1280 px. It failed before the fix and passes now.
+      - **Screenshots**: before (base `038df8184` web UI) and after, light and dark, 1920/1440/390, page and job detail, the same scratch data with 2 queued jobs, 2 waiting tickets and 6 finished jobs. This machine's memory and check-lock holds kept the queued jobs from starting, so there is no running row this round. Last round's after shots are replaced.
+        - Page after: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=)
+        - Drawer after: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=)
+        - Page before: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=)
+        - Log before (Show logs): [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=)
+      - No guidance correction.
+    new: |-
+      Both review findings fixed; amended to `e11daa295` (signed, not pushed).
+
+      - **Queued job row overlap**: the age column is `7.5rem` in running/queued and history rows (was `5rem`/`6rem`) and ellipsizes as a fallback (`view/pages/AgentJobs.vue`, `.job-row`, `.job-row__num`). New check in the stop-all smoke test: the queued job's age fits its column at 1280 px. It failed before the fix and passes now.
+      - **Screenshots**: before (base `038df8184` web UI) and after, light and dark, 1920/1440/390, page and job detail, the same scratch data with 2 queued jobs, 2 waiting tickets and 6 finished jobs. This machine's memory and check-lock holds kept the queued jobs from starting, so there is no running row this round. Last round's after shots are replaced.
+        - Page after: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1920-light.5e1877595fd205f7441ae0f02f4ec31e.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1920-dark.18459aa1d92baf8be71aec21fade9201.png) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1440-light.860bd97306daa957df5a599fbef17ccf.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-1440-dark.b0097fd28cacfef746dc66b807f5621e.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-390-light.4532d9619bb943941b4a8a98affd16e5.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-390-dark.455f23740d21d8501c68a941a437024b.png)
+        - Drawer after: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-1920-light.24c538319c3c066ad527f0adee39f071.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-1920-dark.e1a792a3bcbc8e2257b3420706b3cdf5.png) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-1440-light.dfc84282e93cb0ff7f827ea7628f6fdb.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-1440-dark.41dacddb392ab4ddc7152072b17dccb2.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-390-light.741bd3c38db194cd1c80c0d933541fff.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-after-detail-390-dark.88602eb09fdf2eeffbe58043a15dc6b6.png)
+        - Page before: [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-1920-light.0e262d56fca2e5d7ae537baab3d703ab.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-1920-dark.969973f67f99edea2aff6b6117f24443.png) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-1440-light.16a36dd9e02ae724629c7562b6ccb76e.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-1440-dark.474ec1a9db2d41e5737dfcf0512d2769.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-390-light.eac497ba39b979e9cdc99979f057f97e.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-390-dark.767298497644ae2e6e88ad36d0980e37.png)
+        - Log before (Show logs): [1920 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-1920-light.1bae1480e31f309588211632511a1dc0.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-1920-dark.c30e84f7f97ff378c950310a48a1f657.png) · [1440 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-1440-light.b19ad7edb130e330ae84479114382cbb.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-1440-dark.89c88d425181d70cdcefb95d89c63efd.png) · [390 light](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-390-light.aa38fd5b8570a01694e404d66ddd6409.png) · [dark](https://lotar.pyxzl.net/api/attachments/get?path=DEV-1327-before-detail-390-dark.8e4970537c094d55475a1088c5fae278.png)
+      - No guidance correction.
+- at: 2026-12-11T21:09:49.792891+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

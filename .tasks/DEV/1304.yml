@@ -1,11 +1,10 @@
 title: A served folder's CLI finds its instance's shared automation rules without LOTAR_INSTANCE_DIR
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-10T10:41:37.735548+00:00
-modified: 2026-12-11T20:01:54.723695+00:00
+modified: 2026-12-11T20:49:53.669961+00:00
 relationships:
   blocks:
   - DEV-1306
@@ -18,6 +17,7 @@ relationships:
   - DEV-1305
   - DEV-1315
   - DEV-1325
+  - DEV-1321
 comments:
 - date: 2026-12-10T10:55:07.875415+00:00
   author: claude
@@ -534,11 +534,23 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48862249538'
+- date: 2026-12-11T20:49:35.920361+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: b99752291714cbb43ab505f1fa13b00f8cd6a154
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2c61f7f5d36d4056d22ea1fe79ed745ffafb2fa025e76a797b046a103eb0cc60
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b4829b33ddaf8c112cbf65e40d8a060047ab3bd9a6276e49a7404ca747b95cd
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A633265466a30c0a43c5cd49868d52884822c2959c82093f95fe8bbfe64b74011
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78916233964189a462af28ada442b7ca5081995364c7ab3f30ffad7d5b9e6afa
+releases:
+- 29
 description: |-
   A lotar command run in a served folder outside the server finds the instance's shared automation rules only when `LOTAR_INSTANCE_DIR` is set. standards wants its shared rules once in the instance's `.tasks/automation.yml` and the repos to keep only their differences (STD-838, step 4 of STD-541); without this, CLI rule runs in those repos would find no rule.
 
@@ -567,7 +579,6 @@ description: |-
 tags:
 - backend
 - automation-limit-reached
-- live-pending
 history:
 - at: 2026-12-10T10:41:39.974990+00:00
   actor: claude
@@ -913,3 +924,36 @@ history:
   - field: tags
     old: backend, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached, retry-fable
     new: backend, automation-limit-reached, live-pending
+- at: 2026-12-11T20:49:35.102393+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T20:49:36.186020+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T20:49:37.154860+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, automation-limit-reached, live-pending
+    new: backend, automation-limit-reached, live-closing
+- at: 2026-12-11T20:49:38.850937+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T20:49:52.772990+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T20:49:53.669961+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, automation-limit-reached, live-closing
+    new: backend, automation-limit-reached

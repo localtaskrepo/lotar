@@ -262,7 +262,7 @@ pub(super) fn thread_since(tasks_dir: &Path, runner: &str, session: Option<&str>
         return None;
     }
     let thread = crate::services::agent_runner::registry().load(session?).ok()?.agent_session?;
-    super::saved_jobs(tasks_dir)
+    super::saved_job_summaries(tasks_dir)
         .into_iter()
         .filter(|job| job.header.runner == t3 && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread.as_str()))
         .filter_map(|job| crate::utils::time::parse_rfc3339(&job.header.created_at).ok().map(|at| (at, job.header.created_at)))

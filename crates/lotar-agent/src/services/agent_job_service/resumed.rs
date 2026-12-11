@@ -10,7 +10,7 @@
 use super::kept::HostThread;
 use super::{
     AgentJobRecord, AgentJobService, AgentJobState, AgentJobStatus, JOB_REGISTRY, RunningJobSlot, active_record_of, is_merge_job_candidate, make_job_id,
-    prune_finished_jobs, record_and_emit, resume_session_to_end, saved_jobs, start_job, t3_clis, t3_thread_show, ticket_done_state, update_job,
+    prune_finished_jobs, record_and_emit, resume_session_to_end, saved_job_summaries, start_job, t3_clis, t3_thread_show, ticket_done_state, update_job,
 };
 use crate::config::types::{AgentProfileDetail, AgentRunnerKind};
 use crate::services::t3_thread_api::T3Cli;
@@ -121,7 +121,7 @@ fn look_at_threads(tasks_dir: &Path) {
 /// that job was cancelled.
 fn ended_threads(tasks_dir: &Path) -> Vec<Resumed> {
     let mut threads: HashMap<String, Resumed> = HashMap::new();
-    for job in saved_jobs(tasks_dir).into_iter().filter(|job| job.header.runner == AgentRunnerKind::T3.as_str()) {
+    for job in saved_job_summaries(tasks_dir).into_iter().filter(|job| job.header.runner == AgentRunnerKind::T3.as_str()) {
         let Some(status) = job.status else {
             continue;
         };
@@ -592,7 +592,7 @@ fn assigned_to_person(tasks_dir: &Path, ticket_id: &str) -> bool {
 
 /// Whether the ticket's newest job, of any runner, was cancelled.
 fn newest_job_cancelled(tasks_dir: &Path, ticket_id: &str) -> bool {
-    saved_jobs(tasks_dir)
+    saved_job_summaries(tasks_dir)
         .into_iter()
         .filter(|job| crate::storage::identity::aliases_match(&job.header.ticket_id, ticket_id))
         .max_by(|a, b| a.header.created_at.cmp(&b.header.created_at))

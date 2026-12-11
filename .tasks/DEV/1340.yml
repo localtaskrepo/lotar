@@ -1,13 +1,67 @@
 title: lotar serve holds 1.3 GB and burns a third of a core when idle (standards server)
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-11T20:10:14.739499+00:00
-modified: 2026-12-11T20:10:20.392662+00:00
+modified: 2026-12-11T21:19:32.259914+00:00
 relationships:
+  related:
+  - DEV-962
   parent: DEV-1335
+comments:
+- date: 2026-12-11T21:05:02.586771+00:00
+  author: claude
+  text: |-
+    Idle server: about two thirds less CPU and less than half the memory, measured on a copy of the seven served folders.
+
+    - Cause: every 30 s, for each folder, the server read and parsed all 362 MB of job logs. These callers now use the cached job summaries (DEV-962); a unit test counts the full reads.
+    - The task cache keeps a blake3 digest instead of each file's text (about 40 MB).
+    - Before → after, 10 minutes idle: 9.7 % → 3.5 % of a core, 370 → 159 MB footprint (peak 377 → 192 MB).
+    - Still open: the live check on the standards server one day after the release.
+  report:
+    commits:
+    - hash: 6269b34b1
+      what: 30 s server loop and header-only readers use cached job summaries; task cache keeps a digest
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib agent_job_service agent_log_service agent_hosts
+      result: passed
+    - command: cargo nextest run -p lotar-core --lib storage
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/t3|orphan|resum|kept|thread|worktree|branch|host/)'
+      result: passed
+      reason: 176 tests, after cargo build --bins
+    - command: new test the_periodic_look_reads_no_job_log_in_full fails with the fix reverted
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: idle measurement on a copy of the 7 served folders
+      result: passed
+      reason: 9.7% to 3.5% of a core, 370 to 159 MB footprint
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    - command: live standards server, one day after release
+      result: not_run
+      reason: needs the release
+    next: 'After the release: check the standards server''s footprint (under 400 MB after a day) and idle CPU (under 5 %); file a DEV-1335 ticket for the next cause if either fails'
+- date: 2026-12-11T21:19:22.887903+00:00
+  author: claude
+  text: |-
+    Review: passed. The idle loop now reads the cached job summaries, and the task cache keeps a blake3 digest. The only open item is the live check after the release.
+
+    - Read: `6269b34b1` against main, the ticket, DEV-962 and DEV-1335. Every caller switched to `saved_job_summaries` (`resumed.rs`, `kept.rs`, `t3.rs`, `run.rs`, `load_pause.rs`, `orphans.rs`, `placement.rs`/`expected_duration`, `route_saved`) uses only the header and the status line, which `SavedJob::for_list` keeps.
+    - `finished_job_worktree` (`orphans.rs:248`) still uses `saved_jobs` for its end-event check, as Done when asks. Its only caller is the ticket branch move, not the 30 s loop.
+    - `search.rs`: the file is still read on every lookup and its digest compared, so an edit with the same size and times is still seen (`an_edit_is_seen_even_with_the_same_size_and_modification_time` passed).
+    - New test `the_periodic_look_reads_no_job_log_in_full`: before the fix, `kept::threads` called `load_jobs` directly, so it counted full reads and the test would have failed. With the fix it passes.
+    - Reran: `cargo nextest run -p lotar-agent` (kept, resumed, agent_log_service, orphans, placement): 33 passed. `-p lotar-core` (search, storage): 71 passed. `-p lotar-lib` same-size edit test: passed. `npm run lint`: passed. `worktree.ts create` ran. The worktree is unchanged.
+    - No stray files, and no owner decision is touched. Not filed: none.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183349011a4c735c0e74af05dab5f2a6db8346d4738ad06d66d82289215b7998
 description: |-
   The `lotar serve` processes are big and busy. On 2026-12-11 the standards server (it serves standards, local and several more folders) held 1.3 GB RSS and had used 407 CPU-minutes in 23 h, about a third of a core around the clock. The lotar server held 0.9 GB. The Mac has 24 GB and was swapping, so this memory competes with agent builds. Part of DEV-1335.
 
@@ -16,11 +70,31 @@ description: |-
   - Profile a running server for an hour, with `sample`, or a heap and CPU profile build: what holds the memory (job records, task index, event history, caches without a bound) and what burns the idle CPU (watchers, polling, the load supervisor, repeated rescans).
   - Fix the top causes. Give caches and histories a bound.
 
+  ## Causes (2026-12-11)
+
+  - Every 30 s, for each of the seven served folders, the T3 thread takeover (`resumed::look`) and the kept-thread lookup (`kept::threads`) read and parsed every job log with all its events: 362 MB of logs (standards alone 138 MB, 2,264 logs). That was the idle CPU and the memory peaks: the standards server's peak footprint was 4.1 GB, 1.1 GB physical after 23 h. The job summaries cache (DEV-962) existed but these callers didn't use it.
+  - The parsed-task cache kept each task file's full text, only to compare it with the file on disk: about 40 MB of YAML across 6,500 files, a second copy next to the parsed tasks.
+  - Ruled out: the memory cache is a bounded LRU with a sweeper, and the status feed and activity caches are bounded.
+
+  ## Measurements
+
+  Copy of the seven served folders (`HOME` pointed at the copy, no requests, 10 minutes idle):
+
+  | | idle CPU | footprint after 10 min | peak footprint |
+  | --- | --- | --- | --- |
+  | before (0.16.14 release) | 9.7 % of a core (58 CPU-s in 600 s) | 370 MB | 377 MB |
+  | after (this change, release build with opt-level 2, no LTO) | 3.5 % of a core (21 CPU-s in 600 s) | 159 MB | 192 MB |
+
+  After the change, a 40 s `sample` of the idle server is almost all waits; the rest is file stats, opens and some TOML parsing.
+
   ## Done when
 
-  - [ ] The standards server stays under 400 MB RSS after a day.
-  - [ ] Its CPU use when no request comes in is under 5 % of a core (`ps -o time` over an hour).
-  - [ ] The causes and the measurements before and after are written here.
+  - [x] The server's 30 s loop (T3 thread takeover `resumed::look`, kept threads `kept::threads`) and the other readers that use only a job log's header and status line read them from the cached job summaries, read again only when a log changes. They never parse every log with all its events. A unit test counts the full reads and fails if the loop does one.
+  - [x] `finished_job_worktree` still reads every event: it checks for an end event that may not be the last one.
+  - [x] The parsed-task cache keeps a digest of each file's content, not the text. A changed file is still parsed again, even when its size and times stay the same.
+  - [x] Measured on a copy of the seven served folders (a release build, `HOME` pointed at the copy): idle CPU and memory footprint, before and after. The numbers are written here.
+  - [ ] After the release that ships this, on the standards server: under 400 MB footprint after a day, and under 5 % of a core with no requests coming in (`ps -o time` over an hour). If either fails, the next cause gets a ticket under DEV-1335.
+  - [x] The causes and the measurements before and after are written here.
 tags:
 - backend
 history:
@@ -29,3 +103,74 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-11T20:13:52.976534+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T20:14:19.689535+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183349011a4c735c0e74af05dab5f2a6db8346d4738ad06d66d82289215b7998
+- at: 2026-12-11T20:19:30.768884+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -2 lines
+- at: 2026-12-11T21:04:52.787037+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +22 -5 lines
+- at: 2026-12-11T21:04:54.126855+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-962"]}'
+- at: 2026-12-11T21:05:14.231391+00:00
+  actor: claude
+  changes:
+  - field: comment#1
+    old: |-
+      Idle server: about a third less CPU and less than half the memory, measured on a copy of the seven served folders.
+
+      - Cause: every 30 s, for each folder, the server read and parsed all 362 MB of job logs. These callers now use the cached job summaries (DEV-962); a unit test counts the full reads.
+      - The task cache keeps a blake3 digest instead of each file's text (about 40 MB).
+      - Before → after, 10 minutes idle: 9.7 % → 3.5 % of a core, 370 → 159 MB footprint (peak 377 → 192 MB).
+      - Still open: the live check on the standards server one day after the release.
+    new: |-
+      Idle server: about two thirds less CPU and less than half the memory, measured on a copy of the seven served folders.
+
+      - Cause: every 30 s, for each folder, the server read and parsed all 362 MB of job logs. These callers now use the cached job summaries (DEV-962); a unit test counts the full reads.
+      - The task cache keeps a blake3 digest instead of each file's text (about 40 MB).
+      - Before → after, 10 minutes idle: 9.7 % → 3.5 % of a core, 370 → 159 MB footprint (peak 377 → 192 MB).
+      - Still open: the live check on the standards server one day after the release.
+- at: 2026-12-11T21:05:38.006619+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T21:19:24.415183+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-11T21:19:32.259914+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

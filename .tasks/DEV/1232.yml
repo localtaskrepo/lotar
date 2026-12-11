@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-11T20:05:12.996564+00:00
+modified: 2026-12-11T20:56:50.195112+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
@@ -384,6 +384,13 @@ comments:
     choice:
     - live-wait
     note: (answered in INBOX-3581)
+- date: 2026-12-11T20:56:47.047570+00:00
+  author: triage
+  text: |-
+    Owner answered this already: live-wait on #26 (2026-12-11T20:05Z, INBOX-3581). Not verified; the branch still has to land on main.
+
+    - Branch `agent/DEV-1232` at `8abd19ff9` passed review (#21); main (`36f9af4e0`) still has `harnessmux = "0.6.1"` in `Cargo.toml`.
+    - Next: rebase `agent/DEV-1232` on main, run the checks, land it (the merge step is lotar's own, nothing for the owner to do).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3
@@ -715,3 +722,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1275"]}'
+- at: 2026-12-11T20:56:50.195112+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

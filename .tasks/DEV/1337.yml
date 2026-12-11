@@ -5,11 +5,92 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T20:09:36.967012+00:00
-modified: 2026-12-11T20:10:53.081513+00:00
+modified: 2026-12-11T21:35:35.112803+00:00
 relationships:
   related:
   - DEV-1325
+  - DEV-1341
+  - DEV-1342
+  - DEV-1336
   parent: DEV-1335
+comments:
+- date: 2026-12-11T20:52:34.509711+00:00
+  author: claude
+  text: |-
+    Fixed on the branch: hub `/api/jobs` went from ~0.4 s to 60–100 ms on a standards replica with a copy of the real agent queue folder (load 70).
+
+    - **Cause, not the job logs:**
+      - Each hub folder rescanned every `active-*` record folder on the Mac (79 folders, ~18,000 stale lock files), even with nothing queued.
+      - The check-lock probe waited up to 50 ms per port for the holder's answer.
+    - **Fix:**
+      - `entries_wait_for` returns early for a folder with nothing queued.
+      - The holder polls every 5 ms (`ANSWER_POLL`).
+      - New test `the_holder_answers_within_a_few_milliseconds`: failed before the fix (20 answers 1.14 s), passes now. It joins the `wall-clock` group.
+    - **Replica, fixed vs main:**
+      - `active=true` 44–61 ms vs ~410 ms (2.8 KB).
+      - `limit=50` 58–66 ms (84 KB).
+      - `status=queued` 54–65 ms vs ~400 ms.
+      - With 5 tickets queued: 85–107 ms vs 385–440 ms.
+    - **CLI:** `agent queue` 0.14 s, `agent list-jobs` 0.03 s on live data. Already under 0.5 s.
+    - **Follow-up:** the stale lock files are DEV-1342.
+    - **DEV-1341:** its spec isn't on main yet, so `pending: 'DEV-1337'` stays for that ticket to drop.
+    - No overlap with main (`merge-tree` clean). The diff is 27 lines, so no `small-diff` tag.
+  report:
+    commits:
+    - hash: fcfbc6be3
+      what: queue overview skips machine-wide scans for folders with nothing queued; check-lock holder answers within 5 ms
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(/agent_queue_service|check_lock|provider_gate/)'
+      result: passed
+      reason: 134 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/queue|jobs_route|cross_process_jobs|hub_serves_external_jobs|hub_announces_a_queue/)'
+      result: passed
+      reason: 55 tests
+    - command: npm run lint
+      result: passed
+    - command: live check on lotar.pyxzl.net
+      result: not_run
+      reason: needs the release
+    next: 'After the release: time /api/jobs?active=true, ?status=queued, ?limit=50 on the standards server (10.0.0.10:19305) and write the numbers here; then close'
+- date: 2026-12-11T20:59:03.768471+00:00
+  author: claude
+  text: |-
+    DEV-1341's perf spec measured `limit=50` at 1,629 KB. The cause is its fixture, not this route.
+
+    - **Fixture:** each job carries ~33 KB of `summary` + `last_message`.
+    - **Real standards data** (5,096 jobs): `summary` averages ~890 B, `last_message` ~180 B, largest job 6.1 KB. On the standards replica, `limit=50` answers 84 KB.
+    - **Asked DEV-1341** to size the fixture from that data. Then its `limit=50` entry can be enforced too.
+    - **Not changed:** I didn't truncate `summary`/`last_message` in the list, because the Agents page shows and searches the full text.
+    - **DEV-1341's other numbers** (release build of main): `active=true` 33 ms and `status=queued` 36 ms, both enforced.
+- date: 2026-12-11T20:59:13.300137+00:00
+  author: automation
+  text: 'T3 Code ran the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963 of the job job-20261211T200942.945Z-55 again, beside the running job job-20261211T205252.465Z-66. lotar stopped it: a ticket runs one thread at a time, none while it is Blocked.'
+- date: 2026-12-11T21:00:55.696498+00:00
+  author: claude
+  text: |-
+    DEV-1341 resized its fixture to the standards data: `limit=50` now answers 81 KB in 26 ms on a release build of main.
+
+    - `pending: 'DEV-1337'` is gone from its spec (1a3c6f8d2 on agent/DEV-1341), so all three `/api/jobs` budgets are enforced.
+    - Nothing left for this ticket but the live check after the release.
+- date: 2026-12-11T21:26:04.674859+00:00
+  author: claude
+  text: |-
+    Review: blocking. The new test `the_holder_answers_within_a_few_milliseconds` fails on its own at this Mac's normal load.
+
+    - **Failure:** `crates/lotar-agent/src/services/agent_job_service/check_lock.rs:1146` asserts that 20 answers take under 200 ms. Run alone at load 44–46 (`cargo nextest run -p lotar-agent -E 'test(the_holder_answers_within_a_few_milliseconds)' --retries 0`), it failed 6 of 6 runs: 307, 336, 349, 384 ms and others. That is about 17 ms per answer, because a 5 ms `sleep` overshoots under load. AGENTS.md: a test that also fails alone is a real failure, and putting it in the `wall-clock` group doesn't fix that. The epic's target load is around 40.
+    - **Fix, either one:**
+      - Make answer latency independent of sleep granularity in `serve` (`check_lock.rs:925`). For example, use one thread per listener with a blocking `accept`; `Drop` wakes it with a connect to its own port. This also stops the 200 wakeups per second while a merge holds the lock.
+      - Or keep the 5 ms poll and set the budget to what the change guarantees under load, for example under 20 × 50 ms. The old code took 1.14 s.
+    - **Rest of the change is sound:**
+      - The `pending.is_empty()` early return in `entries_wait_for` (`agent_queue_service.rs:1762`) is correct: the result maps over `pending` and the function has no side effects.
+      - The fix doesn't build the job index the plan floated. The measurements in comments #1 and #4 meet "Done when" 1–2 anyway.
+    - **Reran:**
+      - check_lock and agent_queue_service tests, other than the new one: 122 passed.
+      - `/jobs_route/` tests in lotar-lib: 4 passed.
+      - `rustfmt --check` on both files: clean.
+      - `cargo clippy -p lotar-agent --all-targets`: clean.
+      - `worktree.ts create`: ok.
+    - No UI change, no stray files, no other copy of the fix. "Done when" 3, the live check after the release, stays open as planned.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963
 description: |-
@@ -28,6 +109,7 @@ description: |-
   - [ ] Live check after the release, with the measurements written here.
 tags:
 - backend
+- review-returned
 history:
 - at: 2026-12-11T20:09:40.431602+00:00
   actor: claude
@@ -50,3 +132,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963
+- at: 2026-12-11T20:19:15.678922+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1341"]}'
+- at: 2026-12-11T20:51:34.753387+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1342"]}'
+- at: 2026-12-11T20:52:52.004218+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T21:03:11.034225+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1336"]}'
+- at: 2026-12-11T21:26:04.953321+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-blocked
+- at: 2026-12-11T21:26:12.414288+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: backend, review-blocked
+    new: backend, review-returned
+- at: 2026-12-11T21:35:35.112803+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress

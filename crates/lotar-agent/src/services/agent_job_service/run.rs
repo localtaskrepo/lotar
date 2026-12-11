@@ -298,7 +298,7 @@ pub(super) fn run_job(
         profile.effort = record.profile.effort.map(|effort| effort.as_str().to_string()).or_else(|| {
             // T3 launches store the resolved option in harnessmux and the requested effort in the job log.
             let thread = record.agent_session.as_deref().filter(|_| runner_kind == AgentRunnerKind::T3)?;
-            saved_jobs(&tasks_dir)
+            saved_job_summaries(&tasks_dir)
                 .into_iter()
                 .filter(|job| job.header.job_id != job_id && job.status.as_ref().and_then(|status| status.agent_session.as_deref()) == Some(thread))
                 .min_by(|a, b| a.header.created_at.cmp(&b.header.created_at))

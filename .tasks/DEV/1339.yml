@@ -1,15 +1,72 @@
 title: 'Task list takes 2 s for one project''s 45 KB: serve it from the in-memory index'
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-11T20:10:02.703212+00:00
-modified: 2026-12-11T20:10:07.932451+00:00
+modified: 2026-12-11T21:37:08.234347+00:00
 relationships:
   related:
   - DEV-1333
+  - DEV-1341
+  - DEV-1336
+  - DEV-1332
+  - DEV-815
+  - DEV-1346
   parent: DEV-1335
+comments:
+- date: 2026-12-11T20:53:04.799522+00:00
+  author: claude
+  text: |-
+    Task list now served from the in-memory parse cache: STD 80–110 ms, all projects 190–210 ms on a copy of standards' tasks (load ~40).
+
+    - Profile (`sample`, main, opt-level 2): ~95% of the request was `load_task_file` → `read_to_string` (mostly `open`): the parse cache read every file's content just to compare it.
+    - Fix in `crates/lotar-core/src/storage/search.rs`: a cached task is reused when the file's metadata key is unchanged (inode, size, mtime, ctime, 2 s racy window: the same key DEV-1332's task index trusts). Otherwise the content is read and compared as before, so `cached_task_file` under the locks (DEV-815) is unchanged.
+    - No file-watcher invalidation: a `stat` per file also catches edits the watcher misses (fseventsd stalls).
+    - Before → after, same copy: all 240–320 ms → 190–210 ms; STD ~94 ms → 80–110 ms. Request CPU samples ~8k → ~1.7k per 40 requests. Load fell from ~60 to ~40 between the runs.
+    - 0.16.14 (no DEV-1332 index): STD 160–200 ms, all 400–470 ms locally. The live 2 s was measured on that release.
+    - What's left: `stat` (twice per file: index summaries plus cache), epic progress scanning every project, `Task` clones.
+    - Test: `crates/lotar-lib/tests/dev1339_list_from_memory_test.rs` (a second list reads 0 files; same-size, same-mtime edits, atomic replaces and removals still show up).
+    - DEV-1341's `pending: 'DEV-1339'` entries are not on main yet: nothing to remove here.
+  report:
+    commits:
+    - hash: e98d0535b
+      what: parse cache trusts the file metadata key; a list stats unchanged files instead of reading them
+    checks:
+    - command: cargo nextest run --workspace -E 'test(/dev1339|dev1332|dev815|parse_cache|relationship|search|list/)'
+      result: passed
+      reason: 383 tests
+    - command: cargo nextest run -p lotar-core
+      result: passed
+      reason: 240 tests
+    - command: npm run lint
+      result: passed
+      reason: each step exit 0; one full run ended 145 from the shell under load, gates rerun alone passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    - command: live check on the standards server
+      result: not_run
+      reason: waits for the release
+    next: 'After the release: time /api/tasks/list?project=STD and /api/tasks/list on the standards server and write the numbers into Done when'
+- date: 2026-12-11T21:36:56.654194+00:00
+  author: claude
+  text: |-
+    Review: passed. The list no longer reads task files; a list request uses ~2.5× less CPU than 0.16.14. Wall time still depends on machine load (follow-up DEV-1346).
+
+    - Read: diff `e98d0535b` (`search.rs`, `task_index.rs`, new test), the ticket, the fix comment, DEV-1335, and DEV-1332/DEV-1333/DEV-815 on main (`git log -5 main -- search.rs task_index.rs`).
+    - Correctness: the cache key is taken before the read and must match with no racy window. A write during the read leaves an old key, so the next list reads the file again. `cached_task_file` under the locks (DEV-815) still compares content. No stray files, no second copy.
+    - Reran: `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1339|dev1332|dev815|parse_cache|search/)'` 45/45 passed (the 3 new tests too); `cargo nextest run -p lotar-core -E 'test(/storage|search|task_index/)'` 71/71; `cargo clippy -p lotar-core -p lotar-lib --all-targets -- -D warnings` clean; `rustfmt --check` on the 3 changed files clean. `worktree.ts create` ran ok.
+    - Timed on a copy of standards' tasks, `lotar serve` side by side with 0.16.14, load 45–60. STD: 150–280 ms (0.16.14: 150–360). All projects: 300–740 ms (0.16.14: 490–860). CPU per request: STD 212–244 ms vs 573–602 ms; all 772–795 ms vs 1,534–1,631 ms.
+    - Profile (`sample`, opt-level 2 with symbols): ~85 ms per STD list on the request thread, matching the fix comment's 80–110 ms at load ~40. No `read_to_string` on the list path. What's left is `stat` (twice per file) and rayon spinning: filed as DEV-1346.
+    - Done when: the first box holds at load ~40 per the fix agent, not at load 50–60 in my runs. The second box (live check) waits for the release, so it stays open after the merge.
+    - No UI changes; no instruction or skill changes.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26993b87c304cf8f992a7454edf2099c4bdfaa11d9772a50b3cdda64746ab3b0
 description: |-
   `GET /api/tasks/list?project=STD` (45 KB) took 2.0 s and the list across all projects (57 KB) 2.0 s, on the standards server (lotar 0.16.14, load around 40, 2026-12-11). The task list and board pages wait on it on every open and filter change. The task index (DEV-1333 is fixing its concurrent writes) should make this a lookup. Part of DEV-1335.
 
@@ -35,3 +92,61 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-11T20:12:15.050467+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T20:12:32.580499+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26993b87c304cf8f992a7454edf2099c4bdfaa11d9772a50b3cdda64746ab3b0
+- at: 2026-12-11T20:19:15.679942+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1341"]}'
+- at: 2026-12-11T20:52:13.339607+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1336"]}'
+- at: 2026-12-11T20:53:09.455004+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1332","DEV-815"]}'
+- at: 2026-12-11T20:53:28.530478+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T21:36:40.954018+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1346"]}'
+- at: 2026-12-11T21:36:57.272117+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-11T21:37:08.234347+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

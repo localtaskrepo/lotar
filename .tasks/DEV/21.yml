@@ -5,7 +5,10 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.804618+00:00
-modified: 2026-10-05T22:11:56.543247+00:00
+modified: 2026-12-11T20:52:13.339697+00:00
+relationships:
+  related:
+  - DEV-1336
 comments:
 - date: 2026-09-06T11:21:52.773737+00:00
   text: Backlog review retained Todo and raised priority to High because audit S13/U9 show contradictory analytics and overdue semantics. Existing inference is documented as partial, not completion. Shared policy remains owned by this existing ticket rather than a duplicate.
@@ -104,3 +107,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-11T20:52:13.339697+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1336"]}'

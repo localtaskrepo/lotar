@@ -1,16 +1,49 @@
 title: A served folder loses its nested hub's shared rules once the outer hub starts after the inner hub
-status: Blocked
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review-after-claude'
 created: 2026-12-10T18:28:40.553388+00:00
-modified: 2026-12-10T19:41:35.814840+00:00
+modified: 2026-12-11T21:11:28.798671+00:00
 relationships:
   depends_on:
   - DEV-1304
   related:
   - DEV-1303
   - DEV-1315
+comments:
+- date: 2026-12-11T21:11:13.979359+00:00
+  author: claude
+  text: |-
+    Fixed: `app`'s shell keeps the inner hub's shared rules and config after the outer hub starts, live and stopped.
+
+    - `crates/lotar-core/src/config/instance.rs`: `root_for` now returns the instance **and** layer from the served folder's own record; `served(root, layer)` resolves `server.serve` with that pair (cache keyed by both). The instance's own record is only consulted for `LOTAR_INSTANCE_DIR`/registered roots.
+    - New test `a_shell_keeps_the_inner_hubs_rules_after_the_outer_hub_starts` in `crates/lotar-lib/tests/dev1304_shell_finds_instance_rules_test.rs`: inner then outer `lotar serve`; `simulate`, `run` and `config show --explain` (`(instance)`) checked with both running and both stopped. Failed before the fix.
+    - Existing DEV-1304 tests (unit + integration) still pass.
+  report:
+    commits:
+    - hash: f1952a11f
+      what: served folder's lookup uses instance and layer from its own record
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev1304
+      result: passed
+      reason: new test failed first, at 'outer hub running'
+    - command: cargo nextest run -p lotar-core instance
+      result: passed
+    - command: cargo nextest run -p lotar-agent instance
+      result: passed
+    - command: cargo nextest run -p lotar-lib -E 'test(/instance|serve|hub|dev1031|dev1164|dev1303/)'
+      result: passed
+      reason: 350 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge agent lands agent/DEV-1314
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fb014603d6d76492cadc09650800c4268fec6fa879eb3d1982be0ee0293366b
 description: |-
   Follow-up of DEV-1304 (owner 2026-12-10, INBOX-3484: "land", remaining findings as follow-up tickets). Review finding of DEV-1304 comment #11, not fixed there.
 
@@ -27,10 +60,37 @@ description: |-
   - [ ] Existing DEV-1304 instance tests still pass.
 tags:
 - backend
-- waits
 history:
 - at: 2026-12-10T19:41:35.814840+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1315"]}'
+- at: 2026-12-11T20:49:49.861266+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, waits
+    new: backend
+- at: 2026-12-11T20:49:50.089247+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T21:04:41.904896+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6fb014603d6d76492cadc09650800c4268fec6fa879eb3d1982be0ee0293366b
+- at: 2026-12-11T21:11:28.798671+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

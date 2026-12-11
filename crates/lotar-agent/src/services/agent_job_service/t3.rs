@@ -176,7 +176,7 @@ pub(super) static T3_THREAD_ANSWERS: LazyLock<Mutex<T3ThreadAnswers>> = LazyLock
 /// too, so an answer given later can't start a turn beside the new job: the
 /// owner decided so (DEV-600).
 pub(super) fn running_t3_thread(tasks_dir: &std::path::Path, ticket_id: &str) -> Option<T3ThreadHold> {
-    let mut threads: Vec<_> = saved_jobs(tasks_dir)
+    let mut threads: Vec<_> = saved_job_summaries(tasks_dir)
         .into_iter()
         .filter(|job| job.header.runner == AgentRunnerKind::T3.as_str() && crate::storage::identity::aliases_match(&job.header.ticket_id, ticket_id))
         .filter_map(|job| job.status.and_then(|status| Some((status.at, status.agent_session?, job.header.job_id, job.header.agent_profile))))

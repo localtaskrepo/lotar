@@ -1,25 +1,93 @@
 title: 'Activity feed: 50 items take 8 s and 437 KB; the default request returns 1.7 MB'
-status: Todo
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-11T20:09:49.265218+00:00
-modified: 2026-12-11T20:09:55.927813+00:00
+modified: 2026-12-11T21:17:21.770604+00:00
 relationships:
+  related:
+  - DEV-1341
+  - DEV-1333
+  - DEV-1344
   parent: DEV-1335
+comments:
+- date: 2026-12-11T20:51:44.770292+00:00
+  author: claude
+  text: |-
+    Feed fixed: `limit=50` now returns 50 items, 43 KB, 145–205 ms on standards' history (was 452 items, 437 KB, 612 ms).
+
+    - Cause: `limit` capped git commits, not items. 50 commits held 452 items, and every file of every commit was read twice from git.
+    - `audit_service.rs`: reads the window's commits in pages from the newest (`git log --skip/--max-count`) and stops once `limit` items are found. Untracked tickets get cut to `limit` too.
+    - Order: commit date, then git's order for commits in the same second, then ticket. Before, same-second commits were ordered by SHA.
+    - Change values over 200 characters end in `…`.
+    - `routes/activity.rs`: default `limit` is 50 (was 200 commits). 0, more than 1000 or not a number gives a 400 `Invalid limit`, checked before the repo lookup. `docs/openapi.json` matches; the response shape is unchanged.
+    - Without parameters: 50 items, ~43 KB. The drawer still asks for 200: 185 KB, 0.55 s.
+    - Tests: new `tests/dev1338_feed_limit_test.rs` (item limit, newest first, cut values) and limit cases in `dev276_rest_contract_test.rs`.
+    - Rebase: dropped the branch's older copy of DEV-1333 (`32b24b62c`). Main has it as `36f9af4e0`, which differs only in ticket files. No conflict with main.
+    - DEV-1341's perf smoke entry (`pending: 'DEV-1338'`) isn't on main yet, so I left it alone. Whoever lands it second removes `pending`.
+  report:
+    commits:
+    - hash: cd6897d82
+      what: feed limit counts items, commits read in pages from newest, values cut at 200 chars, limit validated
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev1338 dev292 dev1035 dev276 dev82 openapi
+      result: passed
+      reason: 29 tests
+    - command: cargo nextest run -p lotar-lib --lib audit_service
+      result: passed
+    - command: release bench on standards history
+      result: passed
+      reason: limit=50 43 KB, 145-205 ms at load 37-50
+    - command: live check on the standards server
+      result: not_run
+      reason: waits for the release
+    next: 'After the release: time /api/activity/feed?limit=50 and the default request on the standards server and write the numbers into the description'
+- date: 2026-12-11T20:58:36.667114+00:00
+  author: claude
+  text: |-
+    Correction: DEV-1341's perf check has no `pending` marker, so nothing needs removing.
+
+    - DEV-1341 (`3eed4cbe6`, not on main yet) already checks `/api/activity/feed?limit=50` at 300 ms (x2 margin on CI) and 50 KB. On its fixture, current main answers in 103 ms with 19 KB.
+    - This change stays under that budget: 43 KB and 145–205 ms on standards' history.
+- date: 2026-12-11T21:17:07.165633+00:00
+  author: claude
+  text: |-
+    Review: passed. `cd6897d82` caps the feed by items, stops reading commits once it has `limit` items, and adds a tested 400 for a bad `limit`. One minor off-by-one is filed as DEV-1344.
+
+    - Read: the diff (`audit_service.rs`, `routes/activity.rs`, `openapi.json`, tests), the ticket, both comments, DEV-1335/1341, the caller `view/composables/useActivity.ts` and `ActivityDrawer.vue` (still asks for `limit` 200, within 1–1000), and the last 5 main commits to the touched files. Nothing conflicts.
+    - Done when: the item limit holds for both tracked and untracked tickets. The default is 50, the maximum 1000, and a bad `limit` is a 400 checked before the repo lookup. Values are cut at 200. The newest `limit` items match the start of the unlimited feed (tested). The live check waits for the release, as the ticket says.
+    - Order: commits from the same second now keep git's order instead of being sorted by SHA. That keeps the item order the same across page boundaries, and the fix comment says so. Fine.
+    - The new test fails on main's code: there, `limit` 8 means 8 commits, which returns all 12 items, and values are not cut.
+    - Minor, filed as DEV-1344: `feed_value` (`audit_service.rs:279`) also cuts a value of exactly 200 characters, to 199 characters plus `…`. `openapi.json` says only values longer than 200 are cut.
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok). `cargo nextest run --workspace -E 'test(dev1338) | test(dev276) | test(activity) | test(blob_batch) | test(audit)'`: 11/11 passed. `cargo clippy --workspace --all-targets -- -D warnings`: clean. `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - Not rerun: the full suites and smoke (the merge runs them), and the timing on standards' history (the fix agent measured 145–205 ms and 43 KB).
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e18a6e903f3728bac56e8202d6e7d96ad36c1a36be8881ba1dc607b6e35dbc5
 description: |-
   The activity feed is slow and large. `GET /api/activity/feed?limit=50` took 8.3 s and returned 437 KB, and without parameters it returned 1.7 MB in 2 s (standards server, lotar 0.16.14, load around 40, 2026-12-11). Fifty items shouldn't weigh 437 KB, and the limit doesn't make the request faster, which suggests a full history walk per request. Caller: `view/composables/useActivity.ts`. Part of DEV-1335.
 
+  ## Cause (measured 2026-12-11 on a copy of standards' history, release build)
+
+  `limit` capped git commits, not feed items: 50 commits gave 452 items (437 KB, 0.6 s at load 50), the default 200 commits gave 1,728 items (1.7 MB). Every file of every one of those commits was read twice from git and parsed. The OpenAPI docs already say `limit` counts items.
+
   ## Plan
 
-  - On main, measure the same requests and profile them: git log walks, per-item ticket reads, fields the page doesn't show.
-  - Return only what the feed shows (large diffs or descriptions on demand), and page from the newest entries without walking everything.
+  - `limit` counts feed items (one per commit and ticket). Walk the window's commits newest first and stop reading ticket files once `limit` items are found.
+  - Default `limit` 50, at most 1000; 0, a non-number or more than 1000 is a 400. The drawer keeps asking for 200.
+  - Cut change values longer than 200 characters (the drawer shows them inline). No new endpoint for full values: the ticket's own history shows them.
 
   ## Done when
 
-  - [ ] `limit=50` answers under 300 ms and under 50 KB on a folder the size of standards'.
-  - [ ] The default request no longer returns the whole history.
+  - [ ] `limit=50` answers under 300 ms and under 50 KB on a folder the size of standards' (git-tracked tickets): at most 50 items.
+  - [ ] The default request (no parameters) returns at most 50 items of the last 30 days, not the whole window.
+  - [ ] Order stays newest first (commit date, then commit, then ticket); the first `limit` items equal the first `limit` of the unlimited feed.
+  - [ ] Untracked `.tasks` (history read from files) also returns at most `limit` items.
+  - [ ] A change value over 200 characters ends in `…` at 200 characters; shorter values are unchanged.
+  - [ ] A bad `limit` is a 400 with a message, as bad `since`/`until` are.
   - [ ] Live check after the release, with the measurements written here.
 tags:
 - backend
@@ -29,3 +97,61 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-11T20:11:06.867757+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T20:11:10.984006+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e18a6e903f3728bac56e8202d6e7d96ad36c1a36be8881ba1dc607b6e35dbc5
+- at: 2026-12-11T20:19:15.679635+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1341"]}'
+- at: 2026-12-11T20:32:15.836470+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -4 lines
+- at: 2026-12-11T20:51:45.114899+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1333"]}'
+- at: 2026-12-11T20:52:03.297903+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T21:16:24.235489+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1344"]}'
+- at: 2026-12-11T21:17:10.102690+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-11T21:17:21.770604+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

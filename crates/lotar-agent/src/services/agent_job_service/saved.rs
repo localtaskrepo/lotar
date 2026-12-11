@@ -200,6 +200,10 @@ pub(super) fn workspace_root_of(tasks_dir: &std::path::Path) -> std::path::PathB
     tasks_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| tasks_dir.to_path_buf())
 }
 
+/// Every saved job with all its events, read from disk on each call. Callers
+/// that need only headers and status lines use [`saved_job_summaries`]: the
+/// server's 30 s loop read every log in full this way, a third of a core and
+/// gigabytes at peak on a host with 360 MB of logs (DEV-1340).
 pub(super) fn saved_jobs(tasks_dir: &std::path::Path) -> Vec<crate::services::agent_log_service::SavedJob> {
     let root = workspace_root_of(tasks_dir);
     let jobs: Vec<_> = job_log_dirs(tasks_dir).iter().flat_map(|dir| AgentLogService::load_jobs(&root, dir)).collect();

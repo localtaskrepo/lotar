@@ -42,7 +42,7 @@ pub(super) fn unlanded_ticket_branch(tasks_dir: &std::path::Path, ticket_id: &st
     let refs = git_stdout(&repo_root, &["for-each-ref", "--format=%(committerdate:unix) %(refname:short)", "refs/heads/"]).ok()?;
     let main = git_stdout(&repo_root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).ok().map(|branch| branch.trim().to_string());
     let owners = BranchOwners::load(&repo_root, prefix);
-    let jobs: Vec<_> = saved_jobs(tasks_dir).into_iter().filter(|job| job.header.ticket_id == ticket_id).collect();
+    let jobs: Vec<_> = saved_job_summaries(tasks_dir).into_iter().filter(|job| job.header.ticket_id == ticket_id).collect();
     let commits: Vec<&str> = jobs.iter().filter_map(|job| job.status.as_ref()?.ticket_commit.as_deref()).collect();
     let logged = logged_branches(&jobs);
     refs.lines()
@@ -220,7 +220,7 @@ pub(super) fn move_ticket_branch(
 /// thread branches count).
 pub(super) fn branch_keeping(tasks_dir: &std::path::Path, repo_root: &std::path::Path, commit: &str, ticket_id: &str, ticket_branch: &str) -> Option<String> {
     let branches = git_stdout(repo_root, &["for-each-ref", "--contains", commit, "--format=%(refname:short)", "refs/heads/"]).ok()?;
-    let jobs: Vec<_> = saved_jobs(tasks_dir).into_iter().filter(|job| job.header.ticket_id == ticket_id).collect();
+    let jobs: Vec<_> = saved_job_summaries(tasks_dir).into_iter().filter(|job| job.header.ticket_id == ticket_id).collect();
     let logged = logged_branches(&jobs);
     branches.lines().map(str::trim).find(|branch| !branch.is_empty() && *branch != ticket_branch && !logged.contains(branch)).map(str::to_string)
 }

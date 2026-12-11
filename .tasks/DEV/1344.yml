@@ -1,0 +1,33 @@
+title: Activity feed cuts change values of exactly 200 characters to 199 and an ellipsis
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T21:16:19.593678+00:00
+modified: 2026-12-11T21:16:26.555676+00:00
+relationships:
+  related:
+  - DEV-1338
+description: |-
+  ## Found (DEV-1338 review, 2026-12-11)
+
+  `feed_value` in `crates/lotar-lib/src/services/audit_service.rs` truncates when `char_indices().nth(199)` exists, so a value of exactly 200 characters becomes 199 characters plus `…`. `docs/openapi.json` says only values *longer* than 200 characters are cut.
+
+  ## Done when
+
+  - [ ] A value of exactly 200 characters is returned unchanged; 201 or more ends in `…` at 200 characters.
+  - [ ] A test covers 199, 200 and 201 characters.
+tags:
+- backend
+history:
+- at: 2026-12-11T21:16:24.236535+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1338"]}'
+- at: 2026-12-11T21:16:26.555676+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

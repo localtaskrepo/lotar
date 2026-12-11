@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: codex
 created: 2026-11-30T23:41:08.059404+00:00
-modified: 2026-12-05T17:55:47.729325+00:00
+modified: 2026-12-11T21:04:54.127068+00:00
 relationships:
   depends_on:
   - standards:STD-451
@@ -33,6 +33,7 @@ relationships:
   - DEV-995
   - DEV-996
   - DEV-1037
+  - DEV-1340
 comments:
 - date: 2026-11-30T23:45:37.423522+00:00
   author: automation
@@ -951,3 +952,8 @@ history:
   - field: tags
     old: health, live-pending
     new: health
+- at: 2026-12-11T21:04:54.127068+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340"]}'

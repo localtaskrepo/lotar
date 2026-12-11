@@ -47,7 +47,7 @@ pub(super) fn threads(tasks_dir: &Path) -> BTreeMap<String, Vec<Thread>> {
     let root = workspace_root_of(tasks_dir);
     let mut by_thread: HashMap<String, Thread> = HashMap::new();
     for logs_dir in super::job_log_dirs(tasks_dir) {
-        for job in AgentLogService::load_jobs(&root, &logs_dir).into_iter().filter(|job| job.header.runner == AgentRunnerKind::T3.as_str()) {
+        for job in AgentLogService::load_job_summaries(&root, &logs_dir).into_iter().filter(|job| job.header.runner == AgentRunnerKind::T3.as_str()) {
             let Some(status) = job.status else { continue };
             let Some(thread) = status.agent_session.clone() else { continue };
             if by_thread.get(&thread).is_some_and(|newer| newer.ended_at >= status.at) {
@@ -434,6 +434,41 @@ echo '[{"threadId":"mcp:profile","status":"completed","settled":false}]'
         assert!(listing.threads.contains_key("mcp:profile"));
         assert!(listing.lists_job(&tasks_dir, "AJB-1", Some("other-t3")), "the profile's thread, absent or not, is known");
         assert!(!listing.lists_job(&tasks_dir, "AJB-1", None), "the global server's threads are left out, not settled");
+    }
+
+    /// DEV-1340: the server's look every 30 s per served folder reads the
+    /// job logs' headers and status lines from the cached summaries, not
+    /// every log with all its events, and still finds each ended thread.
+    #[cfg(unix)]
+    #[test]
+    fn the_periodic_look_reads_no_job_log_in_full() {
+        let dir = tempfile::tempdir().unwrap();
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        let failing = dir.path().join("t3.sh");
+        std::fs::write(&failing, "exit 1\n").unwrap();
+        let harnessmux = dir.path().join("harnessmux");
+        std::fs::create_dir_all(harnessmux.join("config")).unwrap();
+        std::fs::write(harnessmux.join("config/agents.toml"), format!("[agents.t3]\ncommand = [\"/bin/sh\", \"{}\"]\n", failing.display())).unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HARNESSMUX_HOME", &harnessmux);
+            std::env::set_var("T3CODE_HOME", dir.path().join("no-t3-server"));
+            std::env::set_var("LOTAR_TEST_SILENT", "1");
+        }
+        let logs_dir = tasks_dir.join(DEFAULT_LOGS_DIR).to_string_lossy().to_string();
+        ended_job(dir.path(), &logs_dir, "job-dev1340-a", None, "mcp:a");
+        ended_job(dir.path(), &logs_dir, "job-dev1340-b", None, "mcp:b");
+        let whole = || crate::services::agent_log_service::WHOLE_READS.load(std::sync::atomic::Ordering::Relaxed);
+        let before = whole();
+
+        resumed::look(&tasks_dir);
+        let kept = threads(&tasks_dir);
+
+        let mut found: Vec<&str> = kept.values().flatten().map(|thread| thread.thread.as_str()).collect();
+        found.sort_unstable();
+        assert_eq!(found, ["mcp:a", "mcp:b"]);
+        assert_eq!(whole() - before, 0, "the look read job logs in full");
     }
 
     fn thread(id: &str, host: Option<&str>) -> Thread {

@@ -12,8 +12,10 @@ use std::sync::{Arc, OnceLock, RwLock};
 /// Cache the parsed task, not a promise that metadata uniquely identifies bytes.
 /// Content is read each time so equal-size edits, preserved timestamps and atomic
 /// replacements cannot hide changes. Unchanged files still skip YAML parsing.
+/// The content's digest stands in for the text, which a server serving several
+/// folders would otherwise hold in full a second time (DEV-1340).
 struct CachedTask {
-    content: String,
+    digest: blake3::Hash,
     task: Arc<Task>,
 }
 
@@ -38,7 +40,7 @@ impl StorageSearch {
         let cache_key = path.to_path_buf();
         if let Ok(cache) = task_cache().read()
             && let Some(hit) = cache.get(&cache_key)
-            && hit.content == content
+            && hit.digest == blake3::hash(content.as_bytes())
         {
             return Some((*hit.task).clone());
         }
@@ -64,7 +66,7 @@ impl StorageSearch {
             if cache.len() >= TASK_CACHE_MAX_ENTRIES {
                 cache.clear();
             }
-            cache.insert(cache_key, CachedTask { content, task: Arc::new(task.clone()) });
+            cache.insert(cache_key, CachedTask { digest: blake3::hash(content.as_bytes()), task: Arc::new(task.clone()) });
         }
         Some(task)
     }
@@ -85,7 +87,7 @@ impl StorageSearch {
     pub fn cached_task_file(path: &Path) -> Option<Task> {
         let content = fs::read_to_string(path).ok()?;
         let cache = task_cache().read().ok()?;
-        cache.get(path).filter(|hit| hit.content == content).map(|hit| (*hit.task).clone())
+        cache.get(path).filter(|hit| hit.digest == blake3::hash(content.as_bytes())).map(|hit| (*hit.task).clone())
     }
 
     /// Search for tasks based on filter criteria

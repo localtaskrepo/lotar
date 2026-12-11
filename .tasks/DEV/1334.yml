@@ -1,11 +1,11 @@
 title: 'Pre-commit hook: check new Cargo.lock versions for the 3-day release age'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T19:42:52.104063+00:00
-modified: 2026-12-11T19:44:16.580623+00:00
+modified: 2026-12-11T20:54:04.578060+00:00
 relationships:
   depends_on:
   - standards:STD-734
@@ -19,6 +19,9 @@ comments:
     - Without it `scripts/supply-chain.ts` has no staged-lockfile mode for `.githooks/pre-commit` to call
     - Tagged `waits`, as the ticket says; no file changes in this job
     - Next: once STD-734 lands on standards main, add the Cargo.lock step to `.githooks/pre-commit` (skip with a note when the script is missing) plus hook tests
+- date: 2026-12-11T20:54:04.578060+00:00
+  author: claude
+  text: 'Stalled since 2026-12-11T19:44Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A12e6c35836929d34d210597720a91fc2c515b65d8d1c10d1f9530c7ea4ffe6f3
 description: |-
@@ -31,7 +34,6 @@ description: |-
   - Done when: that commit is refused with the `cargo update -p <crate> --precise <old>` line, a commit without lockfile changes runs no registry lookup, and the hook tests cover both.
 tags:
 - health
-- waits
 custom_fields:
   finding: hook:release-age
 history:
@@ -68,3 +70,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-11T20:54:00.581154+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health

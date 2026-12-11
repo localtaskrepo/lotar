@@ -1,17 +1,19 @@
 title: 'Task index: serve threads write the same temp file when they update one project''s index at once'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T19:17:34.165290+00:00
-modified: 2026-12-11T20:10:37.366329+00:00
+modified: 2026-12-11T20:52:13.339148+00:00
 relationships:
   depends_on:
   - DEV-1332
   related:
   - DEV-1332
   - DEV-1339
+  - DEV-1321
+  - DEV-1338
+  - DEV-1336
 comments:
 - date: 2026-12-11T19:17:59.350681+00:00
   author: claude
@@ -93,8 +95,43 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48863932956, on `848b28e049d8` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-11T20:11:37.474737+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `36f9af4e0` on GitHub.
+
+    - LoTaR had already fast-forwarded `main` to the branch. The only thing left was ticket files that changed in the main checkout after that.
+    - I added the `.tasks` changes to the merged commit (`32b24b62c` → `36f9af4e0`) and ran `git push`: `a2fee5ed1..36f9af4e0`. The pre-push hook (Rust fmt and clippy) passed.
+    - I didn't rerun the checks: lint, test and smoke passed on CI for `848b28e04`, and the rebase onto `main` was clean.
+    - No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: 36f9af4e0
+      what: DEV-1333 temp index file unique per write (with pending .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 848b28e04, rebase clean, https://github.com/localtaskrepo/lotar/actions/runs/48863932956
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+- date: 2026-12-11T20:49:01.747886+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 36f9af4e043215985eb8f5d7d2800657f589f0e2
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0040cec71df3fd1c57f17fa9279a3a7952b08b23b4bdaaf32d59f3dad83a5d1
+releases:
+- 29
 description: |-
   Found reviewing DEV-1332: `crates/lotar-core/src/storage/task_index.rs` `store` names its temp file `<hash>.<pid>.tmp`. `lotar serve` handles each connection on its own thread (`crates/lotar-lib/src/web_server.rs` accept loop, `scope.spawn`), so two requests that update one project's index write the same temp file at once. The result can be a corrupt or partly lost index. That only costs a rebuild (every task parsed again), not wrong data, because `load` drops an index it can't parse.
 
@@ -183,3 +220,52 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1339"]}'
+- at: 2026-12-11T20:11:46.480189+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: perf
+    new: perf, live-pending
+- at: 2026-12-11T20:49:00.273785+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T20:49:02.354655+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T20:49:03.840473+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: perf, live-pending
+    new: perf, live-closing
+- at: 2026-12-11T20:49:05.994827+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T20:49:12.504245+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T20:49:13.327126+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: perf, live-closing
+    new: perf
+- at: 2026-12-11T20:51:45.114162+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1338"]}'
+- at: 2026-12-11T20:52:13.339148+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1336"]}'

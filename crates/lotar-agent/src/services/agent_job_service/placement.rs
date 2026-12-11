@@ -684,7 +684,7 @@ pub(crate) fn place_on_host(
     taken: &HashMap<String, usize>,
     may_wake: bool,
 ) -> Option<Result<crate::services::agent_hosts::Placement, String>> {
-    crate::services::agent_hosts::place(tasks_dir, ticket_id, agent, taken, || saved_jobs(tasks_dir), host_check, may_wake)
+    crate::services::agent_hosts::place(tasks_dir, ticket_id, agent, taken, || saved_job_summaries(tasks_dir), host_check, may_wake)
 }
 
 /// What a host needs to take a job of the profile: this Mac's T3 Code for a

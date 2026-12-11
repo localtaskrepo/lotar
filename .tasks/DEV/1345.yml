@@ -1,0 +1,72 @@
+title: Perf budget spec fails a local smoke run under agent load when the worktree has only a release binary
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-11T21:16:49.662528+00:00
+modified: 2026-12-11T21:34:09.352308+00:00
+relationships:
+  depends_on:
+  - DEV-1341
+  related:
+  - DEV-1341
+comments:
+- date: 2026-12-11T21:33:59.962024+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1341: the spec this ticket changes isn't on main yet.
+
+    - `smoke/tests/perf.budgets.smoke.spec.ts` and the perf section of `docs/developers/performance-budgets.md` exist only on `agent/DEV-1341` (`1a3c6f8d2`), which is in Merging.
+    - Changing them now would conflict with that merge. Added depends-on DEV-1341 and tag `waits`.
+    - Next: once DEV-1341 is on main, gate time enforcement on `CI` (or document the skip), following the "Done when" list.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e15340c3b6c83f27404d619add25dc5d2e1e36ad530f9ad04073ec5f1508ebc
+description: |-
+  Found in the DEV-1341 review. smoke/tests/perf.budgets.smoke.spec.ts enforces times whenever the binary sits in target/release, not only in CI. resolveBinaryPath falls back to target/release when target/debug is missing, and job worktrees can have only target/release (DEV-1341's did). In that case a local `npm run smoke` at load 40-50 fails 8 timed budgets (task list 382 ms > 300, pages 4.3 s > 2 s) although the code under test is main.
+
+  ## Done when
+  - [ ] A local smoke run under load doesn't fail on times: either times are enforced only in CI (for example `CI=true`), or docs/developers/performance-budgets.md and testing-strategy say how to skip or read the failure. The owner picks if both are acceptable.
+  - [ ] CI still enforces the times with the 2x margin.
+tags:
+- backend
+- waits
+history:
+- at: 2026-12-11T21:16:50.735498+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1341"]}'
+- at: 2026-12-11T21:16:51.767002+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T21:33:38.276524+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T21:33:40.110148+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e15340c3b6c83f27404d619add25dc5d2e1e36ad530f9ad04073ec5f1508ebc
+- at: 2026-12-11T21:33:59.384003+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1341"]}'
+- at: 2026-12-11T21:33:59.843042+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, waits
+- at: 2026-12-11T21:34:09.352308+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

@@ -1,0 +1,164 @@
+title: 'Agent queue folder keeps every job''s lock files: 18,000 stale .lock files slow each slot scan'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-11T20:51:33.992156+00:00
+modified: 2026-12-11T21:20:49.473282+00:00
+relationships:
+  related:
+  - DEV-1337
+  parent: DEV-1335
+comments:
+- date: 2026-12-11T21:10:26.686849+00:00
+  author: claude
+  text: |-
+    Stale agent-queue lock files are now swept: done in `03eaba7ae`.
+
+    - New `remove_unused_lock_file` (`crates/lotar-core/src/storage/safety.rs`): removes a lock file only if it is a day old (`ENDED_MARKER_TTL`) and nobody holds it, while holding its lock.
+    - `acquire_storage_lock_within` and `try_worker_lock` check the inode after locking. If a sweep removed the file, they lock the new one, so two writers never both hold the same lock.
+    - `sweep_stale_locks` (`agent_active_jobs.rs`) runs at most once an hour per process, on its own thread, started from `records_in`. It removes:
+      - `.job-*.*.lock` and `.TICKET.resumed.lock` in `active-*` once no `job-*.*` file is left
+      - `.{hash}.lock` in `end-actions-*` (and `jobs/`) that has no checkpoint
+      - unused `worker-*.lock`
+    - `.mac-slots.lock` is never touched.
+    - I left empty `active-*` folders in place: removing one races with a writer that has just created it, and an empty folder costs only one read. The "Done when" in the ticket now says so.
+    - Tests: `lock_files_of_jobs_gone_for_a_day_are_swept` (it failed when the removal was disabled) and `an_unused_lock_file_is_removed_and_a_lock_on_the_removed_file_is_taken_again`.
+    - Overlap: `agent/DEV-1337` changes another function in `agent_queue_service.rs`. `git merge-tree` shows no conflict.
+    - Guidance: no lasting finding.
+  report:
+    commits:
+    - hash: 03eaba7ae
+      what: sweep stale agent-queue lock files; locks re-taken on a swept file
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_active_jobs worker lock
+      result: passed
+      reason: 57 tests
+    - command: cargo nextest run -p lotar-lib --test windows_regressions
+      result: passed
+      reason: 29 tests
+    - command: cargo nextest run --workspace -E 'test(/lock|transaction/)'
+      result: passed
+      reason: 204 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: backend only, the merge runs it
+    next: Review, then merge; after release, count .lock files in ~/Library/Caches/lotar/agent-queue/active-* (expect a few dozen, not 18,000)
+- date: 2026-12-11T21:20:39.778150+00:00
+  author: claude
+  text: |-
+    Review: passed. `03eaba7ae` does what "Done when" asks, and the lock files it removes can't let two writers hold the same lock.
+
+    - **Read:** the diff of `main..agent/DEV-1342` (one commit, based on current `main`), the ticket and the fix comment, DEV-1337, and the recent `main` commits to `agent_active_jobs.rs`, `agent_queue_service.rs` and `safety.rs`.
+    - **Lock safety:** I checked every place that takes a lock in the queue folder.
+      - `.job-*`, `.T-*.resumed`, `end-actions-*` and `jobs/` locks all go through `acquire_storage_lock_within`, which now checks the inode after it takes the lock.
+      - `try_worker_lock` checks the inode too.
+      - `.mac-slots.lock`, `queue-*.json`, `session-start-*.lock` and the host `*.pending.lock` files are never swept: they are at the queue root without a `worker-` prefix, or have no leading dot.
+    - **Done when:**
+      - Only day-old, unheld locks with no `job-*.*` or checkpoint file left go.
+      - The sweep runs at most once an hour per process, on its own thread, started from `records_in`.
+      - Empty `active-*` folders stay. The fix agent changed that line with a reason; it was the filer's fix idea, not an owner decision.
+    - **Reran:**
+      - `cargo nextest run --workspace` filtered to the two new tests, `storage_safety_test`, and the resumed, worker and mac-slots tests: 41 passed.
+      - `cargo nextest run -p lotar-agent -E 'test(/agent_active_jobs|agent_queue_service/)'`: 105 passed.
+      - `npm run lint`: exit 0.
+      - `worktree.ts create`: ran fine.
+    - **Not filed, too small to matter:**
+      - While a sweep briefly holds a worker lock, `is_worker_running` reads "running" for that moment. This only affects the status shown.
+      - Until every process runs this build, an older `lotar` doesn't check the inode. It could lock a file in the microseconds a sweep removes it.
+    - Tickets filed: none. Guidance: no lasting finding.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06cee70c34b6c30482d0b8fdb5de988a85b279566d23595a7f9db2bd9a038df6
+description: |-
+  The agent queue folder (`~/Library/Caches/lotar/agent-queue`) never loses its per-job lock files, so every scan of the `active-*` folders reads more entries each day. Found while measuring DEV-1337 (2026-12-11).
+
+  ## Found
+  - 79 `active-*` folders, 24 of them empty.
+  - In them: 16,322 `.job-*.outcome.lock`, 1,692 `.job-*.inbox.lock` (no current code makes these), 168 `.job-*.claim.lock`, about 800 `.<TICKET>.resumed.lock`.
+  - lotar's own folder holds about 5,700 hidden lock files.
+  - `end-actions-*` holds 13,921 files; there are 1,104 `worker-*.lock` files.
+  - `agent_active_jobs::records_in`, `list_all` and `mac_waiting_all` read every entry of every `active-*` folder, for slots and `GET /api/jobs`.
+
+  ## Cause
+  `acquire_storage_lock_within` (`crates/lotar-core/src/storage/safety.rs`) makes `.{name}.lock` files and never removes them. `unregister` takes `{job}.outcome`, so each job leaves one behind.
+
+  ## Fix
+  - Remove a job's lock files once its record is gone: take the lock without waiting, then unlink.
+  - Or sweep lock files older than `ENDED_MARKER_TTL` in `records_in`, only when no `.json`, `.ended`, `.outcome.json` or `.pending.json` of that job exists.
+  - Never touch `.mac-slots.lock`.
+  - Remove empty `active-*` folders and stale `worker-*.lock` files the same way.
+
+  ## Done when
+  - [ ] A finished job leaves no lock file behind after `ENDED_MARKER_TTL` (a day): its `.job-*.{outcome,claim,…}.lock` goes once no `job-*.*` file (record, `.ended`, outcome, pending) is left.
+  - [ ] The existing stale lock files go on the first sweep: `active-*` job and ticket locks, `end-actions-*` locks without their checkpoint, unused `worker-*.lock`.
+  - [ ] A lock someone holds, or younger than a day, stays; `.mac-slots.lock` is never touched.
+  - [ ] A writer that opened a lock file before the sweep removed it locks the new file instead (inode check), so two writers never both hold one lock.
+  - [ ] The sweep runs at most once an hour per process, on its own thread; a lock it can't take or remove stays for the next sweep.
+  - [ ] Empty `active-*` folders stay: removing one races with a writer that just created it, and an empty folder costs one read.
+tags:
+- backend
+history:
+- at: 2026-12-11T20:51:34.753522+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1337"]}'
+- at: 2026-12-11T20:51:35.428191+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-11T20:51:46.035298+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1335"}'
+- at: 2026-12-11T20:59:29.156461+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T20:59:36.883260+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A06cee70c34b6c30482d0b8fdb5de988a85b279566d23595a7f9db2bd9a038df6
+- at: 2026-12-11T21:06:31.250872+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -2 lines
+- at: 2026-12-11T21:10:45.465321+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T21:20:41.768173+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-11T21:20:49.473282+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

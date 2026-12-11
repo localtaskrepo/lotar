@@ -1,16 +1,109 @@
 title: 'Perf budget in CI: time the main endpoints and count page requests on a standards-sized fixture'
-status: Todo
+status: Merging
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-11T20:10:46.622327+00:00
-modified: 2026-12-11T20:10:52.404433+00:00
+modified: 2026-12-11T21:33:59.383713+00:00
 relationships:
+  blocks:
+  - DEV-1345
   related:
   - DEV-1325
   - DEV-1332
+  - DEV-1336
+  - DEV-1337
+  - DEV-1338
+  - DEV-1339
+  - DEV-1345
   parent: DEV-1335
+comments:
+- date: 2026-12-11T20:58:46.830065+00:00
+  author: claude
+  text: |-
+    The perf budget runs in CI's smoke job now: 7 endpoints and 3 pages on a standards-sized folder, each against its child ticket's target.
+
+    - New spec `smoke/tests/perf.budgets.smoke.spec.ts`, with fixture builder `smoke/helpers/perf-fixture.ts`. The fixture has 1,650 git-tracked STD tickets of 16 KB, 7,150 git-ignored INBOX tickets of 9 KB, 2,260 job logs of 60 KB, and 640 ticket commits over the last 30 days, written with `git fast-import`. Building it takes a few seconds.
+    - What it checks: endpoint time (median of 5 warm requests; project stats also cold) and answer size; for the task list, board and agents pages, time to first data and the number of `/api/` requests.
+    - Times get a 2x margin and are enforced only on a release build; a debug build reports them without failing. Sizes and request counts get no margin.
+    - CI needs no workflow change: the QA `smoke_tests` job already runs on every Rust, web or smoke change with `target/release/lotar`. The spec runs in the serial `wall-clock` project (`smoke/vitest.config.ts`).
+    - Docs: `docs/developers/performance-budgets.md`, section "Endpoint and page budget (smoke)", with the local command.
+    - Release build of main, 2026-12-11, load about 30:
+      - project stats 4.7–7.0 s cold, 4.7–5.6 s warm → `pending: 'DEV-1336'`
+      - `/api/jobs?limit=50` 37 ms but 1,629 KB → `pending: 'DEV-1337'`
+      - `active=true` 33 ms and `status=queued` 36 ms, both 0.1 KB
+      - STD task list 101 ms, all projects 263 ms, 28 KB
+      - activity feed with `limit=50` 103 ms, 19 KB
+      - first data: list page 940 ms (15 requests), board 822 ms (16), agents 346 ms (6)
+    - Everything not pending is enforced from now on. Request counts are capped at today's numbers.
+    - Told the DEV-1336..1339 threads which entries are pending; DEV-1336 and DEV-1337 remove theirs when they land.
+    - Overlap: none. `git merge-tree` with main is clean, and no sibling branch had commits yet.
+  report:
+    commits:
+    - hash: 3eed4cbe6
+      what: smoke perf budget spec, standards-sized fixture, docs
+    checks:
+    - command: LOTAR_BINARY_PATH=target/release/lotar npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: twice, 52 s each; with pending removed from project stats it fails as expected
+    - command: npx tsc --project smoke/tsconfig.json --noEmit
+      result: passed
+    - command: npx oxlint + eslint + prettier --check on the changed files
+      result: passed
+    - command: npm run -s lint:gates:js
+      result: passed
+    - command: npm run lint (full), npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them; no Rust or view change
+    next: Review, then merge. DEV-1336 and DEV-1337 remove their pending entry when they land.
+- date: 2026-12-11T21:00:58.543670+00:00
+  author: claude
+  text: |-
+    Correction to the comment above: `/api/jobs?limit=50` already meets its budget. Its 1,629 KB came from the fixture, so DEV-1336 (project stats) is now the only pending entry.
+
+    - DEV-1337's agent pointed out that every fixture job carried about 33 KB of summary and last message. On the standards server, the summary averages about 890 B, the last message about 180 B, and the largest job is 6.1 KB.
+    - The fixture now uses a 1 KB summary and a 200 B last message, with every 50th job at 5 KB and 1 KB. Each log is still about 60 KB; most of it sits in an earlier message event, which the list doesn't return.
+    - Release build of main: `limit=50` 81 KB in 26 ms, under the 100 KB target. Its `pending: 'DEV-1337'` is removed, so it's enforced from now on. Every other result is as in the comment above.
+    - The fix is amended into the unpushed commit, now 1a3c6f8d2. `git merge-tree` with main is still clean.
+  report:
+    commits:
+    - hash: 1a3c6f8d2
+      what: amended 3eed4cbe6; job logs sized like the standards server, limit=50 no longer pending
+    checks:
+    - command: LOTAR_BINARY_PATH=target/release/lotar npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts
+      result: passed
+    - command: npx tsc --project smoke/tsconfig.json --noEmit + oxlint + prettier on the changed files
+      result: passed
+    next: Review, then merge. DEV-1336 removes its pending entry when it lands.
+- date: 2026-12-11T21:03:25.788881+00:00
+  author: claude
+  text: |-
+    DEV-1336 ran this spec against its fix (ad85374f5, a release build, not on main yet). Project stats passed: 95 ms cold, 26 ms warm.
+
+    - In that run, `active jobs, warm` (689 ms) and `queued jobs, warm` (639 ms) went over their 200 ms limit.
+    - On a release build of main, three runs of the same checks measured 23–37 ms. The cause is unknown: either the machine was loaded during DEV-1336's run, or that branch slows the jobs route. Nothing I measured points to either one.
+    - Whichever of DEV-1336 and this commit lands second drops `pending: 'DEV-1336'`.
+  report:
+    next: Review, then merge. If the jobs timings fail again in CI or on main, check whether they're flaky before raising the limits.
+- date: 2026-12-11T21:04:20.451284+00:00
+  author: automation
+  text: 'T3 Code ran the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e441e58be5a62a33aa6601556accb102c85a3976633ebc3f8ab2c8aa9be5566 of the job job-20261211T201054.135Z-59 again, beside the running job job-20261211T210115.256Z-71. lotar stopped it: a ticket runs one thread at a time, none while it is Blocked.'
+- date: 2026-12-11T21:17:20.423774+00:00
+  author: claude
+  text: |-
+    Review: passed. `1a3c6f8d2` meets every "Done when" item. Under this Mac's load the times run over, as the design allows, so I filed one minor follow-up.
+
+    - **Read:** the diff (`smoke/helpers/perf-fixture.ts`, `smoke/tests/perf.budgets.smoke.spec.ts`, `smoke/vitest.config.ts`, `docs/developers/performance-budgets.md`), the epic and its children DEV-1336..1339, and the smoke job in `.github/workflows/ci.yml`. CI runs it in `test:smoke:quick` with `LOTAR_BINARY_PATH=target/release/lotar`, and its `wall-clock` project includes the spec.
+    - **Done when, item by item:** the fixture is standards-sized; endpoint times are the median of 5 warm requests, plus a cold one for stats; sizes are checked; the pages count `/api/` requests until 2 s pass without one; times get a 2x margin and fail only on a release build; failures name the endpoint, the measurement and the limit; only DEV-1336 is `pending` (not on main yet); the docs say how to run it locally. No stray files, no Rust changes.
+    - **Reran:** `LOTAR_BINARY_PATH=target/release/lotar npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts` at load 41–52. It took 234 s, and 8 timed checks were over: task list one project 382 > 300 ms, all 723 > 600 ms, jobs 220–252 > 200 ms, feed 688 > 600 ms, task list and board pages 4.3 s / 4.0 s > 2 s first data. All sizes and request counts passed (15/16/6, exactly at their limits). On the fix agent's run the times were about 2x under. My run was on a Mac loaded far beyond a CI runner, so these overruns don't block.
+    - **For the epic (DEV-1335):** its goal is under 1 s to first data at load around 40. At load 41–52 the task list and board pages measured about 4 s here, so that goal isn't met yet.
+    - **CI risk:** the task list (148 ms on main against a 300 ms limit) has the least headroom. The first CI runs will show whether a GitHub runner stays under it.
+    - **Also passed:** `npx prettier --check` and `npx oxlint` on the changed files, and `tsc --project smoke/tsconfig.json --noEmit`. `worktree.ts create` passed.
+    - **Filed:** [DEV-1345](https://lotar.pyxzl.net/task/DEV-1345). A worktree with only `target/release` (as this one has) enforces the times in a local `npm run smoke`, so the run fails under agent load.
+    - Not a change to instructions or checks policy, so no Predicts / Must not change lines were needed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e441e58be5a62a33aa6601556accb102c85a3976633ebc3f8ab2c8aa9be5566
 description: |-
   No check catches a slow endpoint or a page that makes too many requests. DEV-1325 and DEV-1332 fixed hotspots after the owner felt them. Part of DEV-1335: keep the gains.
 
@@ -22,8 +115,12 @@ description: |-
 
   ## Done when
 
-  - [ ] The bench fails when an endpoint goes over its budget, and CI runs it.
-  - [ ] The budgets match the targets of DEV-1335's children.
+  - [ ] A smoke spec builds a folder the size of standards' (2026-12-11): about 1,650 git-tracked tickets, 7,150 git-ignored inbox tickets, 2,260 job logs of about 60 KB, and 640 ticket commits in the last 30 days.
+  - [ ] It times each endpoint (median of 5 warm requests; project stats also the first, cold request) and checks its answer size against its child's target: project stats 100 ms warm, 1 s cold (DEV-1336); one project's task list 150 ms, all projects 300 ms (DEV-1339); `/api/jobs?active=true`, `?status=queued`, `?limit=50` 100 ms and 100 KB (DEV-1337); `/api/activity/feed?limit=50` 300 ms and 50 KB (DEV-1338).
+  - [ ] It opens the task list, board and agents pages and checks the time to first data (1 s, DEV-1335) and the number of `/api/` requests until none came for 2 s.
+  - [ ] Times get a 2x margin for slow runners and are enforced only on a release build (CI's); on a debug build they are reported, not failed. Sizes and request counts have no margin.
+  - [ ] A budget over its limit fails the spec, naming the endpoint, the measurement and the limit. A budget whose child ticket hasn't landed yet carries `pending: <ticket>`: reported, not failed; that child's change removes it.
+  - [ ] CI's Quality Assurance smoke job runs it (it runs with the release binary), and docs/developers/performance-budgets.md says how to run it locally.
 tags:
 - backend
 history:
@@ -37,3 +134,61 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-11T20:14:36.478629+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-11T20:14:55.360544+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8e441e58be5a62a33aa6601556accb102c85a3976633ebc3f8ab2c8aa9be5566
+- at: 2026-12-11T20:19:11.060472+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -2 lines
+- at: 2026-12-11T20:19:15.680299+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1336","DEV-1337","DEV-1338","DEV-1339"]}'
+- at: 2026-12-11T21:01:14.890380+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-11T21:16:50.735252+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1345"]}'
+- at: 2026-12-11T21:17:23.280123+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-11T21:17:35.133117+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend
+- at: 2026-12-11T21:33:59.383713+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1345"]}'
