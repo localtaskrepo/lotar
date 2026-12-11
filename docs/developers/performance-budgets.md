@@ -72,8 +72,10 @@ spec then starts `lotar serve` and:
 
 Each budget in the spec's `ENDPOINTS` and `PAGES` tables is the target of the
 ticket that set it (DEV-1336..1339, DEV-1335). Times get a 2x margin
-(`TIME_MARGIN`) for slow runners and are enforced only when the binary is a
-release build, as in CI; a debug build reports them without failing. Sizes and
+(`TIME_MARGIN`) for slow runners and are enforced only in CI: `CI=true` (GitHub
+Actions sets it) and a release binary. Elsewhere, such as a local `npm run smoke`
+on a loaded machine or a debug build, the spec reports times without failing on
+them (DEV-1345). Sizes and
 request counts get no margin. A budget whose fix hasn't landed carries
 `pending: '<ticket>'`: the spec reports it and doesn't fail on it, and that
 ticket's change removes `pending`. Don't raise a budget to make a run pass.
@@ -86,8 +88,13 @@ npm run build:web && cargo build --release
 LOTAR_BINARY_PATH=$PWD/target/release/lotar npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts
 ```
 
+Add `CI=true` in front to enforce the times as CI does; on a busy machine
+(agent load) they run over, so read an `OVER` time there as noise, not a
+regression.
+
 Each budget prints one `[perf-budget]` line: `OK`, `OVER` (fails),
-`PENDING` (over, its ticket not landed) or `UNTIMED` (over, debug build).
+`PENDING` (over, its ticket not landed) or `UNTIMED` (a time over, outside CI or on
+a debug build). The header line says whether times were enforced.
 
 Related docs: [Testing & verification](./testing.md) for the required
 checklist and [Environment variables](./environment.md) for other toggles.

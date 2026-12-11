@@ -1,11 +1,10 @@
 title: t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-08T19:19:11.123977+00:00
-modified: 2026-12-11T21:49:03.059063+00:00
+modified: 2026-12-11T22:53:29.274869+00:00
 relationships:
   depends_on:
   - harnessmux:HARN-89
@@ -24,6 +23,7 @@ relationships:
   - DEV-1293
   - DEV-1275
   - DEV-1306
+  - DEV-1321
 comments:
 - date: 2026-12-08T19:35:46.552514+00:00
   author: claude
@@ -427,6 +427,41 @@ comments:
     - **Main moved:** main is now `33f8b0502` (DEV-1306, docs only). `git merge-tree main HEAD` merges it without conflicts.
     - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` passed. `cargo nextest run --workspace -E 'test(/t3|harness|dev626|resum|orphan|three_failed_reads|finding|bundle/)'` passed, 260 of 260. `npm run lint` passed. The worktree is clean.
     - No stray files, no second copy of the fix, no new findings, no tickets filed.
+- date: 2026-12-11T22:49:18.069811+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1232` is in `main`.\n\n- Rebased `agent/DEV-1232` onto `main` (`4c06005cea67`): `2da3087937e7`\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 22 min on `2da3087937e7`: https://github.com/localtaskrepo/lotar/actions/runs/48889032319\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2036577Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2036915Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2037505Z     test dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree has been running for over 60 seconds\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2038268Z     test dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2038634Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2038739Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2038868Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2038962Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2039361Z         dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2039653Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2039888Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1921 filtered out; finished in 60.05s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2040259Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2040496Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2040653Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2041414Z     ^[[0m^[[31;1mthread 'dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree' (46808) panicked at crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs:44:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2042228Z     ^[[31;1mtimed out waiting for the build to stop^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2042460Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2042671Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2043038Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2043432Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2043792Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2044437Z        2: <integration::dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2045081Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2045565Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2046079Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2046315Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:34:03.2046556Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5583332Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5584296Z ^[[31;1m     Summary^[[0m [ 231.638s] ^[[1m2195^[[0m/^[[1m3273^[[0m tests run: ^[[1m2194^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5585493Z ^[[31;1m        FAIL^[[0m [  60.058s] (2192/3273) ^[[35;1mlotar-lib::integration^[[0m ^[[36mdev1188_orphaned_processes_test^[[0m^[[36m::^[[0m^[[34;1ma_takeover_continues_the_stopped_processes_of_the_jobs_worktree^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5586148Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5586305Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5586394Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5586837Z     test dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree has been running for over 60 seconds\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5587466Z     test dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5587758Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5587837Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5587937Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5588003Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5588337Z         dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5588594Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5588829Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1921 filtered out; finished in 60.05s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5589161Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5589399Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5589761Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5590366Z     ^[[0m^[[31;1mthread 'dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree' (46808) panicked at crates/lotar-lib/tests/dev1188_orphaned_processes_test.rs:44:9:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5590997Z     ^[[31;1mtimed out waiting for the build to stop^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5591382Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5591603Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5591974Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5592333Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5592696Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5593362Z        2: <integration::dev1188_orphaned_processes_test::a_takeover_continues_the_stopped_processes_of_the_jobs_worktree::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5594018Z        3: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5594554Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5595271Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5595520Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5596046Z ^[[33;1mwarning^[[0m: ^[[1m1078^[[0m/^[[1m3273^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5668993Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-11T22:35:41.5697706Z ##[error]Process completed with exit code 100.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1232` onto `main` (`7b79e7580b9c`): `f18464f1120d`\n- The CI run passed on `2da3087937e7`, and the rebase onto `main` was clean: `f18464f1120d` landed without a new run\n- Fast-forwarded `main` to `f18464f1120d`\n- Amended the pending `.tasks` changes into the merged commit: `56942bbd9090`\n- Pushed 4 commits to `origin/main`\n- The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[jobs:t3-thread-show-exit]`"
+  report:
+    commits:
+    - hash: 938fba730
+      what: DEV-1314 A served folder loses its nested hub's shared rules once the outer hub starts after the inner hub
+    - hash: 7e5d6e3ee
+      what: 'DEV-1337 Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
+    - hash: 7b79e7580
+      what: DEV-1344 Activity feed cuts change values of exactly 200 characters to 199 and an ellipsis
+    - hash: 56942bbd9
+      what: DEV-1232 t3 job runner exits 1 while the agent still works when t3 thread show fails once (recurs after DEV-872)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48889032319, on `2da3087937e7` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48889032319, on `2da3087937e7` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48889032319, on `2da3087937e7` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-11T22:53:13.296158+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 56942bbd9090c93f3cde2e2763a7f05cc8565d08
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71122031fed4e78740ef2629daae8007485371ef5cc42b3b383631da14715fc6
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad86cbd6a816a6ca7360e097d1711d792948c561a665221f978a0e6f72640e6b3
@@ -434,12 +469,12 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A234d94e699d9d2215bb8f0ff8fe962ddee5317ebe99347a3afd17acc5e8007a9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6b9de3418213ed8536ade5d95fc8d224aa97d6418ce0d24e759a1b8aa1377dd5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc46a62245cba71abb1f7a4974ac5024780faf7f3bb375ea2386bf62e7624aaa
+releases:
+- 29
 description: 'Found: gairola G-85 job job-20261208T182341.948Z-31: at 18:27:05 ''could not read the T3 Code thread mcp:launch:99aaea20… with t3 thread show'', then ''The t3 runner exited with code 1''. The agent in that thread was still working; it amended its commit and commented at 18:29. The job counted as failed, so @fix-retry started a second job (job-20261208T191628.525Z-38) for work that was already finished. Recurs after DEV-872. Check: lotar agent logs job-20261208T182341.948Z-31 in gairola. Done: one failed read of t3 thread show doesn''t end the job while the thread still runs (retry, or check whether the thread is working).'
 tags:
 - health
-- live-pending
 - automation-limit-reached
-- retry-fix
 custom_fields:
   finding: jobs:t3-thread-show-exit
 history:
@@ -817,3 +852,42 @@ history:
   - field: tags
     old: health, live-pending, automation-limit-reached, retry-fix, review-passed
     new: health, live-pending, automation-limit-reached, retry-fix
+- at: 2026-12-11T22:49:19.325624+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, live-pending, automation-limit-reached, retry-fix
+    new: health, live-pending, automation-limit-reached
+- at: 2026-12-11T22:53:11.780340+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T22:53:13.605276+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T22:53:15.516058+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending, automation-limit-reached
+    new: health, automation-limit-reached, live-closing
+- at: 2026-12-11T22:53:17.705193+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:53:28.424826+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:53:29.274869+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, automation-limit-reached, live-closing
+    new: health, automation-limit-reached

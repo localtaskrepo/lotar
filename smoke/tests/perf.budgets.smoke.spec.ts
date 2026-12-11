@@ -12,8 +12,9 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
 /**
  * Perf budget (DEV-1341, part of DEV-1335): the main endpoints and pages on a tasks folder the size of standards',
  * where the web UI crawled. Each budget is the target its ticket set; a CI runner gets `TIME_MARGIN` times the time.
- * Answer sizes and request counts don't depend on the machine and get no margin. Times are only enforced on a
- * release build: a debug build is several times slower, so a local `npm run smoke` reports them without failing.
+ * Answer sizes and request counts don't depend on the machine and get no margin. Times are only enforced in CI
+ * (`CI=true`, as GitHub Actions sets) on a release build: a local `npm run smoke` runs on a loaded machine and a
+ * debug build is several times slower, so there the spec reports times without failing on them (DEV-1345).
  *
  * `pending` names the open ticket whose fix brings an endpoint under its target. Until it lands, the spec reports
  * the endpoint and doesn't fail on it; that ticket's change removes `pending`, and from then on the spec holds it.
@@ -119,7 +120,9 @@ const PAGES: readonly PageBudget[] = [
 const QUIET_MS = 2_000;
 const PAGE_LIMIT_MS = 60_000;
 
-const enforceTimes = path.basename(path.dirname(resolveBinaryPath())) === 'release';
+const releaseBuild = path.basename(path.dirname(resolveBinaryPath())) === 'release';
+const enforceTimes = process.env.CI === 'true' && releaseBuild;
+const untimedReason = releaseBuild ? 'not CI' : 'not a release build';
 
 interface Check {
     readonly label: string;
@@ -267,7 +270,7 @@ describe('perf budget on a standards-sized folder (DEV-1341)', () => {
             });
             console.log(
                 [
-                    `perf budget (DEV-1341): times ${enforceTimes ? `enforced, ${TIME_MARGIN}x the targets` : 'reported only: not a release build'}`,
+                    `perf budget (DEV-1341): times ${enforceTimes ? `enforced, ${TIME_MARGIN}x the targets` : `reported only: ${untimedReason}`}`,
                     ...lines,
                 ].join('\n'),
             );

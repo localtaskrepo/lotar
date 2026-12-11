@@ -1,11 +1,10 @@
 title: 'Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-11T20:09:36.967012+00:00
-modified: 2026-12-11T22:44:38.819489+00:00
+modified: 2026-12-11T22:49:38.639073+00:00
 relationships:
   related:
   - DEV-1325
@@ -13,6 +12,7 @@ relationships:
   - DEV-1342
   - DEV-1336
   - DEV-1345
+  - DEV-1321
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:52:34.509711+00:00
@@ -172,8 +172,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48890121983, on `fcbf410b5512` before a clean rebase'
+- date: 2026-12-11T22:49:29.125969+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.15, whose release ticket DEV-1321 runs the live check.
+  report:
+    commits:
+    - hash: 7e5d6e3eeced8f237a9336b6d777d6e46b464402
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.15 (DEV-1321)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963
+releases:
+- 29
 description: |-
   Every `/api/jobs` request reads the whole job history. On the standards server (lotar 0.16.14, 2026-12-11) the request took 11–14 s and returned 8.6 MB. Since DEV-1325 (on main, not yet released), `active=true` and `limit` cut the answer, but the server probably still loads every job record from disk per request to filter them. `scripts/repos.ts` in standards calls `/api/jobs?status=queued` for every repo on each live run, and `lotar agent list-jobs` reads every job too. Part of DEV-1335.
 
@@ -190,7 +202,6 @@ description: |-
   - [ ] Live check after the release, with the measurements written here.
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-11T20:09:40.431602+00:00
   actor: claude
@@ -296,3 +307,36 @@ history:
   - field: tags
     old: backend, review-returned
     new: backend, live-pending
+- at: 2026-12-11T22:49:27.611899+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#29'
+- at: 2026-12-11T22:49:29.368030+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321"]}'
+- at: 2026-12-11T22:49:30.544916+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-11T22:49:31.376947+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-11T22:49:37.517776+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-11T22:49:38.639073+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
+    new: backend
