@@ -9,6 +9,7 @@
 // - release: Release entity definition (DEV-393)
 // - sprint: Sprint entity definition and helpers
 // - write_log: Which tasks a thread wrote while a log is open (DEV-410)
+// - task_index: Persistent per-file summaries so scans skip parsing (DEV-1332)
 pub mod filter;
 pub mod identity;
 pub mod layout;
@@ -21,6 +22,7 @@ pub mod safety;
 pub mod search;
 pub mod sprint;
 pub mod task;
+pub mod task_index;
 pub mod transaction;
 pub mod write_log;
 

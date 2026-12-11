@@ -219,8 +219,20 @@ pub fn set_parse_probe(probe: Option<Box<dyn Fn()>>) -> Option<Box<dyn Fn()>> {
     PARSE_PROBE.with(|slot| std::mem::replace(&mut *slot.borrow_mut(), probe))
 }
 
-/// Called before a task YAML is parsed: runs the [`set_parse_probe`] probe.
+/// Task files parsed by this process, on any thread (DEV-1332).
+static PARSE_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How many task files this process parsed so far, for tests that check a
+/// command parses only what it needs (DEV-1332).
+#[doc(hidden)]
+pub fn parse_count() -> usize {
+    PARSE_COUNT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Called before a task YAML is parsed: counts it and runs the
+/// [`set_parse_probe`] probe.
 pub(crate) fn parsing() {
+    PARSE_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let _ = PARSE_PROBE.try_with(|slot| {
         if let Some(probe) = slot.borrow().as_ref() {
             probe();

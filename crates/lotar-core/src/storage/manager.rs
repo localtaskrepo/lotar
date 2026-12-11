@@ -142,6 +142,11 @@ impl Storage {
     pub fn search_located(&self, filter: &TaskFilter) -> Vec<(String, Task, std::path::PathBuf)> {
         StorageSearch::search_located(&self.root_path, filter)
     }
+
+    /// The summary of every active task and its tasks root (DEV-1332).
+    pub fn summaries_located(&self) -> Vec<(String, crate::storage::task_index::TaskSummary, std::path::PathBuf)> {
+        StorageSearch::summaries_located(&self.root_path)
+    }
 }
 
 pub fn map_storage_error(err: Box<dyn std::error::Error>) -> LoTaRError {

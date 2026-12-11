@@ -19,6 +19,7 @@ use crate::config::types::ResolvedConfig;
 use crate::services::task_service::{CommentContext, TaskService, TaskUpdateContext};
 use crate::storage::TaskId;
 use crate::storage::manager::Storage;
+use crate::storage::task_index::TaskSummary;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -64,21 +65,21 @@ fn child_status(storage: &Storage, raw: &str, listed: &Listing, configs: &mut Co
     }
     let id = crate::storage::moves::follow(&storage.root_path, raw).ok()?.unwrap_or_else(|| raw.to_string());
     let parsed = TaskId::parse(&id).ok()?;
-    let (task, root) = match listed.get(&parsed.canonical()) {
-        Some(Some((task, root))) => (task.clone(), root.clone()),
+    let (summary, root) = match listed.get(&parsed.canonical()) {
+        Some(Some((summary, root))) => (summary.clone(), root.clone()),
         _ => {
             let task = storage.get(&id, &parsed.project)?;
             let root = storage.resolve_task_location(&id).map(|location| location.root.clone()).unwrap_or_else(|_| storage.root_path.clone());
-            (task, root)
+            (TaskSummary::of(&task), root)
         }
     };
-    if task.deleted_at.is_some() || task.moved_to.is_some() {
+    if summary.deleted_at.is_some() || summary.moved_to.is_some() {
         return None;
     }
     let config = configs.get(root, &parsed.project);
-    let done =
-        crate::services::completion::effective_done_statuses(config).contains(&task.status.as_str().to_ascii_lowercase()) || is_wont_do(task.status.as_str());
-    Some(ChildStatusDTO { id: parsed.canonical(), title: task.title, status: task.status, done, url: None, unresolved: None })
+    let done = crate::services::completion::effective_done_statuses(config).contains(&summary.status.as_str().to_ascii_lowercase())
+        || is_wont_do(summary.status.as_str());
+    Some(ChildStatusDTO { id: parsed.canonical(), title: summary.title, status: summary.status, done, url: None, unresolved: None })
 }
 
 /// A child in another repo, as that repo has it now: finished in a done
@@ -106,17 +107,17 @@ fn external_child(local_root: &std::path::Path, reference: &str) -> ChildStatusD
 /// in one project is listed once by the scan (`layout::unique_numbers`, first
 /// path wins), so the child counts as `lotar list` shows it, though
 /// `lotar show` refuses its ID (DEV-1127).
-type Listing = HashMap<String, Option<(crate::storage::task::Task, PathBuf)>>;
+type Listing = HashMap<String, Option<(TaskSummary, PathBuf)>>;
 
 /// Tasks by the parent their own `parent` names (its current, canonical
-/// ID), and every task the scan read, in one scan; the parse cache makes it
-/// cheap in the server.
+/// ID), and every task the scan read, in one scan. It reads the persistent
+/// task index, so only files changed since the last scan are parsed
+/// (DEV-1332).
 fn scan(storage: &Storage) -> (HashMap<String, Vec<String>>, Listing) {
     let mut index: HashMap<String, Vec<String>> = HashMap::new();
     let mut listed = Listing::new();
-    for (id, task, root) in storage.search_located(&crate::storage::TaskFilter::default()) {
+    for (id, task, root) in storage.summaries_located() {
         let parent = task
-            .relationships
             .parent
             .as_deref()
             .filter(|_| task.moved_to.is_none())
@@ -189,15 +190,14 @@ pub fn close_finished_parents(storage: &mut Storage, previous: &TaskDTO, task: &
 }
 
 /// The tasks `task` is a child of: its `parent` and every task listing it in
-/// `children` (both, since reciprocal links may be off). A close is rare, so
-/// the scan is cheap.
+/// `children` (both, since reciprocal links may be off), read from the
+/// task index (DEV-1332).
 fn parents_of(storage: &Storage, task: &TaskDTO) -> Vec<String> {
     // A parent in another repo is never written from here (DEV-1063).
     let mut parents: Vec<String> =
         task.relationships.parent.iter().filter(|parent| crate::services::external_tasks::parse(parent).is_none()).cloned().collect();
-    for (id, candidate, _) in storage.search_located(&crate::storage::TaskFilter::default()) {
-        let lists_it =
-            candidate.moved_to.is_none() && candidate.relationships.children.iter().any(|child| crate::storage::identity::aliases_match(child, &task.id));
+    for (id, candidate, _) in storage.summaries_located() {
+        let lists_it = candidate.moved_to.is_none() && candidate.children.iter().any(|child| crate::storage::identity::aliases_match(child, &task.id));
         if lists_it && !parents.iter().any(|known| crate::storage::identity::aliases_match(known, &id)) {
             parents.push(id);
         }

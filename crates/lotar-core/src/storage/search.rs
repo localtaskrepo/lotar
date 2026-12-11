@@ -69,6 +69,15 @@ impl StorageSearch {
         Some(task)
     }
 
+    /// Forget every parsed task, as a new process starts, for tests of what
+    /// a command parses (DEV-1332).
+    #[doc(hidden)]
+    pub fn clear_parse_cache() {
+        if let Ok(mut cache) = task_cache().write() {
+            cache.clear();
+        }
+    }
+
     /// The task in `path` when its current content was parsed before, by
     /// [`Self::load_task_file`]; `None` when it was not, so nothing is parsed
     /// here. For readers under the storage locks, which must not parse
@@ -87,89 +96,93 @@ impl StorageSearch {
     /// Like [`Self::search`], plus the tasks root each match was read from,
     /// so callers need not locate every result again (DEV-255: re-locating
     /// walked the whole project tree per task, making listings quadratic).
+    ///
+    /// When the filter reads only summarized fields (no text or custom
+    /// field filter), files whose indexed summary does not match are not
+    /// parsed (DEV-1332).
     pub fn search_located(root_path: &Path, filter: &TaskFilter) -> Vec<(String, Task, PathBuf)> {
-        let mut results: Vec<(String, Task, PathBuf)> = Vec::new();
-
-        // No longer use index for tag pre-filtering - do all filtering during file scan
-
-        // If we have a specific project filter, search only that project
-        if let Some(project) = &filter.project {
-            for candidate_root in StorageLocator::candidate_task_roots(root_path) {
-                let project_folders = StorageLocator::project_folders_for_name(&candidate_root, project);
-                for project_folder in project_folders {
-                    let project_path = candidate_root.join(&project_folder);
-                    let files = crate::storage::layout::unique_numbers(&project_folder, crate::storage::layout::task_files(&project_path, filter.archived));
-
-                    #[cfg(feature = "parallel")]
-                    let mut partial: Vec<(String, Task, PathBuf)> = files
-                        .par_iter()
-                        .filter_map(|file| {
+        let summarized = filter.text_query.is_none() && filter.custom_fields.is_empty();
+        let all_files: Vec<(String, crate::storage::layout::TaskFile, PathBuf)> = Self::project_files(root_path, filter)
+            .into_iter()
+            .flat_map(|(project_folder, project_path, root, files)| {
+                let files = if summarized {
+                    let summaries = crate::storage::task_index::summaries(&project_path, &files);
+                    files
+                        .into_iter()
+                        .zip(summaries)
+                        .filter(|(file, summary)| {
                             let task_id = format!("{}-{}", project_folder, file.number);
-                            let mut task = Self::load_task_file(&file.path)?;
-                            task.archived = file.archived;
-                            if Self::task_matches_filter(&task_id, &task, filter) { Some((task_id, task, candidate_root.clone())) } else { None }
+                            summary.as_ref().is_none_or(|summary| Self::task_matches_filter(&task_id, &summary.as_task(), filter))
                         })
-                        .collect();
+                        .map(|(file, _)| file)
+                        .collect()
+                } else {
+                    files
+                };
+                files.into_iter().map(move |file| (project_folder.clone(), file, root.clone()))
+            })
+            .collect();
 
-                    #[cfg(not(feature = "parallel"))]
-                    let mut partial: Vec<(String, Task, PathBuf)> = files
-                        .iter()
-                        .filter_map(|file| {
-                            let task_id = format!("{}-{}", project_folder, file.number);
-                            let mut task = Self::load_task_file(&file.path)?;
-                            task.archived = file.archived;
-                            if Self::task_matches_filter(&task_id, &task, filter) { Some((task_id, task, candidate_root.clone())) } else { None }
-                        })
-                        .collect();
-
-                    results.append(&mut partial);
-                }
-            }
-        } else {
-            // Search across all projects of every candidate root (primary +
-            // sibling workspaces), matching the project-filtered branch so
-            // unfiltered queries discover the same nested-root tasks.
-            let subdirs = StorageLocator::candidate_task_roots(root_path).into_iter().flat_map(|candidate_root| {
-                crate::utils::filesystem::list_visible_subdirs(&candidate_root)
-                    .into_iter()
-                    .map(move |(project_folder, dir_path)| (project_folder, dir_path, candidate_root.clone()))
-            });
-            let all_files: Vec<(String, crate::storage::layout::TaskFile, PathBuf)> = subdirs
-                .into_iter()
-                .flat_map(|(project_folder, dir_path, root)| {
-                    let files = crate::storage::layout::unique_numbers(&project_folder, crate::storage::layout::task_files(&dir_path, filter.archived));
-                    files.into_iter().map(move |file| (project_folder.clone(), file, root.clone()))
-                })
-                .collect();
-
-            #[cfg(feature = "parallel")]
-            {
-                results = all_files
-                    .par_iter()
-                    .filter_map(|(project_folder, file, root)| {
-                        let task_id = format!("{}-{}", project_folder, file.number);
-                        let mut task = Self::load_task_file(&file.path)?;
-                        task.archived = file.archived;
-                        if Self::task_matches_filter(&task_id, &task, filter) { Some((task_id, task, root.clone())) } else { None }
-                    })
-                    .collect();
-            }
-            #[cfg(not(feature = "parallel"))]
-            {
-                results = all_files
-                    .iter()
-                    .filter_map(|(project_folder, file, root)| {
-                        let task_id = format!("{}-{}", project_folder, file.number);
-                        let mut task = Self::load_task_file(&file.path)?;
-                        task.archived = file.archived;
-                        if Self::task_matches_filter(&task_id, &task, filter) { Some((task_id, task, root.clone())) } else { None }
-                    })
-                    .collect();
-            }
-        }
+        let load = |(project_folder, file, root): &(String, crate::storage::layout::TaskFile, PathBuf)| {
+            let task_id = format!("{}-{}", project_folder, file.number);
+            let mut task = Self::load_task_file(&file.path)?;
+            task.archived = file.archived;
+            if Self::task_matches_filter(&task_id, &task, filter) { Some((task_id, task, root.clone())) } else { None }
+        };
+        #[cfg(feature = "parallel")]
+        let mut results: Vec<(String, Task, PathBuf)> = all_files.par_iter().filter_map(load).collect();
+        #[cfg(not(feature = "parallel"))]
+        let mut results: Vec<(String, Task, PathBuf)> = all_files.iter().filter_map(load).collect();
         // Deterministic order
         results.sort_by(|a, b| super::compare_task_ids(&a.0, &b.0));
         results
+    }
+
+    /// The summary of every active (not deleted, not archived) task, with
+    /// the tasks root it was read from, in ID order: what scans that need a
+    /// field or two of every task read instead of parsing them (DEV-1332).
+    pub fn summaries_located(root_path: &Path) -> Vec<(String, crate::storage::task_index::TaskSummary, PathBuf)> {
+        let filter = TaskFilter::default();
+        let mut results: Vec<_> = Self::project_files(root_path, &filter)
+            .into_iter()
+            .flat_map(|(project_folder, project_path, root, files)| {
+                let summaries = crate::storage::task_index::summaries(&project_path, &files);
+                files
+                    .into_iter()
+                    .zip(summaries)
+                    .filter_map(|(file, summary)| {
+                        let summary = summary.filter(|summary| summary.deleted_at.is_none())?;
+                        Some((format!("{}-{}", project_folder, file.number), summary, root.clone()))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        results.sort_by(|a, b| super::compare_task_ids(&a.0, &b.0));
+        results
+    }
+
+    /// The task files of every project folder `filter` selects, in every
+    /// candidate root (primary + sibling workspaces): folder name, its path,
+    /// the tasks root and its files (one per number).
+    fn project_files(root_path: &Path, filter: &TaskFilter) -> Vec<(String, PathBuf, PathBuf, Vec<crate::storage::layout::TaskFile>)> {
+        let mut out = Vec::new();
+        for candidate_root in StorageLocator::candidate_task_roots(root_path) {
+            let folders: Vec<(String, PathBuf)> = match &filter.project {
+                Some(project) => StorageLocator::project_folders_for_name(&candidate_root, project)
+                    .into_iter()
+                    .map(|folder| {
+                        let path = candidate_root.join(&folder);
+                        (folder, path)
+                    })
+                    .collect(),
+                None => crate::utils::filesystem::list_visible_subdirs(&candidate_root),
+            };
+            for (project_folder, project_path) in folders {
+                let files = crate::storage::layout::unique_numbers(&project_folder, crate::storage::layout::task_files(&project_path, filter.archived));
+                out.push((project_folder, project_path, candidate_root.clone(), files));
+            }
+        }
+        out
     }
 
     /// Helper method to check if a task matches all filter criteria

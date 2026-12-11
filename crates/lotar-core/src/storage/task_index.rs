@@ -1,0 +1,291 @@
+//! A persistent summary of each task file (DEV-1332), so a command that
+//! needs one field of every task (who names a parent, which status a task
+//! has) does not parse every task file of the project.
+//!
+//! One index file per project folder lives in the user's cache directory
+//! (`LOTAR_TASK_INDEX_DIR` overrides it), keyed by the folder's path. An
+//! entry holds the file's metadata when it was read: device-independent
+//! inode, size, and modification and change times in nanoseconds. A file
+//! whose metadata differs is parsed again. The change time cannot be set
+//! back by tools that preserve timestamps, and an atomic replace changes the
+//! inode, so an edit is always seen. A file changed within
+//! [`RACY_WINDOW_NS`] of being indexed is not trusted (it could change again
+//! within the clock's resolution) and is read again next time.
+//!
+//! The index only saves work: without a cache directory, or with an index
+//! that cannot be read or written, every file is parsed as before.
+
+use crate::storage::layout::TaskFile;
+use crate::storage::task::Task;
+use crate::types::{Priority, TaskStatus, TaskType};
+#[cfg(feature = "parallel")]
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Bump when [`TaskSummary`] or the metadata key changes: older index files
+/// are then ignored and rebuilt. An index another lotar release wrote is
+/// rebuilt too, since it may parse task files differently.
+const INDEX_VERSION: u32 = 1;
+
+/// Files changed this recently before they were read are read again next
+/// time instead of trusted.
+const RACY_WINDOW_NS: i128 = 2_000_000_000;
+
+/// Index files not written for this long are removed.
+const STALE_AFTER: std::time::Duration = std::time::Duration::from_secs(14 * 24 * 3600);
+
+/// The fields of a task that scans read without parsing the whole file.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TaskSummary {
+    pub title: String,
+    pub status: TaskStatus,
+    pub priority: Priority,
+    pub task_type: TaskType,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_to: Option<String>,
+    /// The parent the task's own `relationships.parent` names, as written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// The task's own `relationships.children`, as written.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub children: Vec<String>,
+}
+
+impl TaskSummary {
+    pub fn of(task: &Task) -> Self {
+        Self {
+            title: task.title.clone(),
+            status: task.status.clone(),
+            priority: task.priority.clone(),
+            task_type: task.task_type.clone(),
+            tags: task.tags.clone(),
+            deleted_at: task.deleted_at.clone(),
+            moved_to: task.moved_to.clone(),
+            parent: task.relationships.parent.clone(),
+            children: task.relationships.children.clone(),
+        }
+    }
+
+    /// A task holding only the summarized fields, for filters that read no
+    /// others.
+    pub fn as_task(&self) -> Task {
+        let mut task = Task {
+            title: self.title.clone(),
+            status: self.status.clone(),
+            priority: self.priority.clone(),
+            task_type: self.task_type.clone(),
+            tags: self.tags.clone(),
+            deleted_at: self.deleted_at.clone(),
+            moved_to: self.moved_to.clone(),
+            ..Task::default()
+        };
+        task.relationships.parent = self.parent.clone();
+        task.relationships.children = self.children.clone();
+        task
+    }
+}
+
+/// What identifies a file's content without reading it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct FileKey {
+    ino: u64,
+    len: u64,
+    mtime_ns: i128,
+    ctime_ns: i128,
+}
+
+impl FileKey {
+    fn of(path: &Path) -> Option<Self> {
+        let meta = std::fs::metadata(path).ok()?;
+        let mtime_ns = nanos(meta.modified().ok()?);
+        #[cfg(unix)]
+        let (ino, ctime_ns) = {
+            use std::os::unix::fs::MetadataExt;
+            (meta.ino(), i128::from(meta.ctime()) * 1_000_000_000 + i128::from(meta.ctime_nsec()))
+        };
+        #[cfg(not(unix))]
+        let (ino, ctime_ns) = (0, mtime_ns);
+        Some(Self { ino, len: meta.len(), mtime_ns, ctime_ns })
+    }
+
+    /// Changed so shortly before `read_at` that a later write could leave the
+    /// same key.
+    fn racy(&self, read_at: i128) -> bool {
+        read_at - self.mtime_ns.max(self.ctime_ns) < RACY_WINDOW_NS
+    }
+}
+
+fn nanos(time: SystemTime) -> i128 {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(after) => after.as_nanos() as i128,
+        Err(before) => -(before.duration().as_nanos() as i128),
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Entry {
+    key: FileKey,
+    summary: TaskSummary,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct IndexFile {
+    version: u32,
+    #[serde(default)]
+    lotar: String,
+    /// By path below the project folder (`12.yml`, `@archive/web/3.yml`).
+    entries: HashMap<String, Entry>,
+}
+
+/// Where index files are kept; `None` keeps no index.
+fn index_dir() -> Option<PathBuf> {
+    match std::env::var("LOTAR_TASK_INDEX_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => Some(PathBuf::from(dir)),
+        // Unit tests never touch the user's cache directory.
+        _ if cfg!(test) => None,
+        _ => Some(dirs::cache_dir()?.join("lotar").join("task-index")),
+    }
+}
+
+fn index_path(dir: &Path, project_dir: &Path) -> PathBuf {
+    let canonical = project_dir.canonicalize().unwrap_or_else(|_| project_dir.to_path_buf());
+    dir.join(format!("{}.json", blake3::hash(canonical.as_os_str().as_encoded_bytes()).to_hex()))
+}
+
+fn load(path: &Path) -> IndexFile {
+    std::fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<IndexFile>(&bytes).ok())
+        .filter(|index| index.version == INDEX_VERSION && index.lotar == env!("CARGO_PKG_VERSION"))
+        .unwrap_or_default()
+}
+
+/// Write `index` atomically; a failure leaves the old one (or none).
+fn store(dir: &Path, path: &Path, index: &IndexFile) {
+    if std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    let Ok(bytes) = serde_json::to_vec(index) else {
+        return;
+    };
+    let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+    if std::fs::write(&temp, bytes).is_ok() && std::fs::rename(&temp, path).is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    prune(dir);
+}
+
+/// Remove index files of project folders not read for [`STALE_AFTER`]
+/// (test workspaces, deleted checkouts), at most once a day.
+fn prune(dir: &Path) {
+    let marker = dir.join(".pruned");
+    let recent = std::fs::metadata(&marker)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|at| at.elapsed().ok())
+        .is_some_and(|age| age < std::time::Duration::from_secs(24 * 3600));
+    if recent || std::fs::write(&marker, b"").is_err() {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let old = entry.metadata().and_then(|meta| meta.modified()).ok().and_then(|at| at.elapsed().ok()).is_some_and(|age| age > STALE_AFTER);
+        if old && path.extension().is_some_and(|ext| ext == "json" || ext == "tmp") {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+/// The summary of each of `files` (one project folder's, from
+/// [`crate::storage::layout::task_files`]), in order: from the index when the
+/// file is unchanged, else parsed (and indexed). `None` for a file that
+/// cannot be read or parsed, as [`crate::storage::search::StorageSearch::load_task_file`]
+/// skips it.
+pub fn summaries(project_dir: &Path, files: &[TaskFile]) -> Vec<Option<TaskSummary>> {
+    let dir = index_dir();
+    let path = dir.as_deref().map(|dir| index_path(dir, project_dir));
+    let mut index = path.as_deref().map(load).unwrap_or_default();
+    let read_at = nanos(SystemTime::now());
+
+    let found = {
+        let relative = |file: &TaskFile| file.path.strip_prefix(project_dir).unwrap_or(&file.path).to_string_lossy().replace('\\', "/");
+        let lookup = |file: &TaskFile| -> (String, Option<FileKey>, Option<TaskSummary>) {
+            let name = relative(file);
+            let key = FileKey::of(&file.path);
+            let hit = key.and_then(|key| index.entries.get(&name).filter(|entry| entry.key == key && !key.racy(read_at)).map(|entry| entry.summary.clone()));
+            (name, key, hit)
+        };
+        let parse = |file: &TaskFile| crate::storage::search::StorageSearch::load_task_file(&file.path).map(|task| TaskSummary::of(&task));
+
+        #[cfg(feature = "parallel")]
+        let found: Vec<(String, Option<FileKey>, Option<TaskSummary>, bool)> = files
+            .par_iter()
+            .map(|file| match lookup(file) {
+                (name, key, Some(hit)) => (name, key, Some(hit), false),
+                (name, key, None) => (name, key, parse(file), true),
+            })
+            .collect();
+        #[cfg(not(feature = "parallel"))]
+        let found: Vec<(String, Option<FileKey>, Option<TaskSummary>, bool)> = files
+            .iter()
+            .map(|file| match lookup(file) {
+                (name, key, Some(hit)) => (name, key, Some(hit), false),
+                (name, key, None) => (name, key, parse(file), true),
+            })
+            .collect();
+        found
+    };
+
+    // Entries of files this scan could have seen but did not are gone.
+    let scanned_archive = files.iter().any(|file| file.archived);
+    let scanned_active = files.iter().any(|file| !file.archived) || files.is_empty();
+    let seen: std::collections::HashSet<&str> = found.iter().map(|(name, ..)| name.as_str()).collect();
+    let before = index.entries.len();
+    index.entries.retain(|name, _| {
+        let archived = name.starts_with(&format!("{}/", crate::storage::layout::ARCHIVE_DIR));
+        seen.contains(name.as_str()) || (archived && !scanned_archive) || (!archived && !scanned_active)
+    });
+    let mut changed = index.entries.len() != before;
+
+    let mut out = Vec::with_capacity(found.len());
+    for (name, key, summary, parsed) in found {
+        if parsed {
+            match (key, &summary) {
+                (Some(key), Some(summary)) if !key.racy(read_at) => {
+                    index.entries.insert(name, Entry { key, summary: summary.clone() });
+                    changed = true;
+                }
+                _ => changed |= index.entries.remove(&name).is_some(),
+            }
+        }
+        out.push(summary);
+    }
+    if changed && let (Some(dir), Some(path)) = (dir.as_deref(), path.as_deref()) {
+        index.version = INDEX_VERSION;
+        index.lotar = env!("CARGO_PKG_VERSION").to_string();
+        store(dir, path, &index);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_changed_within_the_window_is_racy() {
+        let key = FileKey { ino: 1, len: 1, mtime_ns: 10_000_000_000, ctime_ns: 10_000_000_000 };
+        assert!(key.racy(11_000_000_000));
+        assert!(!key.racy(12_000_000_001));
+    }
+}
