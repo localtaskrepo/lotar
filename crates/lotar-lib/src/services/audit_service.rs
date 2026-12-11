@@ -275,10 +275,13 @@ fn extract_new_history_entries(previous: &[TaskChangeLogEntry], current: &[TaskC
 /// shows values inline, and a ticket's own history keeps them whole (DEV-1338).
 const FEED_VALUE_MAX_CHARS: usize = 200;
 
-/// `value` cut to [`FEED_VALUE_MAX_CHARS`], ending in `…` when cut.
+/// `value` cut to [`FEED_VALUE_MAX_CHARS`] characters, the last one `…`, when
+/// it is longer than that.
 fn feed_value(value: Option<String>) -> Option<String> {
     let mut value = value?;
-    if let Some((cut, _)) = value.char_indices().nth(FEED_VALUE_MAX_CHARS - 1) {
+    if value.chars().nth(FEED_VALUE_MAX_CHARS).is_some()
+        && let Some((cut, _)) = value.char_indices().nth(FEED_VALUE_MAX_CHARS - 1)
+    {
         value.truncate(cut);
         value.push('…');
     }
@@ -1445,4 +1448,14 @@ mod blob_batch_tests {
         drop(blobs);
         assert!(marker.exists(), "the batch process was killed before it read the end of its input");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn feed_values_are_cut_only_when_longer_than_the_limit() {
+    let value = |chars: usize| Some("é".repeat(chars));
+    assert_eq!(feed_value(None), None);
+    assert_eq!(feed_value(value(199)), value(199));
+    assert_eq!(feed_value(value(200)), value(200));
+    assert_eq!(feed_value(value(201)), Some(format!("{}…", "é".repeat(199))));
 }

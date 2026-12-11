@@ -1,11 +1,11 @@
 title: 'Task list still 150–740 ms at load ~50: two stats per task file and rayon spin per request'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-11T21:36:40.228307+00:00
-modified: 2026-12-11T22:42:40.501095+00:00
+modified: 2026-12-11T22:46:37.622484+00:00
 relationships:
   depends_on:
   - DEV-1339
@@ -64,6 +64,20 @@ comments:
       result: not_run
       reason: the merge runs it
     next: Review, then merge
+- date: 2026-12-11T22:46:28.135391+00:00
+  author: claude
+  text: |-
+    Review: passed. `9d4af3f8a` does what "Done when" asks; targeted checks pass.
+
+    - Read: the diff of `main..HEAD` (one commit; main has moved only by `938fba730`, which touches none of these files), the ticket and fix comment, DEV-1339 and DEV-1335, `AGENTS.md`.
+    - `task_index.rs`: `keyed_summaries` runs one `stat` per file on the request thread, and only index misses go to rayon. `with_one_stat_per_file` is a per-thread memo, reset on drop and shared when nested. Its `read_at` is the time the scope began, which only widens the racy window, so it errs safe. Every key is taken before the read it guards, so stale content can't be cached under a newer key.
+    - `search.rs`: cache hits are taken on the request thread; misses go through `load_task_file_keyed`, using rayon only when there is more than one.
+    - Scope safety: `list_matching_once` and `epic::attach_progress` only read. No caller of `TaskService::list` runs on a rayon worker, so no two requests can share the thread-local memo.
+    - Test `a_list_stats_each_task_file_once` (50 stats for 50 files) uses the new `file_key_count` counter, so it can't compile on main. I didn't rerun it against main's code; the fix agent reported 150 there.
+    - Timing: STD median 89–94 ms (under 150), all projects 194–223 ms (under 300), measured by the fix agent; I didn't rerun it. Wall time is about the same as before; CPU per request is roughly halved.
+    - Rerun: `node ~/Development/standards/scripts/worktree.ts create` ok; `cargo nextest run -p lotar-lib --test integration dev1339` 4/4 passed; the integration tests matching `/epic|task_list|list|index|cache|racy/` 172/172 passed; `cargo nextest run -p lotar-tasks` 182/182 passed; `cargo nextest run -p lotar-core task_index search` 17/17 passed; `cargo clippy -p lotar-core -p lotar-tasks --all-targets -D warnings` and `--no-default-features` (no rayon) both clean; `rustfmt --check` on the 4 files clean.
+    - Not run: full `npm run lint`, `test:agent` and smoke; the merge runs them.
+    - No UI change (tag backend). No stray files. No follow-up tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9a23ff85d360639b53e12a78faf503bd65643efeaf47e538c4ac41fd098bca2
 description: |-
@@ -160,3 +174,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-11T22:46:30.443851+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-11T22:46:37.622484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend

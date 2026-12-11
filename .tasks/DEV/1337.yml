@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:09:36.967012+00:00
-modified: 2026-12-11T22:35:24.631182+00:00
+modified: 2026-12-11T22:44:38.819489+00:00
 relationships:
   related:
   - DEV-1325
@@ -143,6 +143,35 @@ comments:
       - `worktree.ts create`: ok.
     - **Done when:** items 1 and 2 are met by the measurements in #1 and #4. Item 3, the live check after the release, stays open as planned.
     - No UI change, no stray files. No tickets filed.
+- date: 2026-12-11T22:44:38.025839+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1337` is in `main`.
+
+    - Rebased `agent/DEV-1337` onto `main` (`4c06005cea67`): `fcbf410b5512`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `fcbf410b5512`: https://github.com/localtaskrepo/lotar/actions/runs/48890121983
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1337` onto `main` (`938fba730eab`): `0caa5c4690ee`
+    - The CI run passed on `fcbf410b5512`, and the rebase onto `main` was clean: `0caa5c4690ee` landed without a new run
+    - Fast-forwarded `main` to `0caa5c4690ee`
+    - Amended the pending `.tasks` changes into the merged commit: `7e5d6e3eeced`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 938fba730
+      what: DEV-1314 A served folder loses its nested hub's shared rules once the outer hub starts after the inner hub
+    - hash: 7e5d6e3ee
+      what: 'DEV-1337 Every /api/jobs request reads the whole job history: 8.6 MB, 11–14 s on the standards server'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48890121983, on `fcbf410b5512` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48890121983, on `fcbf410b5512` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48890121983, on `fcbf410b5512` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e71dbe2c6b996d84899b2c452509c34922cb81b1989cb7edbdc02dc716c7963
 description: |-
@@ -161,7 +190,7 @@ description: |-
   - [ ] Live check after the release, with the measurements written here.
 tags:
 - backend
-- review-returned
+- live-pending
 history:
 - at: 2026-12-11T20:09:40.431602+00:00
   actor: claude
@@ -261,3 +290,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1345"]}'
+- at: 2026-12-11T22:44:38.819489+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, review-returned
+    new: backend, live-pending
