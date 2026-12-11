@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-11T20:10:02.703212+00:00
-modified: 2026-12-11T21:46:46.086526+00:00
+modified: 2026-12-11T22:01:34.778309+00:00
 relationships:
   blocks:
   - DEV-1346
@@ -16,6 +16,7 @@ relationships:
   - DEV-1332
   - DEV-815
   - DEV-1346
+  - DEV-1340
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:53:04.799522+00:00
@@ -73,6 +74,30 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1339` onto `main` conflicts in `crates/lotar-core/src/storage/search.rs`; lotar aborted the rebase, `agent/DEV-1339` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-11T22:01:27.796626+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `d2c9b0c97` on main.
+
+    - Rebase conflict in `crates/lotar-core/src/storage/search.rs`: DEV-1340 replaced the cached text with a blake3 digest; this branch added the file metadata key and read time. Kept both: `CachedTask { key, read_at, digest, task }`, the content fallback compares digests.
+    - Locally: `cargo clippy -p lotar-core -p lotar-lib --all-targets -- -D warnings` clean; `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1339|dev1332|dev1340|dev815|parse_cache|search/)'` 45/45.
+    - CI on `115b37c2f` (rebased commit; the merge branch has been deleted): all jobs passed, https://github.com/localtaskrepo/lotar/actions/runs/48882733979
+    - Pending `.tasks` changes from the main checkout were amended into the commit. No rule or config files changed, so `lotar trust` wasn't needed.
+  report:
+    commits:
+    - hash: d2c9b0c97
+      what: list served from the parse cache by file metadata key, rebased onto DEV-1340's digest cache
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48882733979
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48882733979
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/48882733979
+    next: 'Live check after the release: time /api/tasks/list on the standards server and write the numbers here'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A26993b87c304cf8f992a7454edf2099c4bdfaa11d9772a50b3cdda64746ab3b0
 description: |-
@@ -89,6 +114,7 @@ description: |-
   - [ ] Live check after the release, with the measurements written here.
 tags:
 - backend
+- live-pending
 history:
 - at: 2026-12-11T20:10:06.439216+00:00
   actor: claude
@@ -163,3 +189,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1346"]}'
+- at: 2026-12-11T22:01:28.262394+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340"]}'
+- at: 2026-12-11T22:01:34.778309+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending

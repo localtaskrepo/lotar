@@ -24,6 +24,8 @@ const WALL_CLOCK_SPECS = [
     'tests/api.review-policy.smoke.spec.ts',
     'tests/cli.automation.smoke.spec.ts',
     'tests/harness.agent-launcher.smoke.spec.ts',
+    // The perf budget (DEV-1341) times endpoints and pages: alone, after the rest.
+    'tests/perf.budgets.smoke.spec.ts',
     'tests/ui.agent-jobs.smoke.spec.ts',
     'tests/ui.relationships.smoke.spec.ts',
 ];

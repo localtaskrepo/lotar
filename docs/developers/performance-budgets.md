@@ -3,6 +3,8 @@
 Wall-clock budgets for the CLI live in `crates/lotar-lib/tests/performance_test.rs` and are
 enforced **only in the dedicated perf mode**. Ordinary correctness runs never
 fail due solely to host load, while performance regressions stay measurable.
+The server's endpoints and pages have their own budget in the smoke suite, which
+CI runs on every Rust, web or smoke change: see [Endpoint and page budget](#endpoint-and-page-budget-smoke).
 
 ## Commands and modes
 
@@ -53,6 +55,39 @@ perf selection lists ran and passed, and uploads
 `target/nextest/perf/perf-junit.xml`, `target/nextest/perf-run.log` and the
 list manifest as baseline artifacts. It is the only automatic run of
 `performance_test` (DEV-1104): `ci.yml` and `test:agent` leave it out.
+
+## Endpoint and page budget (smoke)
+
+`smoke/tests/perf.budgets.smoke.spec.ts` (DEV-1341) guards the server under the
+data that made the web UI crawl (DEV-1335). `smoke/helpers/perf-fixture.ts`
+builds a folder the size of standards' on 2026-12-11: 1,650 git-tracked
+tickets, 7,150 git-ignored inbox tickets, 2,260 job logs of about 60 KB, and
+640 ticket commits in the last 30 days (written with `git fast-import`). The
+spec then starts `lotar serve` and:
+
+- times the main endpoints (the median of 5 warm requests; project stats also
+  its first, cold request) and checks each answer's size;
+- opens the task list, board and agents pages in Chromium and checks the time
+  to the first data and the number of `/api/` requests until none came for 2 s.
+
+Each budget in the spec's `ENDPOINTS` and `PAGES` tables is the target of the
+ticket that set it (DEV-1336..1339, DEV-1335). Times get a 2x margin
+(`TIME_MARGIN`) for slow runners and are enforced only when the binary is a
+release build, as in CI; a debug build reports them without failing. Sizes and
+request counts get no margin. A budget whose fix hasn't landed carries
+`pending: '<ticket>'`: the spec reports it and doesn't fail on it, and that
+ticket's change removes `pending`. Don't raise a budget to make a run pass.
+
+CI runs the spec in the Quality Assurance smoke job, with the release binary,
+in the `wall-clock` project (after the other specs, alone). Locally:
+
+```bash
+npm run build:web && cargo build --release
+LOTAR_BINARY_PATH=$PWD/target/release/lotar npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts
+```
+
+Each budget prints one `[perf-budget]` line: `OK`, `OVER` (fails),
+`PENDING` (over, its ticket not landed) or `UNTIMED` (over, debug build).
 
 Related docs: [Testing & verification](./testing.md) for the required
 checklist and [Environment variables](./environment.md) for other toggles.
