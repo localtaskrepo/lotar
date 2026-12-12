@@ -1,0 +1,105 @@
+title: 'A zombie owner pid blocks a harnessmux session: process_alive counts a defunct process as alive'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-12T03:53:25.047554+00:00
+modified: 2026-12-12T03:58:10.520396+00:00
+relationships:
+  related:
+  - DEV-1351
+comments:
+- date: 2026-12-12T03:56:22.724435+00:00
+  author: claude
+  text: |-
+    Fixed: a zombie owner no longer blocks a session, and `lotar serve` reaps the queue workers it starts.
+
+    - `process_alive` (`crates/lotar-agent/src/services/agent_active_jobs.rs`) now also checks the process state: macOS `kinfo_proc` `p_stat == SZOMB` (offset 36, value 5, checked against a live zombie), Linux `/proc/<pid>/stat` state `Z`. The sysctl read is shared with `process_started`.
+    - Test `an_exited_unreaped_process_is_not_alive`: an exited, unreaped child counts as gone for `process_alive` and `owner_alive_since`.
+    - Cause of the defunct children of serve pid 41774: `spawn_worker` (`agent_queue_service.rs`) dropped the worker's `Child`; a worker that exits stayed a zombie. A thread now waits for it.
+    - Not changed: `serve --open` drops the `open` child too (one zombie per start, not seen here).
+    - No overlap with main (`git merge-tree` clean).
+  report:
+    commits:
+    - hash: 2222975cb
+      what: process_alive treats a zombie as gone; serve reaps the workers it starts
+    checks:
+    - command: cargo nextest run -p lotar-agent (agent_active_jobs, agent_queue_service, harnessmux, session_owner)
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test / smoke
+      result: not_run
+      reason: merge runs them
+    next: Review, then merge; after the new lotar serve runs a while, ps -A -o pid,ppid,stat | awk '$3 ~ /Z/' shows no defunct children of it
+- date: 2026-12-12T03:58:04.118284+00:00
+  author: claude
+  text: |-
+    Review: passed. `2222975cb` does what "Done when" asks: a zombie owner counts as gone, there is a test, and `lotar serve` reaps its queue workers.
+
+    - `process_zombie` (`agent_active_jobs.rs:177-192`): on macOS, `p_stat` sits at offset 36 in the 64-bit `extern_proc` (16 bytes `p_un`, 2 pointers, then the `int p_flag`), and `SZOMB` is 5. On Linux the code reads the state after the last `)` in `/proc/<pid>/stat`. Both are correct.
+    - `session_owner` (`agent_runner.rs:515`) goes through `owner_alive_since` and then `process_alive`, so the harnessmux case is covered. `provider_gate` also uses `process_alive`, and treating a zombie as gone is right there too.
+    - `spawn_worker` now waits for its child, the same pattern `agent_hosts.rs:737` already uses. I checked every other child that lotar spawns: each one is waited for, except `serve --open`.
+    - Right now `ps` shows 5 zombie children of serve pid 41774, the old build. They come in pid pairs, which fits workers. The live check can only run once the new build is serving.
+    - Reran: `cargo nextest run -p lotar-agent -E 'test(an_exited_unreaped_process_is_not_alive) | test(owner) | test(process_alive)'`: 6 passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings`: clean. `rustfmt --check` on both files: clean. `worktree.ts create`: ran.
+    - Not rerun: the full suites and smoke, which the merge runs.
+    - Minor, filed: [DEV-1351](https://lotar.pyxzl.net/task/DEV-1351): `serve --open` leaves the `open` child unreaped.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7478dab3900ac43bfc5f40d6f994c8dbbce070d71a9b5a1bffeed83464daa922
+description: 'Found (LOCA-1170, 2026-12-11): review jobs on QIS-262 (job-20261211T194512.546Z-238, job-20261211T194621.372Z-243) failed with ''the session quarter-inch-studio-fc6886-QIS-262-review-after-claude is in use by process 12563''; 12563 was defunct. `session_owner` (crates/lotar-agent/src/services/agent_runner.rs) calls `owner_alive_since` -> `process_alive` (agent_active_jobs.rs), which uses `kill(pid, 0)`: that succeeds for a zombie, so a retry gets the same error until the parent reaps it. Also seen 2026-12-11: `lotar serve` (pid 41774, standards tasks dir) holds 5 unreaped defunct children (`ps -A -o pid,ppid,stat | awk ''$3 ~ /Z/''`), so something it spawns isn''t waited for. Check: a harnessmux session record whose owner_pid is a zombie doesn''t block a new job; `ps` shows no defunct children of lotar processes. Done when: process_alive treats a zombie as gone (macOS kinfo_proc p_stat == SZOMB; Linux /proc state Z), with a test, and lotar serve reaps the children it spawns.'
+tags:
+- health
+custom_fields:
+  finding: infra:harnessmux:stale-session
+history:
+- at: 2026-12-12T03:53:25.809693+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T03:53:30.873887+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T03:53:32.069041+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7478dab3900ac43bfc5f40d6f994c8dbbce070d71a9b5a1bffeed83464daa922
+- at: 2026-12-12T03:56:36.612711+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T03:57:53.717023+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1351"]}'
+- at: 2026-12-12T03:58:04.509813+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-12T03:58:10.520396+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

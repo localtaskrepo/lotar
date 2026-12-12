@@ -159,7 +159,7 @@ pub fn process_alive(pid: u32) -> bool {
     {
         // SAFETY: signal 0 only checks that the process exists.
         let result = unsafe { libc::kill(pid as i32, 0) };
-        result == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+        (result == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)) && !process_zombie(pid)
     }
     #[cfg(not(unix))]
     {
@@ -172,6 +172,23 @@ pub fn process_alive(pid: u32) -> bool {
         system.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
         system.process(pid).is_some()
     }
+}
+
+/// `pid` has exited and waits for its parent to reap it: `kill(pid, 0)`
+/// still succeeds, but it runs nothing and holds nothing (DEV-1350).
+#[cfg(target_os = "macos")]
+fn process_zombie(pid: u32) -> bool {
+    /// `p_stat` in `extern_proc`, the start of `kinfo_proc` (64-bit).
+    const P_STAT_OFFSET: usize = 36;
+    const SZOMB: u8 = 5;
+    macos_kinfo_proc(pid).is_some_and(|(buffer, len)| len > P_STAT_OFFSET && buffer[P_STAT_OFFSET] == SZOMB)
+}
+
+/// `pid` has exited and waits for its parent to reap it: state `Z` in
+/// `/proc/<pid>/stat` (DEV-1350).
+#[cfg(all(unix, not(target_os = "macos")))]
+fn process_zombie(pid: u32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|stat| stat.rsplit_once(')').is_some_and(|(_, rest)| rest.trim_start().starts_with('Z')))
 }
 
 /// The process `pid` that started at `started` still runs: its pid is
@@ -227,16 +244,24 @@ pub fn process_started(pid: u32) -> Option<u64> {
 /// `extern_proc`, whose first field is `p_starttime`, a `timeval`.
 #[cfg(target_os = "macos")]
 fn macos_process_started(pid: u32) -> Option<u64> {
+    let (buffer, len) = macos_kinfo_proc(pid)?;
+    if len < 8 {
+        return None;
+    }
+    let seconds = i64::from_ne_bytes(buffer.get(..8)?.try_into().ok()?);
+    u64::try_from(seconds).ok().filter(|&seconds| seconds > 0)
+}
+
+/// The raw `kinfo_proc` of `pid` and its length, from `sysctl(KERN_PROC_PID)`;
+/// `None` when the call fails. A gone pid yields length 0.
+#[cfg(target_os = "macos")]
+fn macos_kinfo_proc(pid: u32) -> Option<([u8; 1024], usize)> {
     let mut mib = [libc::CTL_KERN, libc::KERN_PROC, libc::KERN_PROC_PID, i32::try_from(pid).ok()?];
     let mut buffer = [0u8; 1024];
     let mut len = buffer.len();
     // SAFETY: `buffer` holds `len` writable bytes; sysctl writes at most that many and sets `len`.
     let result = unsafe { libc::sysctl(mib.as_mut_ptr(), 4, buffer.as_mut_ptr().cast(), &mut len, std::ptr::null_mut(), 0) };
-    if result != 0 || len < 8 {
-        return None;
-    }
-    let seconds = i64::from_ne_bytes(buffer.get(..8)?.try_into().ok()?);
-    u64::try_from(seconds).ok().filter(|&seconds| seconds > 0)
+    (result == 0).then_some((buffer, len))
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -1240,5 +1265,21 @@ mod tests {
         drop(held);
         assert!(lock_resumed_threads(tasks.path(), "T-1").is_some(), "a swept lock is taken again");
         assert!(record_outcome(tasks.path(), &outcome("job-2")).unwrap().is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_exited_unreaped_process_is_not_alive() {
+        let mut child = std::process::Command::new("true").spawn().unwrap();
+        let pid = child.id();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !process_zombie(pid) {
+            assert!(std::time::Instant::now() < deadline, "the child became a zombie");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(!process_alive(pid), "a zombie owner holds nothing (DEV-1350)");
+        assert!(!owner_alive_since(pid, None));
+        child.wait().unwrap();
+        assert!(process_alive(std::process::id()));
     }
 }

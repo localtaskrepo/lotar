@@ -1,0 +1,98 @@
+title: 'serve --open leaves the open/xdg-open child unreaped: one zombie per serve start'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-12T03:57:53.422245+00:00
+modified: 2026-12-12T04:01:17.321527+00:00
+relationships:
+  related:
+  - DEV-1350
+comments:
+- date: 2026-12-12T03:59:45.793171+00:00
+  author: claude
+  text: |-
+    `serve --open` now waits for the browser opener on a thread, so it leaves no zombie.
+
+    - `crates/lotar-lib/src/cli/handlers/serve_handler.rs`: the new `spawn_reaped` starts the command and waits for it on a thread (the same approach as `spawn_worker`). `open_browser` uses it on macOS, Linux and Windows
+    - New test `spawn_reaped_waits_for_the_child` checks that the thread waits for the child and gets its exit status
+    - `git merge-tree` against main: no conflicts, nothing landed on that file since; 28 lines changed, so no small-diff tag
+  report:
+    commits:
+    - hash: 8df94080b
+      what: open_browser waits for the open/xdg-open child on a thread
+    checks:
+    - command: cargo nextest run -p lotar-lib spawn_reaped
+      result: passed
+    - command: cargo clippy -p lotar-lib --all-targets -- -D warnings
+      result: passed
+    - command: ticket check (serve --open, ps for Z children)
+      result: not_run
+      reason: would open a browser on the owner's Mac
+    - command: npm run lint
+      result: not_run
+      reason: clippy and rustfmt cover the one Rust file changed
+    next: Review, then merge
+- date: 2026-12-12T04:01:09.703984+00:00
+  author: claude
+  text: |-
+    Review: passed. `serve --open` now waits for the opener on a thread and leaves no zombie.
+
+    - Read: commit `8df94080b` (one file, `crates/lotar-lib/src/cli/handlers/serve_handler.rs`), the ticket, DEV-1350's `spawn_worker`, and the recent commits on main to that file (none touch `open_browser`)
+    - The new `spawn_reaped` spawns the opener and calls `child.wait()` on a thread, as "Done when" asks. It covers macOS, Linux and Windows. Nothing beyond the ticket changed
+    - Reran: `cargo nextest run -p lotar-lib spawn_reaped` passed. `cargo clippy -p lotar-lib --all-targets -- -D warnings` is clean, and `rustfmt --check` is clean
+    - End to end: built `lotar` and ran `serve --open` in a scratch folder with a fake `open` first on `PATH`. The fake opener ran, and `ps` showed no child of the serve pid (no `Z`)
+    - Minor, not filed: the unit test covers the new helper. It doesn't cover `open_browser` itself, because that would open a real browser. The end-to-end run above covers that path instead
+    - `worktree.ts create` ran without errors. No files changed, nothing filed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afad32926f7ce57e6913315352a512dd72f9e361391c4e697c06729e2b70dda80
+description: 'Found in the DEV-1350 review (2026-12-11): `open_browser` in `crates/lotar-lib/src/cli/handlers/serve_handler.rs:435-445` drops the Child of `open` / `xdg-open` / `cmd /c start`, so a long-lived `lotar serve --open` keeps one defunct child. Check: after `lotar serve --open`, `ps -A -o pid,ppid,stat | awk ''$3 ~ /Z/''` shows no child of the serve pid. Done when: the child is waited for (a thread, as `spawn_worker` does since DEV-1350).'
+tags:
+- health
+custom_fields:
+  finding: review:serve-open-zombie
+history:
+- at: 2026-12-12T03:57:54.377738+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T03:58:01.118931+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T03:58:02.590460+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afad32926f7ce57e6913315352a512dd72f9e361391c4e697c06729e2b70dda80
+- at: 2026-12-12T03:59:57.118131+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T04:01:10.098510+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-12T04:01:17.321527+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

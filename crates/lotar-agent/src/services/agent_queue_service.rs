@@ -3284,7 +3284,12 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
         cmd.stderr(Stdio::null());
     }
 
-    cmd.spawn().map_err(LoTaRError::IoError)?;
+    let mut child = cmd.spawn().map_err(LoTaRError::IoError)?;
+    // Reaped when it exits, so a long-lived `lotar serve` collects no
+    // defunct workers (DEV-1350).
+    thread::spawn(move || {
+        let _ = child.wait();
+    });
     Ok(())
 }
 

@@ -1,14 +1,14 @@
 title: config validate tells a folder that only names an instance to move agent.merge and server.* to the instance, which no longer applies them
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T00:56:14.226480+00:00
-modified: 2026-12-12T01:02:10.752577+00:00
+modified: 2026-12-12T01:17:26.180462+00:00
 relationships:
   related:
   - DEV-1348
+  - DEV-1347
 comments:
 - date: 2026-12-12T01:00:27.077150+00:00
   author: claude
@@ -50,8 +50,49 @@ comments:
     - Reran: `cargo nextest run --cargo-profile dev -E 'test(/^config_validate_integration_test::/)'`: 14 passed. `cargo clippy --workspace --all-targets -- -D warnings`: clean. `rustfmt --check` and `prettier --check` on the changed files: clean.
     - `worktree.ts create`: ran, no output. Not run: full `npm run lint`, `npm test` and smoke; the merge runs them.
     - No stray files, no duplicate branch. Nothing filed.
+- date: 2026-12-12T01:14:44.347333+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1349` is in `main`.
+
+    - Rebase onto `main` changed nothing (`74a19c6ef5d5`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `74a19c6ef5d5`: https://github.com/localtaskrepo/lotar/actions/runs/48910081356
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1349` onto `main` (`4d1fdf04269b`): `552d9392d7c0`
+    - The CI run passed on `74a19c6ef5d5`, and the rebase onto `main` was clean: `552d9392d7c0` landed without a new run
+    - Fast-forwarded `main` to `552d9392d7c0`
+    - Amended the pending `.tasks` changes into the merged commit: `a6d249158f5b`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 4d1fdf042
+      what: DEV-1348 A folder that names an instance also takes the instance's own agent.merge and server.public_url
+    - hash: a6d249158
+      what: DEV-1349 config validate tells a folder that only names an instance to move agent.merge and server.* to the instance, which no longer applies them
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48910081356, on `74a19c6ef5d5` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48910081356, on `74a19c6ef5d5` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48910081356, on `74a19c6ef5d5` before a clean rebase'
+- date: 2026-12-12T01:17:18.660822+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: a6d249158f5b76a9b304fe0d7eb5e585f11e21d1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70bd4a3ef89c5c138bf8bc8b74052a4c6d9064e2f29cba166558d512e2c2a2b7
+releases:
+- 30
 description: |-
   Found in the DEV-1348 review (commit `100ac110f`).
 
@@ -116,4 +157,43 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-12T01:14:45.583159+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-12T01:17:17.998733+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-12T01:17:18.904231+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-12T01:17:19.517589+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-12T01:17:20.712966+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-12T01:17:25.899126+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-12T01:17:26.180462+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
     new: health
