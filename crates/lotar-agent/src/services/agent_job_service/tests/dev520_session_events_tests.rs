@@ -496,3 +496,68 @@ fn usage_and_config_reports_are_no_sign_of_the_agent() {
     assert!(is_agent_sign(&finished()));
     assert!(is_agent_sign(&delta(1, 1).body));
 }
+
+/// Drive a Codex turn that replies `reply` and ends with no tool call and no tokens.
+fn drive_codex_turn_without_tokens(job_id: &str, reply: &str) -> RunEnd {
+    let dir = tempfile::tempdir().unwrap();
+    super::JOB_REGISTRY.lock().unwrap().jobs.insert(job_id.to_string(), super::unit_job_state(job_id));
+    let (tx, rx) = tokio::sync::broadcast::channel(16);
+    let (mut events, _) = SessionEvents::open(Err("no log".into()), || rx);
+    for (seq, body) in (1..).zip([EventBody::Message { text: reply.into() }, finished()]) {
+        tx.send(event(seq, 1, body)).unwrap();
+    }
+    let usage_source = crate::services::provider_usage::Source { provider: "codex".into(), account: None };
+    let settings = TurnSettings {
+        first: 1,
+        prefixes: &[],
+        budget: None,
+        stall_timeout_seconds: None,
+        max_runtime_minutes: None,
+        agent: "codex",
+        agent_session: None,
+        link: None,
+        usage_source: &usage_source,
+        asks_result: false,
+    };
+    let end = drive_turns(job_id, dir.path(), &Idle, &mut events, settings, CostMeter::default(), &mut Vec::new());
+    super::JOB_REGISTRY.lock().unwrap().jobs.remove(job_id);
+    end
+}
+
+/// A Codex turn the provider refused: the error is the reply, then the turn ends normally with no tool call and no
+/// tokens. The job fails with the error, not exit 0 (DEV-1357).
+#[test]
+fn a_codex_turn_whose_model_the_provider_refused_fails_the_job() {
+    let refusal = "Warning: Model metadata for `gpt-6.3-astra` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\n\nThe 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.\n\n";
+    let RunEnd::Failed(why) = drive_codex_turn_without_tokens("job-dev1357-refused", refusal) else { panic!("a refused model fails the job") };
+    assert!(why.contains(super::MODEL_NOT_RUN), "{why}");
+    // The start-failure retry of the review rules (`.tasks/DEV/automation.yml`) matches this.
+    assert!(regex::Regex::new("did not start its session").unwrap().is_match(&why), "{why}");
+    assert!(why.ends_with("The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account."), "{why}");
+}
+
+/// A replacement ACP command may leave out a turn's optional usage (`docs/help/agent.md`): its ordinary reply
+/// completes the job, it is no refusal.
+#[test]
+fn a_reply_without_usage_from_a_replacement_acp_command_completes_the_job() {
+    let end = drive_codex_turn_without_tokens("job-dev1357-no-usage", "Done.");
+    assert!(matches!(end, RunEnd::Exited(Some(0))), "a reply without usage completes the job");
+}
+
+/// A turn that ran the model is not a refusal: tokens, a tool call, or a reply that is no error.
+#[test]
+fn only_a_turn_without_tool_call_or_tokens_counts_as_refused() {
+    use super::model_never_ran;
+    let none = Usage::default();
+    let tokens = Usage { input_tokens: Some(10), output_tokens: Some(2), ..Usage::default() };
+    assert!(model_never_ran("codex", StopReason::EndTurn, &none, false, None).is_some());
+    assert!(model_never_ran("claude", StopReason::EndTurn, &none, false, Some("API Error: 404 model not found")).is_some());
+    // A replacement ACP command that answers without its optional usage ran the model (`docs/help/agent.md`).
+    assert!(model_never_ran("codex", StopReason::EndTurn, &none, false, Some("Done.")).is_none());
+    assert!(model_never_ran("claude", StopReason::EndTurn, &none, false, Some("The model is not supported.\n\nFixed it.")).is_none());
+    assert!(model_never_ran("codex", StopReason::EndTurn, &tokens, false, Some("Done.")).is_none());
+    assert!(model_never_ran("codex", StopReason::EndTurn, &none, true, None).is_none());
+    assert!(model_never_ran("codex", StopReason::Cancelled, &none, false, None).is_none());
+    // T3 Code and others report no tokens for any turn.
+    assert!(model_never_ran("t3", StopReason::EndTurn, &none, false, Some("Done.")).is_none());
+}

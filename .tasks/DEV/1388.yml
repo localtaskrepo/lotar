@@ -1,11 +1,11 @@
 title: 'lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server'
-status: Blocked
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: mallox
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-14T17:36:01.710884+00:00
+modified: 2026-12-14T17:39:04.347854+00:00
 due_date: 2026-12-14
 relationships:
   depends_on:
@@ -144,8 +144,57 @@ comments:
     - Already answered `live-wait` in `#7` (`INBOX-3753`); re-filed in `INBOX-3760` because `DEV-1388` remained `HelpNeeded` assigned to `mallox`.
     - `ps -o pid,ppid,lstart,etime,stat,command -A` at `2026-12-14 17:33Z`: standards server pid `15298` (`v0.16.17`, started `2026-12-13 20:49Z`) has `20:44` uptime and `0` `<defunct>` children so far.
     - Recheck after `2026-12-14 20:50Z` (same parking pattern as `DEV-1340` in `DEV-1354` #1; `live-pending` kept).
+- date: 2026-12-14T17:36:17.441846+00:00
+  author: claude
+  text: |-
+    Still waiting: no change, parked again as `Blocked` until the day of uptime on `v0.16.17` is reached.
+
+    - `ps -o pid,ppid,lstart,etime,stat,command -A` at `2026-12-14 17:36Z`: standards server pid `15298` (`20:46` uptime) has 2 live `lotar-agent-wrapper` children (`SN`) and `0` `<defunct>`.
+    - Recheck after `2026-12-14 20:50Z`; the fix (`9e640cf2c`) needs nothing more until then.
+- date: 2026-12-14T17:37:17.719232+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `ce468ff45`, `step lotar` at `054a9f63e`.'
+- date: 2026-12-14T17:37:18.104908+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-14T17:39:04.326360+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Waiting for a full day of uptime on `v0.16.17` before running the after-install check (same as `DEV-1388` #7 and `DEV-1340` #7/#11).
+
+    - `lotar 0.16.17` started at `2026-12-13T20:49Z` (`DEV-1390` #6); at `2026-12-14T17:36Z` (`#9`), standards server pid `15298` had `20:46` uptime and `0` `<defunct>` children.
+    - Done when requires no `<defunct>` child after a day, so recheck after `2026-12-14 20:50Z`.
+    - Leaving in `HelpNeeded` (do not set `Blocked` while `live-pending` is set, as `scripts/live.ts` `liveQueued` immediately re-runs and re-asks #11).
+  answer:
+    to: 2026-12-14T17:37:18.104908+00:00
+    choice:
+    - live-wait
+    note: |-
+      Waiting for a full day of uptime on `v0.16.17` before running the after-install check (same as `DEV-1388` #7 and `DEV-1340` #7/#11).
+
+      - `lotar 0.16.17` started at `2026-12-13T20:49Z` (`DEV-1390` #6); at `2026-12-14T17:36Z` (`#9`), standards server pid `15298` had `20:46` uptime and `0` `<defunct>` children.
+      - Done when requires no `<defunct>` child after a day, so recheck after `2026-12-14 20:50Z`.
+      - Leaving in `HelpNeeded` (do not set `Blocked` while `live-pending` is set, as `scripts/live.ts` `liveQueued` immediately re-runs and re-asks #11).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb6aa2f257c3453ceb6d739cfa369cfe9ce3cb4d879f4c25b2b727414edb39da
 releases:
 - 31
 description: |-
@@ -304,3 +353,34 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-14T17:36:05.947081+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-14T17:36:07.455876+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb6aa2f257c3453ceb6d739cfa369cfe9ce3cb4d879f4c25b2b727414edb39da
+- at: 2026-12-14T17:36:25.518535+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-14T17:37:19.179041+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-14T17:37:19.826631+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+fix_provider: claude

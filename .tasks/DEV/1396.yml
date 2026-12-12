@@ -1,0 +1,70 @@
+title: Board without a project in a one-project workspace asks its task queries twice
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-14T17:37:54.514778+00:00
+modified: 2026-12-14T17:39:11.980142+00:00
+relationships:
+  depends_on:
+  - DEV-1355
+  related:
+  - DEV-1355
+comments:
+- date: 2026-12-14T17:39:03.055581+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1355 to land on main: the double request only exists in its branch.
+
+    - `boardDonePlan` and the awaited plan in `refreshBoardTasks` are on `agent/DEV-1355` (`2c8712bf0`), not on main (`054a9f63e`); main's `view/pages/Board.vue` still refreshes once.
+    - DEV-1355 is in Merging. Once it is on main, fix here: share one in-flight refresh between `onMounted` and the `route.query.project` watcher, with a test counting `/api/tasks/list` calls.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe20455b75650a1f36fe892a36e96f29b1d3c356c3300e7991d5a60b3e15274c
+description: 'Found reviewing DEV-1355 (2026-12-14). In a workspace with only project DEMO, opening `/boards` (no ?project) sends `/api/tasks/list?project=DEMO&status=Done&sort_by=modified&limit=100` twice, and in the embedded build the open query (`query=-status=Done&limit=1000`) twice too. Main''s board asks once. Likely cause: `refreshBoardTasks` now awaits `boardDonePlan` before `getQuery(...).refresh()`, so the onMounted call and the `route.query.project` watcher (`view/pages/Board.vue:1698-1712`) no longer share one in-flight refresh. Check: seed one project (`npm run seed:test-tasks`), open `/boards`, count `/api/tasks/list` URLs; perf budget''s one-project board opens `?project=` directly so it doesn''t see this. Done when each URL is asked once, with a test.'
+tags:
+- web-ui
+- health
+- waits
+custom_fields:
+  finding: board-requests:one-project-duplicate
+history:
+- at: 2026-12-14T17:37:55.166175+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1355"]}'
+- at: 2026-12-14T17:37:55.504631+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-14T17:38:42.473239+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T17:38:43.737294+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe20455b75650a1f36fe892a36e96f29b1d3c356c3300e7991d5a60b3e15274c
+- at: 2026-12-14T17:39:02.541941+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1355"]}'
+- at: 2026-12-14T17:39:02.933379+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, health
+    new: web-ui, health, waits
+- at: 2026-12-14T17:39:11.980142+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

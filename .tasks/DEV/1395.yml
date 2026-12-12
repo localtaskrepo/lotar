@@ -4,11 +4,13 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-14T14:05:00.533818+00:00
-modified: 2026-12-14T14:22:42.507291+00:00
+modified: 2026-12-14T17:38:54.248385+00:00
 relationships:
   related:
   - DEV-1227
   - DEV-997
+  - DEV-1394
+  - DEV-1353
 comments:
 - date: 2026-12-14T14:06:03.567521+00:00
   author: antigravity
@@ -253,4 +255,14 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-14T17:36:38.269854+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1394"]}'
+- at: 2026-12-14T17:38:54.248385+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353"]}'
 fix_provider: antigravity

@@ -112,10 +112,7 @@ pub(super) fn run_session(
     // them hold it, so the next jobs run on their usage fallback (DEV-1177,
     // DEV-1382). A session that can only not be resumed, or LoTaR's own failure
     // (a session in use, the registry, T3 Code's thread list), says nothing about it (DEV-1383).
-    let provider = (launch.hosted.is_none())
-        .then(|| JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.provider.clone())))
-        .flatten()
-        .filter(|provider| !provider.is_empty());
+    let provider = launch.hosted.is_none().then(|| local_provider(job_id)).flatten();
     let note = |note: Option<String>| {
         if let Some(note) = note {
             update_job(job_id, |state| {
@@ -240,21 +237,50 @@ pub(super) fn run_session(
         });
         let end = drive_session(job_id, tasks_dir, &session, &prompt.text, &working_dir_prefixes(launch.cwd), profile, context_messages);
         if let Some(provider) = provider.as_deref() {
-            let fast = Timestamp::now().duration_since(opened_at) <= crate::services::provider_gate::FAIL_FAST;
-            match provider_failure(job_id, session.name(), &end).filter(|_| fast) {
-                Some(error) => note(crate::services::provider_gate::record_failure(tasks_dir, provider, ticket_id, &error)),
-                None if !matches!(end, RunEnd::Stopped) => note(crate::services::provider_gate::record_success(tasks_dir, provider, ticket_id)),
-                None => {}
-            }
+            record_session_health(job_id, tasks_dir, ticket_id, provider, session.name(), opened_at, &end);
         }
         end
     })
 }
 
-/// The provider error a job ended on (DEV-1382): the runner reported the
-/// provider overloaded or the connection lost, or the session ended by
-/// itself. Not a usage limit or login (their own holds), nor the job's own
-/// outcome.
+/// The provider a job's scope names, the one provider health tracks on this Mac.
+pub(super) fn local_provider(job_id: &str) -> Option<String> {
+    JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.provider.clone())).filter(|provider| !provider.is_empty())
+}
+
+/// Record a local session's outcome for `agent.provider_health` (DEV-1382, DEV-1357):
+/// a fast provider error or a refused turn ([`model_never_ran`]) counts against `provider`,
+/// while any other non-stopped outcome counts as a success (ending a probe's hold).
+pub(super) fn record_session_health(
+    job_id: &str,
+    tasks_dir: &std::path::Path,
+    ticket_id: &str,
+    provider: &str,
+    session: &str,
+    opened_at: Timestamp,
+    end: &RunEnd,
+) {
+    let fast = Timestamp::now().duration_since(opened_at) <= crate::services::provider_gate::FAIL_FAST || is_model_refused(end);
+    let note = match provider_failure(job_id, session, end).filter(|_| fast) {
+        Some(error) => crate::services::provider_gate::record_failure(tasks_dir, provider, ticket_id, &error),
+        None if !matches!(end, RunEnd::Stopped) => crate::services::provider_gate::record_success(tasks_dir, provider, ticket_id),
+        None => None,
+    };
+    if let Some(note) = note {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+    }
+}
+
+fn is_model_refused(end: &RunEnd) -> bool {
+    matches!(end, RunEnd::Failed(message) if message.contains(MODEL_NOT_RUN))
+}
+
+/// The provider error a job ended on (DEV-1382, DEV-1357): the runner reported
+/// the provider overloaded or the connection lost, the session ended by itself,
+/// or a turn ended without running the model. Not a usage limit or login (their
+/// own holds), nor the job's own outcome.
 pub(super) fn provider_failure(job_id: &str, session: &str, end: &RunEnd) -> Option<String> {
     let failed = match end {
         RunEnd::Failed(_) => true,
@@ -275,8 +301,46 @@ pub(super) fn provider_failure_in(errors: &[harnessmux::Failure], session: &str,
     }
     match end {
         RunEnd::Failed(message) if message.starts_with(&format!("The session {session} ended: ")) => Some(message.chars().take(300).collect()),
+        RunEnd::Failed(message) if message.contains(MODEL_NOT_RUN) => Some(message.chars().take(300).collect()),
         _ => None,
     }
+}
+
+/// What the failure of a turn that ended without running the model says ([`model_never_ran`]).
+pub(super) const MODEL_NOT_RUN: &str = "its turn ended without running the model";
+
+/// Agents whose every turn that ran the model reports its tokens.
+const REPORTS_TOKENS: [&str; 2] = ["claude", "codex"];
+
+/// What a refused turn's reply says in its last line (Codex: "The '<model>' model is not supported when using Codex
+/// with a ChatGPT account.", Claude: "API Error: …"), lowercase.
+const REFUSAL_SIGNS: [&str; 6] = ["not supported", "unsupported", "not available", "does not exist", "api error", "denied"];
+
+/// A turn that ended normally with no tool call and no tokens on an agent that always reports them, and no reply or
+/// one whose last line is an error ([`REFUSAL_SIGNS`]): the provider refused it, and the agent passed its error off as
+/// the reply (DEV-1357). A reply without that sign is a turn that ran, from an ACP command that reports no tokens. The
+/// job's failure, naming the reply's last line.
+pub(super) fn model_never_ran(
+    agent: &str,
+    stop_reason: harnessmux::StopReason,
+    usage: &harnessmux::Usage,
+    tool_called: bool,
+    reply: Option<&str>,
+) -> Option<String> {
+    let no_tokens = usage.input_tokens.unwrap_or(0) == 0 && usage.output_tokens.unwrap_or(0) == 0;
+    if stop_reason != harnessmux::StopReason::EndTurn || tool_called || !no_tokens || !REPORTS_TOKENS.contains(&agent) {
+        return None;
+    }
+    let said = reply.and_then(|reply| reply.lines().map(str::trim).rfind(|line| !line.is_empty())).map(|line| line.chars().take(300).collect::<String>());
+    if let Some(said) = said.as_deref() {
+        let said = said.to_lowercase();
+        if !REFUSAL_SIGNS.iter().any(|sign| said.contains(sign)) {
+            return None;
+        }
+    }
+    // "did not start its session", like a start that timed out: the automation's start-failure retry matches it
+    // (`.tasks/DEV/automation.yml`, "Review session did not start: start it once more").
+    Some(format!("the {agent} agent did not start its session: {MODEL_NOT_RUN} (no tool call, no tokens); it said: {}", said.as_deref().unwrap_or("nothing")))
 }
 
 /// Pass the resolved option through harnessmux's native options because its generic T3 effort always uses `effort`.
@@ -565,6 +629,7 @@ pub(super) fn drive_turns(
     // The agent's thinking, by paragraph like its reply (DEV-766).
     let mut thought = ReplyStream::default();
     let mut tools = tools::ToolCalls::default();
+    let mut tool_called = false;
     let thought_part = |part: String| {
         update_job(job_id, |state| {
             record_and_emit(state, "agent_job_thought", Some(part.clone()));
@@ -720,6 +785,7 @@ pub(super) fn drive_turns(
                 }
             }
             EventBody::ToolStarted { id, title, kind, input, locations } => {
+                tool_called = true;
                 tool_entry(tools.started(id, tools::ToolFields { title: Some(title), kind, input, locations }, at, prefixes));
             }
             EventBody::ToolUpdated { id, title, kind, input, locations } => {
@@ -791,6 +857,7 @@ pub(super) fn drive_turns(
             }
             EventBody::Notice { text } => progress(text),
             EventBody::TurnFinished { stop_reason, usage } => {
+                let refused = model_never_ran(&agent_name, stop_reason, &usage, tool_called, final_reply.as_deref());
                 // harnessmux 0.5 exposes cache writes only on the raw ACP response.
                 let cache_write_tokens = event.raw.as_ref().and_then(|raw| raw.pointer("/usage/cachedWriteTokens")).and_then(serde_json::Value::as_u64);
                 let complete =
@@ -802,6 +869,9 @@ pub(super) fn drive_turns(
                     recorded.provider = Some(usage_source.provider.clone());
                     recorded.add(&usage);
                 });
+                if let Some(why) = refused {
+                    return RunEnd::Failed(why);
+                }
                 waiting = stop_reason == harnessmux::StopReason::WaitingForAnswer;
                 completed = stop_reason == harnessmux::StopReason::EndTurn;
                 exit_code = match stop_reason {
@@ -846,6 +916,7 @@ pub(super) fn drive_turns(
         }
         reply = ReplyStream::default();
         thought = ReplyStream::default();
+        tool_called = false;
         if asks_result && std::mem::take(&mut completed) {
             let reply = final_reply.take();
             update_job(job_id, |state| match summary.take() {
@@ -1008,5 +1079,7 @@ mod tests {
         let ended = RunEnd::Failed("The session s ended: the agent exited".into());
         assert_eq!(provider_failure_in(&[], "s", &ended).as_deref(), Some("The session s ended: the agent exited"));
         assert!(provider_failure_in(&[], "other", &ended).is_none());
+        let refused = RunEnd::Failed(format!("the codex agent did not start its session: {MODEL_NOT_RUN} (no tool call, no tokens); it said: not supported"));
+        assert!(provider_failure_in(&[], "s", &refused).is_some_and(|why| why.contains(MODEL_NOT_RUN)));
     }
 }

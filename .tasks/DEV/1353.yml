@@ -1,11 +1,10 @@
 title: Decide how a ticket says it dropped a commit on purpose, so 'Work on main first' stops refusing its Done
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T05:33:29.045394+00:00
-modified: 2026-12-14T17:34:18.196403+00:00
+modified: 2026-12-14T17:43:29.089963+00:00
 relationships:
   blocks:
   - DEV-1370
@@ -15,6 +14,9 @@ relationships:
   - DEV-1370
   - DEV-1371
   - DEV-1384
+  - DEV-1394
+  - DEV-1395
+  - DEV-1392
 comments:
 - date: 2026-12-12T19:13:50.683358+00:00
   author: mallox
@@ -468,6 +470,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49346735567'
     next: The merge agent takes over in a new session
+- date: 2026-12-14T17:38:53.990679+00:00
+  author: claude
+  text: |-
+    Merged and on origin/main as `c89c21896`.
+
+    - LoTaR had fast-forwarded `main` and run CI; I amended the newer `.tasks` edits into the merged commit (`df7a7dbca` → `c89c21896`).
+    - Held push was `a68b373dd` (DEV-1395), now Done, so it was finished work.
+    - My push collided with DEV-1394's merge, which landed on top and pushed both `a68b373dd` and `c89c21896` with its own commit `054a9f63e`. Confirmed with `git merge-base --is-ancestor c89c21896 origin/main`.
+    - No rule or config files changed: no `lotar trust` needed.
+    - Checks: not rerun; CI passed on `0d48127af`, the same code (run 49346735567).
+  report:
+    commits:
+    - hash: c89c21896
+      what: DEV-1353 dropped-commit handling for 'Work on main first' (with pending .tasks)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49346735567 on 0d48127af (same code as c89c21896)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49346735567
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49346735567
+- date: 2026-12-14T17:43:18.462815+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: c89c2189657228e4ec53928f61041d50eb281f01
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acec40a26d720ec1d53d2b1425372faa73aa69f84872ba55dffec239f02ac7cb3
 - attachment: before-light-1920.3b023f1a8d812cc0f72346b6687aa101.png
@@ -484,15 +520,14 @@ references:
 - attachment: after-dark-390.a72630a3b0a40c83383f181b2498779d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb2ba412f90b0efa9c1a759ab70b5c605f8613f099ff6b1ba69f28c85cc3dfe9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cdfd0996193b265bd4ea07807a5a65360dc6efb05a7e647cf535d5cb535e293
+releases:
+- 32
 description: |-
   Found: reviewing DEV-1352 (2026-12-11). G-60's end-of-job Done was refused by rule 'Work on main first' because its newest comment with `--commit` named `bbdf03d`, a commit the review had blocked and the agent had dropped. DEV-1352 now comments every refusal but left this open for the owner.
   Question: how should a ticket say that a commit was dropped on purpose? Today the only way is a new hand-off comment whose `--commit` names commits already on main.
   Done: the owner decided; the decision is recorded and, if needed, implemented (for example a hand-off flag or a commit marked dropped).
 tags:
 - owner
-- review-returned
-- review-returned-twice
-- review-returned-thrice
 - ui
 history:
 - at: 2026-12-12T19:13:52.096360+00:00
@@ -809,3 +844,52 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-14T17:36:38.268674+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1394"]}'
+- at: 2026-12-14T17:38:54.247474+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1395"]}'
+- at: 2026-12-14T17:39:05.112940+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: owner, review-returned, review-returned-twice, review-returned-thrice, ui
+    new: owner, ui, live-pending
+- at: 2026-12-14T17:43:16.986600+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T17:43:18.727805+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T17:43:19.557225+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: owner, ui, live-pending
+    new: owner, ui, live-closing
+- at: 2026-12-14T17:43:21.248182+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T17:43:28.665871+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T17:43:29.089963+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: owner, ui, live-closing
+    new: owner, ui

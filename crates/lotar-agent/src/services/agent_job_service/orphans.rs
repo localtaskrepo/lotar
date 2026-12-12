@@ -407,7 +407,11 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
                 commit_retry: None,
                 carried_outcome: None,
                 after_limit: false,
-                scope: JobScope { commits: true, provider: job_provider(&profile), function: job_function(job.request.as_ref(), &profile) },
+                scope: JobScope {
+                    commits: true,
+                    provider: crate::services::provider_gate::record_provider(Some(tasks_dir), &job),
+                    function: job_function(job.request.as_ref(), &profile),
+                },
                 antigravity_usage: None,
                 handed_back: false,
                 queue_entry: None,
@@ -660,7 +664,13 @@ pub(super) fn resume_session_to_end(
     });
     let mut context_messages = Vec::new();
     let watch = on_host.as_ref().and_then(|hosted| watch_host(job_id, hosted));
+    let opened_at = Timestamp::now();
     let end = drive_session(job_id, tasks_dir, &session, prompt, &[], profile, &mut context_messages);
+    if on_host.is_none()
+        && let Some(provider) = local_provider(job_id)
+    {
+        record_session_health(job_id, tasks_dir, ticket_id, &provider, session.name(), opened_at, &end);
+    }
     let end = match on_host {
         Some(hosted) => match cut_off_by_hours(job_id, &hosted, &end, watch.as_ref()) {
             Some(host_name) => {

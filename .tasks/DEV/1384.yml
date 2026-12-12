@@ -1,11 +1,11 @@
 title: Work on main first refuses Done when a dropped deletion sits next to a kept edit
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-13T10:47:01.337975+00:00
-modified: 2026-12-13T10:47:36.261466+00:00
+modified: 2026-12-14T17:50:33.843997+00:00
 relationships:
   depends_on:
   - DEV-1353
@@ -19,15 +19,59 @@ comments:
 
     - `resolve_revert` and the dev955 test cases exist only on `agent/DEV-1353` (`8d5a53678`, status Reviewing); `git grep "fn resolve_revert" main` finds nothing.
     - Fixing it here would carry DEV-1353's whole commit into this branch. Added depends-on DEV-1353 and tag `waits`; resume once DEV-1353 lands on main.
+- date: 2026-12-14T17:46:36.378529+00:00
+  author: claude
+  text: |-
+    Fixed: a dropped deletion next to a kept edit no longer holds Done back.
+
+    - Rebased `agent/DEV-1384` onto main, which now has DEV-1353's `resolve_revert`.
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs`: `resolve_revert` tries the split rule first. It takes the overwrite shortcut (the kept change wins) only when no split exists. The ticket case now resolves to `[b, C]`.
+    - New test `a_dropped_deletion_next_to_a_kept_edit_does_not_hold_done_back` in `crates/lotar-lib/tests/dev955_refuse_done_test.rs`: Done is refused before main has `C`, and Done once main has `a b C`. It failed before the fix.
+    - These existing cases still pass: overwrite (`a_dropped_commit_partly_overwritten_by_a_kept_one_…`) and the refused cases (`a_dropped_edit_a_kept_change_surrounds_holds_done_back`, `without_a_drop_each_hand_off_commit_counts_on_its_own`).
+  report:
+    commits:
+    - hash: f0f2176fb
+      what: split rule before the overwrite shortcut, plus test
+    checks:
+    - command: cargo nextest run -E 'test(/dev955/) | test(/landing/) | test(/dev1353/) | test(/dropped/)'
+      result: passed
+      reason: 29 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Merge agent lands agent/DEV-1384
+- date: 2026-12-14T17:50:14.328159+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Read `DEV-1384`, `DEV-1353`, commit `f0f2176fb`, `crates/lotar-agent/src/services/agent_job_service/landing.rs`, and `crates/lotar-lib/tests/dev955_refuse_done_test.rs`.
+    - `resolve_revert` tries the split rule first and falls back to the overwrite shortcut only when no split exists, matching the ticket's Done criteria. Checked edge cases: dropped deletion before or after a kept edit restores the deleted line; full overwrite still takes the shortcut; pure deletion + insertion at the same spot (`after = []`) now returns `None` instead of silently dropping the deleted line.
+    - New CLI test `a_dropped_deletion_next_to_a_kept_edit_does_not_hold_done_back` covers both refusal before `C` lands and `Done` once main has `a b C`; existing overwrite and refusal tests still pass.
+    - Reruns: `node ~/Development/standards/scripts/worktree.ts create`, `cargo nextest run -E 'test(/dev955/) | test(/landing/) | test(/dev1353/) | test(/dropped/)'` (29 passed, outside sandbox for `sccache`), and `npm run lint` (`lint:backend` outside sandbox for `sccache`) all passed. Working tree clean; no findings or follow-up tickets.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run -E 'test(/dev955/) | test(/landing/) | test(/dev1353/) | test(/dropped/)'
+      result: passed
+      reason: 29 passed (ran outside sandbox for sccache)
+    - command: npm run lint
+      result: passed
+      reason: lint:backend ran outside sandbox for sccache
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0002b894958b501636c8c095413224c565cb30c3c054adbf7fbaeb1578002035
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead89e7343231fb9455eabcafe6390af8c8fe53b84990bd6060d18e9cce58cf8
 description: |-
   Found: reviewing DEV-1353 (2026-12-13). Base file `a b c`, dropped commit deletes `b`, kept commit changes `c` to `C`; main has `a b C` (all kept work). `lotar status <ID> Done` is refused.
   Cause: `git merge-file --diff3` gives the conflict now=[C], after=[c], before=[b,c]. `resolve_revert` (`crates/lotar-agent/src/services/agent_job_service/landing.rs`) first applies 'a kept change that replaced every line the dropped commit left wins' (no line of after is in now), so `b` is never restored. The split rule alone gives the single answer [b, C].
   Check: a CLI test in `crates/lotar-lib/tests/dev955_refuse_done_test.rs` with the case above (Done), plus the existing overwrite case still Done and unlanded kept work still refused.
   Done: try the split rule before the overwrite shortcut (or only take the shortcut when no split exists), and the test passes.
-tags:
-- waits
 history:
 - at: 2026-12-13T10:47:01.930897+00:00
   actor: claude
@@ -67,3 +111,45 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-14T17:43:26.881965+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-14T17:43:31.621216+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead89e7343231fb9455eabcafe6390af8c8fe53b84990bd6060d18e9cce58cf8
+- at: 2026-12-14T17:46:53.374099+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-14T17:50:14.567456+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-14T17:50:33.843997+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+fix_provider: claude

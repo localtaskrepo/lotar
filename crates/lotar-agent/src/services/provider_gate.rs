@@ -525,10 +525,11 @@ pub fn drop_left_claims<'a>(tasks_dir: &Path, waiting: impl IntoIterator<Item = 
     let _ = lock.unlock();
 }
 
-/// The provider a job record ran on, for records written before they saved
-/// it: its request's provider, its profile's, its model's maker, else its
-/// runner.
-fn record_provider(tasks_dir: Option<&Path>, job: &ActiveJob) -> String {
+/// The provider a job record ran on, also after a usage fallback or a
+/// `--provider` that differs from its profile's (DEV-1357); for records
+/// written before they saved it: its request's provider, its profile's, its
+/// model's maker, else its runner.
+pub(crate) fn record_provider(tasks_dir: Option<&Path>, job: &ActiveJob) -> String {
     if let Some(provider) = job.provider.as_deref().filter(|provider| !provider.is_empty()) {
         return provider.to_string();
     }

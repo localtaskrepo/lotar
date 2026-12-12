@@ -1,16 +1,18 @@
 title: 'Task defaults and member normalization are copied in three places: ensure_task_defaults, ListedTask, GraphTask'
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-14T13:28:44.723839+00:00
-modified: 2026-12-14T17:35:42.276078+00:00
+modified: 2026-12-14T17:43:47.528918+00:00
 relationships:
   depends_on:
   - DEV-1391
   related:
   - DEV-1391
+  - DEV-1353
+  - DEV-1395
+  - DEV-1392
 comments:
 - date: 2026-12-14T13:29:54.316329+00:00
   author: antigravity
@@ -88,9 +90,45 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49347035124, on `469c2792dd37` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-14T17:36:37.815745+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `054a9f63e` on GitHub.
+
+    - lotar had already fast-forwarded `main`; I amended the newer `.tasks` changes (`DEV/1360.yml`, `DEV/1394.yml`) into the merged commit: `054a9f63e`.
+    - Pushed `a4653fc08..054a9f63e`, which also carries the finished commits `a68b373dd` (DEV-1395, Done) and `c89c21896` (DEV-1353, landed, its ticket still in Merging).
+    - No rules or agent profiles changed: no `lotar trust` needed.
+    - Checks: not rerun; they passed on CI for the same code before a clean rebase.
+    - `.tasks/DEV/1388.yml` is being edited by another session; left uncommitted.
+  report:
+    commits:
+    - hash: 054a9f63e
+      what: DEV-1394 one defaults rule set and one shared task view for list and graph
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49347035124 on 469c2792dd37; the rebase onto c89c21896 was clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+- date: 2026-12-14T17:43:33.735514+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: 054a9f63e2fe6bd5b9d91a2ed76066896d2a9dc1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfc11632dbfe83d3cb3f3beb4ccff7b13c48726f302f7ed5854bff5b30134f67
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A223ec35188812095cf9a7bebecfed9215d12cf611d95cc45390615fef4639fbb
+releases:
+- 32
 description: |-
   Found 2026-12-14 by the DEV-1391 review.
 
@@ -181,5 +219,49 @@ history:
     new: '@merge'
   - field: tags
     old: backend, review-passed
+    new: backend
+- at: 2026-12-14T17:36:38.269612+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353","DEV-1395"]}'
+- at: 2026-12-14T17:36:44.993969+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-14T17:43:32.974409+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T17:43:34.009497+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T17:43:37.209231+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-14T17:43:41.691322+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T17:43:46.976919+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T17:43:47.528918+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
     new: backend
 fix_provider: antigravity

@@ -26,6 +26,7 @@ use std::time::{Duration, Instant};
 /// as Claude does when the session's transcript is gone; while the file `$FAKE_NO_INIT` exists it refuses `initialize`;
 /// `$FAKE_MUTE_INIT` never answers it, as an Antigravity start that hangs (DEV-1046). `$FAKE_DEAF_CANCEL` ignores
 /// `session/cancel`, as a hung agent does (DEV-1195); `$FAKE_PID` is a file it writes its process id to.
+/// `$FAKE_NO_USAGE` ends its turns without usage, as Codex does when the provider refuses its model (DEV-1357).
 /// It offers one config option,
 /// `reasoning_effort` (`high` or `ultra`).
 const FAKE_ACP_AGENT: &str = r#"#!/bin/sh
@@ -42,6 +43,7 @@ reply() {
     printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-1","update":{"sessionUpdate":"tool_call","toolCallId":"t%s","title":"Read %s/notes.md","kind":"read","status":"pending"}}}\n' "$turn" "$cwd"
   fi
   printf '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"fake-1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"%s %s"}}}}\n' "${FAKE_REPLY:-Done}" "$turn"
+  if [ -n "$FAKE_NO_USAGE" ]; then respond "$1" '{"stopReason":"end_turn"}'; return; fi
   respond "$1" "{\"stopReason\":\"end_turn\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"cachedReadTokens\":2,\"cachedWriteTokens\":${FAKE_CACHE_WRITE:-0},\"totalTokens\":$((17 + ${FAKE_CACHE_WRITE:-0}))}}"
 }
 while IFS= read -r line; do
@@ -130,7 +132,8 @@ fn harness(extra: &str, env: &[(&str, String)]) -> Harness {
     std::fs::set_permissions(&agent, std::fs::Permissions::from_mode(0o755)).unwrap();
     let home = root.join("harnessmux");
     std::fs::create_dir_all(home.join("config")).unwrap();
-    std::fs::write(home.join("config/agents.toml"), format!("[agents.claude]\ncommand = [\"{}\"]\n", agent.display())).unwrap();
+    std::fs::write(home.join("config/agents.toml"), format!("[agents.claude]\ncommand = [\"{0}\"]\n[agents.codex]\ncommand = [\"{0}\"]\n", agent.display()))
+        .unwrap();
     let log = root.join("fake.log");
     let mut lines = format!("    env:\n      FAKE_LOG: \"{}\"\n", log.display());
     for (key, value) in env {
@@ -817,6 +820,68 @@ fn an_agent_that_never_starts_its_session_fails_its_job() {
     let held = AgentQueueService::pauses(&tasks);
     let hold = held.iter().find(|pause| pause.start_failed && pause.provider.as_deref() == Some("claude"));
     assert!(hold.is_some_and(|hold| hold.message.starts_with("failing: ") && hold.message.contains("did not start its session")), "{held:?}");
+}
+
+/// DEV-1357: a turn whose model the provider refused (the error as the reply, no tool call, no tokens) fails the job
+/// as a start that never came: the review rules' start-failure retry matches its error, and its provider is held once
+/// `agent.provider_health.failures` failures happen (DEV-1382).
+#[test]
+fn a_turn_whose_model_the_provider_refused_fails_its_job_as_a_failed_start() {
+    let refusal = "The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.";
+    let harness = harness("", &[("FAKE_REPLY", refusal.into()), ("FAKE_NO_USAGE", "1".into())]);
+    let config = harness.fixtures.tasks_root.join("config.yml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, format!("{yaml}agent:\n  provider_health:\n    failures: 1\n")).unwrap();
+    let job = harness.start();
+    wait_for("the job's failure", || status(&job) == "failed");
+    let summary = AgentJobService::get_job(&job).unwrap().summary.unwrap_or_default();
+    // `.tasks/DEV/automation.yml`: "Review session did not start: start it once more".
+    assert!(summary.contains("the claude agent did not start its session"), "{summary}");
+    assert!(summary.contains(refusal), "{summary}");
+    let held = AgentQueueService::pauses(&harness.fixtures.tasks_root);
+    let hold = held.iter().find(|pause| pause.start_failed && pause.provider.as_deref() == Some("claude"));
+    assert!(hold.is_some_and(|hold| hold.message.starts_with("failing: ") && hold.message.contains("did not start its session")), "{held:?}");
+}
+
+/// DEV-1357: lotar dies during the turn of a job its claude profile runs on codex (`--provider`, as a usage fallback
+/// does), and the turn of the job taken over ends refused: the job fails as a start that never came and codex, the
+/// provider it ran on, is held, so the retry takes its usage fallback (DEV-1177, DEV-1382).
+#[test]
+fn a_taken_over_turn_whose_model_the_provider_refused_holds_its_provider() {
+    let _no_worker = EnvVarGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+    let refusal = "The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.";
+    let scratch = tempfile::tempdir().unwrap();
+    let hold = scratch.path().join("hold");
+    let harness = harness("", &[("FAKE_HOLD", hold.display().to_string()), ("FAKE_REPLY", refusal.into()), ("FAKE_NO_USAGE", "1".into())]);
+    let config = harness.fixtures.tasks_root.join("config.yml");
+    let yaml = std::fs::read_to_string(&config).unwrap();
+    std::fs::write(&config, format!("{yaml}agent:\n  provider_health:\n    failures: 1\n")).unwrap();
+    let mut lotar = std::process::Command::new(crate::common::lotar_bin());
+    lotar
+        .env_remove("RUST_TEST_THREADS")
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .current_dir(harness.root())
+        .args(["agent", "run", "TEST-1", "Fix it", "--agent", "fixer", "--provider", "codex", "--wait"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let mut lotar = lotar.spawn().unwrap();
+    let tasks_dir = harness.fixtures.tasks_root.clone();
+    let session_known = || lotar::services::agent_active_jobs::for_ticket(&tasks_dir, "TEST-1").is_some_and(|job| job.session_id.is_some());
+    wait_for("the turn to start", || hold.exists() && session_known());
+    lotar.kill().unwrap();
+    lotar.wait().unwrap();
+    // The hold file stays: the resumed agent answers the prompt that continues the turn at once.
+    AgentJobService::recover_orphaned_jobs(&tasks_dir);
+    let job_id = lotar::services::agent_active_jobs::list(&tasks_dir).first().map(|job| job.job_id.clone()).unwrap_or_default();
+    wait_for("the job's end", || AgentJobService::job_settled(&job_id) && status(&job_id) != "running");
+    let job = AgentJobService::get_job(&job_id).unwrap();
+    assert_eq!(job.status, "failed", "{job:?}");
+    let summary = job.summary.unwrap_or_default();
+    assert!(summary.contains("the codex agent did not start its session") && summary.contains(refusal), "{summary}");
+    let held = AgentQueueService::pauses(&tasks_dir);
+    let codex_hold = held.iter().find(|pause| pause.start_failed && pause.provider.as_deref() == Some("codex"));
+    assert!(codex_hold.is_some_and(|hold| hold.message.starts_with("failing: ") && hold.message.contains("did not start its session")), "{held:?}");
+    assert!(!held.iter().any(|pause| pause.provider.as_deref() == Some("claude")), "{held:?}");
 }
 
 /// DEV-1046: a job cancelled while its agent's session starts ends cancelled at once.
