@@ -229,6 +229,18 @@ describe('perf budget on a standards-sized folder (DEV-1341)', () => {
                                 timed: false,
                                 detail: measured.repeated.join(', '),
                             });
+                            if (budget.donePerStatus !== undefined) {
+                                for (const [status, count] of measured.doneRows) {
+                                    checks.push({
+                                        ...base,
+                                        what: `${status} tickets`,
+                                        measured: count,
+                                        limit: budget.donePerStatus,
+                                        unit: '',
+                                        timed: false,
+                                    });
+                                }
+                            }
                         } finally {
                             await page.close();
                         }

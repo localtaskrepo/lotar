@@ -457,30 +457,23 @@ impl TaskQuery {
     }
 }
 
-/// The spelling of `raw` as some stored task's status, when the status is
-/// no longer configured anywhere but tasks still hold it. A status another
-/// project still defines is not "removed": query that project instead
-/// (DEV-57 keeps project-only values out of the base scope), and an
-/// unscoped query's error says so (DEV-371).
+/// The spelling of `raw` as a status the base configuration lacks. A query
+/// without a project spans every project, so it takes a status any project
+/// configures, in that project's spelling (DEV-1355; DEV-371 asked for
+/// this). A project's query takes only its own statuses (DEV-57). Either
+/// takes a status no project configures any more while tasks still hold it,
+/// so they can be migrated (DEV-271).
 fn stored_status(tasks_root: &Path, project: Option<&str>, raw: &str, message: String) -> Result<crate::types::TaskStatus, String> {
     let wanted = raw.trim();
     if wanted.is_empty() {
         return Err(message);
     }
-    let defined_in: Vec<String> = crate::utils::filesystem::list_visible_subdirs(tasks_root)
-        .into_iter()
-        .map(|(prefix, _)| prefix)
-        .filter(|prefix| {
-            crate::config::resolution::config_for_project(tasks_root, Some(prefix))
-                .is_ok_and(|config| config.issue_states.values.iter().any(|status| status.eq_ignore_case(wanted)))
-        })
-        .collect();
-    if !defined_in.is_empty() {
-        if project.is_some() {
-            return Err(message);
-        }
-        let scopes: Vec<String> = defined_in.iter().map(|prefix| format!("project:{prefix}")).collect();
-        return Err(format!("{message}. '{wanted}' is configured only in project {}: add {} to the query", defined_in.join(", "), scopes.join(" or ")));
+    let defined = crate::utils::filesystem::list_visible_subdirs(tasks_root).into_iter().find_map(|(prefix, _)| {
+        let config = crate::config::resolution::config_for_project(tasks_root, Some(&prefix)).ok()?;
+        config.issue_states.values.into_iter().find(|status| status.eq_ignore_case(wanted))
+    });
+    if let Some(status) = defined {
+        return if project.is_some() { Err(message) } else { Ok(status) };
     }
     let filter = crate::storage::TaskFilter {
         project: project.map(str::to_string),

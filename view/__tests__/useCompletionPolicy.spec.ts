@@ -310,6 +310,19 @@ describe('useCompletionPolicy', () => {
             expect(projectStatusesFor('ACME')).toEqual(['Todo', 'Doing', 'Done', 'Closed'])
         })
 
+        it('a config without done states is cached: no policy, and not asked again (DEV-1355 review)', async () => {
+            showConfig.mockResolvedValue(configFixture({ effective_done_states: [] }))
+            await ensureCompletionPolicy('ACME')
+            await ensureCompletionPolicy('ACME')
+            expect(showConfig).toHaveBeenCalledTimes(1)
+            expect(useCompletionPolicy().policyFor('ACME')).toBeNull()
+            expect(projectStatusesFor('ACME')).toEqual(['Todo', 'Doing', 'Done', 'Closed'])
+
+            invalidateCompletionPolicies('ACME')
+            await ensureCompletionPolicy('ACME')
+            expect(showConfig).toHaveBeenCalledTimes(2)
+        })
+
         it('a failed config is not asked again on the same load; a reload retries it (DEV-1355)', async () => {
             showConfig.mockRejectedValueOnce(new Error('500'))
             await ensureCompletionPolicy('ACME')

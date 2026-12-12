@@ -71,13 +71,15 @@ The spec then starts `lotar serve` and:
   automation rules (`gzip: true`), whose budget holds the gzipped answer a
   browser downloads (owner, 2026-12-12: the expanded anchors keep it over
   100 KB decoded) and which have no time budget;
-- opens every page in Chromium (task list for one project and for all, board,
-  sprints, releases, calendar, dependencies, insights, agents, automations,
+- opens every page in Chromium (task list and board, each for one project and
+  for all, sprints, releases, calendar, dependencies, insights, agents, automations,
   sync, scan, config and the task panel, DEV-1359) and checks the time to the
   first data (1 s each: the page's data answer, `dataRequest`, has arrived and
   an element only that data renders, `data`, is visible; a failed data answer
   fails the page), the number of `/api/` requests until none came for 2 s,
-  and that no URL was asked for twice in that time.
+  and that no URL was asked for twice in that time;
+- counts the done tickets the board's `/api/tasks/list` answers carry: at most
+  one page of 100 per done status, not all of them (DEV-1355).
 
 The page table and the measuring live in `smoke/helpers/perf-pages.ts`.
 `smoke/tests/perf.page-gate.smoke.spec.ts` checks the gate on a small folder:

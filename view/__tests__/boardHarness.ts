@@ -50,6 +50,7 @@ export function createBoardHandle(
             status.value = 'ready'
             hasSnapshot.value = true
         }),
+        loadMore: vi.fn(async (_count: number) => {}),
         retain: vi.fn(),
         release: vi.fn(),
     }

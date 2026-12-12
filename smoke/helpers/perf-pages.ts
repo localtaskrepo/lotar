@@ -24,9 +24,18 @@ export interface PageBudget {
      * that needs one more says why in its ticket. No page may ask for the same URL twice in that time.
      */
     readonly requests: number;
+    /**
+     * Most tickets of each done status (`DONE_STATES`) the page's `/api/tasks/list` answers may carry: the board loads
+     * one page of each done status, not all of them (DEV-1355).
+     */
+    readonly donePerStatus?: number;
     readonly ticket: string;
     readonly pending?: string;
 }
+
+/** The fixture's done statuses; the board loads at most `DONE_PAGE` tickets of each (DEV-1355). */
+export const DONE_STATES = ['Done', 'WontDo'];
+const DONE_PAGE = 100;
 
 /** Every page of the web UI (DEV-1359). `data` is what shows once the page has data, on the fixture. */
 export const PAGES: readonly PageBudget[] = [
@@ -54,8 +63,21 @@ export const PAGES: readonly PageBudget[] = [
         data: 'article.task',
         dataRequest: '/api/tasks/list',
         firstDataMs: 1_000,
-        requests: 10,
+        // The open tickets, then one page of each done status (Done, WontDo: DEV-1355).
+        requests: 11,
+        donePerStatus: DONE_PAGE,
         ticket: 'DEV-1335',
+    },
+    {
+        label: 'board, all projects',
+        path: '/boards',
+        data: 'article.task',
+        dataRequest: '/api/tasks/list',
+        firstDataMs: 1_000,
+        // The fixture's open tickets take five 1,000-row pages, plus one page per done status and one config per project.
+        requests: 17,
+        donePerStatus: DONE_PAGE,
+        ticket: 'DEV-1355',
     },
     {
         label: 'sprints',
@@ -168,8 +190,10 @@ export async function measurePage(
     page: Page,
     url: string,
     budget: PageBudget,
-): Promise<{ firstData: number; requests: number; repeated: string[] }> {
+): Promise<{ firstData: number; requests: number; repeated: string[]; doneRows: Map<string, number> }> {
     let requests = 0;
+    const doneRows = new Map<string, number>(DONE_STATES.map((status) => [status, 0]));
+    const reading: Promise<void>[] = [];
     const seen = new Map<string, number>();
     let lastRequest = performance.now();
     page.on('request', (request) => {
@@ -180,6 +204,24 @@ export async function measurePage(
             const key = `${request.method()} ${url.pathname}${url.search}`;
             seen.set(key, (seen.get(key) ?? 0) + 1);
         }
+    });
+    page.on('response', (response) => {
+        if (budget.donePerStatus === undefined || new URL(response.url()).pathname !== '/api/tasks/list') {
+            return;
+        }
+        reading.push(
+            response
+                .json()
+                .then((body: { data?: { tasks?: Array<{ status?: string }> } }) => {
+                    for (const task of body.data?.tasks ?? []) {
+                        const count = doneRows.get(task.status ?? '');
+                        if (count !== undefined) {
+                            doneRows.set(task.status ?? '', count + 1);
+                        }
+                    }
+                })
+                .catch(() => undefined),
+        );
     });
     // The first answer to the data request, failed or not: a failed load is no first data (DEV-1359 review).
     const dataResponse = page.waitForResponse(
@@ -211,5 +253,6 @@ export async function measurePage(
     }
     // The fixture has no running agents, so no SSE update asks for anything again while the page loads.
     const repeated = [...seen].filter(([, count]) => count > 1).map(([key, count]) => `${count}x ${key}`);
-    return { firstData, requests, repeated };
+    await Promise.all(reading);
+    return { firstData, requests, repeated, doneRows };
 }

@@ -23,6 +23,7 @@ import {
 // After the harness: its mocks must be registered before these load.
 import Board from '../pages/Board.vue'
 import { showToast } from '../components/toast'
+import { invalidateCompletionPolicies } from '../composables/useCompletionPolicy'
 
 describe('Board field visibility', () => {
     beforeEach(() => {
@@ -141,6 +142,7 @@ describe('Board field visibility', () => {
         }
         beforeEach(() => {
             route.state.query = {}
+            invalidateCompletionPolicies()
             showConfigMock.mockReset().mockImplementation(async (prefix?: string) => ({
                 issue_states: statusesOf[prefix ?? ''] ?? [],
             }))

@@ -119,6 +119,73 @@ describe('TaskStore', () => {
             expect(query.lastSyncAt.value).toBeGreaterThan(0)
         })
 
+        it('loads only the first rowLimit rows of a capped query and keeps the total (DEV-1355)', async () => {
+            const page = (offset: number, count: number) =>
+                Array.from({ length: count }, (_, index) => makeTask(`P-${offset + index + 1}`, { status: 'Done' }))
+            mockClient.listTasks
+                .mockResolvedValueOnce({ total: 5000, limit: 2, offset: 0, tasks: page(0, 2) })
+                .mockResolvedValueOnce({ total: 5000, limit: 1, offset: 2, tasks: page(2, 1) })
+
+            const capped = store.getQuery({ status: ['Done'] }, { rowLimit: 3 })
+            await capped.refresh({ pageSize: 2 })
+
+            expect(mockClient.listTasks).toHaveBeenCalledTimes(2)
+            expect(mockClient.listTasks.mock.calls.map(([filter]) => [filter.offset, filter.limit])).toEqual([
+                [0, 2],
+                [2, 1],
+            ])
+            expect(capped.tasks.value.map((t) => t.id)).toEqual(['P-1', 'P-2', 'P-3'])
+            expect(capped.total.value).toBe(5000)
+            // The uncapped query of the same filter is its own entry.
+            expect(store.getQuery({ status: ['Done'] }).key).not.toBe(capped.key)
+        })
+
+        it('raises a capped query cap through getQuery with the same filter (DEV-1355)', async () => {
+            mockClient.listTasks.mockResolvedValue({ total: 500, limit: 100, offset: 0, tasks: [] })
+            const capped = store.getQuery({ status: ['Done'] }, { rowLimit: 100 })
+            await capped.refresh()
+            expect(mockClient.listTasks).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100, offset: 0 }))
+            const raised = store.getQuery({ status: ['Done'] }, { rowLimit: 200 })
+            expect(raised.key).toBe(capped.key)
+            await capped.refresh()
+            expect(mockClient.listTasks).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 200, offset: 0 }))
+        })
+
+        it('loadMore fetches only the next rows of a capped query and appends them (DEV-1355)', async () => {
+            const page = (offset: number, count: number) =>
+                Array.from({ length: count }, (_, index) => makeTask(`P-${offset + index + 1}`, { status: 'Done' }))
+            mockClient.listTasks
+                .mockResolvedValueOnce({ total: 5, limit: 2, offset: 0, tasks: page(0, 2) })
+                .mockResolvedValueOnce({ total: 5, limit: 2, offset: 2, tasks: page(2, 2) })
+                .mockResolvedValueOnce({ total: 5, limit: 4, offset: 0, tasks: page(0, 4) })
+            const capped = store.getQuery({ status: ['Done'] }, { rowLimit: 2 })
+            await capped.refresh()
+
+            // A second call while the first runs shares it.
+            await Promise.all([capped.loadMore(2), capped.loadMore(2)])
+            expect(mockClient.listTasks).toHaveBeenCalledTimes(2)
+            expect(mockClient.listTasks).toHaveBeenLastCalledWith({ status: ['Done'], limit: 2, offset: 2 })
+            expect(capped.ids.value).toEqual(['P-1', 'P-2', 'P-3', 'P-4'])
+            expect(capped.total.value).toBe(5)
+
+            // Later refreshes keep the raised cap.
+            await capped.refresh()
+            expect(mockClient.listTasks).toHaveBeenLastCalledWith({ status: ['Done'], limit: 4, offset: 0 })
+        })
+
+        it('loadMore does nothing for an uncapped or fully loaded query (DEV-1355)', async () => {
+            mockClient.listTasks.mockResolvedValue({ total: 1, limit: 1000, offset: 0, tasks: [makeTask('P-1')] })
+            const open = store.getQuery({ status: ['Todo'] })
+            await open.refresh()
+            const capped = store.getQuery({ status: ['Done'] }, { rowLimit: 100 })
+            await capped.refresh()
+            mockClient.listTasks.mockClear()
+
+            await open.loadMore(100)
+            await capped.loadMore(100)
+            expect(mockClient.listTasks).not.toHaveBeenCalled()
+        })
+
         it('stops on empty batch', async () => {
             mockClient.listTasks.mockResolvedValueOnce({ total: 0, limit: 1000, offset: 0, tasks: [] })
 
@@ -1044,6 +1111,43 @@ describe('TaskStore', () => {
             expect(entity.modified).toBe('2025-02-01T00:00:00Z')
             expect(entity.description).toBeUndefined()
             expect(entity.comments).toBeUndefined()
+        })
+
+        it('a capped query that left rows out reloads its rows on a change, not by ids (DEV-1355)', async () => {
+            const done = store.getQuery({ status: ['Done'] }, { rowLimit: 2 })
+            done.retain()
+            mockClient.listTasks.mockResolvedValueOnce(listResponse([row('D-1'), row('D-2')], 40))
+            await done.refresh()
+            mockClient.listTasks.mockClear()
+            mockClient.listTasks.mockResolvedValueOnce(listResponse([row('D-9'), row('D-1')], 41))
+            fireEvent('task_updated', makeTask('D-9', { status: 'Done', modified: '2025-03-01T00:00:00Z' }))
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(done.ids.value).toEqual(['D-9', 'D-1']))
+            expect(mockClient.listTasks).toHaveBeenCalledTimes(1)
+            expect(mockClient.listTasks).toHaveBeenCalledWith({ status: ['Done'], limit: 2, offset: 0 })
+            expect(done.total.value).toBe(41)
+        })
+
+        it('a capped query at its cap keeps its first rowLimit rows when ids add one (DEV-1355)', async () => {
+            const done = store.getQuery({ status: ['Done'] }, { rowLimit: 2 })
+            done.retain()
+            mockClient.listTasks.mockResolvedValueOnce(listResponse([row('D-1'), row('D-2')], 2))
+            await done.refresh()
+            mockClient.listTasks.mockClear()
+            mockClient.listTasks.mockResolvedValueOnce({ ...listResponse([row('D-9')], 3), positions: { 'D-9': 0 } })
+            fireEvent('task_updated', makeTask('D-9', { status: 'Done', modified: '2025-03-01T00:00:00Z' }))
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(done.ids.value).toEqual(['D-9', 'D-1']))
+            expect(mockClient.listTasks).toHaveBeenCalledWith(expect.objectContaining({ ids: 'D-9' }))
+            expect(done.total.value).toBe(3)
+
+            // A row is left out now: the next change reloads the capped rows.
+            mockClient.listTasks.mockClear()
+            mockClient.listTasks.mockResolvedValueOnce(listResponse([row('D-9'), row('D-1')], 3))
+            fireEvent('task_updated', makeTask('D-1', { status: 'Done', modified: '2025-03-02T00:00:00Z' }))
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(mockClient.listTasks).toHaveBeenCalledTimes(1))
+            expect(mockClient.listTasks).toHaveBeenCalledWith({ status: ['Done'], limit: 2, offset: 0 })
         })
 
         it('an SSE burst asks each mounted list for just the changed tasks, one request per list', async () => {

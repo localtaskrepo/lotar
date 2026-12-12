@@ -558,11 +558,21 @@ fn project_scoped_enum_validation_rest_and_mcp() {
     let (status, _) = rest_json(&api, &[("project", "PA"), ("status", "Other")]);
     assert_eq!(status, 400, "other-project status must be rejected for PA");
 
-    // No project -> base config scope.
+    // No project: every project's scope (DEV-1355). A status some project
+    // configures finds its tasks in every project; the board asks each done
+    // status once across projects.
     let (status, _) = rest_json(&api, &[("status", "Todo")]);
     assert_eq!(status, 200);
-    let (status, _) = rest_json(&api, &[("status", "Special")]);
-    assert_eq!(status, 400, "base scope must reject project-only status");
+    let (status, body) = rest_json(&api, &[("status", "Special")]);
+    assert_eq!(status, 200, "an unscoped query takes a status some project configures: {body}");
+    assert_ids(&rest_ids_from_json(&body), &ids_prefixed("PA", &[1]));
+    let (status, body) = rest_json(&api, &[("query", "-status=Special -status=Other")]);
+    assert_eq!(status, 200, "unscoped exclusion of a project-only status: {body}");
+    assert!(rest_ids_from_json(&body).is_empty(), "both tasks are excluded: {body}");
+    let (status, _) = rest_json(&api, &[("status", "Nowhere")]);
+    assert_eq!(status, 400, "a status no project defines is still rejected");
+    let (status, _) = rest_json(&api, &[("query", "-status=Nowhere")]);
+    assert_eq!(status, 400, "a status no project defines is still rejected in an exclusion");
 
     // MCP parity: same project-scoped validation.
     let payload = mcp_call("task/list", json!({"project": "PA", "status": "Special"})).expect("project-scoped status must validate over MCP");

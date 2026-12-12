@@ -235,6 +235,17 @@
             </template>
           </section>
           <p v-if="!compactGroups.length" class="muted board-compact__empty">No tasks</p>
+          <template v-for="col in activeLane.columns" :key="`more-${col.key}`">
+            <button
+              v-if="unloadedCount(col) > 0"
+              type="button"
+              class="show-more-btn"
+              data-testid="board-load-more"
+              @click="loadNextDonePage(col)"
+            >
+              Show {{ nextDonePageSize(col) }} more {{ col.label }}…
+            </button>
+          </template>
         </template>
         <template v-else>
           <div v-for="col in activeLane.columns" :key="col.key" class="column-section" :data-section-key="col.key">
@@ -341,6 +352,23 @@
               </div>
             </div>
           </template>
+        </template>
+        <!-- DEV-1355: done columns hold only their newest tickets; one button per column loads the next page -->
+        <template v-if="lanesWithUnloaded.length">
+          <div v-for="lane in boardLanes" :key="`more-${lane.key}`" class="col column-group-cell board-load-more-cell">
+            <template v-for="col in lane.columns" :key="col.key">
+              <button
+                v-if="unloadedCount(col) > 0"
+                type="button"
+                class="show-more-btn"
+                data-testid="board-load-more"
+                :data-status="statusAttr(col)"
+                @click="loadNextDonePage(col)"
+              >
+                Show {{ nextDonePageSize(col) }} more {{ col.label }}…
+              </button>
+            </template>
+          </div>
         </template>
         <!-- Lane headers at the very top (rendered first via CSS order) -->
         <div
@@ -588,7 +616,7 @@ import PageHeader from '../components/PageHeader.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api/client'
-import type { TaskDTO } from '../api/types'
+import type { TaskDTO, TaskListFilter } from '../api/types'
 import FilterBar from '../components/FilterBar.vue'
 import { firstPreviewImage } from '../utils/taskAttachments'
 import { track } from '../utils/reactivity'
@@ -611,10 +639,18 @@ import {
   type BoardLayout,
 } from '../composables/useBoardLayout'
 import BoardColumnsDialog from '../components/BoardColumnsDialog.vue'
-import { useCompletionPolicy, completionStatusKey, normalizeStatusKey } from '../composables/useCompletionPolicy'
+import {
+  completionStatusKey,
+  ensureCompletionPolicy,
+  forgetFailedCompletionPolicies,
+  normalizeStatusKey,
+  projectStatusesFor,
+  useCompletionPolicy,
+} from '../composables/useCompletionPolicy'
 import { useConfig } from '../composables/useConfig'
 import { useFilterOptions } from '../composables/useFilterOptions'
 import { buildServerFilter, useProjectFilterSync } from '../composables/useFilterBuilder'
+import { serializeFilterToken } from '../composables/useFilterGrammar'
 import { MS_PER_DAY } from '../utils/date'
 import {
   sessionGetJson,
@@ -671,9 +707,43 @@ function adoptQuery(handle: TaskQueryHandle): TaskQueryHandle {
   boardQuery.value = handle
   return handle
 }
-const loadingTasks = computed(() => boardQuery.value?.status.value === 'loading')
-const loadError = computed(() => boardQuery.value?.error.value ?? null)
-const items = computed(() => boardQuery.value?.tasks.value ?? [])
+// DEV-1355: tickets in done statuses load per status, capped to the most
+// recently modified DONE_PAGE_SIZE (more on "Show more"); the server's total
+// counts the rest. One query per status, across the board's projects, keyed
+// by the status's normalized key (a column's `norm`).
+const DONE_PAGE_SIZE = 100
+const doneQueries = shallowRef<Map<string, TaskQueryHandle>>(new Map())
+// Projects whose done statuses are unknown load in full, one query each.
+const fullQueries = shallowRef<Map<string, TaskQueryHandle>>(new Map())
+const allQueries = computed(() =>
+  [boardQuery.value, ...doneQueries.value.values(), ...fullQueries.value.values()].filter((query) => query !== null),
+)
+const loadingTasks = computed(() => allQueries.value.some((query) => query.status.value === 'loading'))
+const loadError = computed(() => allQueries.value.map((query) => query.error.value).find(Boolean) ?? null)
+/** Each done status's loaded tickets and the server's total. */
+const doneColumns = computed(() => {
+  const out = new Map<string, { rows: TaskDTO[]; total: number }>()
+  for (const [key, handle] of doneQueries.value) out.set(key, { rows: handle.tasks.value, total: handle.total.value })
+  return out
+})
+const items = computed(() => {
+  const open = boardQuery.value?.tasks.value ?? []
+  if (!doneQueries.value.size && !fullQueries.value.size) return open
+  // A ticket that just changed status can sit in two queries until both refresh.
+  const seen = new Set<string>()
+  const out: TaskDTO[] = []
+  const add = (tasks: readonly TaskDTO[]) => {
+    for (const task of tasks) {
+      if (seen.has(task.id)) continue
+      seen.add(task.id)
+      out.push(task)
+    }
+  }
+  add(open)
+  for (const { rows } of doneColumns.value.values()) add(rows)
+  for (const query of fullQueries.value.values()) add(query.tasks.value)
+  return out
+})
 // DEV-21: shared per-project completion policy (terminal statuses, due
 // buckets) resolved from server config; never re-inferred client-side.
 const completion = useCompletionPolicy({ tasks: () => items.value })
@@ -810,6 +880,9 @@ function visibleLimit(st: string): number {
 function showMore(st: string) {
   columnExpansion.value = { ...columnExpansion.value, [st]: visibleLimit(st) + COLUMN_PAGE_SIZE }
   sessionSetJson(expansionKey(), { filter: filterSignature(), columns: columnExpansion.value })
+  // Past the loaded tickets: load the column's next page.
+  const col = boardColumns.value.find((column) => column.key === st)
+  if (col && visibleLimit(st) > columnTasks(col).length) loadNextDonePage(col)
 }
 /** Re-read for the current project and filter (empty unless saved for it). */
 function resetExpansion() {
@@ -879,15 +952,120 @@ function clearFilters() {
   collapsedGroups.value = new Set()
 }
 
+/**
+ * How the board loads done statuses (DEV-1355): each done status of its
+ * projects (all projects: their union, each asked once across projects), and
+ * the projects that load in full so nothing is hidden: those whose done
+ * statuses are unknown (config failed, or none configured), and those that
+ * use another project's done status as an open one.
+ */
+async function boardDonePlan(scope: string | undefined): Promise<{ statuses: string[]; fullProjects: string[] }> {
+  const prefixes = scope ? [scope] : projects.value.map((item) => item.prefix)
+  await Promise.all(prefixes.map((prefix) => ensureCompletionPolicy(prefix)))
+  const labels = new Map<string, string>()
+  for (const prefix of prefixes) {
+    for (const label of completion.doneLabelsFor(prefix)) {
+      if (!labels.has(normalizeStatusKey(label))) labels.set(normalizeStatusKey(label), label)
+    }
+  }
+  const fullProjects = prefixes.filter((prefix) => {
+    const done = new Set(completion.doneLabelsFor(prefix).map((label) => normalizeStatusKey(label)))
+    if (!done.size) return true
+    return (projectStatusesFor(prefix) ?? []).some((status) => {
+      const key = normalizeStatusKey(status)
+      return labels.has(key) && !done.has(key)
+    })
+  })
+  return { statuses: [...labels.values()], fullProjects }
+}
+
+/** Retain the queries new in `next`, release those it dropped. */
+function swapQueries(current: Map<string, TaskQueryHandle>, next: Map<string, TaskQueryHandle>) {
+  for (const [key, handle] of current) {
+    if (next.get(key)?.key !== handle.key) handle.release()
+  }
+  for (const [key, handle] of next) {
+    if (current.get(key)?.key !== handle.key) handle.retain()
+  }
+}
+function setDoneQueries(next: Map<string, TaskQueryHandle>, full: Map<string, TaskQueryHandle> = new Map()) {
+  swapQueries(doneQueries.value, next)
+  swapQueries(fullQueries.value, full)
+  doneQueries.value = next
+  fullQueries.value = full
+}
+
 async function refreshBoardTasks(snapshot?: Record<string, string>) {
   // Without a project the query spans every project (DEV-1291).
   const raw = snapshot ?? filter.value
   const { serverFilter } = buildServerFilter(raw, project.value)
-  const query = adoptQuery(store.getQuery(serverFilter))
-  // Refresh failures surface through the query's error state (loadError);
-  // previously they were swallowed by the shared status with stale rows left behind.
-  await query.refresh()
+  const plan = await boardDonePlan(serverFilter.project || undefined)
+  if (!plan.statuses.length) {
+    setDoneQueries(new Map())
+    // Refresh failures surface through the query's error state (loadError);
+    // previously they were swallowed by the shared status with stale rows left behind.
+    await adoptQuery(store.getQuery(serverFilter)).refresh()
+    return
+  }
+  // Open statuses load in full; each done status the filter allows, capped
+  // to its first page on every load (later pages on request). Projects that
+  // load in full are left out of both, so their tickets load once.
+  const fallback = plan.fullProjects.map((prefix) => `-${serializeFilterToken('project', prefix)}`)
+  const scoped = (filter: TaskListFilter, tokens: string[]): TaskListFilter => {
+    const query = [filter.query, ...tokens].filter(Boolean).join(' ')
+    return query ? { ...filter, query } : filter
+  }
+  const exclusions = plan.statuses.map((label) => `-${serializeFilterToken('status', label)}`)
+  const openFilter = scoped(serverFilter, [...exclusions, ...fallback])
+  const wanted = serverFilter.status?.map((status) => normalizeStatusKey(status))
+  const next = new Map<string, TaskQueryHandle>()
+  for (const label of plan.statuses) {
+    const key = normalizeStatusKey(label)
+    if (wanted && !wanted.includes(key)) continue
+    // Newest first; without a project the server matches the status in every project.
+    const doneFilter: TaskListFilter = {
+      ...scoped(serverFilter, fallback),
+      status: [label],
+      sort_by: 'modified',
+      order: 'desc',
+    }
+    next.set(key, store.getQuery(doneFilter, { rowLimit: DONE_PAGE_SIZE }))
+  }
+  const full = new Map<string, TaskQueryHandle>()
+  for (const prefix of plan.fullProjects) full.set(prefix, store.getQuery({ ...serverFilter, project: prefix }))
+  setDoneQueries(next, full)
+  const open = adoptQuery(store.getQuery(openFilter))
+  await Promise.all([open, ...next.values(), ...full.values()].map((query) => query.refresh()))
 }
+
+/**
+ * Done tickets of a column the server counted but the board doesn't show yet.
+ * A column with card rules (DEV-130) counts only those its rules would show:
+ * up to its `maxVisible`, none once its oldest shown ticket is past `maxAgeDays`.
+ */
+function unloadedCount(col: BoardColumnDescriptor): number {
+  const done = col.synthetic ? undefined : doneColumns.value.get(col.norm)
+  if (!done) return 0
+  let unloaded = Math.max(0, done.total - done.rows.length)
+  const rules = cardRules.value.get(col.label)
+  if (rules?.maxVisible) unloaded = Math.min(unloaded, Math.max(0, rules.maxVisible - done.rows.length))
+  const oldest = done.rows[done.rows.length - 1]?.modified
+  if (rules?.maxAgeDays && oldest && Date.now() - Date.parse(oldest) > rules.maxAgeDays * MS_PER_DAY) unloaded = 0
+  return unloaded
+}
+function nextDonePageSize(col: BoardColumnDescriptor): number {
+  return Math.min(DONE_PAGE_SIZE, unloadedCount(col))
+}
+
+/** "Show more" past a done column's loaded tickets: its next page. */
+function loadNextDonePage(col: BoardColumnDescriptor) {
+  const handle = doneQueries.value.get(col.norm)
+  const missing = handle ? Math.min(handle.total.value - handle.ids.value.length, DONE_PAGE_SIZE) : 0
+  if (handle && missing > 0) void handle.loadMore(missing)
+}
+const lanesWithUnloaded = computed(() =>
+  boardLanes.value.filter((lane) => lane.columns.some((col) => unloadedCount(col) > 0)),
+)
 
 // -- All-projects board (DEV-1291) -------------------------------------------
 // Each project's configured statuses, by prefix; a project whose config
@@ -900,16 +1078,15 @@ async function loadProjectStatuses() {
     projectStatuses.value = new Map()
     return
   }
+  // The completion policy fetches each project's config once; its statuses come with it (DEV-1355).
   const prefixes = projects.value.map((item) => item.prefix)
-  const results = await Promise.allSettled(prefixes.map((prefix) => api.showConfig(prefix)))
+  await Promise.all(prefixes.map((prefix) => ensureCompletionPolicy(prefix)))
   if (seq !== projectStatusesSeq) return
   const next = new Map<string, string[]>()
-  results.forEach((result, index) => {
-    const prefix = prefixes[index]
-    if (prefix && result.status === 'fulfilled' && Array.isArray(result.value?.issue_states)) {
-      next.set(prefix, result.value.issue_states.map(String))
-    }
-  })
+  for (const prefix of prefixes) {
+    const own = projectStatusesFor(prefix)
+    if (own) next.set(prefix, own)
+  }
   projectStatuses.value = next
 }
 
@@ -1008,7 +1185,7 @@ const grouped = computed<Record<string, TaskDTO[]>>(() => applyCardRules(partiti
  * most recently modified cards. Rules apply to each status section of the
  * column; hidden cards still exist and stay searchable.
  */
-function applyCardRules(groups: Record<string, TaskDTO[]>) {
+const cardRules = computed(() => {
   const configByLabel = new Map<string, { maxAgeDays?: number; maxVisible?: number }>()
   for (const column of boardLayout.layout.value.columns) {
     if (!column.maxAgeDays && !column.maxVisible) continue
@@ -1017,6 +1194,11 @@ function applyCardRules(groups: Record<string, TaskDTO[]>) {
       if (label) configByLabel.set(label, column)
     }
   }
+  return configByLabel
+})
+
+function applyCardRules(groups: Record<string, TaskDTO[]>) {
+  const configByLabel = cardRules.value
   if (!configByLabel.size) return groups
   const now = Date.now()
   const result: Record<string, TaskDTO[]> = {}
@@ -1087,7 +1269,10 @@ const hiddenColumns = computed(() =>
   boardColumns.value.filter((col) => !col.synthetic && boardLayout.isHidden(col.key)),
 )
 const hiddenTaskCount = computed(() =>
-  hiddenColumns.value.reduce((sum, col) => sum + (partitionedBoardTasks.value.configured[col.label]?.length ?? 0), 0),
+  hiddenColumns.value.reduce(
+    (sum, col) => sum + (partitionedBoardTasks.value.configured[col.label]?.length ?? 0) + unloadedCount(col),
+    0,
+  ),
 )
 
 function closeMenu(event: Event) {
@@ -1241,7 +1426,7 @@ function visibleFlatTasks(col: BoardColumnDescriptor): TaskDTO[] {
 function hiddenFlatCount(col: BoardColumnDescriptor): number {
   const all = columnTasks(col)
   const limit = visibleLimit(col.key)
-  return all.length <= limit ? 0 : all.length - limit
+  return Math.max(0, all.length - limit) + unloadedCount(col)
 }
 
 // DEV-1059: 220px keeps five lanes beside the sidebar at 1440 px wide.
@@ -1253,7 +1438,7 @@ const gridStyle = computed(() => ({
 
 // --- WIP limits: one limit per board column, counting all of its statuses ---
 function laneCount(lane: BoardLane<BoardColumnDescriptor>): number {
-  return lane.columns.reduce((sum, col) => sum + columnTasks(col).length, 0)
+  return lane.columns.reduce((sum, col) => sum + countOf(col), 0)
 }
 function laneLimit(lane: BoardLane<BoardColumnDescriptor>): number {
   return lane.config.wipLimit ?? 0
@@ -1263,7 +1448,7 @@ function laneOverLimit(lane: BoardLane<BoardColumnDescriptor>): boolean {
   return limit > 0 && laneCount(lane) > limit
 }
 function countOf(col: BoardColumnDescriptor): number {
-  return columnTasks(col).length
+  return columnTasks(col).length + unloadedCount(col)
 }
 
 // -- Compact phone board (DEV-419): one lane at a time -----------------------
@@ -1480,6 +1665,8 @@ function openCreateInBoard() {
 }
 
 async function refreshAll() {
+  // A reload retries project configs that failed earlier (DEV-1355).
+  forgetFailedCompletionPolicies()
   await refreshProjects()
   await loadProjectStatuses()
   await refreshConfig(project.value)
@@ -1535,6 +1722,7 @@ onUnmounted(() => {
   activeQueryHandle?.release()
   activeQueryHandle = null
   boardQuery.value = null
+  setDoneQueries(new Map())
 })
 </script>
 

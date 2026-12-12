@@ -123,9 +123,16 @@ export interface TaskQueryHandle {
     readonly tasks: ComputedRef<TaskDTO[]>
     /**
      * Authoritative refresh: replaces membership with the full server response
-     * (all pages). Stale completions of earlier refreshes are rejected.
+     * (all pages, or the first `rowLimit` rows of a capped query). Stale
+     * completions of earlier refreshes are rejected.
      */
     refresh(opts?: QueryRefreshOptions): Promise<void>
+    /**
+     * DEV-1355: a capped query loads its next `count` rows after the ones it
+     * has and raises its cap by as many; later refreshes keep the raised cap.
+     * No-op for an uncapped query, or once every row is loaded.
+     */
+    loadMore(count: number): Promise<void>
     /**
      * Live subscription. Retained queries are refreshed (debounced) after task
      * SSE events so membership moves converge on every mounted consumer.
@@ -137,6 +144,16 @@ export interface TaskQueryHandle {
 export interface QueryRefreshOptions {
     /** Page size for the pagination loop (default 200). */
     pageSize?: number
+}
+
+export interface QueryOptions {
+    /**
+     * DEV-1355: load only the first `rowLimit` rows of the server's answer
+     * (`total` still counts every match). A capped query has its own key, so
+     * it never shares rows with an uncapped one; the latest `getQuery` call
+     * sets the cap of later refreshes.
+     */
+    rowLimit?: number
 }
 
 export interface TaskStoreState {
@@ -151,7 +168,7 @@ export interface TaskStoreState {
 
     // -- Keyed queries ----------------------------------------------------------
     /** Get (or create) the keyed query handle for `filter`. */
-    getQuery(filter?: TaskListFilter): TaskQueryHandle
+    getQuery(filter?: TaskListFilter, opts?: QueryOptions): TaskQueryHandle
 
     // -- Fetch / refresh --------------------------------------------------------
     /**
@@ -255,6 +272,10 @@ interface QueryEntry {
     lastSyncAt: ShallowRef<number>
     /** The last refresh loaded every page of the server's answer, in its order (DEV-692). */
     exact: boolean
+    /** DEV-1355: most rows a refresh loads; unset loads every page. */
+    rowLimit?: number
+    /** DEV-1355: the `loadMore` on its way; a second call while it runs shares it. */
+    moreInFlight: Promise<void> | null
     /** Tasks whose membership an `ids=` request will settle (DEV-692). */
     pendingIds: Set<string>
     idsTimer: ReturnType<typeof setTimeout> | null
@@ -604,8 +625,9 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         tombstoneEntity(id)
     }
 
-    function ensureQuery(filter: TaskListFilter = {}): QueryEntry {
-        const key = canonicalQueryKey(filter)
+    function ensureQuery(filter: TaskListFilter = {}, opts: QueryOptions = {}): QueryEntry {
+        const capped = typeof opts.rowLimit === 'number' && opts.rowLimit > 0
+        const key = capped ? `${canonicalQueryKey(filter)}#capped` : canonicalQueryKey(filter)
         let entry = queries.get(key)
         if (!entry) {
             entry = {
@@ -629,9 +651,11 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 idsTimer: null,
                 idRequests: new Map(),
                 liveAt: 0,
+                moreInFlight: null,
             }
             queries.set(key, entry)
         }
+        if (capped) entry.rowLimit = opts.rowLimit
         return entry
     }
 
@@ -844,9 +868,12 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             .map((task) => ({ id: task.id, at: positions[task.id] ?? Number.MAX_SAFE_INTEGER }))
             .sort((a, b) => a.at - b.at)
         for (const { id, at } of placed) order.splice(Math.min(at, order.length), 0, id)
+        // A capped query keeps its first `rowLimit` rows; once rows are left out, changes reload them (DEV-1355).
+        if (entry.rowLimit !== undefined && order.length > entry.rowLimit) order.length = entry.rowLimit
         entry.ids.value = order
         entry.ranks.value = new Map(order.map((id, index) => [id, index]))
         if (typeof response.total === 'number') entry.total.value = response.total
+        if (entry.rowLimit !== undefined) entry.exact = order.length >= entry.total.value
         entry.lastSyncAt.value = Date.now()
         bump()
     }
@@ -857,7 +884,8 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         const asOf = awaitTick
         // A full refresh answers pending `ids=` work too (DEV-692).
         clearPendingIds(entry)
-        const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE
+        const rowLimit = entry.rowLimit
+        const pageSize = Math.min(opts.pageSize ?? DEFAULT_PAGE_SIZE, rowLimit ?? Number.MAX_SAFE_INTEGER)
         entry.status.value = 'loading'
         entry.error.value = null
         entry.inFlight += 1
@@ -871,7 +899,12 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         const ranks = new Map<string, number>()
 
         try {
-            const fetchPage = (offset: number) => client.listTasks({ ...entry.filter, limit: pageSize, offset })
+            const fetchPage = (offset: number) =>
+                client.listTasks({
+                    ...entry.filter,
+                    limit: Math.min(pageSize, (rowLimit ?? Number.MAX_SAFE_INTEGER) - offset),
+                    offset,
+                })
             const applyBatch = (response: TaskListResponse) => {
                 const batch = Array.isArray(response.tasks) ? response.tasks : []
                 for (const task of batch) {
@@ -888,15 +921,12 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             if (generation !== entry.generation) return
             let expectedTotal = first.total
             let currentOffset = applyBatch(first)
-            if (currentOffset > 0 && expectedTotal > currentOffset) {
+            const wanted = () => Math.min(expectedTotal, rowLimit ?? Number.MAX_SAFE_INTEGER)
+            if (currentOffset > 0 && wanted() > currentOffset) {
                 // Remaining pages in parallel, applied in offset order so ranks
                 // (the server's order) stay stable.
                 const offsets: number[] = []
-                for (
-                    let offset = currentOffset;
-                    offset < expectedTotal && offsets.length < MAX_PAGES;
-                    offset += pageSize
-                ) {
+                for (let offset = currentOffset; offset < wanted() && offsets.length < MAX_PAGES; offset += pageSize) {
                     offsets.push(offset)
                 }
                 for (let index = 0; index < offsets.length; index += PAGE_CONCURRENCY) {
@@ -910,7 +940,8 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             }
 
             if (generation !== entry.generation) return
-            entry.exact = ids.size === ranks.size
+            // A capped query that left rows out settles changes by reloading its rows, not by `ids=`.
+            entry.exact = ids.size === ranks.size && (rowLimit === undefined || ids.size >= expectedTotal)
             entry.ids.value = Array.from(ids)
             entry.ranks.value = ranks
             entry.total.value = expectedTotal || ids.size
@@ -948,6 +979,50 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         }
     }
 
+    /** DEV-1355: append a capped query's next `count` rows (see `TaskQueryHandle.loadMore`). */
+    function runLoadMore(entry: QueryEntry, count: number): Promise<void> {
+        if (entry.moreInFlight) return entry.moreInFlight
+        const loaded = entry.ids.value.length
+        if (entry.rowLimit === undefined || count <= 0 || !entry.hasSnapshot.value || loaded >= entry.total.value) {
+            return Promise.resolve()
+        }
+        entry.rowLimit = Math.max(entry.rowLimit, loaded + count)
+        if (isRefreshRunning(entry)) {
+            // The running refresh read the old cap: one trailing refresh loads the raised one.
+            entry.dirty = true
+            return Promise.resolve()
+        }
+        const generation = entry.generation
+        const requestClock = writeClock
+        const run = async () => {
+            try {
+                const response = await client.listTasks({ ...entry.filter, limit: count, offset: loaded })
+                // A refresh started meanwhile reloads every row up to the raised cap.
+                if (generation !== entry.generation) return
+                const order = [...entry.ids.value]
+                const seen = new Set(order)
+                for (const task of Array.isArray(response.tasks) ? response.tasks : []) {
+                    if (!task.id || seen.has(task.id)) continue
+                    applyResponseEntity(task, requestClock)
+                    seen.add(task.id)
+                    order.push(task.id)
+                }
+                entry.ids.value = order
+                entry.ranks.value = new Map(order.map((id, index) => [id, index]))
+                if (typeof response.total === 'number') entry.total.value = response.total
+                entry.exact = order.length >= entry.total.value
+                entry.lastSyncAt.value = Date.now()
+                bump()
+            } catch (err: unknown) {
+                if (generation === entry.generation) entry.error.value = errorText(err)
+            } finally {
+                entry.moreInFlight = null
+            }
+        }
+        entry.moreInFlight = run()
+        return entry.moreInFlight
+    }
+
     function makeHandle(entry: QueryEntry): TaskQueryHandle {
         // DEV-92: the query's deletion mode filters which entities RENDER for
         // this handle. Membership still belongs to the server, but a trash DTO
@@ -973,6 +1048,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             lastSyncAt: entry.lastSyncAt,
             tasks,
             refresh: (opts?: QueryRefreshOptions) => runQueryRefresh(entry, opts),
+            loadMore: (count: number) => runLoadMore(entry, count),
             retain: () => {
                 entry.liveHandles += 1
             },
@@ -990,8 +1066,8 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         }
     }
 
-    function getQuery(filter: TaskListFilter = {}): TaskQueryHandle {
-        return makeHandle(ensureQuery(filter))
+    function getQuery(filter: TaskListFilter = {}, opts?: QueryOptions): TaskQueryHandle {
+        return makeHandle(ensureQuery(filter, opts))
     }
 
     // DEV-183: the server answers an old ID of a moved task with the task

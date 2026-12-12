@@ -80,6 +80,11 @@ const inflight = new Map<string, Promise<void>>()
  */
 const failedAt = new Map<string, number>()
 const FAILED_POLICY_RETRY_MS = 30_000
+/**
+ * DEV-1355 review: when a project's config last answered without done states. That answer is cached like a policy,
+ * so a page that asks for it again (board, task list) doesn't fetch it again; `policyFor` stays null for it.
+ */
+const emptyAt = new Map<string, number>()
 /** Per-prefix request sequence: a late stale response must never publish. */
 const requestSeq = new Map<string, number>()
 /** Latest server-local calendar day seen across policy fetches/probes. */
@@ -164,6 +169,8 @@ function recordPolicy(prefix: string, config: unknown, force: boolean): void {
     const states = (config as { issue_states?: unknown } | null)?.issue_states
     if (Array.isArray(states)) statusRecords.set(prefix, states.map(String))
     const policy = extractPolicy(prefix, config)
+    if (policy) emptyAt.delete(prefix)
+    else emptyAt.set(prefix, Date.now())
     if (policy) {
         policyRecords.set(prefix, { ...policy, fetchedAt: Date.now() })
         if (policy.calendarDay) observeServerDay(policy.calendarDay)
@@ -184,6 +191,8 @@ export function ensureCompletionPolicy(prefix: string): Promise<void> {
     if (!key) return Promise.resolve()
     const cached = policyRecords.get(key)
     if (cached && Date.now() - cached.fetchedAt < POLICY_TTL_MS) return Promise.resolve()
+    const empty = emptyAt.get(key)
+    if (empty !== undefined && Date.now() - empty < POLICY_TTL_MS) return Promise.resolve()
     const failed = failedAt.get(key)
     if (failed !== undefined && Date.now() - failed < FAILED_POLICY_RETRY_MS) return Promise.resolve()
     let pending = inflight.get(key)
@@ -246,7 +255,7 @@ export function refreshCompletionPolicies(): Promise<void> {
     if (lastRefreshCompletedAt && Date.now() - lastRefreshCompletedAt < REFRESH_DEDUPE_MS) {
         return Promise.resolve()
     }
-    const prefixes = Array.from(policyRecords.keys())
+    const prefixes = cachedPrefixes()
     refreshInFlight = Promise.all(prefixes.map((prefix) => refreshCompletionPolicy(prefix)))
         .then(() => undefined)
         .then(() => {
@@ -269,10 +278,18 @@ export function refreshCompletionPolicies(): Promise<void> {
 export function refreshCompletionPoliciesForScope(scope: string): Promise<void> {
     const trimmed = (scope || '').trim()
     if (!trimmed) return refreshCompletionPolicies()
-    const refresh = policyRecords.has(trimmed) ? refreshCompletionPolicy(trimmed) : ensureCompletionPolicy(trimmed)
+    const refresh =
+        policyRecords.has(trimmed) || emptyAt.has(trimmed)
+            ? refreshCompletionPolicy(trimmed)
+            : ensureCompletionPolicy(trimmed)
     return refresh.then(() => {
         invalidateRetainedTaskQueries()
     })
+}
+
+/** The projects whose config answer is cached, with done states or without. */
+function cachedPrefixes(): string[] {
+    return Array.from(new Set([...policyRecords.keys(), ...emptyAt.keys()]))
 }
 
 /** Drop cached policies (all, or one prefix) so the next ensure refetches. */
@@ -281,6 +298,7 @@ export function invalidateCompletionPolicies(prefix?: string): void {
         policyRecords.clear()
         statusRecords.clear()
         failedAt.clear()
+        emptyAt.clear()
         // Drop refresh bookkeeping too, so an immediate follow-up refresh is
         // not swallowed by the dedupe window of a pre-invalidation refresh,
         // and a pending pre-invalidation fetch cannot pin later ensures.
@@ -291,6 +309,7 @@ export function invalidateCompletionPolicies(prefix?: string): void {
         policyRecords.delete(prefix.trim())
         statusRecords.delete(prefix.trim())
         failedAt.delete(prefix.trim())
+        emptyAt.delete(prefix.trim())
     }
 }
 
@@ -408,13 +427,13 @@ function acquireConfigWatch(): void {
             // Missed config changes while disconnected: refetch policies.
             onReconnect: () => {
                 failedAt.clear()
-                if (policyRecords.size) void refreshCompletionPolicies()
+                if (cachedPrefixes().length) void refreshCompletionPolicies()
             },
         },
     )
     configWatchHandler = () => {
         failedAt.clear()
-        if (policyRecords.size) void refreshCompletionPolicies()
+        if (cachedPrefixes().length) void refreshCompletionPolicies()
     }
     configWatchHandle.on('config_updated', configWatchHandler)
 }

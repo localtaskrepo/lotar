@@ -220,14 +220,13 @@ fn rest_runs_manual_rules_and_simulates_unsaved_ones() {
 }
 
 #[test]
-fn a_project_only_status_in_the_selection_says_how_to_scope_it() {
-    // DEV-371: Blocked exists only in AM's config; an unscoped query is
-    // checked against the global statuses, so the error names the project.
+fn a_project_only_status_in_the_selection_needs_no_project() {
+    // DEV-371, DEV-1355: Blocked exists only in AM's config; a selection
+    // without a project spans every project, so it takes AM's status.
     let ws = workspace(RULES);
     std::fs::write(ws.tasks.join("AM/config.yml"), "issue:\n  states: [Todo, InProgress, Blocked, Done]\n").unwrap();
     let (ok, out) = run(&ws, &["automation", "run", "--select", "status:blocked", "--dry-run"]);
-    assert!(!ok, "{out}");
-    assert!(out.contains("project:AM"), "{out}");
+    assert!(ok, "{out}");
 
     let (ok, out) = run(&ws, &["automation", "run", "--select", "project:AM status:blocked", "--dry-run"]);
     assert!(ok, "{out}");

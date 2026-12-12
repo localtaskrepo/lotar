@@ -152,6 +152,6 @@ Notes
   | `effort_min`, `effort_max` | Inclusive bounds such as `2h`, `1d`, `3pt`; time and points never compare; tasks without effort are left out |
   | `assignee` | A person, `@me`, or `__none__` for unassigned |
 
-- Enum filters (`status`, `priority`, `type`) validate against the explicit `project`'s resolved configuration when a project is requested, so project-only enum values are accepted; queries without `project` validate against the base config.
+- Enum filters (`status`, `priority`, `type`) validate against the explicit `project`'s resolved configuration when a project is requested, so project-only enum values are accepted; queries without `project` validate against the base config, and their `status` (included or excluded, `query=-status=WontDo`) may also name a status any project defines.
 
 See also: [Identity & Users](./identity.md), [Task Model](./task-model.md), and [SSE Events](./sse.md).

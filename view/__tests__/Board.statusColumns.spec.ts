@@ -178,7 +178,7 @@ describe('Board overdue suppression for done tasks', () => {
         await flushPromises()
         expect(wrapper.findAll('article.card.task').length).toBeGreaterThan(0)
 
-        boardHandleFor({ project: 'ACME' }).error.value = 'flaky network'
+        boardHandleFor({ project: 'ACME', query: '-status=Done' }).error.value = 'flaky network'
         await flushPromises()
         expect(wrapper.find('.refresh-error').exists()).toBe(true)
         expect(wrapper.find('.refresh-error').text()).toContain('flaky network')
@@ -192,7 +192,7 @@ describe('Board overdue suppression for done tasks', () => {
 
         const wrapper = mount(Board)
         await flushPromises()
-        boardHandleFor({ project: 'ACME' }).error.value = 'hard failure'
+        boardHandleFor({ project: 'ACME', query: '-status=Done' }).error.value = 'hard failure'
         await flushPromises()
         expect(wrapper.find('.refresh-error').exists()).toBe(false)
         expect(wrapper.find('.empty').exists()).toBe(true)
@@ -211,7 +211,7 @@ describe('Board overdue suppression for done tasks', () => {
 
         // Switch projects (fresh mount on the new route): the new key's
         // first refresh is held open.
-        const betaHandle = boardHandleFor({ project: 'BETA' })
+        const betaHandle = boardHandleFor({ project: 'BETA', query: '-status=Done' })
         let finishBeta!: () => void
         betaHandle.refresh.mockImplementationOnce(() => {
             betaHandle.status.value = 'loading'
