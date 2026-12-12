@@ -16,16 +16,31 @@ const _status = ref('idle' as string)
 const _error = ref(null as string | null)
 const _hasSnapshot = ref(false)
 
+// DEV-1363: the page asks the store for one window of rows; the fake server
+// answers it from the full list in its order.
+const _window = ref<{ offset: number; limit: number } | null>(null)
+const _windowRows = computed(() => {
+    const ranks = _orderIndex.value
+    const all = ranks.size
+        ? [..._tasksItems.value].sort(
+              (a: any, b: any) =>
+                  (ranks.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+          )
+        : _tasksItems.value
+    const window = _window.value
+    return window ? all.slice(window.offset, window.offset + window.limit) : all
+})
+
 const tasksQueryHandle = {
     key: 'tasks-test',
     hasSnapshot: _hasSnapshot,
-    ids: computed(() => _tasksItems.value.map((t: any) => t.id)),
+    ids: computed(() => _windowRows.value.map((t: any) => t.id)),
     ranks: _orderIndex,
     total: computed(() => _tasksItems.value.length),
     status: _status,
     error: _error,
     lastSyncAt: ref(1),
-    tasks: computed(() => _tasksItems.value),
+    tasks: computed(() => _windowRows.value),
     refresh: vi.fn(async () => {
         _hasSnapshot.value = true
     }),
@@ -34,7 +49,10 @@ const tasksQueryHandle = {
 }
 
 const tasksStore = {
-    getQuery: vi.fn(() => tasksQueryHandle),
+    getQuery: vi.fn((_filter?: unknown, opts?: { window?: { offset: number; limit: number } }) => {
+        _window.value = opts?.window ?? null
+        return tasksQueryHandle
+    }),
     upsert: vi.fn(),
     remove: vi.fn(async () => {}),
 }
@@ -308,8 +326,8 @@ describe('TasksList server-authoritative sorting', () => {
         expect(pageOne[0]).toBe('PRJ-01')
         expect(pageOne[24]).toBe('PRJ-25')
 
-        vm.pageOffset = 25
-        await flushPromises()
+        await vm.goToPage(2)
+        await settle()
         const pageTwo = (vm.shownTasks as any[]).map((t) => t.id)
         expect(pageTwo).toEqual(['PRJ-26', 'PRJ-27', 'PRJ-28', 'PRJ-29', 'PRJ-30'])
         wrapper.unmount()

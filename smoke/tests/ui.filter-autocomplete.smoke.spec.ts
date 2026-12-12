@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { describe, it } from 'vitest';
+import { describe, type ExpectStatic, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
 import { withPage } from '../helpers/ui.js';
@@ -142,6 +142,17 @@ function appliedListQuery(
     return undefined;
 }
 
+// The list drops the previous rows as soon as a filter applies, before its
+// request goes out (DEV-1363): wait for the request, not just the rows.
+async function waitForListQuery(
+    expect: ExpectStatic,
+    listQueries: string[],
+    match: (params: URLSearchParams) => boolean,
+): Promise<URLSearchParams> {
+    await expect.poll(() => appliedListQuery(listQueries, match)).toBeDefined();
+    return appliedListQuery(listQueries, match)!;
+}
+
 // The suite's longest UI scenarios (3-7 s alone, up to 18 s at load average
 // 90): when the machine stalls they hit the shared 120 s cap first, though no
 // single step waits too long (DEV-755).
@@ -253,13 +264,13 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         await expect.poll(() => alphaUi.count()).toBe(1);
                         await expect.poll(() => alphaApi.count()).toBe(0);
                         expect(await betaSibling.count()).toBe(0);
-                        const tagQuery = appliedListQuery(
+                        const tagQuery = await waitForListQuery(
+                            expect,
                             listQueries,
                             (params) => params.get('tags') === 'release candidate',
                         );
-                        expect(tagQuery).toBeDefined();
-                        expect(tagQuery!.get('q') ?? '').toBe('');
-                        expect(tagQuery!.get('project')).toBe('ALPHA');
+                        expect(tagQuery.get('q') ?? '').toBe('');
+                        expect(tagQuery.get('project')).toBe('ALPHA');
                         expect(await page.getByTestId('filter-chips').textContent()).toContain('release candidate');
                         if (viewport.label === 'desktop') {
                             await page
@@ -281,12 +292,12 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         await pickTag(page, search, 'In Progress');
                         await expect.poll(() => alphaUi.count()).toBe(1);
                         await expect.poll(() => alphaApi.count()).toBe(0);
-                        const statusQuery = appliedListQuery(
+                        const statusQuery = await waitForListQuery(
+                            expect,
                             listQueries,
                             (params) => params.get('status') === 'In Progress',
                         );
-                        expect(statusQuery).toBeDefined();
-                        expect(statusQuery!.get('project')).toBe('ALPHA');
+                        expect(statusQuery.get('project')).toBe('ALPHA');
                         await page
                             .getByRole('button', { name: 'Remove filter Status In Progress', exact: true })
                             .click();
@@ -300,11 +311,7 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         await pickTag(page, search, 'alice');
                         await expect.poll(() => alphaUi.count()).toBe(1);
                         await expect.poll(() => alphaApi.count()).toBe(0);
-                        const assigneeQuery = appliedListQuery(
-                            listQueries,
-                            (params) => params.get('assignee') === 'alice',
-                        );
-                        expect(assigneeQuery).toBeDefined();
+                        await waitForListQuery(expect, listQueries, (params) => params.get('assignee') === 'alice');
                         await page.getByRole('button', { name: 'Remove filter Assignee alice', exact: true }).click();
                         await expect.poll(() => alphaApi.count()).toBe(1);
 
@@ -341,11 +348,11 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         await pickTag(page, search, 'wave one');
                         await expect.poll(() => alphaUi.count()).toBe(1);
                         await expect.poll(() => alphaApi.count()).toBe(0);
-                        const iterationQuery = appliedListQuery(
+                        await waitForListQuery(
+                            expect,
                             listQueries,
                             (params) => params.get('field:iteration') === 'wave one',
                         );
-                        expect(iterationQuery).toBeDefined();
                         await page
                             .getByRole('button', { name: 'Remove filter iteration wave one', exact: true })
                             .click();
@@ -355,12 +362,12 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         await search.press('Enter');
                         await expect.poll(() => alphaUi.count()).toBe(1);
                         await expect.poll(() => alphaApi.count()).toBe(0);
-                        const customSprintQuery = appliedListQuery(
+                        const customSprintQuery = await waitForListQuery(
+                            expect,
                             listQueries,
                             (params) => params.get('field:sprint') === 'relay',
                         );
-                        expect(customSprintQuery).toBeDefined();
-                        expect(customSprintQuery!.get('sprints')).toBeNull();
+                        expect(customSprintQuery.get('sprints')).toBeNull();
                         await page.getByRole('button', { name: 'Remove filter sprint relay', exact: true }).click();
                         await expect.poll(() => alphaApi.count()).toBe(1);
 
@@ -369,9 +376,7 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         await search.press('Enter');
                         await expect.poll(() => alphaUi.count()).toBe(1);
                         await expect.poll(() => alphaApi.count()).toBe(0);
-                        expect(
-                            appliedListQuery(listQueries, (params) => params.get('effort_min') === '2h'),
-                        ).toBeDefined();
+                        await waitForListQuery(expect, listQueries, (params) => params.get('effort_min') === '2h');
                         await page
                             .getByRole('button', { name: 'Remove filter Effort at least 2h', exact: true })
                             .click();
@@ -390,13 +395,13 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                         await search.press('Enter');
                         await expect.poll(() => alphaUi.count()).toBe(0);
                         await expect.poll(() => alphaApi.count()).toBe(0);
-                        const mysteryQuery = appliedListQuery(
+                        const mysteryQuery = await waitForListQuery(
+                            expect,
                             listQueries,
                             (params) => params.get('q') === 'mystery:blue',
                         );
-                        expect(mysteryQuery).toBeDefined();
-                        expect(mysteryQuery!.has('mystery')).toBe(false);
-                        expect(mysteryQuery!.has('mystery:blue')).toBe(false);
+                        expect(mysteryQuery.has('mystery')).toBe(false);
+                        expect(mysteryQuery.has('mystery:blue')).toBe(false);
                         await page.getByRole('button', { name: 'Clear search', exact: true }).click();
                         expect(await search.inputValue()).toBe('');
                         await expect.poll(() => alphaApi.count()).toBe(1);
@@ -424,12 +429,12 @@ describe.concurrent('Filter autocomplete and search help (DEV-103)', { timeout: 
                                 ),
                             )
                             .toBeDefined();
-                        const scopedTagQuery = appliedListQuery(
+                        const scopedTagQuery = await waitForListQuery(
+                            expect,
                             listQueries,
                             (params) => params.get('tags') === 'infra',
                         );
-                        expect(scopedTagQuery).toBeDefined();
-                        expect(scopedTagQuery!.get('project')).toBe('BETA');
+                        expect(scopedTagQuery.get('project')).toBe('BETA');
                         await page.getByRole('button', { name: 'Remove filter Tag infra', exact: true }).click();
                         await expect.poll(() => betaSibling.count()).toBe(1);
 

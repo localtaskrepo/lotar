@@ -44,8 +44,12 @@
  * `positions`, dropping requested tasks the server left out. A query reloads
  * in full instead while a full reload runs or is due, when its rows are not
  * one whole server answer (`exact`), with more than `MAX_PENDING_IDS` tasks
- * pending, or when the `ids=` request fails. SSE reconnects and the calendar
- * day roll (`invalidateQueries`) always reload in full.
+ * pending, or when the `ids=` request fails. A windowed query (DEV-1363) also
+ * asks where its first unchanged row now stands and rebuilds its page from
+ * that; when a place in it holds a task it never loaded, it asks once more
+ * with the events that arrived meanwhile, then reloads the page.
+ * SSE reconnects and the calendar day roll (`invalidateQueries`) always
+ * reload in full.
  *
  * ## DEV-92 soft deletion
  *
@@ -128,8 +132,9 @@ export interface TaskQueryHandle {
     readonly tasks: ComputedRef<TaskDTO[]>
     /**
      * Authoritative refresh: replaces membership with the full server response
-     * (all pages, or the first `rowLimit` rows of a capped query). Stale
-     * completions of earlier refreshes are rejected.
+     * (all pages, the first `rowLimit` rows of a capped query, or the one
+     * page of a windowed query). Stale completions of earlier refreshes are
+     * rejected.
      */
     refresh(opts?: QueryRefreshOptions): Promise<void>
     /**
@@ -164,6 +169,13 @@ export interface QueryOptions {
      * sets the cap of later refreshes.
      */
     rowLimit?: number
+    /**
+     * DEV-1363: load only the rows `offset` to `offset + limit` of the server's
+     * answer, in one request (`total` still counts every match). A windowed
+     * query has its own key per window, so it never shares rows with another.
+     * Takes precedence over `rowLimit`.
+     */
+    window?: { offset: number; limit: number }
 }
 
 export interface TaskStoreState {
@@ -287,6 +299,10 @@ interface QueryEntry {
     rowLimit?: number
     /** DEV-1355: the `loadMore` on its way; a second call while it runs shares it. */
     moreInFlight: Promise<void> | null
+    /** DEV-1363: the one page of rows this query loads; unset loads every page. */
+    window?: { offset: number; limit: number }
+    /** DEV-1363: the last `ids=` answer could not place the window's rows; the next miss reloads it. */
+    windowMissed: boolean
     /** Tasks whose membership an `ids=` request will settle (DEV-692). */
     pendingIds: Set<string>
     idsTimer: ReturnType<typeof setTimeout> | null
@@ -662,8 +678,12 @@ function createTaskStore(client: ApiClient): TaskStoreState {
     }
 
     function ensureQuery(filter: TaskListFilter = {}, opts: QueryOptions = {}): QueryEntry {
-        const capped = typeof opts.rowLimit === 'number' && opts.rowLimit > 0
-        const key = capped ? `${canonicalQueryKey(filter)}#capped` : canonicalQueryKey(filter)
+        const window = opts.window
+            ? { offset: Math.max(0, Math.floor(opts.window.offset)), limit: Math.max(1, Math.floor(opts.window.limit)) }
+            : undefined
+        const capped = !window && typeof opts.rowLimit === 'number' && opts.rowLimit > 0
+        const base = canonicalQueryKey(filter)
+        const key = window ? `${base}#window=${window.offset}+${window.limit}` : capped ? `${base}#capped` : base
         let entry = queries.get(key)
         if (!entry) {
             entry = {
@@ -689,6 +709,8 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 idRequests: new Map(),
                 liveAt: 0,
                 moreInFlight: null,
+                window,
+                windowMissed: false,
             }
             queries.set(key, entry)
         }
@@ -871,6 +893,14 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             invalidateEntry(entry)
             return
         }
+        // A window also asks where its first unchanged row stands now, to place its other rows (DEV-1363).
+        const window = entry.window
+        const changed = new Set(requested.map((id) => id.toUpperCase()))
+        const anchor = window ? entry.ids.value.find((id) => !changed.has(id.toUpperCase())) : undefined
+        if (window && !anchor) {
+            invalidateEntry(entry)
+            return
+        }
         entry.liveAt = Date.now()
         const generation = entry.generation
         const requestClock = writeClock
@@ -880,7 +910,10 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         const filter = Object.fromEntries(Object.entries(entry.filter).filter(([key]) => !PAGING_KEYS.has(key)))
         let response: TaskListResponse
         try {
-            response = await client.listTasks({ ...filter, ids: requested.join(',') })
+            response = await client.listTasks({
+                ...filter,
+                ids: (anchor ? [...requested, anchor] : requested).join(','),
+            })
         } catch {
             retireIdRequests(entry, requested, seq)
             if (generation === entry.generation) invalidateEntry(entry)
@@ -902,6 +935,33 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             }
         })
         const positions = response.positions ?? {}
+        if (window && anchor) {
+            const total = typeof response.total === 'number' ? response.total : entry.total.value
+            const page =
+                settled.size === changed.size
+                    ? placeWindow(window, entry.ids.value, settled, positions, anchor, total)
+                    : null
+            if (!page) {
+                // A task written after the events so far may stand in the gap:
+                // ask again once, with the events that arrive meanwhile.
+                if (entry.windowMissed || entry.pendingIds.size + requested.length > MAX_PENDING_IDS) {
+                    clearPendingIds(entry)
+                    invalidateEntry(entry)
+                } else {
+                    entry.windowMissed = true
+                    for (const id of requested) entry.pendingIds.add(id)
+                    scheduleIdsRefresh(entry)
+                }
+                return
+            }
+            entry.windowMissed = false
+            entry.ids.value = page
+            entry.ranks.value = new Map(page.map((id, index) => [id, index]))
+            entry.total.value = total
+            entry.lastSyncAt.value = Date.now()
+            bump()
+            return
+        }
         const order = entry.ids.value.filter((id) => !settled.has(id.toUpperCase()))
         const placed = rows
             .map((task) => ({ id: task.id, at: positions[task.id] ?? Number.MAX_SAFE_INTEGER }))
@@ -915,6 +975,43 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         if (entry.rowLimit !== undefined) entry.exact = order.length >= entry.total.value
         entry.lastSyncAt.value = Date.now()
         bump()
+    }
+
+    /**
+     * DEV-1363: a window's rows after the `changed` tasks moved, or null when
+     * the answer cannot tell. Unchanged tasks keep their order, so from the
+     * anchor's new position on, the window's unchanged rows fill the places
+     * the changed tasks leave free; a place nothing fills is a task this
+     * window never loaded.
+     */
+    function placeWindow(
+        window: { offset: number; limit: number },
+        rows: readonly string[],
+        changed: Set<string>,
+        positions: Record<string, number>,
+        anchor: string,
+        total: number,
+    ): string[] | null {
+        const end = Math.min(window.offset + window.limit, total)
+        const start = positions[anchor]
+        if (end <= window.offset || start === undefined) return null
+        const at = new Map<number, string>()
+        for (const [id, position] of Object.entries(positions)) {
+            if (changed.has(id.toUpperCase())) at.set(position, id)
+        }
+        let cursor = start
+        for (const id of rows) {
+            if (changed.has(id.toUpperCase())) continue
+            while (at.has(cursor)) cursor++
+            at.set(cursor++, id)
+        }
+        const page: string[] = []
+        for (let position = window.offset; position < end; position++) {
+            const id = at.get(position)
+            if (id === undefined) return null
+            page.push(id)
+        }
+        return page
     }
 
     async function runQueryRefresh(entry: QueryEntry, opts: QueryRefreshOptions = {}): Promise<void> {
@@ -933,6 +1030,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         clearEntryTimer(entry)
         entry.dirty = false
         entry.runningGeneration = generation
+        entry.windowMissed = false
 
         const ids = new Set<string>()
         const ranks = new Map<string, number>()
@@ -958,13 +1056,16 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 return batch.length
             }
 
-            const first = await fetchPage(0)
+            const window = entry.window
+            const first = window
+                ? await client.listTasks({ ...entry.filter, limit: window.limit, offset: window.offset })
+                : await fetchPage(0)
             if (generation !== entry.generation) return
             let expectedTotal = first.total
             let currentOffset = applyBatch(first)
             const wanted = () => Math.min(expectedTotal, rowLimit ?? Number.MAX_SAFE_INTEGER)
             entry.progress.value = { loaded: ids.size, total: Math.max(wanted(), ids.size) }
-            if (currentOffset > 0 && wanted() > currentOffset) {
+            if (!window && currentOffset > 0 && wanted() > currentOffset) {
                 // Remaining pages in parallel, applied in offset order so ranks
                 // (the server's order) stay stable.
                 const offsets: number[] = []
@@ -984,7 +1085,9 @@ function createTaskStore(client: ApiClient): TaskStoreState {
 
             if (generation !== entry.generation) return
             // A capped query that left rows out settles changes by reloading its rows, not by `ids=`.
-            entry.exact = ids.size === ranks.size && (rowLimit === undefined || ids.size >= expectedTotal)
+            // A window places changed rows by `ids=` too (see `placeWindow`, DEV-1363).
+            entry.exact =
+                ids.size === ranks.size && (window !== undefined || rowLimit === undefined || ids.size >= expectedTotal)
             entry.ids.value = Array.from(ids)
             entry.ranks.value = ranks
             entry.total.value = expectedTotal || ids.size

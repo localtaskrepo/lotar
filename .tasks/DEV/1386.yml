@@ -1,10 +1,11 @@
 title: 'DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
-status: Blocked
+status: Merging
 priority: High
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-14T20:38:49.188640+00:00
+modified: 2026-12-14T21:40:29.090774+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
@@ -20,6 +21,7 @@ relationships:
   - DEV-1318
   - DEV-1392
   - DEV-1397
+  - DEV-646
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:15:35.817039+00:00
@@ -421,8 +423,122 @@ comments:
       - Re-asked because `step lotar` moved to `a2bf8755a` (tracked in `STD-978`).
       - The memory peak fix is tracked in `DEV-1387`, waiting on `DEV-1392` (`v0.16.18`).
       - Re-parking as `Blocked` with tag `waits` and cleared assignee.
+- date: 2026-12-14T21:01:34.563957+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `e6a9abaa9`, `step lotar` at `d894846f4`.'
+- date: 2026-12-14T21:01:34.792626+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-14T21:04:12.642197+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    24-hour live check on v0.16.17 ran and failed; handing to @fix (no owner decision needed, same pattern as DEV-1340 #12).
+
+    - Standards server PID `15298` (port `19305`, `lotar 0.16.17`) has been up `01-00:13:08` (past the `2026-12-14 20:50Z` 24 h mark).
+    - `footprint 15298`: `1002 MB` (`phys_footprint_peak: 1058 MB`; `652 MB` Malloc Small + `336 MB` Malloc Large dirty, `0 B` reclaimable; RSS `692 MB`). Target is `< 400 MB`. (`DEV-1387` is waiting on `DEV-1392` / `v0.16.18`, currently in QA, though this `1002 MB` is non-reclaimable.)
+    - `ps -o pid,etime,time,rss,command -p 15298`: `204:01.14` CPU-min in `24 h 13 min` (~14.0 % of a core average; target `< 5 %` idle over an hour).
+    - Next: `@fix` to verify idle CPU, profile the remaining CPU and non-reclaimable memory, and either file the next cause under `DEV-1335` or link/wait on `DEV-1387` / `DEV-1392`.
+  answer:
+    to: 2026-12-14T21:01:34.792626+00:00
+    choice:
+    - live-wait
+    note: |-
+      24-hour live check on v0.16.17 ran and failed; handing to @fix (no owner decision needed, same pattern as DEV-1340 #12).
+
+      - Standards server PID `15298` (port `19305`, `lotar 0.16.17`) has been up `01-00:13:08` (past the `2026-12-14 20:50Z` 24 h mark).
+      - `footprint 15298`: `1002 MB` (`phys_footprint_peak: 1058 MB`; `652 MB` Malloc Small + `336 MB` Malloc Large dirty, `0 B` reclaimable; RSS `692 MB`). Target is `< 400 MB`. (`DEV-1387` is waiting on `DEV-1392` / `v0.16.18`, currently in QA, though this `1002 MB` is non-reclaimable.)
+      - `ps -o pid,etime,time,rss,command -p 15298`: `204:01.14` CPU-min in `24 h 13 min` (~14.0 % of a core average; target `< 5 %` idle over an hour).
+      - Next: `@fix` to verify idle CPU, profile the remaining CPU and non-reclaimable memory, and either file the next cause under `DEV-1335` or link/wait on `DEV-1387` / `DEV-1392`.
+- date: 2026-12-14T21:32:15.892109+00:00
+  author: claude
+  text: |-
+    Remaining idle CPU found and fixed: the pending-queue watch did a full pass every 500 ms while jobs stayed queued.
+
+    - Live 24 h check on `0.16.17` (pid `15298`, 21:06Z): `footprint` now **321 MB** (139 MB reclaimable), so the triage's 1002 MB was a request peak (DEV-1387). CPU: 205 CPU-min in 24 h; 8.6 CPU-s in a 30 s window
+    - Symbolised the stripped live `sample` by building `v0.16.17` with the release flags and symbols, then aligning both binaries' function starts (43k of 65k exact)
+    - 60 s `sample 15298`: **73 %** of busy samples in `dispatch::watch_pending_queue` → `process_pending_queue`. Three QIS jobs sat queued behind the memory hold; each pass resolved every job's config, trust sources and rewrote the provider ledger: ~134 ms CPU per pass, 2 passes a second
+    - Fix in `crates/lotar-agent/src/services/agent_job_service/dispatch.rs`: the watch backs off 0.5 → 1 → 2 → 4 → 5 s while nothing starts, back to 0.5 s when the queue moves or a job is queued. Own job ends still start the next job at once; the DEV-646 cross-process tests allow 30 s
+    - Test `the_queue_watch_backs_off_while_nothing_starts_and_returns_once_the_queue_moves` in `tests/jobs.rs`
+    - Branch rebased onto `main` (old commit was already there as `e6a9abaa9`); `git merge-tree` clean; 42 lines, so no small-diff; untagged `waits`
+    - Live check still open: needs the release with this and DEV-1387
+  report:
+    commits:
+    - hash: eac920ad6
+      what: queue watch backs off 0.5 s to 5 s while no queued job starts
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/queue|pending|dispatch|jobs::/)'
+      result: passed
+      reason: '195'
+    - command: cargo nextest run --workspace -E 'binary(integration) & test(/dev646|queue|dev503_harness/)'
+      result: passed
+      reason: '152'
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npm run -s lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run -s smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, merge, release; then the live check on the standards server after a day
+- date: 2026-12-14T21:40:21.095880+00:00
+  author: antigravity
+  text: |-
+    Review: passed. The queue-watch backoff reduces repeated blocked passes without delaying own-process dispatches or breaking cross-process wakeups.
+
+    - Read: `eac920ad6` (`crates/lotar-agent/src/services/agent_job_service/dispatch.rs`, `tests/jobs.rs`, +42/-4), DEV-1386 and comment #32, DEV-646, DEV-1387, recent `main` commits on `dispatch.rs` (`669f1d452`..`083750d66`), `api.rs`, `dev646_serve_shared_job_limits_test.rs`, and `AGENTS.md`
+    - Behaviour: `watch_pending_queue` backs off 0.5 → 1 → 2 → 4 → 5 s while nothing starts and resets to 0.5 s when the queue moves or a new job nudges it (`QUEUE_WATCH_NUDGED`). Own job ends (`process.rs:691`), cancellations (`api.rs:867`), and `free_merge_slot` still call `process_pending_queue()` directly; `dev646_serve_shared_job_limits_test.rs` allows 30 s for cross-process slot release. The `QUEUE_WATCHED` exit race stays safe because callers push to `pending_queue` before `watch_pending_queue()`
+    - Test `the_queue_watch_backs_off_while_nothing_starts_and_returns_once_the_queue_moves` covers the backoff progression and reset without wall-clock sleeps
+    - Done when: causes and fix are complete for this change; the post-release 24 h live check remains open (`live-pending`)
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create`, `rustfmt --edition 2024 --check` on both files, `cargo clippy -p lotar-agent --all-targets -- -D warnings`, `cargo nextest run -p lotar-agent -E 'test(/queue|pending|dispatch|jobs::/)'`, `cargo nextest run --workspace -E 'binary(integration) & test(/dev646|queue|dev503_harness/)'`, and `npm run -s lint` (all passed; Cargo/lint retried outside sandbox due to `sccache` `Operation not permitted`). No UI changes, no stray files, no second branch
+    - Findings: none
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: rustfmt --edition 2024 --check
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+      reason: retried outside sandbox (sccache)
+    - command: cargo nextest run -p lotar-agent -E 'test(/queue|pending|dispatch|jobs::/)'
+      result: passed
+      reason: retried outside sandbox (sccache)
+    - command: cargo nextest run --workspace -E 'binary(integration) & test(/dev646|queue|dev503_harness/)'
+      result: passed
+      reason: retried outside sandbox (sccache)
+    - command: npm run -s lint
+      result: passed
+      reason: retried outside sandbox (sccache)
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Merge, release, and run the 24 h live check on the standards server
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A108d2a387aa6b207b80ac5b6ce4530c177827bb8fff9345893fc227171d3a59d
 releases:
 - 31
 description: |-
@@ -460,7 +576,6 @@ tags:
 - health
 - backend
 - live-pending
-- waits
 custom_fields:
   finding: live:DEV-1340
 history:
@@ -739,3 +854,76 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-14T21:01:35.286592+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-14T21:01:35.799026+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-14T21:04:49.953563+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+- at: 2026-12-14T21:05:12.693182+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-14T21:05:46.895376+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, backend, live-pending, waits
+    new: health, backend, live-pending
+- at: 2026-12-14T21:05:48.293978+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T21:05:49.588455+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A108d2a387aa6b207b80ac5b6ce4530c177827bb8fff9345893fc227171d3a59d
+- at: 2026-12-14T21:32:16.466413+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-646"]}'
+- at: 2026-12-14T21:32:32.355322+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-14T21:40:21.318551+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, review-passed
+- at: 2026-12-14T21:40:29.090774+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, backend, live-pending, review-passed
+    new: health, backend, live-pending
+fix_provider: claude

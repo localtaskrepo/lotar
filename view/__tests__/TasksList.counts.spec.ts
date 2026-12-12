@@ -16,16 +16,36 @@ const _status = ref('idle' as string)
 const _error = ref(null as string | null)
 const _hasSnapshot = ref(false)
 
+// DEV-1363: the page asks the store for one window of rows; the fake server
+// answers it from the full list in its order.
+const _window = ref<{ offset: number; limit: number } | null>(null)
+const _windowRows = computed(() => {
+    const ranks = _orderIndex.value
+    const all = ranks.size
+        ? [..._tasksItems.value].sort(
+              (a: any, b: any) =>
+                  (ranks.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (ranks.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+          )
+        : _tasksItems.value
+    const window = _window.value
+    return window ? all.slice(window.offset, window.offset + window.limit) : all
+})
+
+function windowSlice(window: { offset: number; limit: number }): any[] {
+    return _tasksItems.value.slice(window.offset, window.offset + window.limit)
+}
+const _windowHandles = new Map<string, any>()
+
 const tasksQueryHandle = {
     key: 'tasks-test',
     hasSnapshot: _hasSnapshot,
-    ids: computed(() => _tasksItems.value.map((t: any) => t.id)),
+    ids: computed(() => _windowRows.value.map((t: any) => t.id)),
     ranks: _orderIndex,
     total: computed(() => _tasksItems.value.length),
     status: _status,
     error: _error,
     lastSyncAt: ref(1),
-    tasks: computed(() => _tasksItems.value),
+    tasks: computed(() => _windowRows.value),
     refresh: vi.fn(async () => {
         _hasSnapshot.value = true
     }),
@@ -34,7 +54,20 @@ const tasksQueryHandle = {
 }
 
 const tasksStore = {
-    getQuery: vi.fn(() => tasksQueryHandle),
+    // Like the real store, each window is its own query with its own rows.
+    getQuery: vi.fn((_filter?: unknown, opts?: { window?: { offset: number; limit: number } }) => {
+        const window = opts?.window
+        _window.value = window ?? null
+        if (!window) return tasksQueryHandle
+        const key = `tasks-test#${window.offset}+${window.limit}`
+        let handle = _windowHandles.get(key)
+        if (!handle) {
+            const rows = computed(() => windowSlice(window))
+            handle = { ...tasksQueryHandle, key, ids: computed(() => rows.value.map((t: any) => t.id)), tasks: rows }
+            _windowHandles.set(key, handle)
+        }
+        return handle
+    }),
     upsert: vi.fn(),
     remove: vi.fn(async () => {}),
 }
@@ -226,6 +259,7 @@ describe('TasksList counts', () => {
         _hasSnapshot.value = false
         tasksQueryHandle.refresh.mockClear()
         tasksStore.getQuery.mockClear()
+        _windowHandles.clear()
 
         routerPushMock.mockClear()
         routerReplaceMock.mockClear()
@@ -351,10 +385,20 @@ describe('TasksList counts', () => {
         expect(pager.exists()).toBe(true)
         expect(wrapper.find('h1').text()).toContain('(1–50 / 120)')
 
+        const vm = wrapper.vm as any
+        // DEV-1363: the page asks the server for its rows only.
+        expect(tasksStore.getQuery).toHaveBeenLastCalledWith(expect.anything(), { window: { offset: 0, limit: 50 } })
+        vm.setSelectedIds(['PRJ-1'])
+
         await pager.find('button[aria-label="Page 2"]').trigger('click')
         await flushPromises()
 
-        const vm = wrapper.vm as any
+        expect(tasksStore.getQuery).toHaveBeenLastCalledWith(expect.anything(), { window: { offset: 50, limit: 50 } })
+        // Bulk actions act on the shown page: page 1's selection stays behind.
+        expect(vm.selectedIds).toEqual([])
+        vm.setSelectedIds(['PRJ-1', 'PRJ-51'])
+        expect(vm.selectedIds).toEqual(['PRJ-51'])
+        expect(vm.scopedSelection).toEqual(['PRJ-51'])
         expect(vm.pageOffset).toBe(50)
         expect(vm.shownTasks).toHaveLength(50)
         expect(vm.shownTasks[0].id).toBe('PRJ-51')
@@ -371,6 +415,78 @@ describe('TasksList counts', () => {
         vi.runAllTimers()
         await flushPromises()
         expect(wrapper.find('nav[aria-label="Task list pagination"]').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
+    it('labels a new page only with its own rows while config still loads', async () => {
+        _tasksItems.value = Array.from({ length: 51 }, (_, idx) => baseTask({ id: `PRJ-${idx + 1}` }))
+        const wrapper = mount(TasksList, { global: { stubs: { Teleport: true } } })
+        await flushPromises()
+        await vi.runAllTimersAsync()
+        const vm = wrapper.vm as any
+        expect(vm.shownTasks[0].id).toBe('PRJ-1')
+
+        let finishConfig!: () => void
+        configStore.refresh.mockImplementationOnce(
+            () =>
+                new Promise<void>((resolve) => {
+                    finishConfig = resolve
+                }),
+        )
+        const pending = vm.goToPage(2)
+        await flushPromises()
+        // DEV-1363: page 1's rows never show under page 2's range.
+        expect(vm.pageOffset).toBe(50)
+        expect(vm.shownTasks.map((task: any) => task.id)).toEqual(['PRJ-51'])
+        finishConfig()
+        await pending
+        expect(wrapper.find('h1').text()).toContain('(51–51 / 51)')
+        wrapper.unmount()
+    })
+
+    it('moves to the last page when a live update empties the shown one', async () => {
+        _tasksItems.value = Array.from({ length: 51 }, (_, idx) => baseTask({ id: `PRJ-${idx + 1}` }))
+        routeState.query = { offset: '50' }
+        const wrapper = mount(TasksList, { global: { stubs: { Teleport: true } } })
+        await flushPromises()
+        await vi.runAllTimersAsync()
+        const vm = wrapper.vm as any
+        expect(vm.pageOffset).toBe(50)
+        routerReplaceMock.mockClear()
+
+        // Another session deletes the only row on page 2.
+        _tasksItems.value = _tasksItems.value.slice(0, 50)
+        await flushPromises()
+        await vi.runAllTimersAsync()
+        expect(vm.pageOffset).toBe(0)
+        expect(tasksStore.getQuery).toHaveBeenLastCalledWith(expect.anything(), { window: { offset: 0, limit: 50 } })
+        expect(routerReplaceMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ query: expect.not.objectContaining({ offset: expect.anything() }) }),
+        )
+        expect(wrapper.find('h1').text()).toContain('Tasks (50)')
+
+        // No rows left at all: page 1, not an offset past an empty list.
+        await vm.goToPage(1)
+        _tasksItems.value = []
+        await flushPromises()
+        await vi.runAllTimersAsync()
+        expect(vm.pageOffset).toBe(0)
+        wrapper.unmount()
+    })
+
+    it('loads the last page for a URL offset too large for a plain number', async () => {
+        _tasksItems.value = Array.from({ length: 51 }, (_, idx) => baseTask({ id: `PRJ-${idx + 1}` }))
+        routeState.query = { offset: '999999999999999999999999' }
+        const wrapper = mount(TasksList, { global: { stubs: { Teleport: true } } })
+        await flushPromises()
+        await vi.runAllTimersAsync()
+        const vm = wrapper.vm as any
+        // The request never carries `1e+24`; the clamp lands on the last page.
+        expect(tasksStore.getQuery).toHaveBeenCalledWith(expect.anything(), {
+            window: { offset: Number.MAX_SAFE_INTEGER, limit: 50 },
+        })
+        expect(vm.pageOffset).toBe(50)
+        expect(tasksStore.getQuery).toHaveBeenLastCalledWith(expect.anything(), { window: { offset: 50, limit: 50 } })
         wrapper.unmount()
     })
 

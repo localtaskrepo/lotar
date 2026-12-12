@@ -1,11 +1,10 @@
 title: 'Proposal: signal store: alarms record deduped signals outside git, reviews file one ticket per cause'
-status: HelpNeeded
+status: WontDo
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2026-12-14T20:56:22.487998+00:00
-modified: 2026-12-14T20:56:30.854162+00:00
+modified: 2026-12-14T21:13:56.134517+00:00
 relationships:
   related:
   - DEV-1353
@@ -13,6 +12,7 @@ relationships:
   - standards:STD-874
   - standards:STD-954
   - standards:STD-975
+  - standards:STD-987
 comments:
 - date: 2026-12-14T20:56:29.334001+00:00
   author: claude
@@ -34,6 +34,28 @@ comments:
       set:
         status: WontDo
     recommended: build
+- date: 2026-12-14T21:06:43.790656+00:00
+  author: mallox
+  text: I really don't think this is a feature that belongs in lotar. It's quite specific to our setup and how we run our organization. I think using a script that the core repo has access to is fine. We should be able to manage that very easily. We can even create our own aliases or binary links to tools that are in the system available to us. This way this also lands faster. (answered in INBOX-3780)
+  answer:
+    to: 2026-12-14T20:56:29.334001+00:00
+    note: I really don't think this is a feature that belongs in lotar. It's quite specific to our setup and how we run our organization. I think using a script that the core repo has access to is fine. We should be able to manage that very easily. We can even create our own aliases or binary links to tools that are in the system available to us. This way this also lands faster. (answered in INBOX-3780)
+- date: 2026-12-14T21:13:31.647496+00:00
+  author: claude
+  text: |-
+    Not built in lotar: moved to a standards script as you decided; filed [STD-987](https://standards.pyxzl.net/task/STD-987).
+
+    - Your answer (2026-12-14, INBOX-3780): the signal store is specific to our setup, so a script the core repo can reach, with aliases or links on PATH, not a `lotar signal` command.
+    - STD-987 carries the whole proposal: SQLite store outside git, `shares.ts` and `repos.ts` record signals, reviews file one ticket per cause, the 46 budget alarms superseded and STD-954 closed.
+    - No lotar code changed; this ticket closes as WontDo.
+  report:
+    checks:
+    - command: code
+      result: not_run
+      reason: no lotar change, the owner chose a standards script
+    next: STD-987 in standards
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee89b805a3d840f89b11b426e6579aafac2cf28e4d1f9f3832f09c886df0ecfc
 description: |-
   Right now every measurement an alarm takes becomes a ticket of its own. Budget alarms and repo-health findings grow the ticket count and git history with how much the agents work, not with how much needs fixing. The proposal: a signal store in lotar, outside git, that dedupes, counts and closes signals by itself. Reviews then file **one ticket per cause**. The owner asked for a more sensible way on 2026-12-14 in a staff thread ("is this effective how we're doing this? … If we need a system to support it we can set something up or even build it"), then chose "Proposal ticket".
 
@@ -107,3 +129,34 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["standards:STD-975"]}'
+- at: 2026-12-14T21:06:44.850399+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-14T21:12:58.017777+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T21:12:59.233589+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee89b805a3d840f89b11b426e6579aafac2cf28e4d1f9f3832f09c886df0ecfc
+- at: 2026-12-14T21:13:45.426156+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-987"]}'
+- at: 2026-12-14T21:13:56.134517+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: WontDo
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

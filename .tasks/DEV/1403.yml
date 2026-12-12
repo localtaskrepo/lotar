@@ -1,0 +1,133 @@
+title: 'Provider gate: no reserve when the window resets soon'
+status: Merging
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-14T21:32:38.161484+00:00
+modified: 2026-12-14T21:45:15.064418+00:00
+comments:
+- date: 2026-12-14T21:39:06.786320+00:00
+  author: claude
+  text: |-
+    Added `agent.provider_gate.reserve_window_hours`: within that many hours of a window's reset, `max_used_percent` holds nothing; only 100% or a rejected reading does.
+
+    - `crates/lotar-agent/src/services/provider_gate.rs`: new `Reserve` (percent + window) used by holds, saved-hold limits and the hold lift, so all three follow one rule. A reset exactly N hours away counts as "within"; a reading without `resets_at` keeps the reserve; `max_used_percent: 0` still turns the hold off.
+    - `crates/lotar-core/src/config/types.rs`: the field, `#[serde(default)]` 0 = today's behaviour; existing configs unchanged.
+    - Docs: `docs/help/agent.md` (gate + lift rule, example), `docs/help/config-reference.md`; `view/api/types.ts` type.
+    - Tests: boundary at 24h and 24h+1s, 100%, rejected, no reset, lift on both sides (`dev1403_*` in `provider_gate.rs`), plus a queue test reading the setting from config (`agent_queue_service.rs`).
+    - Overlap with main: none (`git merge-tree` clean, no commits touching these files on main).
+    - 158 changed lines, no UI: no small-diff/ui tag.
+  report:
+    commits:
+    - hash: 2e8fb2c69
+      what: agent.provider_gate.reserve_window_hours (default 0) drops the percent reserve near a window's reset
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent provider_gate dev1403 dev987
+      result: passed
+      reason: 29 tests
+    - command: cargo nextest run --test integration config_explain config_validation provider_gate dev1403
+      result: passed
+      reason: 39 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; merge runs it
+    next: 'Review, then merge; standards then sets reserve_window_hours: 24 (STD ticket)'
+- date: 2026-12-14T21:45:03.738029+00:00
+  author: antigravity
+  text: |-
+    Review: passed — `2e8fb2c69` implements `agent.provider_gate.reserve_window_hours` cleanly and meets all "Done when" criteria.
+
+    - Reviewed `git diff main..HEAD` (`2e8fb2c69`), `crates/lotar-agent/src/services/provider_gate.rs`, `crates/lotar-agent/src/services/agent_queue_service.rs`, `crates/lotar-agent/src/services/provider_usage.rs`, `crates/lotar-core/src/config/types.rs`, `docs/help/agent.md`, `docs/help/config-reference.md`, `view/api/types.ts`, and recent `main` history on touched files (no overlap).
+    - Verified `Reserve::full`, `room_reserve`, `at_limit`, `limit_of`, `lifted_from`, and `usage_holds` share one rule: `<= reserve_window_hours` drops the reserve under 100%, `> reserve_window_hours` keeps it, `>= 100%` and `rejected` always hold, missing `resets_at` keeps the reserve, `max_used_percent: 0` stays unaffected, and default `0` preserves existing behaviour.
+    - Ran `node ~/Development/standards/scripts/worktree.ts create`, `npm run lint`, and targeted nextest suites (retried outside sandbox due to `sccache` `Operation not permitted`): all passed (29 `lotar-agent` tests, 39 integration tests).
+    - Findings: none; no follow-up tickets filed.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent provider_gate dev1403 dev987
+      result: passed
+      reason: 29 tests
+    - command: cargo nextest run --test integration config_explain config_validation provider_gate dev1403
+      result: passed
+      reason: 39 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; merge runs full suites
+    next: Merge agent/DEV-1403
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed141502e2bdd8ff9057858d1cad40fa70e20244c3097f2ffffb919c3e20cf1
+description: |-
+  Owner 2026-12-14 (staff session, picker answer "Rule: near reset"): "We're about to hit the 5% limit of Claude, but I think we're so close to reset ... that we can start using up the last 5% as well. We don't have to keep it as an emergency reserve." Chosen rule: a provider keeps its reserve (agent.provider_gate.max_used_percent, 95 in standards) only while that window's reset is more than ~24h away; closer to the reset, only a rejected reading or 100% holds it.
+
+  Now: crates/lotar-agent/src/services/provider_gate.rs holds a provider at or over max_used_percent whatever the reset time (docs/help/agent.md:489). Example: Claude seven_day at 94%, resetting 2026-12-15 16:00Z; Codex seven_day at 95% until 2026-12-19, which keeps its reserve.
+
+  ## Done when
+  - [ ] New setting `agent.provider_gate.reserve_window_hours` (whole hours, default `0` = today's behaviour: the reserve always holds).
+  - [ ] Gate hold (`usage_holds`): a reading at or over `max_used_percent` but under 100% whose `resets_at` is at most `reserve_window_hours` ahead holds nothing; more than that ahead still holds (both sides of the boundary tested).
+  - [ ] Always holds, whatever the reset time: a `rejected` reading, a reading at 100% or more ("only a rejected reading or 100% holds it").
+  - [ ] A reading without `resets_at` keeps the reserve (the reset can't be shown to be near).
+  - [ ] Hold-lift (`lifted_from`, agent.md:490) and the saved hold's `limit` use the same rule: a reading inside the reset window under 100% and not rejected has room and lifts a saved usage hold.
+  - [ ] `max_used_percent: 0` still turns the percent hold off; then `reserve_window_hours` changes nothing.
+  - [ ] A config that can't be read uses the defaults (0), as today.
+  - [ ] docs/help/agent.md, docs/help/config-reference.md, `view/api/types.ts` (AgentProviderGateConfig) describe the setting.
+  - [ ] Standards then sets it to 24 (STD ticket filed alongside, not part of this change).
+history:
+- at: 2026-12-14T21:32:38.841217+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-14T21:33:18.825082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T21:33:21.776316+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed141502e2bdd8ff9057858d1cad40fa70e20244c3097f2ffffb919c3e20cf1
+- at: 2026-12-14T21:33:55.453398+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -1 lines
+- at: 2026-12-14T21:39:19.660426+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-14T21:44:55.694709+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-14T21:45:15.064418+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+fix_provider: claude

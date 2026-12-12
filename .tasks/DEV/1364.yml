@@ -1,16 +1,16 @@
 title: 'Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-14T20:57:53.084204+00:00
+modified: 2026-12-14T21:01:32.276129+00:00
 relationships:
   related:
   - DEV-1359
   - DEV-1365
   - DEV-1391
+  - DEV-1392
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:55:55.669983+00:00
@@ -427,6 +427,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49388755985'
     next: The merge agent takes over in a new session
+- date: 2026-12-14T20:58:16.865887+00:00
+  author: claude
+  text: |-
+    Merged into `main` as `6f1664a2b`; not pushed yet: the main checkout has another session's uncommitted work.
+
+    - LoTaR fast-forwarded `main` to `2ff4cc5b2` after CI passed lint, test and smoke on it ([run 49388755985](https://github.com/localtaskrepo/lotar/actions/runs/49388755985)); no rerun here, same commit.
+    - Amended the ticket file `.tasks/DEV/1364.yml` into the merged commit: now `6f1664a2b`.
+    - The merge changes `.tasks/config.yml`: ran `lotar trust`; `lotar trust --status` says Trusted.
+    - Not pushed: `git status` in the main checkout lists uncommitted changes to `view/App.vue`, `view/styles.css`, `view/__tests__/App.spec.ts`, `docs/help/preferences.md` and three smoke specs, from other work. Left them untouched. The next push of `main` takes `6f1664a2b` along.
+  report:
+    commits:
+    - hash: 6f1664a2b
+      what: DEV-1364 Insights aggregated on the server (main, ticket files amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49388755985 on 2ff4cc5b2, skipped here (same commit)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49388755985 on 2ff4cc5b2, skipped here (same commit)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49388755985 on 2ff4cc5b2, skipped here (same commit)
+    next: Push main once the main checkout's uncommitted UI work (another session) is committed
+- date: 2026-12-14T21:01:24.158968+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: 6f1664a2b0621a326f06866f544aaeba1e5be868
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
 - attachment: insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
@@ -482,6 +516,8 @@ references:
 - attachment: insights-team-before-after-sheet.e023216f413353121ef7c33ba167d89b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8d8c01de4212727eab7bc9e3709c39ee84e9e9756354eac8fa7a55d34b34d09
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9b49451033834060087512c8d0841f13f4280e2943820080409dd62504b7036
+releases:
+- 32
 description: |-
   Found by DEV-1359 on standards: the Insights page asks `/api/tasks/list?include=history` for the whole project, 5.2 MB at 1280 and 390 px, and computes every chart in the browser. First data shows quickly (a loader, then 1.8-2.4 s to settle), but the transfer dominates on a phone.
 
@@ -498,8 +534,6 @@ tags:
 - web-ui
 - perf
 - ui
-- live-pending
-- review-returned
 history:
 - at: 2026-12-12T20:10:53.766504+00:00
   actor: claude
@@ -1017,4 +1051,43 @@ history:
   - field: tags
     old: web-ui, perf, ui, live-pending, review-returned, review-passed
     new: web-ui, perf, ui, live-pending, review-returned
+- at: 2026-12-14T20:58:22.359219+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending, review-returned
+    new: web-ui, perf, ui, live-pending
+- at: 2026-12-14T21:01:23.686014+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T21:01:24.429376+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T21:01:24.985214+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending
+    new: web-ui, perf, ui, live-closing
+- at: 2026-12-14T21:01:26.156305+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T21:01:32.009620+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T21:01:32.276129+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-closing
+    new: web-ui, perf, ui
 fix_provider: claude

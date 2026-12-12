@@ -1,0 +1,57 @@
+title: 'A new ticket related to an archived one fails: lotar add --related and a recurring --finding write the reverse link into the read-only archive'
+status: HelpNeeded
+priority: High
+type: Bug
+reporter: claude
+assignee: claude
+created: 2026-12-14T21:46:59.848138+00:00
+modified: 2026-12-14T21:48:53.143695+00:00
+comments:
+- date: 2026-12-14T21:48:53.143695+00:00
+  author: automation
+  text: 'The t3 session waits for an answer: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638
+description: |-
+  Found in STD-988 (archive Done tickets after 30 days in every repo). lotar 0.16.17, reproduced in an empty folder:
+
+      lotar add "Leftover x" --project TST --finding w:x
+      lotar status TST-1 Done
+      lotar task archive TST-1
+      lotar add "Leftover x" --project TST --finding w:x   # exit 1
+      lotar add "Other" --project TST --related TST-1     # exit 1
+
+  Both fail with "Task 'TST-1' is archived and read-only; unarchive it first, or force the change (--force-archived ...)" and create nothing. docs/help/task.md says looking an archived task up by ID still finds it, "so links ... keep working"; docs/help/add.md says a finding whose newest ticket is done files a new ticket related to the done one (FindingService::report, Prior::Done). With archiving on, every health check that finds a problem fixed more than 30 days ago would fail to file it, and every agent that relates a new ticket to an old one would fail.
+
+  ## Done when
+  - [ ] `lotar add --related <archived ID>` and a recurring `--finding` whose newest ticket is archived and done create the new ticket and exit 0; the new ticket lists the archived one as related.
+  - [ ] The archived ticket file stays unchanged in @archive (no write, no unarchive); the reverse link shows when the archived ticket is read (show, REST, MCP, web), or the docs say it is one-sided for archived tickets.
+  - [ ] The same holds for the other relationship kinds that write a reverse entry (depends-on, blocks, parent and children), over the CLI, REST and MCP; a won't-do archived finding still suppresses (no new ticket).
+  - [ ] A test per surface; docs/help/task.md and add.md say what happens.
+history:
+- at: 2026-12-14T21:47:00.495543+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-14T21:47:06.999536+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T21:47:08.434272+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638
+- at: 2026-12-14T21:48:53.069518+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: claude
+fix_provider: claude

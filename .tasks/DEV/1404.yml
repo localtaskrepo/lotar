@@ -1,0 +1,274 @@
+title: 'Board of all projects: cards show their project'
+status: Reviewing
+priority: High
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-14T21:42:35.906811+00:00
+modified: 2026-12-14T21:51:03.848650+00:00
+comments:
+- date: 2026-12-14T21:44:18.236745+00:00
+  author: claude
+  text: 'Owner 2026-12-14: "let''s do this now". Raised to High so the start gate starts it.'
+- date: 2026-12-14T21:50:49.280847+00:00
+  author: claude
+  text: |-
+    Cards on the board of all projects show their project's name; the task list of all projects has a Project column.
+
+    - **Board**: new card field **Project** (`BoardCardMeta.vue`), a small outlined label first in the meta row. On by default on the board of all projects, not offered on a single project's board. **Fields** turns it off; saved with the other card fields (`lotar.boardFields.columns`, the all-projects key; `lotar.boardColumns::@all` holds the status columns, not card fields).
+    - **Task list**: **Project** column after the ID, on by default for all projects, sorts by project (server `sort_by=project`). Phone rows label it "Project".
+    - `useColumns.ts`: new `allProjectsColumns` option. A selection saved before a column existed gets that column at its default (it is missing from the saved order), so existing all-projects boards show Project too; turned off, it stays off.
+    - **Changed behaviour**: the all-projects task list saved its columns under the first task's project (`projectOf(shownTasks[0])`), so they leaked into that project's list. It now has its own key `lotar.taskTable.columns::@all`: column choices made there start once from the defaults.
+    - Docs: `docs/help/serve.md` (Boards), `docs/help/preferences.md` (Tasks List, Narrow Screens).
+    - Screenshots (30 attached): `board-*`, `list-*` before/after, light/dark, 1920/1440/390; `board-single-after-*` shows no label on a single project's board. Seeded scratch workspace with projects "Staff" and "Quarter Inch Studio".
+    - Overlap with main: none (`git merge-tree` clean, no commits on main to these files). No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: 3d6edf85d
+      what: Project field on the all-projects board and list, docs, tests
+    checks:
+    - command: npm run lint:frontend
+      result: passed
+    - command: oxlint + eslint + prettier --check on changed files
+      result: passed
+    - command: vitest useColumns, BoardCardMeta, Board*, TaskTable*, TasksList*, taskSort, Calendar*, Sprints* (24 files, 349 tests)
+      result: passed
+    - command: browser screenshots, before/after, light/dark, 1920/1440/390
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722e58ab67feefa30d4c0e27cf7039cff4950a787491390d80237a883ff386ef
+- attachment: board-after-dark-1440.e3beb965ab1ace4be19df98f55bdbe09.png
+- attachment: board-after-dark-1920.f23c36e92c6bad284d10cd4a4d215bd3.png
+- attachment: board-after-dark-390.0800c449ada7b402d255d543b76097c2.png
+- attachment: board-after-light-1440.1330c626a7a23cb784a837bd7510eb4c.png
+- attachment: board-after-light-1920.3f3e958cf25196a0cbca01801fcb8962.png
+- attachment: board-after-light-390.4accb9a3d771ecab101b987e960f9530.png
+- attachment: board-before-dark-1440.84e121da75429b30340229d76235dc6c.png
+- attachment: board-before-dark-1920.a15e8fa956469e3e29261867ed497580.png
+- attachment: board-before-dark-390.b0b31857017e12f6b78a4c2cc1d28f44.png
+- attachment: board-before-light-1440.a81741236766e304f8bf7696ffced716.png
+- attachment: board-before-light-1920.dcbe4c59ee70e0ed1cbe23863c3da28a.png
+- attachment: board-before-light-390.8c433e895ec070d2d40b15d21bc32b6b.png
+- attachment: board-single-after-dark-1440.1ead2b700b6dc55e6b0efba55c4fc47a.png
+- attachment: board-single-after-dark-1920.fdd4e2ddf36b398de701f8942f3e75a6.png
+- attachment: board-single-after-dark-390.1d52e21aea3809619e29ea8b5d942373.png
+- attachment: board-single-after-light-1440.99998d0efdc1d02707bf76e28e82e979.png
+- attachment: board-single-after-light-1920.e6603f49290a435c1aa456a9eb0327d7.png
+- attachment: board-single-after-light-390.46a02787c18933815830c8acf72a48ad.png
+- attachment: list-after-dark-1440.39a265fb172cb46b2e0f009f336de10e.png
+- attachment: list-after-dark-1920.e5876183f5b9f53b6072e158bf6e549b.png
+- attachment: list-after-dark-390.d98eecb9a27157217ca6947ae4630ee5.png
+- attachment: list-after-light-1440.07e8f3d5f48a44bd9b46d68ceeac9fb2.png
+- attachment: list-after-light-1920.98049a916a8b863f54851d89f3cff5e0.png
+- attachment: list-after-light-390.5981bd30d590c3f186a653132e163ded.png
+- attachment: list-before-dark-1440.bd108bf414e5aafb41466ba61d8b4be8.png
+- attachment: list-before-dark-1920.fd8c33b5c0557ed01537b8d448166c51.png
+- attachment: list-before-dark-390.3cf993577e828b02299d4c49920963ba.png
+- attachment: list-before-light-1440.fdf4b08be5fe846c9caae08077b5d997.png
+- attachment: list-before-light-1920.e9d8c5f393eed62b783d5d4e236394df.png
+- attachment: list-before-light-390.b8fd4b4e26b5a3d3ea884ae9e2418133.png
+description: |-
+  Owner 2026-12-14, on the board with no project selected filtered to status:HelpNeeded: "the board view without a project selected doesn't indicate which project it belongs to. I can deduct from the ticket prefix which project it belongs to, but there should probably be a better way to show that info."
+
+  Today BoardCard.vue/BoardCardMeta.vue offer no project field (id, title, priority, status, assignee, reporter, task_type, tags, effort, due_date, sprints, relationships, attachments, modified); only Group by → Project shows it.
+
+  ## Done when
+  - [ ] On the board of all projects, each card shows its project's name (a small label, e.g. "Staff" or "Quarter Inch Studio"), on by default there and off on a single project's board.
+  - [ ] **Fields** offers "Project" to turn it on or off, saved like the other card fields (lotar.boardColumns::@all).
+  - [ ] The task list of all projects gets the same as a column if it doesn't have one.
+  - [ ] Before/after screenshots on desktop and phone width; docs/help/serve.md and preferences.md say it.
+tags:
+- ui
+history:
+- at: 2026-12-14T21:42:36.528334+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-14T21:43:05.556253+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T21:43:06.856195+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722e58ab67feefa30d4c0e27cf7039cff4950a787491390d80237a883ff386ef
+- at: 2026-12-14T21:44:19.408698+00:00
+  actor: claude
+  changes:
+  - field: priority
+    old: Medium
+    new: High
+- at: 2026-12-14T21:50:36.306255+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-14T21:50:36.493174+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.e3beb965ab1ace4be19df98f55bdbe09.png
+- at: 2026-12-14T21:50:36.592494+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.f23c36e92c6bad284d10cd4a4d215bd3.png
+- at: 2026-12-14T21:50:36.695910+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.0800c449ada7b402d255d543b76097c2.png
+- at: 2026-12-14T21:50:36.802502+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.1330c626a7a23cb784a837bd7510eb4c.png
+- at: 2026-12-14T21:50:36.899103+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.3f3e958cf25196a0cbca01801fcb8962.png
+- at: 2026-12-14T21:50:36.988432+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.4accb9a3d771ecab101b987e960f9530.png
+- at: 2026-12-14T21:50:37.080271+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.84e121da75429b30340229d76235dc6c.png
+- at: 2026-12-14T21:50:37.173893+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.a15e8fa956469e3e29261867ed497580.png
+- at: 2026-12-14T21:50:37.270407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.b0b31857017e12f6b78a4c2cc1d28f44.png
+- at: 2026-12-14T21:50:37.361526+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.a81741236766e304f8bf7696ffced716.png
+- at: 2026-12-14T21:50:37.454831+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.dcbe4c59ee70e0ed1cbe23863c3da28a.png
+- at: 2026-12-14T21:50:37.544385+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.8c433e895ec070d2d40b15d21bc32b6b.png
+- at: 2026-12-14T21:50:37.635465+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-single-after-dark-1440.1ead2b700b6dc55e6b0efba55c4fc47a.png
+- at: 2026-12-14T21:50:37.723773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-single-after-dark-1920.fdd4e2ddf36b398de701f8942f3e75a6.png
+- at: 2026-12-14T21:50:37.809780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-single-after-dark-390.1d52e21aea3809619e29ea8b5d942373.png
+- at: 2026-12-14T21:50:37.899548+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-single-after-light-1440.99998d0efdc1d02707bf76e28e82e979.png
+- at: 2026-12-14T21:50:37.987375+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-single-after-light-1920.e6603f49290a435c1aa456a9eb0327d7.png
+- at: 2026-12-14T21:50:38.079536+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-single-after-light-390.46a02787c18933815830c8acf72a48ad.png
+- at: 2026-12-14T21:50:38.167740+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-dark-1440.39a265fb172cb46b2e0f009f336de10e.png
+- at: 2026-12-14T21:50:38.257673+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-dark-1920.e5876183f5b9f53b6072e158bf6e549b.png
+- at: 2026-12-14T21:50:38.352427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-dark-390.d98eecb9a27157217ca6947ae4630ee5.png
+- at: 2026-12-14T21:50:38.450225+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-light-1440.07e8f3d5f48a44bd9b46d68ceeac9fb2.png
+- at: 2026-12-14T21:50:38.544678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-light-1920.98049a916a8b863f54851d89f3cff5e0.png
+- at: 2026-12-14T21:50:38.636598+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-after-light-390.5981bd30d590c3f186a653132e163ded.png
+- at: 2026-12-14T21:50:38.725305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-dark-1440.bd108bf414e5aafb41466ba61d8b4be8.png
+- at: 2026-12-14T21:50:38.817322+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-dark-1920.fd8c33b5c0557ed01537b8d448166c51.png
+- at: 2026-12-14T21:50:38.907428+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-dark-390.3cf993577e828b02299d4c49920963ba.png
+- at: 2026-12-14T21:50:38.997425+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-light-1440.fdf4b08be5fe846c9caae08077b5d997.png
+- at: 2026-12-14T21:50:39.084210+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-light-1920.e9d8c5f393eed62b783d5d4e236394df.png
+- at: 2026-12-14T21:50:39.173439+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:list-before-light-390.b8fd4b4e26b5a3d3ea884ae9e2418133.png
+- at: 2026-12-14T21:51:03.848650+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+fix_provider: claude

@@ -951,6 +951,133 @@ describe('TaskStore', () => {
             query.release()
         })
 
+        it('a windowed query loads only its rows in one request, keyed apart from the full query (DEV-1363)', async () => {
+            const full = store.getQuery({ project: 'W' })
+            const page = store.getQuery({ project: 'W' }, { window: { offset: 50, limit: 25 } })
+            expect(page.key).not.toBe(full.key)
+            expect(store.getQuery({ project: 'W' }, { window: { offset: 75, limit: 25 } }).key).not.toBe(page.key)
+
+            mockClient.listTasks.mockResolvedValueOnce({ total: 120, limit: 25, offset: 50, tasks: [makeTask('W-51')] })
+            await page.refresh()
+
+            expect(mockClient.listTasks).toHaveBeenCalledTimes(1)
+            expect(mockClient.listTasks).toHaveBeenCalledWith({ project: 'W', limit: 25, offset: 50 })
+            expect(page.tasks.value.map((t) => t.id)).toEqual(['W-51'])
+            expect(page.total.value).toBe(120)
+            expect(full.hasSnapshot.value).toBe(false)
+        })
+
+        describe('a retained window places SSE changes by `ids=` (DEV-1363)', () => {
+            const ids = (page: { tasks: { value: TaskDTO[] } }) => page.tasks.value.map((t) => t.id)
+            async function loadWindow(rows: string[], total: number) {
+                const page = store.getQuery({ status: ['Todo'] }, { window: { offset: 2, limit: 3 } })
+                page.retain()
+                mockClient.listTasks.mockResolvedValueOnce(
+                    listResponse(
+                        rows.map((id) => makeTask(id)),
+                        total,
+                    ),
+                )
+                await page.refresh()
+                mockClient.listTasks.mockClear()
+                return page
+            }
+
+            it('a changed row in place asks only for it and the first unchanged row', async () => {
+                const page = await loadWindow(['T-3', 'T-4', 'T-5'], 10)
+                fireEvent('task_updated', makeTask('T-3', { title: 'renamed' }))
+                mockClient.listTasks.mockResolvedValueOnce({
+                    ...listResponse([makeTask('T-3', { title: 'renamed' }), makeTask('T-4')], 10),
+                    positions: { 'T-3': 2, 'T-4': 3 },
+                })
+                await vi.advanceTimersByTimeAsync(300)
+                await vi.waitFor(() => expect(page.tasks.value[0]?.title).toBe('renamed'))
+                expect(mockClient.listTasks).toHaveBeenCalledTimes(1)
+                expect(mockClient.listTasks).toHaveBeenCalledWith({ status: ['Todo'], ids: 'T-3,T-4' })
+                expect(ids(page)).toEqual(['T-3', 'T-4', 'T-5'])
+                page.release()
+            })
+
+            it('a row that moves within the page is placed without a reload', async () => {
+                const page = await loadWindow(['T-3', 'T-4', 'T-5'], 10)
+                fireEvent('task_updated', makeTask('T-3', { title: 'later' }))
+                mockClient.listTasks.mockResolvedValueOnce({
+                    ...listResponse([makeTask('T-3', { title: 'later' }), makeTask('T-4')], 10),
+                    positions: { 'T-3': 4, 'T-4': 2 },
+                })
+                await vi.advanceTimersByTimeAsync(300)
+                await vi.waitFor(() => expect(ids(page)).toEqual(['T-4', 'T-5', 'T-3']))
+                expect(mockClient.listTasks).toHaveBeenCalledTimes(1)
+                page.release()
+            })
+
+            it('a row that leaves the filter reloads the page after a second miss: the next task was never loaded', async () => {
+                const page = await loadWindow(['T-3', 'T-4', 'T-5'], 10)
+                fireEvent('task_updated', makeTask('T-4', { status: 'Done' }))
+                const miss = { ...listResponse([makeTask('T-3')], 9), positions: { 'T-3': 2 } }
+                mockClient.listTasks.mockResolvedValueOnce(miss).mockResolvedValueOnce(miss)
+                mockClient.listTasks.mockResolvedValueOnce(
+                    listResponse(
+                        ['T-3', 'T-5', 'T-6'].map((id) => makeTask(id)),
+                        9,
+                    ),
+                )
+                await vi.advanceTimersByTimeAsync(300)
+                await vi.advanceTimersByTimeAsync(1500)
+                await vi.advanceTimersByTimeAsync(1500)
+                await vi.waitFor(() => expect(ids(page)).toEqual(['T-3', 'T-5', 'T-6']))
+                expect(mockClient.listTasks).toHaveBeenCalledTimes(3)
+                expect(mockClient.listTasks).toHaveBeenNthCalledWith(1, { status: ['Todo'], ids: 'T-4,T-3' })
+                expect(mockClient.listTasks).toHaveBeenNthCalledWith(2, { status: ['Todo'], ids: 'T-4,T-3' })
+                expect(mockClient.listTasks).toHaveBeenLastCalledWith({ status: ['Todo'], limit: 3, offset: 2 })
+                expect(page.total.value).toBe(9)
+                page.release()
+            })
+
+            it('a gap a later change fills is placed by the next `ids=`, without a reload', async () => {
+                const page = await loadWindow(['T-3', 'T-4', 'T-5'], 10)
+                // T-6 was written before the server answered, its event comes after.
+                fireEvent('task_updated', makeTask('T-4', { title: 'first' }))
+                mockClient.listTasks.mockResolvedValueOnce({
+                    ...listResponse([makeTask('T-4', { title: 'first' }), makeTask('T-3')], 10),
+                    positions: { 'T-4': 0, 'T-3': 3 },
+                })
+                await vi.advanceTimersByTimeAsync(300)
+                fireEvent('task_updated', makeTask('T-6', { title: 'second' }))
+                mockClient.listTasks.mockResolvedValueOnce({
+                    ...listResponse([makeTask('T-6', { title: 'second' }), makeTask('T-4', { title: 'first' })], 10),
+                    positions: { 'T-6': 2, 'T-4': 0, 'T-3': 3 },
+                })
+                await vi.advanceTimersByTimeAsync(1500)
+                await vi.waitFor(() => expect(ids(page)).toEqual(['T-6', 'T-3', 'T-5']))
+                expect(mockClient.listTasks).toHaveBeenCalledTimes(2)
+                expect(mockClient.listTasks).toHaveBeenLastCalledWith({ status: ['Todo'], ids: 'T-4,T-6,T-3' })
+                page.release()
+            })
+
+            it('a task that enters before the page reloads it', async () => {
+                const page = await loadWindow(['T-3', 'T-4', 'T-5'], 10)
+                fireEvent('task_updated', makeTask('T-0', { status: 'Todo' }))
+                const miss = {
+                    ...listResponse([makeTask('T-0'), makeTask('T-3')], 11),
+                    positions: { 'T-0': 0, 'T-3': 3 },
+                }
+                mockClient.listTasks.mockResolvedValueOnce(miss).mockResolvedValueOnce(miss)
+                mockClient.listTasks.mockResolvedValueOnce(
+                    listResponse(
+                        ['T-2', 'T-3', 'T-4'].map((id) => makeTask(id)),
+                        11,
+                    ),
+                )
+                await vi.advanceTimersByTimeAsync(300)
+                await vi.advanceTimersByTimeAsync(1500)
+                await vi.advanceTimersByTimeAsync(1500)
+                await vi.waitFor(() => expect(ids(page)).toEqual(['T-2', 'T-3', 'T-4']))
+                expect(mockClient.listTasks).toHaveBeenCalledTimes(3)
+                page.release()
+            })
+        })
+
         it('released queries are not refreshed by SSE events', async () => {
             const query = store.getQuery({ project: 'LIVE' })
             mockClient.listTasks.mockResolvedValueOnce(listResponse([makeTask('L-1')]))

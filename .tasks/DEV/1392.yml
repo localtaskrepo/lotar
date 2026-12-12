@@ -5,7 +5,7 @@ type: Chore
 reporter: antigravity
 assignee: mallox
 created: 2026-12-13T20:50:17.550271+00:00
-modified: 2026-12-14T20:34:09.034352+00:00
+modified: 2026-12-14T21:36:35.843286+00:00
 relationships:
   blocks:
   - DEV-1387
@@ -29,10 +29,14 @@ relationships:
   - DEV-1380
   - DEV-1400
   - DEV-1395
+  - DEV-1364
 comments:
 - date: 2026-12-14T20:34:08.275648+00:00
   author: claude
   text: 'Version bump a2bf8755a pushed with aa15db452 (DEV-1400). Record: added DEV-1356, DEV-1387, DEV-1395, DEV-1400 (merged since v0.16.17, in no release). Waiting for Quality Assurance.'
+- date: 2026-12-14T21:36:35.843286+00:00
+  author: claude
+  text: QA green on a2bf8755a (run for the bump commit). Signed tag v0.16.18 on a2bf8755a pushed; lotar release release 0.16.18 done. Release run 49398889971 in progress.
 releases:
 - 32
 description: |-
@@ -146,3 +150,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1395"]}'
+- at: 2026-12-14T21:01:24.430861+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1364"]}'

@@ -88,11 +88,11 @@
             v-if="bulk"
             class="muted tasks-toolbar-selected"
             role="status"
-            :aria-label="`Selected ${selectedIds.length} of ${totalCount}`"
-            title="Selection is preserved across pages, and cleared when filters change."
+            :aria-label="`Selected ${scopedSelection.length} of ${shownCount}`"
+            title="Selection covers the rows on this page, and is cleared when the page or filters change."
           >
             <span class="tasks-toolbar-selected__label">Selected:</span>
-            {{ selectedIds.length }} / {{ totalCount }}
+            {{ scopedSelection.length }} / {{ shownCount }}
           </span>
           <div v-if="bulk" class="bulk-menu-wrapper">
             <UiButton
@@ -597,6 +597,12 @@ const tasksQuery = shallowRef<TaskQueryHandle | null>(null)
 let activeQueryHandle: TaskQueryHandle | null = null
 function adoptQuery(handle: TaskQueryHandle) {
   if (activeQueryHandle?.key === handle.key) return
+  // DEV-1363: the query is the shown page, and bulk actions act on its rows
+  // only: a selection does not follow the user to another page.
+  const nextIds = new Set(handle.ids.value)
+  if (selectedIds.value.some((id) => !nextIds.has(id))) {
+    selectedIds.value = selectedIds.value.filter((id) => nextIds.has(id))
+  }
   activeQueryHandle?.release()
   activeQueryHandle = handle
   handle.retain()
@@ -640,9 +646,11 @@ function clampPageLimit(value: number): number {
   return Math.min(MAX_PAGE_LIMIT, Math.max(1, normalized))
 }
 
+// A huge URL offset stays a plain decimal (`1e+24` is not a number to the
+// API); the clamp against the server's total then loads the last page.
 function clampOffset(value: number): number {
   const normalized = Number.isFinite(value) ? Math.floor(value) : 0
-  return Math.max(0, normalized)
+  return Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, normalized))
 }
 
 const { add: addActivity, markTaskTouch, removeTaskTouch, touches: activityTouches } = useActivity()
@@ -852,20 +860,17 @@ const filterOptions = useFilterOptions(
     versionFields: () => versionFields.value,
   },
 )
+// DEV-1363: the query is the shown page (`limit`/`offset` on the server).
 const shownTasks = computed(() => {
   const ranks = tasksQuery.value?.ranks.value
   const items = queryTasks.value
-  const all =
-    ranks && ranks.size
-      ? [...items].sort((a, b) => {
-          const ra = ranks.get(a.id) ?? Number.MAX_SAFE_INTEGER
-          const rb = ranks.get(b.id) ?? Number.MAX_SAFE_INTEGER
-          return ra - rb
-        })
-      : items
-  const start = pageOffset.value
-  const end = start + pageLimit.value
-  return all.slice(start, end)
+  return ranks && ranks.size
+    ? [...items].sort((a, b) => {
+        const ra = ranks.get(a.id) ?? Number.MAX_SAFE_INTEGER
+        const rb = ranks.get(b.id) ?? Number.MAX_SAFE_INTEGER
+        return ra - rb
+      })
+    : items
 })
 const shownCount = computed(() => shownTasks.value.length)
 const totalCount = computed(() => tasksQuery.value?.total.value ?? 0)
@@ -873,19 +878,6 @@ const pageStart = computed(() => (totalCount.value > 0 ? pageOffset.value + 1 : 
 const pageEnd = computed(() => Math.min(pageOffset.value + shownCount.value, totalCount.value))
 const hasTasks = computed(() => shownCount.value > 0)
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageLimit.value)))
-
-async function syncPaginationUrl(nav: 'push' | 'replace' = 'push') {
-  const q: Record<string, string> = { ...filter.value, ...overlayQuery(route.query) }
-  if (pageOffset.value > 0) q.offset = String(pageOffset.value)
-  else delete q.offset
-  suppressRouteSync = true
-  try {
-    if (nav === 'replace') await router.replace({ path: '/', query: q })
-    else await router.push({ path: '/', query: q })
-  } finally {
-    suppressRouteSync = false
-  }
-}
 
 function cancelPendingFilterApply() {
   // Explicit pagination wins over a pending debounced re-apply: the route
@@ -900,8 +892,7 @@ function cancelPendingFilterApply() {
 async function goToPage(page: number) {
   const clamped = Math.max(1, Math.min(page, totalPages.value))
   cancelPendingFilterApply()
-  pageOffset.value = (clamped - 1) * pageLimit.value
-  await syncPaginationUrl()
+  await applyFilter(filter.value, 'push', { offset: (clamped - 1) * pageLimit.value })
 }
 
 function onFilterUpdate(v: Record<string, string>) {
@@ -955,6 +946,9 @@ async function applyFilter(raw: Record<string, string>, nav: NavMode = 'push', p
   }
 
   if (disposed) return
+  // DEV-1363: switch to the new page's query together with the offset, so the
+  // range above never labels the previous page's rows while config loads.
+  adoptQuery(store.getQuery(builtFilter, { window: { offset: pageOffset.value, limit: pageLimit.value } }))
 
   if (nav === 'replace') {
     suppressRouteSync = true
@@ -977,11 +971,10 @@ async function applyFilter(raw: Record<string, string>, nav: NavMode = 'push', p
   if (disposed || request !== filterGeneration) return
   await refreshConfig(serverFilter.project)
   if (disposed || request !== filterGeneration) return
-  // DEV-65: adopt the keyed query for this server filter. The store rejects
-  // stale completions per query; the queue below still serializes our own
-  // hydrations so an older query cannot replace a newer result after
-  // selection is enabled.
-  adoptQuery(store.getQuery(serverFilter))
+  // DEV-65: the keyed query for this server filter was adopted above. The
+  // store rejects stale completions per query; the queue below still
+  // serializes our own hydrations so an older query cannot replace a newer
+  // result after selection is enabled.
   hydrateQueue = hydrateQueue
     .catch(() => {})
     .then(async () => {
@@ -990,18 +983,18 @@ async function applyFilter(raw: Record<string, string>, nav: NavMode = 'push', p
     })
   await hydrateQueue
   if (disposed || request !== filterGeneration) return
-  if (!error.value) loadedFilterGeneration.value = request
+  if (error.value) return
+  loadedFilterGeneration.value = request
+  await reconcileOffset(raw)
+}
 
-  const currentTotal = totalCount.value
-  if (currentTotal > 0 && pageOffset.value >= currentTotal) {
-    const lastOffset = Math.max(0, Math.floor((currentTotal - 1) / pageLimit.value) * pageLimit.value)
-    if (lastOffset !== pageOffset.value) {
-      await applyFilter(raw, 'replace', { offset: lastOffset })
-      return
-    }
-  }
-
-  if (disposed) return
+// An offset past the end (a URL `offset=`, or rows that left the filter on a
+// live update) loads the last page; no rows at all load page 1 (DEV-1363).
+async function reconcileOffset(raw: Record<string, string>) {
+  const total = totalCount.value
+  if (pageOffset.value === 0 || pageOffset.value < total) return
+  const lastOffset = total > 0 ? Math.floor((total - 1) / pageLimit.value) * pageLimit.value : 0
+  await applyFilter(raw, 'replace', { offset: lastOffset })
 }
 
 async function retry() {
@@ -1945,6 +1938,27 @@ onMounted(() => {
   document.addEventListener('keydown', onDocumentKeydownForBulkMenu)
 })
 
+// A selected row that leaves the shown page on a live refresh leaves the
+// selection too (DEV-1363).
+watch(
+  () => tasksQuery.value?.ids.value,
+  (ids) => {
+    if (!ids || !selectionReady.value) return
+    const shown = new Set(ids)
+    if (selectedIds.value.some((id) => !shown.has(id))) {
+      selectedIds.value = selectedIds.value.filter((id) => shown.has(id))
+    }
+  },
+)
+
+// A live refresh that empties the shown page moves to the last page.
+watch(totalCount, () => {
+  if (!selectionReady.value || loading.value) return
+  reconcileOffset(filter.value).catch((err) => {
+    console.warn('Failed to load the last page', err)
+  })
+})
+
 watch(selectedIds, (value) => {
   if (!value.length) closeBulkMenu()
 })
@@ -1999,8 +2013,7 @@ onMounted(() => {
     const preferredLimit = clampPageLimit(readTasksPageSizePreference())
     if (preferredLimit === pageLimit.value) return
     pageLimit.value = preferredLimit
-    pageOffset.value = 0
-    syncPaginationUrl('replace').catch((err) => {
+    applyFilter(filter.value, 'replace', { resetOffset: true }).catch((err) => {
       console.warn('Failed to sync URL after page size change', err)
     })
   })

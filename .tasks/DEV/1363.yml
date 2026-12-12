@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-14T20:43:58.151398+00:00
+modified: 2026-12-14T21:54:50.107671+00:00
 relationships:
   related:
   - DEV-1359
@@ -396,6 +396,142 @@ comments:
       result: not_run
       reason: verified on local perf fixture only; standards live check runs after merge
     next: Merge branch agent/DEV-1363 (f38fd7ea7)
+- date: 2026-12-14T21:01:45.427938+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/49388335940 failed on `e692bb25eeda`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 49388335940 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7087460Z [perf-budget] OK      insights page, repeated requests                   0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7087818Z [perf-budget] OK      agents page, first data                        159ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7088345Z [perf-budget] OK      agents page, requests                              7 limit 7 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7088886Z [perf-budget] OK      agents page, repeated requests                     0 limit 0 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7089454Z [perf-budget] OK      automations page, first data                   192ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7090039Z [perf-budget] OK      automations page, requests                         7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7090753Z [perf-budget] OK      automations page, repeated requests                0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7091311Z [perf-budget] OK      sync page, first data                          110ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7092056Z [perf-budget] OK      sync page, requests                                8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7092631Z [perf-budget] OK      sync page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7093183Z [perf-budget] OK      scan page, first data                          115ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7093710Z [perf-budget] OK      scan page, requests                                5 limit 5 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7094249Z [perf-budget] OK      scan page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7094804Z [perf-budget] OK      config page, first data                        151ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7095346Z [perf-budget] OK      config page, requests                              7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7095887Z [perf-budget] OK      config page, repeated requests                     0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7096497Z [perf-budget] OK      task panel page, first data                    330ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7097045Z [perf-budget] OK      task panel page, requests                         15 limit 15 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7097596Z [perf-budget] OK      task panel page, repeated requests                 0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:31.7097882Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:32.2297430Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 47143^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:32.2298305Z    ^[[32m✓^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:32.2298997Z      ^[[33m^[[2m✓^[[22m^[[39m keeps the main endpoints and pages under their budgets^[[33m 47141^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5466367Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-activity.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 2048^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5467400Z    ^[[32m✓^[[39m UI agent activity indicator ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5467943Z      ^[[33m^[[2m✓^[[22m^[[39m shows while a job runs and disappears when it finishes^[[33m 2046^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5518719Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5520049Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5520777Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5522976Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.live-update-requests.smoke.spec.ts^[[2m > ^[[22mlive task updates on open pages (DEV-1365)^[[2m > ^[[22mcosts each open page at most one small request per task update\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5528395Z ^[[31m^[[1mAssertionError^[[22m: tasks sent more than the changed tasks: expected [ …(2) ] to deeply equal []^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5529195Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5529615Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5529938Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5530112Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5532056Z ^[[32m- []^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5532754Z ^[[31m+ [^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5533234Z ^[[31m+   \"/api/tasks/list?order=desc&project=LSUL&limit=50&offset=0\",^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5533763Z ^[[31m+   \"/api/tasks/list?order=desc&project=LSUL&limit=50&offset=0\",^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5534099Z ^[[31m+ ]^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5534216Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5534576Z ^[[36m ^[[2m❯^[[22m tests/ui.live-update-requests.smoke.spec.ts:^[[2m135:83^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5566348Z     ^[[90m133|^[[39m                             (url) => !/^\\/api\\/(tasks\\/list|releases\\/…\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5566922Z     ^[[90m134|^[[39m                         )^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5567452Z     ^[[90m135|^[[39m                         expect(other, `${page} sent more than the chan…\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5568049Z     ^[[90m   |^[[39m                                                                                   ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5568519Z     ^[[90m136|^[[39m                     }\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5568910Z     ^[[90m137|^[[39m                 })^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5569424Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5570028Z ^[[90m ^[[2m❯^[[22m tests/ui.live-update-requests.smoke.spec.ts:^[[2m83:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5570360Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5570881Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5571081Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5572554Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5576676Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m127 passed^[[39m^[[22m^[[90m (128)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5578910Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m438 passed^[[39m^[[22m^[[90m (439)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5579220Z ^[[2m   Start at ^[[22m 20:58:12\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5583199Z ^[[2m   Duration ^[[22m 201.62s^[[2m (tests 87%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.5592063Z \nSmoke Tests\tRun smoke suite\t2026-12-14T21:01:34.6191874Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebased `agent/DEV-1363` onto `main` (`a2bf8755a78a`): `e692bb25eeda`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49388335940'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49388335940'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49388335940'
+    next: The merge agent takes over in a new session
+- date: 2026-12-14T21:02:10.403680+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch fails DEV-1365's live-update smoke on CI, twice. Not merged. This is the second failed merge on this ticket, so it comes to you.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/49388335940 on `e692bb25e` (rebased on main `a2bf8755a`): 438 smoke tests passed, 1 failed. Main's own run passed (`49386336624`).
+    - Failing test: `smoke/tests/ui.live-update-requests.smoke.spec.ts:135`. After 6 ticket updates the task list sent `/api/tasks/list?...&limit=50&offset=0` twice. DEV-1365 allows only `tasks/list?ids=` requests, meaning only the changed tickets.
+    - Cause: the two tickets ask for different things. This ticket's Done-when says "Live updates (SSE) reload only the shown page". `view/composables/useTaskStore.ts` does that by marking a windowed query `exact = false` (lines ~700, ~1006), so every SSE burst reloads the whole page. DEV-1365 says an open page fetches only the changed tickets.
+    - Lint and `test:agent` passed in that CI run. Only smoke failed.
+    - The fix agent's targeted smoke run (#18) and the review's (#19) didn't include this spec.
+- date: 2026-12-14T21:02:11.199+00:00
+  author: claude
+  text: |-
+    Task list live updates: the paged list reloads its whole page per SSE burst, DEV-1365's smoke allows only changed-ticket requests. Which way?
+
+    Options:
+    - patch-ids: Fix agent patches changed rows by ids=, reloads the page only when a row enters/leaves or moves (recommended)
+    - allow-page: Relax DEV-1365's smoke to allow one page reload per burst for the task list
+  question:
+    options:
+    - key: patch-ids
+      label: Fix agent patches changed rows by ids=, reloads the page only when a row enters/leaves or moves
+    - key: allow-page
+      label: Relax DEV-1365's smoke to allow one page reload per burst for the task list
+    recommended: patch-ids
+- date: 2026-12-14T21:20:47.973736+00:00
+  author: mallox
+  text: |-
+    Answer: patch-ids (Fix agent patches changed rows by ids=, reloads the page only when a row enters/leaves or moves)
+
+    (answered in INBOX-3782)
+  answer:
+    to: 2026-12-14T21:02:11.199+00:00
+    choice:
+    - patch-ids
+    note: (answered in INBOX-3782)
+- date: 2026-12-14T21:30:57.993383+00:00
+  author: claude
+  text: |-
+    Done as you chose (patch-ids): the task list now updates changed rows by `ids=` and reloads its page only when it can't place them.
+
+    - How: a burst of changes asks `ids=` for the changed tickets plus the page's first unchanged row. Unchanged tickets keep their order, so their new places follow from that row's new position. Changed rows go where the server puts them. A moved row that stays on the page needs no reload.
+    - When a page place holds a ticket the list never loaded (one entered or left the filter before or on the page), it asks `ids=` once more with the events that came in meanwhile, then reloads the page. The retry exists because an agent's next write can reach the server before its event reaches the browser. Without it, DEV-1365's test reloaded 5 of 6 runs.
+    - Code: `placeWindow` and `runIdsRequest` in `view/composables/useTaskStore.ts`. 5 unit tests in `view/__tests__/useTaskStore.spec.ts` replace the old "reload the window" test.
+    - `smoke/tests/ui.live-update-requests.smoke.spec.ts`: the task list sent only 2 `ids=` requests for 6 updates, with no page reload.
+    - "task list, all projects page" showed first data in 412 ms.
+  report:
+    commits:
+    - hash: c6fbb3b03
+      what: task list patches live changes by ids= (patch-ids), rebased onto main d894846f4
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent (useTaskStore + 3 TasksList specs, 125 tests)
+      result: passed
+    - command: npm run test:smoke:agent ui.live-update-requests
+      result: passed
+      reason: 5 of 5 runs alone, once more in the batch
+    - command: npm run test:smoke:agent (filter-autocomplete, perf.budgets, board-done-paging, board-all-projects)
+      result: passed
+    - command: first rows under 1 s on the standards server
+      result: not_run
+      reason: build not deployed there
+    next: Review, then merge
+- date: 2026-12-14T21:39:35.803323+00:00
+  author: antigravity
+  text: |-
+    Review: passed. Commit `c6fbb3b03` cleanly implements the owner's `patch-ids` decision on top of `main` (`d894846f4`), with all targeted lint, unit, smoke, and live UI checks passing.
+
+    - **Code & diff check:** Reviewed `d894846f4..c6fbb3b03` across all 7 changed files and recent `main` commits (`DEV-1400`, `DEV-1355`, `DEV-1365`, `DEV-1359`). In `view/composables/useTaskStore.ts`, `runIdsRequest` + `placeWindow` patch windowed task-list rows via `ids=` using the first unchanged row as an anchor, retry once (`windowMissed`) when a write outruns its SSE event, and fall back to reloading only the shown page when an unloaded row enters/leaves or all rows change. `view/__tests__/useTaskStore.spec.ts` adds 5 unit tests covering each case.
+    - **Checks rerun:**
+      - `node ~/Development/standards/scripts/worktree.ts create` passed.
+      - `npm run lint:agent` passed (retried outside sandbox after `sccache` `Operation not permitted`).
+      - `npm run test:ui:agent` on `useTaskStore.spec.ts` + 3 `TasksList.*.spec.ts` files passed (`125/125`).
+      - `npm run test:smoke:agent` on `ui.live-update-requests`, `ui.filter-autocomplete`, `perf.budgets`, `ui.board-done-paging`, and `ui.board-all-projects` passed (`8/8`, retried outside sandbox after `target/web` `EPERM`). On `ui.live-update-requests`, `tasks` sent `2` `ids=` requests and `0` page reloads for 6 updates; `perf.budgets` passed (`task list page` `9/10` requests, `0` repeated, `1788ms`; `task list, all projects page` `9/10` requests, `0` repeated, `1897ms`).
+    - **UI review:** Read all 7 attached screenshots on `DEV-1363`. Started `target/debug/lotar serve` on a scratch workspace (120 tasks across `ALPHA`/`BETA`), verified `Tasks (1–50 / 120)` and `Tasks (51–100 / 120)` each issued one windowed `/api/tasks/list` request (`limit=50&offset=0`, `limit=50&offset=50`), and inspected fresh after-screenshots at 1920, 1440, and 390 px in light and dark mode (plus page 2). All toolbar controls remain reachable at 390 px with no visual regressions.
+    - **Findings / tickets filed:** None.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+      reason: retried outside sandbox after sccache Operation not permitted
+    - command: npm run test:ui:agent (4 changed specs, 125 tests)
+      result: passed
+    - command: npm run test:smoke:agent (5 targeted specs, 8 tests)
+      result: passed
+      reason: retried outside sandbox after target/web EPERM
+    - command: first rows under 1 s on standards server
+      result: not_run
+      reason: build not deployed there
+    next: Merge
+- date: 2026-12-14T21:54:50.107671+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    d894846f4 DEV-1399 Sidebar: the logo folds and unfolds the sidebar; the bottom Collapse button goes
+    6f1664a2b DEV-1364 Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server
+    ```.
+
+    - Rebase onto `main` changed nothing (`c6fbb3b0305b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `c6fbb3b0305b`: https://github.com/localtaskrepo/lotar/actions/runs/49399904822
+    - Fast-forwarded `main` to `c6fbb3b0305b`
+    - Amended the pending `.tasks` changes into the merged commit: `8c688cd6a3e6`
+  report:
+    commits:
+    - hash: c6fbb3b03
+      what: 'DEV-1363 All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49399904822'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49399904822'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49399904822'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
 - attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
@@ -428,9 +564,7 @@ tags:
 - web-ui
 - perf
 - ui
-- live-pending
 - automation-limit-reached
-- retry-fix
 history:
 - at: 2026-12-12T20:10:50.889781+00:00
   actor: claude
@@ -738,4 +872,64 @@ history:
   - field: tags
     old: web-ui, perf, ui, live-pending, automation-limit-reached, retry-fix, review-passed
     new: web-ui, perf, ui, live-pending, automation-limit-reached, retry-fix
+- at: 2026-12-14T21:02:17.735935+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending, automation-limit-reached, retry-fix
+    new: web-ui, perf, ui, live-pending, automation-limit-reached
+- at: 2026-12-14T21:02:17.859579+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-14T21:02:17.990099+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending, automation-limit-reached
+    new: web-ui, perf, ui, automation-limit-reached
+- at: 2026-12-14T21:20:49.203712+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-14T21:20:55.241133+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T21:31:10.769636+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-14T21:39:41.402099+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, automation-limit-reached
+    new: web-ui, perf, ui, automation-limit-reached, review-passed
+- at: 2026-12-14T21:39:52.575638+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, perf, ui, automation-limit-reached, review-passed
+    new: web-ui, perf, ui, automation-limit-reached
 fix_provider: claude

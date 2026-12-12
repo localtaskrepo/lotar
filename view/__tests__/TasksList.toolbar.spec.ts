@@ -256,6 +256,25 @@ describe('TasksList toolbar actions', () => {
         wrapper.unmount()
     })
 
+    it('drops a selected row from the selection and its badge when a live update removes it', async () => {
+        _tasksItems.value = [baseTask({ id: 'PRJ-1' }), baseTask({ id: 'PRJ-2' })]
+        const wrapper = await mountSettled()
+        await wrapper.find('button[aria-label="Bulk select"]').trigger('click')
+        await flushPromises()
+        const vm = wrapper.vm as any
+        vm.setSelectedIds(['PRJ-1'])
+        await flushPromises()
+        expect(wrapper.find('.tasks-toolbar-selected').text()).toContain('1 / 2')
+
+        // DEV-1363: another session deletes the selected row.
+        _tasksItems.value = [baseTask({ id: 'PRJ-2' })]
+        await flushPromises()
+        expect(vm.selectedIds).toEqual([])
+        expect(wrapper.find('.tasks-toolbar-selected').text()).toContain('0 / 1')
+        expect(wrapper.find('.tasks-toolbar-selected').attributes('aria-label')).toBe('Selected 0 of 1')
+        wrapper.unmount()
+    })
+
     it('toggling bulk on shows the selected-count badge and bulk menu control', async () => {
         _tasksItems.value = [baseTask({ id: 'PRJ-1' })]
         const wrapper = await mountSettled()
