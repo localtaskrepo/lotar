@@ -53,6 +53,7 @@ pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateReque
             fallback.provider = t3_provider_instance(std::mem::take(&mut fallback.provider));
         }
     }
+    resolve_model_names(config, &mut profile);
     if let Some(provider) = profile.provider.as_deref() {
         crate::services::agent_runner::validate_run_setting("provider", provider)?;
     }
@@ -85,6 +86,168 @@ pub(super) fn resolve_profile(config: &ResolvedConfig, req: &AgentJobCreateReque
         }
     }
     Ok(profile)
+}
+
+/// [`resolve_profile`] for a job the queue worker starts: a usage fallback
+/// the queue picked carries its model ID, resolved when it was picked, not
+/// a name to resolve again (DEV-1368).
+pub(super) fn resolve_queued_profile(
+    config: &ResolvedConfig,
+    req: &AgentJobCreateRequest,
+    queued: Option<&AgentQueueEntry>,
+) -> LoTaRResult<AgentProfileDetail> {
+    let mut profile = resolve_profile(config, req)?;
+    if let Some(fallback) = queued.and_then(|entry| entry.fallback.as_ref())
+        && req.model.as_deref() == Some(fallback.model.as_str())
+    {
+        profile.model = Some(fallback.model.clone());
+    }
+    Ok(profile)
+}
+
+/// The profile's `model` and its `usage_fallback` entries' models as model
+/// IDs: a name in `agent.models` resolves for the runner the job or entry
+/// runs on (DEV-1368). A headless entry runs on its own runner.
+pub(super) fn resolve_model_names(config: &ResolvedConfig, profile: &mut AgentProfileDetail) {
+    let runner = profile.runner.clone();
+    if let Some(model) = profile.model.as_deref() {
+        profile.model = Some(config.resolve_model(model, &runner).id);
+    }
+    let headless = headless_runner(&runner).is_some();
+    for fallback in profile.usage_fallback.iter_mut().flat_map(|fallbacks| fallbacks.entries_mut()) {
+        let entry_runner = if headless { canonical_provider(&fallback.provider).to_string() } else { runner.clone() };
+        fallback.model = config.resolve_model(&fallback.model, &entry_runner).id;
+    }
+}
+
+/// A configured profile's model as its jobs run it (DEV-1368): resolved
+/// through `agent.models` for the runner the job runs on, which a headless
+/// profile's `provider` switches. `None` when the profile names no model.
+pub fn profile_model(config: &ResolvedConfig, profile: &AgentProfileDetail) -> Option<crate::config::types::ResolvedModel> {
+    let mut profile = profile.clone();
+    switch_headless_runner(&mut profile);
+    profile.model.as_deref().map(|model| config.resolve_model(model, &profile.runner))
+}
+
+/// A provider as `avoid_author` and `fix_provider` compare it (DEV-1368):
+/// T3 Code's `claudeAgent` is `claude`, `agy` and Antigravity on another
+/// maker's model (`antigravity-3p`) are `antigravity`.
+pub(in crate::services) fn author_provider(provider: &str) -> String {
+    let provider = canonical_provider(provider.trim());
+    match provider {
+        "agy" | "antigravity-3p" => "antigravity".to_string(),
+        other => other.to_ascii_lowercase(),
+    }
+}
+
+/// Keep a job on a profile with `avoid_author` off the provider that wrote
+/// the ticket's last fix (`author`, the ticket's `fix_provider`, DEV-1368):
+/// the `usage_fallback` entries on it go, and when the profile's own
+/// provider is it, the job runs on the first entry left, in a fresh
+/// session. Returns the job log's note when it changed the profile; fails
+/// when no provider is left. A run's own provider (`run_provider`) wins.
+pub(super) fn avoid_author(profile: &mut AgentProfileDetail, agent: Option<&str>, author: Option<&str>, run_provider: bool) -> LoTaRResult<Option<String>> {
+    let Some(author) = author.map(author_provider).filter(|author| !author.is_empty()) else {
+        return Ok(None);
+    };
+    if run_provider || !profile.avoid_author.iter().any(|avoided| author_provider(avoided) == author) {
+        return Ok(None);
+    }
+    let name = agent.map_or_else(|| "its profile".to_string(), |agent| format!("@{agent}"));
+    let own = author_provider(&job_provider(profile));
+    let mut entries: Vec<_> = profile.usage_fallback.as_ref().map(|fallbacks| fallbacks.entries().to_vec()).unwrap_or_default();
+    let before = entries.len();
+    entries.retain(|entry| author_provider(&fallback_provider(profile, entry)) != author);
+    let dropped = before - entries.len();
+    let note = if own == author {
+        if entries.is_empty() {
+            return Err(LoTaRError::ValidationError(format!(
+                "{name} doesn't review a fix written on {author} (avoid_author), and it has no usage_fallback entry on another provider"
+            )));
+        }
+        let entry = entries.remove(0);
+        let note = format!(
+            "Runs on {name}'s usage fallback, {} with {}, not on {author}: the ticket's last fix ran on {author}, which {name} doesn't review (avoid_author).",
+            entry.provider, entry.model
+        );
+        profile.provider = Some(entry.provider);
+        profile.model = Some(entry.model);
+        profile.session = Some(crate::config::types::AgentSession::Fresh);
+        switch_headless_runner(profile);
+        note
+    } else if dropped > 0 {
+        format!("{name}'s usage fallback skips {author}: the ticket's last fix ran there, which {name} doesn't review (avoid_author).")
+    } else {
+        return Ok(None);
+    };
+    profile.usage_fallback = (!entries.is_empty()).then_some(crate::config::types::AgentUsageFallbacks::List(entries));
+    Ok(Some(note))
+}
+
+/// [`avoid_author`] for a job on `ticket_id`, with the ticket's
+/// `fix_provider`. Every path that picks a job's provider applies it
+/// first: a job's start, its preflight and the queue's route, before a
+/// hold or a full slot moves it to a usage fallback (DEV-1368).
+/// `run_provider`: the caller asked for a provider, not the queue.
+pub(super) fn avoid_ticket_author(
+    tasks_dir: &std::path::Path,
+    ticket_id: &str,
+    profile: &mut AgentProfileDetail,
+    agent: Option<&str>,
+    run_provider: bool,
+) -> LoTaRResult<Option<String>> {
+    if profile.avoid_author.is_empty() {
+        return Ok(None);
+    }
+    let author = fix_provider(&Storage::new(tasks_dir), ticket_id);
+    avoid_author(profile, agent, author.as_deref(), run_provider)
+}
+
+/// A t3 job takes T3 Code's default (`t3_default`) first, so
+/// [`avoid_ticket_author`] compares the provider the job would run on
+/// (DEV-1368).
+pub(super) fn route_profile(
+    tasks_dir: &std::path::Path,
+    ticket_id: &str,
+    profile: &mut AgentProfileDetail,
+    t3_default: Option<&crate::services::t3_thread_api::ModelSelection>,
+    agent: Option<&str>,
+    run_provider: bool,
+) -> LoTaRResult<Option<String>> {
+    if let Some(selection) = t3_default {
+        selection.apply(profile);
+    }
+    avoid_ticket_author(tasks_dir, ticket_id, profile, agent, run_provider)
+}
+
+/// Whether `avoid_author` may move a job on `ticket_id` off its provider:
+/// a t3 job then needs T3 Code's default provider to compare (DEV-1368).
+pub(super) fn avoids_ticket_author(tasks_dir: &std::path::Path, ticket_id: &str, profile: &AgentProfileDetail) -> bool {
+    !profile.avoid_author.is_empty() && fix_provider(&Storage::new(tasks_dir), ticket_id).is_some()
+}
+
+/// The ticket's `fix_provider` (DEV-1368), which the API leaves out.
+pub(super) fn fix_provider(storage: &Storage, ticket_id: &str) -> Option<String> {
+    let id = crate::storage::TaskId::parse(ticket_id).ok()?;
+    storage.get(&id.canonical(), &id.project)?.fix_provider
+}
+
+/// Write the provider a fix job ran on to its ticket's `fix_provider`
+/// (DEV-1368), before the job's end rules start its review. `provider` is
+/// the job's gate provider; one lotar can't tell (`t3`, empty) clears it.
+pub(super) fn record_fix_provider(tasks_dir: &std::path::Path, ticket_id: &str, provider: &str) -> LoTaRResult<()> {
+    let provider = author_provider(provider);
+    let provider = (!provider.is_empty() && provider != "t3").then_some(provider);
+    let mut storage = Storage::new(tasks_dir);
+    storage
+        .mutate_task(ticket_id, |task| {
+            if task.fix_provider == provider {
+                return Ok(false);
+            }
+            task.fix_provider = provider;
+            Ok(true)
+        })
+        .map(|_| ())
 }
 
 /// The T3 Code provider instance a t3 job's provider names: `claude` is
@@ -346,8 +509,9 @@ pub(super) fn review_stage_or_profile(stage: &str, agent: Option<&str>) -> bool 
 }
 
 /// T3 Code's default provider and model for a T3 job that names none,
-/// while a usage hold or `agent.provider_gate.max_parallel_jobs`
-/// (`gate_limited`, DEV-987) needs the provider it would run on.
+/// while a usage hold, `agent.provider_gate.max_parallel_jobs` or
+/// `avoid_author` (`gate_limited`, DEV-987, DEV-1368) needs the provider it
+/// would run on.
 pub(super) fn t3_default_for_holds(
     tasks_dir: &std::path::Path,
     profile: &AgentProfileDetail,

@@ -24,19 +24,24 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let profiles: Vec<crate::api_types::AgentProfileInfo> = config
             .agent_profiles
             .iter()
-            .map(|(name, profile)| crate::api_types::AgentProfileInfo {
-                name: name.clone(),
-                runner: profile.runner.clone(),
-                description: profile.description.as_deref().map(str::trim).filter(|d| !d.is_empty()).map(str::to_string),
-                model: profile.model.clone(),
-                effort: profile.effort.clone(),
-                provider: profile.provider.clone(),
-                permissions: match profile.permissions.unwrap_or_default() {
-                    crate::config::types::AgentPermissions::ReadOnly => "read-only",
-                    crate::config::types::AgentPermissions::Workspace => "workspace",
-                    crate::config::types::AgentPermissions::Full => "full",
+            .map(|(name, profile)| {
+                let model = crate::services::agent_job_service::profile_model(&config, profile);
+                crate::api_types::AgentProfileInfo {
+                    name: name.clone(),
+                    runner: profile.runner.clone(),
+                    description: profile.description.as_deref().map(str::trim).filter(|d| !d.is_empty()).map(str::to_string),
+                    model_name: model.as_ref().and_then(|model| model.name().map(str::to_string)),
+                    model_source: model.as_ref().and_then(|model| model.source_label()),
+                    model: model.map(|model| model.id),
+                    effort: profile.effort.clone(),
+                    provider: profile.provider.clone(),
+                    permissions: match profile.permissions.unwrap_or_default() {
+                        crate::config::types::AgentPermissions::ReadOnly => "read-only",
+                        crate::config::types::AgentPermissions::Workspace => "workspace",
+                        crate::config::types::AgentPermissions::Full => "full",
+                    }
+                    .to_string(),
                 }
-                .to_string(),
             })
             .collect();
         let installed = crate::services::agent_runner::installed_agent_clis().into_iter().map(str::to_string).collect();

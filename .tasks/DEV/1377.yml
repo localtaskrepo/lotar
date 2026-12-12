@@ -1,11 +1,11 @@
 title: MCP task_list has description omits sprint, which its enum offers
-status: Blocked
+status: Merging
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-13T07:22:12.477233+00:00
-modified: 2026-12-13T07:32:35.117263+00:00
+modified: 2026-12-13T07:50:47.171949+00:00
 relationships:
   depends_on:
   - DEV-1367
@@ -21,6 +21,41 @@ comments:
     - Describing `sprint` on main now would document a value main rejects, and editing the next line would conflict with DEV-1367's hunk.
     - Also found: the tool-level `task_list` description (`tools.rs:846`) lists `has` as attachment,image,link,tag only; added to Done when.
     - Next: once DEV-1367 is on main, rebase, update both descriptions, add a drift test.
+- date: 2026-12-13T07:50:02.298503+00:00
+  author: claude
+  text: |-
+    Both `task_list` descriptions now name every `has` value, `sprint` included.
+
+    - `crates/lotar-lib/src/mcp/server/tools.rs`: the `has` property names membership in any sprint and lists all six values. The tool-level description now lists `attachment,image,link,tag,question,sprint`; it was missing `question` and `sprint`.
+    - New test `task_list_has_descriptions_name_every_has_value` in `mcp_server_tests.rs` reads the enum and checks both descriptions. Without the fix it fails on `question`.
+    - Rebased onto main, which now has DEV-1367 (`4d4f6c5f4`); `git merge-tree` shows no overlap. The diff is 29 lines, so no small-diff tag.
+  report:
+    commits:
+    - hash: ec5dad676
+      what: name every has value in both task_list descriptions, drift test
+    checks:
+    - command: cargo nextest run -p lotar-lib --lib (task_list/tools_list tests)
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev64_mcp_schema_contract_test
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+- date: 2026-12-13T07:50:42.539914+00:00
+  author: claude
+  text: |-
+    Review: passed. `ec5dad676` does all three "Done when" items and nothing else.
+
+    - `crates/lotar-lib/src/mcp/server/tools.rs:967`: the `has` description now names all six enum values, `sprint` as membership in any sprint, which matches `docs/help/mcp-tools.md:119`.
+    - `tools.rs:846`: the tool-level description lists `attachment,image,link,tag,question,sprint`.
+    - `mcp_server_tests.rs:700`, `task_list_has_descriptions_name_every_has_value`: reads the enum and checks both descriptions. On main's text it would fail on `question` (tool description) and `sprint` (property description).
+    - Branch is one commit on main `9a2d61b65`, which includes DEV-1367. There is no rework branch and no stray files.
+    - Reran `rustfmt --edition 2024 --check` on both files (ok), `cargo nextest run -p lotar-lib --lib mcp` (75 passed) and the new test (passed). `worktree.ts create` ran clean.
+    - Not rerun: `npm run lint`; the full suites run at merge. No UI changes, so no screenshots needed.
+    - No findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ecaafc576cdbbe07df53e170f1512973779af092cbbc82d933465b20efe86a0
 description: |-
@@ -34,7 +69,6 @@ description: |-
   - [ ] A test asserts each `has` enum value appears in the `has` description, so the two cannot drift again.
 tags:
 - mcp
-- waits
 history:
 - at: 2026-12-13T07:22:13.141748+00:00
   actor: claude
@@ -79,3 +113,39 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-13T07:47:04.721686+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: mcp, waits
+    new: mcp
+- at: 2026-12-13T07:50:13.748782+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T07:50:42.951562+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: mcp
+    new: mcp, review-passed
+- at: 2026-12-13T07:50:47.171949+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: mcp, review-passed
+    new: mcp

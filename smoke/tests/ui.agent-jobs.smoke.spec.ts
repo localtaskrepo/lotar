@@ -23,9 +23,9 @@ interface JobRecord {
 
 function configWithAgents(
     agentsYaml: string,
-    options: { maxParallelJobs?: number; memoryGate?: boolean } = {},
+    options: { maxParallelJobs?: number; memoryGate?: boolean; agentLines?: string[] } = {},
 ): string {
-    const worktreeLines = ['  worktree:', '    enabled: false'];
+    const worktreeLines = [...(options.agentLines ?? []), '  worktree:', '    enabled: false'];
     if (options.maxParallelJobs !== undefined) {
         worktreeLines.push(`    max_parallel_jobs: ${options.maxParallelJobs}`);
     }
@@ -636,6 +636,57 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
                 });
                 const profiles = await (await fetch(`${server.url}/api/agents/profiles`)).json();
                 expect(profiles.data.profiles.map((p: { name: string }) => p.name)).toEqual(['helper']);
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it('shows a profile model named in agent.models with its ID and where it came from', async () => {
+        const longName = 'claude-opus-extended-context-review';
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: {
+                '.tasks/config.yml': configWithAgents(
+                    `agents:\n  helper:\n    runner: claude\n    model: sonnet\n  long:\n    runner: claude\n    model: ${longName}\n`,
+                    { agentLines: ['  models:', '    sonnet: claude-sonnet-5-5', `    ${longName}: claude-opus-5-5`] },
+                ),
+            },
+        });
+        try {
+            const server = await startLotarServer(workspace, {
+                env: { LOTAR_MODEL_CLAUDE_OPUS_EXTENDED_CONTEXT_REVIEW: 'claude-opus-5-5-extended-context' },
+            });
+            try {
+                await withPage(`${server.url}/agents`, async (page) => {
+                    const row = page.locator('[data-testid="agent-profile-row"][data-profile="helper"]');
+                    await row.waitFor({ timeout: 15_000 });
+                    expect(await row.locator('.profiles-table__settings').textContent()).toContain(
+                        'claude-sonnet-5-5 (sonnet from agent.models)',
+                    );
+                    // A long env variable wraps: Run stays on screen at 390 px (DEV-1368).
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    const long = page.locator('[data-testid="agent-profile-row"][data-profile="long"]');
+                    expect(await long.locator('.profiles-table__settings').textContent()).toContain(
+                        `claude-opus-5-5-extended-context (${longName} from LOTAR_MODEL_CLAUDE_OPUS_EXTENDED_CONTEXT_REVIEW)`,
+                    );
+                    // Polled: the table lays out again after the resize.
+                    const runRight = async () => {
+                        const box = await long.getByRole('button', { name: 'Run @long' }).boundingBox();
+                        return box ? box.x + box.width : Infinity;
+                    };
+                    await expect.poll(runRight, { timeout: 5_000 }).toBeLessThanOrEqual(390);
+                    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+                });
+                const profiles = await (await fetch(`${server.url}/api/agents/profiles`)).json();
+                expect(
+                    profiles.data.profiles.find((profile: { name: string }) => profile.name === 'helper'),
+                ).toMatchObject({
+                    model: 'claude-sonnet-5-5',
+                    model_name: 'sonnet',
+                    model_source: 'agent.models',
+                });
             } finally {
                 await server.stop();
             }

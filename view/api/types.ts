@@ -1551,6 +1551,8 @@ export interface ResolvedConfigDTO {
     agent_provider_gate?: AgentProviderGateConfig
     agent_job_history?: AgentJobHistoryConfig
     agent_model_prices?: Record<string, { input?: number; cache_read?: number; cache_write?: number; output?: number }>
+    /** `agent.models` as jobs resolve it: a `LOTAR_MODEL_<NAME>` override replaces its name's value. */
+    agent_models?: Record<string, AgentModelName>
     agent_hosts?: Record<string, AgentHostConfig>
     /** Assignable agent profiles, `extends` resolved, abstract ones left out (DEV-1369); `env` redacted. */
     agent_profiles?: Record<string, Record<string, unknown>>
@@ -1560,6 +1562,9 @@ export interface ResolvedConfigDTO {
     sprint_notifications?: { enabled: boolean }
     remotes?: Record<string, SyncRemoteConfig>
 }
+
+/** A name in `agent.models`: one model ID, or one per runner with `default` for the others. */
+export type AgentModelName = string | Record<string, string>
 
 export interface GlobalConfigRaw {
     server_port: number
@@ -2565,8 +2570,12 @@ export interface AgentProfileInfo {
     name: string
     runner: string
     description?: string | null
-    /** Model the profile asks its CLI for, when set. */
+    /** Model the profile asks its CLI for, when set: a name in `agent.models` resolved to its model ID. */
     model?: string | null
+    /** The `agent.models` name the profile's `model` uses, when it uses one. */
+    model_name?: string | null
+    /** Where `model` came from when it is a name: `agent.models`, or the `LOTAR_MODEL_<NAME>` variable that overrides it. */
+    model_source?: string | null
     /** Reasoning effort the profile asks for, when set. */
     effort?: string | null
     /** Provider the profile runs its model on (t3 runner), when set. */

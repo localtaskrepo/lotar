@@ -146,6 +146,7 @@ pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
     field("agent_provider_gate").aliases(&["agent.provider_gate"]).source("agent.provider_gate"),
     field("agent_job_history").aliases(&["agent.job_history"]).source("agent.job_history"),
     field("agent_model_prices").aliases(&["agent.model_prices"]),
+    field("agent_models").aliases(&["agent.models"]),
     field("agent_hosts").aliases(&["agent.hosts"]),
     field("remotes").both().aliases(&["sync.remotes"]),
     // A project profile may extend a global one (DEV-1369).
@@ -411,6 +412,7 @@ mod tests {
         ("agent.provider_gate", "agent_provider_gate"),
         ("agent.job_history", "agent_job_history"),
         ("agent.model_prices", "agent_model_prices"),
+        ("agent.models", "agent_models"),
         ("agent.hosts", "agent_hosts"),
         ("sync.remotes", "remotes"),
         ("sync.auth_profiles", "auth_profiles"),

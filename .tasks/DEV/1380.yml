@@ -1,19 +1,38 @@
 title: Agent badge popover shows a queue entry's waits_for with raw backticks; the Agents page renders it as markdown
-status: InProgress
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-13T07:44:29.709676+00:00
-modified: 2026-12-13T07:45:52.621004+00:00
+modified: 2026-12-13T07:46:21.441778+00:00
 relationships:
+  depends_on:
+  - DEV-1362
   related:
   - DEV-1362
+comments:
+- date: 2026-12-13T07:46:12.499918+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1362: the popover code this fixes isn't on main yet.
+
+    - `titleCase(activity.waitsFor)` exists only on `agent/DEV-1362` (`7971834cc`, status Merging), not in `main`'s `view/components/AgentActivityIndicator.vue`.
+    - Added depends-on DEV-1362, tag `waits`, and a "Done when" list.
+    - Next: once DEV-1362 is on main, rebase and render `waitsFor` with `MarkdownContent` plus a spec case.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb31cc60c0878dba93389dbe0b2f5da51d38c6aae63bd62dccdd3532efcb8fc
-description: 'Found reviewing DEV-1362: `view/components/AgentActivityIndicator.vue` prints `titleCase(activity.waitsFor)` as plain text, so a wait text with code spans (the queue-worker hint) shows its backticks. `view/pages/AgentJobs.vue:107` renders the same field with `MarkdownContent`. Check: a queue entry whose `waits_for` holds `\`lotar agent worker\`` shows code, not backticks, in the popover. Done: the popover renders it inline as the Agents page does, with a test.'
+description: |-
+  Found reviewing DEV-1362: `view/components/AgentActivityIndicator.vue` prints `titleCase(activity.waitsFor)` as plain text, so a wait text with code spans (the queue-worker hint) shows its backticks. `view/pages/AgentJobs.vue:107` renders the same field with `MarkdownContent`. Check: a queue entry whose `waits_for` holds `\`lotar agent worker\`` shows code, not backticks, in the popover. Done: the popover renders it inline as the Agents page does, with a test.
+
+  ## Done when
+  - [ ] The agent badge popover renders a queued entry's `waits_for` as inline markdown (`MarkdownContent`, as `view/pages/AgentJobs.vue` does): `` `lotar agent queue resume` `` shows as a `<code>` element, no backticks.
+  - [ ] The first letter stays capitalized as before; plain wait texts (no markdown) look unchanged.
+  - [ ] Running entries still show no wait text.
+  - [ ] `view/__tests__/AgentActivityIndicator.spec.ts` covers a `waits_for` with a code span.
 tags:
 - web-ui
+- waits
 history:
 - at: 2026-12-13T07:44:30.456232+00:00
   actor: claude
@@ -36,3 +55,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb31cc60c0878dba93389dbe0b2f5da51d38c6aae63bd62dccdd3532efcb8fc
+- at: 2026-12-13T07:46:10.919065+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -0 lines
+- at: 2026-12-13T07:46:11.705499+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1362"]}'
+- at: 2026-12-13T07:46:12.357962+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, waits
+- at: 2026-12-13T07:46:21.441778+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

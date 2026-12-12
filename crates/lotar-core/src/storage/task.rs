@@ -75,6 +75,11 @@ pub struct Task {
     /// git history, commits and code comments that still name an old ID.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub moved_from: Vec<String>,
+    /// The provider the ticket's last fix job ran on (`claude`, `codex`,
+    /// `antigravity`, ...), written by lotar when that job ends (DEV-1368):
+    /// a profile's `avoid_author` reads it. Not in the API.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub fix_provider: Option<String>,
 
     /// User-owned YAML extensions, intentionally absent from API DTOs.
     #[serde(flatten, default, serialize_with = "serialize_extra_fields")]
@@ -115,6 +120,7 @@ fn is_builtin_key(key: &str) -> bool {
             | "history"
             | "moved_to"
             | "moved_from"
+            | "fix_provider"
     )
 }
 

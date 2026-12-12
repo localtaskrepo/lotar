@@ -28,6 +28,8 @@ pub(crate) fn expand_dotted_keys(value: Value) -> Result<Value, ConfigError> {
                         | "field_properties"
                         | "model_prices"
                         | "agent_model_prices"
+                        | "models"
+                        | "agent_models"
                 ) {
                     // These maps contain user-defined names, not config paths.
                     v
@@ -565,6 +567,9 @@ pub fn to_canonical_global_yaml_with(cfg: &GlobalConfig, options: GlobalYamlOpti
     }
     if !cfg.agent_model_prices.is_empty() {
         agent.insert(Y::String("model_prices".into()), serde_yaml_ng::to_value(&cfg.agent_model_prices).unwrap_or(Y::Null));
+    }
+    if !cfg.agent_models.is_empty() {
+        agent.insert(Y::String("models".into()), serde_yaml_ng::to_value(&cfg.agent_models).unwrap_or(Y::Null));
     }
     if !cfg.agent_hosts.is_empty() {
         agent.insert(Y::String("hosts".into()), serde_yaml_ng::to_value(&cfg.agent_hosts).unwrap_or(Y::Null));

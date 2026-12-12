@@ -227,3 +227,39 @@ fn agent_model_prices_merge_by_model_and_round_trip() {
     let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&base)).unwrap();
     assert_eq!(again.agent_model_prices, base.agent_model_prices);
 }
+
+/// DEV-1368: `agent.models` names merge by name, keep dotted names, and
+/// round-trip; a name resolves per runner, else to `default`, and its
+/// `LOTAR_MODEL_<NAME>` variable wins. A value no name matches is the ID.
+#[test]
+fn agent_models_merge_by_name_round_trip_and_resolve_per_runner() {
+    use lotar::config::types::{AgentModelName, model_env_var, resolve_model_with};
+    let mut base = parse_global_from_yaml_str(
+        "agent:\n  models:\n    sol: gpt-6.2-sol\n    opus: {default: claude-opus-5-5, t3: \"claude-opus-5-5[1m]\", antigravity: claude-opus-5-5-agy}\n    pro-3.5: gemini-3.5-pro\n",
+    )
+    .unwrap();
+    let override_config = parse_global_from_yaml_str("agent.models:\n  sol: gpt-6.3-sol\n").unwrap();
+    lotar::config::resolution::merge_global_config(&mut base, override_config);
+    assert_eq!(base.agent_models["sol"], AgentModelName::Id("gpt-6.3-sol".to_string()));
+    assert!(base.agent_models.contains_key("pro-3.5"), "a dotted name stays one name");
+    let again = parse_global_from_yaml_str(&to_canonical_global_yaml(&base)).unwrap();
+    assert_eq!(again.agent_models, base.agent_models);
+
+    let models = &base.agent_models;
+    let no_env = |_: &str| None;
+    assert_eq!(resolve_model_with(models, "opus", "claude", no_env).id, "claude-opus-5-5");
+    assert_eq!(resolve_model_with(models, "opus", "t3", no_env).id, "claude-opus-5-5[1m]");
+    assert_eq!(resolve_model_with(models, "opus", "t3code", no_env).id, "claude-opus-5-5[1m]", "a runner's other spelling");
+    assert_eq!(resolve_model_with(models, "opus", "agy", no_env).id, "claude-opus-5-5-agy", "a runner's other spelling");
+    let literal = resolve_model_with(models, "gpt-6.2", "codex", no_env);
+    assert_eq!((literal.id.as_str(), literal.name(), literal.source_label()), ("gpt-6.2", None, None));
+
+    assert_eq!(model_env_var("pro-3.5"), "LOTAR_MODEL_PRO_3_5");
+    let env = |var: &str| (var == "LOTAR_MODEL_SOL").then(|| "gpt-7-sol".to_string());
+    let named = resolve_model_with(models, "sol", "codex", env);
+    assert_eq!((named.id.as_str(), named.name(), named.source_label().as_deref()), ("gpt-7-sol", Some("sol"), Some("LOTAR_MODEL_SOL")));
+    let configured = resolve_model_with(models, "sol", "codex", no_env);
+    assert_eq!(configured.source_label().as_deref(), Some("agent.models"));
+    let env_any = |_: &str| Some("x".to_string());
+    assert_eq!(resolve_model_with(models, "gpt-6.2", "codex", env_any).id, "gpt-6.2", "only a configured name reads its variable");
+}

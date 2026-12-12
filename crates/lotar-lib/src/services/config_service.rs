@@ -495,6 +495,10 @@ fn insert_computed_completion_fields(value: &mut serde_json::Value, resolved: &c
     map.insert("effective_done_states".to_string(), serde_json::json!(completion::effective_done_status_values(resolved)));
     map.insert("done_states_mode".to_string(), serde_json::json!(completion::done_states_mode(resolved).as_str()));
     map.insert("task_calendar_day".to_string(), serde_json::json!(completion::local_calendar_day(Timestamp::now())));
+    // `agent.models` as jobs resolve it, env overrides applied (DEV-1368).
+    if map.contains_key("agent_models") {
+        map.insert("agent_models".to_string(), serde_json::json!(resolved.effective_agent_models()));
+    }
 }
 
 /// The custom fields the web UI offers in its pickers (DEV-485).

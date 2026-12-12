@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-13T07:45:02.263829+00:00
+modified: 2026-12-13T07:46:11.703424+00:00
 relationships:
+  blocks:
+  - DEV-1380
   related:
   - DEV-1365
   - DEV-1359
@@ -1506,3 +1508,8 @@ history:
   - field: tags
     old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice, review-passed
     new: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-13T07:46:11.703424+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1380"]}'

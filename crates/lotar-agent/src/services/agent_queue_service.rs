@@ -5462,6 +5462,62 @@ mod tests {
         assert_eq!((fallback.provider.as_str(), fallback.model.as_str()), ("claude", "opus"));
     }
 
+    /// DEV-1368: a held review leaves for a usage fallback entry not on the
+    /// provider that wrote the ticket's fix (`avoid_author`), and waits when
+    /// every entry is on it. A named model resolves for the runner an `agy`
+    /// entry runs on.
+    #[test]
+    fn a_held_review_never_falls_back_to_its_fix_authors_provider() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            r#"agent:
+  models:
+    gem: {default: model-default, antigravity: gemini-exact}
+agents:
+  review:
+    runner: codex
+    model: gpt-6.2-sol
+    avoid_author: [antigravity]
+    usage_fallback:
+      - {provider: agy, model: gem}
+      - {provider: claude, model: opus}
+  review-agy-only:
+    runner: codex
+    model: gpt-6.2-sol
+    avoid_author: [antigravity]
+    usage_fallback: {provider: agy, model: gem}
+"#,
+        )
+        .unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        for (id, author) in [(1, "fix_provider: antigravity\n"), (2, ""), (3, "fix_provider: antigravity\n")] {
+            std::fs::write(
+                tasks_dir.join(format!("TEST/{id}.yml")),
+                format!("title: Review\nstatus: Reviewing\npriority: High\ntype: Bug\n{author}created: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n"),
+            )
+            .unwrap();
+        }
+        let week = jiff::Timestamp::now().saturating_add(jiff::SignedDuration::from_hours(24 * 7)).unwrap().to_rfc3339();
+        AgentQueueService::hold_provider(&tasks_dir, "codex", &week).unwrap();
+        let fallback_of = |agent: &str, ticket: &str| {
+            AgentQueueService::enqueue(&tasks_dir, AgentQueueEntry { agent: agent.into(), ..entry(ticket) }.request()).unwrap();
+            let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
+            let fallback = taken.first().map(|entry| entry.fallback.clone().map(|fallback| (fallback.provider, fallback.model)));
+            if let Some(entry) = taken.first() {
+                settle_taken(&tasks_dir, entry, None).unwrap();
+            }
+            fallback
+        };
+        assert_eq!(fallback_of("review", "TEST-1"), Some(Some(("claude".to_string(), "opus".to_string()))), "an Antigravity fix skips the agy entry");
+        assert_eq!(fallback_of("review", "TEST-2"), Some(Some(("agy".to_string(), "gemini-exact".to_string()))), "no fix_provider: the full order");
+        assert_eq!(fallback_of("review-agy-only", "TEST-3"), None, "every entry is the author's: the review waits for codex");
+    }
+
     /// DEV-835: a login pause holds only the jobs on its provider, beside a
     /// signing pause; one held entry tries again when it is due, and the
     /// first job on that provider that completes resumes them.

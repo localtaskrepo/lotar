@@ -161,14 +161,33 @@ pub fn build_global_source_labels_with_port(resolved: &ResolvedConfig, layers: L
     populate_source_labels(&mut labels, |entry| context.global_label(entry.label_key).to_string());
     // Profiles merge by name: each is credited to the file that defines it (DEV-1303).
     for name in resolved.agent_profiles_written.keys() {
-        labels.insert(format!("agents.{name}"), agent_profile_label(name, &layers).to_string());
+        labels.insert(format!("agents.{name}"), agent_profile_label(name, layers).to_string());
     }
+    insert_model_labels(&mut labels, resolved, layers);
     labels
 }
 
 /// The global-scope file that defines the profile `name`.
-fn agent_profile_label(name: &str, layers: &Layers<'_>) -> &'static str {
-    let defines = |cfg: &Option<GlobalConfig>| cfg.as_ref().is_some_and(|cfg| cfg.agents.contains_key(name));
+fn agent_profile_label(name: &str, layers: Layers<'_>) -> &'static str {
+    defining_layer(layers, |cfg| cfg.agents.contains_key(name))
+}
+
+/// `agent.models.<name>`: the file that defines the name, or `env
+/// LOTAR_MODEL_<NAME>` when that variable overrides it (DEV-1368). Global
+/// and project scope label them alike: the names are global only.
+fn insert_model_labels(labels: &mut HashMap<String, String>, resolved: &ResolvedConfig, layers: Layers<'_>) {
+    for name in resolved.agent_models.keys() {
+        let label = match crate::config::types::model_env_override(name) {
+            Some((var, _)) => format!("env {var}"),
+            None => defining_layer(layers, |cfg| cfg.agent_models.contains_key(name)).to_string(),
+        };
+        labels.insert(format!("agent.models.{name}"), label);
+    }
+}
+
+/// The file that defines a by-name entry `defines` looks for.
+fn defining_layer(layers: Layers<'_>, defines: impl Fn(&GlobalConfig) -> bool) -> &'static str {
+    let defines = |cfg: &Option<GlobalConfig>| cfg.as_ref().is_some_and(&defines);
     if !layers.home_lowest && defines(layers.home) {
         "home"
     } else if defines(layers.global) {
@@ -217,9 +236,10 @@ pub fn build_project_source_labels_with_port(
     // A project profile replaces a global one of the same name (DEV-1369).
     for name in resolved_project.agent_profiles_written.keys() {
         let in_project = project_cfg.and_then(|cfg| cfg.agents.as_ref()).is_some_and(|agents| agents.contains_key(name));
-        let label = if in_project { "project" } else { agent_profile_label(name, &layers) };
+        let label = if in_project { "project" } else { agent_profile_label(name, layers) };
         labels.insert(format!("agents.{name}"), label.to_string());
     }
+    insert_model_labels(&mut labels, resolved_project, layers);
     labels
 }
 

@@ -473,6 +473,7 @@ pub(super) fn finalize_job(
     if let Some(record) = job_record(job_id) {
         let status = crate::services::agent_log_service::JobStatusLine { ticket_commit, agent_session, resumes_at, ..record.log_status() };
         let _ = AgentLogService::write_status_with_usage(&record.workspace_root, record.agent_logs_dir.as_deref(), job_id, status);
+        record_fix_author(job_id, ticket_id, tasks_dir, &record, &scope.provider);
     }
 
     let job_context = job_context_for(job_id).map(|context| AutomationJobContext { pause: opened_pause.map(|reason| reason.as_str().to_string()), ..context });
@@ -701,6 +702,8 @@ pub(super) fn end_unfinished_job(job_id: &str, ticket_id: &str, message: &str, p
 
     if let Some(record) = job_record(job_id) {
         let _ = AgentLogService::write_status_with_usage(&record.workspace_root, record.agent_logs_dir.as_deref(), job_id, record.log_status());
+        let provider = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.provider.clone()));
+        record_fix_author(job_id, ticket_id, tasks_dir, &record, &provider.unwrap_or_default());
     }
 
     let mut registry = JOB_REGISTRY.lock().ok();
@@ -713,6 +716,19 @@ pub(super) fn end_unfinished_job(job_id: &str, ticket_id: &str, message: &str, p
     let event = if paused { AutomationEvent::JobPaused } else { AutomationEvent::JobFailed };
     let job_context = job_context_for(job_id).map(|context| AutomationJobContext { pause: opened.map(|reason| reason.as_str().to_string()), ..context });
     apply_job_end_rules(job_id, ticket_id, tasks_dir, event, job_context);
+}
+
+/// A fix job that ended (not cancelled) records its provider on the
+/// ticket, before its end rules start the review that reads it (DEV-1368).
+fn record_fix_author(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, record: &AgentJobRecord, provider: &str) {
+    if record.round_kind() != "fix" {
+        return;
+    }
+    if let Err(err) = record_fix_provider(tasks_dir, ticket_id, provider) {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(format!("The ticket's fix_provider wasn't written: {err}")));
+        });
+    }
 }
 
 /// Runs the rules for the job's end and logs where they moved the ticket,

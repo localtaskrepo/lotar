@@ -183,6 +183,32 @@ agents:
 ```
 - For `command`, both are passed as given in `LOTAR_AGENT_MODEL` and `LOTAR_AGENT_EFFORT`.
 
+#### Named models
+
+`agent.models` names model IDs once, so profiles, `usage_fallback` entries and runs (`--model`) use the name and a new model release is one line to change. A name maps to one ID, or to an ID per runner with an optional `default`. A `t3` job looks up `t3`; a headless job or `usage_fallback` entry looks up the runner it runs on, also when its `provider` switches it to another runner, under the runner's own name (`agy` looks up `antigravity`).
+
+```yaml
+# .tasks/config.yml
+agent:
+  models:
+    sol: gpt-6.2-sol
+    opus:
+      default: claude-opus-5-5
+      t3: claude-opus-5-5[1m]
+agents:
+  fix:
+    runner: claude
+    model: opus
+    usage_fallback:
+      - provider: codex
+        model: sol
+```
+
+- A value that isn't a name in `agent.models` is the model ID, as before.
+- `LOTAR_MODEL_<NAME>` overrides a name on this machine (upper case, other characters as `_`: `LOTAR_MODEL_SOL=gpt-6.3-sol`); only names `agent.models` defines read it.
+- Closer config layers replace a name's whole entry.
+- Jobs record the model ID, which [`agent.model_prices`](#job-costs) prices. `lotar config show` lists each name's effective model, in every scope and format; an override shows its model and variable (`sol: gpt-6.3-sol # (LOTAR_MODEL_SOL)`), and `--explain` names where the others came from. `GET /api/config/show` returns the same `agent_models`. The Agents page shows a profile's model as `<ID> (<name> from <source>)`.
+
 Values may use letters, digits and `. _ - : / @ [ ]`. Jobs show their model and effort in `lotar agent status`, the job list, and on the Agents page.
 
 ### Usage and cost
@@ -388,7 +414,7 @@ agents:
 
 The job leaves its regular provider while a usage or login hold holds it, or while it has no free [provider gate](#provider-gate) slot. It takes the first entry in the list that is neither held nor full; entries that name the profile's own provider are skipped too. When every entry is skipped, the job waits in the queue and starts on whichever provider frees first, and its `waits_for` names the skipped entries, for example `waiting for a free claude slot (3 of agent.provider_gate.max_parallel_jobs 3 running); usage_fallback skipped codex (gpt-6.2-sol) held until 2026-12-08T19:23:00+00:00`.
 
-The queue checks the hold at dispatch. For a T3 job that uses its project default, LoTaR resolves the provider and model before dispatch and passes that selection to the new thread. An API submission held for provider usage is stored in the shared queue, where its wait reason stays visible across server restarts. A job on an opted-in profile keeps its place, prompt, priority, run settings and attempt count. On the alternate provider it uses that provider's model and starts a fresh session, with the ticket's handoff context. If no entry is free, the job waits. Once the regular provider's hold ends, jobs still waiting use the original settings. A job that would continue a session on the alternate provider starts a new thread on the regular provider, with a handoff.
+The queue checks the hold at dispatch. For a T3 job that uses its project default, LoTaR resolves the provider and model before dispatch and passes that selection to the new thread; a model the job names (the profile's or the run's `--model`) stays. An API submission held for provider usage is stored in the shared queue, where its wait reason stays visible across server restarts. A job on an opted-in profile keeps its place, prompt, priority, run settings and attempt count. On the alternate provider it uses that provider's model and starts a fresh session, with the ticket's handoff context. If no entry is free, the job waits. Once the regular provider's hold ends, jobs still waiting use the original settings. A job that would continue a session on the alternate provider starts a new thread on the regular provider, with a handoff.
 
 A headless profile (any runner but `t3` and `command`) can name other headless runners, such as `claude`, `codex` or `antigravity`, as its fallbacks; `runner` is accepted in an entry in place of `provider`. While its runner is held or full, the job runs on the first free fallback runner with that entry's model, in a fresh session. A `command` profile can't have a `usage_fallback`, and the load refuses an empty list or an entry that names no headless runner. The profile's `command`, `args` and `options` belong to its own runner's agent: the fallback runner starts its own harnessmux agent without them. The job's record and the job list show the runner it ran on:
 
@@ -401,6 +427,25 @@ agents:
       runner: claude
       model: opus
 ```
+
+#### Reviews off the fix's provider
+
+`avoid_author` lists providers whose fixes the profile doesn't review. When a fix job ends, LoTaR writes the provider it ran on to the ticket's `fix_provider` (`claude`, `codex`, `antigravity`; a `t3` job's provider instance, with `claudeAgent` as `claude`). A job of a profile whose `avoid_author` lists that provider leaves out its `usage_fallback` entries on it, and runs on the first entry left when its own provider wrote the fix, in a fresh session. So one review profile serves every fix:
+
+```yaml
+agents:
+  review:
+    runner: antigravity
+    model: gemini-3.5-pro
+    avoid_author: [antigravity, codex, claude]
+    usage_fallback:
+      - provider: codex
+        model: sol
+      - provider: claude
+        model: opus
+```
+
+A fix on Antigravity is reviewed on Codex (Claude when Codex is held or full); a fix on Codex or Claude on Antigravity, falling back to the other one. `agy` and Antigravity on another maker's model count as `antigravity`. The job's log says what changed (`Runs on @review's usage fallback, codex with gpt-6.2-sol, not on antigravity: …`). A profile with no entry on another provider refuses the job: `@review doesn't review a fix written on antigravity (avoid_author), and it has no usage_fallback entry on another provider`. This holds wherever the job's provider is picked: when it is queued or starts, and when a usage hold or a full provider slot moves it to a `usage_fallback` entry; a held review whose only other entries are on the author's provider waits for its own. A `t3` profile without a `provider` compares T3 Code's project default provider, which LoTaR reads for such a review. A run's own provider (`--provider`, a rule's `agent.provider`) wins, and a ticket without `fix_provider` runs as configured. A fix job is a job of a profile named `fix` or `fix-<…>`.
 
 Review profiles and tickets in `Review` or `Reviewing` keep their provider while its hold ends within 2 hours: a review waits for a short hold rather than lose its reviewer. A review whose provider is only full, or [held because its agent didn't start its session](#stalls-and-tickets-that-move-on), moves to its fallback like any other job. A hold that ends more than 2 hours from now moves a queued review to the profile's fallback at the queue worker's next round. A headless review paused on its provider's usage limit, with a reset more than 2 hours away, moves too, with no hold set. A `t3` job paused on a usage limit keeps its thread, as T3 Code resumes its turn at the reset. Jobs whose rule or request explicitly sets a provider keep that provider, and their log names no fallback. Retries that only make a commit keep their original settings. A job that runs on its fallback says so in its log, with the reason and the entries it skipped: `Runs on @<profile>'s usage fallback, <provider> with <model>, …: claude has no free slot (3 of agent.provider_gate.max_parallel_jobs 3 running); skipped codex (gpt-6.2-sol) held until <deadline>` (or `claude is held until <deadline>`). A job on the alternate provider that stops on that provider's usage limit retries on the profile's usual route, in a fresh thread, with no `not_before`; it also keeps this after a process takeover. LoTaR settles the alternate provider's T3 Code thread first, so T3 Code doesn't resume its turn at the reset. If the thread can't be settled, the job waits for the reset in that thread as before. The retry starts on the regular provider once that one's hold ends. While the regular provider is still held, it goes to the next fallback entry that is neither held nor full, skipping each entry whose limit it hit (`hit its usage limit, kept off until <reset>`), and waits when every entry is limited, held or full; a limited entry takes it again only after that entry's own reset. Other jobs on the alternate provider aren't held.
 

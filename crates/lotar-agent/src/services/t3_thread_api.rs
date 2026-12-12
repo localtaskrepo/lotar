@@ -218,7 +218,8 @@ struct ModelOption {
 impl ModelSelection {
     pub(super) fn apply(&self, profile: &mut crate::config::types::AgentProfileDetail) {
         profile.provider = Some(self.instance_id.clone());
-        profile.model = Some(self.model.clone());
+        // A model the job names, a run's resolved `--model` too, stays (DEV-1368).
+        profile.model.get_or_insert_with(|| self.model.clone());
         for option in &self.options {
             let value = match &option.value {
                 serde_json::Value::String(value) => value.clone(),

@@ -1728,9 +1728,17 @@ pub struct AgentProfileInfo {
     pub runner: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub description: Option<String>,
-    /// Model the profile asks its CLI for, when set.
+    /// Model the profile asks its CLI for, when set: a name in
+    /// `agent.models` resolved to its model ID (DEV-1368).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub model: Option<String>,
+    /// The `agent.models` name the profile's `model` uses, when it uses one.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub model_name: Option<String>,
+    /// Where `model` came from when it is a name: `agent.models`, or the
+    /// `LOTAR_MODEL_<NAME>` variable that overrides it.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub model_source: Option<String>,
     /// Reasoning effort the profile asks for, when set.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub effort: Option<String>,

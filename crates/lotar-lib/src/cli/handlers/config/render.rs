@@ -13,7 +13,8 @@ pub(super) struct YamlRenderOptions<'a> {
 
 impl<'a> YamlRenderOptions<'a> {
     pub(super) fn allows(&self, source: Option<&String>) -> bool {
-        let label = source.map(|s| s.as_str()).unwrap_or("default");
+        // `env LOTAR_MODEL_<NAME>` is an env source (DEV-1368).
+        let label = source.and_then(|s| s.split(' ').next()).unwrap_or("default");
         if !self.include_defaults && label == "default" {
             return false;
         }
@@ -33,6 +34,8 @@ pub(super) fn emit_config_yaml(
     options: &YamlRenderOptions,
     json_meta: Option<serde_json::Value>,
 ) {
+    // Model names as jobs resolve them, env overrides applied (DEV-1368).
+    let resolved = &ResolvedConfig { agent_models: resolved.effective_agent_models(), ..resolved.clone() };
     if matches!(renderer.format, OutputFormat::Json) {
         let sources_payload: HashMap<String, String> = if options.include_defaults {
             sources.clone()
@@ -319,6 +322,29 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     agent_written |= write_nested(&mut agent_body, 2, "disk_gate", &resolved.agent_disk_gate, sources.get("agent.disk_gate"), options);
     agent_written |= write_nested(&mut agent_body, 2, "provider_gate", &resolved.agent_provider_gate, sources.get("agent.provider_gate"), options);
     agent_written |= write_nested(&mut agent_body, 2, "job_history", &resolved.agent_job_history, sources.get("agent.job_history"), options);
+    // Model names with their effective models (env overrides applied by
+    // the caller); an env override names its variable, also without
+    // `--explain` (DEV-1368).
+    let mut models_body = String::new();
+    for (name, model) in &resolved.agent_models {
+        let source = sources.get(&format!("agent.models.{name}"));
+        let mut value = match model {
+            crate::config::types::AgentModelName::Id(id) => yaml_scalar(id),
+            // One line: a flow mapping.
+            crate::config::types::AgentModelName::PerRunner(by_runner) => serde_json::to_string(by_runner).unwrap_or_default(),
+        };
+        if !options.include_comments
+            && let Some(var) = source.and_then(|label| label.strip_prefix("env "))
+        {
+            value.push_str(&format!(" # ({var})"));
+        }
+        write_scalar_line(&mut models_body, 4, &yaml_scalar(name), &value, source, options);
+    }
+    if !models_body.is_empty() {
+        agent_body.push_str("  models:\n");
+        agent_body.push_str(&models_body);
+        agent_written = true;
+    }
     if agent_written {
         sections.push(format!("agent:\n{}", agent_body));
     }

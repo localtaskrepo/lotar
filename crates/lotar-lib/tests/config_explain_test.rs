@@ -369,3 +369,45 @@ fn a_project_profile_extends_a_global_one() {
     assert!(all.contains("agents.no-runner: no runner"), "{all}");
     assert!(std::fs::read_to_string(tasks.join("config.yml")).unwrap().contains("base:"), "nothing written");
 }
+
+/// DEV-1368: `config show` lists `agent.models`, and a name its
+/// `LOTAR_MODEL_<NAME>` variable overrides shows that model and variable.
+#[test]
+fn config_show_lists_model_names_and_their_env_override() {
+    let fixtures = TestFixtures::new();
+    let tasks = fixtures.get_temp_path().join(".tasks");
+    std::fs::create_dir_all(&tasks).unwrap();
+    std::fs::write(tasks.join("config.yml"), "agent:\n  models:\n    sol: gpt-6.2-sol\n    opus: {default: claude-opus-5-5, t3: \"claude-opus-5-5[1m]\"}\n")
+        .unwrap();
+
+    std::fs::create_dir_all(tasks.join("TEST")).unwrap();
+    std::fs::write(tasks.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+    let show = |args: &[&str]| {
+        let output = crate::common::lotar_cmd()
+            .unwrap()
+            .current_dir(fixtures.get_temp_path())
+            .env("LOTAR_MODEL_SOL", "gpt-7-sol")
+            .args(["config", "show"])
+            .args(args)
+            .assert()
+            .success()
+            .get_output()
+            .stdout
+            .clone();
+        String::from_utf8_lossy(&output).into_owned()
+    };
+    // Global and project scope, with and without --explain, agree.
+    for args in [&["--explain"][..], &["--project", "TEST", "--full", "--explain"]] {
+        let stdout = show(args);
+        assert!(stdout.contains("  models:\n"), "{args:?}: {stdout}");
+        assert!(stdout.contains(r#"    opus: {"default":"claude-opus-5-5","t3":"claude-opus-5-5[1m]"} # (global)"#), "{args:?}: {stdout}");
+        assert!(stdout.contains("    sol: gpt-7-sol # (env LOTAR_MODEL_SOL)"), "{args:?}: {stdout}");
+    }
+    let plain = show(&[]);
+    assert!(plain.contains("    sol: gpt-7-sol # (LOTAR_MODEL_SOL)"), "plain output names the variable: {plain}");
+    for args in [&["--format", "json"][..], &["--project", "TEST", "--full", "--format", "json"]] {
+        let payload: serde_json::Value = serde_json::from_str(&show(args)).unwrap();
+        assert_eq!(payload["config"]["agent_models"]["sol"], "gpt-7-sol", "{args:?}: {payload}");
+        assert_eq!(payload["sources"]["agent.models.sol"], "env LOTAR_MODEL_SOL", "{args:?}: {payload}");
+    }
+}

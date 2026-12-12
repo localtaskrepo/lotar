@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T20:38:20.333004+00:00
-modified: 2026-12-13T07:28:09.862164+00:00
+modified: 2026-12-13T07:46:40.375735+00:00
 relationships:
   related:
   - DEV-1208
@@ -221,6 +221,12 @@ comments:
       result: not_run
       reason: merge CI runs it
     next: 'Merge: rebase onto main resolves the DEV-1369 conflicts'
+- date: 2026-12-13T07:46:40.375735+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1368` onto `main` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs`, `crates/lotar-core/src/config/source_labels.rs`, `crates/lotar-lib/tests/config_explain_test.rs`, `docs/help/agent.md`, `docs/help/config-reference.md`; lotar aborted the rebase, `agent/DEV-1368` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba487c272dcc11f3062bdf31747db5506816bedb49d5bc31227cb17010531879
 - attachment: agents-after-dark-1440.0e00f76eb1110fbc5a106389b1ff97dc.png

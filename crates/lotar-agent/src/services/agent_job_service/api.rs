@@ -45,8 +45,9 @@ impl AgentJobService {
             crate::storage::TaskId::parse(&ticket_id).map_err(|err| LoTaRError::ValidationError(format!("Invalid ticket id '{ticket_id}': {err}")))?;
         let config =
             crate::config::resolution::config_for_project(tasks_dir, Some(&parsed_ticket.project)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-        let profile = resolve_profile(&config, req)?;
+        let mut profile = resolve_profile(&config, req)?;
         ensure_profile_trusted(tasks_dir, req)?;
+        avoid_ticket_author(tasks_dir, &parsed_ticket.canonical(), &mut profile, req.agent.as_deref(), non_blank(req.provider.as_deref()).is_some())?;
         profile.runner.parse::<AgentRunnerKind>().map_err(|_| {
             LoTaRError::ValidationError(format!("Unsupported runner '{}'. Expected {}", profile.runner, crate::config::operations::AGENT_RUNNERS.join(", ")))
         })?;
@@ -130,10 +131,14 @@ impl AgentJobService {
             let function = crate::services::agent_queue_service::quota_function_of(req.quota_function.as_deref());
             return QueueRoute { scope: JobScope { commits: true, provider: canonical_provider(&provider).to_string(), function }, ..QueueRoute::default() };
         };
-        let gate_limited = config.agent_provider_gate.max_parallel_jobs > 0;
+        let ticket_id = crate::storage::TaskId::parse(req.ticket_id.trim()).map_or_else(|_| req.ticket_id.trim().to_string(), |id| id.canonical());
+        let gate_limited = config.agent_provider_gate.max_parallel_jobs > 0 || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
         let t3_default = if ensure_profile_trusted(tasks_dir, req).is_ok() { t3_default_for_holds(tasks_dir, &profile, pauses, gate_limited) } else { None };
-        if let Some(selection) = &t3_default {
-            selection.apply(&mut profile);
+        // Off the fix's provider before a hold or a full slot picks a usage
+        // fallback (DEV-1368); with none left the job's start refuses it.
+        let run_provider = non_blank(req.provider.as_deref()).is_some();
+        if route_profile(tasks_dir, &ticket_id, &mut profile, t3_default.as_ref(), req.agent.as_deref(), run_provider).is_err() {
+            profile.usage_fallback = None;
         }
         let commits = profile.runner.parse::<AgentRunnerKind>().is_err() || job_commits_with(config, &profile);
         let scope = JobScope { commits, provider: job_provider(&profile), function: job_function(Some(req), &profile) };
@@ -185,7 +190,7 @@ impl AgentJobService {
         let ticket_id = parsed_ticket.canonical();
         let config = crate::config::resolution::config_for_project(tasks_dir, Some(&project_prefix)).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
 
-        let mut profile = resolve_profile(&config, &req)?;
+        let mut profile = resolve_queued_profile(&config, &req, queued.as_ref())?;
         ensure_profile_trusted(tasks_dir, &req)?;
         // The job's quota function goes with its request to its retries
         // (DEV-1010): a queued entry's as it was classified, else the
@@ -193,12 +198,14 @@ impl AgentJobService {
         let req = AgentJobCreateRequest { quota_function: job_function(Some(&req), &profile), ..req };
         let respect_limits = mode != JobStartMode::Immediate;
         let pauses = if respect_limits { AgentQueueService::pauses(tasks_dir) } else { Vec::new() };
-        let gate_limited = respect_limits && config.agent_provider_gate.max_parallel_jobs > 0;
+        let gate_limited = (respect_limits && config.agent_provider_gate.max_parallel_jobs > 0) || avoids_ticket_author(tasks_dir, &ticket_id, &profile);
         let t3_default =
             queued.as_ref().and_then(|entry| entry.t3_default.clone()).or_else(|| t3_default_for_holds(tasks_dir, &profile, &pauses, gate_limited));
-        if let Some(selection) = &t3_default {
-            selection.apply(&mut profile);
-        }
+        // A profile that doesn't review its author's provider leaves it
+        // (DEV-1368). A queued entry's own provider is the caller's; the
+        // one its usage fallback set in `req` is the queue's.
+        let run_provider = queued.as_ref().map_or(req.provider.as_deref(), |entry| entry.provider.as_deref());
+        let author_note = route_profile(tasks_dir, &ticket_id, &mut profile, t3_default.as_ref(), req.agent.as_deref(), non_blank(run_provider).is_some())?;
         let runner_kind = profile.runner.parse::<AgentRunnerKind>().map_err(|_| {
             LoTaRError::ValidationError(format!("Unsupported runner '{}'. Expected {}", profile.runner, crate::config::operations::AGENT_RUNNERS.join(", ")))
         })?;
@@ -256,6 +263,10 @@ impl AgentJobService {
             };
             Some(usage_fallback_note(req.agent.as_deref(), fallback, &why))
         });
+        let fallback_note = match (author_note, fallback_note) {
+            (Some(author), Some(fallback)) => Some(format!("{author} {fallback}")),
+            (author, fallback) => author.or(fallback),
+        };
         let queue_entry = queued.clone();
         let (commit_retry, carried_outcome) = queued.map(|entry| (entry.commit_retry, entry.carried_outcome)).unwrap_or_default();
         let inputs = PromptInputs { tasks_dir, config: &config, profile: &profile, runner_kind, agent: req.agent.as_deref(), job_id: &job_id, is_merge_job };

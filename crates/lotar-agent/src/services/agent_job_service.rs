@@ -81,6 +81,7 @@ pub use orphans::*;
 use pause::*;
 pub(crate) use placement::*;
 use process::*;
+pub use profile::profile_model;
 pub(crate) use profile::*;
 use prompt::*;
 pub use registry::*;

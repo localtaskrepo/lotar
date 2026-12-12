@@ -335,6 +335,12 @@ pub struct AgentProfileDetail {
     /// has no free `agent.provider_gate` slot (DEV-986, DEV-1085).
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub usage_fallback: Option<AgentUsageFallbacks>,
+    /// Providers whose own fixes this profile must not review (DEV-1368):
+    /// when the ticket's `fix_provider` is one of them, a job on this
+    /// profile skips the profile's provider and the `usage_fallback`
+    /// entries on it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub avoid_author: Vec<String>,
     /// The quota function the profile's jobs spend their provider's limit
     /// for, such as `research` (DEV-1010): a hold set for that function
     /// (`lotar agent queue hold claude --function research`) holds them and
@@ -1004,6 +1010,112 @@ impl AgentModelPrice {
     }
 }
 
+/// A model name in `agent.models` (DEV-1368): one model ID, or one per
+/// runner (`claude`, `codex`, `antigravity`, `t3`, ...) with `default` for
+/// the others, where a runner spells the model its own way.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum AgentModelName {
+    Id(String),
+    PerRunner(BTreeMap<String, String>),
+}
+
+/// Where a job's effective model came from (DEV-1368).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelSource {
+    /// Not a name in `agent.models`: the value is the model ID.
+    Literal,
+    /// `agent.models.<name>`.
+    Config { name: String },
+    /// `LOTAR_MODEL_<NAME>`, which wins over `agent.models.<name>`.
+    Env { name: String, var: String },
+}
+
+/// A model value resolved through `agent.models` (DEV-1368).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedModel {
+    pub id: String,
+    pub source: ModelSource,
+}
+
+impl ResolvedModel {
+    /// The name, when the value was one.
+    pub fn name(&self) -> Option<&str> {
+        match &self.source {
+            ModelSource::Literal => None,
+            ModelSource::Config { name } | ModelSource::Env { name, .. } => Some(name),
+        }
+    }
+
+    /// `agent.models` or the env variable, when the value was a name.
+    pub fn source_label(&self) -> Option<String> {
+        match &self.source {
+            ModelSource::Literal => None,
+            ModelSource::Config { .. } => Some("agent.models".to_string()),
+            ModelSource::Env { var, .. } => Some(var.clone()),
+        }
+    }
+}
+
+/// The variable that overrides `agent.models.<name>`: `LOTAR_MODEL_` and
+/// the name upper-cased, other characters than letters and digits as `_`.
+pub fn model_env_var(name: &str) -> String {
+    let upper: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_uppercase() } else { '_' }).collect();
+    format!("LOTAR_MODEL_{upper}")
+}
+
+/// The `LOTAR_MODEL_<NAME>` variable that overrides the model name `name`,
+/// and its model ID, when it is set and not blank (DEV-1368).
+pub fn model_env_override(name: &str) -> Option<(String, String)> {
+    let var = model_env_var(name);
+    let id = std::env::var(&var).ok().map(|value| value.trim().to_string()).filter(|value| !value.is_empty())?;
+    Some((var, id))
+}
+
+/// Resolve `model` for a job on `runner` through `models` (DEV-1368): a
+/// name's env override (read with `env`) wins, then its runner's entry,
+/// then its `default`; a value that names no model is the model ID.
+pub fn resolve_model_with(models: &BTreeMap<String, AgentModelName>, model: &str, runner: &str, env: impl Fn(&str) -> Option<String>) -> ResolvedModel {
+    let literal = || ResolvedModel { id: model.to_string(), source: ModelSource::Literal };
+    let Some(entry) = models.get(model) else {
+        return literal();
+    };
+    let name = model.to_string();
+    let var = model_env_var(model);
+    if let Some(id) = env(&var).map(|value| value.trim().to_string()).filter(|value| !value.is_empty()) {
+        return ResolvedModel { id, source: ModelSource::Env { name, var } };
+    }
+    // `agy` is `antigravity`, `t3code` is `t3`: the entry for the runner
+    // the job runs on, however its config spells it.
+    let runner = runner.parse::<AgentRunnerKind>().map_or_else(|()| runner.trim().to_ascii_lowercase(), |kind| kind.as_str().to_string());
+    let id = match entry {
+        AgentModelName::Id(id) => Some(id.trim()),
+        AgentModelName::PerRunner(by_runner) => by_runner.get(&runner).or_else(|| by_runner.get("default")).map(|id| id.trim()),
+    };
+    match id.filter(|id| !id.is_empty()) {
+        Some(id) => ResolvedModel { id: id.to_string(), source: ModelSource::Config { name } },
+        None => literal(),
+    }
+}
+
+impl ResolvedConfig {
+    /// `model` for a job on `runner`, through `agent.models` and the
+    /// environment (DEV-1368).
+    pub fn resolve_model(&self, model: &str, runner: &str) -> ResolvedModel {
+        resolve_model_with(&self.agent_models, model, runner, |var| std::env::var(var).ok())
+    }
+
+    /// `agent.models` as jobs resolve it (DEV-1368): a name its
+    /// `LOTAR_MODEL_<NAME>` variable overrides is that model ID, for every
+    /// runner. `config show` and the config API show this.
+    pub fn effective_agent_models(&self) -> BTreeMap<String, AgentModelName> {
+        self.agent_models
+            .iter()
+            .map(|(name, model)| (name.clone(), model_env_override(name).map_or_else(|| model.clone(), |(_, id)| AgentModelName::Id(id))))
+            .collect()
+    }
+}
+
 /// How long job logs are kept (DEV-693): `agent.job_history` in the global
 /// config. Jobs of open tickets and running jobs are always kept.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -1592,6 +1704,10 @@ pub struct GlobalConfig {
     pub agent_job_history: AgentJobHistoryConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
+    /// `agent.models` (DEV-1368): model names a profile's `model` and its
+    /// `usage_fallback` entries may use instead of a model ID.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_models: BTreeMap<String, AgentModelName>,
     /// `agent.hosts` (DEV-901), read from the user's own layers only.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_hosts: BTreeMap<String, AgentHostConfig>,
@@ -1728,6 +1844,10 @@ pub struct ResolvedConfig {
     pub agent_job_history: AgentJobHistoryConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
+    /// `agent.models` (DEV-1368): model names a profile's `model` and its
+    /// `usage_fallback` entries may use instead of a model ID.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_models: BTreeMap<String, AgentModelName>,
     /// `agent.hosts` (DEV-901), read from the user's own layers only.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_hosts: BTreeMap<String, AgentHostConfig>,
@@ -1995,6 +2115,7 @@ impl Default for GlobalConfig {
             agent_provider_gate: AgentProviderGateConfig::default(),
             agent_job_history: AgentJobHistoryConfig::default(),
             agent_model_prices: BTreeMap::new(),
+            agent_models: BTreeMap::new(),
             agent_hosts: BTreeMap::new(),
             ui_theme: None,
             ui_name: None,

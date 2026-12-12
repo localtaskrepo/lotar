@@ -3645,7 +3645,9 @@
                               "name": { "type": "string" },
                               "runner": { "type": "string", "description": "One of the runners: claude, codex, copilot, gemini, cursor, amp, droid, opencode, kilo, antigravity, t3 or command" },
                               "description": { "type": "string" },
-                              "model": { "type": "string", "description": "Model the profile asks its CLI for, when set" },
+                              "model": { "type": "string", "description": "Model the profile asks its CLI for, when set: a name in agent.models resolved to its model ID" },
+                              "model_name": { "type": "string", "description": "The agent.models name the profile's model uses, when it uses one" },
+                              "model_source": { "type": "string", "description": "Where model came from when it is a name: agent.models, or the LOTAR_MODEL_<NAME> variable that overrides it" },
                               "effort": { "type": "string", "description": "Reasoning effort the profile asks for, when set" },
                               "provider": { "type": "string", "description": "Provider the profile runs its model on (t3 runner), when set" },
                               "permissions": { "type": "string", "enum": ["read-only", "workspace", "full"] }
@@ -5393,12 +5395,21 @@
         },
         "additionalProperties": true
       },
+      "AgentModelName": {
+        "description": "A name in `agent.models` (DEV-1368): one model ID, or one per runner (`claude`, `codex`, `antigravity`, `t3`, ...) with `default` for the others.",
+        "oneOf": [{ "type": "string" }, { "type": "object", "additionalProperties": { "type": "string" } }]
+      },
       "ResolvedConfigCompletion": {
         "allOf": [
           { "$ref": "#/components/schemas/DoneStatesConfig" },
           {
             "type": "object",
             "properties": {
+              "agent_models": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/components/schemas/AgentModelName" },
+                "description": "`agent.models` as jobs resolve it: a name its `LOTAR_MODEL_<NAME>` variable overrides is that model ID. Absent when no name is configured."
+              },
               "review_reviewers": {
                 "type": "array",
                 "items": { "type": "string" },

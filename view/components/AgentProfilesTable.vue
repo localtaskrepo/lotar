@@ -80,6 +80,12 @@ onMounted(async () => {
   }
 })
 
+// The model ID, and the agent.models name and source it came from when the profile names one.
+const modelLabel = (profile: AgentProfileInfo) =>
+  profile.model && profile.model_name
+    ? `${profile.model} (${profile.model_name} from ${profile.model_source})`
+    : profile.model
+
 // Every configured profile, and the profiles of the period's jobs that are no longer configured; most jobs first.
 const rows = computed(() => {
   const byName = new Map(usage.value.filter((row) => row.key !== '(none)').map((row) => [row.key, row]))
@@ -95,7 +101,7 @@ const rows = computed(() => {
         settings: profile
           ? [
               profile.runner,
-              runSettings(profile.model, profile.effort),
+              runSettings(modelLabel(profile), profile.effort),
               profile.permissions !== 'workspace' ? profile.permissions : '',
             ]
               .filter(Boolean)
@@ -172,6 +178,8 @@ const shownRows = computed(() => (showAll.value ? rows.value : rows.value.slice(
   font-weight: 400;
   font-size: 12px;
   color: var(--color-muted);
+  /* A long model ID or LOTAR_MODEL_<NAME> variable wraps; the Run column stays on screen. */
+  overflow-wrap: anywhere;
 }
 
 .profiles-table__run {
