@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sharedGet } from '../api/sharedGets'
 import { useSse } from '../composables/useSse'
 
 class FakeEventSource extends EventTarget {
@@ -145,5 +146,30 @@ describe('shared SSE subscriptions', () => {
         const another = subscribe()
         expect(another.es).toBe(fresh.es)
         expect(FakeEventSource.instances).toHaveLength(2)
+    })
+
+    it('makes the next GET ask the server after a change event, once for all handlers (DEV-1359 review)', async () => {
+        const answers: ((raw: string) => void)[] = []
+        const start = vi.fn(
+            () =>
+                new Promise<{ ok: boolean; status: number; raw: string }>((resolve) => {
+                    answers.push((raw) => resolve({ ok: true, status: 200, raw }))
+                }),
+        )
+        const refetches: Promise<unknown>[] = []
+        const first = subscribe()
+        const second = subscribe()
+        first.on('task_updated', () => refetches.push(sharedGet('/api/tasks/list', start)))
+        second.on('task_updated', () => refetches.push(sharedGet('/api/tasks/list', start)))
+        const source = FakeEventSource.instances[0]!
+        const before = sharedGet('/api/tasks/list', start)
+        source.dispatchEvent(new MessageEvent('task_updated', { data: '{}' }))
+        expect(start).toHaveBeenCalledTimes(2)
+        expect(refetches[0]).not.toBe(before)
+        expect(refetches[1]).toBe(refetches[0])
+        source.dispatchEvent(new Event('error'))
+        expect(sharedGet('/api/tasks/list', start)).toBe(refetches[0])
+        answers.forEach((answer) => answer('{}'))
+        await Promise.all([before, ...refetches])
     })
 })

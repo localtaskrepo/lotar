@@ -71,7 +71,15 @@ const SERVER_DAY_PROBE_INTERVAL_MS = 60_000
 const REFRESH_DEDUPE_MS = 300
 
 const policyRecords = reactive(new Map<string, PolicyRecord>())
+/** DEV-1355: each project's configured statuses, from the same config response, so the board needn't fetch it again. */
+const statusRecords = reactive(new Map<string, string[]>())
 const inflight = new Map<string, Promise<void>>()
+/**
+ * DEV-1355: when a project's config last failed to load. Consumers of the same page load (config, board, task
+ * policies) share the failure instead of asking again; `forgetFailedCompletionPolicies` (a reload) retries.
+ */
+const failedAt = new Map<string, number>()
+const FAILED_POLICY_RETRY_MS = 30_000
 /** Per-prefix request sequence: a late stale response must never publish. */
 const requestSeq = new Map<string, number>()
 /** Latest server-local calendar day seen across policy fetches/probes. */
@@ -98,21 +106,63 @@ function extractPolicy(prefix: string, config: unknown): CompletionPolicy | null
     }
 }
 
+/**
+ * Start a config request for this prefix's policy: its answer publishes only while no request started after it
+ * (DEV-1359 review). Writes follow request start, not arrival, so a held page load can't overwrite a refresh sent
+ * after a save.
+ */
+export function startCompletionPolicyRequest(prefix: string): number {
+    const key = prefix.trim()
+    const seq = (requestSeq.get(key) ?? 0) + 1
+    requestSeq.set(key, seq)
+    return seq
+}
+
 async function fetchPolicy(prefix: string, { force = false }: { force?: boolean } = {}): Promise<void> {
-    const seq = (requestSeq.get(prefix) ?? 0) + 1
-    requestSeq.set(prefix, seq)
+    const seq = startCompletionPolicyRequest(prefix)
     let config: unknown
     try {
         config = await api.showConfig(prefix)
     } catch {
         // Fetch failed: keep whatever valid data is cached (never clear good
         // records on a failed refresh). Runtime task_state still carries truth.
+        primeCompletionPolicyFailure(prefix, seq)
         return
     }
-    // A newer request for this prefix superseded this response.
-    if (requestSeq.get(prefix) !== seq) return
+    primeCompletionPolicy(prefix, config, seq, force)
+}
+
+/**
+ * Take a project config fetched elsewhere (`useConfig`) as the policy's own answer, so a page that loads both asks the
+ * server once (DEV-1355). `seq` comes from `startCompletionPolicyRequest` when the request was sent; an answer to a
+ * request superseded by a later one is dropped.
+ */
+export function primeCompletionPolicy(prefix: string, config: unknown, seq: number, force = false): void {
+    const key = prefix.trim()
+    if (!key || requestSeq.get(key) !== seq) return
+    recordPolicy(key, config, force)
+}
+
+/**
+ * A project config request failed: later ensures of this load don't ask again (DEV-1355), unless a request started
+ * after it.
+ */
+export function primeCompletionPolicyFailure(prefix: string, seq: number): void {
+    const key = prefix.trim()
+    if (key && requestSeq.get(key) === seq) failedAt.set(key, Date.now())
+}
+
+/** An explicit reload: retry the projects whose config failed. */
+export function forgetFailedCompletionPolicies(): void {
+    failedAt.clear()
+}
+
+function recordPolicy(prefix: string, config: unknown, force: boolean): void {
+    failedAt.delete(prefix)
     // Tag colours (DEV-20) ride on the same per-project config response.
     recordTagProperties(prefix, config)
+    const states = (config as { issue_states?: unknown } | null)?.issue_states
+    if (Array.isArray(states)) statusRecords.set(prefix, states.map(String))
     const policy = extractPolicy(prefix, config)
     if (policy) {
         policyRecords.set(prefix, { ...policy, fetchedAt: Date.now() })
@@ -134,6 +184,8 @@ export function ensureCompletionPolicy(prefix: string): Promise<void> {
     if (!key) return Promise.resolve()
     const cached = policyRecords.get(key)
     if (cached && Date.now() - cached.fetchedAt < POLICY_TTL_MS) return Promise.resolve()
+    const failed = failedAt.get(key)
+    if (failed !== undefined && Date.now() - failed < FAILED_POLICY_RETRY_MS) return Promise.resolve()
     let pending = inflight.get(key)
     if (!pending) {
         pending = fetchPolicy(key)
@@ -144,6 +196,11 @@ export function ensureCompletionPolicy(prefix: string): Promise<void> {
         inflight.set(key, pending)
     }
     return pending
+}
+
+/** A project's configured statuses as its last policy fetch returned them (null before one succeeded). */
+export function projectStatusesFor(prefix: string): string[] | null {
+    return statusRecords.get(prefix.trim()) ?? null
 }
 
 /** Ensure policies for every distinct project prefix in a task list. */
@@ -222,6 +279,8 @@ export function refreshCompletionPoliciesForScope(scope: string): Promise<void> 
 export function invalidateCompletionPolicies(prefix?: string): void {
     if (prefix === undefined) {
         policyRecords.clear()
+        statusRecords.clear()
+        failedAt.clear()
         // Drop refresh bookkeeping too, so an immediate follow-up refresh is
         // not swallowed by the dedupe window of a pre-invalidation refresh,
         // and a pending pre-invalidation fetch cannot pin later ensures.
@@ -230,6 +289,8 @@ export function invalidateCompletionPolicies(prefix?: string): void {
         inflight.clear()
     } else {
         policyRecords.delete(prefix.trim())
+        statusRecords.delete(prefix.trim())
+        failedAt.delete(prefix.trim())
     }
 }
 
@@ -346,11 +407,13 @@ function acquireConfigWatch(): void {
         {
             // Missed config changes while disconnected: refetch policies.
             onReconnect: () => {
+                failedAt.clear()
                 if (policyRecords.size) void refreshCompletionPolicies()
             },
         },
     )
     configWatchHandler = () => {
+        failedAt.clear()
         if (policyRecords.size) void refreshCompletionPolicies()
     }
     configWatchHandle.on('config_updated', configWatchHandler)

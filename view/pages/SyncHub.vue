@@ -47,7 +47,9 @@
 
         <div class="card-body">
           <p v-if="!scopeValid" class="muted" data-testid="scope-unavailable">{{ scopeUnavailableHint }}</p>
-          <p v-else-if="!remoteEntries.length" class="muted">No remotes configured for this scope.</p>
+          <p v-else-if="!remoteEntries.length" class="muted" data-testid="sync-no-remotes">
+            No remotes configured for this scope.
+          </p>
           <div v-else class="remote-stack">
             <div v-for="entry in remoteEntries" :key="entry.name" class="remote-row">
               <div class="remote-main">

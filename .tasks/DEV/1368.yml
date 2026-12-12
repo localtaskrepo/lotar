@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:38:20.333004+00:00
-modified: 2026-12-13T06:45:35.233593+00:00
+modified: 2026-12-13T07:09:24.229002+00:00
 relationships:
   related:
   - DEV-1208
@@ -147,6 +147,36 @@ comments:
       result: not_run
       reason: merge CI runs the full suite
     next: Fix end-of-job provider recording, resolve queued models once, and apply T3 defaults before author exclusion while preserving explicit models
+- date: 2026-12-13T07:09:08.571087+00:00
+  author: claude
+  text: |-
+    Fixed the four review findings; amended into `4155d0cb8` (review read `f1620d17f`, the previous HEAD).
+
+    - **Stale author after an early failure:** `end_unfinished_job` (failed or paused, also `RunEnd::Failed`) now records `fix_provider` before its end rules, through the same `record_fix_author` as `finalize_job`. A cancelled job still skips it. Test `a_fix_that_fails_or_is_cancelled_early_records_its_provider_only_when_it_ends`.
+    - **Fallback model resolved twice:** the worker's start uses `resolve_queued_profile`, which keeps the queued fallback's resolved ID. With `gem: gemini-exact`, `gemini-exact: gemini-different` the `agy` job runs `gemini-exact`; a run's own `--model` still resolves. Test `a_queued_fallbacks_model_id_is_not_resolved_again_when_its_job_starts`.
+    - **T3 review waited on its author's provider:** `route_profile` applies T3 Code's default before `avoid_author`, in `queue_route` and at start. A t3 profile with `avoid_author` on a ticket with `fix_provider` now reads that default even without a hold or gate, so a Codex default moves the review to its first other entry. Test `a_t3_review_on_its_authors_default_provider_moves_to_its_first_other_entry`.
+    - **T3 default overwrote a named model:** `ModelSelection::apply` (`t3_thread_api.rs`) fills only a missing model; the provider still comes from the default. Covered in the same test.
+    - Docs: `docs/help/agent.md` notes both T3 rules.
+  report:
+    commits:
+    - hash: 4155d0cb8
+      what: fixed the four review findings (amended)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-agent) | package(lotar-core) | test(/config|agents_profiles|agent_profiles|openapi|api_types/)'
+      result: passed
+      reason: 1222 tests
+    - command: cargo nextest run -p lotar-lib -E 'test(/agent|t3|queue|fallback|usage/)'
+      result: passed
+      reason: 367 tests
+    - command: npm test
+      result: not_run
+      reason: merge CI runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: merge CI runs it; no UI change this round
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba487c272dcc11f3062bdf31747db5506816bedb49d5bc31227cb17010531879
 - attachment: agents-after-dark-1440.0e00f76eb1110fbc5a106389b1ff97dc.png
@@ -375,3 +405,18 @@ history:
   - field: tags
     old: agent, backend, ui, review-returned, review-blocked
     new: agent, backend, ui, review-returned, review-returned-twice
+- at: 2026-12-13T06:57:19.256051+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T07:09:24.229002+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

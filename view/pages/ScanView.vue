@@ -112,7 +112,7 @@
           <div v-else-if="configLoading" class="scan-loading">
             <UiLoader size="sm">Loading…</UiLoader>
           </div>
-          <div v-else class="scan-sidebar-fields">
+          <div v-else class="scan-sidebar-fields" data-testid="scan-settings">
             <label class="scan-field">
               <span class="scan-field__label muted">Project</span>
               <UiSelect v-model="project">

@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T20:38:23.658130+00:00
-modified: 2026-12-13T06:53:29.512113+00:00
+modified: 2026-12-13T07:06:24.965520+00:00
 relationships:
+  blocks:
+  - DEV-1376
   related:
   - DEV-1361
   - DEV-1208
@@ -264,3 +266,8 @@ history:
   - field: tags
     old: agent, backend, review-returned, review-passed
     new: agent, backend, review-returned
+- at: 2026-12-13T07:06:24.965520+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1376"]}'

@@ -1898,8 +1898,8 @@ onMounted(async () => {
   } finally {
     suppressFilterWatch = false
   }
-  await refreshProjects()
-  await refreshSprints(true)
+  // Both lists are shared with the app shell, which asks for them as the page opens (DEV-1359).
+  await Promise.all([refreshProjects(), refreshSprints('recent')])
   openingApplyStarted = true
   await applyFilter(filter.value, 'replace')
   sse = useSse('/api/events', { kinds: 'task_created,task_updated,task_deleted' })

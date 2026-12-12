@@ -1,11 +1,11 @@
 title: Show live agent work on a ticket everywhere a ticket appears
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-13T06:53:32.300720+00:00
+modified: 2026-12-13T07:11:49.188173+00:00
 relationships:
   related:
   - DEV-1365
@@ -200,6 +200,44 @@ comments:
       result: not_run
       reason: merge CI owns them
     next: Fix snapshot ordering, preserve each queue entry and its details, and keep the timestamp paired with its message. Add regression coverage and put the load-sensitive badge smoke in the serial wall-clock group.
+- date: 2026-12-13T07:11:31.802802+00:00
+  author: claude
+  text: |-
+    All three review findings are fixed in `798a386bc` (amended, signed, not pushed).
+
+    - **A finished job came back:** each reload now notes which live events arrived while its request was running. A job that ended in that window stays gone, and a job that started in that window stays shown. An older reload's response is dropped when a newer reload was started. This is in `view/composables/useAgentActivity.ts`. A test holds back a reload, finishes the job, then releases the reload's response: the badge stays gone. The next reload's response counts again.
+    - **A queue entry hid the others:** every queue entry now shows. The only one left out is an entry whose job is already listed: a worker is starting it, or a queued job on the same profile stands for it. Ranking is running, then paused, then queued. Each queue entry now carries the `provider` and `model` its job would run on, resolved from its profile with one config read per project (`agent_queue_service.rs` `planned_runs`). The new fields are in `api_types.rs`, `view/api/types.ts` and `docs/openapi.json`.
+    - **An old message got a new time:** the job field is now `last_message_at`, the time of the event that set `last_message`. One rule, `shows_as_last_message` in `agent_log_service.rs`, decides which events count: progress, a reply, a tool's start or failure, and the end of the job. A thought, a stall or takeover note, or a tool's completion doesn't count. The same rule sets the live job, the saved job's message and its time, and the event the job list keeps when it shortens a log. The web UI applies it to live events too. Tests in Rust and Vitest check that a completed tool or a thought leaves the message and its time unchanged.
+    - **Flaky smoke test:** `ui.agent-activity.smoke.spec.ts` now runs in the serial `wall-clock` group (`smoke/vitest.config.ts`).
+    - **Instructions:** no durable finding.
+  report:
+    commits:
+    - hash: 798a386bc
+      what: live end wins over a reload in flight, every queue entry shows with provider and model, a message keeps its own time
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts (AgentActivityIndicator and other agent-activity specs)
+      result: passed
+      reason: 66 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent
+      result: passed
+      reason: 646 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration (job, queue, agent filters)
+      result: passed
+      reason: 409 tests
+    - command: npm run -s test:smoke:quick:agent -- ui.agent-activity
+      result: passed
+    - command: perf budget smoke
+      result: not_run
+      reason: no new requests; the store still makes one list request per reload
+    - command: Chromium screenshots
+      result: not_run
+      reason: no visual change this round
+    - command: Full suites
+      result: not_run
+      reason: merge CI runs them
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afafd7d4f272c1b06621210dbe1f1b3053aa075179c3aad5a419be1fd1b06eb43
 - attachment: dev1362-after-board-dark-1440.7de97552ead734b7b7fa1fab23e0c696.png
@@ -1181,3 +1219,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab312762c43c57e1318974adf512b8878dfa91450b602f8a4017edb457df90f9e
+- at: 2026-12-13T07:11:49.188173+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

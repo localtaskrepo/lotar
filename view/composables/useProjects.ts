@@ -1,12 +1,27 @@
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue'
 import type { ApiClient } from '../api/client'
 import { api } from '../api/client'
+import { forgetSharedGets } from '../api/sharedGets'
 import type { ProjectDTO, ProjectStatsDTO } from '../api/types'
 import { createResource } from './useResource'
 
 type ProjectsChangeListener = () => void | Promise<void>
 
 const projectsChangeListeners = new Set<ProjectsChangeListener>()
+
+/**
+ * The project list each client loaded last, and when (DEV-1359): the app shell, the page and the task panel each
+ * hold a `useProjects`, and opening a page asked for the list up to three times.
+ */
+const recentProjects = new Map<
+    ApiClient,
+    { at: number; projects: ProjectDTO[]; total: number; limit: number; offset: number }
+>()
+// Long enough for a page whose own data takes seconds on a large folder: the task panel asks for the list after its
+// ticket arrives (DEV-1359 review). A change in this tab asks again at once (`notifyProjectsChanged`).
+const RECENT_MS = 10_000
+/** Counts invalidations: a list asked for before the latest one is not kept for others. */
+let recentGeneration = 0
 
 /**
  * Ask every live useProjects instance with an already-loaded snapshot to
@@ -16,6 +31,7 @@ const projectsChangeListeners = new Set<ProjectsChangeListener>()
  * settled; one failing listener cannot break the others.
  */
 export async function notifyProjectsChanged(): Promise<void> {
+    forgetRecentProjects()
     const listeners = [...projectsChangeListeners]
     await Promise.all(
         listeners.map(async (listener) => {
@@ -28,6 +44,13 @@ export async function notifyProjectsChanged(): Promise<void> {
     )
 }
 
+/** A list changed (or a test starts): the next load asks the server. */
+export function forgetRecentProjects() {
+    recentGeneration += 1
+    recentProjects.clear()
+    forgetSharedGets()
+}
+
 export function createUseProjects(client: ApiClient) {
     const total = ref(0)
     const limit = ref(0)
@@ -35,6 +58,14 @@ export function createUseProjects(client: ApiClient) {
 
     const projectsResource = createResource<ProjectDTO[], []>(
         async () => {
+            const recent = recentProjects.get(client)
+            if (recent && Date.now() - recent.at < RECENT_MS) {
+                total.value = recent.total
+                limit.value = recent.limit
+                offset.value = recent.offset
+                return recent.projects.map((project) => ({ ...project }))
+            }
+            const generation = recentGeneration
             const pageSize = 500
             const maxPages = 1000
 
@@ -70,7 +101,16 @@ export function createUseProjects(client: ApiClient) {
                 console.warn('useProjects: maxPages reached while paging projects')
             }
 
-            return collected
+            if (generation === recentGeneration) {
+                recentProjects.set(client, {
+                    at: Date.now(),
+                    projects: collected,
+                    total: total.value,
+                    limit: limit.value,
+                    offset: offset.value,
+                })
+            }
+            return collected.map((project) => ({ ...project }))
         },
         { initialValue: [] },
     )

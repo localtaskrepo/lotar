@@ -1505,9 +1505,9 @@ watch(
 )
 
 onMounted(async () => {
-  await refreshProjects()
+  // Shared with the app shell, which asks for both as the page opens (DEV-1359).
+  await Promise.all([refreshProjects(), refreshSprints('recent')])
   await loadProjectStatuses()
-  await refreshSprints(true)
   await refreshConfig(project.value)
   await refreshBoardTasks()
 })

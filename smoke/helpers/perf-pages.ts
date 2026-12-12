@@ -1,0 +1,214 @@
+import { performance } from 'node:perf_hooks';
+import type { Page, Response } from '@playwright/test';
+import { TRACKED_PROJECT } from './perf-fixture.js';
+
+/**
+ * The web UI's pages in the perf budget (DEV-1359) and how a page load is measured. The budget spec
+ * (`perf.budgets.smoke.spec.ts`) runs them on the standards-sized fixture; `perf.page-gate.smoke.spec.ts` checks that a
+ * failed or slow data answer can't pass as first data.
+ */
+export interface PageBudget {
+    readonly label: string;
+    readonly path: string;
+    /** What shows once the page has data, looked for after `dataRequest` answered. */
+    readonly data: string;
+    /**
+     * The start of the `/api/` path and query whose answer the page shows (DEV-1359 review): the first data counts
+     * from it, so a selector that matches the page before its data can't pass a slow load.
+     */
+    readonly dataRequest: string;
+    /** From navigation to the first data, in ms (DEV-1335: under 1 s). */
+    readonly firstDataMs: number;
+    /**
+     * `/api/` requests from navigation until none came for `QUIET_MS`: the count of 2026-12-12 (DEV-1359). A change
+     * that needs one more says why in its ticket. No page may ask for the same URL twice in that time.
+     */
+    readonly requests: number;
+    readonly ticket: string;
+    readonly pending?: string;
+}
+
+/** Every page of the web UI (DEV-1359). `data` is what shows once the page has data, on the fixture. */
+export const PAGES: readonly PageBudget[] = [
+    {
+        label: 'task list',
+        path: `/?project=${TRACKED_PROJECT}`,
+        data: 'tr[data-task-row]',
+        dataRequest: '/api/tasks/list',
+        firstDataMs: 1_000,
+        requests: 10,
+        ticket: 'DEV-1335',
+    },
+    {
+        label: 'task list, all projects',
+        path: '/',
+        data: 'tr[data-task-row]',
+        dataRequest: '/api/tasks/list',
+        firstDataMs: 1_000,
+        requests: 10,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'board',
+        path: `/boards?project=${TRACKED_PROJECT}`,
+        data: 'article.task',
+        dataRequest: '/api/tasks/list',
+        firstDataMs: 1_000,
+        requests: 10,
+        ticket: 'DEV-1335',
+    },
+    {
+        label: 'sprints',
+        path: `/sprints?project=${TRACKED_PROJECT}`,
+        data: '.backlog-group .sprint-table tbody tr',
+        dataRequest: '/api/tasks/list',
+        firstDataMs: 1_000,
+        requests: 12,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'releases',
+        path: `/releases?project=${TRACKED_PROJECT}`,
+        data: '.backlog-group tbody tr',
+        dataRequest: '/api/releases/backlog',
+        firstDataMs: 1_000,
+        requests: 6,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'calendar',
+        path: `/calendar?project=${TRACKED_PROJECT}`,
+        data: '.calendar .cell.day',
+        dataRequest: '/api/tasks/list',
+        firstDataMs: 1_000,
+        requests: 9,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'dependencies',
+        path: `/dependencies?project=${TRACKED_PROJECT}`,
+        data: '.dependency-count, .dependency-lists',
+        dataRequest: '/api/relationships/graph',
+        firstDataMs: 1_000,
+        requests: 8,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'insights',
+        path: `/insights?project=${TRACKED_PROJECT}`,
+        data: '.insights-panel:not(.insights-panel--refreshing)',
+        dataRequest: '/api/tasks/list',
+        firstDataMs: 1_000,
+        requests: 10,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'agents',
+        path: '/agents',
+        data: 'button.job-row',
+        dataRequest: '/api/jobs?active=true',
+        firstDataMs: 1_000,
+        // DEV-1327: Running now reads `/api/jobs?active=true` apart from the history page.
+        requests: 7,
+        ticket: 'DEV-1335',
+    },
+    {
+        label: 'automations',
+        path: `/automations?project=${TRACKED_PROJECT}`,
+        data: '.automation-builder__rule-list, .automation-builder .empty',
+        dataRequest: '/api/automation/show',
+        firstDataMs: 1_000,
+        requests: 7,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'sync',
+        path: `/sync?project=${TRACKED_PROJECT}`,
+        // The remotes come from the project's config; the scope error paragraph is not data (DEV-1359 review).
+        data: '.remote-row, [data-testid="sync-no-remotes"]',
+        dataRequest: '/api/config/inspect?project=',
+        firstDataMs: 1_000,
+        requests: 8,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'scan',
+        path: `/scan?project=${TRACKED_PROJECT}`,
+        data: '[data-testid="scan-settings"]',
+        dataRequest: '/api/config/inspect',
+        firstDataMs: 1_000,
+        requests: 5,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'config',
+        path: `/config?project=${TRACKED_PROJECT}`,
+        data: '.config-body',
+        dataRequest: '/api/config/inspect?project=',
+        firstDataMs: 1_000,
+        requests: 7,
+        ticket: 'DEV-1359',
+    },
+    {
+        label: 'task panel',
+        path: `/task/${TRACKED_PROJECT}-1`,
+        data: '[data-testid="task-panel-status-badge"]',
+        dataRequest: '/api/tasks/get',
+        firstDataMs: 1_000,
+        requests: 15,
+        ticket: 'DEV-1359',
+    },
+];
+
+export const QUIET_MS = 2_000;
+export const PAGE_LIMIT_MS = 60_000;
+
+export async function measurePage(
+    page: Page,
+    url: string,
+    budget: PageBudget,
+): Promise<{ firstData: number; requests: number; repeated: string[] }> {
+    let requests = 0;
+    const seen = new Map<string, number>();
+    let lastRequest = performance.now();
+    page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.pathname.startsWith('/api/')) {
+            requests++;
+            lastRequest = performance.now();
+            const key = `${request.method()} ${url.pathname}${url.search}`;
+            seen.set(key, (seen.get(key) ?? 0) + 1);
+        }
+    });
+    // The first answer to the data request, failed or not: a failed load is no first data (DEV-1359 review).
+    const dataResponse = page.waitForResponse(
+        (response) => {
+            const answered = new URL(response.url());
+            return `${answered.pathname}${answered.search}`.startsWith(budget.dataRequest);
+        },
+        { timeout: PAGE_LIMIT_MS },
+    );
+    const started = performance.now();
+    await page.goto(url, { waitUntil: 'commit' });
+    let answer: Response;
+    try {
+        answer = await dataResponse;
+    } catch (error) {
+        throw new Error(`${budget.label} page: no ${budget.dataRequest} answer`, { cause: error });
+    }
+    if (!answer.ok()) {
+        throw new Error(`${budget.label} page: ${budget.dataRequest} answered ${answer.status()}`);
+    }
+    try {
+        await page.locator(budget.data).first().waitFor({ timeout: PAGE_LIMIT_MS });
+    } catch (error) {
+        throw new Error(`${budget.label} page: no ${budget.data}`, { cause: error });
+    }
+    const firstData = performance.now() - started;
+    while (performance.now() - lastRequest < QUIET_MS && performance.now() - started < PAGE_LIMIT_MS) {
+        await page.waitForTimeout(250);
+    }
+    // The fixture has no running agents, so no SSE update asks for anything again while the page loads.
+    const repeated = [...seen].filter(([, count]) => count > 1).map(([key, count]) => `${count}x ${key}`);
+    return { firstData, requests, repeated };
+}

@@ -1,11 +1,11 @@
 title: 'SSE task updates refetch whole pages while agents run: board, sprints, tasks, insights and releases'
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:10:54.970801+00:00
-modified: 2026-12-13T06:46:18.974122+00:00
+modified: 2026-12-13T07:03:14.489586+00:00
 relationships:
   related:
   - DEV-1359
@@ -154,6 +154,39 @@ comments:
       result: not_run
       reason: full suites run at merge
     next: Fix the three cases above and add targeted regression coverage. Put the timing-sensitive live-update smoke in the serial wall-clock group.
+- date: 2026-12-13T07:02:57.450932+00:00
+  author: claude
+  text: |-
+    All three review findings fixed, each with a test that failed first; amended as `8e49c0bd3`.
+
+    - **Agent badge grace timer**: `view/composables/useAgentActivity.ts` keeps one timer from the last badge leaving to the next one mounting, so an old timer can no longer tear the stream down under a new badge. Test: `AgentActivityIndicator.spec.ts` "times the grace from the last indicator that leaves".
+    - **Lost second event during an `ids=` request**: `view/composables/useTaskStore.ts` stamps each awaited id with a tick; only a response requested after that tick answers it, otherwise `tasks/get` follows. Test in `useTaskStore.spec.ts`.
+    - **Releases backlog reloads / extra requests**: new `GET /api/releases/backlog?ids=` (max 100) returns `positions`, `named` rows and the backlog `total` in one request. `view/pages/ReleasesList.vue` rebuilds the shown page from it (the backlog sorts by last change, so edits move rows), asks once more if the rebuild fails, and reloads only on release membership, done-state changes, deletes, or a second failure. Tests in `ReleasesList.spec.ts` (paged backlog: equal-count swap, row moving to top, one request per edit).
+    - REST contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/releases.md`, `docs/help/api-quick-reference.md`; Rust test in `dev393_releases_test.rs`. Smoke allowlist in `ui.live-update-requests.smoke.spec.ts` now admits `releases/backlog?…ids=`.
+    - Untagged `small-diff` (ui ticket).
+  report:
+    commits:
+    - hash: 8e49c0bd3
+      what: review fixes amended into the DEV-1365 commit
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent
+      result: passed
+      reason: 1762 tests
+    - command: cargo nextest run -E 'test(/openapi|dev393|dev82|release/)'
+      result: passed
+      reason: 52 tests
+    - command: npm run test:smoke:agent -- tests/ui.live-update-requests.smoke.spec.ts tests/ui.releases
+      result: passed
+      reason: 4 of 4 runs
+    - command: npm test
+      result: not_run
+      reason: merge runs it on CI
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it on CI
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d
 - attachment: board-after-dark-1440.dbf212cf8b83bda26a211c7e2c93ae67.png
@@ -645,3 +678,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9090d6b25fe93adf992a8cd1b0d1beb52d4d24cefdfb0c7004bc0a5e302a91bf
+- at: 2026-12-13T07:03:14.489586+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

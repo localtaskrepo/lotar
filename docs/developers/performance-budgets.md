@@ -67,11 +67,21 @@ spec then starts `lotar serve` and:
 
 - times the main endpoints (the median of 5 warm requests; project stats also
   its first, cold request) and checks each answer's size;
-- opens the task list, board and agents pages in Chromium and checks the time
-  to the first data and the number of `/api/` requests until none came for 2 s.
+- opens every page in Chromium (task list for one project and for all, board,
+  sprints, releases, calendar, dependencies, insights, agents, automations,
+  sync, scan, config and the task panel, DEV-1359) and checks the time to the
+  first data (1 s each: the page's data answer, `dataRequest`, has arrived and
+  an element only that data renders, `data`, is visible; a failed data answer
+  fails the page), the number of `/api/` requests until none came for 2 s,
+  and that no URL was asked for twice in that time.
+
+The page table and the measuring live in `smoke/helpers/perf-pages.ts`.
+`smoke/tests/perf.page-gate.smoke.spec.ts` checks the gate on a small folder:
+for Sync, Scan and Config it fails the data answer (the page must fail, and no
+`data` element may show) and delays it 1.5 s (first data must wait for it).
 
 Each budget in the spec's `ENDPOINTS` and `PAGES` tables is the target of the
-ticket that set it (DEV-1336..1339, DEV-1335). Times get a 2x margin
+ticket that set it (DEV-1336..1339, DEV-1335, DEV-1359). Times get a 2x margin
 (`TIME_MARGIN`) for slow runners and are enforced only in CI: `CI=true` (GitHub
 Actions sets it) and a release binary. Elsewhere, such as a local `npm run smoke`
 on a loaded machine or a debug build, the spec reports times without failing on

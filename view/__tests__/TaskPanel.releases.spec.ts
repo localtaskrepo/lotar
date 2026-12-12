@@ -75,6 +75,19 @@ function panel(taskId: string) {
 }
 
 beforeEach(() => {
+    // An open event stream: the release list loads once the stream is open (DEV-1359).
+    vi.stubGlobal(
+        'EventSource',
+        class extends EventTarget {
+            static CONNECTING = 0
+            static OPEN = 1
+            static CLOSED = 2
+            readyState = 1
+            close() {
+                this.readyState = 2
+            }
+        },
+    )
     vi.resetAllMocks()
     localStorage.clear()
     current = task()

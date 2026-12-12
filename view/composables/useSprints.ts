@@ -10,8 +10,21 @@ const integrity = ref<SprintIntegrityDiagnostics | null>(null)
 const missingSprints = ref<number[]>([])
 let initialized = false
 let pending: Promise<void> | null = null
+let loadedAt = 0
 
-async function load(force = false): Promise<void> {
+/**
+ * How old a list a page that just opened takes as it is (DEV-1359): the app shell and the page each ask for the
+ * sprints when a page opens, a moment apart.
+ */
+const RECENT_MS = 2_000
+
+/** `force`: always ask the server; `'recent'`: reuse a load in flight or one less than `RECENT_MS` old. */
+async function load(force: boolean | 'recent' = false): Promise<void> {
+    if (force === 'recent') {
+        if (pending) return pending
+        if (initialized && !error.value && Date.now() - loadedAt < RECENT_MS) return
+        force = true
+    }
     if (pending && !force) {
         return pending
     }
@@ -29,6 +42,7 @@ async function load(force = false): Promise<void> {
             sprints.value = normalized
             missingSprints.value = Array.isArray(response.missing_sprints) ? response.missing_sprints : []
             integrity.value = response.integrity ?? null
+            loadedAt = Date.now()
         } catch (err: unknown) {
             error.value = errorMessage(err) || 'Failed to load sprints'
             if (force) {
@@ -44,7 +58,7 @@ async function load(force = false): Promise<void> {
 }
 
 export function useSprints() {
-    async function refresh(force = false) {
+    async function refresh(force: boolean | 'recent' = false) {
         await load(force)
     }
 

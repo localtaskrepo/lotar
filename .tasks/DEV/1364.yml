@@ -1,11 +1,11 @@
 title: 'Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server'
-status: Reviewing
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-13T06:53:23.317530+00:00
+modified: 2026-12-13T07:03:31.280695+00:00
 relationships:
   related:
   - DEV-1359
@@ -118,6 +118,38 @@ comments:
       result: not_run
       reason: full suites run at merge (agent.merge.ci)
     next: Re-review 82a54f14, then merge
+- date: 2026-12-13T07:03:23.913455+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `82a54f147` fixes all six earlier findings, and every "Done when" item holds.
+
+    - **What I read:** the diff against main (33 files), the Rust service and route, the page's load and reload logic, the deleted browser metrics on main (the timeline rules match: initial-status vote, first-status fallback, each task's done states, reopen, cycle and lead time), the API types, OpenAPI and help docs, and the comments from both earlier rounds. The branch merges cleanly into main, whose 3 newer commits don't touch these files.
+    - **Requests:** I opened plain `/insights`, `?project=ATLS` and `?project=ATLS&status=InProgress` in Chromium. Each sent exactly one `/api/insights` request and no `tasks/list`. The smoke test covers a saved filter and a folder with one project.
+    - **Failed reload:** I switched from 90 days to 12 months with the request forced to fail. The page kept "last 90 days" and "vs previous 90 days" and showed the error with Retry. Retry sent `365d` and relabeled everything to 12 months.
+    - **Validation:** `period=`, `tz=`, `from=&to=`, `from=20260101&to=20260102`, `period=bogus`, `from` alone and `tz=Mars/Base` all return 400. `period=90d&tz=Europe/Berlin` and a custom November range return 200 (9 KB and 7 KB).
+    - **Screenshots:** I read the seven before/after sheets (byte-identical pairs are marked) and took my own of all 7 lenses, light and dark, at 1920, 1440 and 390 px, plus the error banner at 1440. I saw no visual problems.
+    - **Not verified:** "settles under 1 s" is checked only as first data (891 ms locally, budget 1 s). The DEV-1365 live-update request spec still needs `/api/insights` allowed by whichever ticket lands second, as comment #1 says.
+    - No minor tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run -p lotar-lib -E 'test(insights) | test(openapi) | test(conformance)'
+      result: passed
+      reason: 21 tests
+    - command: npx vitest run FilterBar, ProjectInsights, insightsMetrics specs
+      result: passed
+      reason: 101 tests
+    - command: npm run build:smoke then npm run test:smoke:quick:agent ui.insights + perf.budgets
+      result: passed
+      reason: 7 tests; endpoint 190.1 KB of 200 KB, page 12 requests, first data 891 ms
+    - command: own Chromium and HTTP checks on the seeded Atlas demo
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
 - attachment: insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
@@ -525,3 +557,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T07:03:24.332257+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned
+    new: web-ui, perf, ui, review-returned, review-passed
+- at: 2026-12-13T07:03:31.280695+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-passed
+    new: web-ui, perf, ui, review-returned

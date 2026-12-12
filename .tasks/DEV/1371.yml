@@ -1,17 +1,17 @@
 title: 'Agent queue: reviews stop falling back once their reviewer''s hold has under 24 h left, so every review piles up for the last day of a hold'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T22:55:53.156850+00:00
-modified: 2026-12-13T06:02:04.985499+00:00
+modified: 2026-12-13T06:56:49.796903+00:00
 relationships:
   related:
   - DEV-1353
   - DEV-986
   - DEV-1177
   - DEV-1356
+  - DEV-1347
 comments:
 - date: 2026-12-12T23:04:07.179254+00:00
   author: claude
@@ -81,8 +81,44 @@ comments:
       result: not_run
       reason: full suite runs at merge
     next: Merge automation runs the full checks.
+- date: 2026-12-13T06:54:18.800769+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1371` is in `main`.
+
+    - Rebased `agent/DEV-1371` onto `main` (`484121f9486b`): `ea2bdb173128`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `ea2bdb173128`: https://github.com/localtaskrepo/lotar/actions/runs/49078070182
+    - Fast-forwarded `main` to `ea2bdb173128`
+    - Amended the pending `.tasks` changes into the merged commit: `139ab784c079`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 139ab784c
+      what: 'DEV-1371 Agent queue: reviews stop falling back once their reviewer''s hold has under 24 h left, so every review piles up for the last day of a hold'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49078070182'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49078070182'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49078070182'
+- date: 2026-12-13T06:56:39.606308+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 139ab784c0798938297c6fcf6d0ced2393a0c4c4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b6a65c3f7a84f8d72fbc6041eb3f1a6598371dfeb5df4389f630fe9f302abea
+releases:
+- 30
 description: |-
   Found 2026-12-12 14:30 PST by the chief of staff: 24 reviews (DEV-1353..1369, STD-886/887/940/947, G-63..65, GLIT-150, LOCA-1053, QIS-371) queued on Antigravity, held until 2026-12-13T20:13Z, with Codex and Claude free and one job running on the machine. Cause: REVIEW_FALLBACK_AFTER (24 h, crates/lotar-agent/src/services/agent_job_service/profile.rs:197, from DEV-986) moves a review to its usage_fallback only while the hold ends more than 24 h from now. The Antigravity hold had run since 12-09; once under 24 h, new reviews waited about a day.
 
@@ -168,4 +204,43 @@ history:
     new: '@merge'
   - field: tags
     old: review-passed
+    new: ''
+- at: 2026-12-13T06:54:20.326720+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-13T06:56:39.085017+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T06:56:39.985446+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T06:56:41.477085+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-13T06:56:42.298902+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T06:56:49.384670+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T06:56:49.796903+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
     new: ''

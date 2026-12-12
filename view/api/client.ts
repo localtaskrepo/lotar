@@ -119,6 +119,7 @@ import type {
     TaskValuesDTO,
 } from './types'
 import { showToast } from '../components/toast'
+import { forgetSharedGets, sharedGet } from './sharedGets'
 
 const BASE = '' // same origin; server serves /api
 
@@ -156,7 +157,7 @@ function qs(params: object = {}): string {
 async function parseEnvelope<T>(
     method: 'GET' | 'POST',
     path: string,
-    res: Response,
+    res: Pick<Response, 'ok' | 'status' | 'text'>,
     onBody?: (body: Record<string, unknown>) => void,
 ): Promise<T> {
     const raw = await res.text()
@@ -198,8 +199,15 @@ async function parseEnvelope<T>(
 }
 
 async function get<T>(path: string, params?: object): Promise<T> {
-    const res = await fetch(`${BASE}${path}${qs(params)}`, { headers: { Accept: 'application/json' } })
-    return parseEnvelope('GET', path, res)
+    const url = `${BASE}${path}${qs(params)}`
+    const { ok, status, raw } = await sharedGet(url, () =>
+        fetch(url, { headers: { Accept: 'application/json' } }).then(async (res) => ({
+            ok: res.ok,
+            status: res.status,
+            raw: await res.text(),
+        })),
+    )
+    return parseEnvelope('GET', path, { ok, status, text: () => Promise.resolve(raw) })
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
@@ -208,6 +216,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body),
     })
+    forgetSharedGets()
     return parseEnvelope('POST', path, res)
 }
 
@@ -233,6 +242,7 @@ async function postTaskChange(path: string, body: unknown): Promise<TaskDTO> {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body),
     })
+    forgetSharedGets()
     return parseEnvelope('POST', path, res, (envelope) => {
         const deferred = envelope.deferred as JobOutcome | undefined
         if (deferred?.job_id) {

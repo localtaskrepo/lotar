@@ -1,11 +1,11 @@
 title: 'Web UI performance review: measure every page at desktop and phone width, fix the worst, budget each page'
-status: Reviewing
+status: Merging
 priority: High
 type: Chore
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-12T19:32:18.377841+00:00
-modified: 2026-12-13T06:39:05.548322+00:00
+modified: 2026-12-13T06:57:42.028610+00:00
 relationships:
   related:
   - DEV-1341
@@ -323,6 +323,48 @@ comments:
       result: not_run
       reason: full suite at merge
     next: Review 5bb46102f
+- date: 2026-12-13T06:57:28.699121+00:00
+  author: claude
+  text: |-
+    Review: passed. `5bb46102f` meets the three "Done when" items, and the last review's four findings are fixed.
+
+    - **Done when:** every page shows first data in under 1 s, except tasks-all and dependencies. Those two have child tickets (DEV-1363, DEV-1373). No page repeats a request on load: the budget counts repeats with a limit of 0. The perf budget now covers all 14 pages (`smoke/helpers/perf-pages.ts`).
+    - **Stale config fixed:** `startCompletionPolicyRequest` numbers each config request when it is sent. `primeCompletionPolicy` and `primeCompletionPolicyFailure` drop any answer that a later request superseded. The page's config load (`useConfig.ts:85`) gets its number before it fetches. Requests to the same URL share one response, and only the newer number publishes, so ordering still holds.
+    - **Sync gate fixed:** Sync now waits for the `/api/config/inspect?project=` answer and for `.remote-row` or `sync-no-remotes`. A failed answer fails the measurement (`perf-pages.ts:197`). `perf.page-gate.smoke.spec.ts` covers the failed case and the 1.5 s delay case.
+    - **SSE and screenshots:** comment #8 covers all 14 pages at both widths and counts timer traffic separately. The Scan before/after set is attached. I read the attached Sprints 390 sheet and took my own after shots of six pages at 1440 and 390 px, light and dark, on seeded data. I found no visible problems.
+    - **Other code checked:** shared GETs are forgotten after every POST, after every non-lifecycle SSE event and after project changes (`sharedGets.ts`, `useSse.ts:20`). Sprints load their pages in parallel, which stays within the server's limit of 1000 per page (`routes/tasks.rs:59`). The releases first load waits at most 1 s for the SSE stream.
+    - **Not blocking:** the policy code also exists on DEV-1355, which is in HelpNeeded. Comment #9 says whichever branch lands second keeps this version. Fix comment #9 has no Predicts / Must not change / Check on lines (STD-390). The budget change only adds pages and tightens limits; nothing existing was weakened.
+    - No tickets filed.
+  report:
+    commits:
+    - hash: 5bb46102f
+      what: reviewed page performance changes
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- 24 touched and related specs
+      result: passed
+      reason: 280 tests
+    - command: useConfig.staleCompletionPolicy.spec.ts against main's useConfig.ts
+      result: passed
+      reason: expected, main doesn't prime the policy; the race came with this branch's priming
+    - command: vitest smoke perf.page-gate + perf.budgets
+      result: passed
+      reason: debug build, 14 pages, request counts and 0 repeats; times untimed
+    - command: after screenshots (seeded Atlas demo, sprints/sync/scan/releases/boards/tasks, 1440 and 390 px, light and dark)
+      result: passed
+    - command: CI release timing
+      result: not_run
+      reason: merge CI enforces it
+    - command: npm test
+      result: not_run
+      reason: full suite at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge
+    next: Merge 5bb46102f
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35f85e72f06f20437445956499d850c78cb99235bebd0f01128ad2ee8ba18c53
 - attachment: boards-1440.d8f59f089a6c7be8f5b7d736b5bb55e2.png
@@ -644,3 +686,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T06:57:32.418999+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice
+    new: web-ui, ui, review-returned, review-returned-twice, review-passed
+- at: 2026-12-13T06:57:42.028610+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-passed
+    new: web-ui, ui, review-returned, review-returned-twice

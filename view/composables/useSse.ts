@@ -1,3 +1,5 @@
+import { forgetSharedGets } from '../api/sharedGets'
+
 export interface SseOptions {
     /**
      * Called when the underlying EventSource (re)opens AFTER the first
@@ -9,6 +11,16 @@ export interface SseOptions {
 }
 
 const connections = new Map<string, { es: EventSource; consumers: number; opens: number }>()
+
+const LIFECYCLE_EVENTS = ['open', 'error', 'ready']
+let lastChange: Event | null = null
+
+/** An event reports a change: a GET sent before it may hold the old state (DEV-1359 review). Once per event. */
+function forgetGetsBefore(ev: Event) {
+    if (ev === lastChange || LIFECYCLE_EVENTS.includes(ev.type)) return
+    lastChange = ev
+    forgetSharedGets()
+}
 
 export function useSse(
     path = '/api/events',
@@ -71,15 +83,17 @@ export function useSse(
         es,
         on(event: string, handler: (e: MessageEvent) => void) {
             if (closed) return
-            if (allowedKinds && !['open', 'error', 'ready'].includes(event) && !allowedKinds.has(event.toLowerCase()))
-                return
+            if (allowedKinds && !LIFECYCLE_EVENTS.includes(event) && !allowedKinds.has(event.toLowerCase())) return
             let bindings = listeners.get(event)
             if (!bindings) {
                 bindings = new Map()
                 listeners.set(event, bindings)
             }
             if (bindings.has(handler)) return
-            const wrapped: EventListener = (ev) => handler(ev as MessageEvent)
+            const wrapped: EventListener = (ev) => {
+                forgetGetsBefore(ev)
+                handler(ev as MessageEvent)
+            }
             bindings.set(handler, wrapped)
             es.addEventListener(event, wrapped)
             // A page can join a stream opened by the app shell. Preserve its initial

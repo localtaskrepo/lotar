@@ -1947,21 +1947,19 @@ async function refreshTasks() {
     if (qnorm.project) payload.project = qnorm.project
     else if (project.value) payload.project = project.value
 
-    const collected: TaskDTO[] = []
-    let currentOffset = 0
-    let expectedTotal = 0
-    let pages = 0
-
-    while (pages < 10_000) {
-      pages += 1
-      const response = await api.listTasks({ ...payload, limit: 200, offset: currentOffset })
-      const batch: TaskDTO[] = Array.isArray(response.tasks) ? response.tasks : []
-      expectedTotal = response.total
-      if (batch.length === 0) break
-      collected.push(...batch)
-      currentOffset += batch.length
-      if (expectedTotal && collected.length >= expectedTotal) break
-    }
+    // The server's largest page; the pages after the first load side by side (DEV-1359: 200 a page one after
+    // another took 1.1 s for standards' 950 tickets).
+    const pageSize = 1000
+    const batchOf = (response: { tasks?: TaskDTO[] }): TaskDTO[] =>
+      Array.isArray(response.tasks) ? response.tasks : []
+    const first = await api.listTasks({ ...payload, limit: pageSize, offset: 0 })
+    const collected: TaskDTO[] = batchOf(first)
+    // A server that serves smaller pages sets the step.
+    const step = collected.length
+    const offsets: number[] = []
+    for (let offset = step; step > 0 && offset < first.total; offset += step) offsets.push(offset)
+    const rest = await Promise.all(offsets.map((offset) => api.listTasks({ ...payload, limit: step, offset })))
+    for (const response of rest) collected.push(...batchOf(response))
 
     const normalized: TaskDTO[] = collected.map((task) => normalizeTaskRecord(task))
     // Resolve per-project completion policies first so the due smart filter
@@ -1982,7 +1980,7 @@ async function refreshTasks() {
   }
 }
 
-async function refreshAll(force = false) {
+async function refreshAll(force: boolean | 'recent' = false) {
   try {
     await refreshSprints(force)
   } catch (error: unknown) {
@@ -2815,7 +2813,8 @@ onMounted(() => {
 
   bindCopyModifierListeners()
   void (async () => {
-    await refreshAll(true)
+    // The app shell asks for the sprints as the page opens too (DEV-1359).
+    await refreshAll('recent')
     focusBacklogIfRequested()
   })()
 })

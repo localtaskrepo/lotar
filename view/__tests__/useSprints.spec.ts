@@ -86,4 +86,28 @@ describe('useSprints', () => {
         await expect(exposed.refresh(true)).rejects.toThrow('boom')
         wrapper.unmount()
     })
+
+    it('reuses a list a page just loaded when another asks for a recent one, and asks again once it is old (DEV-1359)', async () => {
+        vi.useFakeTimers()
+        try {
+            const { api } = await import('../api/client')
+            ;(api.sprintList as any).mockResolvedValue({ status: 'ok', count: 0, sprints: [] })
+            const { exposed } = await mountHarness()
+            await exposed.refresh('recent')
+            await vi.advanceTimersByTimeAsync(0)
+            expect(api.sprintList).toHaveBeenCalledTimes(1)
+
+            await exposed.refresh('recent')
+            expect(api.sprintList).toHaveBeenCalledTimes(1)
+
+            vi.advanceTimersByTime(2_000)
+            await exposed.refresh('recent')
+            expect(api.sprintList).toHaveBeenCalledTimes(2)
+
+            await exposed.refresh(true)
+            expect(api.sprintList).toHaveBeenCalledTimes(3)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
 })

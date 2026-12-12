@@ -1,17 +1,21 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, onMounted } from 'vue'
 
 const events = vi.hoisted(() => ({
     handlers: new Map<string, () => void>(),
+    reconnect: undefined as (() => void) | undefined,
+    es: undefined as EventTarget | undefined,
     opened: 0,
     closed: 0,
 }))
 
 vi.mock('../composables/useSse', () => ({
-    useSse: () => {
+    useSse: (_path: string, _params: unknown, opts: { onReconnect?: () => void } = {}) => {
         events.opened += 1
+        events.reconnect = opts.onReconnect
         return {
+            es: events.es,
             on: (kind: string, handler: () => void) => events.handlers.set(kind, handler),
             off: vi.fn(),
             close: () => {
@@ -70,21 +74,68 @@ describe('useReleases (DEV-464)', () => {
         expect(events.closed).toBe(1)
     })
 
-    it('reloads once the stream is open and ready, so a release created before it subscribed shows (DEV-799)', async () => {
-        // The shared list is already loaded by the test above.
+    it('reloads when a page opens the stream again, on a reconnect and when ready, so a release created while no page listened shows (DEV-799)', async () => {
+        // The shared list is already loaded by the test above, and no page listens.
+        releaseList.mockResolvedValueOnce({ releases: [release(1, '0.1.0')] })
         const consumer = mount(Consumer)
         await vi.runAllTimersAsync()
-        expect(releaseList).not.toHaveBeenCalled()
-
-        releaseList.mockResolvedValueOnce({ releases: [release(1, '0.1.0')] })
-        events.handlers.get('open')?.()
-        await vi.runAllTimersAsync()
+        expect(releaseList).toHaveBeenCalledTimes(1)
         expect(consumer.text()).toBe('0.1.0')
 
         releaseList.mockResolvedValueOnce({ releases: [release(1, '0.1.0'), release(2, '0.2.0')] })
-        events.handlers.get('ready')?.()
+        events.reconnect?.()
         await vi.runAllTimersAsync()
         expect(consumer.text()).toBe('0.1.0,0.2.0')
+
+        releaseList.mockResolvedValueOnce({ releases: [release(3, '0.3.0')] })
+        events.handlers.get('ready')?.()
+        await vi.runAllTimersAsync()
+        expect(consumer.text()).toBe('0.3.0')
+        expect(releaseList).toHaveBeenCalledTimes(3)
         consumer.unmount()
+    })
+
+    it('asks once when a page opens: after the stream opened, also when the page forces a reload (DEV-1359)', async () => {
+        const es = Object.assign(new EventTarget(), { readyState: 0 })
+        events.es = es
+        try {
+            releaseList.mockResolvedValue({ releases: [release(4, '0.4.0')] })
+            const Page = defineComponent({
+                setup() {
+                    const { releases, refresh } = useReleases()
+                    onMounted(() => void refresh(true))
+                    return () => h('span', releases.value.map((item) => item.version).join(','))
+                },
+            })
+            const page = mount(Page)
+            await vi.advanceTimersByTimeAsync(100)
+            expect(releaseList).not.toHaveBeenCalled()
+
+            es.readyState = 1
+            es.dispatchEvent(new Event('open'))
+            await vi.runAllTimersAsync()
+            expect(releaseList).toHaveBeenCalledTimes(1)
+            expect(page.text()).toBe('0.4.0')
+            page.unmount()
+        } finally {
+            events.es = undefined
+            releaseList.mockReset()
+        }
+    })
+
+    it("loads without the stream when it doesn't open within a second", async () => {
+        const es = Object.assign(new EventTarget(), { readyState: 0 })
+        events.es = es
+        try {
+            releaseList.mockResolvedValue({ releases: [release(5, '0.5.0')] })
+            const consumer = mount(Consumer)
+            await vi.advanceTimersByTimeAsync(999)
+            expect(releaseList).not.toHaveBeenCalled()
+            await vi.advanceTimersByTimeAsync(1)
+            expect(releaseList).toHaveBeenCalledTimes(1)
+            consumer.unmount()
+        } finally {
+            events.es = undefined
+        }
     })
 })

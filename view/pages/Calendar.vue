@@ -778,7 +778,7 @@ onMounted(async () => {
     window.addEventListener('resize', recalcTaskListRowCapacities)
     window.addEventListener('keydown', onCalendarKey)
   }
-  await Promise.all([refreshProjects(), refreshSprints(true)])
+  await Promise.all([refreshProjects(), refreshSprints('recent')])
   const q = route.query
   // Parse month from query (YYYY-MM)
   if (q.month && /^\d{4}-\d{2}$/.test(String(q.month))) {

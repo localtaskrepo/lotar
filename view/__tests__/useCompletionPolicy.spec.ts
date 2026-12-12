@@ -13,13 +13,18 @@ vi.mock('../api/client', () => ({
 import {
     ensureCompletionPolicies,
     ensureCompletionPolicy,
+    forgetFailedCompletionPolicies,
     invalidateCompletionPolicies,
     localDueBucketOf,
     normalizeStatusKey,
+    primeCompletionPolicy,
+    primeCompletionPolicyFailure,
     probeServerCalendarDay,
+    projectStatusesFor,
     refreshCompletionPolicies,
     refreshCompletionPoliciesForScope,
     refreshCompletionPolicy,
+    startCompletionPolicyRequest,
     registerTaskQueryInvalidator,
     resolveDueBucket,
     resolveIsOverdue,
@@ -292,6 +297,73 @@ describe('useCompletionPolicy', () => {
     })
 
     describe('invalidation and refresh', () => {
+        it('takes a config fetched elsewhere as its own answer, without asking again (DEV-1355)', async () => {
+            primeCompletionPolicy(
+                'ACME',
+                configFixture({ effective_done_states: ['Closed'] }),
+                startCompletionPolicyRequest('ACME'),
+            )
+            await ensureCompletionPolicy('ACME')
+
+            expect(showConfig).not.toHaveBeenCalled()
+            expect(useCompletionPolicy().policyFor('ACME')!.doneLabels).toEqual(['Closed'])
+            expect(projectStatusesFor('ACME')).toEqual(['Todo', 'Doing', 'Done', 'Closed'])
+        })
+
+        it('a failed config is not asked again on the same load; a reload retries it (DEV-1355)', async () => {
+            showConfig.mockRejectedValueOnce(new Error('500'))
+            await ensureCompletionPolicy('ACME')
+            await ensureCompletionPolicy('ACME')
+            expect(showConfig).toHaveBeenCalledTimes(1)
+            expect(useCompletionPolicy().policyFor('ACME')).toBeNull()
+
+            showConfig.mockResolvedValue(configFixture())
+            forgetFailedCompletionPolicies()
+            await ensureCompletionPolicy('ACME')
+            expect(showConfig).toHaveBeenCalledTimes(2)
+            expect(useCompletionPolicy().policyFor('ACME')!.doneLabels).toEqual(['Done'])
+        })
+
+        it('a config that failed elsewhere is not asked again until the retry window passes (DEV-1355)', async () => {
+            showConfig.mockResolvedValue(configFixture())
+            primeCompletionPolicyFailure('ACME', startCompletionPolicyRequest('ACME'))
+            await ensureCompletionPolicy('ACME')
+            expect(showConfig).not.toHaveBeenCalled()
+
+            vi.advanceTimersByTime(31_000)
+            await ensureCompletionPolicy('ACME')
+            expect(showConfig).toHaveBeenCalledTimes(1)
+        })
+
+        it('a config asked for after an older fetch supersedes it (DEV-1355)', async () => {
+            let answer: (value: unknown) => void = () => undefined
+            showConfig.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+            const pending = ensureCompletionPolicy('ACME')
+
+            primeCompletionPolicy(
+                'ACME',
+                configFixture({ effective_done_states: ['Closed'] }),
+                startCompletionPolicyRequest('ACME'),
+            )
+            answer(configFixture({ effective_done_states: ['Done'] }))
+            await pending
+
+            expect(useCompletionPolicy().policyFor('ACME')!.doneLabels).toEqual(['Closed'])
+        })
+
+        it('a config asked for before a refresh never overwrites the refresh (DEV-1359 review)', async () => {
+            const pageRequest = startCompletionPolicyRequest('ACME')
+            showConfig.mockResolvedValueOnce(configFixture({ effective_done_states: ['Closed'] }))
+            await refreshCompletionPolicy('ACME')
+
+            primeCompletionPolicy('ACME', configFixture({ effective_done_states: ['Done'] }), pageRequest)
+            primeCompletionPolicyFailure('ACME', pageRequest)
+            await ensureCompletionPolicy('ACME')
+
+            expect(useCompletionPolicy().policyFor('ACME')!.doneLabels).toEqual(['Closed'])
+            expect(showConfig).toHaveBeenCalledTimes(1)
+        })
+
         it('invalidation drops cached policies so the next ensure refetches', async () => {
             showConfig.mockResolvedValue(configFixture({ effective_done_states: ['Done'] }))
             await ensureCompletionPolicy('ACME')

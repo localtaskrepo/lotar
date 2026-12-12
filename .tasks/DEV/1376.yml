@@ -1,18 +1,32 @@
 title: 'config show: a profile''s written view leaves out keys written at their default'
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-13T06:53:03.333609+00:00
-modified: 2026-12-13T06:53:04.683756+00:00
+modified: 2026-12-13T07:06:34.516655+00:00
 relationships:
+  depends_on:
+  - DEV-1369
   related:
   - DEV-1369
+comments:
+- date: 2026-12-13T07:06:25.672033+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1369 to land on main: the code to fix isn't there yet.
+
+    - `profile_flow` and `WrittenKeys` exist only on `agent/DEV-1369` (`9c951ce04`), not on `main` (`139ab784c`); DEV-1369 is in Merging.
+    - Added depends-on DEV-1369 and tag `waits`; no code changed, no commits on `agent/DEV-1376`.
+    - Next: once DEV-1369 is merged, render `written` from `WrittenKeys` in `crates/lotar-lib/src/cli/handlers/config/render.rs`, with a test for `extends: review, light: false, env: {}`.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8163b5042233d41153354cbfeaefcc77a27155773b6152e92d2d06b9b29f539
 description: 'Found in the DEV-1369 review: `lotar config show --project TEST --full` shows `child: written: {"extends":"review"}` for a project profile written as `extends: review, light: false, env: {}`. `profile_flow` (`crates/lotar-lib/src/cli/handlers/config/render.rs`) serializes `AgentProfileDetail` with serde, which skips defaults; the resolution is right. Fix: render `written` from the profile''s written mapping (`WrittenKeys`), with a test.'
 tags:
 - agent
 - backend
+- waits
 history:
 - at: 2026-12-13T06:53:04.298553+00:00
   actor: claude
@@ -24,3 +38,31 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-13T07:06:04.217113+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T07:06:05.726879+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8163b5042233d41153354cbfeaefcc77a27155773b6152e92d2d06b9b29f539
+- at: 2026-12-13T07:06:24.965895+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1369"]}'
+- at: 2026-12-13T07:06:25.543060+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, waits
+- at: 2026-12-13T07:06:34.516655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

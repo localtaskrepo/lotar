@@ -1,11 +1,11 @@
 title: 'All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-13T06:53:36.282864+00:00
+modified: 2026-12-13T06:55:22.017099+00:00
 relationships:
   related:
   - DEV-1359
@@ -154,6 +154,29 @@ comments:
       result: not_run
       reason: measured the all-projects entry against the combined build and left full suites to merge
     next: Fix the selection and offset cases, then repeat the standards timing and DEV-1359 budget under normal load
+- date: 2026-12-13T06:55:07.995464+00:00
+  author: claude
+  text: |-
+    Fixed both review findings; amended as `da7646770`.
+
+    - The review read HEAD `e7debfd59`.
+    - Selection badge: a watcher on the shown page's ids now drops selected rows that a live update removed. The badge and its `aria-label` count `scopedSelection` of `shownCount`, the same scope the bulk actions use. Its title now says the selection covers this page and clears when the page or filters change. New test in `view/__tests__/TasksList.toolbar.spec.ts`.
+    - Huge URL offset: `clampOffset()` now caps at `Number.MAX_SAFE_INTEGER`, so the request carries a plain decimal, never `1e+24`. The server clamps it to the total (`crates/lotar-core/src/utils/pagination.rs:47`). `reconcileOffset()` then loads the last page. New test in `view/__tests__/TasksList.counts.spec.ts`.
+    - The 1 s target on standards: the review measured 5.9 s under high host load with DEV-1359 added. The fixture run met the request budget (10 calls). The timing needs a measurement under normal load once both branches are in.
+  report:
+    commits:
+    - hash: da7646770
+      what: selection pruned on live updates, page-scoped badge, URL offset bounded to a safe integer
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TasksList view/__tests__/useTaskStore
+      result: passed
+      reason: 125 tests; the 2 new tests fail on e7debfd59
+    - command: npm run lint
+      result: passed
+    - command: standards first rows under 1 s
+      result: not_run
+      reason: needs DEV-1359 too and a host without the review's high load
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
 - attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
@@ -334,3 +357,12 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-13T06:55:22.017099+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

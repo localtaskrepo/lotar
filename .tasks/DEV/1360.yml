@@ -1,11 +1,11 @@
 title: 'Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
-status: HelpNeeded
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-13T06:43:56.532695+00:00
+modified: 2026-12-13T07:05:55.088410+00:00
 relationships:
   parent: DEV-1358
 comments:
@@ -314,6 +314,36 @@ comments:
       - Round 1 (#2/#5, six blockers): `214dc9ebd` fixed route updates, cross-folder traces, oldest-first paging, hidden filters and the wait summary’s missing slots and wrapping. Before screenshots were added, and INBOX-3696 settled the layout.
       - Round 2 (#10/#11, four blockers): `bb7abc5c4` removed the trace’s 500-ticket cap, caught unreadable listed children, closed the Timeline panel on navigation and shortened the phone summary.
       - Round 3 (#12, three blockers): finish fitting the wait counts at 390 px, surface a corrupt ticket even when a readable child points to it, and refresh an open trace when a child gets its first job. The live-update case is new. The remaining findings narrow to three testable fixes within the approved layout.
+- date: 2026-12-13T07:05:37.233009+00:00
+  author: claude
+  text: |-
+    Round 3's three review findings fixed, amended into **`17563e8c5`**.
+
+    - **Phone waits line hid counts:** every count now stays visible. Only the labels shorten, down to their first letter with `…`. On phones the title reads `Waits` (screen readers still hear "Why work waits"), and bold counts replace the `·` separators. Six reasons fit at 390 px. The smoke test now checks every count in the real held queue, then again with six reasons (`smoke/tests/ui.agent-jobs.smoke.spec.ts`). It also waits for the phone words first: the old check measured before they applied.
+    - **A readable child hid a corrupt ticket:** the task index now records which tickets it actually loaded. Any other ticket is read on its own, even when a child names it as its parent, so an unreadable one fails the trace with a 500 and the page shows **Retry** (`crates/lotar-lib/src/routes/jobs.rs`). Test: readable `TEST-5` points at corrupt `TEST-3`, and both `TEST-1`'s and `TEST-3`'s traces return 500 naming `TEST-3`. Before the fix this returned 200.
+    - **An open trace missed a child's first job:** while a trace with sub-tickets is open, a job start or finish on a ticket the trace doesn't list yet reloads the trace in the background, 0.5 s after the last such event (`view/pages/AgentJobs.vue`). Test: `reads an open trace again when a sub-ticket's first job starts`, which fails without the fix.
+    - **Screenshots (after, light and dark):** `round4-agents-held-{light,dark}-{1920,1440,390}` and the six-reason stress case `round4-agents-six-{light,dark}-390`. The before set is still `before-agents-*`. The trace and task panel look the same as in `rework-*`.
+    - No overlap with main: `git merge-tree` is clean, and nothing landed on these files.
+  report:
+    commits:
+    - hash: 17563e8c5
+      what: round 3 findings fixed, amended into the DEV-1360 commit
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:ui:agent -- AgentJobs.spec AgentQueueState.spec TaskPanelActivityFilter.spec
+      result: passed
+      reason: 75 tests
+    - command: cargo nextest run --cargo-profile dev --workspace --test integration -E 'test(dev1360) | test(dev1325) | test(hub_job_trace)'
+      result: passed
+      reason: 4 tests
+    - command: npm run -s test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts smoke/tests/ui.hub.smoke.spec.ts smoke/tests/ui.activity-filter.smoke.spec.ts
+      result: passed
+      reason: 24 tests
+    - command: npm test and full smoke
+      result: not_run
+      reason: merge-only suites
+    next: Review 17563e8c5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
 - attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
@@ -403,6 +433,15 @@ references:
 - attachment: round3-idle-light-390.c18965aa9976308e6d277befd9ea8ea0.png
 - attachment: round3-held-light-390.b15efc2a228515ae769ba25876efe3e3.png
 - attachment: round3-trace-light-390.a0043b36078a83af1c023eb123374aa1.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0527b204341d32a5a56005aa3499b0b3e4105f2d3a1bf5d1c2bea4b2193c7cd
+- attachment: round4-agents-held-dark-1440.438206433cefea8b28aa49e4039d51d1.png
+- attachment: round4-agents-held-dark-1920.b31b41178992d7a781ab6cb798a5187b.png
+- attachment: round4-agents-held-dark-390.7a03c4ffd01366889e8821b7d7ca794b.png
+- attachment: round4-agents-held-light-1440.5dfc5141261d9cc396f748346144e627.png
+- attachment: round4-agents-held-light-1920.e38318e63736a4bcf866d386529c0b45.png
+- attachment: round4-agents-held-light-390.31e718bb07de96c40ff011c816760c79.png
+- attachment: round4-agents-six-dark-390.e8c7a80fdcfc907a536d899b00456de0.png
+- attachment: round4-agents-six-light-390.7f490cb264b3f32dd85cbfa46e363637.png
 description: |-
   Part 2 of DEV-1358. The owner, 2026-12-12: "I want to be able to filter agents for a task id and see all the agents that worked on it and all the threads. That makes it easy to trace back. Other filters probably also make sense. Then the 'why work waits' section is huge and the first thing I see. I'm sure this can be done much smaller and more important is what's running rather than what's not."
 
@@ -1016,3 +1055,63 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-13T06:55:33.691377+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-13T06:55:35.460819+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0527b204341d32a5a56005aa3499b0b3e4105f2d3a1bf5d1c2bea4b2193c7cd
+- at: 2026-12-13T07:05:22.659852+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round4-agents-held-dark-1440.438206433cefea8b28aa49e4039d51d1.png
+- at: 2026-12-13T07:05:22.780148+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round4-agents-held-dark-1920.b31b41178992d7a781ab6cb798a5187b.png
+- at: 2026-12-13T07:05:22.915637+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round4-agents-held-dark-390.7a03c4ffd01366889e8821b7d7ca794b.png
+- at: 2026-12-13T07:05:23.017623+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round4-agents-held-light-1440.5dfc5141261d9cc396f748346144e627.png
+- at: 2026-12-13T07:05:23.165274+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round4-agents-held-light-1920.e38318e63736a4bcf866d386529c0b45.png
+- at: 2026-12-13T07:05:23.270890+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round4-agents-held-light-390.31e718bb07de96c40ff011c816760c79.png
+- at: 2026-12-13T07:05:23.392641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round4-agents-six-dark-390.e8c7a80fdcfc907a536d899b00456de0.png
+- at: 2026-12-13T07:05:23.529228+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round4-agents-six-light-390.7f490cb264b3f32dd85cbfa46e363637.png
+- at: 2026-12-13T07:05:55.088410+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

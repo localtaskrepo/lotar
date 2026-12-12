@@ -36,6 +36,37 @@ function createClient() {
 }
 
 describe('useProjects shared invalidation', () => {
+    it('reuses a list another instance loaded in the last 10 s, and asks again after it or a change (DEV-1359)', async () => {
+        vi.useFakeTimers()
+        try {
+            const { client, listProjects } = createClient()
+            listProjects.mockResolvedValue(page(['APP']))
+            const shellScope = effectScope()
+            const shell = shellScope.run(() => createUseProjects(client))!
+            const pageScope = effectScope()
+            const pageProjects = pageScope.run(() => createUseProjects(client))!
+
+            await shell.refresh()
+            await pageProjects.refresh()
+            expect(listProjects).toHaveBeenCalledTimes(1)
+            expect(pageProjects.projects.value.map((project) => project.prefix)).toEqual(['APP'])
+            expect(pageProjects.total.value).toBe(1)
+
+            vi.advanceTimersByTime(10_000)
+            await pageProjects.refresh()
+            expect(listProjects).toHaveBeenCalledTimes(2)
+
+            listProjects.mockResolvedValue(page(['APP', 'NEW']))
+            await notifyProjectsChanged()
+            expect(listProjects).toHaveBeenCalledTimes(4)
+            expect(shell.projects.value.map((project) => project.prefix)).toEqual(['APP', 'NEW'])
+            shellScope.stop()
+            pageScope.stop()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
     it('refreshes already-loaded instances so stale mounted snapshots update without reload', async () => {
         const { client, listProjects } = createClient()
         listProjects.mockResolvedValue(page(['APP']))

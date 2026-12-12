@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:10:59.271509+00:00
-modified: 2026-12-13T06:42:43.919562+00:00
+modified: 2026-12-13T07:10:58.511561+00:00
 relationships:
   related:
   - DEV-1359
@@ -163,6 +163,46 @@ comments:
       result: not_run
       reason: merge checks
     next: Query only done backlog matches using each project’s own completion policy, then verify the cap and first-load timing
+- date: 2026-12-13T07:10:41.210814+00:00
+  author: claude
+  text: |-
+    All three review findings fixed and amended into `152d3ce4c`.
+
+    - **Per-project done policy:** each project now sends its own open and done requests using its own done statuses. The newest 100 done backlog tickets are picked across all projects. On standards, STD's 28 WontDo tickets count as done: 778 Done + 28 WontDo = 806, so 706 are not loaded. Code is in `view/utils/sprintTaskLoading.ts`.
+    - **Backlog only:** new `has:sprint` filter (REST, MCP, CLI, search box). The done request asks for `-has=sprint` with `limit=100`, so tickets in a sprint or in a deleted sprint never take a slot.
+    - **Server bug found and fixed:** `-status=` exclusions were checked against the instance's statuses instead of the project's. The QIS query got a 400 on `Superseded`, and the whole page fell back to loading everything. Fix in `crates/lotar-tasks/src/services/task_list.rs`, failing test first in `dev57_task_query_test.rs`. If a project's open request still fails, only that project loads in full.
+    - **Parallel:** the open, done and sprint requests all start together.
+    - **1 s budget**, release build on a standards copy, 4 fresh browser contexts each:
+      - STD: 860–916 ms at 1280 px, 868–879 ms at 390 px (2 requests, 227 KB)
+      - All projects: 854–889 ms (16 requests, about 1.1 MB)
+      - **Load older:** 6395 → 6295
+    - Docs updated: `docs/help/sprints.md`, `list.md`, `serve.md`, `mcp-tools.md`, `api-quick-reference.md` and `docs/openapi.json`.
+  report:
+    commits:
+    - hash: 152d3ce4c
+      what: per-project done statuses, has:sprint backlog query, parallel loads, exclusion validation fix
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run sprintTaskLoading SprintsList useCompletionPolicy useFilterGrammar FilterBar
+      result: passed
+      reason: 417 tests
+    - command: cargo nextest run -p lotar-lib -p lotar-tasks dev57 exclu has_ search_syntax mcp_schema
+      result: passed
+      reason: 65 tests
+    - command: smoke ui.sprints ui.sprints-responsive ui.sprints-sort ui.sprint-task-create
+      result: passed
+      reason: 19 tests
+    - command: fresh-context timing on standards copy, release build
+      result: passed
+      reason: 854-916 ms
+    - command: npm test
+      result: not_run
+      reason: full suites run at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run at merge
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A083eaa6d7c31065a179a46f4e289ff679e11c4f4fefca655007e5b4b366cb662
 - attachment: DEV-1367-sprints-backlog-dark-1440-after.1156461f9820ac6ffd0eeb2adcd6e9e7.jpg
@@ -353,3 +393,18 @@ history:
   - field: tags
     old: web-ui, perf, ui, review-returned, review-blocked
     new: web-ui, perf, ui, review-returned, review-returned-twice
+- at: 2026-12-13T06:54:26.820685+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T07:10:58.511561+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

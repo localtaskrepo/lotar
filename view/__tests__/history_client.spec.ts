@@ -36,3 +36,62 @@ describe('api client history endpoints', () => {
         spy.mockRestore()
     })
 })
+
+describe('api client GETs (DEV-1359)', () => {
+    it('shares one request between callers asking for the same URL while it is in flight', async () => {
+        const body = JSON.stringify({
+            data: { total: 1, limit: 500, offset: 0, projects: [{ name: 'A', prefix: 'A' }] },
+        })
+        const spy = vi
+            .spyOn(globalThis, 'fetch' as any)
+            .mockResolvedValueOnce(new Response(body) as any)
+            .mockResolvedValueOnce(new Response(body) as any)
+
+        const [first, second] = await Promise.all([
+            api.listProjects({ limit: 500, offset: 0 }),
+            api.listProjects({ limit: 500, offset: 0 }),
+        ])
+        expect(spy).toHaveBeenCalledTimes(1)
+        expect(first).toEqual(second)
+        expect(first).not.toBe(second)
+
+        await api.listProjects({ limit: 500, offset: 0 })
+        expect(spy).toHaveBeenCalledTimes(2)
+        spy.mockRestore()
+    })
+
+    it('gives each sharing caller the error of a failed request', async () => {
+        const spy = vi
+            .spyOn(globalThis, 'fetch' as any)
+            .mockResolvedValue(new Response(JSON.stringify({ error: { message: 'nope' } }), { status: 500 }) as any)
+
+        const results = await Promise.allSettled([api.showConfig('A'), api.showConfig('A')])
+        expect(spy).toHaveBeenCalledTimes(1)
+        expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected'])
+        expect(String((results[0] as PromiseRejectedResult).reason)).toContain('nope')
+        spy.mockRestore()
+    })
+})
+
+describe('api client GETs after a change (DEV-1359 review)', () => {
+    it('does not share a GET sent before a POST answered', async () => {
+        let answerOld: (response: Response) => void = () => {}
+        const spy = vi
+            .spyOn(globalThis, 'fetch')
+            .mockImplementationOnce(
+                () =>
+                    new Promise<Response>((resolve) => {
+                        answerOld = resolve
+                    }),
+            )
+            .mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ data: { ok: true } }))))
+
+        const old = api.showConfig('A')
+        await api.setConfig({ values: {}, project: 'A' }).catch(() => undefined)
+        const fresh = api.showConfig('A')
+        answerOld(new Response(JSON.stringify({ data: { ok: false } })))
+        await Promise.all([old, fresh])
+        expect(spy).toHaveBeenCalledTimes(3)
+        spy.mockRestore()
+    })
+})

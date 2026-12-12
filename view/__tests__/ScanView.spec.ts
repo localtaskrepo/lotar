@@ -24,6 +24,7 @@ vi.mock('../components/UiModal.vue', () => ({
 }))
 
 import { api } from '../api/client'
+import { forgetRecentProjects } from '../composables/useProjects'
 
 const stubs = {
     UiInput: {
@@ -193,6 +194,8 @@ describe('ScanView run confirmation dialog', () => {
     const SKIP_KEY = 'scan-skip-run-confirm'
 
     beforeEach(() => {
+        // Each test mounts with its own project list (DEV-1359 reuses a list loaded in the last 2 s).
+        forgetRecentProjects()
         vi.clearAllMocks()
         localStorage.removeItem(SKIP_KEY)
         ;(api.listProjects as any).mockResolvedValue({ projects: [], limit: 0, offset: 0, total: 0 })
@@ -400,6 +403,8 @@ describe('ScanView run confirmation dialog', () => {
 
 describe('ScanView scanner settings save (DEV-264)', () => {
     beforeEach(() => {
+        // Each test mounts with its own project list (DEV-1359 reuses a list loaded in the last 2 s).
+        forgetRecentProjects()
         vi.clearAllMocks()
         ;(api.listProjects as any).mockResolvedValue({
             projects: [{ prefix: 'DEMO', name: 'Demo' }],
@@ -514,6 +519,8 @@ describe('ScanView scanner settings save (DEV-264)', () => {
 
 describe('ScanView targeted apply (DEV-264)', () => {
     beforeEach(() => {
+        // Each test mounts with its own project list (DEV-1359 reuses a list loaded in the last 2 s).
+        forgetRecentProjects()
         vi.clearAllMocks()
         ;(api.listProjects as any).mockResolvedValue({ projects: [], limit: 0, offset: 0, total: 0 })
         ;(api.inspectConfig as any).mockResolvedValue(baseConfigInspect())

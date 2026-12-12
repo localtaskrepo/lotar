@@ -1,6 +1,11 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { ConfigShowResponse } from '../api/types'
+import {
+    primeCompletionPolicy,
+    primeCompletionPolicyFailure,
+    startCompletionPolicyRequest,
+} from './useCompletionPolicy'
 import { createResource } from './useResource'
 import { versionFieldNames } from '../utils/versions'
 
@@ -77,7 +82,16 @@ export function useConfig(options: { throwOnError?: boolean } = {}) {
     const cfgResource = createResource<ConfigShowResponse, [string?]>(
         async (project?: string) => {
             const projParam = project && project.trim().length > 0 ? project : undefined
-            return api.showConfig(projParam)
+            const seq = projParam ? startCompletionPolicyRequest(projParam) : 0
+            let config: ConfigShowResponse
+            try {
+                config = await api.showConfig(projParam)
+            } catch (err) {
+                if (projParam) primeCompletionPolicyFailure(projParam, seq)
+                throw err
+            }
+            if (projParam) primeCompletionPolicy(projParam, config, seq)
+            return config
         },
         { throwOnError: options.throwOnError },
     )
