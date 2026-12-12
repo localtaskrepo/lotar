@@ -1,11 +1,11 @@
 title: A review job's own 'Review:' comment counts as its verdict when the reviewer forgot the tag
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix-fable'
+assignee: '@review-after-claude'
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-13T09:51:48.488489+00:00
+modified: 2026-12-14T17:29:57.648091+00:00
 relationships:
   blocks:
   - DEV-1372
@@ -17,6 +17,10 @@ relationships:
   - DEV-1371
   - DEV-1375
   - DEV-1381
+  - DEV-1365
+  - DEV-1382
+  - DEV-1391
+  - DEV-1393
 comments:
 - date: 2026-12-12T19:23:09.540162+00:00
   author: claude
@@ -474,10 +478,40 @@ comments:
 - date: 2026-12-13T09:51:48.488489+00:00
   author: claude
   text: 'Stalled since 2026-12-13T08:47Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-14T17:29:43.609259+00:00
+  author: claude
+  text: |-
+    Retry after the stalled merge: no code change, the branch is rebased onto main as `9b61a4836` and its checks pass.
+
+    - The merge after the passed review stalled twice with no lotar job (comments 17, 18); nothing in the branch caused it. The work was 44 commits behind `main` (`a68b373dd`).
+    - `git merge-tree --write-tree main HEAD`: no conflict. Ten commits on `main` touched the same files since (DEV-1365 to DEV-1371, DEV-1381, DEV-1382, DEV-1391, DEV-1393), so I rebased and reran the checks on the result instead of trusting the old run.
+    - The diff is the reviewed one (`git diff --stat main...HEAD`: 15 files, 495 insertions, 4 deletions); not `small-diff`.
+    - Follow-ups unchanged: DEV-1372 (a stalled reviewer's blocking comment), DEV-1375 (replay after an unreadable ticket), STD-950 (prompts after release).
+  report:
+    commits:
+    - hash: 9b61a4836
+      what: verdict from the review job's own comment, rebased onto main (was 9d81a5a3c, same change)
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -p lotar-tasks -p lotar-core
+      result: passed
+      reason: 1109 tests
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev1356) | test(verdict)'
+      result: passed
+      reason: 10 tests, the CLI regression included
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review of 9b61a4836 (a rebase only), then merge; DEV-1372 and DEV-1375 start after it
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27065865c7f54e10f951591c961e3ca883f506a4b1e7680ff2eb0fd0719dce63
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f6763f37aa2f6f4159200fe3588e96cd8d1b09d4344285bdbf81566828bde6e
 description: |-
   Found 2026-12-12 (standards STD-569, https://standards.pyxzl.net/task/STD-569, the week's check of STD-567): of about 850 reviews, 4 wrote "Review: passed" but forgot `lotar task edit --tag review-passed` (STD-603, STD-769, QIS-365, DEV-1088), and 1 wrote "Review: blocking" without `review-blocked` (G-47). Each miss cost a second review turn (about $0.40 to $0.50) or a question to the owner. The rules in standards `configs/lotar/automation.yml` merge only on the tag.
 
@@ -495,7 +529,6 @@ tags:
 - review-returned-twice
 - review-returned-thrice
 - follow-ups-filed
-- automation-limit-reached
 - retry-fix
 history:
 - at: 2026-12-12T19:12:36.114685+00:00
@@ -804,3 +837,29 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-14T17:14:53.709498+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, automation-limit-reached, retry-fix
+    new: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, retry-fix
+- at: 2026-12-14T17:25:31.455234+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f6763f37aa2f6f4159200fe3588e96cd8d1b09d4344285bdbf81566828bde6e
+- at: 2026-12-14T17:29:44.100617+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1365","DEV-1382","DEV-1391","DEV-1393"]}'
+- at: 2026-12-14T17:29:57.648091+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-claude'
+fix_provider: claude

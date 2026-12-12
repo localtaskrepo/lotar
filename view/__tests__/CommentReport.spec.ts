@@ -34,6 +34,13 @@ describe('CommentReport (DEV-490)', () => {
         expect(wrapper.get('[data-testid="comment-report-missing"]').text()).toBe('No check marked not run')
     })
 
+    it('lists dropped commits with why (DEV-1353)', () => {
+        const wrapper = mount(CommentReport, {
+            props: { report: { dropped: [{ hash: 'bbdf03d0123', what: 'the review blocked it' }] } },
+        })
+        expect(wrapper.get('.comment-report__dropped').text()).toBe('Dropped:bbdf03d0the review blocked it')
+    })
+
     it('says when a report lists no checks, and nothing when one did not run', () => {
         expect(mount(CommentReport, { props: { report: { next: 'x' } } }).text()).toContain('No checks listed')
         const ran = mount(CommentReport, {

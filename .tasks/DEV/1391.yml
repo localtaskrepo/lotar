@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-13T19:27:23.682214+00:00
-modified: 2026-12-14T13:51:48.517017+00:00
+modified: 2026-12-14T17:29:44.104396+00:00
 relationships:
   blocks:
   - DEV-1394
@@ -12,6 +12,8 @@ relationships:
   - DEV-1387
   - DEV-1394
   - DEV-1392
+  - DEV-1362
+  - DEV-1356
   parent: DEV-1335
 comments:
 - date: 2026-12-13T20:29:09.937235+00:00
@@ -216,4 +218,14 @@ history:
   - field: tags
     old: backend, live-closing
     new: backend
+- at: 2026-12-14T17:28:06.245897+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1362"]}'
+- at: 2026-12-14T17:29:44.104396+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1356"]}'
 fix_provider: antigravity

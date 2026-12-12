@@ -1,11 +1,10 @@
 title: Personal data in .tasks/DEV/1227.yml
-status: InProgress
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-14T14:05:00.533818+00:00
-modified: 2026-12-14T14:21:02.996931+00:00
+modified: 2026-12-14T14:22:42.507291+00:00
 relationships:
   related:
   - DEV-1227
@@ -110,6 +109,35 @@ comments:
     choice:
     - apply-in-main
     note: 'Fold the uncommitted .tasks/ state into the DEV-1395 commit in main (owner 2026-11-11/12, docs/decisions/2026-11-11-worktrees.md: lotar state changes go into the merged commit; owner 2026-12-09, docs/decisions/2026-12-09-obvious-questions.md: obvious technical merge questions don''t wait for the owner). CI already passed on d82ae3d390e4 and the main checkout''s only uncommitted changes are .tasks/ files with disjoint hunks on .tasks/DEV/1227.yml.'
+- date: 2026-12-14T14:22:13.480892+00:00
+  author: antigravity
+  text: |-
+    Applied `d82ae3d390e4`'s 3-line edit to `.tasks/DEV/1227.yml` in `main` and committed `.tasks/` as `a68b373dd` per `apply-in-main`.
+
+    - Kept the `DEV-1395` relationship and history entry in `.tasks/DEV/1227.yml` alongside the three reworded check lines
+    - Folded the uncommitted `.tasks/DEV/` state (`1227.yml`, `1391.yml`, `1392.yml`, `1394.yml`, `1395.yml`, `997.yml`) into signed commit `a68b373dd` on `main` (pre-commit verify passed with 0 errors)
+    - Verified `grep -n 'git grep -n -i -w' .tasks/DEV/1227.yml` prints nothing and `lotar show DEV-1227 --brief` parses cleanly
+    - Left `main` unpushed (1 commit ahead of `origin/main`) and marked `DEV-1395` `Done` with assignee cleared
+  report:
+    commits:
+    - hash: a68b373dd
+      what: apply DEV-1395 3-line edit to .tasks/DEV/1227.yml and fold uncommitted .tasks/ state into main
+    checks:
+    - command: grep -n 'git grep -n -i -w' .tasks/DEV/1227.yml
+      result: passed
+      reason: prints nothing
+    - command: lotar show DEV-1227 --brief
+      result: passed
+      reason: parses cleanly with DEV-1395 link preserved
+    - command: npm run -s lint:agent
+      result: passed
+      reason: passed on CI on d82ae3d390e4 (https://github.com/localtaskrepo/lotar/actions/runs/49304765552)
+    - command: npm run -s test:agent
+      result: passed
+      reason: passed on CI on d82ae3d390e4 (https://github.com/localtaskrepo/lotar/actions/runs/49304765552)
+    - command: npm run -s smoke
+      result: passed
+      reason: passed on CI on d82ae3d390e4 (https://github.com/localtaskrepo/lotar/actions/runs/49304765552)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd1b6c6d8928166528e6cfc4a5ad4008d40db0fd59a32b7215f5d25dced587fb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98931b1b1b2036e1e91b8826ac7700577211b6d553106c2f2a1ea70407a4fb0
@@ -217,4 +245,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98931b1b1b2036e1e91b8826ac7700577211b6d553106c2f2a1ea70407a4fb0
+- at: 2026-12-14T14:22:42.507291+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: antigravity

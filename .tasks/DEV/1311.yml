@@ -4,11 +4,26 @@ priority: Medium
 type: Feature
 reporter: codex
 created: 2026-12-10T11:49:53.911147+00:00
-modified: 2026-12-10T11:50:00.214373+00:00
+modified: 2026-12-14T17:31:45.253211+00:00
 relationships:
   related:
   - DEV-801
   - DEV-1303
+  - DEV-1357
+comments:
+- date: 2026-12-14T17:31:39.728893+00:00
+  author: claude
+  text: |-
+    Reported again by claude on 2026-12-14.
+
+    lotar-agent hosted::tests::a_second_wait_for_the_ticket_stops_the_first_thread: failed after 20.5s in a full `cargo nextest run -p lotar-agent` under load, passes alone (4.4s) and in a full rerun (672/672); review of DEV-1357, which doesn't touch the hosted bridge. Candidate for the wall-clock group.
+- date: 2026-12-14T17:31:45.253211+00:00
+  author: claude
+  text: |-
+    Flaky: `hosted::tests::a_second_wait_for_the_ticket_stops_the_first_thread` (lotar-agent)
+
+    - Failed after 20.5s in a full `cargo nextest run -p lotar-agent` under load; passes alone (4.4s) and in a full rerun (672/672)
+    - Seen in the DEV-1357 review; that branch doesn't touch the hosted bridge. Candidate for the `wall-clock` group
 description: 'DEV-1303 review at db62553f4, Nextest run a55842d5-d194-4afa-ab49-a7fcfbad9e03: `dev605_merge_without_agent_test::without_github_the_checks_run_here_and_the_merge_says_why` hit its 60s job deadline (still running) during 1,133 selected tests and passed alone in 6.536s. `web_api_integration_test::watcher_reports_config_edits_and_ignores_internal_files` passed on retry and passed in the 91-test focused rerun. Check serial wall-clock grouping for both. The DEV-1303 review was read-only.'
 tags:
 - flaky
@@ -20,3 +35,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1303"]}'
+- at: 2026-12-14T17:31:40.301549+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1357"]}'

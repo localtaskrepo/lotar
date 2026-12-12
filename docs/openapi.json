@@ -7241,6 +7241,11 @@
         "description": "A hand-off report (DEV-490): commits, checks with their result and the next step. Every part is optional; the comment's text stays the prose summary.",
         "properties": {
           "commits": { "type": "array", "items": { "$ref": "#/components/schemas/ReportCommit" } },
+          "dropped": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ReportCommit" },
+            "description": "Commits dropped on purpose, e.g. ones a review blocked (DEV-1353); `what` says why. Whether the ticket's work landed skips them."
+          },
           "checks": { "type": "array", "items": { "$ref": "#/components/schemas/ReportCheck" } },
           "next": { "type": "string", "description": "The next step." }
         },

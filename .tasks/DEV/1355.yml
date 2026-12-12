@@ -1,11 +1,11 @@
 title: 'Board on a phone freezes: it loads every ticket of every project, Done included'
-status: HelpNeeded
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@review-after-antigravity'
 created: 2026-12-12T19:09:35.361270+00:00
-modified: 2026-12-13T18:15:59.693635+00:00
+modified: 2026-12-14T17:26:07.054472+00:00
 relationships:
   blocks:
   - DEV-1335
@@ -492,6 +492,62 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix-fable
+- date: 2026-12-14T17:14:11.424968+00:00
+  author: claude
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    Owner 2026-12-14 07:1x, morning report: "go ahead for both items that need me and push them through" (retry the 7 automation-limit tickets). Chief of staff.
+  answer:
+    to: 2026-12-13T10:51:56.739168+00:00
+    choice:
+    - fix-fable
+    note: 'Owner 2026-12-14 07:1x, morning report: "go ahead for both items that need me and push them through" (retry the 7 automation-limit tickets). Chief of staff.'
+- date: 2026-12-14T17:25:39.441317+00:00
+  author: antigravity
+  text: |-
+    Verified `649822aac` against Review #13 and main, hardened async sequencing and row-count checks in `2c8712bf0`, and verified on 390 px WebKit.
+
+    - **Hardening (`2c8712bf0`):**
+      - `view/pages/Board.vue`: added `boardTasksSeq` guard in `refreshBoardTasks` (incremented on call and in `onUnmounted`) so a slow `boardDonePlan` cannot overwrite newer queries or retain handles after unmount; unit test added in `view/__tests__/Board.doneLoading.spec.ts`.
+      - `smoke/helpers/perf-pages.ts`: `measurePage` now collects `effective_done_states` from `/api/config/show` responses alongside `DONE_STATES` so custom done statuses are counted in `doneRows` as well as `Done` and `WontDo`.
+      - `smoke/tests/ui.board-done-paging.smoke.spec.ts`: asserts actual returned row totals across all `/api/tasks/list` responses (`Closed` = 100, `Done` = 100 on initial load) and imports `Page` from `@playwright/test` (clearing the knip unlisted-dependency warning).
+    - **390 px WebKit verification:** on `/boards` (`PG`, `CL`, `CX`, `EMPTY` with `done_states: []`), each config fetched once, `/api/tasks/list` returned 100 `Closed` and 100 `Done` rows (tabs `241` and `150`, `PG-132` stored `Closed` visible), grouped `Show 30 more Done…` expanded 100→130, and live SSE put a moved-to-Done card first (`131`) and removed it on reopen (`130`).
+    - **Overlap with main:** `git log HEAD..main` on changed files shows only `DEV-1391` (`a4653fc08`, `crates/lotar-tasks/src/services/task_list.rs` using `search_shared` below `stored_status`). `git merge-tree --write-tree main HEAD` merges cleanly without conflict.
+    - **Screenshots:** no layout or style changes in `2c8712bf0`; the attached before/after light/dark sets at 1920, 1440 and 390 px (`DEV-1355-grouped-*`, `DEV-1355-shared-*`, `DEV-1355-board-*`) remain current.
+    - **Contract note (from comment #16):** unscoped status filters accept statuses defined by any project (docs updated in `docs/help/list.md` and `docs/help/api-quick-reference.md`).
+    - No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: 649822aac
+      what: one capped page per done status across projects; unscoped status accepted; empty done states cached
+    - hash: 2c8712bf0
+      what: sequence-guard refreshBoardTasks, track dynamic done states in perf-pages, assert actual done row counts in smoke
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- Board, useCompletionPolicy, useConfig, useTaskStore specs
+      result: passed
+      reason: 7 files, 208 tests (9 files, 223 tests prior)
+    - command: cargo nextest run --cargo-profile dev -p lotar-tasks
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --test integration (dev57_task_query_test, dev241_automation_test)
+      result: passed
+    - command: npm run test:smoke:quick:agent -- ui.board-done-paging, ui.board-layout, perf.budgets
+      result: passed
+      reason: 4 tests; board 11 req / 100 Done / 84 WontDo, all-projects 17 req / 100 Done / 100 WontDo; debug timings report-only
+    - command: 390 px WebKit verification (all-projects + PG grouped paging + SSE move/reopen + empty done_states)
+      result: passed
+    - command: git merge-tree --write-tree main HEAD and git diff --check main...HEAD
+      result: passed
+      reason: clean merge with DEV-1391 a4653fc08
+    - command: npm test and npm run smoke (full suites)
+      result: not_run
+      reason: merge CI runs full suites
+    - command: standards server timing and owner phone check
+      result: not_run
+      reason: candidate not deployed
+    next: Review agent checks 649822aac..2c8712bf0, then merge CI runs the full suites; owner checks /boards on his phone after deploy
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc66dd5168d4674e3629c9bce638ac13f2b3eadd19f219ccf98985382a51e8e5
 - attachment: DEV-1355-board-all-dark-1440-after.f89a4549f72b75c6dfbe982140ee58da.jpg
@@ -544,6 +600,7 @@ references:
 - attachment: DEV-1355-board-one-project-after-light-1440.0ddd6df5b1f5a95299fe013d12829e19.png
 - attachment: DEV-1355-board-one-project-after-light-1920.56056879a3cf492c8b06d1b83014203e.png
 - attachment: DEV-1355-board-one-project-after-light-390.f14b56b84259de32054ea189bf202068.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afed3cac472293c87ac750c3b061313f90266a2043699957571184c5b5470b0f0
 description: |-
   The owner, 2026-12-12: "The inbox Web UI gets stuck when I open the UI to the board", on his phone's browser.
 
@@ -573,7 +630,6 @@ tags:
 - review-returned
 - review-returned-twice
 - review-returned-thrice
-- automation-limit-reached
 history:
 - at: 2026-12-12T19:09:36.336185+00:00
   actor: claude
@@ -1072,3 +1128,36 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1385"]}'
+- at: 2026-12-14T17:14:11.447521+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-14T17:14:19.985741+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T17:14:21.173680+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afed3cac472293c87ac750c3b061313f90266a2043699957571184c5b5470b0f0
+- at: 2026-12-14T17:14:53.475138+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
+    new: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-14T17:26:07.054472+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-antigravity'
+fix_provider: antigravity

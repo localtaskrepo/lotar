@@ -1301,6 +1301,8 @@ export interface CommentAnswerInput {
 /** A hand-off report: every part is optional. */
 export interface CommentReport {
     commits?: ReportCommit[]
+    /** DEV-1353: commits dropped on purpose (e.g. a review blocked them); `what` says why. Whether the work landed skips them. */
+    dropped?: ReportCommit[]
     checks?: ReportCheck[]
     /** The next step. */
     next?: string

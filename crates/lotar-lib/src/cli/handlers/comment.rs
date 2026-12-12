@@ -493,6 +493,12 @@ pub fn report_lines(report: &CommentReport) -> Vec<String> {
             None => format!("commit {}", commit.hash),
         });
     }
+    for commit in &report.dropped {
+        lines.push(match &commit.what {
+            Some(why) => format!("dropped {}: {why}", commit.hash),
+            None => format!("dropped {}", commit.hash),
+        });
+    }
     for check in &report.checks {
         let result = check.result.replace('_', " ");
         lines.push(match &check.reason {

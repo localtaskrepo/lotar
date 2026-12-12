@@ -422,6 +422,10 @@ pub struct CommentReportArgs {
     /// A commit of the hand-off: "<sha>: <what it is>" (repeatable)
     #[arg(long = "commit", value_name = "SHA[: WHAT]", value_parser = parse_report_commit)]
     pub commits: Vec<crate::types::ReportCommit>,
+    /// A commit dropped on purpose, e.g. one a review blocked: "<sha>: <why>" (repeatable).
+    /// Whether the ticket's work is on main skips it.
+    #[arg(long = "dropped", value_name = "SHA[: WHY]", value_parser = parse_report_commit)]
+    pub dropped: Vec<crate::types::ReportCommit>,
     /// A check and its result: "<command>=passed|failed|not_run[: reason]" (repeatable)
     #[arg(long = "check", value_name = "CMD=RESULT[: REASON]", value_parser = parse_report_check)]
     pub checks: Vec<crate::types::ReportCheck>,
@@ -432,7 +436,8 @@ pub struct CommentReportArgs {
 
 impl CommentReportArgs {
     pub fn into_report(self) -> Option<crate::types::CommentReport> {
-        let report = crate::types::CommentReport { commits: self.commits, checks: self.checks, next: self.next, extra: Default::default() };
+        let report =
+            crate::types::CommentReport { commits: self.commits, dropped: self.dropped, checks: self.checks, next: self.next, extra: Default::default() };
         if report.is_empty() { None } else { Some(report) }
     }
 }

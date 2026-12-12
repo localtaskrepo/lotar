@@ -523,6 +523,10 @@ pub fn open_questions(comments: &[TaskComment]) -> Vec<usize> {
 pub struct CommentReport {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub commits: Vec<ReportCommit>,
+    /// Commits dropped on purpose, e.g. ones a review blocked (DEV-1353):
+    /// whether the ticket's work landed skips them.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub dropped: Vec<ReportCommit>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub checks: Vec<ReportCheck>,
     /// The next step, e.g. who acts and what they do.
@@ -534,7 +538,7 @@ pub struct CommentReport {
 
 impl CommentReport {
     pub fn is_empty(&self) -> bool {
-        self.commits.is_empty() && self.checks.is_empty() && self.next.is_none() && self.extra.is_empty()
+        self.commits.is_empty() && self.dropped.is_empty() && self.checks.is_empty() && self.next.is_none() && self.extra.is_empty()
     }
 }
 

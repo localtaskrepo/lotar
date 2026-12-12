@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-13T08:15:18.654963+00:00
-modified: 2026-12-13T09:17:07.986585+00:00
+modified: 2026-12-14T17:28:06.244859+00:00
 relationships:
   related:
   - DEV-1356
@@ -14,6 +14,8 @@ relationships:
   - DEV-1382
   - DEV-833
   - DEV-1347
+  - DEV-1357
+  - DEV-1362
 comments:
 - date: 2026-12-13T08:23:53.249205+00:00
   author: claude
@@ -230,3 +232,13 @@ history:
   - field: tags
     old: live-closing
     new: ''
+- at: 2026-12-14T17:24:25.432468+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1357"]}'
+- at: 2026-12-14T17:28:06.244859+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1362"]}'

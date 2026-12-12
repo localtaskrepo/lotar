@@ -74,6 +74,7 @@ test(=agent_automation_integration_test::auto_queue_assignment_handles_cancel_ac
 + test(/^dev592_queue_resumes_after_restart_test::dev959_.*_before_dispatch$/)
 + test(/^dev604_queue_pauses_test::/)
 + test(=dev605_merge_without_agent_test::a_check_that_leaves_a_process_running_doesnt_hold_up_the_merge)
++ test(=dev605_merge_without_agent_test::checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run)
 + test(=dev797_one_merge_checks_at_a_time_test::git_required::a_merge_that_fails_before_its_agent_runs_frees_the_lock_before_its_end_rules_run)
 + test(=dev797_one_merge_checks_at_a_time_test::git_required::a_merge_agent_edits_without_the_lock_and_waits_for_it_before_its_rerun)
 + test(/^web_api_integration_test::sse_/)

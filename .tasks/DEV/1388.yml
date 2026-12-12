@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-13T22:28:28.981943+00:00
+modified: 2026-12-14T17:28:06.245571+00:00
 relationships:
   depends_on:
   - DEV-1390
@@ -15,6 +15,7 @@ relationships:
   - DEV-1350
   - DEV-1387
   - DEV-1340
+  - DEV-1362
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:57:02.593746+00:00
@@ -264,3 +265,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1340"]}'
+- at: 2026-12-14T17:28:06.245571+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1362"]}'

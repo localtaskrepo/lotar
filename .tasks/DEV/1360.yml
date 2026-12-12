@@ -1,11 +1,11 @@
 title: 'Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
-status: HelpNeeded
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@review-after-antigravity'
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-13T10:42:09.077414+00:00
+modified: 2026-12-14T17:23:47.674310+00:00
 relationships:
   related:
   - DEV-1378
@@ -463,6 +463,47 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix-fable
+- date: 2026-12-14T17:14:30.472300+00:00
+  author: claude
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    Owner 2026-12-14 07:1x, morning report: "go ahead for both items that need me and push them through" (retry the 7 automation-limit tickets). Chief of staff.
+  answer:
+    to: 2026-12-13T10:42:04.542126+00:00
+    choice:
+    - fix-fable
+    note: 'Owner 2026-12-14 07:1x, morning report: "go ahead for both items that need me and push them through" (retry the 7 automation-limit tickets). Chief of staff.'
+- date: 2026-12-14T17:23:22.203990+00:00
+  author: antigravity
+  text: |-
+    Verified `efe38eab4` on `agent/DEV-1360` after the stalled-review retry; no further code changes are needed and the branch is ready for review and merge.
+
+    - **Smoke fix check:** `smoke/tests/ui.agent-jobs.smoke.spec.ts` sets all five wait reasons (`memory_hold`, `provider_holds`, `disk_hold`, `check_lock`, `pauses`), drops `queues`, and polls `agent-queue-state-reason`, matching `view/components/AgentQueueState.vue` (`lineReasons` maps them to 5 distinct phone labels). All 22 tests in `ui.agent-jobs.smoke.spec.ts` and `ui.activity-filter.smoke.spec.ts` passed.
+    - **Overlap with `main` (`a68b373dd`):** `git merge-tree --write-tree main HEAD` merges cleanly (`289d0dbedf38`) with valid merged `docs/openapi.json`. Six commits on `HEAD..main` touched overlapping files (`DEV-1391` `a4653fc08`, `DEV-1393` `72286e0bd`, `DEV-1382` `35789456d`, `DEV-1381` `669f1d452`, `DEV-1378` `4ebb4bcc0`, `DEV-1365` `c29106840`); none conflict or break signatures/contracts used by `DEV-1360` (`Storage::summaries_located`, `StorageSearch::load_task_file`, `TaskService::get`, `AgentQueueState`).
+    - **Checks:** `npm run lint:agent`, targeted UI tests (`75/75`), targeted Rust integration tests (`4/4`), and targeted Playwright smoke tests (`22/22`) all passed on `efe38eab4`.
+    - **Screenshots:** Full before/after/rework/round4 sets (light and dark at 1920, 1440, 390 px for Agents, waits open/held/six, ticket trace, and task panel) remain attached on DEV-1360 from prior rounds (`before-agents-*`, `before-task-panel-*`, `after-*`, `rework-*`, `round4-agents-*`), and the `ui` tag is set.
+    - **Guidance:** No durable instruction finding.
+  report:
+    commits:
+    - hash: efe38eab4
+      what: 'DEV-1360 Agents page: running work first, a one-line why-work-waits, a ticket trace and filters (existing branch commit verified, no further edits needed)'
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- AgentJobs.spec AgentQueueState.spec TaskPanelActivityFilter.spec
+      result: passed
+      reason: 75/75
+    - command: cargo nextest run --cargo-profile dev --workspace --test integration -E 'test(dev1360) | test(dev1325) | test(hub_job_trace)'
+      result: passed
+      reason: 4/4
+    - command: npm run test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts smoke/tests/ui.activity-filter.smoke.spec.ts
+      result: passed
+      reason: 22/22
+    - command: npm test and full smoke
+      result: not_run
+      reason: merge-only suites (CI runs them at merge)
+    next: Review efe38eab4 and merge through CI
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
 - attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
@@ -562,6 +603,7 @@ references:
 - attachment: round4-agents-six-dark-390.e8c7a80fdcfc907a536d899b00456de0.png
 - attachment: round4-agents-six-light-390.7f490cb264b3f32dd85cbfa46e363637.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42b0cba2f2738b11ed0ad73e359b7578b5d8b7a54d3ffef40a7090883714c82a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e1bce17b35d6a0b5cc0b8a140ccc779311bc5b97c5c6cb2356d6a4f10d76011
 description: |-
   Part 2 of DEV-1358. The owner, 2026-12-12: "I want to be able to filter agents for a task id and see all the agents that worked on it and all the threads. That makes it easy to trace back. Other filters probably also make sense. Then the 'why work waits' section is huge and the first thing I see. I'm sure this can be done much smaller and more important is what's running rather than what's not."
 
@@ -585,7 +627,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- automation-limit-reached
 - live-pending
 history:
 - at: 2026-12-12T19:32:22.449074+00:00
@@ -1314,3 +1355,36 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: mallox
+- at: 2026-12-14T17:14:30.488551+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-14T17:14:54.048343+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui, automation-limit-reached, live-pending
+    new: web-ui, ui, live-pending
+- at: 2026-12-14T17:15:57.003946+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T17:15:58.166182+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e1bce17b35d6a0b5cc0b8a140ccc779311bc5b97c5c6cb2356d6a4f10d76011
+- at: 2026-12-14T17:23:47.674310+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-antigravity'
+fix_provider: antigravity

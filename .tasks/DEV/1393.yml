@@ -1,16 +1,17 @@
 title: Merge amends ticket files into an already-pushed commit; local main diverges
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T22:23:53.036462+00:00
-modified: 2026-12-14T07:39:11.269568+00:00
+modified: 2026-12-14T17:29:44.105009+00:00
 relationships:
   related:
   - DEV-1387
   - DEV-1390
   - DEV-1295
+  - DEV-1392
+  - DEV-1356
 comments:
 - date: 2026-12-13T22:29:53.001178+00:00
   author: antigravity
@@ -101,13 +102,27 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49235129875'
+- date: 2026-12-14T17:23:54.565414+00:00
+  author: automation
+  text: 'The queued @review-after-antigravity job didn''t start: DEV-1393 is assigned to @merge now.'
+- date: 2026-12-14T17:27:16.958138+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: 72286e0bd5292f3ab885ec1c49435b032f2815df
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A659e2374ef98d616c9ff04b05ae43407009896cbd6924c73ac834aefb31b34b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad398c0532977fd2f60b2cf7828816380bc58e4b2e9542db19f261df74abd2684
+releases:
+- 32
 description: 'Found 2026-12-13 on DEV-1387: the merge (agent on Antigravity, lotar 0.16.17) pushed 98a710f85 to origin/main, then the ticket files were amended into it locally (fb1cdd940, only .tasks/DEV/1387.yml differed), so local main was ahead 1, behind 1 and DEV-1390''s merge stopped with a question to mallox. The chief of staff moved main back to origin/main with git reset --mixed (ticket files kept in the working tree). The worktrees rule amends .tasks only while the commit is unpushed (git log @{u}.. holds it). Check which step amended (lotar''s merge automation or the merge prompt) with the job logs of job-20261213T212845.164Z-2. Done when: a .tasks change after the push goes into no pushed commit (it waits for the next commit); a test covers a merge whose ticket changes after its push.'
 tags:
 - health
-- live-pending
 history:
 - at: 2026-12-13T22:23:53.954065+00:00
   actor: claude
@@ -203,4 +218,42 @@ history:
   - field: tags
     old: health, review-returned
     new: health, live-pending
+- at: 2026-12-14T17:27:16.121217+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T17:27:17.356463+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T17:27:18.353079+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-14T17:27:19.654883+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T17:27:50.610255+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T17:27:51.194493+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
+- at: 2026-12-14T17:29:44.105009+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1356"]}'
 fix_provider: antigravity

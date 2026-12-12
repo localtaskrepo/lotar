@@ -157,6 +157,56 @@ fn done_waits_for_the_commits_of_the_newest_hand_off() {
     assert_eq!(status(dir, &id), "Done");
 }
 
+/// DEV-1353: a commit a comment names as dropped on purpose (`--dropped`),
+/// such as one a review blocked, no longer holds Done back; the hand-off's
+/// other commits still do.
+#[test]
+fn a_dropped_commit_does_not_hold_done_back_but_the_others_do() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Fix");
+    let blocked = commit_on(dir, "blocked", "blocked.txt");
+    let kept = commit_on(dir, "kept", "kept.txt");
+    run(dir, &["comment", &id, "--commit", &format!("{blocked}: Add blocked.txt"), "--commit", &kept, "Hand-off"]);
+    run(dir, &["comment", &id, "--dropped", &format!("{}: the review blocked it", &blocked[..7]), "Dropped the blocked commit"]);
+    refused(dir, &id, "isn't on main yet");
+
+    git(dir, &["merge", "-q", "--ff-only", "kept"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+/// DEV-1353: on the agent branch, a dropped commit doesn't count, and the
+/// branch's other commits count once main has their change, also squashed
+/// together with other work.
+#[test]
+fn the_agent_branch_lands_without_its_dropped_commit() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    let dropped = commit_on(dir, &branch, "dropped.txt");
+    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+
+    run(dir, &["status", &id, "InProgress"]);
+    git(dir, &["checkout", "-q", &branch]);
+    std::fs::write(dir.join("kept.txt"), "kept\n").unwrap();
+    git(dir, &["add", "kept.txt"]);
+    git(dir, &["commit", "-qm", "Add kept.txt"]);
+    git(dir, &["checkout", "-q", "-"]);
+    refused(dir, &id, "isn't on main yet");
+
+    // Main gets the kept change squashed with other work, not the dropped one.
+    std::fs::write(dir.join("kept.txt"), "kept\n").unwrap();
+    std::fs::write(dir.join("other.txt"), "other\n").unwrap();
+    git(dir, &["add", "kept.txt", "other.txt"]);
+    git(dir, &["commit", "-qm", "Squashed work"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
 #[test]
 fn done_waits_for_the_live_step_also_from_a_rule() {
     let tf = repo();
@@ -265,4 +315,205 @@ fn done_waits_for_the_agent_branch_in_another_repository() {
     git(other, &["merge", "-q", "--ff-only", &format!("agent/{id}")]);
     run(dir, &["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
+}
+
+/// DEV-1353: kept commits count together, so main may have them squashed
+/// although they edit one line one after the other.
+#[test]
+fn kept_commits_that_edit_one_line_count_squashed() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    git(dir, &["checkout", "-q", "-b", &branch]);
+    let mut dropped = String::new();
+    for (file, text) in [("kept.txt", "first\n"), ("discard.txt", "discard\n"), ("kept.txt", "final\n")] {
+        std::fs::write(dir.join(file), text).unwrap();
+        git(dir, &["add", file]);
+        git(dir, &["commit", "-qm", &format!("Write {file}")]);
+        if file == "discard.txt" {
+            dropped = git(dir, &["rev-parse", "HEAD"]);
+        }
+    }
+    git(dir, &["checkout", "-q", "-"]);
+    run(dir, &["comment", &id, "--dropped", &format!("{dropped}: the review blocked it"), "Dropped it"]);
+    refused(dir, &id, "isn't on main yet");
+
+    std::fs::write(dir.join("kept.txt"), "final\n").unwrap();
+    git(dir, &["add", "kept.txt"]);
+    git(dir, &["commit", "-qm", "Squashed work"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+/// DEV-1353: in another repository the ticket names, a dropped commit on
+/// its agent branch doesn't count either; a kept one does until it lands.
+#[test]
+fn a_dropped_commit_in_another_repository_does_not_hold_done_back() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Fix in another repository");
+    let other = tempfile::tempdir().unwrap();
+    let other = other.path();
+    git(other, &["init", "-q"]);
+    for (key, value) in [("user.name", "Tests"), ("user.email", "tests@example.com"), ("commit.gpgsign", "false")] {
+        git(other, &["config", key, value]);
+    }
+    git(other, &["commit", "-q", "--allow-empty", "-m", "Initial commit"]);
+    let branch = format!("agent/{id}");
+    let dropped = commit_on(other, &branch, "dropped.txt");
+    run(dir, &["comment", &id, &format!("The fix is in `{}`.", other.display())]);
+    refused(dir, &id, "isn't on main yet");
+    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+
+    run(dir, &["status", &id, "InProgress"]);
+    git(other, &["checkout", "-q", &branch]);
+    std::fs::write(other.join("kept.txt"), "kept\n").unwrap();
+    git(other, &["add", "kept.txt"]);
+    git(other, &["commit", "-qm", "Add kept.txt"]);
+    git(other, &["checkout", "-q", "-"]);
+    refused(dir, &id, "isn't on main yet");
+
+    std::fs::write(other.join("kept.txt"), "kept\n").unwrap();
+    git(other, &["add", "kept.txt"]);
+    git(other, &["commit", "-qm", "Squashed work"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+/// DEV-1353: a hand-off that names kept commits of the agent branch counts
+/// them together with the branch, so main may have them squashed; a
+/// hand-off commit outside the branch still counts on its own.
+#[test]
+fn kept_hand_off_commits_count_squashed_with_the_branch() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    let extra = commit_on(dir, "extra", "extra.txt");
+    git(dir, &["checkout", "-q", "-b", &branch]);
+    let mut commits = Vec::new();
+    for (file, text) in [("kept.txt", "first\n"), ("discard.txt", "discard\n"), ("kept.txt", "final\n")] {
+        std::fs::write(dir.join(file), text).unwrap();
+        git(dir, &["add", file]);
+        git(dir, &["commit", "-qm", &format!("Write {file}")]);
+        commits.push(git(dir, &["rev-parse", "HEAD"]));
+    }
+    git(dir, &["checkout", "-q", "-"]);
+    run(dir, &["comment", &id, "--commit", &commits[0], "--commit", &commits[2], "--commit", &extra, "Hand-off"]);
+    run(dir, &["comment", &id, "--dropped", &format!("{}: the review blocked it", commits[1]), "Dropped it"]);
+
+    std::fs::write(dir.join("kept.txt"), "final\n").unwrap();
+    git(dir, &["add", "kept.txt"]);
+    git(dir, &["commit", "-qm", "Squashed work"]);
+    refused(dir, &id, "isn't on main yet");
+
+    git(dir, &["cherry-pick", &extra]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+/// DEV-1353: a dropped commit that changes the line next to a kept change
+/// still lets the kept change count once main has it.
+#[test]
+fn a_dropped_change_next_to_a_kept_one_does_not_hold_done_back() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    std::fs::write(dir.join("settings.txt"), "color=blue\nsize=small\n").unwrap();
+    git(dir, &["add", "settings.txt"]);
+    git(dir, &["commit", "-qm", "Add settings"]);
+    git(dir, &["checkout", "-q", "-b", &branch]);
+    std::fs::write(dir.join("settings.txt"), "color=red\nsize=small\n").unwrap();
+    git(dir, &["commit", "-qam", "Red"]);
+    let dropped = git(dir, &["rev-parse", "HEAD"]);
+    std::fs::write(dir.join("settings.txt"), "color=red\nsize=large\n").unwrap();
+    git(dir, &["commit", "-qam", "Large"]);
+    git(dir, &["checkout", "-q", "-"]);
+    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    refused(dir, &id, "isn't on main yet");
+
+    std::fs::write(dir.join("settings.txt"), "color=blue\nsize=large\n").unwrap();
+    git(dir, &["commit", "-qam", "Large on main"]);
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+/// Commit `files` (name, text) on the checked-out branch and return the commit.
+fn write_commit(dir: &Path, files: &[(&str, &str)], message: &str) -> String {
+    for (file, text) in files {
+        std::fs::write(dir.join(file), text).unwrap();
+        git(dir, &["add", file]);
+    }
+    git(dir, &["commit", "-qm", message]);
+    git(dir, &["rev-parse", "HEAD"])
+}
+
+/// DEV-1353: a kept commit that changed the lines on both sides of a
+/// dropped edit, here writing the dropped text on the next line, may as well
+/// have moved that edit as rewritten it: undoing the drop has no single
+/// answer, so Done waits until main has the branch's lines as they are.
+#[test]
+fn a_dropped_edit_a_kept_change_surrounds_holds_done_back() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    write_commit(dir, &[("settings.txt", "status=old\nstatus=old\n")], "Add settings");
+    git(dir, &["checkout", "-q", "-b", &branch]);
+    let dropped = write_commit(dir, &[("settings.txt", "status=drop\nstatus=old\n")], "Drop");
+    write_commit(dir, &[("settings.txt", "status=keep\nstatus=drop\n")], "Keep");
+    git(dir, &["checkout", "-q", "-"]);
+    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+
+    write_commit(dir, &[("settings.txt", "status=keep\nstatus=old\n")], "Line 1 on main");
+    refused(dir, &id, "isn't on main yet");
+
+    write_commit(dir, &[("settings.txt", "status=keep\nstatus=drop\n")], "Line 2 on main");
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+/// DEV-1353: a dropped commit whose edit a kept commit overwrote and whose
+/// other change survives: the kept edit wins, the surviving change is
+/// undone, so main with the kept edit only has the work.
+#[test]
+fn a_dropped_commit_partly_overwritten_by_a_kept_one_does_not_hold_done_back() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    write_commit(dir, &[("settings.txt", "status=old\n")], "Add settings");
+    git(dir, &["checkout", "-q", "-b", &branch]);
+    let dropped = write_commit(dir, &[("settings.txt", "status=drop\n"), ("discard.txt", "discard\n")], "Drop");
+    write_commit(dir, &[("settings.txt", "status=keep\n")], "Keep");
+    git(dir, &["checkout", "-q", "-"]);
+    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    refused(dir, &id, "isn't on main yet");
+
+    write_commit(dir, &[("settings.txt", "status=keep\n")], "Keep on main");
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}
+
+/// DEV-1353: without a dropped commit, each hand-off commit still counts on
+/// its own: an intermediate edit of the agent branch main only has
+/// squashed over holds Done back, as before.
+#[test]
+fn without_a_drop_each_hand_off_commit_counts_on_its_own() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    git(dir, &["checkout", "-q", "-b", &branch]);
+    let first = write_commit(dir, &[("kept.txt", "first\n")], "First");
+    write_commit(dir, &[("kept.txt", "final\n")], "Final");
+    git(dir, &["checkout", "-q", "-"]);
+    run(dir, &["comment", &id, "--commit", &format!("{first}: first edit"), "Hand-off"]);
+
+    write_commit(dir, &[("kept.txt", "final\n")], "Squashed work");
+    refused(dir, &id, "isn't on main yet");
 }

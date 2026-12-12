@@ -393,14 +393,16 @@ fn repeats(comments: &[crate::types::TaskComment], comment: &crate::types::TaskC
 pub fn normalize_report(report: crate::types::CommentReport) -> LoTaRResult<Option<crate::types::CommentReport>> {
     let text = |value: Option<String>| value.map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
     let mut out = crate::types::CommentReport { next: text(report.next), extra: report.extra, ..Default::default() };
-    for mut commit in report.commits {
+    let commit = |mut commit: crate::types::ReportCommit| {
         commit.hash = commit.hash.trim().to_ascii_lowercase();
         if commit.hash.len() < 4 || commit.hash.len() > 64 || !commit.hash.chars().all(|c| c.is_ascii_hexdigit()) {
             return Err(LoTaRError::ValidationError(format!("Report commit '{}' is not a commit hash", commit.hash)));
         }
         commit.what = text(commit.what);
-        out.commits.push(commit);
-    }
+        Ok(commit)
+    };
+    out.commits = report.commits.into_iter().map(commit).collect::<LoTaRResult<_>>()?;
+    out.dropped = report.dropped.into_iter().map(commit).collect::<LoTaRResult<_>>()?;
     for mut check in report.checks {
         check.command = check.command.trim().to_string();
         if check.command.is_empty() {

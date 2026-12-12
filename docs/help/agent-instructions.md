@@ -16,7 +16,7 @@ Use literal values: some agent tools refuse commands with shell variables such a
 EOF
 ```
 
-Comment progress and decisions in short markdown for a reader on a phone, as above. The final hand-off comment adds `--commit "<sha>: <what>"` per commit, `--check "<command>=<passed|failed|not_run>[: reason]"` per check (also those not run) and `--next "<step>"` before `-F -`.
+Comment progress and decisions in short markdown for a reader on a phone, as above. The final hand-off comment adds `--commit "<sha>: <what>"` per commit, `--dropped "<sha>: <why>"` per commit you dropped on purpose (one a review blocked), `--check "<command>=<passed|failed|not_run>[: reason]"` per check (also those not run) and `--next "<step>"` before `-F -`.
 
 ## Commands the sandbox blocks
 

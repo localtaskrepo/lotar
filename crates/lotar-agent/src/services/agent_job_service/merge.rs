@@ -329,7 +329,7 @@ impl Merge<'_> {
         let landed = merged_landed(&root, self.tasks_dir, &branch).unwrap_or(false);
         // Work in another repository is merged there first (DEV-677), also
         // when this branch has commits of its own (DEV-679).
-        if let Some(elsewhere) = work_elsewhere(self.tasks_dir, self.ticket_id, &root, &branch) {
+        if let Some(elsewhere) = work_elsewhere(self.tasks_dir, self.ticket_id, &root, &branch, &[]) {
             let here = if landed { format!("`{branch}` is in `{}` already", self.main) } else { format!("`{branch}` isn't merged yet") };
             return Err(hand_off(format!(
                 "{here}, but the ticket's work is in another repository: {elsewhere}. Review and merge it there, and `{branch}` here too"
@@ -1149,13 +1149,19 @@ pub(super) fn unpassed_checks(tasks_dir: &Path, ticket_id: &str, since: &str, re
 /// Another repository the ticket names, by a path in its description or
 /// comments, whose `branch` holds commits beyond that repository's main
 /// checkout branch: lotar's own branch being on main then says nothing
-/// about the ticket's work (lotar DEV-677).
-pub(super) fn work_elsewhere(tasks_dir: &Path, ticket_id: &str, root: &Path, branch: &str) -> Option<String> {
+/// about the ticket's work (lotar DEV-677). A branch that holds only
+/// `dropped` commits (hashes, full or abbreviated, DEV-1353) beyond it, as
+/// `landing::landed_without` says, holds none.
+pub(super) fn work_elsewhere(tasks_dir: &Path, ticket_id: &str, root: &Path, branch: &str, dropped: &[String]) -> Option<String> {
     named_checkouts(tasks_dir, ticket_id, root)?.into_iter().find_map(|(checkout, main)| {
-        let ahead =
-            git(&checkout, &["cherry", &main, &format!("refs/heads/{branch}")]).map(|cherry| cherry.lines().filter(|line| line.starts_with('+')).count());
+        let branch_ref = format!("refs/heads/{branch}");
+        let ahead = git(&checkout, &["cherry", &main, &branch_ref]).map(|cherry| cherry.lines().filter(|line| line.starts_with('+')).count());
         match ahead {
-            Ok(ahead @ 1..) => {
+            Ok(ahead @ 1..)
+                if dropped.is_empty()
+                    || !super::landing::landed_without(&checkout, &branch_ref, branch, &super::landing::resolve_commits(&checkout, dropped))
+                        .unwrap_or(false) =>
+            {
                 Some(format!("`{branch}` in `{}` holds {ahead} commit{} beyond its `{main}`", checkout.display(), if ahead == 1 { "" } else { "s" }))
             }
             _ => None,

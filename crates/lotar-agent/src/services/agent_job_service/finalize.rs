@@ -173,7 +173,7 @@ pub(super) fn ensure_branch_merged(
     // The ticket's work is (also) in another repository (DEV-677, DEV-679):
     // lotar's branch says nothing about it, and stays unmerged until that
     // repository's main holds the work.
-    if let Some(elsewhere) = merge::work_elsewhere(tasks_dir, ticket_id, &repo_root, &branch) {
+    if let Some(elsewhere) = merge::work_elsewhere(tasks_dir, ticket_id, &repo_root, &branch, &[]) {
         return match handed_back() {
             Some(handed_back) => Ok(Some(handed_back)),
             None => Err(format!("Merge job finished, but {ticket_id}'s work is in another repository: {elsewhere}")),
@@ -305,7 +305,7 @@ pub(super) fn merged_despite_failure(job_id: &str, tasks_dir: &std::path::Path, 
     }
     // The ticket's work is in another repository (DEV-677): lotar's branch
     // on main says nothing about it.
-    if merge::work_elsewhere(tasks_dir, &ticket_id, &repo_root, &branch).is_some() {
+    if merge::work_elsewhere(tasks_dir, &ticket_id, &repo_root, &branch, &[]).is_some() {
         return None;
     }
     let failure = if runner_failed { "reported a failure".to_string() } else { exit_description(exit_code) };

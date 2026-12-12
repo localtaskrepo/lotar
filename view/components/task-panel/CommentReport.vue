@@ -14,6 +14,13 @@
         <span v-if="commit.what">{{ commit.what }}</span>
       </li>
     </ul>
+    <ul v-if="report.dropped?.length" class="comment-report__list" aria-label="Dropped commits">
+      <li v-for="commit in report.dropped" :key="commit.hash" class="comment-report__commit comment-report__dropped">
+        <span class="comment-report__label">Dropped:</span>
+        <code class="comment-report__hash">{{ shortHash(commit.hash) }}</code>
+        <span v-if="commit.what">{{ commit.what }}</span>
+      </li>
+    </ul>
     <ul v-if="report.checks?.length" class="comment-report__list" aria-label="Checks">
       <li
         v-for="(check, index) in report.checks"
@@ -106,6 +113,10 @@ const missing = computed(() => {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--text-xs, 0.75rem);
   overflow-wrap: anywhere;
+}
+
+.comment-report__dropped .comment-report__hash {
+  text-decoration: line-through;
 }
 
 .comment-report__mark {
