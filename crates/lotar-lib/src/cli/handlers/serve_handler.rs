@@ -428,24 +428,25 @@ fn pin_process_tasks_dir(resolver: &TasksDirectoryResolver) -> Result<(), String
     Ok(())
 }
 
-/// Helper function to open browser (cross-platform)
+/// Opens the URL in the default browser (cross-platform).
 fn open_browser(url: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open").arg(url).spawn().map_err(|e| e.to_string())?;
-    }
+    spawn_reaped(std::process::Command::new("open").arg(url))?;
 
     #[cfg(target_os = "linux")]
-    {
-        std::process::Command::new("xdg-open").arg(url).spawn().map_err(|e| e.to_string())?;
-    }
+    spawn_reaped(std::process::Command::new("xdg-open").arg(url))?;
 
     #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("cmd").args(&["/c", "start", url]).spawn().map_err(|e| e.to_string())?;
-    }
+    spawn_reaped(std::process::Command::new("cmd").args(["/c", "start", url]))?;
 
     Ok(())
+}
+
+/// Spawns the command and waits for it on a thread, so a long-lived serve
+/// keeps no zombie child (DEV-1351).
+fn spawn_reaped(cmd: &mut std::process::Command) -> Result<std::thread::JoinHandle<Option<std::process::ExitStatus>>, String> {
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    Ok(std::thread::spawn(move || child.wait().ok()))
 }
 
 #[cfg(test)]
@@ -457,6 +458,13 @@ mod tests {
         let listener = TcpListener::bind(("127.0.0.1", 0)).expect("reserve ephemeral port");
         let port = listener.local_addr().unwrap().port();
         (listener, port)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn spawn_reaped_waits_for_the_child() {
+        let status = spawn_reaped(&mut std::process::Command::new("true")).expect("spawn true").join().expect("join reaper");
+        assert!(status.is_some_and(|s| s.success()));
     }
 
     #[test]

@@ -1,14 +1,14 @@
 title: 'A zombie owner pid blocks a harnessmux session: process_alive counts a defunct process as alive'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T03:53:25.047554+00:00
-modified: 2026-12-12T03:58:10.520396+00:00
+modified: 2026-12-12T04:12:13.706342+00:00
 relationships:
   related:
   - DEV-1351
+  - DEV-1347
 comments:
 - date: 2026-12-12T03:56:22.724435+00:00
   author: claude
@@ -47,8 +47,47 @@ comments:
     - Reran: `cargo nextest run -p lotar-agent -E 'test(an_exited_unreaped_process_is_not_alive) | test(owner) | test(process_alive)'`: 6 passed. `cargo clippy -p lotar-agent --all-targets -- -D warnings`: clean. `rustfmt --check` on both files: clean. `worktree.ts create`: ran.
     - Not rerun: the full suites and smoke, which the merge runs.
     - Minor, filed: [DEV-1351](https://lotar.pyxzl.net/task/DEV-1351): `serve --open` leaves the `open` child unreaped.
+- date: 2026-12-12T04:09:28.306537+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1350` is in `main`.
+
+    - Rebase onto `main` changed nothing (`2222975cb78a`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `2222975cb78a`: https://github.com/localtaskrepo/lotar/actions/runs/48928085266
+    - Fast-forwarded `main` to `2222975cb78a`
+    - Amended the pending `.tasks` changes into the merged commit: `fe04a2779167`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[infra:harnessmux:stale-session]`
+  report:
+    commits:
+    - hash: fe04a2779
+      what: 'DEV-1350 A zombie owner pid blocks a harnessmux session: process_alive counts a defunct process as alive'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48928085266'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48928085266'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48928085266'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-12T04:12:02.837432+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: fe04a27791670210f0c9569f03eb22d15ef2d2c9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7478dab3900ac43bfc5f40d6f994c8dbbce070d71a9b5a1bffeed83464daa922
+releases:
+- 30
 description: 'Found (LOCA-1170, 2026-12-11): review jobs on QIS-262 (job-20261211T194512.546Z-238, job-20261211T194621.372Z-243) failed with ''the session quarter-inch-studio-fc6886-QIS-262-review-after-claude is in use by process 12563''; 12563 was defunct. `session_owner` (crates/lotar-agent/src/services/agent_runner.rs) calls `owner_alive_since` -> `process_alive` (agent_active_jobs.rs), which uses `kill(pid, 0)`: that succeeds for a zombie, so a retry gets the same error until the parent reaps it. Also seen 2026-12-11: `lotar serve` (pid 41774, standards tasks dir) holds 5 unreaped defunct children (`ps -A -o pid,ppid,stat | awk ''$3 ~ /Z/''`), so something it spawns isn''t waited for. Check: a harnessmux session record whose owner_pid is a zombie doesn''t block a new job; `ps` shows no defunct children of lotar processes. Done when: process_alive treats a zombie as gone (macOS kinfo_proc p_stat == SZOMB; Linux /proc state Z), with a test, and lotar serve reaps the children it spawns.'
 tags:
 - health
@@ -102,4 +141,43 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-12T04:09:30.011781+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-12T04:12:02.143525+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-12T04:12:03.068348+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-12T04:12:03.966674+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-12T04:12:05.503617+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-12T04:12:11.949543+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-12T04:12:13.706342+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
     new: health
