@@ -325,10 +325,29 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
 
     // Profiles by name and runner, each with the file that defines it (DEV-1303).
     // A name is a YAML key: quote it when it needs quoting (DEV-1310).
+    // One with `extends` or `abstract` shows as written and as resolved, its
+    // `env` left out as everywhere in config show (DEV-1369).
     let mut agents_body = String::new();
-    for (name, profile) in &resolved.agent_profiles {
-        if let Some(source) = sources.get(&format!("agents.{name}")) {
-            write_scalar_line(&mut agents_body, 2, &yaml_scalar(name), &format!("{{ runner: {} }}", profile.runner), Some(source), options);
+    for (name, written) in &resolved.agent_profiles_written {
+        let Some(source) = sources.get(&format!("agents.{name}")) else {
+            continue;
+        };
+        if written.extends.is_none() && !written.is_abstract {
+            write_scalar_line(&mut agents_body, 2, &yaml_scalar(name), &format!("{{ runner: {} }}", written.runner), Some(source), options);
+            continue;
+        }
+        let resolved_profile = crate::config::types::resolve_agent_profile(&resolved.agent_profiles_written, name);
+        if options.allows(Some(source)) {
+            let _ = writeln!(agents_body, "  {}:{}", yaml_scalar(name), yaml_comment(Some(source), options));
+            let _ = writeln!(agents_body, "    written: {}", profile_flow(written));
+            match resolved_profile {
+                Ok(profile) => {
+                    let _ = writeln!(agents_body, "    resolved: {}", profile_flow(&profile));
+                }
+                Err(err) => {
+                    let _ = writeln!(agents_body, "    resolved: null # {err}");
+                }
+            }
         }
     }
     if !agents_body.is_empty() {
@@ -376,6 +395,15 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     }
 
     buf
+}
+
+/// A profile on one line, `env` left out: its values may be secrets.
+fn profile_flow(profile: &crate::config::types::AgentProfileDetail) -> String {
+    let mut value = serde_json::to_value(profile).unwrap_or(serde_json::Value::Null);
+    if let serde_json::Value::Object(fields) = &mut value {
+        fields.remove("env");
+    }
+    serde_json::to_string(&value).unwrap_or_else(|_| "null".to_string())
 }
 
 fn yaml_scalar<T: Serialize>(value: &T) -> String {

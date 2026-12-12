@@ -1,11 +1,10 @@
 title: 'Web UI performance review: measure every page at desktop and phone width, fix the worst, budget each page'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T19:32:18.377841+00:00
-modified: 2026-12-13T06:57:42.028610+00:00
+modified: 2026-12-13T07:17:29.471034+00:00
 relationships:
   related:
   - DEV-1341
@@ -17,6 +16,7 @@ relationships:
   - DEV-1367
   - DEV-1362
   - DEV-1373
+  - DEV-1347
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:11:29.336052+00:00
@@ -365,6 +365,40 @@ comments:
       result: not_run
       reason: full suite at merge
     next: Merge 5bb46102f
+- date: 2026-12-13T07:16:02.352630+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1359` is in `main`.
+
+    - Rebased `agent/DEV-1359` onto `main` (`139ab784c079`): `05954e663f43`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `05954e663f43`: https://github.com/localtaskrepo/lotar/actions/runs/49079819934
+    - Fast-forwarded `main` to `05954e663f43`
+    - Amended the pending `.tasks` changes into the merged commit: `0ea38c820d46`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 0ea38c820
+      what: 'DEV-1359 Web UI performance review: measure every page at desktop and phone width, fix the worst, budget each page'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49079819934'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49079819934'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49079819934'
+- date: 2026-12-13T07:17:14.534120+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 0ea38c820d4664dbbccb61329bd4dde8c02f2f25
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35f85e72f06f20437445956499d850c78cb99235bebd0f01128ad2ee8ba18c53
 - attachment: boards-1440.d8f59f089a6c7be8f5b7d736b5bb55e2.png
@@ -390,6 +424,8 @@ references:
 - attachment: scan-1920.927f0530f443df1ecec1f54945164f3a.png
 - attachment: scan-1440.e12b5da51a677e56ffd2b506fb902236.png
 - attachment: scan-390.fa9fa7fa34bf42cbafb42614ac31d814.png
+releases:
+- 30
 description: |-
   Part 1 of DEV-1358 (owner 2026-12-12: "a general performance review of the UI ... make it also feel snappier and more responsive"; plan approved, "File all four").
 
@@ -407,8 +443,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- review-returned
-- review-returned-twice
 history:
 - at: 2026-12-12T19:32:19.424364+00:00
   actor: claude
@@ -704,3 +738,42 @@ history:
   - field: tags
     old: web-ui, ui, review-returned, review-returned-twice, review-passed
     new: web-ui, ui, review-returned, review-returned-twice
+- at: 2026-12-13T07:16:06.428466+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice
+    new: web-ui, ui, live-pending
+- at: 2026-12-13T07:17:13.672558+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T07:17:15.296716+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T07:17:16.751893+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-13T07:17:18.629423+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T07:17:28.985749+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T07:17:29.471034+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui

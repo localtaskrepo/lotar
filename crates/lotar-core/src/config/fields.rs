@@ -148,7 +148,8 @@ pub const CONFIG_FIELDS: &[ConfigFieldMeta] = &[
     field("agent_model_prices").aliases(&["agent.model_prices"]),
     field("agent_hosts").aliases(&["agent.hosts"]),
     field("remotes").both().aliases(&["sync.remotes"]),
-    field("agents").both(),
+    // A project profile may extend a global one (DEV-1369).
+    field("agents").both().resolved(),
     field("auth_profiles").aliases(&["sync.auth_profiles"]),
     field("sprints_defaults_capacity_points").global().source("sprints.defaults.capacity_points"),
     field("sprints_defaults_capacity_hours").global().source("sprints.defaults.capacity_hours"),
@@ -554,6 +555,7 @@ mod tests {
                 "branch_type_aliases",
                 "branch_status_aliases",
                 "branch_priority_aliases",
+                "agents",
             ])
         );
         let conflicts: BTreeSet<_> = CONFIG_FIELDS.iter().filter(|meta| meta.task_conflict).map(|meta| meta.flat).collect();

@@ -303,7 +303,16 @@ impl AgentUsageFallbacks {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct AgentProfileDetail {
+    /// Required, unless `extends` gives it or the profile is `abstract`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub runner: String,
+    /// The profile whose keys this one takes where it doesn't write them
+    /// (DEV-1369). Each key this profile writes replaces the parent's whole.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub extends: Option<String>,
+    /// Only a parent for `extends`: no job runs on it and it can't be assigned.
+    #[serde(rename = "abstract", skip_serializing_if = "std::ops::Not::not", default)]
+    pub is_abstract: bool,
     /// What the profile is for, shown under its name in the assignee picker
     /// and matched by its search (DEV-768).
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -408,6 +417,99 @@ pub struct AgentProfileDetail {
     /// the Mac has no free slot. Only T3 profiles; never command or merge.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub host: Option<String>,
+    /// The keys the config file writes (DEV-1369).
+    #[serde(skip)]
+    pub written_keys: WrittenKeys,
+}
+
+/// The keys a profile's config file writes, in its order, also those at
+/// their default (`light: false`, `args: []`, `env: {}`): each replaces the
+/// parent's under `extends` and is written back by `config set` (DEV-1369).
+/// Not part of the profile's value: two profiles that differ only here are
+/// equal.
+#[derive(Debug, Clone, Default)]
+pub struct WrittenKeys(pub Vec<String>);
+
+impl PartialEq for WrittenKeys {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl AgentProfileDetail {
+    /// The profile as its file writes it, in the file's order: the keys it
+    /// sets, also those [`WrittenKeys`] holds at their default, which
+    /// serializing leaves out.
+    fn written_mapping(&self) -> Result<serde_yaml_ng::Mapping, serde_yaml_ng::Error> {
+        use serde_yaml_ng::Value;
+        let Value::Mapping(mut keys) = serde_yaml_ng::to_value(self)? else {
+            return Ok(serde_yaml_ng::Mapping::new());
+        };
+        let mut written = serde_yaml_ng::Mapping::new();
+        for key in &self.written_keys.0 {
+            let value = match (keys.remove(key.as_str()), key.as_str()) {
+                (Some(value), _) => value,
+                (None, "abstract" | "light") => Value::Bool(false),
+                (None, "args") => Value::Sequence(Vec::new()),
+                (None, "env" | "options") => Value::Mapping(serde_yaml_ng::Mapping::new()),
+                (None, _) => continue,
+            };
+            written.insert(Value::String(key.clone()), value);
+        }
+        written.extend(keys);
+        Ok(written)
+    }
+}
+
+/// The profile `name` with its `extends` chain resolved (DEV-1369): each
+/// top-level key the child writes wins whole, the rest comes from the parent.
+/// `abstract` is not inherited; `extends` is gone from the result.
+pub fn resolve_agent_profile(written: &IndexMap<String, AgentProfileDetail>, name: &str) -> Result<AgentProfileDetail, String> {
+    let mut chain = vec![name.to_string()];
+    let mut profile = written.get(name).ok_or_else(|| format!("agents.{name}: no such profile"))?;
+    let mut layers = vec![profile];
+    while let Some(parent) = profile.extends.as_deref().map(str::trim) {
+        if chain.iter().any(|seen| seen == parent) {
+            chain.push(parent.to_string());
+            return Err(format!("agents.{name}.extends: a cycle: {}", chain.join(" -> ")));
+        }
+        let child = chain.last().cloned().unwrap_or_default();
+        profile = written.get(parent).ok_or_else(|| format!("agents.{child}.extends: '{parent}' is not an agent profile"))?;
+        chain.push(parent.to_string());
+        layers.push(profile);
+    }
+    let mut merged = serde_yaml_ng::Mapping::new();
+    for layer in layers.iter().rev() {
+        merged.extend(layer.written_mapping().map_err(|err| format!("agents.{name}: {err}"))?);
+    }
+    merged.remove("extends");
+    merged.remove("abstract");
+    let mut resolved: AgentProfileDetail = serde_yaml_ng::from_value(serde_yaml_ng::Value::Mapping(merged)).map_err(|err| format!("agents.{name}: {err}"))?;
+    resolved.is_abstract = written.get(name).is_some_and(|profile| profile.is_abstract);
+    Ok(resolved)
+}
+
+/// The assignable profiles (DEV-1369): every written profile but the abstract
+/// ones, `extends` resolved. One that doesn't resolve stays as written, for
+/// [`validate_agent_profile_inheritance`] to refuse.
+pub fn resolve_agent_profiles(written: &IndexMap<String, AgentProfileDetail>) -> IndexMap<String, AgentProfileDetail> {
+    written
+        .iter()
+        .filter(|(_, profile)| !profile.is_abstract)
+        .map(|(name, profile)| (name.clone(), resolve_agent_profile(written, name).unwrap_or_else(|_| profile.clone())))
+        .collect()
+}
+
+/// The first problem with the profiles' `extends` (DEV-1369): a cycle, an
+/// unknown parent, or a profile that runs without a runner.
+pub fn validate_agent_profile_inheritance(written: &IndexMap<String, AgentProfileDetail>) -> Result<(), String> {
+    for name in written.keys() {
+        let resolved = resolve_agent_profile(written, name)?;
+        if !resolved.is_abstract && resolved.runner.trim().is_empty() {
+            return Err(format!("agents.{name}: no runner, written or from extends"));
+        }
+    }
+    Ok(())
 }
 
 /// A map whose values may be written as YAML scalars (`fast: true`, `level: 2`);
@@ -441,11 +543,37 @@ pub enum AgentInstructionsConfig {
     File { file: String },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(untagged)]
+/// A runner name, or a detailed profile that remembers the keys it was
+/// written with (DEV-1369).
+#[derive(Debug, Clone, PartialEq)]
 pub enum AgentProfileConfig {
     Runner(String),
     Detailed(Box<AgentProfileDetail>),
+}
+
+impl Serialize for AgentProfileConfig {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Runner(runner) => serializer.serialize_str(runner),
+            Self::Detailed(detail) => detail.written_mapping().map_err(serde::ser::Error::custom)?.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for AgentProfileConfig {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        match serde_yaml_ng::Value::deserialize(deserializer)? {
+            serde_yaml_ng::Value::String(runner) => Ok(Self::Runner(runner)),
+            value @ serde_yaml_ng::Value::Mapping(_) => {
+                let keys = value.as_mapping().map(|keys| keys.keys().filter_map(|key| key.as_str().map(str::to_string)).collect()).unwrap_or_default();
+                let mut detail: AgentProfileDetail = serde_yaml_ng::from_value(value).map_err(D::Error::custom)?;
+                detail.written_keys = WrittenKeys(keys);
+                Ok(Self::Detailed(Box::new(detail)))
+            }
+            _ => Err(D::Error::custom("an agent profile is a runner name or a mapping")),
+        }
+    }
 }
 
 impl AgentProfileConfig {
@@ -1581,8 +1709,12 @@ pub struct ResolvedConfig {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub agent_instructions: Option<AgentInstructionsConfig>,
     /// In config order: the web UI lists profiles as written (DEV-768).
+    /// Assignable profiles, `extends` resolved, abstract ones left out (DEV-1369).
     #[serde(skip_serializing_if = "IndexMap::is_empty", default)]
     pub agent_profiles: IndexMap<String, AgentProfileDetail>,
+    /// Every profile as its config file writes it, abstract ones included.
+    #[serde(skip_serializing_if = "IndexMap::is_empty", default)]
+    pub agent_profiles_written: IndexMap<String, AgentProfileDetail>,
     pub agent_worktree: AgentWorktreeConfig,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub agent_merge: Option<AgentMergeConfig>,

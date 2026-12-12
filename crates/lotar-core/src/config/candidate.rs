@@ -347,7 +347,8 @@ fn project_overrides_field(cfg: &ProjectConfig, field: &str) -> bool {
         "tag_properties" => cfg.tag_properties.is_some(),
         "custom_field_properties" => cfg.custom_field_properties.is_some(),
         "branch_priority_aliases" => cfg.branch_priority_aliases.is_some(),
-        "agents" => cfg.agents.is_some(),
+        // Profiles merge by name: a project's own may still extend a global one (DEV-1369).
+        "agents" => false,
         _ => false,
     }
 }

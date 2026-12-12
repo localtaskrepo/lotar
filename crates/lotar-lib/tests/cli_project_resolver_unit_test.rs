@@ -59,6 +59,7 @@ fn make_resolver() -> ProjectResolver {
         agent_logs_dir: None,
         agent_instructions: None,
         agent_profiles: Default::default(),
+        agent_profiles_written: Default::default(),
         agent_worktree: Default::default(),
         agent_merge: None,
         agent_memory_gate: Default::default(),

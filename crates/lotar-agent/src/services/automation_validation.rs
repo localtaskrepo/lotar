@@ -210,6 +210,16 @@ fn validate_action(action: Option<&AutomationAction>, (rule, event): (&str, &str
             };
             result.add_error(ValidationError::warning(Some("automation".to_string()), format!("Automation action sets unknown {} '{}'.", label, value)));
         }
+        // An abstract profile runs no job (DEV-1369); templates and
+        // directives are left to the run.
+        if let Some(name) = plan.assignee.as_deref().map(str::trim).and_then(|value| value.strip_prefix('@'))
+            && config.agent_profiles_written.get(name).is_some_and(|profile| profile.is_abstract)
+        {
+            result.add_error(ValidationError::warning(
+                Some("automation".to_string()),
+                format!("Automation action assigns unknown agent profile '@{name}': it is abstract, assign a profile that extends it."),
+            ));
+        }
     }
 
     if let Some(run) = action.run.as_ref() {
@@ -305,6 +315,24 @@ mod tests {
         let result = validate("automation:\n  rules:\n    - on:\n        commented:\n          tell_agent: { message: ' ', agent: nobody }\n");
         assert!(result.errors.iter().any(|error| error.to_string().contains("tell_agent needs a message")), "{:?}", result.errors);
         assert!(result.warnings.iter().any(|error| error.to_string().contains("unknown agent profile 'nobody'")), "{:?}", result.warnings);
+    }
+
+    /// DEV-1369: a rule naming an abstract profile gets the unknown-profile warning.
+    #[test]
+    fn warns_for_an_abstract_target() {
+        let config = ResolvedConfig::from_global(
+            crate::config::normalization::parse_global_from_yaml_str("agents:\n  base:\n    abstract: true\n    runner: claude\n  fix:\n    extends: base\n")
+                .unwrap(),
+        );
+        let warnings = |action: &str| {
+            let yaml = format!("automation:\n  rules:\n    - on:\n        updated:\n          {action}\n");
+            let file: AutomationFile = serde_yaml_ng::from_str(&yaml).unwrap();
+            validate_rules(&file, &config).warnings.iter().map(ToString::to_string).collect::<Vec<_>>().join("\n")
+        };
+        assert!(warnings("set: { assignee: '@base' }").contains("unknown agent profile '@base'"));
+        assert!(warnings("tell_agent: { message: hi, agent: base }").contains("unknown agent profile 'base'"));
+        assert!(!warnings("set: { assignee: '@fix' }").contains("unknown agent profile"));
+        assert!(!warnings("set: { assignee: '${{task.reporter}}' }").contains("unknown agent profile"));
     }
 
     /// DEV-852: a comment's question is checked as `lotar comment

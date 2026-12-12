@@ -180,6 +180,9 @@ impl<'a> CliValidator<'a> {
             if username.is_empty() || !is_valid_username(username) {
                 return Err("Invalid username format. Usernames can only contain letters, numbers, underscore, dash, and period.".to_string());
             }
+            if self.config.agent_profiles_written.get(username).is_some_and(|profile| profile.is_abstract) {
+                return Err(format!("'@{username}' is an abstract agent profile: assign a profile that extends it"));
+            }
             // Normalize: strip @ for non-directive / non-agent values.
             let result = normalize_member_value(trimmed, |name| self.config.agent_profiles.contains_key(name));
             if !allow_unknown {

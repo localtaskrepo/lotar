@@ -54,6 +54,28 @@ The agent's plan (its to-do list, from Claude and Codex) is an `agent_job_plan` 
 
 A job ends when its session's last turn ends: completed for a normal end, failed when the turn fails, the agent sends a known error (a missing model, a sign-in failure) as its reply, or the job's cost passes the profile's [`max_budget_usd`](#usage-and-cost).
 
+### Profile inheritance
+
+A profile with `extends: <profile>` takes every key of that profile that it doesn't write itself; chains (`review-light` extends `review` extends `headless`) resolve the same way. A key the child writes replaces the parent's whole, as YAML's `<<:` does: a child's `env`, `tools`, `args` or `usage_fallback` is the whole list or map, not added to the parent's. A key the child writes at its default still replaces the parent's: `light: false`, `args: []` or `env: {}` drops the parent's value; a key such as `model` can only be given another value, not unset. A profile with `abstract: true` is only a parent: it needs no `runner`, isn't inherited as abstract, doesn't show in the assignee picker, doesn't match `@agent`, and `lotar assignee <ID> @<name>` refuses it; a rule that assigns it (`set: { assignee: '@<name>' }`) or tells it (`tell_agent`) gets the unknown-profile warning.
+
+```yaml
+agents:
+  headless:
+    abstract: true
+    runner: claude
+    effort: medium
+    permissions: full
+    stall_timeout_seconds: 3900
+  review:
+    extends: headless
+    model: opus
+  review-light:
+    extends: review
+    model: sonnet
+```
+
+A profile can extend one from a lower config layer (a project's profile extends a global one); a same-named profile in a higher layer still replaces the lower one whole. A cycle (also a profile that extends itself), an unknown parent, or a profile without a `runner` once resolved fails the config load as `agents.<name>...`: `lotar config validate` reports it and `lotar config set` refuses to write it, also a global change that breaks a project profile's chain. `config set` writes `extends` and `abstract` as given, never the resolved profile. `lotar config show` gives each profile with `extends` or `abstract` as `written` and `resolved` (without `env`); `--format json` carries `agent_profiles` (resolved, assignable) and `agent_profiles_written`.
+
 ### Stalls and tickets that move on
 
 A job ends early in these cases, for every runner:

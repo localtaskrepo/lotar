@@ -234,3 +234,138 @@ fn a_folder_that_names_an_instance_does_not_take_its_merge_or_server() {
         assert_ne!(payload["sources"][key], "instance", "{key} not credited to the instance: {payload}");
     }
 }
+
+/// DEV-1369: config show gives a profile with `extends` or `abstract` as
+/// written and as resolved, without `env`; a cycle fails `config validate`.
+#[test]
+fn config_show_gives_extends_written_and_resolved() {
+    let fixtures = TestFixtures::new();
+    let tasks = fixtures.get_temp_path().join(".tasks");
+    std::fs::create_dir_all(&tasks).unwrap();
+    std::fs::write(
+        tasks.join("config.yml"),
+        "agents:\n  headless:\n    abstract: true\n    runner: claude\n    effort: medium\n    env: { SECRET: hidden }\n  review:\n    extends: headless\n    model: opus\n  fix: codex\n",
+    )
+    .unwrap();
+    let home = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        crate::common::lotar_cmd()
+            .unwrap()
+            .current_dir(fixtures.get_temp_path())
+            .env("HOME", home.path())
+            .env_remove("LOTAR_INSTANCE_DIR")
+            .env_remove("LOTAR_TASKS_DIR")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+
+    let output = run(&["config", "show"]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}");
+    assert!(!stdout.contains("hidden"), "env stays out\n{stdout}");
+    let yaml = stdout.split_once("---\n").map(|(_, rest)| rest).unwrap_or_else(|| panic!("YAML document\n{stdout}"));
+    let parsed: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).unwrap_or_else(|err| panic!("valid YAML: {err}\n{stdout}"));
+    let review = &parsed["agents"]["review"];
+    assert_eq!(review["written"]["extends"], "headless", "{stdout}");
+    assert!(review["written"].get("runner").is_none(), "as written\n{stdout}");
+    assert_eq!(review["resolved"]["runner"], "claude", "{stdout}");
+    assert_eq!(review["resolved"]["model"], "opus", "{stdout}");
+    assert_eq!(review["resolved"]["effort"], "medium", "{stdout}");
+    assert_eq!(parsed["agents"]["headless"]["written"]["abstract"], true, "{stdout}");
+    assert_eq!(parsed["agents"]["fix"]["runner"], "codex", "a profile without extends as before\n{stdout}");
+
+    let output = run(&["config", "show", "--format", "json"]);
+    let payload: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(payload["config"]["agent_profiles"].get("headless").is_none(), "{payload}");
+    assert_eq!(payload["config"]["agent_profiles"]["review"]["runner"], "claude", "{payload}");
+    assert_eq!(payload["config"]["agent_profiles_written"]["review"]["extends"], "headless", "{payload}");
+
+    std::fs::write(tasks.join("config.yml"), "agents:\n  a:\n    extends: b\n  b:\n    extends: a\n").unwrap();
+    let output = run(&["config", "validate"]);
+    let all = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    assert!(!output.status.success(), "{all}");
+    assert!(all.contains("agents.a.extends: a cycle: a -> b -> a"), "{all}");
+}
+
+/// DEV-1369: an abstract profile can't be assigned.
+#[test]
+fn an_abstract_profile_is_not_assignable() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let home = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        crate::common::lotar_cmd()
+            .unwrap()
+            .current_dir(root)
+            .env("HOME", home.path())
+            .env_remove("LOTAR_INSTANCE_DIR")
+            .env_remove("LOTAR_TASKS_DIR")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let added = run(&["add", "First", "--project", "TEST"]);
+    assert!(added.status.success(), "{}", String::from_utf8_lossy(&added.stderr));
+    let tasks = root.join(".tasks");
+    let config = std::fs::read_to_string(tasks.join("config.yml")).unwrap_or_default();
+    std::fs::write(tasks.join("config.yml"), format!("{config}\nagents:\n  base:\n    abstract: true\n    runner: claude\n  fix:\n    extends: base\n"))
+        .unwrap();
+
+    let refused = run(&["assignee", "TEST-1", "@base"]);
+    let all = format!("{}{}", String::from_utf8_lossy(&refused.stdout), String::from_utf8_lossy(&refused.stderr));
+    assert!(!refused.status.success(), "{all}");
+    assert!(all.contains("abstract agent profile"), "{all}");
+    let assigned = run(&["assignee", "TEST-1", "@fix", "--dry-run"]);
+    assert!(assigned.status.success(), "{}", String::from_utf8_lossy(&assigned.stderr));
+}
+
+/// DEV-1369: a project profile may extend a global one; `config show
+/// --project` lists both, and a global write that removes the parent or
+/// leaves a profile without a runner is refused, naming the profile.
+#[test]
+fn a_project_profile_extends_a_global_one() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let home = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        let output = crate::common::lotar_cmd()
+            .unwrap()
+            .current_dir(root)
+            .env("HOME", home.path())
+            .env_remove("LOTAR_INSTANCE_DIR")
+            .env_remove("LOTAR_TASKS_DIR")
+            .args(args)
+            .output()
+            .unwrap();
+        let all = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+        (output.status.success(), all)
+    };
+    let (added, all) = run(&["add", "First", "--project", "TEST"]);
+    assert!(added, "{all}");
+    let tasks = root.join(".tasks");
+    let append = |path: std::path::PathBuf, text: &str| {
+        let config = std::fs::read_to_string(&path).unwrap_or_default();
+        std::fs::write(path, format!("{config}\n{text}")).unwrap();
+    };
+    append(tasks.join("config.yml"), "agents:\n  base:\n    abstract: true\n    runner: claude\n");
+    append(tasks.join("TEST/config.yml"), "agents:\n  child:\n    extends: base\n    model: opus\n");
+
+    // The normal view lists what the project sets, --full the global profiles too.
+    for (view, full) in [(&["config", "show", "--project", "TEST"][..], false), (&["config", "show", "--project", "TEST", "--full"][..], true)] {
+        let (ok, all) = run(view);
+        assert!(ok, "{all}");
+        let yaml = all.split_once("---\n").map(|(_, rest)| rest).unwrap_or_else(|| panic!("YAML document\n{all}"));
+        let parsed: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).unwrap_or_else(|err| panic!("valid YAML: {err}\n{all}"));
+        assert_eq!(parsed["agents"]["child"]["resolved"]["runner"], "claude", "{view:?}\n{all}");
+        assert_eq!(parsed["agents"]["base"]["written"]["abstract"].as_bool(), full.then_some(true), "{view:?}\n{all}");
+    }
+
+    let (ok, all) = run(&["config", "set", "agents", "{fix: claude}", "--global"]);
+    assert!(!ok, "removing the parent breaks TEST\n{all}");
+    assert!(all.contains("agents.child.extends"), "{all}");
+    let (ok, all) = run(&["config", "set", "agents", "{base: {abstract: true, runner: claude}, no-runner: {model: test}}", "--global"]);
+    assert!(!ok, "{all}");
+    assert!(all.contains("agents.no-runner: no runner"), "{all}");
+    assert!(std::fs::read_to_string(tasks.join("config.yml")).unwrap().contains("base:"), "nothing written");
+}

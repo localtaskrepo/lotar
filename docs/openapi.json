@@ -5419,6 +5419,16 @@
                 "format": "date",
                 "description": "Live server-local calendar day, not writable configuration or a permanently cached policy value."
               },
+              "agent_profiles": {
+                "type": "object",
+                "additionalProperties": { "type": "object", "additionalProperties": true },
+                "description": "Assignable agent profiles by name, extends resolved and abstract ones left out (DEV-1369). Each profile's env is redacted."
+              },
+              "agent_profiles_written": {
+                "type": "object",
+                "additionalProperties": { "type": "object", "additionalProperties": true },
+                "description": "Every agent profile as its config file writes it, with extends and abstract (DEV-1369). Each profile's env is redacted."
+              },
               "ui_custom_fields_from": {
                 "type": "string",
                 "enum": ["config", "scanned", "both"],

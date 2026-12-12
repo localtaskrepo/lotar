@@ -329,8 +329,10 @@ pub fn validate_effective_done_policy(config: &ResolvedConfig) -> Result<(), Con
     Ok(())
 }
 
-/// `agent.hosts` and the profiles' `host` (DEV-901) fail the config load.
+/// `agent.hosts` and the profiles' `host` (DEV-901), and a profile's
+/// `extends` that doesn't resolve (DEV-1369), fail the config load.
 pub fn validate_resolved_agent_hosts(config: &ResolvedConfig) -> Result<(), ConfigError> {
+    crate::config::types::validate_agent_profile_inheritance(&config.agent_profiles_written).map_err(ConfigError::PolicyError)?;
     crate::config::types::validate_agent_hosts(&config.agent_hosts, &config.agent_profiles).map_err(ConfigError::PolicyError)
 }
 
@@ -965,7 +967,8 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, override
         resolved.agent_instructions = override_config.agent_instructions;
     }
     if !override_config.agents.is_empty() {
-        resolved.agent_profiles.extend(override_config.agents.into_iter().map(|(k, v)| (k, v.to_detail())));
+        resolved.agent_profiles_written.extend(override_config.agents.into_iter().map(|(k, v)| (k, v.to_detail())));
+        resolved.agent_profiles = crate::config::types::resolve_agent_profiles(&resolved.agent_profiles_written);
     }
     merge_agent_worktree(&mut resolved.agent_worktree, override_config.agent_worktree, keys);
     if override_config.agent_merge.is_some() {
@@ -1223,8 +1226,9 @@ fn apply_project_config_overrides(resolved: &mut ResolvedConfig, project_config:
     }
     if let Some(profiles) = project_config.agents {
         for (name, profile) in profiles {
-            resolved.agent_profiles.insert(name, profile.to_detail());
+            resolved.agent_profiles_written.insert(name, profile.to_detail());
         }
+        resolved.agent_profiles = crate::config::types::resolve_agent_profiles(&resolved.agent_profiles_written);
     }
     if let Some(worktree) = project_config.agent_worktree {
         apply_agent_worktree_override(&mut resolved.agent_worktree, worktree);
@@ -1330,6 +1334,7 @@ pub fn invalidate_config_cache_for(tasks_dir: Option<&Path>) {
 
 impl ResolvedConfig {
     pub fn from_global(global: GlobalConfig) -> Self {
+        let agent_profiles_written: indexmap::IndexMap<_, _> = global.agents.iter().map(|(k, v)| (k.clone(), v.to_detail())).collect();
         Self {
             server_port: global.server_port,
             server_public_url: global.server_public_url,
@@ -1381,7 +1386,8 @@ impl ResolvedConfig {
             agent_context_extension: global.agent_context_extension,
             agent_logs_dir: global.agent_logs_dir,
             agent_instructions: global.agent_instructions,
-            agent_profiles: global.agents.into_iter().map(|(k, v)| (k, v.to_detail())).collect(),
+            agent_profiles: crate::config::types::resolve_agent_profiles(&agent_profiles_written),
+            agent_profiles_written,
             agent_worktree: global.agent_worktree,
             agent_merge: global.agent_merge,
             agent_memory_gate: global.agent_memory_gate,

@@ -160,22 +160,26 @@ pub fn build_global_source_labels_with_port(resolved: &ResolvedConfig, layers: L
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| context.global_label(entry.label_key).to_string());
     // Profiles merge by name: each is credited to the file that defines it (DEV-1303).
-    for name in resolved.agent_profiles.keys() {
-        let defines = |cfg: &Option<GlobalConfig>| cfg.as_ref().is_some_and(|cfg| cfg.agents.contains_key(name));
-        let label = if !layers.home_lowest && defines(layers.home) {
-            "home"
-        } else if defines(layers.global) {
-            "global"
-        } else if defines(layers.instance) {
-            "instance"
-        } else if defines(layers.home) {
-            "home"
-        } else {
-            "default"
-        };
-        labels.insert(format!("agents.{name}"), label.to_string());
+    for name in resolved.agent_profiles_written.keys() {
+        labels.insert(format!("agents.{name}"), agent_profile_label(name, &layers).to_string());
     }
     labels
+}
+
+/// The global-scope file that defines the profile `name`.
+fn agent_profile_label(name: &str, layers: &Layers<'_>) -> &'static str {
+    let defines = |cfg: &Option<GlobalConfig>| cfg.as_ref().is_some_and(|cfg| cfg.agents.contains_key(name));
+    if !layers.home_lowest && defines(layers.home) {
+        "home"
+    } else if defines(layers.global) {
+        "global"
+    } else if defines(layers.instance) {
+        "instance"
+    } else if defines(layers.home) {
+        "home"
+    } else {
+        "default"
+    }
 }
 
 pub fn build_project_source_labels(
@@ -210,6 +214,12 @@ pub fn build_project_source_labels_with_port(
     let context = GlobalScopeContext::new(base_config, layers, env_resolved, env_applied, global_port_explicit);
     let mut labels = HashMap::new();
     populate_source_labels(&mut labels, |entry| source_label_for_project(entry.label_key, resolved_project, project_cfg, &context));
+    // A project profile replaces a global one of the same name (DEV-1369).
+    for name in resolved_project.agent_profiles_written.keys() {
+        let in_project = project_cfg.and_then(|cfg| cfg.agents.as_ref()).is_some_and(|agents| agents.contains_key(name));
+        let label = if in_project { "project" } else { agent_profile_label(name, &layers) };
+        labels.insert(format!("agents.{name}"), label.to_string());
+    }
     labels
 }
 

@@ -302,7 +302,7 @@ impl ConfigService {
             return Err(LoTaRError::ValidationError("No project given and no default project set".to_string()));
         }
         let resolved = crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).map_err(|e| LoTaRError::ValidationError(e.to_string()))?;
-        if resolved.agent_profiles.contains_key(name) {
+        if resolved.agent_profiles_written.contains_key(name) {
             return Err(LoTaRError::ValidationError(format!("An agent named '{name}' already exists")));
         }
         let mut agents = match project.as_deref() {
@@ -463,7 +463,7 @@ fn redact_config(value: &mut serde_json::Value) {
     let serde_json::Value::Object(map) = value else {
         return;
     };
-    let keys = ["agents", "agent_profiles"];
+    let keys = ["agents", "agent_profiles", "agent_profiles_written"];
     if let Some(profiles) = map.get_mut("auth_profiles") {
         strip_auth_profiles(profiles);
     }

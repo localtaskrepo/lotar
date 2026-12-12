@@ -1075,3 +1075,80 @@ mod agent_hosts_tests {
         );
     }
 }
+
+#[cfg(test)]
+mod profile_inheritance_tests {
+    use super::parse_global_from_yaml_str;
+    use crate::config::types::{ResolvedConfig, validate_agent_profile_inheritance};
+
+    fn resolved(yaml: &str) -> ResolvedConfig {
+        ResolvedConfig::from_global(parse_global_from_yaml_str(yaml).expect("parses"))
+    }
+
+    /// DEV-1369: a chain resolves; each key a child writes wins whole, the rest
+    /// comes from the parent; abstract profiles aren't assignable.
+    #[test]
+    fn extends_resolves_a_chain_and_leaves_abstract_profiles_out() {
+        let config = resolved(concat!(
+            "agents:\n",
+            "  headless:\n    abstract: true\n    runner: claude\n    effort: medium\n    stall_timeout_seconds: 3900\n    env: { A: '1', B: '2' }\n",
+            "  review:\n    extends: headless\n    model: opus\n",
+            "  review-light:\n    extends: review\n    model: sonnet\n    env: { C: '3' }\n",
+        ));
+        assert!(!config.agent_profiles.contains_key("headless"), "abstract: not assignable");
+        assert!(config.agent_profiles_written["headless"].is_abstract);
+        let light = &config.agent_profiles["review-light"];
+        assert_eq!(light.runner, "claude", "from the grandparent");
+        assert_eq!(light.model.as_deref(), Some("sonnet"), "the child's own key wins");
+        assert_eq!(light.effort.as_deref(), Some("medium"));
+        assert_eq!(light.stall_timeout_seconds, Some(3900));
+        assert_eq!(light.env.keys().collect::<Vec<_>>(), ["C"], "a written map replaces the parent's whole");
+        assert_eq!(light.extends, None);
+        assert!(!light.is_abstract, "abstract is not inherited");
+        assert_eq!(config.agent_profiles["review"].model.as_deref(), Some("opus"));
+        assert_eq!(validate_agent_profile_inheritance(&config.agent_profiles_written), Ok(()));
+    }
+
+    #[test]
+    fn a_config_without_extends_resolves_as_written() {
+        let config = resolved("agents:\n  fix: claude\n  review:\n    runner: codex\n    model: gpt\n");
+        assert_eq!(config.agent_profiles, config.agent_profiles_written);
+    }
+
+    #[test]
+    fn a_cycle_an_unknown_parent_or_no_runner_fails() {
+        let check = |yaml: &str| validate_agent_profile_inheritance(&resolved(yaml).agent_profiles_written);
+        assert_eq!(check("agents:\n  a:\n    extends: b\n  b:\n    extends: a\n"), Err("agents.a.extends: a cycle: a -> b -> a".to_string()));
+        assert_eq!(check("agents:\n  a:\n    runner: claude\n    extends: a\n"), Err("agents.a.extends: a cycle: a -> a".to_string()));
+        assert_eq!(check("agents:\n  a:\n    extends: nope\n"), Err("agents.a.extends: 'nope' is not an agent profile".to_string()));
+        assert_eq!(
+            check("agents:\n  base:\n    abstract: true\n    effort: low\n  a:\n    extends: base\n"),
+            Err("agents.a: no runner, written or from extends".to_string())
+        );
+    }
+
+    /// A key the child writes at its default (`false`, `[]`, `{}`) still
+    /// replaces the parent's, and is written back.
+    #[test]
+    fn a_child_value_at_its_default_still_wins_and_is_written_back() {
+        let yaml = concat!(
+            "agents:\n",
+            "  base:\n    abstract: true\n    runner: claude\n    light: true\n    args: [--x]\n    env: { A: '1' }\n    options: { fast: true }\n",
+            "  fix:\n    extends: base\n    abstract: false\n    light: false\n    args: []\n    env: {}\n    options: {}\n",
+        );
+        let fix = &resolved(yaml).agent_profiles["fix"];
+        assert!(!fix.light);
+        assert!(fix.args.is_empty() && fix.env.is_empty() && fix.options.is_empty(), "{fix:?}");
+        let written = serde_yaml_ng::to_string(&parse_global_from_yaml_str(yaml).unwrap().agents["fix"]).unwrap();
+        assert_eq!(written, "extends: base\nabstract: false\nlight: false\nargs: []\nenv: {}\noptions: {}\n");
+    }
+
+    /// `config set` writes the profile back as written, not resolved.
+    #[test]
+    fn extends_is_written_back_as_written() {
+        let config =
+            parse_global_from_yaml_str("agents:\n  base:\n    abstract: true\n    runner: claude\n  fix:\n    extends: base\n    model: opus\n").unwrap();
+        let written = serde_yaml_ng::to_string(&config.agents).unwrap();
+        assert_eq!(written, "base:\n  abstract: true\n  runner: claude\nfix:\n  extends: base\n  model: opus\n");
+    }
+}

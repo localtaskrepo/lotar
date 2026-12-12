@@ -109,6 +109,11 @@ fn parse_agent_profiles(value: &str) -> Result<indexmap::IndexMap<String, crate:
             return Err(ConfigError::ParseError(format!("Invalid agent name '{name}': use letters, digits, '-', '_' or '.'")));
         }
         let runner = profile.to_detail().runner;
+        // No runner: one from extends may give it; resolved validation names
+        // `agents.<name>` when none does (DEV-1369).
+        if runner.is_empty() {
+            continue;
+        }
         if runner.parse::<crate::config::types::AgentRunnerKind>().is_err() {
             return Err(ConfigError::ParseError(format!("Agent '{name}' has unsupported runner '{runner}'. Expected {}", AGENT_RUNNERS.join(", "))));
         }

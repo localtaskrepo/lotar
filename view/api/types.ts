@@ -1552,6 +1552,10 @@ export interface ResolvedConfigDTO {
     agent_job_history?: AgentJobHistoryConfig
     agent_model_prices?: Record<string, { input?: number; cache_read?: number; cache_write?: number; output?: number }>
     agent_hosts?: Record<string, AgentHostConfig>
+    /** Assignable agent profiles, `extends` resolved, abstract ones left out (DEV-1369); `env` redacted. */
+    agent_profiles?: Record<string, Record<string, unknown>>
+    /** Every agent profile as written, with `extends` and `abstract` (DEV-1369); `env` redacted. */
+    agent_profiles_written?: Record<string, Record<string, unknown>>
     sprint_defaults?: SprintDefaultsConfig
     sprint_notifications?: { enabled: boolean }
     remotes?: Record<string, SyncRemoteConfig>
