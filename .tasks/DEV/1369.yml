@@ -1,11 +1,10 @@
 title: 'Agent config: profile inheritance with extends: instead of YAML anchors'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T20:38:23.658130+00:00
-modified: 2026-12-13T07:06:24.965520+00:00
+modified: 2026-12-13T07:21:18.484901+00:00
 relationships:
   blocks:
   - DEV-1376
@@ -14,6 +13,7 @@ relationships:
   - DEV-1208
   - DEV-1368
   - DEV-1376
+  - DEV-1347
 comments:
 - date: 2026-12-12T20:48:14.950853+00:00
   author: claude
@@ -128,9 +128,50 @@ comments:
       - `config show --project` and `--full` list the profiles. `--format json` carries both maps.
     - Runtime lookups (`@agent` matching, automation, hosts) use `agent_profiles`, which leaves abstract profiles out.
     - Minor, filed: [DEV-1376](https://lotar.pyxzl.net/task/DEV-1376). In `config show`, a profile's `written` line leaves out keys written at their default, for example `light: false` (`render.rs` `profile_flow`).
+- date: 2026-12-13T07:19:01.780600+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1369` is in `main`.
+
+    - Rebased `agent/DEV-1369` onto `main` (`139ab784c079`): `c89a2407b17e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `c89a2407b17e`: https://github.com/localtaskrepo/lotar/actions/runs/49080096855
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1369` onto `main` (`0ea38c820d46`): `0c4576a62db7`
+    - The CI run passed on `c89a2407b17e`, and the rebase onto `main` was clean: `0c4576a62db7` landed without a new run
+    - Fast-forwarded `main` to `0c4576a62db7`
+    - Amended the pending `.tasks` changes into the merged commit: `5dd74c557701`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 0ea38c820
+      what: 'DEV-1359 Web UI performance review: measure every page at desktop and phone width, fix the worst, budget each page'
+    - hash: 5dd74c557
+      what: 'DEV-1369 Agent config: profile inheritance with extends: instead of YAML anchors'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49080096855, on `c89a2407b17e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49080096855, on `c89a2407b17e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49080096855, on `c89a2407b17e` before a clean rebase'
+- date: 2026-12-13T07:21:03.197961+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 5dd74c557701c08818285fce735448c584e4e0fc
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad288e98ba428d532d4c243fc2686305cbd77f404980ff91180d7e1f1ce380a9c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ad8c8b26a43a2cb39510c141f895e68dcfd0570a554f9a4ab44037c2c6ee727
+releases:
+- 30
 description: |-
   Profile inheritance for agent profiles (`extends:` and abstract profiles) instead of YAML anchors. Option C of DEV-1361; the owner chose "c (All three, extends: included)", 2026-12-12 (DEV-1361, INBOX-3698).
 
@@ -151,7 +192,6 @@ description: |-
 tags:
 - agent
 - backend
-- review-returned
 history:
 - at: 2026-12-12T20:38:24.334317+00:00
   actor: claude
@@ -271,3 +311,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1376"]}'
+- at: 2026-12-13T07:19:03.178824+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend, review-returned
+    new: agent, backend, live-pending
+- at: 2026-12-13T07:21:02.724495+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T07:21:03.484780+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T07:21:04.422717+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, live-pending
+    new: agent, backend, live-closing
+- at: 2026-12-13T07:21:05.737772+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T07:21:18.057242+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T07:21:18.484901+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, live-closing
+    new: agent, backend

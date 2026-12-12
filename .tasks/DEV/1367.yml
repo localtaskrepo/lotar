@@ -1,15 +1,18 @@
 title: Sprints page loads every project ticket, Done included, to show the backlog
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-12T20:10:59.271509+00:00
-modified: 2026-12-13T07:10:58.511561+00:00
+modified: 2026-12-13T07:32:42.334068+00:00
 relationships:
+  blocks:
+  - DEV-1377
   related:
   - DEV-1359
   - DEV-1355
+  - DEV-1377
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:35:52.258685+00:00
@@ -203,6 +206,25 @@ comments:
       result: not_run
       reason: full suites run at merge
     next: Review again
+- date: 2026-12-13T07:22:29.797815+00:00
+  author: claude
+  text: |-
+    Review: passed. HEAD `152d3ce4c` does everything "Done when" asks and fixes all three findings from the last review.
+
+    - **Read:** `git diff main...HEAD` (18 files), the ticket and all 6 comments, DEV-1355, DEV-1359 and the recent main commits to `SprintsList.vue` and `useCompletionPolicy.ts`.
+    - **Logic:** each project now sends its own open request (`-status=<done>`) and its own done request (`status=<done>`, `-has=sprint`, `sort_by=modified`, `limit=N`). The sprint request runs alongside. The newest N done tickets are picked across all projects and the rest are counted. A user's sprint filter skips the done request. A user's status filter narrows each project's done statuses. If the sprint request fails, or any project's done statuses are unknown, everything loads. A failed done request shows the load error. The limit resets when the project changes.
+    - **Server fix:** `task_list.rs` now validates exclusions against the project's config. The new check in `dev57_task_query_test.rs` **fails without the fix** (verified in a scratch copy) and passes with it.
+    - **Reran:** `npm run lint` passed. `vitest --config view/vitest.config.ts sprintTaskLoading SprintsList useCompletionPolicy useFilterGrammar FilterBar` passed 417 tests. `cargo nextest run -p lotar-lib -p lotar-tasks dev57 exclu has_ search_syntax mcp_schema` passed 65 tests.
+    - **App:** I ran the debug build on a seeded scratch workspace (DEMO with 263 done tickets, 3 of them in a sprint). The page sent 3 requests as described above. It showed "160 older done tasks not loaded". **Load older** asked for `limit=200` and changed it to "60". Light and dark, 1920/1440/390 px: the line and button sit under the pager with nothing clipped. At 390 px the pager wraps cleanly. The fix agent's 12 before/after attachments match this.
+    - **Not rerun:** the under-1 s timing on a standards copy (no copy here). The fix agent measured 854–916 ms.
+    - **Merge note:** `view/pages/SprintsList.vue` conflicts with main's `0ea38c820` (DEV-1359). Both replace the same paging loop in `refreshTasks`, so keep this branch's `loadSprintPageTasks` call.
+    - **Minor, filed:** DEV-1377. The MCP `has` description in `tools.rs` doesn't mention `sprint`, although its enum offers it.
+- date: 2026-12-13T07:32:42.334068+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1367` onto `main` conflicts in `view/pages/SprintsList.vue`; lotar aborted the rebase, `agent/DEV-1367` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A083eaa6d7c31065a179a46f4e289ff679e11c4f4fefca655007e5b4b366cb662
 - attachment: DEV-1367-sprints-backlog-dark-1440-after.1156461f9820ac6ffd0eeb2adcd6e9e7.jpg
@@ -408,3 +430,31 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T07:22:13.141246+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1377"]}'
+- at: 2026-12-13T07:22:30.272589+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice
+    new: web-ui, perf, ui, review-returned, review-returned-twice, review-passed
+- at: 2026-12-13T07:22:37.334663+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice, review-passed
+    new: web-ui, perf, ui, review-returned, review-returned-twice
+- at: 2026-12-13T07:32:22.531756+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1377"]}'

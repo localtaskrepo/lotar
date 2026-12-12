@@ -1,0 +1,83 @@
+title: 'Flaky smoke: ''shows a job another process runs live from its log'' fails alone about 1 in 8 runs: the running row never gets stable to click'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-13T07:32:52.628663+00:00
+modified: 2026-12-13T07:40:40.812409+00:00
+relationships:
+  related:
+  - DEV-1360
+comments:
+- date: 2026-12-13T07:40:25.013223+00:00
+  author: claude
+  text: |-
+    Fixed: the row was a ghost, dropped ~500 ms after it appeared; the test now sets up a real "another process" job.
+
+    - Cause: the fixture wrote only a job log. The SSE log follower reports such a job `running`, but `/api/jobs?active=true` (`logged_job_snapshot`) counts an unfinished log with no active-job record as `failed`. `refreshActive` runs 500 ms after the events and drops the row from Running now and from the history too. The click won that race 7 of 8 times.
+    - Proof: a 2 s wait before the click failed every time (no row in Running now or history).
+    - A real queue worker, `agent run --wait` or MCP session leaves a record in `<queue>/active-<hash>/`, so the page shows no ghost row for real jobs: no product change.
+    - Fix (`smoke/tests/ui.agent-jobs.smoke.spec.ts`): the test writes that record (`owner_pid` = the test process). It finds the hash from the server's `instance-<hash>.json`, which uses the same hash.
+    - No overlap with main (`git merge-tree` clean, no new commits on the file).
+  report:
+    commits:
+    - hash: 82a281372
+      what: test writes the active-job record another process leaves, so the Running now row stays
+    checks:
+    - command: ticket check x20 alone (LOTAR_BINARY_PATH=main build)
+      result: passed
+      reason: 20 of 20
+    - command: same test with a 2 s wait before the click
+      result: passed
+      reason: failed every time before the fix
+    - command: tsc smoke, oxlint, prettier on the changed file
+      result: passed
+    - command: npm run lint (full), npm test, smoke suite
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25e97ed6e6b68db6dc91ece4c6a0eb15a1d24fb3e96db83f753d9f3aaa32d85e
+description: |-
+  ## Found
+  Reviewing DEV-1360 on 2026-12-12: the smoke test `shows a job another process runs live from its log, without reload` (`smoke/tests/ui.agent-jobs.smoke.spec.ts`, already in the `wall-clock` group) fails at `openJobRow` (line 159): the `agent-running-job` row resolves, is "not stable", then is "detached from the DOM" until the 30 s click timeout.
+
+  - It fails alone, not only under load: 1 of 8 alone runs against the main build (`LOTAR_BINARY_PATH=/opt/homebrew/opt/lotar/bin/lotar`, main `5dd74c557`), and 1 of 9 alone runs against the DEV-1360 branch. The round-2 review of DEV-1360 saw it too.
+  - So it predates DEV-1360. A likely cause: the Running now row of a job only a log file holds is re-rendered or replaced repeatedly (queue poll, SSE follower, or a status flip between running and failed), so the row is never stable long enough to click.
+
+  ## Check
+  `T='shows a job another process runs live from its log, without reload'; for i in 1 2 3 4 5 6 7 8; do npm run -s test:smoke:quick:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t "$T" 2>&1 | grep 'Tests '; done`
+
+  ## Done when
+  - The cause is found and fixed; the check passes 20 of 20 alone runs.
+tags:
+- health
+custom_fields:
+  finding: smoke:ui.agent-jobs live job of another process row detached
+history:
+- at: 2026-12-13T07:32:53.939820+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T07:35:14.744551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T07:35:16.258212+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25e97ed6e6b68db6dc91ece4c6a0eb15a1d24fb3e96db83f753d9f3aaa32d85e
+- at: 2026-12-13T07:40:40.812409+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

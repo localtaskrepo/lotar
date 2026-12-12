@@ -253,6 +253,89 @@ describe('SprintsList pagination', () => {
         })
     })
 
+    it("loads open tickets in full and the backlog's done tickets a page at a time (DEV-1367)", async () => {
+        routeState.query = { project: 'PRJ' }
+        const { api } = await import('../api/client')
+        vi.mocked(api.showConfig).mockResolvedValueOnce({ effective_done_states: ['done'] })
+        const done = Array.from({ length: 250 }, (_, index) => ({
+            ...makeTask(index + 100),
+            status: 'done',
+            modified: new Date(Date.UTC(2026, 0, 1) + index * 60_000).toISOString(),
+        }))
+        const all = [...Array.from({ length: 3 }, (_, index) => makeTask(index + 1)), ...done]
+        ;(api.listTasks as any).mockImplementation(async (filter: any) => {
+            let rows = all
+            if (filter.query === '-status=done') rows = rows.filter((task) => task.status !== 'done')
+            if (filter.status?.length) rows = rows.filter((task) => filter.status.includes(task.status))
+            if (filter.sort_by === 'modified') rows = [...rows].sort((a, b) => b.modified.localeCompare(a.modified))
+            const offset = filter.offset ?? 0
+            return { total: rows.length, limit: filter.limit, offset, tasks: rows.slice(offset, offset + filter.limit) }
+        })
+        const wrapper = mount(SprintsList)
+        await flushPromises()
+
+        const calls = (api.listTasks as any).mock.calls.map(([filter]: [any]) => filter)
+        expect(calls.every((filter: any) => filter.project === 'PRJ' && filter.limit <= 1000)).toBe(true)
+        expect(calls.find((filter: any) => filter.sort_by === 'modified')?.limit).toBe(100)
+        // 3 open + the 100 newest done; 150 older done are counted, not loaded.
+        expect(wrapper.find('#backlog .backlog-count__text').text()).toContain('1–50 / 103')
+        expect(wrapper.find('[data-testid="backlog-older-done"]').text()).toContain('150 older done tasks not loaded')
+
+        await wrapper.find('[data-testid="backlog-load-older-done"]').trigger('click')
+        await flushPromises()
+        expect(wrapper.find('#backlog .backlog-count__text').text()).toContain('1–50 / 203')
+        expect(wrapper.find('[data-testid="backlog-older-done"]').text()).toContain('50 older done tasks not loaded')
+        expect(wrapper.find('[data-testid="backlog-load-older-done"]').text()).toContain('Load older')
+        wrapper.unmount()
+    })
+
+    it('keeps a raised limit on live refreshes, resets it for another project and clears the count on a failed load (DEV-1367)', async () => {
+        routeState.query = { project: 'PRJ' }
+        const { api } = await import('../api/client')
+        const { showToast } = await import('../components/toast')
+        vi.mocked(api.showConfig).mockResolvedValue({ effective_done_states: ['done'] })
+        const done = Array.from({ length: 250 }, (_, index) => ({ ...makeTask(index + 100), status: 'done' }))
+        let failDone = false
+        ;(api.listTasks as any).mockImplementation(async (filter: any) => {
+            if (failDone && filter.sort_by === 'modified') throw new Error('Service unavailable')
+            const rows = filter.query === '-status=done' ? [] : done
+            const offset = filter.offset ?? 0
+            return { total: rows.length, limit: filter.limit, offset, tasks: rows.slice(offset, offset + filter.limit) }
+        })
+        const doneLimits = () =>
+            (api.listTasks as any).mock.calls
+                .map(([filter]: [any]) => filter)
+                .filter((filter: any) => filter.sort_by === 'modified')
+                .map((filter: any) => `${filter.project}:${filter.limit}`)
+        const wrapper = mount(SprintsList)
+        await flushPromises()
+        await wrapper.find('[data-testid="backlog-load-older-done"]').trigger('click')
+        await flushPromises()
+        expect(doneLimits()).toEqual(['PRJ:100', 'PRJ:200'])
+
+        // A live update reloads with the raised limit.
+        ;(api.listTasks as any).mockClear()
+        orderEvents.handlers.get('task_updated')!(new MessageEvent('task_updated', { data: '{"id":"PRJ-100"}' }))
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        await flushPromises()
+        expect(doneLimits()).toEqual(['PRJ:200'])
+
+        // The filter picker switches the project before the route follows: the first request already starts at 100.
+        ;(api.listTasks as any).mockClear()
+        wrapper.findComponent({ name: 'FilterBar' }).vm.$emit('update:value', { project: 'OTH' })
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        await flushPromises()
+        expect(doneLimits()[0]).toBe('OTH:100')
+
+        // A failed done request clears the rows and the count of older ones together.
+        failDone = true
+        await wrapper.find('[data-testid="backlog-load-older-done"]').trigger('click')
+        await flushPromises()
+        expect(showToast).toHaveBeenCalledWith('Service unavailable')
+        expect(wrapper.find('[data-testid="backlog-older-done"]').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
     it('shows the first page of backlog tasks using the tasks page-size preference', async () => {
         const wrapper = mount(SprintsList)
         await flushPromises()

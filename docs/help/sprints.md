@@ -105,6 +105,15 @@ are blocked with a tooltip explaining how to switch to Manual order. No saved
 order, page position, membership, or sorting mode changes as a result. Rows
 remain draggable for assignments between different containers.
 
+The Sprints page loads every open task and every task in a sprint, but only the
+100 most recently modified done tasks of the backlog. A note under the backlog
+counts the older done tasks it left out; **Load older** loads the next 100, and
+live updates keep that many until you switch project. Each project's own
+[Done States](./config.md#done-states) decide which of its tasks are done, and
+the 100 are the newest across all projects in view; done tasks in a sprint
+always load. If a project's done statuses are unknown, the page loads every
+task.
+
 Moves specify a task and one relative anchor, not a replacement list from the
 visible page. Project/status filters and pagination therefore leave hidden
 tasks in their existing relative order. A same-table reorder updates only the

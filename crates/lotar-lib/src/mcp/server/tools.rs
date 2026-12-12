@@ -963,7 +963,7 @@ fn make_task_list_tool(enum_hints: Option<&EnumHints>) -> Value {
         "has".into(),
         json!({
             "type": ["string", "array", "null"],
-            "items": {"type": "string", "enum": ["attachment", "image", "link", "tag", "question"]},
+            "items": {"type": "string", "enum": ["attachment", "image", "link", "tag", "question", "sprint"]},
             "description": "Smart filter: keep only tasks with an attachment, an image attachment, a link, at least one tag, or an unanswered question comment (all listed kinds must be present). Accepts CSV string or array. Blank explicit values are errors."
         }),
     );

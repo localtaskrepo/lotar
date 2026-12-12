@@ -160,6 +160,8 @@ pub enum HasFlag {
     Tag,
     /// A question comment no answer points to (DEV-488).
     Question,
+    /// Membership in at least one sprint (DEV-1367); `-has:sprint` is the sprint backlog.
+    Sprint,
 }
 
 /// `agent` filter: what an agent job does on the task (DEV-1292). One task
@@ -382,10 +384,10 @@ pub fn parse_needs(raw: &str) -> Result<BTreeSet<NeedsFlag>, String> {
     Ok(out)
 }
 
-/// Strict `has` CSV parser: attachment, image, link, tag or question.
+/// Strict `has` CSV parser: attachment, image, link, tag, question or sprint.
 pub fn parse_has(raw: &str) -> Result<BTreeSet<HasFlag>, String> {
     if raw.trim().is_empty() {
-        return Err("Invalid has: must not be blank (omit the parameter or supply attachment, image, link, tag, question)".to_string());
+        return Err("Invalid has: must not be blank (omit the parameter or supply attachment, image, link, tag, question, sprint)".to_string());
     }
     let mut out = BTreeSet::new();
     for token in raw.split(',') {
@@ -395,11 +397,12 @@ pub fn parse_has(raw: &str) -> Result<BTreeSet<HasFlag>, String> {
             "link" | "links" => HasFlag::Link,
             "tag" | "tags" => HasFlag::Tag,
             "question" | "questions" => HasFlag::Question,
+            "sprint" | "sprints" => HasFlag::Sprint,
             "" => {
-                return Err("Invalid has: empty entry (expected CSV of attachment, image, link, tag, question)".to_string());
+                return Err("Invalid has: empty entry (expected CSV of attachment, image, link, tag, question, sprint)".to_string());
             }
             other => {
-                return Err(format!("Invalid has entry: '{other}' (expected attachment, image, link, tag or question)"));
+                return Err(format!("Invalid has entry: '{other}' (expected attachment, image, link, tag, question or sprint)"));
             }
         };
         out.insert(flag);
@@ -638,6 +641,7 @@ fn task_matches_has(task: &TaskDTO, has: &BTreeSet<HasFlag>) -> bool {
         HasFlag::Image => task.references.iter().any(|r| r.attachment.as_deref().is_some_and(is_image_name)),
         HasFlag::Link => task.references.iter().any(|r| r.link.is_some()),
         HasFlag::Question => !crate::types::open_questions(&task.comments).is_empty(),
+        HasFlag::Sprint => !task.sprints.is_empty(),
     })
 }
 
@@ -1165,6 +1169,23 @@ mod tests {
         // Exact cutoff is included (>=), one second older is excluded; needs
         // requires blank effort AND blank due, which the fixture has.
         assert_eq!(ids, vec!["A-1", "C-1"]);
+    }
+
+    #[test]
+    fn has_sprint_keeps_tasks_in_any_sprint() {
+        // DEV-1367: `-has:sprint` selects the sprint backlog
+        let has = parse_has("sprint").unwrap();
+        assert!(has.contains(&HasFlag::Sprint));
+        assert_eq!(parse_has("Sprints").unwrap(), has);
+        let now = Timestamp::now();
+        let mut planned = dto("A-1", now.to_rfc3339().as_str());
+        planned.sprints = vec![7];
+        let backlog = dto("B-1", now.to_rfc3339().as_str());
+        let mut tasks = vec![("A-1".to_string(), planned), ("B-1".to_string(), backlog)];
+        let options = TaskQueryOptions { has, ..TaskQueryOptions::default() };
+        apply_smart_filters(&mut tasks, &options, now);
+        let ids: Vec<&str> = tasks.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, vec!["A-1"]);
     }
 
     #[test]

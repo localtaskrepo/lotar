@@ -1,11 +1,11 @@
 title: 'All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-13T06:55:22.017099+00:00
+modified: 2026-12-13T07:21:23.729050+00:00
 relationships:
   related:
   - DEV-1359
@@ -177,6 +177,44 @@ comments:
       result: not_run
       reason: needs DEV-1359 too and a host without the review's high load
     next: Review again
+- date: 2026-12-13T07:21:16.862846+00:00
+  author: claude
+  text: |-
+    Review: passed. Both findings from the last review are fixed at HEAD `da7646770`, and the all-projects list met its perf budget together with DEV-1359.
+
+    - Read: the diff of `view/pages/TasksList.vue` and `view/composables/useTaskStore.ts`, all 6 comments, DEV-1359's perf spec and pages. Main has no newer commits to these files.
+    - Tests: the 2 new tests fail with `e7debfd59`'s `TasksList.vue` and pass on HEAD. The other targeted tests and the frontend lint passed.
+    - Browser, on a release build with 230 seeded tickets: each page load made one `/api/tasks/list?limit=50&offset=…` request, also after Next, back and forward.
+    - `?offset=999999999999999999999999` sent `offset=9007199254740991` and then loaded `201–230 / 230`.
+    - I selected a row on the last page and deleted that ticket from the CLI. Only that page reloaded, the header showed `201–229 / 229`, the badge showed `Selected: 0 / 29` and Bulk actions turned off.
+    - Screenshots: the fix's 1920/1440/390 light and dark set, plus my own light and dark set at all three widths. The look is unchanged and I saw no problems.
+    - Perf: I added DEV-1359 `05954e663` in a scratch copy and ran `smoke/tests/perf.budgets.smoke.spec.ts` on a release build. "task list, all projects" took 483 ms to first data with 9 requests (limits: 1 s target, 10 requests). Host load was about 7.
+    - Not checked: the live standards server, since this build isn't deployed there. The spec's standards-sized fixture stood in for it.
+    - Minor, not filed: a page change now also asks for `/api/config/show` again. That is one small request per page and within the budget.
+  report:
+    commits:
+    - hash: da7646770
+      what: reviewed server-side task-list pagination and both review fixes
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TasksList view/__tests__/useTaskStore
+      result: passed
+      reason: 125 tests; the 2 new tests fail with e7debfd59's TasksList.vue
+    - command: npm run lint:frontend, lint:js, fmt:js:check
+      result: passed
+    - command: 'Playwright on a release build (230 seeded tickets): page change, back/forward, huge offset, live delete of a selected row'
+      result: passed
+    - command: perf.budgets smoke with DEV-1359 05954e663 cherry-picked (scratch, release build)
+      result: passed
+      reason: all-projects page 483 ms first data, 9 requests, 0 repeated
+    - command: live standards server at 1280/390 px
+      result: not_run
+      reason: this build isn't deployed; the spec's standards-sized fixture stands in
+    - command: npm run lint (Rust), npm test, npm run smoke
+      result: not_run
+      reason: frontend-only change; the merge runs the full suites
+    next: 'Merge; whichever of DEV-1355/DEV-1365/DEV-1363 lands later resolves useTaskStore.ts as comment #2 says'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
 - attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
@@ -366,3 +404,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T07:21:17.288774+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice
+    new: web-ui, perf, ui, review-returned, review-returned-twice, review-passed
+- at: 2026-12-13T07:21:23.729050+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice, review-passed
+    new: web-ui, perf, ui, review-returned, review-returned-twice

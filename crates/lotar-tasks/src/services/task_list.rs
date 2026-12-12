@@ -425,14 +425,15 @@ impl TaskQueryInput {
         };
 
         // Exclusions look at every task, deleted ones included, so they can
-        // remove whatever the main query found.
+        // remove whatever the main query found. Their values validate against
+        // the requested project's configuration, as the main query's do.
         let exclude = self
             .exclude
             .into_iter()
             .map(|mut exclusion| {
                 exclusion.deletion = DeletionFilter::All;
                 exclusion.archived = filter.archived;
-                exclusion.resolve(base, tasks_root)
+                exclusion.resolve(&config, tasks_root)
             })
             .collect::<Result<Vec<_>, _>>()?;
 

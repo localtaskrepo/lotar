@@ -1,11 +1,11 @@
 title: 'config show: a profile''s written view leaves out keys written at their default'
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-13T06:53:03.333609+00:00
-modified: 2026-12-13T07:06:34.516655+00:00
+modified: 2026-12-13T07:41:12.355728+00:00
 relationships:
   depends_on:
   - DEV-1369
@@ -20,13 +20,59 @@ comments:
     - `profile_flow` and `WrittenKeys` exist only on `agent/DEV-1369` (`9c951ce04`), not on `main` (`139ab784c`); DEV-1369 is in Merging.
     - Added depends-on DEV-1369 and tag `waits`; no code changed, no commits on `agent/DEV-1376`.
     - Next: once DEV-1369 is merged, render `written` from `WrittenKeys` in `crates/lotar-lib/src/cli/handlers/config/render.rs`, with a test for `extends: review, light: false, env: {}`.
+- date: 2026-12-13T07:32:59.181137+00:00
+  author: claude
+  text: |-
+    Fixed: a profile's written view now lists every key its file writes, also those at their default.
+
+    - `render.rs`: `written:` comes from `AgentProfileDetail::written_mapping()` (now `pub`), which uses `WrittenKeys`. `env` stays out; `resolved:` is unchanged.
+    - `types.rs`: `agent_profiles_written` in `config show --format json` (and the REST config) serializes the same way, so it matches "as its config file writes it". Same object shape, so no API type change.
+    - Test: `config_show_gives_extends_written_and_resolved` now writes `review` with `light: false, args: [], env: {}` and checks text and JSON.
+    - Rebased onto main after DEV-1369 (`5dd74c557`): `git merge-tree` shows no conflict.
+  report:
+    commits:
+    - hash: ce18c6466
+      what: written view and agent_profiles_written keep keys written at their default
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/config_show|extends|abstract|agent_profile/)'
+      result: passed
+      reason: 30 tests; the new asserts failed before the fix
+    - command: cargo nextest run -p lotar-core -E 'test(/profile|extends/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+- date: 2026-12-13T07:41:07.766367+00:00
+  author: claude
+  text: |-
+    Review: passed. `ce18c6466` does what "Done when" asks and nothing more.
+
+    - **Read:** the diff of `main..HEAD` (3 files), the ticket and comments, DEV-1369, `redact_config` in `config_service.rs`, and `AGENTS.md`.
+    - **Text:** `render.rs:342` builds `written:` from `written_mapping()`. I ran a scratch config (`child: extends, light: false, args: [], env: {}, model`) through it and got `written: {"extends":"review","light":false,"args":[],"model":"sonnet"}`. That is file order, without `env`. The `resolved:` line is unchanged.
+    - **JSON:** `agent_profiles_written` now has `light`/`args`. `agent_profiles` is unchanged. The REST config still drops `env` through `redact_config`, and the object shape is the same, so no API type change is needed.
+    - **Test failed before the fix:** with `types.rs` and `render.rs` back at `main`, `config_show_gives_extends_written_and_resolved` fails. With the fix it passes. The files were restored afterwards.
+    - **Reran:** `cargo nextest run -p lotar-lib --test integration config_` (278 passed), `cargo nextest run -p lotar-core config` (82 passed), `npm run lint` (passed). `worktree.ts create` ran clean.
+    - **Not run:** `npm test` and smoke. The merge runs them.
+    - **Findings:** none. No stray files and no other branch.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8163b5042233d41153354cbfeaefcc77a27155773b6152e92d2d06b9b29f539
-description: 'Found in the DEV-1369 review: `lotar config show --project TEST --full` shows `child: written: {"extends":"review"}` for a project profile written as `extends: review, light: false, env: {}`. `profile_flow` (`crates/lotar-lib/src/cli/handlers/config/render.rs`) serializes `AgentProfileDetail` with serde, which skips defaults; the resolution is right. Fix: render `written` from the profile''s written mapping (`WrittenKeys`), with a test.'
+description: |-
+  Found in the DEV-1369 review: `lotar config show --project TEST --full` shows `child: written: {"extends":"review"}` for a project profile written as `extends: review, light: false, env: {}`. `profile_flow` (`crates/lotar-lib/src/cli/handlers/config/render.rs`) serializes `AgentProfileDetail` with serde, which skips defaults; the resolution is right. Fix: render `written` from the profile's written mapping (`WrittenKeys`), with a test.
+
+  ## Done when
+  - [ ] `config show` text: a profile's `written:` line lists every key its file writes, in file order, also those at their default (`light: false`, `args: []`); `env` stays left out, as everywhere in config show.
+  - [ ] `config show --format json`: `agent_profiles_written` carries the same written keys (it is "every profile as its config file writes it"); `agent_profiles` (resolved) is unchanged.
+  - [ ] `resolved:` lines and profiles without `extends`/`abstract` show as before.
+  - [ ] A test covers a profile written as `extends: review, light: false, env: {}`.
 tags:
 - agent
 - backend
-- waits
 history:
 - at: 2026-12-13T06:53:04.298553+00:00
   actor: claude
@@ -66,3 +112,44 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-13T07:21:13.333072+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: agent, backend, waits
+    new: agent, backend
+- at: 2026-12-13T07:29:30.840174+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -0 lines
+- at: 2026-12-13T07:33:11.821817+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T07:41:08.185968+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, review-passed
+- at: 2026-12-13T07:41:12.355728+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, backend, review-passed
+    new: agent, backend

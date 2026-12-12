@@ -764,6 +764,18 @@
                 ariaLabel="Backlog pagination"
                 @page="goToBacklogPage"
               />
+              <p v-if="unloadedDoneCount > 0" class="backlog-older muted" data-testid="backlog-older-done">
+                {{ unloadedDoneCount }} older done task{{ unloadedDoneCount === 1 ? '' : 's' }} not loaded.
+                <UiButton
+                  variant="ghost"
+                  type="button"
+                  :disabled="busy"
+                  data-testid="backlog-load-older-done"
+                  @click="loadOlderDoneTasks"
+                >
+                  Load older
+                </UiButton>
+              </p>
             </div>
           </transition>
         </UiCard>
@@ -821,7 +833,12 @@ import { useCopyModifier } from '../composables/useCopyModifier'
 import { buildServerFilter, listFromCsv, useProjectFilterSync } from '../composables/useFilterBuilder'
 import { useColumns } from '../composables/useColumns'
 import { useColumnDragReorder } from '../composables/useColumnDragReorder'
-import { ensureCompletionPolicies, useCompletionPolicy } from '../composables/useCompletionPolicy'
+import {
+  ensureCompletionPolicies,
+  ensureCompletionPolicy,
+  useCompletionPolicy,
+} from '../composables/useCompletionPolicy'
+import { useProjects } from '../composables/useProjects'
 import { DEFAULT_VELOCITY_PARAMS, useSprintAnalytics, type SprintMetric } from '../composables/useSprintAnalytics'
 import { useSprints, useSprintFilterOptions } from '../composables/useSprints'
 import { useReleaseFilterOptions, useReleases } from '../composables/useReleases'
@@ -840,6 +857,7 @@ import {
   sprintMembershipMatches,
   toTrimmedString,
 } from '../utils/sprintPlanning'
+import { RECENT_PAGE_SIZE, loadSprintPageTasks } from '../utils/sprintTaskLoading'
 import { projectOf, removeKey } from '../utils/text'
 import { colKeyToSortBy, compareTaskIds, sortTasks as sortTasksByContract } from '../utils/taskSort'
 import {
@@ -1935,6 +1953,39 @@ function scheduleTasksRefresh() {
   }, 300)
 }
 
+// DEV-1367: the backlog's done tickets load RECENT_PAGE_SIZE at a time, most recently modified first.
+const recentLimit = ref(RECENT_PAGE_SIZE)
+const unloadedDoneCount = ref(0)
+/** The project the tasks last loaded for: another one starts again at RECENT_PAGE_SIZE. */
+let recentLimitScope: string | null = null
+const { projects: projectList, refresh: refreshProjectList } = useProjects()
+
+/** Each project in scope with its done statuses; empty when any project's are unknown, so everything loads. */
+async function doneLabelsInScope(scope: string | undefined): Promise<Map<string, string[]>> {
+  let prefixes = scope ? [scope] : projectList.value.map((item) => item.prefix)
+  if (!scope && !prefixes.length) {
+    try {
+      await refreshProjectList()
+    } catch {
+      return new Map()
+    }
+    prefixes = projectList.value.map((item) => item.prefix)
+  }
+  await Promise.all(prefixes.map((prefix) => ensureCompletionPolicy(prefix)))
+  const labels = new Map<string, string[]>()
+  for (const prefix of prefixes) {
+    const own = completion.doneLabelsFor(prefix)
+    if (!own.length) return new Map()
+    labels.set(prefix, own)
+  }
+  return labels
+}
+
+async function loadOlderDoneTasks() {
+  recentLimit.value += RECENT_PAGE_SIZE
+  await refreshTasks()
+}
+
 async function refreshTasks() {
   const generation = ++taskGeneration
   if (typeof window !== 'undefined' && filterTimer.value !== null) {
@@ -1947,19 +1998,19 @@ async function refreshTasks() {
     if (qnorm.project) payload.project = qnorm.project
     else if (project.value) payload.project = project.value
 
-    // The server's largest page; the pages after the first load side by side (DEV-1359: 200 a page one after
-    // another took 1.1 s for standards' 950 tickets).
-    const pageSize = 1000
-    const batchOf = (response: { tasks?: TaskDTO[] }): TaskDTO[] =>
-      Array.isArray(response.tasks) ? response.tasks : []
-    const first = await api.listTasks({ ...payload, limit: pageSize, offset: 0 })
-    const collected: TaskDTO[] = batchOf(first)
-    // A server that serves smaller pages sets the step.
-    const step = collected.length
-    const offsets: number[] = []
-    for (let offset = step; step > 0 && offset < first.total; offset += step) offsets.push(offset)
-    const rest = await Promise.all(offsets.map((offset) => api.listTasks({ ...payload, limit: step, offset })))
-    for (const response of rest) collected.push(...batchOf(response))
+    // DEV-1367: open and sprint tickets in full, the backlog's done tickets newest first. Load older raises the
+    // limit; any change of the project in effect (route, filter picker) resets it, live refreshes keep it.
+    const scope = payload.project ?? ''
+    if (scope !== recentLimitScope) {
+      recentLimitScope = scope
+      recentLimit.value = RECENT_PAGE_SIZE
+    }
+    const { tasks: collected, unloaded } = await loadSprintPageTasks(api.listTasks, payload, {
+      doneLabels: await doneLabelsInScope(payload.project),
+      sprintIds: sprints.value.map((sprint) => sprint.id),
+      recentLimit: recentLimit.value,
+    })
+    if (generation === taskGeneration) unloadedDoneCount.value = unloaded
 
     const normalized: TaskDTO[] = collected.map((task) => normalizeTaskRecord(task))
     // Resolve per-project completion policies first so the due smart filter
@@ -1971,6 +2022,7 @@ async function refreshTasks() {
     if (generation === taskGeneration) {
       showToast(errorMessage(error) || 'Failed to load sprint tasks')
       tasks.value = []
+      unloadedDoneCount.value = 0
     }
   } finally {
     if (generation === taskGeneration) tasksLoading.value = false
@@ -3106,6 +3158,15 @@ onUnmounted(() => {
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.backlog-older {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: var(--text-sm, 0.875rem);
 }
 
 .group-actions {

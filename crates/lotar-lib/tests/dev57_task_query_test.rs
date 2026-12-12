@@ -549,6 +549,11 @@ fn project_scoped_enum_validation_rest_and_mcp() {
     assert_eq!(status, 200, "project-only status must validate: {body}");
     assert_ids(&rest_ids_from_json(&body), &ids_prefixed("PA", &[1]));
 
+    // A `-status=` exclusion validates against the project too (DEV-1367).
+    let (status, body) = rest_json(&api, &[("project", "PA"), ("query", "-status=Special")]);
+    assert_eq!(status, 200, "project-only status must validate in an exclusion: {body}");
+    assert!(rest_ids_from_json(&body).is_empty(), "the exclusion must remove PA-1: {body}");
+
     // Valid elsewhere but not in the requested project -> 400.
     let (status, _) = rest_json(&api, &[("project", "PA"), ("status", "Other")]);
     assert_eq!(status, 400, "other-project status must be rejected for PA");

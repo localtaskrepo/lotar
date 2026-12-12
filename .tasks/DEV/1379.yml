@@ -1,0 +1,171 @@
+title: Config's Scope YAML box runs about 30 px past its card's right edge
+status: Reviewing
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-13T07:34:37.836546+00:00
+modified: 2026-12-13T07:43:47.388334+00:00
+relationships:
+  related:
+  - DEV-1366
+comments:
+- date: 2026-12-13T07:43:34.449518+00:00
+  author: claude
+  text: |-
+    Scope YAML and Effective rules boxes now end inside their card at every width.
+
+    - Fix: `box-sizing: border-box` on `.automation-builder__yaml` in `view/components/AutomationRulesEditor.vue` (covers Config and Automations pages, both use the component)
+    - Test: new smoke `keeps the Scope YAML and Effective rules boxes inside their card (DEV-1379)` in `smoke/tests/ui.automation.smoke.spec.ts`, at 390 px; failed before, passes after
+    - Screenshots attached: Config > Automation rules, Advanced YAML open, Scope YAML + Effective rules visible: `before-config-automation-{1920,1440,390}-{light,dark}.webp` and `after-…` (12 files)
+    - Overlap with main: none (`git merge-tree` clean, no new main commits on these files)
+    - Diff: 31 lines, tagged `ui`; no guidance correction
+  report:
+    commits:
+    - hash: 4a84a3b05
+      what: box-sizing border-box on .automation-builder__yaml, smoke test for both boxes
+    checks:
+    - command: npx vitest run --config smoke/vitest.config.ts smoke/tests/ui.automation.smoke.spec.ts
+      result: passed
+      reason: 8/8; new test failed before the fix (395 > 381 px at 390 wide)
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx eslint + oxlint + prettier on the 2 changed files
+      result: passed
+    - command: npm run lint (clippy, gates)
+      result: not_run
+      reason: no Rust or config change; merge runs it
+    - command: npm test / full smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review the before/after screenshots, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91ab8b76fa155b98fb1fb1ce7d74f11b4c7a314b49079b11a855664d6d3a50b6
+- attachment: after-config-automation-1440-dark.19a2d380396eb6842b50efb5fac49c31.webp
+- attachment: after-config-automation-1440-light.2dddcbd715c423030a32910eb4f0b20e.webp
+- attachment: after-config-automation-1920-dark.c7621638d76a89173c85597baf550dd7.webp
+- attachment: after-config-automation-1920-light.e86f4becad922ca476982da59a406aa0.webp
+- attachment: after-config-automation-390-dark.b8429a9d397ef5589d011f86395a2f61.webp
+- attachment: after-config-automation-390-light.1e43a4feb9fecf3405d5765831b3ae63.webp
+- attachment: before-config-automation-1440-dark.ec9b33dfb6de24fbabcbc7d6a186c0ee.webp
+- attachment: before-config-automation-1440-light.c3b7257fa6c937e4476f09a05994ef24.webp
+- attachment: before-config-automation-1920-dark.14e5ef49ef7c85e367d0ba02a1522628.webp
+- attachment: before-config-automation-1920-light.0cb48c60a5159134eb123574d1aaadf3.webp
+- attachment: before-config-automation-390-dark.404fe0a446e158871708187999ac7077.webp
+- attachment: before-config-automation-390-light.f4b6213d7c73f3a34a55720939e60ee4.webp
+description: |-
+  Found reviewing DEV-1366 (also in its before screenshots): in Config > Automation > Advanced YAML, the Scope YAML and Effective rules textareas stick out past the card's right edge at every width.
+
+  Cause: `view/components/AutomationRulesEditor.vue:652` `.automation-builder__yaml` sets `width: 100%` with 14 px padding and a 1 px border, but no `box-sizing: border-box`.
+
+  ## Done when
+
+  - [ ] Scope YAML textarea's right edge ends inside the Advanced YAML card (inside its 16 px padding) at 1920, 1440 and 390 px, light and dark.
+  - [ ] Effective rules (read-only) textarea does the same at the same widths and themes.
+  - [ ] Neither textarea causes horizontal scroll of the page at 390 px; vertical resize still works.
+  - [ ] Before/after screenshots of Config > Automation with Advanced YAML open, light and dark, at 1920, 1440 and 390 px, attached to the ticket.
+tags:
+- web-ui
+- ui
+history:
+- at: 2026-12-13T07:34:38.240896+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1366"]}'
+- at: 2026-12-13T07:34:38.563118+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T07:40:22.526912+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T07:40:24.268694+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91ab8b76fa155b98fb1fb1ce7d74f11b4c7a314b49079b11a855664d6d3a50b6
+- at: 2026-12-13T07:40:34.179707+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -1 lines
+- at: 2026-12-13T07:43:22.056370+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-config-automation-1440-dark.19a2d380396eb6842b50efb5fac49c31.webp
+- at: 2026-12-13T07:43:22.151093+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-config-automation-1440-light.2dddcbd715c423030a32910eb4f0b20e.webp
+- at: 2026-12-13T07:43:22.231748+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-config-automation-1920-dark.c7621638d76a89173c85597baf550dd7.webp
+- at: 2026-12-13T07:43:22.324001+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-config-automation-1920-light.e86f4becad922ca476982da59a406aa0.webp
+- at: 2026-12-13T07:43:22.416731+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-config-automation-390-dark.b8429a9d397ef5589d011f86395a2f61.webp
+- at: 2026-12-13T07:43:22.500719+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-config-automation-390-light.1e43a4feb9fecf3405d5765831b3ae63.webp
+- at: 2026-12-13T07:43:22.592263+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-config-automation-1440-dark.ec9b33dfb6de24fbabcbc7d6a186c0ee.webp
+- at: 2026-12-13T07:43:22.684751+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-config-automation-1440-light.c3b7257fa6c937e4476f09a05994ef24.webp
+- at: 2026-12-13T07:43:22.772969+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-config-automation-1920-dark.14e5ef49ef7c85e367d0ba02a1522628.webp
+- at: 2026-12-13T07:43:22.866402+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-config-automation-1920-light.0cb48c60a5159134eb123574d1aaadf3.webp
+- at: 2026-12-13T07:43:22.947641+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-config-automation-390-dark.404fe0a446e158871708187999ac7077.webp
+- at: 2026-12-13T07:43:23.037990+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-config-automation-390-light.f4b6213d7c73f3a34a55720939e60ee4.webp
+- at: 2026-12-13T07:43:26.239237+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-13T07:43:47.388334+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

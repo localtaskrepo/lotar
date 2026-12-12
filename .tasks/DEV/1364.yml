@@ -1,11 +1,11 @@
 title: 'Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server'
-status: Merging
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-13T07:03:31.280695+00:00
+modified: 2026-12-13T07:43:40.124551+00:00
 relationships:
   related:
   - DEV-1359
@@ -150,6 +150,97 @@ comments:
     - command: npm test, npm run smoke
       result: not_run
       reason: the merge runs the full suites
+- date: 2026-12-13T07:28:40.188516+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/49080545261 failed on `2acfad1ad890`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 49080545261 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:11.4454911Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/harness.agent-launcher.smoke.spec.ts ^[[2m(^[[22m^[[2m7 tests^[[22m^[[2m)^[[22m^[[33m 778^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:11.8414885Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/cli.automation.smoke.spec.ts ^[[2m(^[[22m^[[2m16 tests^[[22m^[[2m)^[[22m^[[32m 262^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:12.6287106Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/api.review-policy.smoke.spec.ts ^[[2m(^[[22m^[[2m9 tests^[[22m^[[2m)^[[22m^[[33m 654^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0588975Z ^[[90mstdout^[[2m | tests/perf.budgets.smoke.spec.ts^[[2m > ^[[22m^[[2mperf budget on a standards-sized folder (DEV-1341)^[[2m > ^[[22m^[[2mkeeps the main endpoints and pages under their budgets\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0590417Z ^[[22m^[[39mperf budget (DEV-1341): times enforced, 2x the targets\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0591068Z [perf-budget] OK      project stats, cold                    816ms limit 2000ms (DEV-1336)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0592022Z [perf-budget] OK      project stats, warm                     33ms limit 200ms (DEV-1336)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0592874Z [perf-budget] OK      project stats, size                    0.1KB limit 1.0KB (DEV-1336)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0593620Z [perf-budget] OK      task list, one project, warm           118ms limit 300ms (DEV-1339)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0594330Z [perf-budget] OK      task list, one project, size          28.0KB limit 100.0KB (DEV-1339)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0595166Z [perf-budget] OK      task list, all, warm                   213ms limit 600ms (DEV-1339)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0595766Z [perf-budget] OK      task list, all, size                  28.0KB limit 100.0KB (DEV-1339)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0596816Z [perf-budget] OK      active jobs, warm                       20ms limit 200ms (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0597504Z [perf-budget] OK      active jobs, size                      0.3KB limit 100.0KB (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0598178Z [perf-budget] OK      queued jobs, warm                       20ms limit 200ms (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0598723Z [perf-budget] OK      queued jobs, size                      0.3KB limit 100.0KB (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0599246Z [perf-budget] OK      last 50 jobs, warm                      20ms limit 200ms (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0599726Z [perf-budget] OK      last 50 jobs, size                    81.1KB limit 100.0KB (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0600260Z [perf-budget] OK      insights, one project, warm            104ms limit 600ms (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0600793Z [perf-budget] OK      insights, one project, size          190.1KB limit 200.0KB (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0601374Z [perf-budget] OK      activity feed, 50, warm                 70ms limit 600ms (DEV-1338)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0602232Z [perf-budget] OK      activity feed, 50, size               19.0KB limit 50.0KB (DEV-1338)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0602870Z [perf-budget] OK      task list page, first data             895ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0603389Z [perf-budget] OK      task list page, requests                  15 limit 15 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0603899Z [perf-budget] OK      board page, first data                 851ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0604398Z [perf-budget] OK      board page, requests                      16 limit 16 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0604911Z [perf-budget] OK      insights page, first data              347ms limit 2000ms (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0605456Z [perf-budget] OK      insights page, requests                   12 limit 12 (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0605937Z [perf-budget] OK      agents page, first data                172ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0606465Z [perf-budget] OK      agents page, requests                      7 limit 7 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.0606726Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1801457Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 18225^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1803499Z    ^[[32m✓^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1804160Z      ^[[33m^[[2m✓^[[22m^[[39m keeps the main endpoints and pages under their budgets^[[33m 18223^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1867892Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1868593Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1868875Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1874706Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[46m parallel ^[[49m^[[39m tests/ui.advanced.smoke.spec.ts^[[2m > ^[[22mUI advanced smoke scenarios^[[2m > ^[[22msurfaces analytics on the insights dashboard\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1875765Z ^[[31m^[[1mTimeoutError^[[22m: page.waitForResponse: Timeout 15000ms exceeded while waiting for event \"response\"^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1876816Z ^[[36m ^[[2m❯^[[22m waitForInsightsData tests/ui.advanced.smoke.spec.ts:^[[2m22:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1945558Z     ^[[90m 20|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1946249Z     ^[[90m 21|^[[39m function waitForInsightsData(page: ResponseWaitTarget): Promise<unknow…\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1947037Z     ^[[90m 22|^[[39m     return page.waitForResponse(createOkResponsePredicate(insightsRequ…\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1947624Z     ^[[90m   |^[[39m                 ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1947976Z     ^[[90m 23|^[[39m }\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1948282Z     ^[[90m 24|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1948731Z ^[[90m ^[[2m❯^[[22m tests/ui.advanced.smoke.spec.ts:^[[2m146:48^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1949172Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1949629Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1950187Z ^[[90m ^[[2m❯^[[22m tests/ui.advanced.smoke.spec.ts:^[[2m118:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1950673Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1950911Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1951112Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1952336Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1957412Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m124 passed^[[39m^[[22m^[[90m (125)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1960479Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m433 passed^[[39m^[[22m^[[90m (434)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1961107Z ^[[2m   Start at ^[[22m 07:25:54\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1965205Z ^[[2m   Duration ^[[22m 156.51s^[[2m (tests 86%, import 12%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.1975172Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:28:31.2454218Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebased `agent/DEV-1364` onto `main` (`139ab784c079`): `2acfad1ad890`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49080545261'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49080545261'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49080545261'
+    next: The merge agent takes over in a new session
+- date: 2026-12-13T07:29:00.554409+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch breaks a smoke test, back to fix.
+
+    - **Failing:** `smoke/tests/ui.advanced.smoke.spec.ts` > "surfaces analytics on the insights dashboard". It failed in CI run https://github.com/localtaskrepo/lotar/actions/runs/49080545261 on `2acfad1ad890`, and again when the failed job reran.
+    - **Cause:** `waitForInsightsData` (line 15, `insightsRequiredEndpoint = '/api/tasks/list'`) waits for a `tasks/list` response. The branch made the Insights page ask `/api/insights` instead, so the wait times out after 15 s. Main never sees this failure because its page still asks `tasks/list`.
+    - **Fix:** point the endpoint at `/api/insights`. Run this spec and `ui.insights` before handing back. The branch only updated `ui.insights` and `perf.budgets`.
+    - **Not run:** lint and `test:agent` passed in the same CI run. The other 124 smoke files passed.
+    - Rebased onto main `139ab784c` (lotar's merge did this). Nothing landed.
+- date: 2026-12-13T07:34:23.204245+00:00
+  author: claude
+  text: |-
+    Merge failure fixed: the advanced smoke test now waits for `/api/insights`.
+
+    - `smoke/tests/ui.advanced.smoke.spec.ts:15`: `insightsRequiredEndpoint` changed from `/api/tasks/list` to `/api/insights` (covers the first load and Refresh).
+    - Other smoke files that mention insights only call `tasks/list` as an API, not to wait for the page.
+    - Amended into the one feature commit, now `ef5aa6be0` on main `139ab784c`. `git merge-tree` with main: no conflict.
+    - No new screenshots: the page itself is unchanged, and the earlier before/after set still holds.
+  report:
+    commits:
+    - hash: ef5aa6be0
+      what: insights endpoint, now with ui.advanced smoke waiting for /api/insights
+    checks:
+    - command: npm run test:smoke:agent -- tests/ui.advanced.smoke.spec.ts tests/ui.insights
+      result: passed
+      reason: 2 files, 11 tests
+    - command: npx tsc --project smoke/tsconfig.json --noEmit
+      result: passed
+    - command: npx prettier --check smoke/tests/ui.advanced.smoke.spec.ts
+      result: passed
+    - command: npm run lint (full)
+      result: not_run
+      reason: one-line smoke change, merge CI runs it
+    next: Review, then merge
+- date: 2026-12-13T07:40:08.866961+00:00
+  author: claude
+  text: |-
+    Review: blocking. The fix is right, but `ef5aa6be0` no longer merges: main's DEV-1359 commit `0ea38c820` moved the page budgets, and its insights entry still waits for `/api/tasks/list`.
+
+    - **What I read:** the change since the passed review (`git range-diff 82a54f147^..82a54f147 main..HEAD`). It is only `smoke/tests/ui.advanced.smoke.spec.ts:15`, which now waits for `/api/insights`. That fix is correct, and no other smoke test waits on the Insights page for `tasks/list`. I also read the merge failure (comment #5) and the two commits that landed on main after the branch's base `139ab784c`.
+    - **Conflict:** `git merge-tree --write-tree main HEAD` conflicts in `smoke/tests/perf.budgets.smoke.spec.ts` and `docs/developers/performance-budgets.md`. `0ea38c820` (DEV-1359) moved `PAGES` and `measurePage` into `smoke/helpers/perf-pages.ts` and documents every page.
+    - **Bug after a plain resolution:** `smoke/helpers/perf-pages.ts:96-104` on main sets the insights page to `dataRequest: '/api/tasks/list'` and `requests: 10`. This branch's page never asks for `tasks/list`, so the perf budget's insights page would time out. That is the same failure as comment #5, in another spec. The "Done when" item "the perf budget's insights page carries its new request count" would also be lost.
+    - **Fix:** rebase onto main, then:
+      - keep the `/api/insights` endpoint budget in `ENDPOINTS` (300 ms, 200 KB);
+      - in `perf-pages.ts`, change the insights entry to `dataRequest: '/api/insights'`, its measured request count, and ticket DEV-1364. Main's `data: '.insights-panel:not(.insights-panel--refreshing)'` still matches the branch's page (`view/pages/ProjectInsights.vue:118`);
+      - drop the branch's line in `performance-budgets.md`, since main's text already lists insights, and add DEV-1364 to the tickets named there;
+      - rerun `perf.budgets` and `perf.page-gate`. The page gate also checks that no URL is requested twice.
+    - **Not rerun:** I ran no checks and no app or screenshots for this round. The page and server code match `82a54f147`, which passed review in comment #4, and the blocker is the rebase.
+    - No minor tickets filed.
+- date: 2026-12-13T07:43:24.469586+00:00
+  author: claude
+  text: |-
+    Review finding fixed: rebased onto main, and the perf budget's Insights page now waits for `/api/insights`.
+
+    - **Rebase:** onto main (includes `0ea38c820`), signed and amended, now `24ca55a79`. `git merge-tree` with main: no conflict.
+    - **`smoke/helpers/perf-pages.ts`:** insights entry `dataRequest: '/api/insights'`, ticket DEV-1364. Measured request count is 10, so main's `requests: 10` stays. The `data` selector is unchanged.
+    - **`smoke/tests/perf.budgets.smoke.spec.ts`:** took main's side and kept the `/api/insights` endpoint budget (300 ms, 200 KB). Measured: 207 ms, 190.1 KB.
+    - **`docs/developers/performance-budgets.md`:** main's text, with DEV-1364 added to the tickets named there.
+    - Insights page: first data in 297 ms, 10 requests, 0 repeated (debug build, times not enforced).
+  report:
+    commits:
+    - hash: 24ca55a79
+      what: insights endpoint, rebased onto main with the perf-pages insights budget on /api/insights
+    checks:
+    - command: npm run test:smoke:agent -- perf.budgets perf.page-gate ui.advanced ui.insights
+      result: passed
+      reason: 4 files, 13 tests
+    - command: npx tsc --project smoke/tsconfig.json --noEmit
+      result: passed
+    - command: npx prettier --check (changed files)
+      result: passed
+    - command: npm run lint (full)
+      result: not_run
+      reason: smoke and docs changes only, merge CI runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
 - attachment: insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
@@ -203,6 +294,7 @@ references:
 - attachment: insights-planning-before-after-sheet.8aa23e301ef9f8c43fa8b2bcf7a2acbb.png
 - attachment: insights-quality-before-after-sheet.98a14b260e737bde0c4836c24a95cc50.png
 - attachment: insights-team-before-after-sheet.e023216f413353121ef7c33ba167d89b.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8d8c01de4212727eab7bc9e3709c39ee84e9e9756354eac8fa7a55d34b34d09
 description: |-
   Found by DEV-1359 on standards: the Insights page asks `/api/tasks/list?include=history` for the whole project, 5.2 MB at 1280 and 390 px, and computes every chart in the browser. First data shows quickly (a loader, then 1.8-2.4 s to settle), but the transfer dominates on a phone.
 
@@ -219,6 +311,7 @@ tags:
 - web-ui
 - perf
 - ui
+- live-pending
 - review-returned
 history:
 - at: 2026-12-12T20:10:53.766504+00:00
@@ -575,3 +668,62 @@ history:
   - field: tags
     old: web-ui, perf, ui, review-returned, review-passed
     new: web-ui, perf, ui, review-returned
+- at: 2026-12-13T07:29:07.898741+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned
+    new: web-ui, perf, ui, live-pending
+- at: 2026-12-13T07:29:08.007813+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-13T07:33:31.786625+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8d8c01de4212727eab7bc9e3709c39ee84e9e9756354eac8fa7a55d34b34d09
+- at: 2026-12-13T07:34:35.337335+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T07:40:09.295044+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending
+    new: web-ui, perf, ui, live-pending, review-blocked
+- at: 2026-12-13T07:40:15.246255+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, ui, live-pending, review-blocked
+    new: web-ui, perf, ui, live-pending, review-returned
+- at: 2026-12-13T07:41:18.102339+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T07:43:40.124551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

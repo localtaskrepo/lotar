@@ -674,7 +674,7 @@ export interface TaskListFilter {
     recent?: string
     /** CSV of missing-field filters: `effort`, `due`. */
     needs?: string
-    /** CSV of kinds tasks must carry: `attachment`, `image`, `link`, `tag` (at least one tag). */
+    /** CSV of kinds tasks must carry: `attachment`, `image`, `link`, `tag` (at least one tag), `question` (an unanswered question comment), `sprint` (in any sprint). */
     has?: string
     /** CSV of agent job states: `running`, `queued`, `waiting`, `paused`. */
     agent?: string

@@ -1,0 +1,81 @@
+title: MCP task_list has description omits sprint, which its enum offers
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-13T07:22:12.477233+00:00
+modified: 2026-12-13T07:32:35.117263+00:00
+relationships:
+  depends_on:
+  - DEV-1367
+  related:
+  - DEV-1367
+comments:
+- date: 2026-12-13T07:32:23.037566+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1367: `sprint` in the `has` enum exists only on its branch, not on main.
+
+    - `git diff main...agent/DEV-1367 -- crates/lotar-lib/src/mcp/server/tools.rs`: the enum change is DEV-1367's (status Merging); main's enum still ends at `question`.
+    - Describing `sprint` on main now would document a value main rejects, and editing the next line would conflict with DEV-1367's hunk.
+    - Also found: the tool-level `task_list` description (`tools.rs:846`) lists `has` as attachment,image,link,tag only; added to Done when.
+    - Next: once DEV-1367 is on main, rebase, update both descriptions, add a drift test.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ecaafc576cdbbe07df53e170f1512973779af092cbbc82d933465b20efe86a0
+description: |-
+  Found reviewing DEV-1367: `crates/lotar-lib/src/mcp/server/tools.rs` (make_task_list_tool, `has`) lists `sprint` in the enum, but the description still names only attachment, image, link, tag and question.
+
+  Needs DEV-1367 on main: it adds `sprint` to the enum and to docs/help/mcp-tools.md.
+
+  ## Done when
+  - [ ] The `has` property description in `make_task_list_tool` names every enum value, including `sprint` (in any sprint), worded like docs/help/mcp-tools.md.
+  - [ ] The tool-level `task_list` description lists the same `has` values (today it names only attachment,image,link,tag; question and sprint are missing).
+  - [ ] A test asserts each `has` enum value appears in the `has` description, so the two cannot drift again.
+tags:
+- mcp
+- waits
+history:
+- at: 2026-12-13T07:22:13.141748+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1367"]}'
+- at: 2026-12-13T07:22:13.433656+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T07:31:58.175390+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T07:31:59.611358+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ecaafc576cdbbe07df53e170f1512973779af092cbbc82d933465b20efe86a0
+- at: 2026-12-13T07:32:22.179113+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -1 lines
+- at: 2026-12-13T07:32:22.532359+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1367"]}'
+- at: 2026-12-13T07:32:22.935384+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: mcp
+    new: mcp, waits
+- at: 2026-12-13T07:32:35.117263+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

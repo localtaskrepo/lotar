@@ -594,7 +594,7 @@ const helpDescriptions: Record<string, string> = {
   due: 'today, soon (the next 7 days), later, or overdue (before today and not done).',
   recent: 'Days or weeks (7d, 30d, 2w): changed within that time. -recent:30d: not changed for 30 days.',
   needs: 'effort, due or both: tasks missing every listed field.',
-  has: 'attachment, image, link, tag or question (unanswered): tasks carrying every listed kind.',
+  has: 'attachment, image, link, tag, question (unanswered) or sprint (in any sprint): tasks carrying every listed kind.',
   agent:
     'running, queued, waiting (asks a question) or paused: tasks an agent job works on in any listed state. running includes waiting and paused jobs.',
   due_within: 'A number of days: due from today through that many days ahead.',

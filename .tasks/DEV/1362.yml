@@ -5,11 +5,12 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-13T07:11:49.188173+00:00
+modified: 2026-12-13T07:44:30.454071+00:00
 relationships:
   related:
   - DEV-1365
   - DEV-1359
+  - DEV-1380
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:07:43.466231+00:00
@@ -238,6 +239,103 @@ comments:
       result: not_run
       reason: merge CI runs them
     next: Review again
+- date: 2026-12-13T07:31:32.928552+00:00
+  author: claude
+  text: |-
+    Review: blocking — the popover words every queue entry's wait as "Waits for waiting for …".
+
+    - `view/components/AgentActivityIndicator.vue:63` prints `Waits for {{ activity.waitsFor }}`, and `view/composables/useAgentActivity.ts:140` passes the queue's `waits_for` through unchanged. The server's strings already carry the verb: "waiting for a free slot …", "waiting for the paused queue: …", "starting", "starting with the worker's next round" (`agent_queue_service.rs:1828,1940`; `docs/help` lists them the same way). So a queued or paused entry reads "Waits for waiting for the paused queue: …" or "Waits for starting". The Agents page shows the same field as `capitalize(entry.waits_for)` (`view/pages/AgentJobs.vue:107`). The fix: drop the "Waits for" prefix and capitalise the text the same way. The spec's mock `waits_for: 'a free slot'` (`view/__tests__/AgentActivityIndicator.spec.ts:106,129,163`) hid this. Use a string the server really sends.
+    - Everything else holds. The three findings from the last round are fixed: a live end wins over a reload already running (`reloadCount`, `endedAt`), every queue entry shows with the running → paused → queued ranking, and `last_message_at` follows one rule (`shows_as_last_message`) in the live job, the saved job and the web UI. The new API fields agree in `api_types.rs`, `types.ts` and `openapi.json`. The branch merges cleanly onto main `5dd74c557` (`git merge-tree`).
+    - UI: I read the ticket's before and after screenshots of every view. I seeded the Atlas demo in `/tmp/dev1362-review`, ran this branch's `lotar serve` against it, and replaced the `/api/jobs?active=true` response with one running job, one queued job and two queue entries on one ticket (one paused, one queued). The list, board, calendar, releases and task panel show the right badges in both themes at 1920 and 1440. At 390 the list, calendar, releases and panel show them too. The board at 390 shows no badge in the column tab it opens on, as the last review also saw. The popover fits at 390, and a tap on it neither opens the row nor navigates.
+  report:
+    commits:
+    - hash: 798a386bc
+      what: reviewed the live agent badge
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:ui:agent -- view/__tests__/AgentActivityIndicator.spec.ts
+      result: passed
+      reason: 11 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (last_message, provider_and_model, paused_queue, disk, wait)
+      result: passed
+      reason: 78 tests
+    - command: npm run -s build:smoke
+      result: passed
+    - command: npm run -s test:smoke:quick:agent -- ui.agent-activity
+      result: passed
+    - command: Chromium screenshots, light and dark at 1920, 1440, 390
+      result: failed
+      reason: queue-entry popover text
+    - command: Full suites
+      result: not_run
+      reason: merge CI runs them
+    next: Show a queue entry's waits_for as the queue words it (capitalised, as the Agents page does), with a test that uses a real server string
+- date: 2026-12-13T07:31:42.453772+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-13T07:32:00.102055+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    Third review, findings converge, none needs a design or product decision (owner 2026-12-03, STD-534, docs/decisions/2026-12-03-review-rounds.md). Round 1 (5 findings): search badge, keyboard focus and popover height, queue pause scope, activity time, screenshots. Round 2 (3): finished job reappearing, hidden queue entries, message time. Round 3 (1): popover reads 'Waits for waiting for ...'; drop the prefix, capitalise like the Agents page, test with a real server string.
+  answer:
+    to: 2026-12-13T07:31:42.453772+00:00
+    choice:
+    - fix
+    note: 'Third review, findings converge, none needs a design or product decision (owner 2026-12-03, STD-534, docs/decisions/2026-12-03-review-rounds.md). Round 1 (5 findings): search badge, keyboard focus and popover height, queue pause scope, activity time, screenshots. Round 2 (3): finished job reappearing, hidden queue entries, message time. Round 3 (1): popover reads ''Waits for waiting for ...''; drop the prefix, capitalise like the Agents page, test with a real server string.'
+- date: 2026-12-13T07:39:00.371457+00:00
+  author: claude
+  text: |-
+    Round 3 finding fixed: the popover no longer reads "Waits for waiting for …".
+
+    - `view/components/AgentActivityIndicator.vue`: shows `waits_for` as the server sends it, capitalised with the shared `titleCase` (`view/utils/text.ts`), as the Agents page does.
+    - `view/__tests__/AgentActivityIndicator.spec.ts`: fixtures now use the server's real strings (`waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)`, `waiting for the paused queue: …`, `waiting for its ticket's running job …`); the test expects "Waiting for a free slot" and no "waits for".
+    - Screenshots: `panel-pop-before-*` show the doubled prefix, `panel-pop-after-*` the fix (light, dark; 1920, 1440, 390). Only the popover changed; the other views' set from round 1 still holds.
+    - The popover shows the text as plain text: a `waits_for` with backticks (the queue-worker hint) shows them raw, as before this fix.
+    - Overlap with main: `git merge-tree` clean, no commits on main touch these files.
+  report:
+    commits:
+    - hash: 7971834cc
+      what: popover shows the queue's wait text capitalised, without the Waits for prefix (amended, signed, not pushed)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentActivityIndicator.spec.ts
+      result: passed
+      reason: 11 tests; 3 fail on the old component
+    - command: popover screenshots with real server strings, before and after, light and dark, 1920/1440/390
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites (DEV-1079)
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afafd7d4f272c1b06621210dbe1f1b3053aa075179c3aad5a419be1fd1b06eb43
 - attachment: dev1362-after-board-dark-1440.7de97552ead734b7b7fa1fab23e0c696.png
@@ -357,6 +455,19 @@ references:
 - attachment: dev1362-after-search-popover-light-1920.9b1d90c9ea514b693ca6a96449ec55b4.png
 - attachment: dev1362-after-search-popover-light-390.5edf704eb52b17c9d230bfa460f2c6e1.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab312762c43c57e1318974adf512b8878dfa91450b602f8a4017edb457df90f9e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa47886893925d47bab72d3c3cee37d1d401423f34fec731e55f042dfe96fe13
+- attachment: panel-pop-after-dark-1440.19fa3ec75db7fc8f7aa35b0fe6763aca.png
+- attachment: panel-pop-after-dark-1920.b70fe333fe1be2ee485152623ae2a732.png
+- attachment: panel-pop-after-dark-390.5c0b7bfe456dfb077823b762622b2aad.png
+- attachment: panel-pop-after-light-1440.911ed84cd351831fc7cb67cd667bbad5.png
+- attachment: panel-pop-after-light-1920.a444967c28b6dca34d6abfeb0005a5fb.png
+- attachment: panel-pop-after-light-390.45c013903c2347bab5995febe0f5f04d.png
+- attachment: panel-pop-before-dark-1440.b0dc3312a16bc3e92362c2a0bb2e30fb.png
+- attachment: panel-pop-before-dark-1920.908731e8683e01cc7eb9005a8d39fe6d.png
+- attachment: panel-pop-before-dark-390.0ff4032e59f30ec711404e25a3acfef7.png
+- attachment: panel-pop-before-light-1440.e1f8355b1e79deabab20c78da6c95505.png
+- attachment: panel-pop-before-light-1920.51aa670942dc637f60e4cca41ff8b145.png
+- attachment: panel-pop-before-light-390.4490702c99dd41821628b3c6f653cbdf.png
 description: |-
   Part 4 of DEV-1358. The owner, 2026-12-12: "we should make sure that we show active information on tickets that are currently being worked on. I think we already show a little Android icon on tickets in some places, that was a great addition."
 
@@ -381,6 +492,7 @@ tags:
 - ui
 - review-returned
 - review-returned-twice
+- review-returned-thrice
 history:
 - at: 2026-12-12T19:32:28.891260+00:00
   actor: claude
@@ -1228,3 +1340,112 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T07:31:33.133540+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice
+    new: web-ui, ui, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-13T07:31:42.304215+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-13T07:32:00.116848+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-13T07:34:44.854991+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-13T07:34:46.406670+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaa47886893925d47bab72d3c3cee37d1d401423f34fec731e55f042dfe96fe13
+- at: 2026-12-13T07:38:50.297089+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-after-dark-1440.19fa3ec75db7fc8f7aa35b0fe6763aca.png
+- at: 2026-12-13T07:38:50.386615+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-after-dark-1920.b70fe333fe1be2ee485152623ae2a732.png
+- at: 2026-12-13T07:38:50.472717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-after-dark-390.5c0b7bfe456dfb077823b762622b2aad.png
+- at: 2026-12-13T07:38:50.554800+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-after-light-1440.911ed84cd351831fc7cb67cd667bbad5.png
+- at: 2026-12-13T07:38:50.637523+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-after-light-1920.a444967c28b6dca34d6abfeb0005a5fb.png
+- at: 2026-12-13T07:38:50.718780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-after-light-390.45c013903c2347bab5995febe0f5f04d.png
+- at: 2026-12-13T07:38:50.806799+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-before-dark-1440.b0dc3312a16bc3e92362c2a0bb2e30fb.png
+- at: 2026-12-13T07:38:50.896642+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-before-dark-1920.908731e8683e01cc7eb9005a8d39fe6d.png
+- at: 2026-12-13T07:38:50.984356+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-before-dark-390.0ff4032e59f30ec711404e25a3acfef7.png
+- at: 2026-12-13T07:38:51.069293+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-before-light-1440.e1f8355b1e79deabab20c78da6c95505.png
+- at: 2026-12-13T07:38:51.152459+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-before-light-1920.51aa670942dc637f60e4cca41ff8b145.png
+- at: 2026-12-13T07:38:51.234528+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:panel-pop-before-light-390.4490702c99dd41821628b3c6f653cbdf.png
+- at: 2026-12-13T07:39:16.163911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T07:44:30.454071+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1380"]}'

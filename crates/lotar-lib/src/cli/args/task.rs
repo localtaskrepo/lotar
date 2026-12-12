@@ -875,7 +875,7 @@ pub struct TaskSearchArgs {
     #[serde(default)]
     pub needs: Vec<String>,
 
-    /// Carries every listed kind, repeatable or comma-separated: attachment, image, link, tag, question (an open question)
+    /// Carries every listed kind, repeatable or comma-separated: attachment, image, link, tag, question (an open question), sprint (in any sprint)
     #[arg(long, value_name = "KINDS")]
     #[serde(default)]
     pub has: Vec<String>,

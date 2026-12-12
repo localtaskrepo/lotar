@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-13T06:50:16.521072+00:00
+modified: 2026-12-13T07:36:15.346576+00:00
 relationships:
   blocks:
   - DEV-1372
@@ -433,6 +433,9 @@ comments:
       result: not_run
       reason: full suite runs at merge
     next: Send 9d81a5a3c through the merge checks. DEV-1372 and DEV-1375 wait for the merge, and STD-950 waits for release.
+- date: 2026-12-13T07:36:15.346576+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T06:50Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
@@ -717,3 +720,13 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, automation-limit-reached, review-passed
     new: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, automation-limit-reached
+- at: 2026-12-13T07:36:11.951557+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T07:36:12.796470+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'

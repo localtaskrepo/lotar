@@ -1,11 +1,11 @@
 title: 'SSE task updates refetch whole pages while agents run: board, sprints, tasks, insights and releases'
-status: Reviewing
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-12T20:10:54.970801+00:00
-modified: 2026-12-13T07:03:14.489586+00:00
+modified: 2026-12-13T07:39:03.663986+00:00
 relationships:
   related:
   - DEV-1359
@@ -187,6 +187,46 @@ comments:
       result: not_run
       reason: merge runs it on CI
     next: Review again
+- date: 2026-12-13T07:38:56.597178+00:00
+  author: claude
+  text: |-
+    Review: passed. `8e49c0bd3` does what "Done when" asks, and the three findings from the last review are fixed.
+
+    - **Read:** the full `main...HEAD` diff, all 7 comments, the parent DEV-1358 and the related tickets.
+    - **Task store** (`view/composables/useTaskStore.ts`): events that arrive during a full load now share one `ids=` request after it. Each id-only event gets a tick, and only a response requested after that tick counts as its answer. A ticket that no query returns falls back to one `tasks/get`. Live refreshes are spaced at least 1 s apart. Parents refresh the same way.
+    - **Sprints:** one `ids=` request with the page's filter; no more `backlog/order` refetches. An event without an id, more than 50 ids, or a failed request reloads the page.
+    - **Releases:** the new `releases/backlog?ids=` rebuilds the shown page from where the changed tickets now stand. It asks once more if the rebuild fails, and reloads only when release membership or the done state changes, on a delete, or on a second failure. The REST contract agrees in all four places (`api_types.rs`, `types.ts`, `openapi.json`, help docs), with a Rust test.
+    - **Agent badge grace** (`useAgentActivity.ts`): one cancellable timer runs from the last badge leaving. The ticket doesn't list this, but the "one small request per update" goal needs it.
+    - **Browser:** live edits updated Tasks, Board, Sprints, Releases and Insights without a reload. On Tasks, 4 of 4 edits sent one `tasks/list?ids=` each. Screenshots are in `/tmp/dev1365-shots`; the attached before/after sets look fine.
+    - **Environment, not this branch:** after a page change in headless Chrome, requests sometimes stalled 3–10 s. The installed 0.16.15 build stalled the same way, and the server answered fine with 12 event streams open.
+    - **For the merge:** main gained DEV-1359 after this branch was made. `git merge-tree` shows one conflict in `view/pages/SprintsList.vue`: the new `refreshTaskRows` sits next to DEV-1359's `refreshTasks` and `refreshAll('recent')` changes. Keep both.
+    - **Not done:** the last review suggested moving `ui.live-update-requests` to the serial `wall-clock` group. That didn't happen, but the flake behind it was fixed at its cause (the grace timer), and it passed here. Not blocking.
+    - No new tickets filed.
+  report:
+    commits:
+    - hash: 8e49c0bd3
+      what: reviewed (HEAD, the branch tip)
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- useTaskStore taskEventBatch ReleasesList SprintsList AgentActivityIndicator
+      result: passed
+      reason: 10 files, 185 tests
+    - command: cargo nextest run -E 'test(/openapi|dev393|release/)'
+      result: passed
+      reason: 37 tests
+    - command: npm run test:smoke:agent -- tests/ui.live-update-requests.smoke.spec.ts tests/ui.releases
+      result: passed
+      reason: 2 files, 5 tests
+    - command: 'browser: 5 pages, light and dark, 1920/1440/390, a live API edit before each shot'
+      result: passed
+      reason: edits show without reload; Tasks sends one ids= request per edit
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Merge: rebase onto main and resolve the small SprintsList.vue conflict with DEV-1359'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d
 - attachment: board-after-dark-1440.dbf212cf8b83bda26a211c7e2c93ae67.png
@@ -687,3 +727,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T07:38:57.080931+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice
+    new: web-ui, perf, ui, review-returned, review-returned-twice, review-passed
+- at: 2026-12-13T07:39:03.663986+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice, review-passed
+    new: web-ui, perf, ui, review-returned, review-returned-twice
