@@ -1,15 +1,430 @@
 title: Decide how a ticket says it dropped a commit on purpose, so 'Work on main first' stops refusing its Done
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-12T05:33:29.045394+00:00
+modified: 2026-12-12T19:42:19.394098+00:00
 relationships:
   related:
   - DEV-1352
+comments:
+- date: 2026-12-12T19:13:50.683358+00:00
+  author: mallox
+  text: 'Answer: flag (Hand-off flag --dropped <sha> on comment; landed ignores those) (answered in INBOX-3661)'
+- date: 2026-12-12T19:18:37.809799+00:00
+  author: claude
+  text: |-
+    Implemented the owner's answer (INBOX-3661): `lotar comment --dropped "<sha>: <why>"`; `work: { landed }` skips dropped commits.
+
+    - Decision recorded 2026-12-12: hand-off flag `--dropped <sha>` on a comment; landed ignores those (mallox, INBOX-3661).
+    - `landing.rs`: commits any comment names as dropped don't count; a comment with only `--dropped` is the newest hand-off; an `agent/<ID>` branch whose commits off main are all dropped counts as landed.
+    - Report gets `dropped` (`types.rs`, REST validation, `view/api/types.ts`, `docs/openapi.json`); UI lists "Dropped:" struck through; `lotar comment` prints `dropped <sha>: <why>`.
+    - Docs: `comment.md`, `automation.md` (Work conditions), agent prompt `agent-instructions.md` tells agents to use `--dropped`.
+    - Test: `a_dropped_commit_does_not_hold_done_back` in `dev955_refuse_done_test.rs`.
+  report:
+    commits:
+    - hash: 00698de50
+      what: DEV-1353 hand-off flag --dropped
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev955_refuse_done_test) | test(/report/) | test(/comment/)'
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts __tests__/CommentReport.spec.ts
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: merge agent lands agent/DEV-1353
+- date: 2026-12-12T19:22:30.640674+00:00
+  author: codex
+  text: |-
+    Review: blocking. Dropping one commit can let unfinished work close or keep completed work open.
+
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:75`: a drop-only comment replaces the previous commit list. In a scratch repo with no `agent/<ID>` branch, a hand-off named two unlanded commits. Done failed before `--dropped 773e0d52` and succeeded after it, although `b1e7ada9` was still off main. Read the newest commit-bearing hand-off and subtract only the hashes explicitly dropped. Test that the retained hash still blocks Done.
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:71`: when any retained branch commit lacks an exact patch equivalent, the check falls back to the whole branch and includes the dropped changes again. I landed the retained change together with an unrelated change, marked the other commit dropped, and `lotar status QA-2 Done` still got “Work on main first.” Apply the existing landing equivalence checks to the retained branch work while excluding dropped changes. Cover a retained change landed in a squash.
+    - `view/components/task-panel/CommentReport.vue:17`: the fix hand-off has no required before/after screenshot sets. Attach light and dark sets at 1920, 1440 and 390 px. My Chromium after shots show the hash and reason in both themes at all three widths. On mobile, open Comments and scroll to the report. The embedded assets did not show the new row, so I served a fresh Vite build from scratch.
+    - Reviewed `00698de50`, recent main history per changed file, DEV-1352, G-60, INBOX-3661, the shared Done rule and the CLI/REST/UI contracts. The owner’s decision is recorded. The new test covers the single dropped hash and a branch with a retained unlanded commit. The two scratch cases above expose gaps in that coverage.
+    - The agent prompt changed. The fix comment lacks STD-390’s `Predicts`, `Must not change` and `Check on` lines.
+  report:
+    commits:
+    - hash: 00698de50
+      what: reviewed implementation
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (refusal, report and comment filters)
+      result: passed
+      reason: 267 tests
+    - command: npx vitest run --config view/vitest.config.ts __tests__/CommentReport.spec.ts
+      result: passed
+      reason: 4 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Scratch CLI Done checks
+      result: failed
+      reason: false allow and false refusal
+    - command: Chromium screenshots of the Comments tab
+      result: passed
+      reason: light and dark at 1920, 1440 and 390 px with fresh Vite assets
+    - command: Fix-agent before and after screenshot comparison
+      result: not_run
+      reason: screenshots missing
+    - command: npm test
+      result: not_run
+      reason: full suites run at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Fix both landing cases, add regressions and attach the required screenshot sets before re-review.
+- date: 2026-12-12T19:28:26.643411+00:00
+  author: claude
+  text: |-
+    Fixed both landing findings and attached before/after screenshots.
+
+    - Drop-only comment (`landing.rs`): the hand-off is again the newest comment with `--commit`; dropped hashes (from any comment) are only subtracted from it. Test `a_dropped_commit_does_not_hold_done_back_but_the_others_do`: kept commit still refuses Done until it lands.
+    - Branch fallback: new `kept_landed` — when a rev has a dropped commit off main, each other off-main commit counts if main has its patch or its own change (`git merge-tree --merge-base <c>^ HEAD <c>` gives HEAD's tree). Test `the_agent_branch_lands_without_its_dropped_commit` covers a squash of the kept change with other work.
+    - Screenshots: attachments `before-*`/`after-*` in light and dark at 1920, 1440, 390 px, Comments tab scrolled to the report. Before: no dropped row; after: `Dropped: bbdf03d0` struck through with the reason.
+    - Docs `comment.md`, `automation.md` updated to the new semantics.
+  report:
+    commits:
+    - hash: 2366370de
+      what: DEV-1353 --dropped hand-off flag; landed skips dropped commits (amends 00698de50)
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev955_refuse_done_test) | test(/report/) | test(/comment/) | test(/landed/)'
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts __tests__/CommentReport.spec.ts
+      result: passed
+      reason: unchanged since the last round
+    - command: npm run lint
+      result: passed
+    - command: agent-browser screenshots light/dark at 1920, 1440, 390 px
+      result: passed
+      reason: before = installed lotar, after = this branch with a fresh build:web
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: review again
+- date: 2026-12-12T19:30:40.155292+00:00
+  author: codex
+  text: |-
+    Review: blocking. Done still refuses in two cases where only dropped work is missing from main.
+
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:101`: Squashing two kept commits that edit the same line still blocks Done. In scratch `QA-1`, main had the final retained file and the branch differed only by `discard.txt`, which was marked dropped. The first kept commit's intermediate edit conflicts when checked on its own against the final squash. Compare the combined retained changes and cover sequential edits to the same line.
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:82` and `crates/lotar-agent/src/services/agent_job_service/merge.rs:1137`: The check for a named repository still counts dropped commits. Scratch `QA-2` was refused after a full-SHA `--dropped` comment for the only commit on its external agent branch. Resolve and exclude drops in each repository when evaluating the Done rule. Test that an external kept commit still blocks Done until it lands.
+    - Reviewed `2366370de` against `main`, recent touched-file history, DEV-1352, the owner's INBOX-3661 decision, and the Done policy. Setup, lint, 278 targeted Rust tests and 4 UI tests passed. Inspected all 12 attachments and 6 fresh Chromium screenshots using the branch's Vite build. At 390 px, I opened Comments and scrolled to the report. The hash and reason were visible across all widths and themes.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev955_refuse_done_test) | test(/report/) | test(/comment/) | test(/landed/)'
+      result: passed
+      reason: 278 tests
+    - command: npx vitest run --config view/vitest.config.ts __tests__/CommentReport.spec.ts
+      result: passed
+      reason: 4 tests
+    - command: scratch lotar status QA-1 Done and QA-2 Done
+      result: failed
+      reason: both refused after the dropped commit was recorded
+    - command: Chromium Comments screenshots at 1920, 1440 and 390 px in light and dark
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Fix landing checks for a squash of overlapping kept commits and for dropped commits in named repositories. Add a CLI regression for each.
+- date: 2026-12-12T19:35:17.626599+00:00
+  author: claude
+  text: |-
+    Fixed both findings: kept commits now count together, and drops apply in named repositories.
+
+    - Squashed same-line edits (`landing.rs`): `kept_landed` replaced by `landed_without`. It reverts the dropped commits on top of the rev (`git merge-tree` + `commit-tree`, objects only, unsigned) and checks the result with `commit_landed`, so the combined kept change is compared. Test `kept_commits_that_edit_one_line_count_squashed`.
+    - Named repositories (`merge.rs` `work_elsewhere`): takes the dropped hashes, resolves them in each checkout and skips a branch that lands without them. Merge and finalize callers pass none (unchanged). Test `a_dropped_commit_in_another_repository_does_not_hold_done_back`: an external kept commit refuses Done until it lands.
+    - Wall-clock: `dev605_merge_without_agent_test::checks_on_ci_land_the_commit_they_passed_on_and_local_ones_still_run` blew its 60 s wait under load and passed alone in 2 s; joined the serial `wall-clock` group in `.config/nextest.toml` (AGENTS.md).
+    - `automation.md` updated.
+  report:
+    commits:
+    - hash: 5936f5c14
+      what: DEV-1353 --dropped hand-off flag; landed skips dropped commits (amends 2366370de)
+    checks:
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev955_refuse_done_test) | test(/report/) | test(/comment/) | test(/landed/) | test(/elsewhere/) | test(/merge/)'
+      result: passed
+      reason: 401 tests
+    - command: npm run lint
+      result: passed
+    - command: screenshots
+      result: not_run
+      reason: UI unchanged since 2366370de; the attached sets still apply
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: review again
+- date: 2026-12-12T19:42:08.393294+00:00
+  author: codex
+  text: |-
+    Review: blocking. Done still refuses in two cases where main has all the retained work.
+
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:68`: Scratch `QA-1` had two kept commits that changed one line in sequence, and a dropped commit adding `discard.txt`. Main had the final squash. Done refused when the hand-off listed both kept hashes, then succeeded when a new hand-off named the squash. The loop still checks the first hash's intermediate edit on its own. Count hand-off hashes already covered by the accepted combined branch result together, and still check any hand-off commits outside that history.
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:112`: Scratch `QA-2` dropped a change from `color=blue` to `color=red` and kept a change from `size=small` to `size=large` on the next line. Main had `color=blue` and `size=large`. The reverse `git merge-tree` exited 1, so Done refused. Compare the retained edit when the dropped and kept changes affect distinct adjacent lines, where reversing the drop with a three-way merge can still conflict.
+    - Reviewed the full diff, recent main history, DEV-1352, G-60, INBOX-3661 and the shared Done rule. The named-repository regression passes. The embedded prompt changed in `docs/help/agent-instructions.md`. The fix hand-off lacks STD-390's `Predicts`, `Must not change` and `Check on` lines.
+    - Inspected all 12 attached screenshots and six fresh Chromium shots. At 390 px I opened Comments and scrolled to the report. The dropped hash and reason were visible in both themes at all widths.
+  report:
+    commits:
+    - hash: 5936f5c14
+      what: reviewed against main
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(dev955_refuse_done_test) | test(/report/) | test(/comment/) | test(/landed/) | test(/elsewhere/) | test(/merge/)'
+      result: passed
+      reason: 401 tests
+    - command: npm run test:rust:agent (additional targeted agent, merge and comment tests)
+      result: passed
+      reason: 819 tests
+    - command: npm run test:ui:agent -- view/__tests__/CommentReport.spec.ts
+      result: passed
+      reason: 4 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Scratch lotar status QA-1 Done and QA-2 Done
+      result: failed
+      reason: two false refusals
+    - command: Chromium Comments screenshots
+      result: passed
+      reason: light and dark at 1920, 1440 and 390 px
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Cover both false refusals with CLI regressions that also check genuinely unlanded work still blocks Done.
+- date: 2026-12-12T19:42:19.394098+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acec40a26d720ec1d53d2b1425372faa73aa69f84872ba55dffec239f02ac7cb3
+- attachment: before-light-1920.3b023f1a8d812cc0f72346b6687aa101.png
+- attachment: after-light-1920.6360eb7de616a868668b6c57c43486f1.png
+- attachment: before-dark-1920.2d9317a5926eed52424153a00ce5da80.png
+- attachment: after-dark-1920.40a61aa5f122b16ca8587ec085157add.png
+- attachment: before-light-1440.500378b73e04f1450b99d3ed9b6780ae.png
+- attachment: after-light-1440.d13d91dc134da31ba2561273700fc49a.png
+- attachment: before-dark-1440.ebd35ea534cb49c4cdf03158b0f284d1.png
+- attachment: after-dark-1440.5639c8fec5c57bbf86b77277dbd3068f.png
+- attachment: before-light-390.52bf4f05d3588e6860fcd3f5533498cd.png
+- attachment: after-light-390.581b27d25ac2b4d2298ce3881f0e4710.png
+- attachment: before-dark-390.074081d8e8c617e4dd01189b426aeceb.png
+- attachment: after-dark-390.a72630a3b0a40c83383f181b2498779d.png
 description: |-
   Found: reviewing DEV-1352 (2026-12-11). G-60's end-of-job Done was refused by rule 'Work on main first' because its newest comment with `--commit` named `bbdf03d`, a commit the review had blocked and the agent had dropped. DEV-1352 now comments every refusal but left this open for the owner.
   Question: how should a ticket say that a commit was dropped on purpose? Today the only way is a new hand-off comment whose `--commit` names commits already on main.
   Done: the owner decided; the decision is recorded and, if needed, implemented (for example a hand-off flag or a commit marked dropped).
 tags:
 - owner
+- review-returned
+- review-returned-twice
+- review-returned-thrice
+history:
+- at: 2026-12-12T19:13:52.096360+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T19:14:03.819748+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T19:14:05.416932+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acec40a26d720ec1d53d2b1425372faa73aa69f84872ba55dffec239f02ac7cb3
+- at: 2026-12-12T19:18:54.129062+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T19:22:35.154397+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: owner
+    new: owner, review-blocked
+- at: 2026-12-12T19:22:41.544597+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: owner, review-blocked
+    new: owner, review-returned
+- at: 2026-12-12T19:25:03.300533+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T19:27:28.075189+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-1920.3b023f1a8d812cc0f72346b6687aa101.png
+- at: 2026-12-12T19:27:28.190529+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1920.6360eb7de616a868668b6c57c43486f1.png
+- at: 2026-12-12T19:27:28.294975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-1920.2d9317a5926eed52424153a00ce5da80.png
+- at: 2026-12-12T19:27:28.410010+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1920.40a61aa5f122b16ca8587ec085157add.png
+- at: 2026-12-12T19:27:28.533169+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-1440.500378b73e04f1450b99d3ed9b6780ae.png
+- at: 2026-12-12T19:27:28.650418+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1440.d13d91dc134da31ba2561273700fc49a.png
+- at: 2026-12-12T19:27:28.748881+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-1440.ebd35ea534cb49c4cdf03158b0f284d1.png
+- at: 2026-12-12T19:27:28.844052+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1440.5639c8fec5c57bbf86b77277dbd3068f.png
+- at: 2026-12-12T19:27:28.949521+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-390.52bf4f05d3588e6860fcd3f5533498cd.png
+- at: 2026-12-12T19:27:29.053153+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-390.581b27d25ac2b4d2298ce3881f0e4710.png
+- at: 2026-12-12T19:27:29.149340+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-390.074081d8e8c617e4dd01189b426aeceb.png
+- at: 2026-12-12T19:27:29.261573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-390.a72630a3b0a40c83383f181b2498779d.png
+- at: 2026-12-12T19:28:39.709557+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T19:30:41.066140+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: owner, review-returned
+    new: owner, review-returned, review-blocked
+- at: 2026-12-12T19:30:46.378527+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: owner, review-returned, review-blocked
+    new: owner, review-returned, review-returned-twice
+- at: 2026-12-12T19:30:50.749992+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T19:35:31.457293+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T19:42:13.292557+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: owner, review-returned, review-returned-twice
+    new: owner, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-12T19:42:19.257326+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: owner, review-returned, review-returned-twice, review-blocked
+    new: owner, review-returned, review-returned-twice, review-returned-thrice

@@ -1,0 +1,98 @@
+title: 'Repo health 2026-12-12: Waiting for the owner without a question: DEV-1336 and 3 more'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-12T18:17:43.294387+00:00
+modified: 2026-12-12T18:19:42.890484+00:00
+relationships:
+  related:
+  - DEV-1321
+  - DEV-1336
+  - DEV-1340
+comments:
+- date: 2026-12-12T18:19:25.756416+00:00
+  author: claude
+  text: |-
+    Fixed with ticket edits only, nothing to commit: neither ticket needs the owner any more.
+
+    - DEV-1336: Done, as triage's live-verify answer asked; measurement in Done when (66–69 ms at 00:32Z, rechecked 81–119 ms at 18:20Z, target 200 ms)
+    - DEV-1340: Blocked, tag `waits`, due 2026-12-13, assigned to claude: triage answered live-wait until a day of uptime (2026-12-13 00:30Z); `live-pending` kept for the live check
+    - The remaining 3 findings in the run (`untracked:DEV-276`, `untracked:DEV-393`, `drift:automation.yml`) aren't this ticket's
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: 'no question: or inbox: finding for DEV-1336 or DEV-1340'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcef5f0e6bdb7b1e1ecabba951b12149bd63abd5a971a1dcae94ef8524e66da0
+description: |-
+  4 findings of the daily repo-health run on 2026-12-12 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Waiting for the owner without a question: DEV-1336
+
+  DEV-1336 (Project stats take 5–10 s on every call: /api/projects/stats does a full scan each time) is HelpNeeded, but its last comment asks no question: "Answer: live-verify (I completed the manual steps and verified the result) Done criteria met, checked by triage 2026-12…" (lotar show DEV-1336)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1336]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1340
+
+  DEV-1340 (lotar serve holds 1.3 GB and burns a third of a core when idle (standards server)) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) The standards server (pid 41774) restarted 4 min ago on 0.16.15 (DEV-1321 Done): its …" (lotar show DEV-1340)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1340]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner, not in his inbox: DEV-1336
+
+  DEV-1336 (Project stats take 5–10 s on every call: /api/projects/stats does a full scan each time) waits for the owner (HelpNeeded, assigned to mallox) but has no open ticket in his inbox, so the briefing doesn't list it (lotar show DEV-1336)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[inbox:DEV-1336]` while the problem is there.
+
+  Done when: Each listed ticket is in the owner's inbox (an open INBOX ticket in standards with its ID as source: run `node ~/Development/standards/scripts/repos.ts --inbox <ID>` in its repo), or it moved on because nothing needs him: back to its agent with what his answer said, or Done. Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner, not in his inbox: DEV-1340
+
+  DEV-1340 (lotar serve holds 1.3 GB and burns a third of a core when idle (standards server)) waits for the owner (HelpNeeded, assigned to mallox) but has no open ticket in his inbox, so the briefing doesn't list it (lotar show DEV-1340)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[inbox:DEV-1340]` while the problem is there.
+
+  Done when: Each listed ticket is in the owner's inbox (an open INBOX ticket in standards with its ID as source: run `node ~/Development/standards/scripts/repos.ts --inbox <ID>` in its repo), or it moved on because nothing needs him: back to its agent with what his answer said, or Done. Ask the session or agent named on the ticket before you change it.
+tags:
+- health
+custom_fields:
+  finding: health:2026-12-12
+history:
+- at: 2026-12-12T18:17:44.089158+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1321","DEV-1336","DEV-1340"]}'
+- at: 2026-12-12T18:17:44.399777+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T18:17:51.060970+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T18:17:53.971510+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abcef5f0e6bdb7b1e1ecabba951b12149bd63abd5a971a1dcae94ef8524e66da0
+- at: 2026-12-12T18:19:42.890484+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

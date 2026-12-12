@@ -1,0 +1,40 @@
+title: automation/show answers 1.1 MB on Automations and 552 KB on Config
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-12T20:10:57.244302+00:00
+modified: 2026-12-12T20:19:43.784262+00:00
+relationships:
+  related:
+  - DEV-1359
+  parent: DEV-1358
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03c8562fc0e135c6361bad150d025f04d285484994029158a30987bcf35f7b2
+description: |-
+  Found by DEV-1359 on standards: `/api/automation/show` is 1.1 MB on the Automations page and 552 KB on Config, where only the rules (a few KB of YAML) are shown. Automations settles in 3.7 s at 1280 px.
+
+  Do: find what the answer carries (likely every rule's history or resolved per-project copies) and send only what the pages show.
+
+  Done when: the answer is under 100 KB on standards and the perf budget's endpoint table holds it.
+tags:
+- web-ui
+- perf
+history:
+- at: 2026-12-12T20:10:58.101153+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T20:19:42.023571+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T20:19:43.784262+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03c8562fc0e135c6361bad150d025f04d285484994029158a30987bcf35f7b2

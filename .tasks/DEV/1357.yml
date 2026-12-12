@@ -1,0 +1,432 @@
+title: Codex job whose model the API refuses ends completed, exit 0, with no work
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-12T19:16:56.494058+00:00
+modified: 2026-12-12T20:19:43.614138+00:00
+relationships:
+  related:
+  - DEV-1356
+  - DEV-1177
+comments:
+- date: 2026-12-12T19:22:21.198060+00:00
+  author: claude
+  text: |-
+    Fixed: a Claude/Codex turn that ends without running the model now fails the job and holds the provider.
+
+    - Cause: codex-acp sends the refusal (`The 'gpt-6.3-astra' model is not supported…`) as an ordinary reply, then `end_turn` with no usage; lotar took that as exit 0. Seen in `~/.local/state/harnessmux/sessions/standards-04f015-INBOX-3680-triage.events.jsonl`; 3 more sessions (STD-569, STD-940, STD-944 reviews) show the same thing
+    - `session.rs` `model_never_ran`: `end_turn` with no tool call and no tokens on `claude`/`codex` (they always report tokens; `t3` never does, so it is left out) → `RunEnd::Failed` naming the reply's last line
+    - `run_session` then holds the provider like a start that never came (`record_start_failure`, 30 min), so usage-fallback jobs route elsewhere and the rest wait
+    - Tests: `a_codex_turn_whose_model_the_provider_refused_fails_the_job` (the real Codex message), `only_a_turn_without_tool_call_or_tokens_counts_as_refused`
+    - No overlap with main (`git merge-tree` clean)
+  report:
+    commits:
+    - hash: f01ed5b12
+      what: a turn without tool call or tokens fails the job and holds the provider
+    checks:
+    - command: cargo nextest run -p lotar-agent dev520_session_events
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-12T19:25:31.775899+00:00
+  author: codex
+  text: |-
+    Review: blocking. A refused model now fails the job and holds Codex, but a refused review skips the start-failure retry.
+
+    - `crates/lotar-agent/src/services/agent_job_service/session.rs:258` emits `The turn ended without running the model` as the job error. The bounded retry in `.tasks/DEV/automation.yml:741` and standards `configs/lotar/automation.yml:878` matches `did not start its session`. On the first refusal, an ordinary review goes straight to `HelpNeeded` for mallox instead of queuing a fallback. Preserve the existing start-failure retry contract for this provider refusal and cover the resulting retry in a test.
+    - Confirmed the original refusal followed by `agent_job_completed` in `job-20261212T191613.035Z-138`. The new event test covers that refusal, and the inbox triage rule can retry on generic `job_failed`. The review rule needs the start-failure match.
+    - Reviewed the full `f01ed5b12` diff, touched-file history, DEV-1356, DEV-1177 and the STD-629/STD-753 retry rules and decision. The changes are confined to the session driver and its tests. No overlap with DEV-1356.
+    - Setup, all 14 session-event tests, lint and the diff check passed. Full suites are left for merge.
+  report:
+    commits:
+    - hash: f01ed5b12
+      what: reviewed refusal detection and provider hold
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent dev520_session_events
+      result: passed
+      reason: 14 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Regression test on main
+      result: not_run
+      reason: confirmed the old exit-0 path from source and the original job log
+    - command: Live fallback retry
+      result: not_run
+      reason: traced the failure through the configured automation rules
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Route a refused model through the bounded start-failure retry and test that the failed review is queued on a fallback.
+- date: 2026-12-12T19:29:12.676644+00:00
+  author: claude
+  text: |-
+    Review finding fixed: a refused turn now fails as `the <agent> agent did not start its session: …`, so the review start-failure retry applies.
+
+    - The review read HEAD `f01ed5b12`, so the finding stood
+    - `session.rs` `model_never_ran`: the error now carries the `did not start its session` text the retry rules in `.tasks/DEV/automation.yml` and standards' `configs/lotar/automation.yml` match. No rule change needed in either repo
+    - New end-to-end test `a_turn_whose_model_the_provider_refused_fails_its_job_as_a_failed_start` (`dev503_harness_jobs_test.rs`): the fake ACP agent replies with the Codex refusal and ends the turn without usage (`FAKE_NO_USAGE`). The job fails with the rule's match text and the refusal, and the provider is held (`start_failed` pause)
+    - Amended into `9bc27a8c9`; no overlap with main (`git merge-tree` clean)
+  report:
+    commits:
+    - hash: 9bc27a8c9
+      what: a refused turn fails as a failed start, so the review start retry applies
+    checks:
+    - command: cargo nextest run -p lotar-agent dev520_session_events
+      result: passed
+    - command: cargo nextest run -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 99 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review again, then merge
+- date: 2026-12-12T19:31:36.242461+00:00
+  author: codex
+  text: |-
+    Review: passed. The Codex refusal now fails the job and qualifies for the bounded start-failure retry.
+
+    - Reviewed `9bc27a8c9` against main, the touched-file history, DEV-1356, DEV-1177 and the STD-629/STD-753 retry rules. The original `job-20261212T191613.035Z-138` logged the model refusal and then completed.
+    - The new tests cover the exact Codex refusal, the failed job summary and the provider hold. The summary matches `did not start its session` in both `.tasks/DEV/automation.yml:741` and standards `configs/lotar/automation.yml:878`. The existing DEV-1177 queue test confirmed a held provider routes a waiting review to its fallback.
+    - Setup, 114 targeted tests, `npm run lint:agent` and the diff check passed. The merge check found no conflicts. Full suites are for merge. The live provider retry was checked through the rules and queue test.
+  report:
+    commits:
+    - hash: 9bc27a8c9
+      what: reviewed refusal failure, provider hold and review retry match
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run test:rust:agent -- -E 'test(/dev520_session_events|dev503_harness_jobs_test/)'
+      result: passed
+      reason: 113 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent a_failed_session_start_routes_reviews_to_the_usage_fallback
+      result: passed
+      reason: 1 test
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Regression test on main
+      result: not_run
+      reason: the original job log demonstrates the old completion behavior
+    - command: Live provider retry
+      result: not_run
+      reason: checked the retry rule and fallback routing separately
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Merge automation runs the full checks
+- date: 2026-12-12T19:46:37.551717+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/49016678421 failed on `9bc27a8c94a6`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 49016678421 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:34.2013727Z      ^[[33m^[[2m✓^[[22m^[[39m monitor counterfactual: wait-then-read wedges a chatty stderr child, concurrent drain completes^[[33m 3080^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:34.2015049Z      ^[[33m^[[2m✓^[[22m^[[39m server async run reports descendant-held stderr within the bounded grace^[[33m 1145^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:35.2302375Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/harness.agent-launcher.smoke.spec.ts ^[[2m(^[[22m^[[2m7 tests^[[22m^[[2m)^[[22m^[[33m 929^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:35.2303552Z    ^[[32m✓^[[39m agent wrapper batch-shim dispatch (DEV-101) ^[[2m(3)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:35.2304793Z      ^[[33m^[[2m✓^[[22m^[[39m wrapper appends the baked shim suffix after the forwarded argv (baked wins conflicts)^[[33m 313^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:35.9448369Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/cli.automation.smoke.spec.ts ^[[2m(^[[22m^[[2m16 tests^[[22m^[[2m)^[[22m^[[33m 557^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:36.9746599Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/api.review-policy.smoke.spec.ts ^[[2m(^[[22m^[[2m9 tests^[[22m^[[2m)^[[22m^[[33m 865^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2578826Z ^[[90mstdout^[[2m | tests/perf.budgets.smoke.spec.ts^[[2m > ^[[22m^[[2mperf budget on a standards-sized folder (DEV-1341)^[[2m > ^[[22m^[[2mkeeps the main endpoints and pages under their budgets\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2580863Z ^[[22m^[[39mperf budget (DEV-1341): times enforced, 2x the targets\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2581781Z [perf-budget] OK      project stats, cold                    977ms limit 2000ms (DEV-1336)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2582734Z [perf-budget] OK      project stats, warm                     44ms limit 200ms (DEV-1336)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2583677Z [perf-budget] OK      project stats, size                    0.1KB limit 1.0KB (DEV-1336)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2584757Z [perf-budget] OK      task list, one project, warm           175ms limit 300ms (DEV-1339)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2585708Z [perf-budget] OK      task list, one project, size          28.0KB limit 100.0KB (DEV-1339)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2586618Z [perf-budget] OK      task list, all, warm                   331ms limit 600ms (DEV-1339)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2587536Z [perf-budget] OK      task list, all, size                  28.0KB limit 100.0KB (DEV-1339)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2588473Z [perf-budget] OK      active jobs, warm                       30ms limit 200ms (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2589398Z [perf-budget] OK      active jobs, size                      0.3KB limit 100.0KB (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2590299Z [perf-budget] OK      queued jobs, warm                       30ms limit 200ms (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2591208Z [perf-budget] OK      queued jobs, size                      0.3KB limit 100.0KB (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2592098Z [perf-budget] OK      last 50 jobs, warm                      30ms limit 200ms (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2592965Z [perf-budget] OK      last 50 jobs, size                    81.1KB limit 100.0KB (DEV-1337)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2593877Z [perf-budget] OK      activity feed, 50, warm                 91ms limit 600ms (DEV-1338)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2595052Z [perf-budget] OK      activity feed, 50, size               19.0KB limit 50.0KB (DEV-1338)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2609239Z [perf-budget] OK      task list page, first data             983ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2610308Z [perf-budget] OK      task list page, requests                  15 limit 15 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2610937Z [perf-budget] OK      board page, first data                1368ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2611735Z [perf-budget] OK      board page, requests                      16 limit 16 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2612635Z [perf-budget] OK      agents page, first data                252ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2613509Z [perf-budget] OK      agents page, requests                      7 limit 7 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.2614000Z \nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4444702Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 18082^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4445967Z    ^[[32m✓^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4450434Z      ^[[33m^[[2m✓^[[22m^[[39m keeps the main endpoints and pages under their budgets^[[33m 18080^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4517109Z \nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4518211Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4518491Z \nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4521343Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-jobs.smoke.spec.ts^[[2m > ^[[22mUI Agent Jobs page smoke tests^[[2m > ^[[22mshows the agent's permission question in the job view and answers it\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4526932Z ^[[31m^[[1mError^[[22m: Timed out waiting for the job of UIAG-1 to reach status completed^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4527768Z ^[[36m ^[[2m❯^[[22m waitForJobStatusViaApi tests/ui.agent-jobs.smoke.spec.ts:^[[2m176:11^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4733884Z     ^[[90m174|^[[39m         ^[[35mawait^[[39m ^[[35mnew^[[39m ^[[33mPromise^[[39m((resolve) ^[[33m=>^[[39m ^[[34msetTimeout^[[39m(resolve^[[33m,^[[39m ^[[34m250^[[39m))^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4734732Z     ^[[90m175|^[[39m     }\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4735709Z     ^[[90m176|^[[39m     throw new Error(`Timed out waiting for the job of ${ticketId} to r…\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4736149Z     ^[[90m   |^[[39m           ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4736410Z     ^[[90m177|^[[39m }\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4736632Z     ^[[90m178|^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4737040Z ^[[90m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m1170:21^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4737477Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4737882Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4738421Z ^[[90m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m1163:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4738652Z \nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4738863Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4739039Z \nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4741334Z \nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4748663Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m124 passed^[[39m^[[22m^[[90m (125)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4752588Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m432 passed^[[39m^[[22m^[[90m (433)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4753496Z ^[[2m   Start at ^[[22m 19:40:58\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4758193Z ^[[2m   Duration ^[[22m 236.86s^[[2m (tests 86%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.4769117Z \nSmoke Tests\tRun smoke suite\t2026-12-12T19:44:55.5552831Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebase onto `main` changed nothing (`9bc27a8c94a6`)"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49016678421'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49016678421'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49016678421'
+    next: The merge agent takes over in a new session
+- date: 2026-12-12T19:47:11.335374+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch breaks a smoke test. Back to fix.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/49016678421 failed on `9bc27a8c9`, also on rerun: `smoke/tests/ui.agent-jobs.smoke.spec.ts` "shows the agent's permission question in the job view and answers it" timed out waiting for `completed`
+    - Main `f10d33e52` (the branch's parent) passed CI: https://github.com/localtaskrepo/lotar/actions/runs/48938158943
+    - Cause: the smoke fake agent `smoke/helpers/acp-agent.mjs` runs as `claude` and ends each turn with `{stopReason: "end_turn"}`, no `usage`. The permission request is not a `ToolStarted` event. So the new `model_never_ran` check in `session.rs` fails the job as "did not start its session"
+    - Fix options: give the fake agent's `end_turn` a `usage` (as the Rust fake in `dev503_harness_jobs_test.rs` does), and/or count a permission request as model activity in `model_never_ran`. Also check other smoke specs that use the fake agent. The other specs passed, but only this one waits for `completed`
+    - Rebase changed nothing; no other checks failed (lint and test:agent passed in the same run). Deleted `merge/DEV-1357`
+- date: 2026-12-12T19:47:26.866080+00:00
+  author: claude
+  text: |-
+    Correction: the Rust tests failed in that run too, not only smoke.
+
+    - `Rust Quality Checks` failed: `hosted::tests::a_job_cut_off_at_the_end_of_its_hosts_hours_resumes_there_the_next_day` (`crates/lotar-agent/src/services/agent_job_service/hosted/tests.rs:1148`). Likely the same cause: that test's fake agent ends with `{"stopReason":"end_turn"}`, no usage (`hosted/tests.rs:910`)
+    - nextest stopped at the first failure (78/3284 ran): run the full `npm run test:agent` after the fix, since more fake agents may end turns without usage
+- date: 2026-12-12T20:02:01.014942+00:00
+  author: claude
+  text: |-
+    CI failures fixed: the two test fakes now report tokens, as Claude does, so their turns no longer count as refused.
+
+    - Cause: `smoke/helpers/acp-agent.mjs` and the fake agent in `hosted/tests.rs` ran as `claude` but ended each turn without `usage`. The new check reads that as a refused model and failed the job
+    - Both fakes now send `usage` (10 in, 5 out). The product code is unchanged; `$FAKE_NO_USAGE` still covers the refusal
+    - No other fake agent runs as claude or codex without usage (searched for `stopReason` across `crates` and `smoke`)
+    - Amended into `c6d5cde1f`; `git merge-tree` against main is clean, and nothing new landed on main in these files
+  report:
+    commits:
+    - hash: c6d5cde1f
+      what: test fakes report tokens like Claude
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib
+      result: passed
+      reason: 605 tests
+    - command: cargo nextest run -p lotar-lib --test integration (dev503/dev584/dev520/harness/agent_job)
+      result: passed
+      reason: 117 tests
+    - command: npm run test:smoke:agent (9 specs using the fake agent)
+      result: passed
+      reason: 72 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: merge runs them
+    next: Review, then merge
+- date: 2026-12-12T20:08:18.462100+00:00
+  author: codex
+  text: |-
+    Review: blocking. A refused turn after LoTaR takes over a local job can retry on the same refused model.
+
+    - `crates/lotar-agent/src/services/agent_job_service/orphans.rs:663` calls `drive_session` directly, then sends the failure to `end_job`. The hold is only recorded in `session.rs:246–252`. The retry rule queues the same profile, and without a hold its queue route can select the original Codex model again. Apply the same local hold before the takeover path runs its failure rules, and cover fallback routing after a resumed refusal.
+    - Reviewed `c6d5cde1f` against `main` `f10d33e52`, touched-file history, DEV-1356, DEV-1177, the STD-629/STD-753 decisions and the installed inbox retry rule. The original job log shows the refusal followed by completion. The new tests cover that refusal and the normal launch's provider hold.
+    - Setup, 722 targeted Rust tests, 72 smoke tests, lint and Git checks passed. Both tests that failed in the prior merge passed. The takeover finding is from the code path. Full suites are for merge.
+  report:
+    commits:
+    - hash: c6d5cde1f
+      what: reviewed fix and amended test fakes
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: lotar agent logs job-20261212T191613.035Z-138
+      result: passed
+      reason: confirmed the original refusal followed by completion
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent --lib
+      result: passed
+      reason: 605 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration (dev503, dev584, dev520, harness, agent_job)
+      result: passed
+      reason: 117 tests
+    - command: cargo build --bin lotar
+      result: passed
+    - command: npm run test:smoke:quick:agent (9 agent-fixture specs)
+      result: passed
+      reason: 72 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run test:agent and npm run smoke
+      result: not_run
+      reason: full suites run at merge
+    - command: Live provider retry
+      result: not_run
+      reason: checked rules and queue tests
+    next: Apply the local provider hold on a refusal after takeover and test that the bounded retry selects its fallback.
+- date: 2026-12-12T20:19:28.964988+00:00
+  author: claude
+  text: |-
+    Review finding fixed: a refused turn in a job LoTaR took over now holds the provider too, so the retry takes the fallback.
+
+    - The review read `c6d5cde1f`, which was HEAD, so the finding stood
+    - `session.rs`: the hold is now `hold_if_refused` and `local_provider`, shared by both paths. `orphans.rs` calls them after `drive_session` for a local takeover (not a hosted one, as before)
+    - New test `a_taken_over_turn_whose_model_the_provider_refused_holds_its_provider` (`dev503_harness_jobs_test.rs`): lotar is killed mid-turn, the takeover's turn gets the Codex refusal, the job fails as a failed start, and `claude` is held. Without the `orphans.rs` change it fails with no hold
+    - Fallback routing for a held provider stays covered by the DEV-1177 queue test
+    - Amended into `38a8f805c`; `git merge-tree` against main is clean
+  report:
+    commits:
+    - hash: 38a8f805c
+      what: refused turn after a takeover holds the provider too
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib
+      result: passed
+      reason: 605 tests
+    - command: cargo nextest run -p lotar-lib --test integration (dev503/dev510/dev520/dev584/dev626/dev1188/harness/agent_job/orphan/taken_over)
+      result: passed
+      reason: 157 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: full Rust and smoke suites
+      result: not_run
+      reason: merge runs them
+    next: Review again, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A330c2be7925e737b832712b296bcc41fef5948cb770d92f3a10bec7e9175987b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef3282019e7107ecc6eded320697469b4f74a3a3aa8bb616f396c333de83ceb0
+description: |-
+  ## Found
+  Since 2026-12-12 18:57Z, Codex jobs started gpt-6.3-astra, and the API answered 'The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.' lotar logged that as an agent_job_message, then agent_job_completed: job-20261212T185703.507Z-122 (INBOX-3677), job-20261212T191357.921Z-129 (INBOX-3678), job-20261212T191613.035Z-138 (INBOX-3680) in standards. The tickets stay Todo with @triage, so nothing retries them, and usage_fallback doesn't trigger. Found by STD-944.
+
+  ## Check
+  lotar agent logs job-20261212T191613.035Z-138 --tasks-dir ~/Development/standards/.tasks: completed right after the refusal.
+
+  ## Done when
+  A turn that ends on a provider error (model refused or not supported, no tool call, no reply) counts as failed, so the start-failure handling and fallback apply. A test covers the Codex refusal message.
+tags:
+- health
+- live-pending
+- review-returned
+custom_fields:
+  finding: agent:codex-model-refused
+history:
+- at: 2026-12-12T19:17:00.343567+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T19:17:15.142283+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T19:17:17.458937+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A330c2be7925e737b832712b296bcc41fef5948cb770d92f3a10bec7e9175987b
+- at: 2026-12-12T19:22:39.004272+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T19:23:09.877715+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1356"]}'
+- at: 2026-12-12T19:25:32.062599+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1177"]}'
+- at: 2026-12-12T19:25:35.988663+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-12T19:25:41.512628+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-12T19:25:56.598463+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T19:29:26.860706+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T19:31:40.279774+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-passed
+- at: 2026-12-12T19:31:45.458219+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-passed
+    new: health, review-returned
+- at: 2026-12-12T19:47:35.769463+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending
+- at: 2026-12-12T19:47:35.907646+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-12T19:58:29.876795+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef3282019e7107ecc6eded320697469b4f74a3a3aa8bb616f396c333de83ceb0
+- at: 2026-12-12T20:02:15.484253+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T20:08:23.961713+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, review-blocked
+- at: 2026-12-12T20:08:31.608564+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, live-pending, review-blocked
+    new: health, live-pending, review-returned
+- at: 2026-12-12T20:15:18.633989+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T20:19:43.614138+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -1,0 +1,302 @@
+title: 'Research: fewer model-specific agent profiles (named models, one review profile, extends)'
+status: Merging
+priority: Medium
+type: Research
+reporter: claude
+assignee: '@merge'
+created: 2026-12-12T19:32:23.814376+00:00
+modified: 2026-12-12T20:14:55.614718+00:00
+relationships:
+  related:
+  - DEV-1208
+  - DEV-1303
+  parent: DEV-1358
+comments:
+- date: 2026-12-12T19:36:49.910570+00:00
+  author: claude
+  text: |-
+    Write-up done: one review profile that skips the author's provider removes 14 of 24 profiles; model names are already one line
+
+    - Write-up: `docs/research/agent-profile-consolidation.md`
+    - standards has **24** profiles, not ~35. **14** are review copies named for the fix's provider and hold only 5 distinct setups. The only reason they exist: Gemini never reviews its own work (STD-666).
+    - `automation.yml` names them in **33** lines with provider regexes, copied into **11** repos. Each new provider means new profiles and new regex branches in every copy.
+    - A model switch is already one line: the STD-939 switch was a single line in standards' `.tasks/config.yml` (`8357031a`). Since DEV-1303, no repo has its own `agents:` block.
+    - Anchors are a workaround: lotar never calls serde_yaml_ng's `apply_merge`, so `<<:` doesn't work, and a profile that differs in one field repeats every field.
+    - `model_prices` has gaps: it lists both `opus` and `claude-opus-5-5`, and it doesn't price gpt-6.3-astra or Gemini.
+    - Sources, checked 2026-12-12: Claude Code pins what `opus` means with `ANTHROPIC_DEFAULT_OPUS_MODEL` (https://code.claude.com/docs/en/model-config). Compose supports `${VAR:-default}` (https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/) and `extends` (https://docs.docker.com/compose/how-tos/multiple-compose-files/extends/).
+
+    **Recommendation:** in one lotar change, add a review profile that skips the author's provider (`reviewer: other_than_author`) and named models (`agent.models`, which `LOTAR_MODEL_<NAME>` can override). Leave `extends:` for DEV-1208.
+    - Cost: one lotar ticket of size M (~3 jobs), a standards migration of size S (~3 jobs), and copy-health tickets on @fix-light. No new spend; it runs on the existing subscriptions.
+    - Change you'd see: a Gemini-authored fix would get its review on Codex first, then Opus (today it's Opus first).
+  report:
+    commits:
+    - hash: bba3b74cb
+      what: write-up docs/research/agent-profile-consolidation.md
+    checks:
+    - command: npx prettier --check docs/research/agent-profile-consolidation.md
+      result: passed
+    - command: links and sources
+      result: passed
+      reason: GitLab extends section not readable verbatim, left out
+    next: Owner picks a-d; then file the lotar and standards tickets
+- date: 2026-12-12T19:36:51.190716+00:00
+  author: claude
+  text: |-
+    Which agent-profile change should lotar make first? (details: docs/research/agent-profile-consolidation.md)
+
+    Options:
+    - a: One review profile that skips the author's provider, plus named models (recommended)
+    - b: Named models only, keep the review copies
+    - c: All three, extends: included
+    - d: Nothing now, fold into DEV-1208 (from 2027-01-15)
+  question:
+    options:
+    - key: a
+      label: One review profile that skips the author's provider, plus named models
+    - key: b
+      label: Named models only, keep the review copies
+    - key: c
+      label: 'All three, extends: included'
+    - key: d
+      label: Nothing now, fold into DEV-1208 (from 2027-01-15)
+    recommended: a
+- date: 2026-12-12T19:42:46.597553+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - Read `git log main..HEAD` and `git diff main...HEAD` at `bba3b74cb`. Only `docs/research/agent-profile-consolidation.md` changed. The options, migration, recommendation, cost estimate and owner question are present. Claude Code and Docker's docs support the cited alias, interpolation and inheritance examples.
+    - `docs/research/agent-profile-consolidation.md:28–34,117,124–125` needs source links for the copy inventory and diff count, the deployed instance-config claim, GitLab `extends`, and DEV-1208's scope and timing. `standards/.tasks/automation.yml` is a symlink to `configs/lotar/automation.yml`. `8357031a` changes one model value and adds a comment. DEV-1303 documents how repos can opt in, so cite the deployed configs for the claim that every repo uses it.
+    - `docs/research/agent-profile-consolidation.md:26–27,89–101,159–160` overstates the cited policy and the routing evidence. `standards/docs/decisions/2026-12-06-review-providers.md` gives the normal fallback order and has no quoted Gemini self-review rule. `standards/.tasks/config.yml:238–252` documents the exception and why docs-check suffixes preserve author provenance. `template.rs:194–208` exposes the event job's provider, which can be the docs-check command or a reviewer. Explain where the original author's provider would come from after a docs check or retry, and account for the change that also excludes Claude and Codex from reviewing their own fixes.
+    - `docs/research/agent-profile-consolidation.md:62–63,75–76,164–166` promises full IDs for every runner and that aliases fix unpriced models. `standards/.tasks/config.yml:282` says the ACP adapter offers `sonnet` and lacks `claude-sonnet-5-5`. `crates/lotar-agent/src/services/agent_job_service/saved.rs:45–57` still requires a `model_prices` entry for the resolved model and complete token data. Explain which aliases must stay at the runner boundary and distinguish price-key deduplication from supplying missing rates.
+    - `docs/research/agent-profile-consolidation.md:93–95,138–140,164–165,173` counts 14 legacy names removed as 14 fewer total profiles. The table adds `review-docs`, so the net change is 24 to 11. `:152` gives a regex that excludes all old names, although the migration still lets tickets retain those names at `:148–150`. Drain those tickets first or preserve the old rule matches during the transition.
+    - `docs/research/agent-profile-consolidation.md:169–172` needs evidence for the copy-ticket and spend estimates. STD-648 says `repos.ts --fix` handles clean updates and groups unresolved drift by source. It does not support 10 per-copy jobs. Cite the subscription and spending assumptions or mark the incremental spend unknown.
+  report:
+    commits:
+    - hash: bba3b74cb
+      what: reviewed research write-up
+    checks:
+    - command: git diff main...HEAD --check
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: documentation-only research review
+    - command: npm run test:agent
+      result: not_run
+      reason: documentation-only research review
+    - command: npm run smoke
+      result: not_run
+      reason: documentation-only research review
+    next: Correct the cited claims and re-review.
+- date: 2026-12-12T19:47:12.284531+00:00
+  author: claude
+  text: |-
+    Fixed all six source-check findings in `docs/research/agent-profile-consolidation.md`; the commit is amended to `2086473e5`
+
+    - **Sources:** every inventory claim now names its command or line. `standards/.tasks/automation.yml` is a symlink to the source, so there are **10 copies**, not 11; only onall's and lotar's copies were diffed, and the write-up says so. The claim that every repo uses standards' instance config is gone: only standards has `agents:`, and how lotar resolves its profiles is marked as not checked. GitLab `extends` is dropped. DEV-1208 is linked, with its comment 2 ("start by 2027-01-15"). The STD-939 change is described as one model value plus a comment.
+    - **Policy and routing:** the Gemini rule is now cited from `config.yml:251-252`, not the decision file. It explains why the docs-check suffix keeps the author's provider (`:238-240`) and why `agent.provider` (`template.rs:194-208`) is the wrong author source. It gives two ways to record the author. B is now `avoid_author: [antigravity]`, so Claude and Codex keep today's order; excluding them too is named as a separate policy choice.
+    - **Model IDs and prices:** the runner keeps `sonnet` for the ACP adapter (`config.yml:282`), so named models allow a per-runner spelling. Removing duplicate price keys is now kept apart from adding missing rates, which still have to be entered (`saved.rs:45-57`).
+    - **Counts:** 24 → 11 profiles, net 13 fewer. The old regexes stay until no open ticket holds an old name, and only then narrow.
+    - **Copies and cost:** the "10 copy tickets" estimate is gone. The write-up now cites `repos.ts --fix` and `git merge-file` (STD-258, STD-648, `repos.ts:1752-1756`). Money is marked unknown, and every size is marked as an estimate.
+    - The open question with options a–d still stands.
+  report:
+    commits:
+    - hash: '2086473e5'
+      what: write-up amended for the source check's findings
+    checks:
+    - command: npx prettier --check docs/research/agent-profile-consolidation.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only research
+    next: Source check again
+- date: 2026-12-12T19:57:49.089943+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - Read `git log main..HEAD` and `git diff main...HEAD` at `2086473e5`. The write-up is the only changed file and includes the comparison, recommendation, cost estimates and owner question. The external examples and DEV-1208 comment 2 check out.
+    - `docs/research/agent-profile-consolidation.md:116–117` says a rule can save the expanded provider in a custom field with config alone. `automation_service.rs:3589–3597,3648–3651` expands assignee and similar fields but copies custom-field values literally. Cite a working alternative or state what LoTaR would need to add.
+    - `docs/research/agent-profile-consolidation.md:125–127,175–180` drops workflow distinctions the current rules infer from names. `standards/configs/lotar/automation.yml:549–561,934–999` sends a blocked review of a fix retry back to `@fix-retry`; assigning plain `@review` sends it to `@fix` under the current rules. The docs command also has separate lifecycle and fresh-merge rules at `:635–664,750–772`. Say what preserves the retry origin and keep distinct matches for the command check and reviewer jobs.
+    - `docs/research/agent-profile-consolidation.md:172–176` overstates old-binary compatibility for the recommended A+B rollout. An old binary can ignore `avoid_author`, but `config/types.rs:304–316` still reads `model: gemini` and `model: codex` as literal model strings. Require compatible binaries before replacing existing model IDs with aliases, and explain the effect of ignoring the Gemini author exclusion.
+    - `docs/research/agent-profile-consolidation.md:28,37–41,166,189–191` gives 33 lines for the source and its 10 copies without a reproducible count. The DDI copy is already a counterexample: `.tasks/DDI/automation.yml:1380` matches only Claude and Codex, and `rg -c 'review[^ ]*after|review-claude|review-gemini'` finds 22 lines there and 37 in the standards source before excluding prose. I confirmed the symlink, onall's identical copy and the 223-line plain diff for DEV. Link the source inventory, give the exact counting command and limit the savings claim to what was counted.
+  report:
+    commits:
+    - hash: '2086473e5'
+      what: reviewed amended research write-up
+    checks:
+    - command: git diff main...HEAD --check
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: documentation-only source check
+    - command: npm run test:agent
+      result: not_run
+      reason: documentation-only source check
+    - command: npm run smoke
+      result: not_run
+      reason: documentation-only source check
+    next: Correct the cited claims and migration steps, then re-run the source check.
+- date: 2026-12-12T20:03:23.991658+00:00
+  author: claude
+  text: |-
+    Second review (read HEAD `2086473e5`): all four findings fixed, amended as `65657a453`.
+
+    - **Way 2 not config-only:** now says `set.custom_fields` is copied literally (`automation_service.rs:3589-3597`, `:3648-3651`), so lotar would need `${{...}}` expansion there; way 1 stays the recommendation.
+    - **Retry origin / docs check:** `review-retry` stays its own name (blocked retry review → `@fix-retry`, `automation.yml:549-561`, `:934-999`); `review-docs` keeps its own match (`:635-664`, `:750-772`). Count now 24 → 12 profiles; regexes `^@review(-light)?$`, `^@review-retry$`, `^@review-docs$`.
+    - **Old binaries:** migration step 1 now requires every lotar reading standards' config to be upgraded first: an old one ignores `avoid_author` (Gemini could review its own fix) and passes `model: gemini`/`codex` on literally.
+    - **33 lines:** exact command given (`grep -cE '@review(-retry|-light|-docs)?-after-|after-\((claude|codex)'`): 33 in the source and nine copies (32 without comments), 22 in DDI; savings limited to these counts.
+  report:
+    commits:
+    - hash: 65657a453
+      what: second review's four findings fixed in the write-up
+    checks:
+    - command: npx prettier --check docs/research/agent-profile-consolidation.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only research
+    next: Source check again
+- date: 2026-12-12T20:14:48.778444+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Read `git log main..HEAD` (`65657a453`) and `git diff --name-only main...HEAD`: only `docs/research/agent-profile-consolidation.md` changed.
+    - Verified the four prior review fixes against the repo (`crates/lotar-agent/src/services/automation_service.rs:3589-3597,3648-3651`, `crates/lotar-core/src/config/types.rs:304-316`, `.tasks/DEV/automation.yml` matching 33 lines with the cited `grep -cE`, and `DEV-1208` comment 2).
+    - Checked the remaining lotar citations (`Cargo.toml:33`, `apply_merge` absent in `crates/`, `saved.rs:45-57`, `template.rs:194-208`, `env_overrides.rs`, `.tasks/config.yml`) and external links (`serde_yaml_ng` `apply_merge`, Claude Code `ANTHROPIC_DEFAULT_OPUS_MODEL`, Docker Compose `extends` and `${VAR:-default}`): all match.
+    - Ends with one recommendation (A+B, way 1), its cost estimates, and one question to the owner.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c38ab24b5b723d309f7da1f7112df7000f3d8f68b766ea74b80bb0ed546216d
+description: |-
+  Part 3 of DEV-1358. The owner, 2026-12-12: "we have a lot of model specific agents configured. How is this going to work when we end up having more and more models? Can we reduce the number of config if we allow them to be parameterized somehow or by using variables or values from the environment to set different types of models? A review how to streamline this would also be good."
+
+  ## Today
+  standards' .tasks/config.yml has about 35 agent profiles. 14 are copies of the review setups named after the author's provider (review-after-claude/-codex, review-retry-after-*, review-light-after-*, review-docs-after-*, review-after-antigravity...), because automation assigns "@review-after-${{agent.provider}}" (configs/lotar/automation.yml in standards) and matches them with a regex. Model names are shared through YAML anchors (*codex-model, *gemini-model); Claude fallbacks use short names (opus, sonnet) while T3 profiles use full IDs. Every model switch (STD-939) edits several places, in every repo copy.
+
+  ## Compare, with what each removes from today's config
+  - Named models in config (models: { codex: gpt-6.3-astra, opus: claude-opus-5-5 }), referenced from profiles and usage_fallback, overridable from the environment.
+  - One review profile where lotar itself picks a reviewer provider other than the fix's (e.g. usage_fallback with "not the author's provider"), so the -after-<provider> copies and the regexes go.
+  - Profile inheritance (extends:) instead of anchors.
+  - How it fits DEV-1208 (provider registry and workflow roles).
+
+  ## Done when
+  - [ ] A write-up in docs/research/ with a before/after of standards' config, the migration for the config copies, and one question to the owner with the options.
+tags:
+- agent
+- review-returned
+- review-returned-twice
+history:
+- at: 2026-12-12T19:32:25.383620+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-12T19:32:25.946589+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@research'
+- at: 2026-12-12T19:33:39.453846+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T19:33:41.014972+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c38ab24b5b723d309f7da1f7112df7000f3d8f68b766ea74b80bb0ed546216d
+- at: 2026-12-12T19:36:50.616802+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1303"]}'
+- at: 2026-12-12T19:37:05.615268+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@research'
+    new: '@review-light-after-claude'
+- at: 2026-12-12T19:42:51.401491+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent
+    new: agent, review-blocked
+- at: 2026-12-12T19:42:59.974028+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@research'
+  - field: tags
+    old: agent, review-blocked
+    new: agent, review-returned
+- at: 2026-12-12T19:45:43.213340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T19:47:24.985703+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@research'
+    new: '@review-light-after-claude'
+- at: 2026-12-12T19:57:53.300305+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, review-returned
+    new: agent, review-returned, review-blocked
+- at: 2026-12-12T19:57:58.625287+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@research'
+  - field: tags
+    old: agent, review-returned, review-blocked
+    new: agent, review-returned, review-returned-twice
+- at: 2026-12-12T20:01:38.015496+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T20:03:38.189607+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@research'
+    new: '@review-light-after-claude'
+- at: 2026-12-12T20:14:48.996354+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: agent, review-returned, review-returned-twice
+    new: agent, review-returned, review-returned-twice, review-passed
+- at: 2026-12-12T20:14:55.614718+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, review-returned, review-returned-twice, review-passed
+    new: agent, review-returned, review-returned-twice

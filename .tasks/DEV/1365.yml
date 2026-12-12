@@ -1,0 +1,63 @@
+title: 'SSE task updates refetch whole pages while agents run: board, sprints, tasks, insights and releases'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-12T20:10:54.970801+00:00
+modified: 2026-12-12T20:26:03.331819+00:00
+relationships:
+  related:
+  - DEV-1359
+  - DEV-1362
+  - DEV-1363
+  parent: DEV-1358
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d
+description: |-
+  Found by DEV-1359 on standards with agents running: each `task_updated` event makes pages fetch again what they already hold.
+  - Sprints: every event refetches `/api/tasks/list?project=STD&limit=1000` (950 KB) and `/api/sprints/backlog/order` (56 KB): 5 times in 8 s.
+  - All-projects task list: refetches the first 1000-row page (1.1 MB).
+  - Insights at 390 px: 93 requests in one visit, 18 repeated (`tasks/get` plus `tasks/list?include=history&ids=X` per event).
+  - Board refetches its list; releases reloads `releases/list` on events.
+
+  Do: apply the event's ticket (or one `tasks/get`) to the loaded rows, and coalesce bursts (one refetch per second at most).
+
+  ## Done when
+  - [ ] Task store (Tasks, Board, Insights): a task event costs each retained query one `tasks/list?ids=` request; events during a running full load are answered by one `ids=` request after it, not by another full load (the cause of the all-projects storm).
+  - [ ] An id-only `task_updated` (file watcher) sends no `tasks/get` when a retained query's `ids=` request answers the ticket; it fetches the ticket only when no query returned it. Parents of the changed ticket refresh the same way.
+  - [ ] Live refreshes of one query or page start at most once per second; a burst shares one request.
+  - [ ] Sprints: a task event asks `tasks/list?ids=<changed>` with the page's filter and patches, adds or drops those rows; no `/api/sprints/backlog/order` refetch (that file's changes come as `task_order_changed`, which still reloads). An event without an id, more than 50 pending ids, or a failed `ids=` request reloads the list once (throttled).
+  - [ ] Releases: a task event asks `tasks/list?ids=<changed>` and patches the rows in place. It reloads (throttled) only when a ticket joined or left a release, turned Done or reopened, was created into or deleted, or the request failed.
+  - [ ] SSE reconnect still reloads in full on every page.
+  - [ ] Smoke test drives task updates over the API with each page open and counts requests: at most one small request per update per page.
+tags:
+- web-ui
+- perf
+history:
+- at: 2026-12-12T20:10:55.872325+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T20:11:54.987886+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T20:11:56.496592+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d
+- at: 2026-12-12T20:15:11.852955+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -1 lines
+- at: 2026-12-12T20:26:03.331819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1363"]}'

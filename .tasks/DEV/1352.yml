@@ -1,15 +1,15 @@
 title: 'A refused end-of-job Done shows only in the job log: the ticket stays InProgress and looks stalled'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T05:28:57.656417+00:00
-modified: 2026-12-12T05:33:48.224964+00:00
+modified: 2026-12-12T05:52:32.398683+00:00
 relationships:
   related:
   - DEV-1025
   - DEV-1353
+  - DEV-1347
 comments:
 - date: 2026-12-12T05:32:15.814872+00:00
   author: claude
@@ -52,8 +52,48 @@ comments:
     - Test: `a_refused_job_end_done_leaves_one_comment` covers a second job on the same day and a replay of the same job. Before the fix, the second job's comment was filtered out, so the test would have failed.
     - Reran: `cargo nextest run -p lotar-agent refus` (14 passed), `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check`, `prettier --check docs/help/automation.md`: all clean. `worktree.ts create` ran.
     - Minor, filed: DEV-1353 (tag owner). The ticket's open question, how a ticket says it dropped a commit on purpose, had no ticket of its own.
+- date: 2026-12-12T05:48:31.992955+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1352` is in `main`.
+
+    - Rebase onto `main` changed nothing (`07d8d9c3f84d`)
+    - Deleting `merge/DEV-1352` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `07d8d9c3f84d`: https://github.com/localtaskrepo/lotar/actions/runs/48936968080
+    - Fast-forwarded `main` to `07d8d9c3f84d`
+    - Amended the pending `.tasks` changes into the merged commit: `f10d33e5206c`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[job-end-refusal:G-60]`
+  report:
+    commits:
+    - hash: f10d33e52
+      what: 'DEV-1352 A refused end-of-job Done shows only in the job log: the ticket stays InProgress and looks stalled'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48936968080'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48936968080'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48936968080'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-12T05:52:24.751853+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: f10d33e5206c600e4ac17f787b8d61c6bc64cd3b
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac27adfe1156eec91984cc691261efd318939681fdfc81504221e70c833de7431
+releases:
+- 30
 description: |-
   Found: gairola G-60, job job-20261212T043754.586Z-66 (2026-12-12). The agent ran lotar status G-60 Done during the job; lotar answered 'Done will be set when the job ends'. At the job's end rule 'Work on main first' refused it ('G-60's work isn't on main yet'), because the newest comment with --commit named bbdf03d, a commit the review had blocked and the agent had dropped. The refusal was written only to .tasks/@agent-logs/<job>.jsonl ('The end rules for G-60 failed: ...'): no ticket comment, no timeline event. The ticket stayed InProgress with the agent as assignee, the live check called it stalled and restarted the agent. An earlier round (2026-12-12T03:52Z) did get a ticket comment for the same refusal.
   Check: end a job whose recorded Done a refuse rule rejects; lotar show <ID> --brief and lotar task timeline <ID> name the refusal.
@@ -115,4 +155,43 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-12T05:48:33.083456+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-12T05:52:24.351782+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-12T05:52:24.991545+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-12T05:52:25.649222+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-12T05:52:26.638170+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-12T05:52:32.010702+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-12T05:52:32.398683+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
     new: health

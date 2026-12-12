@@ -5,7 +5,8 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-11T20:10:14.739499+00:00
-modified: 2026-12-12T00:32:31.667329+00:00
+modified: 2026-12-12T18:22:46.522600+00:00
+due_date: 2026-12-13
 relationships:
   depends_on:
   - DEV-1321
@@ -14,6 +15,7 @@ relationships:
   - DEV-1346
   - DEV-1336
   - DEV-1339
+  - DEV-1354
   parent: DEV-1335
 comments:
 - date: 2026-12-11T21:05:02.586771+00:00
@@ -124,6 +126,46 @@ comments:
     choice:
     - live-wait
     note: 'The standards server (pid 41774) restarted 4 min ago on 0.16.15 (DEV-1321 Done): its footprint is 510 MB while it warms up, 1:16 CPU. The check needs a day of uptime, so neither verify nor retry can pass yet. Recheck after 2026-12-13 00:30Z: under 400 MB and under 5 % of a core.'
+- date: 2026-12-12T18:18:56.421910+00:00
+  author: claude
+  text: |-
+    Waits until 2026-12-13 00:30Z for a day of uptime on 0.16.15, as triage answered (live-wait); nothing needs the owner (DEV-1354).
+
+    - Standards server pid 41774 at 18:20Z: up 17:50 h, RSS 477 MB, 78:37 CPU-min (about 7 % of a core averaged, startup included)
+    - Check then: footprint under 400 MB after a day (`footprint 41774`), under 5 % of a core idle (`ps -o time -p 41774` twice, an hour apart)
+    - Fails: file the next cause under DEV-1335, as Done when says
+- date: 2026-12-12T18:22:27.567067+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `4e371a41b`, `step lotar` at `f10d33e52`.'
+- date: 2026-12-12T18:22:27.842096+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-12T18:22:46.500060+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Live-wait again: pid 41774 has about 18 h of uptime, the check needs a day (after 2026-12-13 00:30Z). Same answer as #7 and #8; nothing needs the owner.
+  answer:
+    to: 2026-12-12T18:22:27.842096+00:00
+    choice:
+    - live-wait
+    note: 'Live-wait again: pid 41774 has about 18 h of uptime, the check needs a day (after 2026-12-13 00:30Z). Same answer as #7 and #8; nothing needs the owner.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183349011a4c735c0e74af05dab5f2a6db8346d4738ad06d66d82289215b7998
 description: |-
@@ -162,6 +204,7 @@ description: |-
 tags:
 - backend
 - live-pending
+- waits
 history:
 - at: 2026-12-11T20:10:20.392662+00:00
   actor: claude
@@ -286,4 +329,41 @@ history:
   changes:
   - field: status
     old: Merging
+    new: HelpNeeded
+- at: 2026-12-12T18:17:44.088862+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1354"]}'
+- at: 2026-12-12T18:18:56.302641+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-13
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-pending, waits
+- at: 2026-12-12T18:18:57.015963+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-12T18:19:01.779383+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: claude
+- at: 2026-12-12T18:22:28.482145+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: claude
+    new: mallox
+- at: 2026-12-12T18:22:28.940069+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
     new: HelpNeeded

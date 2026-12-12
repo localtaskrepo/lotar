@@ -1,0 +1,510 @@
+title: 'Board on a phone freezes: it loads every ticket of every project, Done included'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-12T19:09:35.361270+00:00
+modified: 2026-12-12T20:20:53.401664+00:00
+relationships:
+  related:
+  - DEV-1341
+  - DEV-1358
+  - DEV-1359
+  - DEV-1363
+  - DEV-1367
+  parent: DEV-1335
+comments:
+- date: 2026-12-12T19:33:12.956171+00:00
+  author: claude
+  text: |-
+    The board now loads open statuses in full and each done status only as its 100 most recently modified tickets plus the server's total. The UI looks the same as before. Screenshots: the 12 `DEV-1355-*-after.jpg` attachments (light and dark; 1920, 1440 and 390 px; board, all-projects board and phone board). Each before shot was byte-identical to its after shot, so the store kept one file per pair.
+
+    - `view/pages/Board.vue`:
+      - The open statuses load with the query `-status=Done …`. Each done status loads separately, newest first, capped with `rowLimit`.
+      - The column header and the phone tab count the server total. "Show more" past the loaded tickets loads the next 100.
+      - A project with no done states, or whose config fails to load, loads in full as before. A status filter that names only open statuses makes no done request.
+    - `view/composables/useTaskStore.ts`: a capped query (`getQuery(filter, { rowLimit })`) loads only that many rows. On SSE changes it reloads its rows instead of doing the `ids=` refresh.
+    - Each project's config is now fetched once:
+      - The completion policy keeps each project's statuses, and the all-projects board reads them from there.
+      - `useConfig` passes its answer to the policy (`primeCompletionPolicy`).
+      - Result: board 16 requests (was 16, with 2 done pages added), task list 14 (was 15).
+    - Perf check (`smoke/tests/perf.budgets.smoke.spec.ts`):
+      - It now also opens the all-projects board and counts done tickets (limit 100 per done status).
+      - Budgets: task list 14 requests, board 16, all-projects board 22. On the all-projects board the fixture's ~4,600 open tickets take five 1,000-row pages.
+    - Seeded scenario (220 Done) in a phone-sized view:
+      - Before: all 220 Done tickets load.
+      - After: 100 load, then 200 after "Show more"; same cards and counts on screen.
+    - Measured locally, release build, times reported only:
+      - All-projects board: 1.33 s to first cards (2 s CI limit, 1 s target). Its cost is the open tickets, not Done.
+      - The standards server has ~1,200 open tickets, so expect about 1,400 tickets there, a little above "about 1,000".
+    - Left as before: the duplicate `projects/list` (×3), `jobs`, `releases` and `sprints` (×2) requests.
+  report:
+    commits:
+    - hash: af5b30bba
+      what: board loads open statuses in full, each done status as its newest 100 plus the total
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts
+      result: passed
+      reason: 156 files, 1755 tests
+    - command: LOTAR_BINARY_PATH=target/release/lotar npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: times reported only, not CI
+    - command: board in Chromium, iPhone 13 emulation, seeded scenario
+      result: passed
+      reason: Done 220, loads 100, Show more loads 200
+    - command: phone-sized WebKit smoke
+      result: not_run
+      reason: Playwright WebKit not installed here; checked in Chromium with iPhone emulation
+    - command: 'standards server: ≤ ~1,000 tickets, first cards < 1 s'
+      result: not_run
+      reason: needs the build deployed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: full suites run at merge
+    next: 'after merge: owner opens /boards and /boards?project=INBOX on the standards server on his phone'
+- date: 2026-12-12T19:40:34.950551+00:00
+  author: codex
+  text: |-
+    Review: blocking. Grouped boards show a Done total but leave older cards unreachable.
+
+    - `view/pages/Board.vue:197` and `:270` only offer pagination in the ungrouped layouts. On 390 px WebKit, grouping a fresh board by assignee showed **Done 220**, rendered 100 cards and had no Show more button. Add a next-page control to grouped desktop and phone boards and cover the interaction in smoke.
+    - `view/pages/Board.vue:975` and `view/composables/useTaskStore.ts:820` reload from offset 0 when Show more crosses the loaded boundary. WebKit saw `limit=200&offset=0` after the initial 100. Fetch the next 100 at offset 100 and append them. Also keep capped queries on the bounded refresh path for SSE at the cap boundary: `useTaskStore.ts:845` treats exactly 100 rows as exact, and `:777` can insert a 101st row without trimming.
+    - `view/pages/Board.vue:920` and `view/composables/useCompletionPolicy.ts:151` retry a failed config from multiple consumers on the same load. Forcing DEMO config to return 500 in WebKit caused three config requests. The full ticket list fallback worked. Share the failed result for that load and preserve an explicit retry.
+    - `smoke/tests/perf.budgets.smoke.spec.ts:130` and `:209` enforce 200 Done and WontDo rows combined. This can pass with 116 Done and 84 WontDo. Count and assert at most 100 for each status. The fix comment names no Predicts / Must not change / Check on lines for the budget change.
+    - Reviewed the full diff, main history, DEV-1335, DEV-1341, DEV-1358 and DEV-1359. Inspected the fix screenshot matrix (scratch before/after pairs byte-identical) and captured and read a new light/dark matrix at 1920, 1440 and 390 px. Used the Done tab on mobile. Lint and 186 targeted UI tests passed. Perf smoke passed with the absolute release binary path after the relative path produced ENOENT. The fixture showed first cards in 1.44 s for one project and 1.76 s for all projects, with 184 and 200 done rows respectively. These times were report-only. The standards-server target and the owner's phone remain unverified.
+  report:
+    commits:
+    - hash: af5b30bba
+      what: reviewed board pagination and perf budget
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- six changed specs
+      result: passed
+      reason: 186 tests
+    - command: npm run test:smoke:quick:agent -- smoke/tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: absolute release binary path; local timing report only
+    - command: 390 px WebKit board
+      result: failed
+      reason: grouped Done has no next page, flat expansion refetches page one, failed config fetched three times
+    - command: standards server and owner phone
+      result: not_run
+      reason: candidate has not been deployed
+    - command: full test and smoke suites
+      result: not_run
+      reason: reserved for merge
+    next: Fix grouped and incremental paging, deduplicate failed config loads, enforce per-status budgets, then rerun WebKit and the perf spec
+- date: 2026-12-12T20:01:33.635808+00:00
+  author: claude
+  text: |-
+    All four review findings are fixed and amended into `76ff8f3aa`. I also fixed a board bug in my own first commit.
+
+    - **Grouped boards:** desktop and phone now show a "Show N more Done…" button (`data-testid="board-load-more"`). New smoke test `smoke/tests/ui.board-done-paging.smoke.spec.ts` covers grouped desktop, grouped phone at 390 px, and the ungrouped Show more. Screenshot: `DEV-1355-grouped-phone-load-more.png`.
+    - **Paging:** the task store has a new `loadMore(count)` that fetches `offset=100&limit=100` and appends the rows. The smoke test asserts the only extra request is `100+100`. A capped query cut by an `ids=` refresh is trimmed back to its row limit, so a 101st row no longer slips in. The query counts as complete only once every row is loaded, and a unit test covers this.
+    - **Config failures:** once a project's config fails to load, every consumer on the page shares that failure. Nothing re-asks for it for 30 s, or until `config_updated` or a reconnect. The board's Refresh retries it explicitly (`forgetFailedCompletionPolicies`). Covered by tests in `useCompletionPolicy.spec.ts` and `useConfig.completionPolicy.spec.ts`.
+    - **Perf budget:** the board budgets now count tickets per done status, at most 100 each, instead of 200 combined. The request budgets (14 / 16 / 22) are unchanged.
+      - Predicts: a board that loads more than 100 tickets of one done status fails that status's own check, which names the status.
+      - Must not change: the request budgets and the task-list page's checks.
+      - Check on: the next merge CI run of `tests/perf.budgets.smoke.spec.ts`.
+    - **Also found:** the board's open-tickets query (`query=-status=Done -status=WontDo`) returned a 400 when a done status was defined only in that project, which left the board with no open tickets. `ui.board-layout.smoke.spec.ts` caught it.
+      - Server fix (`crates/lotar-tasks/src/services/task_list.rs`): an exclusion now shares the query's project. Without a project, it may name a status that any project defines. A status no project defines is still rejected.
+      - Test: `dev57_task_query_test.rs` (fails without the fix). Docs: `docs/help/api-quick-reference.md`.
+  report:
+    commits:
+    - hash: 76ff8f3aa
+      what: review fixes; exclusions of project-only statuses
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts
+      result: passed
+      reason: 1762 tests
+    - command: smoke board specs (11) + tests/ui.board-done-paging.smoke.spec.ts + tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: 18 tests, Chromium
+    - command: cargo nextest run --workspace -E 'package(lotar-tasks) | test(/list|query|filter|status/)'
+      result: passed
+      reason: 533 tests
+    - command: npm test / npm run smoke (full suites)
+      result: not_run
+      reason: merge runs them on CI
+    - command: WebKit phone check
+      result: not_run
+      reason: WebKit not installed here
+    next: Review 76ff8f3aa; merge runs the full suites
+- date: 2026-12-12T20:08:17.521626+00:00
+  author: codex
+  text: |-
+    Review: blocking. The all-projects board can hide an entire closed status or download every closed ticket again.
+
+    - `view/pages/Board.vue:985–997` excludes every project's done statuses, then includes them with an unscoped `status=` request. The server still rejects project-only positive statuses (`crates/lotar-tasks/src/services/task_list.rs:332–341,490–504`). On a two-project fixture, `status=Closed` returned 400 and all 120 Closed cards disappeared. Use a supported scoped query or server-side union, and test that the real API returns the newest 100 plus the total for a project-only done status.
+    - `view/pages/Board.vue:944–954,976–982` falls back for the entire board when any project's config fails or has no done states. In 390 px WebKit, one forced config 500 downloaded all 372 rows, including 220 Done tickets from the healthy project. Load the affected project's rows in full and preserve the done cap for healthy projects.
+    - `view/pages/Board.vue:857–862,957–960,993` restores the server row cap from saved column expansion. Reloading after expanding Done to 120 rows sent `offset=0&limit=200` before a click. Start each board load with 100 and load later pages on request.
+    - `view/pages/Board.vue:238–248,356–371` adds visible grouped paging controls. The twelve original before/after pairs were byte-identical. The rework adds one grouped phone screenshot. Attach the grouped before/after views in light and dark at 1920, 1440 and 390 px.
+    - Verified grouped paging in 390 px WebKit (`0+100`, then `100+100`), a single failed config request on a project board, the assignee on both list requests, zero Done requests for `status:Todo`, and SSE moves into and out of Done. Captured and inspected both board routes in light and dark at all three widths. Lint, 193 UI tests, 533 Rust tests and three targeted smoke specs passed. The budget kept 14/16/22 requests and capped Done and WontDo separately. Local debug timings were report-only. The standards-server target and the owner's phone check remain open.
+  report:
+    commits:
+    - hash: 76ff8f3aa
+      what: reviewed amended board pagination and task filters
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- six affected specs
+      result: passed
+      reason: 193 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-tasks) | test(/list|query|filter|status/)'
+      result: passed
+      reason: 533 tests
+    - command: npm run test:smoke:quick:agent -- board-done-paging, board-layout, perf.budgets
+      result: passed
+      reason: debug build; timings report-only
+    - command: 390 px WebKit candidate board
+      result: failed
+      reason: mixed-config fallback and saved expansion exceed the initial cap; paging, filter, and SSE cases passed
+    - command: standards server and owner phone
+      result: not_run
+      reason: candidate is not deployed there
+    - command: full test and smoke suites
+      result: not_run
+      reason: reserved for merge CI
+    next: Fix custom done-status requests, scope fallback per project, cap first loads after reload, and attach the grouped-view screenshot pairs.
+- date: 2026-12-12T20:20:36.145785+00:00
+  author: claude
+  text: |-
+    Review round 3 fixed: all four findings addressed in `179024cf8` (amended, signed, merges cleanly into main).
+
+    - **1, project-only done status 400:** `view/pages/Board.vue` `boardDonePlan` asks a status the base config lacks (e.g. `Closed`) once per project that defines it, with `project=<P>`. Smoke against the real API: CL `Closed` requests are `project=CL&limit=100`, all 200, header shows 120, "Show 90 more".
+    - **2, one bad config loads everything:** a project whose config fails or has no done states gets its own uncapped query (`fullQueries`); healthy projects keep the 100 cap. Smoke routes CL's config to 500: CL loads in full, PG Done stays `limit=100`, no 400s.
+    - **3, saved expansion restored the row cap:** every load starts at `rowLimit: 100`; later pages only on "Show N more". Unit test seeds `lotar.boardExpansion` with 150 and expects 100.
+    - **4, screenshots:** 12 grouped (by assignee) before/after shots attached, light and dark at 1920, 1440, 390: `DEV-1355-grouped-<width>-<theme>-<before|after>.png`. Before = 0.16.15, after = this build, 220 Done tickets.
+    - Tests: `view/__tests__/Board.doneLoading.spec.ts` (+3), `smoke/tests/ui.board-done-paging.smoke.spec.ts` (+1); 4 failed on the old Board.vue.
+  report:
+    commits:
+    - hash: 179024cf8
+      what: scoped project-only done statuses, per-project full fallback, done pages always start at 100
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run (view, 1765 tests)
+      result: passed
+    - command: npx playwright test ui.board* perf.budgets (12 files, 19 tests, Chromium, release build)
+      result: passed
+    - command: cargo nextest (Rust unchanged since 76ff8f3aa)
+      result: not_run
+      reason: no Rust change this round; passed last round
+    - command: WebKit smoke
+      result: not_run
+      reason: WebKit not installed
+    - command: owner's phone / standards server
+      result: not_run
+      reason: not deployed
+    - command: full suites
+      result: not_run
+      reason: merge CI runs them
+    next: Review 179024cf8; merge runs the full suites
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc66dd5168d4674e3629c9bce638ac13f2b3eadd19f219ccf98985382a51e8e5
+- attachment: DEV-1355-board-all-dark-1440-after.f89a4549f72b75c6dfbe982140ee58da.jpg
+- attachment: DEV-1355-board-all-dark-1920-after.771a66c50ed521dd9563c7a01bf1fc17.jpg
+- attachment: DEV-1355-board-all-light-1440-after.6c0e2847f5ecfc14ae8fd42f3eefe673.jpg
+- attachment: DEV-1355-board-all-light-1920-after.2a7cccfb1f3535fcc25dd79a289b08de.jpg
+- attachment: DEV-1355-board-all-phone-dark-390-after.557aad29bbb103670ad28e6918c4dbce.jpg
+- attachment: DEV-1355-board-all-phone-light-390-after.5593407fc6875879746e726ac0c4ab44.jpg
+- attachment: DEV-1355-board-dark-1440-after.821b0401764c0306ef111e925618a5f8.jpg
+- attachment: DEV-1355-board-dark-1920-after.456db5dc1dc0f73117502fd085207e52.jpg
+- attachment: DEV-1355-board-light-1440-after.733d990984a3311127fe68137a3b2b85.jpg
+- attachment: DEV-1355-board-light-1920-after.afdb8527cb7dd62051c14a19f9bca564.jpg
+- attachment: DEV-1355-board-phone-dark-390-after.ab5deb3ac84b711aed3fe87e88720be6.jpg
+- attachment: DEV-1355-board-phone-light-390-after.d93ace7591a0894afd582204cf4596a7.jpg
+- attachment: DEV-1355-grouped-phone-load-more.6681998fcff3727ca23c2ba3ea45a71f.png
+- attachment: DEV-1355-grouped-1920-light-before.35693db1ae8c7ceed56206f92fb47ebb.png
+- attachment: DEV-1355-grouped-1920-light-after.4c7dc9301573af1f5b53415673c40bbb.png
+- attachment: DEV-1355-grouped-1920-dark-before.e19de202c8b82cf15e9b29838b63d7b9.png
+- attachment: DEV-1355-grouped-1920-dark-after.0a0ba6674dac48e7a43bd4bbc031cf3f.png
+- attachment: DEV-1355-grouped-1440-light-before.96b24e883f016d03092f7324aa7310f4.png
+- attachment: DEV-1355-grouped-1440-light-after.69a4c74f9796211971d11694da0f11d9.png
+- attachment: DEV-1355-grouped-1440-dark-before.fc05e44c4e64bfc95951b2379ceb4826.png
+- attachment: DEV-1355-grouped-1440-dark-after.12cf57cd04dfe863a2f67c5bc4416a25.png
+- attachment: DEV-1355-grouped-390-light-before.daae260be992791fc1c9df65e4caa23c.png
+- attachment: DEV-1355-grouped-390-dark-before.e083a4247c6a8a6782c721c2750fa031.png
+- attachment: DEV-1355-grouped-390-dark-after.27e083d58af8764105b2cd64df637ac6.png
+description: |-
+  The owner, 2026-12-12: "The inbox Web UI gets stuck when I open the UI to the board", on his phone's browser.
+
+  ## Measured 2026-12-12 11:08 PST (standards server, lotar 0.16.15)
+
+  - Server is fine: /api/tasks/list?project=INBOX answers in 0.14 s, the standards server's load is light.
+  - /boards with no project fetches /api/tasks/list?order=desc&limit=1000 seven times (offset 0 to 6000), about 7,500 tickets and ~800 KB of JSON, then fetches all eight projects' configs twice. 6,268 of those tickets are Done. /boards?project=INBOX still loads 3,700 tickets (3,659 Done) in four pages for 18 open cards.
+  - On the Mac's Chromium the board renders in 1-2 s, at phone width too; a reload showed a 5 s gap between the first page and the rest. On the owner's phone it hangs. Parsing and making thousands of tickets reactive is the likely cost (iOS Safari also drops tabs that use too much memory); not yet profiled on the device.
+
+  ## Fix
+
+  The board should not download closed tickets it doesn't show: load open statuses fully and Done/WontDo only as a count plus the most recent page, loading more on scroll or on request. Also drop the duplicate config/projects requests.
+
+  ## Done when
+
+  - [ ] The board (one project and all projects) loads tickets in open statuses in full, and each done status (the project's `effective_done_states`; all projects: their union) only as its 100 most recently modified tickets plus the server's total. The column header counts the total; "Show more" past the loaded tickets loads the next 100.
+  - [ ] A user filter still applies to both parts; a status filter that names only open statuses makes no done-status request.
+  - [ ] A project whose config fails to load, or has no done states, has its tickets loaded in full as before (nothing is hidden).
+  - [ ] Live updates (SSE) keep both parts current: a ticket moved to Done shows at the top of the Done column, one moved out leaves it.
+  - [ ] Each project's config is fetched once per board load (the all-projects statuses reuse the completion-policy fetch).
+  - [ ] Opening /boards and /boards?project=INBOX on the standards server fetches no more than about 1,000 tickets and shows first cards in under 1 s.
+  - [ ] The perf budget check (DEV-1341) opens the all-projects board too, counts the done tickets the board's task requests return, and fails when it is more than one page per done status.
+  - [ ] Checked on a phone-sized WebKit view (smoke) and by the owner on his phone.
+tags:
+- web-ui
+- ui
+- review-returned
+- review-returned-twice
+history:
+- at: 2026-12-12T19:09:36.336185+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1341"]}'
+- at: 2026-12-12T19:09:36.672221+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T19:09:42.794483+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T19:09:44.171360+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc66dd5168d4674e3629c9bce638ac13f2b3eadd19f219ccf98985382a51e8e5
+- at: 2026-12-12T19:11:37.609454+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -1 lines
+- at: 2026-12-12T19:25:14.576057+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-all-dark-1440-after.f89a4549f72b75c6dfbe982140ee58da.jpg
+- at: 2026-12-12T19:25:14.714142+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-all-dark-1920-after.771a66c50ed521dd9563c7a01bf1fc17.jpg
+- at: 2026-12-12T19:25:14.847431+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-all-light-1440-after.6c0e2847f5ecfc14ae8fd42f3eefe673.jpg
+- at: 2026-12-12T19:25:14.975799+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-all-light-1920-after.2a7cccfb1f3535fcc25dd79a289b08de.jpg
+- at: 2026-12-12T19:25:15.103082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-all-phone-dark-390-after.557aad29bbb103670ad28e6918c4dbce.jpg
+- at: 2026-12-12T19:25:15.233261+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-all-phone-light-390-after.5593407fc6875879746e726ac0c4ab44.jpg
+- at: 2026-12-12T19:25:15.414351+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-dark-1440-after.821b0401764c0306ef111e925618a5f8.jpg
+- at: 2026-12-12T19:25:15.556916+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-dark-1920-after.456db5dc1dc0f73117502fd085207e52.jpg
+- at: 2026-12-12T19:25:15.681831+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-light-1440-after.733d990984a3311127fe68137a3b2b85.jpg
+- at: 2026-12-12T19:25:15.816717+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-light-1920-after.afdb8527cb7dd62051c14a19f9bca564.jpg
+- at: 2026-12-12T19:25:15.947975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-phone-dark-390-after.ab5deb3ac84b711aed3fe87e88720be6.jpg
+- at: 2026-12-12T19:25:16.075742+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-board-phone-light-390-after.d93ace7591a0894afd582204cf4596a7.jpg
+- at: 2026-12-12T19:31:50.302725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1358"]}'
+- at: 2026-12-12T19:32:19.424160+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1359"]}'
+- at: 2026-12-12T19:33:01.322117+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-12T19:33:33.981261+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T19:40:41.713475+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-blocked
+- at: 2026-12-12T19:41:01.503125+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-blocked
+    new: web-ui, ui, review-returned
+- at: 2026-12-12T19:43:06.805001+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T20:01:22.709051+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-phone-load-more.6681998fcff3727ca23c2ba3ea45a71f.png
+- at: 2026-12-12T20:01:51.656513+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T20:08:18.338408+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, review-returned, review-blocked
+- at: 2026-12-12T20:08:28.714914+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-returned, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice
+- at: 2026-12-12T20:10:50.889275+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1363"]}'
+- at: 2026-12-12T20:10:52.588899+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T20:10:59.598670+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1367"]}'
+- at: 2026-12-12T20:20:20.022667+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-1920-light-before.35693db1ae8c7ceed56206f92fb47ebb.png
+- at: 2026-12-12T20:20:20.115198+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-1920-light-after.4c7dc9301573af1f5b53415673c40bbb.png
+- at: 2026-12-12T20:20:20.200130+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-1920-dark-before.e19de202c8b82cf15e9b29838b63d7b9.png
+- at: 2026-12-12T20:20:20.308019+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-1920-dark-after.0a0ba6674dac48e7a43bd4bbc031cf3f.png
+- at: 2026-12-12T20:20:20.405053+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-1440-light-before.96b24e883f016d03092f7324aa7310f4.png
+- at: 2026-12-12T20:20:20.517747+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-1440-light-after.69a4c74f9796211971d11694da0f11d9.png
+- at: 2026-12-12T20:20:20.617616+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-1440-dark-before.fc05e44c4e64bfc95951b2379ceb4826.png
+- at: 2026-12-12T20:20:20.717480+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-1440-dark-after.12cf57cd04dfe863a2f67c5bc4416a25.png
+- at: 2026-12-12T20:20:20.810497+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-390-light-before.daae260be992791fc1c9df65e4caa23c.png
+- at: 2026-12-12T20:20:20.973390+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-390-dark-before.e083a4247c6a8a6782c721c2750fa031.png
+- at: 2026-12-12T20:20:21.064936+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-grouped-390-dark-after.27e083d58af8764105b2cd64df637ac6.png
+- at: 2026-12-12T20:20:53.401664+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

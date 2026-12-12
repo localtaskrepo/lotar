@@ -1,0 +1,162 @@
+title: 'All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-12T20:10:49.862341+00:00
+modified: 2026-12-12T20:26:34.229102+00:00
+relationships:
+  related:
+  - DEV-1359
+  - DEV-1355
+  - DEV-1365
+  parent: DEV-1358
+comments:
+- date: 2026-12-12T20:26:00.330079+00:00
+  author: claude
+  text: |-
+    The task list now loads only the page it shows: 1 request of 28 KB instead of 9 requests of ~2.7 MB; first rows 0.84 s instead of 1.34 s at 1280 and 390 px.
+
+    - How: `view/composables/useTaskStore.ts` gets a windowed query, `getQuery(filter, { window: { offset, limit } })`. It makes one `limit`/`offset` request, has its own key per window and is not `exact`, so an SSE change reloads just that page. `view/pages/TasksList.vue` uses it with the "Rows per page" setting (max 200). The pager, a page-size change and back/forward now load their page from the server instead of slicing a full download.
+    - Bulk selection carries rows picked on other pages of the same filter (`carriedSelection`). CSV export is unchanged: it still asks the server for every match.
+    - Trade-off: filter suggestions (tags, assignees, field values) now come from config plus the rows seen so far, not from every ticket. This is written into "Done when".
+    - Measured with a scratch Playwright spec on `buildPerfFixture` (8,800 tickets), `/opt/homebrew` lotar 0.16.15 as before vs this build as after, 3 runs per width: before 1,339-1,904 ms with 9 list requests, after 839-847 ms warm with 1 request.
+    - Perf budget: the "task list, all projects" page is DEV-1359's entry (not on main yet). With its spec on this branch it reports 825 ms first data. Its request-count overs (repeated projects/config/sprints requests) are fixed on DEV-1359's branch.
+    - Screenshots: `DEV-1363-tasks-all-{light,dark}-{1920,1440,390}-after` plus `…-page2-light-1440-after` (shows 51–100 / 8800). Each before shot is byte-identical to its after shot (same md5), so lotar kept one copy of each. The look didn't change.
+    - Overlap: no conflict with `main`, DEV-1359 or DEV-1365. There is a textual conflict in `useTaskStore.ts` with DEV-1355 (unmerged `76ff8f3aa`, which adds `QueryOptions.rowLimit`); the two options compose. I told the DEV-1355 and DEV-1365 threads before editing.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 97845617e
+      what: task list asks the server for the shown page only (limit/offset)
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts TasksList useTaskStore useTaskTableState
+      result: passed
+    - command: npx vue-tsc --project view/tsconfig.json --noEmit
+      result: passed
+    - command: npx oxlint; npx eslint .; npm run fmt:js:check; knip; jscpd
+      result: passed
+    - command: perf budget with DEV-1359's spec (release build, local)
+      result: passed
+      reason: task list, all projects first data 825 ms; its request-count overs are DEV-1359's own fixes, not on this branch
+    - command: before/after browser measure on the perf fixture (8,800 tickets) at 1280 and 390 px
+      result: passed
+    - command: npm run lint (cargo clippy/fmt, machete, vulture)
+      result: not_run
+      reason: no Rust or script changes
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'Review; on merge, whichever of DEV-1355/DEV-1363 lands second resolves useTaskStore.ts (both add QueryOptions: rowLimit and window)'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
+- attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
+- attachment: DEV-1363-tasks-all-dark-1920-after.8f2994f06c82496682bd2500e52ac7c8.png
+- attachment: DEV-1363-tasks-all-dark-390-after.a0f2d6cfc6828aa9682d509e8fee7347.png
+- attachment: DEV-1363-tasks-all-light-1440-after.74000f98e25fe2dc4c80a4259d8b08f9.png
+- attachment: DEV-1363-tasks-all-light-1920-after.b6887480b432096eede09abccf6f5476.png
+- attachment: DEV-1363-tasks-all-light-390-after.1bcadae94e79bd496041e3fa8975469a.png
+- attachment: DEV-1363-tasks-all-page2-light-1440-after.b1a789c0e96364338d1ed4a5fbce91f3.png
+description: |-
+  Found by DEV-1359 on standards (7,500 tickets, 8 projects): `/` without a project asks `/api/tasks/list` for every ticket, 1000 per page, 7 pages, 6.3-7.4 MB. First rows show after 1.8 s at 1280 px and 2.3-4.8 s at 390 px; the first page alone is 1.1 MB.
+
+  Do: show the first page as soon as it arrives and load only what the view shows (open tickets first, Done paged on demand as DEV-1355 does on the board), or a server-side page of rows.
+
+  Chosen: a server-side page of rows. The list already shows one page (the "Rows per page" preference, at most 200) of the server-sorted answer, so it asks the server for just that page.
+
+  ## Done when
+  - [ ] The task list (one project and all projects) asks `/api/tasks/list` once per shown page, with `limit` = rows per page and `offset` = the page start; it shows the server's `total` in the header and pager as before.
+  - [ ] Next/previous page, a page-size change, a filter or sort change and browser back/forward each load the matching page; a filter or sort change goes back to page 1, as before.
+  - [ ] An offset past the end (a URL `offset=` or rows that left the filter) loads the last page, as before.
+  - [ ] Live updates (SSE) reload only the shown page; a ticket that leaves or enters the filter moves the page's rows as the server orders them.
+  - [ ] A failed page load keeps the error banner and Retry as before; the previous page's rows are not shown under the new page.
+  - [ ] Bulk selection and "select all" act on the shown page's rows; CSV export still exports every match of the filter (it asks the server separately).
+  - [ ] Filter suggestions (tags, assignees, field values) come from the project config plus the rows seen so far, as on the first page before.
+  - [ ] Opening `/` on the standards server shows first rows in under 1 s at 1280 and 390 px, and the perf budget page "task list, all projects" (DEV-1359's entry in `smoke/tests/perf.budgets.smoke.spec.ts`) holds it.
+tags:
+- web-ui
+- perf
+- ui
+history:
+- at: 2026-12-12T20:10:50.889781+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1355"]}'
+- at: 2026-12-12T20:10:51.240622+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T20:15:36.334839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T20:15:38.120499+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
+- at: 2026-12-12T20:17:13.746720+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +11 -1 lines
+- at: 2026-12-12T20:25:41.426898+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf
+    new: web-ui, perf, ui
+- at: 2026-12-12T20:25:42.477787+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
+- at: 2026-12-12T20:25:42.643779+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1363-tasks-all-dark-1920-after.8f2994f06c82496682bd2500e52ac7c8.png
+- at: 2026-12-12T20:25:42.818234+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1363-tasks-all-dark-390-after.a0f2d6cfc6828aa9682d509e8fee7347.png
+- at: 2026-12-12T20:25:42.996645+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1363-tasks-all-light-1440-after.74000f98e25fe2dc4c80a4259d8b08f9.png
+- at: 2026-12-12T20:25:43.174766+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1363-tasks-all-light-1920-after.b6887480b432096eede09abccf6f5476.png
+- at: 2026-12-12T20:25:43.360087+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1363-tasks-all-light-390-after.1bcadae94e79bd496041e3fa8975469a.png
+- at: 2026-12-12T20:25:43.543212+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1363-tasks-all-page2-light-1440-after.b1a789c0e96364338d1ed4a5fbce91f3.png
+- at: 2026-12-12T20:26:03.331552+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1365"]}'
+- at: 2026-12-12T20:26:34.229102+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

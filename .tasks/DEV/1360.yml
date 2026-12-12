@@ -1,0 +1,730 @@
+title: 'Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
+status: HelpNeeded
+priority: High
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-12T19:32:21.051220+00:00
+modified: 2026-12-12T20:15:00.203400+00:00
+relationships:
+  parent: DEV-1358
+comments:
+- date: 2026-12-12T19:53:53.237525+00:00
+  author: claude
+  text: |-
+    Agents page now shows Running now, Queue, a one-line "Why work waits" and History; History filters live in the URL, and `/agents?ticket=ID` traces every job on a ticket and its sub-tickets.
+
+    - **Layout:** pilot mockups A/B/C plus `critique.md` are attached. I built A (order and one-line why-work-waits) with C's two-line trace rows.
+    - **Why work waits:** closed, it is one line: the worker state and a count for each reason, e.g. "Load supervisor 1". Tap or click it to see the per-folder details.
+    - **Ticket trace:** lists jobs oldest first, with the job count and total cost. Each row shows profile, runner, provider · model, duration, outcome, cost, an "Open in T3 Code" link for t3 jobs and a "Job log" button. A "With sub-tickets" checkbox turns the children off. The task panel's Timeline tab links to the trace.
+    - **Filters:** search, ticket, project, agent, provider, model, time range (24h/7d/30d), Clear. Project, provider and model only show when there is more than one choice. Filters stay in the URL and come back on reload.
+    - **API:** `GET /api/jobs` takes `children, project, provider, model, since, threads` and returns `projects, providers, models, thread_links`. api_types.rs, types.ts, openapi.json and the help docs agree.
+    - **Screenshots:** `before-*`/`after-*` (agents, agents-waits-open, trace, task-panel), light and dark, at 1920/1440/390, plus 390 viewport shots. At 390 px the filters sit in a 2-column grid under the tabs, with search and Clear full width. The why-work-waits line opens with a tap. Every control is reachable.
+    - Overlap check: `git merge-tree` with main is clean, and main has no newer commits on these files.
+  report:
+    commits:
+    - hash: 5450568c2
+      what: Agents page reordered, one-line why-work-waits, ticket trace, URL filters, task panel link
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: first runs found a test type error, an unneeded assertion and rustfmt in integration.rs; fixed, then gates and cargo fmt passed
+    - command: cargo nextest run --workspace --test integration -E 'test(dev1360) | test(dev1325)'
+      result: passed
+    - command: npx vitest run AgentJobs.spec AgentQueueState.spec TaskPanelActivityFilter.spec
+      result: passed
+      reason: 70 tests
+    - command: npm run -s test:smoke:agent -- ui.agent-jobs.smoke.spec.ts ui.hub.smoke.spec.ts
+      result: passed
+      reason: 22 tests
+    - command: npm test / full smoke
+      result: not_run
+      reason: targeted checks only, merge runs full suites
+    next: 'Review: read the before/after screenshots and the pilot mockups and critique among the attachments'
+- date: 2026-12-12T20:01:04.698557+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - **Wrong ticket after clicking through.** `view/pages/AgentJobs.vue:459` reads the URL only at mount. At 390 px, the Timeline link for `DEMO-2` from the `DEMO-1` trace changed the URL to `DEMO-2` while the heading and rows stayed on `DEMO-1` until reload. Watch route changes and refetch. Also show the Timeline link for parents whose jobs are only on descendants (`view/components/task-panel/TaskPanelTimelineTab.vue:24`).
+    - **Hub trace drops children and masks failed reads.** `crates/lotar-lib/src/routes/jobs.rs:275,539–552` walks one folder at a time and skips repo-qualified children. A two-folder hub listed `external:SECOND-1` under `FIRST-1` and returned the child's job on its own trace, but returned zero jobs for the parent. A malformed task also returned 200 with an empty trace. Traverse descendants using hub folder ownership and report failed reads so the UI can offer retry.
+    - **Long traces start in the wrong place.** `crates/lotar-lib/src/routes/jobs.rs:491–505` pages newest first, then `view/pages/AgentJobs.vue:1035–1039` reverses the page. In Chromium a 501-job trace began with job 2 of 501. “Older jobs” prepended job 1. Page oldest first on the server in trace mode with a matching cursor, and distinguish the loaded count and cost from the totals.
+    - **Collapsed waits summary loses slots and wraps.** `view/components/AgentQueueState.vue:4–15,116–123,286–294` puts slots in expanded detail only and wraps at 390 px in both the attached and fresh captures. It also drops a folder's standalone queue reason and can say “Nothing holds work back” while the expanded detail gives a reason. Include slots and all reasons in a compact single line, with a test for a folder reason and no pending rows.
+    - **URL filters can be active but hidden.** `view/pages/AgentJobs.vue:216–232` hides the three selects for single-option results. In Chromium `/agents?ticket=DEMO-1&project=DEMO` had no Project control. Keep active filters visible and individually clearable, including when only one value is available.
+    - **Visual evidence and approval.** The ticket has six task panel after views plus phone viewport shots, but no before task panel views for `view/components/task-panel/TaskPanelTimelineTab.vue:23–30`. Attach the matching before set. Mockups A/B/C and the critique are attached. The selected layout moves sections and controls (`view/pages/AgentJobs.vue:173–239`), and the ticket and parent record no approval of that mockup as required by STD-910. Record the owner's approval of the selected layout.
+    - Reviewed `5450568c2` against `main`, the ticket and epic, related work, recent main history, repo guidance and the UI layout decision. Read the supplied images and captured fresh Agents, waits, trace and Timeline views in both themes at 1920, 1440 and 390 px. Lint, 70 UI unit tests, 2 Rust tests and 22 targeted smoke tests passed. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 5450568c2
+      what: reviewed Agents page and jobs API changes
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:ui:agent -- AgentJobs.spec AgentQueueState.spec TaskPanelActivityFilter.spec
+      result: passed
+      reason: 70 tests with the Vue DOM runner
+    - command: cargo nextest run --workspace --test integration -E 'test(dev1360) | test(dev1325)'
+      result: passed
+      reason: 2 tests after rebuilding the stale CLI through the smoke build
+    - command: npm run -s test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts smoke/tests/ui.hub.smoke.spec.ts
+      result: passed
+      reason: 22 tests
+    - command: Chromium route, trace and responsive checks
+      result: failed
+      reason: stale ticket on navigation, missing hub child, late oldest job and wrapped wait summary
+    - command: npm test and full smoke
+      result: not_run
+      reason: merge-only suites
+    next: Fix the trace and wait summary, attach the before screenshots, and record the layout approval before re-review.
+- date: 2026-12-12T20:02:54.253795+00:00
+  author: claude
+  text: |-
+    Review asks for your OK on the Agents page layout (STD-910): the ticket said "build the one that reads best", so I built it without asking.
+
+    - Built mockup **A**: Running now, Queue, one closed "Why work waits" line, History, Profiles. Phone: filters in a 2-column grid.
+    - Ticket trace from mockup **C**: two-line rows (when, ticket, outcome, cost / profile, runner, model, duration, thread or log link).
+    - **B** put the waits line first again and hid filters behind a button.
+    - Attached: `mock-a-1440.png`, `mock-a-390.png`, `mock-b-*`, `mock-c-*`, `critique.md`, and the `after-agents-*` / `after-trace-*` screenshots of the built page.
+    - I'm fixing the other review findings meanwhile.
+- date: 2026-12-12T20:02:58.989248+00:00
+  author: claude
+  text: |-
+    Keep the Agents page layout built from mockup A (Running now, Queue, one-line Why work waits, History) with mockup C's two-line ticket trace?
+
+    Options:
+    - keep: Keep A with C's trace as built (recommended)
+    - b: Switch to mockup B (status line on top, Running and Queue side by side)
+    - change: Keep A but change something (say what)
+  question:
+    options:
+    - key: keep
+      label: Keep A with C's trace as built
+    - key: b
+      label: Switch to mockup B (status line on top, Running and Queue side by side)
+    - key: change
+      label: Keep A but change something (say what)
+    recommended: keep
+- date: 2026-12-12T20:14:37.506836+00:00
+  author: claude
+  text: |-
+    Rework after the blocking review, amended into **214dc9ebd**:
+
+    - **Wrong ticket after clicking through:** the page follows URL changes on `/agents` and reads the new ticket's jobs once, with no typing delay. Every task panel timeline now links "All jobs on the Agents page", including a parent whose jobs are all on sub-tickets. Before (no link on DEMO-1): `before-task-panel-*`. After: `rework-task-panel-*`.
+    - **Hub trace:** the trace is collected once across the hub. `repo:ID` children resolve to their repo's tasks folder, and each folder keeps the trace tickets it owns. A ticket the trace can't read is a 500 naming the ticket. The page shows "Couldn't read the jobs: …" with **Retry** instead of the old list. Tests: `hub_job_trace_follows_children_across_folders` and the unreadable ticket in `dev1360_jobs_trace_test`.
+    - **Long traces:** new `order=oldest_first`, paged on the server, with `before` moving to newer jobs. The trace uses it. "Newer jobs" loads the next page, and the note reads "X of N jobs loaded · $ for those" until everything is loaded. Updated in openapi, the API quick reference and agent.md.
+    - **Waits line:** one line that doesn't wrap (cut with … and the full text in the tooltip). It shows the worker, the slots (`2 of 4 slots`, `Paused (max_parallel 0)`, `N running`) and every reason. A folder's own queue reason with no pending row counts too, with a test. At 390 px it stays on one line: `rework-agents-*-390-viewport`.
+    - **Hidden URL filters:** Project, Provider and Model stay visible while the URL sets them, even with one value to pick, so each can be cleared. Tested.
+    - **Evidence:** attached `before-task-panel-*` (installed lotar) and `rework-*` (agents, waits open, trace, task panel) in light and dark at 1920, 1440 and 390 px. **Layout approval (STD-910):** still waiting for the owner's answer to the question above.
+  report:
+    commits:
+    - hash: 214dc9ebd
+      what: 'DEV-1360 rework: route-following trace, hub trace, oldest-first paging, one-line waits, visible URL filters'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: cargo nextest run --workspace --test integration -E 'test(dev1360) | test(dev1325) | test(hub_job_trace)'
+      result: passed
+      reason: 3 tests; one run right after rustfmt failed dev1360 and hub_job_trace in 13 ms, 5 reruns passed
+    - command: npx vitest run AgentJobs.spec AgentQueueState.spec TaskPanelActivityFilter.spec
+      result: passed
+      reason: 72 tests
+    - command: npm run -s test:smoke:agent -- ui.agent-jobs.smoke.spec.ts ui.hub.smoke.spec.ts
+      result: passed
+      reason: 22 tests
+    - command: npm test / full smoke
+      result: not_run
+      reason: targeted checks only, the merge runs the full suites
+    next: 'Owner: answer the layout question (keep / b / change), then the review reads 214dc9ebd'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
+- attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
+- attachment: before-agents-dark-1920.1ec66dc98d4906101d309711d6bbfb29.png
+- attachment: before-agents-dark-390-viewport.2dd07d49ff11508679ed20ebe2de96cc.png
+- attachment: before-agents-dark-390.2a1f751899ede394e6b8399135082a03.png
+- attachment: before-agents-light-1440.a292cd0eda4d8503f621db7b2aa0072e.png
+- attachment: before-agents-light-1920.b82a8c8fe9912ad3ca26242942d9cf30.png
+- attachment: before-agents-light-390-viewport.3027cf23249e5b9f5ebdbfa262456f13.png
+- attachment: before-agents-light-390.03f902aa7653ee50ad0bb7493ebfd9fa.png
+- attachment: after-agents-dark-1440.51c271de644ac6d00ca26260b58b3263.png
+- attachment: after-agents-dark-1920.932165733d708841782d0bd77f799bd0.png
+- attachment: after-agents-dark-390-viewport.d72d4a4c17515a23f25ae7963a337c43.png
+- attachment: after-agents-dark-390.6d68416d7300267e92202ddec3deef53.png
+- attachment: after-agents-light-1440.7952e5ba17055bdbcd3aec82f401b7ad.png
+- attachment: after-agents-light-1920.98b56b9a13f8999cf527364dde2a5d9c.png
+- attachment: after-agents-light-390-viewport.9559dc3c682d1a271d4492f5393cb830.png
+- attachment: after-agents-light-390.589eae43436f6a318fbcc1e91df18aa6.png
+- attachment: after-agents-waits-open-dark-1440.0eeff5bfd9d12545ba23337edfab88d4.png
+- attachment: after-agents-waits-open-dark-1920.358755716474808a1cf648c2060344e3.png
+- attachment: after-agents-waits-open-dark-390-viewport.d416a07a38896a9b32b3afd76f2efaf7.png
+- attachment: after-agents-waits-open-dark-390.db172bb04ff3b6c70328d869f1908782.png
+- attachment: after-agents-waits-open-light-1440.6760c84317e36eb084ffc5602176b9e5.png
+- attachment: after-agents-waits-open-light-1920.def4327e95f5f558d15053f4c9425834.png
+- attachment: after-agents-waits-open-light-390-viewport.0125b209262cbf87cd8f6e3dc31593ff.png
+- attachment: after-agents-waits-open-light-390.80466adfb6cbe9f645e7518054e64f23.png
+- attachment: after-task-panel-dark-1440.01d3fdd8813f3314b96e4a1741d2c40e.png
+- attachment: after-task-panel-dark-1920.f5a44ad4338e0b43ffcf2b4e46e23c09.png
+- attachment: after-task-panel-dark-390-viewport.d17420085445fa0e1afeb858143ff28f.png
+- attachment: after-task-panel-dark-390.4e489e49fc72dd0b8cee34a01120f84e.png
+- attachment: after-task-panel-light-1440.697ab0aa9c1a6ef918254cc09631aa0d.png
+- attachment: after-task-panel-light-1920.30fb4076de72525b19a0ca8b9f13dab2.png
+- attachment: after-task-panel-light-390-viewport.6bf4ed8f8cdea8d153497620055dd80d.png
+- attachment: after-task-panel-light-390.b2e2d9a5df3cdb0ec29f97a6826dd96a.png
+- attachment: after-trace-dark-1440.65c3acac7cff7c644c5f980d6a905d2a.png
+- attachment: after-trace-dark-1920.e2012d8092bdd4bc4b59d3c06dac0d08.png
+- attachment: after-trace-dark-390-viewport.23f4d127b2338a02ee9d6759326a51e8.png
+- attachment: after-trace-dark-390.65acc07c49cdf3fe97bba5a47f91a96e.png
+- attachment: after-trace-light-1440.108c9dfd4d476a0e5bc72087f27e3b63.png
+- attachment: after-trace-light-1920.c88a27aa2daa6c3d0eebb82992eba2c7.png
+- attachment: after-trace-light-390-viewport.e7941410a18e487802404449409b1c69.png
+- attachment: after-trace-light-390.6aad50e205898ac04bddbddf0298321e.png
+- attachment: mock-a-1440.fb882683feaad70aab7a76b925aa2884.png
+- attachment: mock-a-390.e661b26f3d342cf12f269a795229b034.png
+- attachment: mock-b-1440.b82a4bcd71aacec4079b6c9cbe3727b6.png
+- attachment: mock-b-390.725040102d741f8565df34301c932b36.png
+- attachment: mock-c-1440.8598aecf09ea0dbc20a076859ab05f24.png
+- attachment: mock-c-390.686702d3b2ffdac8b0ffe65f6e45a933.png
+- attachment: critique.52af202c2feb996f5561721eaec54154.md
+- attachment: before-task-panel-dark-1440.5e2218ce284313113a05b2ac0676bcac.png
+- attachment: before-task-panel-dark-1920.c0fccee017ddace371d37d42a348a1bc.png
+- attachment: before-task-panel-dark-390.845732fabbe167196bcb4280188bc3c5.png
+- attachment: before-task-panel-light-1440.a6e88a84dae00d43af5763c0f99b3989.png
+- attachment: before-task-panel-light-1920.70f3c83fddc250f4b13843ab78b16ac8.png
+- attachment: before-task-panel-light-390.2318b2834a36b9330aaabc977c396a99.png
+- attachment: rework-agents-dark-1440.5ce3325fd4f584bdefdfc96c050e7ed9.png
+- attachment: rework-agents-dark-1920.9dd33023491d39ab204ff3ce8f837435.png
+- attachment: rework-agents-dark-390-viewport.fb8de4ed784ab5eef7040168b3e955c1.png
+- attachment: rework-agents-dark-390.4facd3e99b8e514cec16453eae448d01.png
+- attachment: rework-agents-light-1440.bb5ec46bbb5d4645ea6a83c6db476a74.png
+- attachment: rework-agents-light-1920.3ebad529f1a70fa15e61ab26cab106da.png
+- attachment: rework-agents-light-390-viewport.043a4a18bd28a6d831ca773aa26c9216.png
+- attachment: rework-agents-light-390.599e4a07f4edb000ed325577463fafd9.png
+- attachment: rework-agents-waits-open-dark-1440.6023de374e9329ab80a101aedccdb4d9.png
+- attachment: rework-agents-waits-open-dark-1920.9275dd3e79b524af65cfb447a52719d8.png
+- attachment: rework-agents-waits-open-dark-390-viewport.0a6fa4e84dc1fc6308a5602241eecc70.png
+- attachment: rework-agents-waits-open-dark-390.4c483fba3005438989552bf52b2d8a4c.png
+- attachment: rework-agents-waits-open-light-1440.4661dd2d3f9fec2afe181692d7f24d44.png
+- attachment: rework-agents-waits-open-light-1920.1adea8f136c74d718cf7dc55e4e5b4e0.png
+- attachment: rework-agents-waits-open-light-390-viewport.a8f907b7d13e4a0a5f7c885088411cd1.png
+- attachment: rework-agents-waits-open-light-390.c5e5c9382a0748b5911f0cacfc9fff36.png
+- attachment: rework-task-panel-dark-1440.3cc09e65936027332c48960efeabf6bf.png
+- attachment: rework-task-panel-dark-1920.638c3b1016e84765e845732a0513daef.png
+- attachment: rework-task-panel-dark-390.10d8694865fb3239fd3c0f3354d80c37.png
+- attachment: rework-task-panel-light-1440.43eb911e8be025e62bae3a3d642dbe20.png
+- attachment: rework-task-panel-light-1920.4bbf519c599cf4c0206e1681b0865395.png
+- attachment: rework-task-panel-light-390.bfef8d9d0235edbaf555b6285fc7dff9.png
+- attachment: rework-trace-dark-1440.a4608da7dbd67bdc375b9b33eb321207.png
+- attachment: rework-trace-dark-1920.fe92d4cbddf84655063cd37826021005.png
+- attachment: rework-trace-dark-390-viewport.d7b4908eb56c72ea2f3ec63b8e366431.png
+- attachment: rework-trace-dark-390.5e37baebfbc64bf87ef3940ed7ceffc4.png
+- attachment: rework-trace-light-1440.9abd2cfde63719d78c0b0d390788195e.png
+- attachment: rework-trace-light-1920.8f40ba83d423e29c4d65af690abd545c.png
+- attachment: rework-trace-light-390-viewport.08e33be52ac66f0e0f531c16f914bbf8.png
+- attachment: rework-trace-light-390.c6f1e7f7e466eed6202700f14a285dbb.png
+description: |-
+  Part 2 of DEV-1358. The owner, 2026-12-12: "I want to be able to filter agents for a task id and see all the agents that worked on it and all the threads. That makes it easy to trace back. Other filters probably also make sense. Then the 'why work waits' section is huge and the first thing I see. I'm sure this can be done much smaller and more important is what's running rather than what's not."
+
+  ## Today (standards server, 2026-12-12)
+  "Why work waits" fills the top ~520 px; Running now starts below it, then Queue, History (5,351 jobs) and Profiles. History has a ticket search box but no trace across a ticket's jobs and threads.
+
+  ## Do
+  - Order: Running now, Queue, then why work waits as one line (counts per reason) that expands, then History.
+  - Ticket trace: /agents?ticket=<ID> (and a link from the task panel) lists every job on that ticket, and on its children, oldest first: profile, runner, provider and model, start and duration, outcome, cost, and the T3 Code thread link or job log.
+  - Filters for History, kept in the URL: project, ticket, profile, provider/model, status, time range.
+  - Explore two or three layouts in the design pilot first (skill ui-review), then build the one that reads best; check phone width.
+
+  ## Done when
+  - [ ] Running jobs are the first thing on the page at desktop and phone width: Running now, Queue, Why work waits, History, Profiles, in that order.
+  - [ ] Why work waits is one line when closed: the worker state, the slots, and a count per reason (for example "2 provider holds · 1 memory gate"), or "nothing holds work back"; opening it shows today's per-folder detail. On a hub each folder's reasons add up in the line.
+  - [ ] /agents?ticket=STD-887 shows all of STD-887's jobs and those of its children (and their children), oldest first, each with profile, runner, provider and model, start, duration, outcome, cost, and a link to its T3 Code thread (t3 jobs whose log names one) or its job log (the drawer). Jobs under an old ID of a moved ticket count. A ticket with no jobs says so; a failed read shows the error with a retry.
+  - [ ] History filters: project, ticket, profile, provider, model, status (All / Failed / Completed) and time range (24 hours, 7 days, 30 days, all). Each one set is in the URL (`project`, `ticket`, `agent`, `provider`, `model`, `status`, `range`, `q`); a reload or a shared link shows the same list. With `ticket` set History is the trace above; without it History stays newest first with failures first on All.
+  - [ ] `GET /api/jobs` takes `project`, `provider`, `model`, `since` (RFC 3339) and `children=true` (with `ticket_id`); an invalid `since` is a 400. It lists `providers` and `models` for the selects, and with `threads=true` the T3 Code links per job (`thread_links`). Rust types, `view/api/types.ts`, `docs/openapi.json` and the help agree.
+  - [ ] The task panel's timeline links to the ticket's trace ("All jobs on the Agents page").
+  - [ ] Screenshots before and after, light and dark, at 1920, 1440 and 390 px are attached.
+tags:
+- web-ui
+- ui
+- review-returned
+history:
+- at: 2026-12-12T19:32:22.449074+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T19:33:18.045067+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T19:33:19.346183+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
+- at: 2026-12-12T19:34:49.046494+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -3 lines
+- at: 2026-12-12T19:53:35.694785+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-12T19:53:36.420776+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
+- at: 2026-12-12T19:53:36.525911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-dark-1920.1ec66dc98d4906101d309711d6bbfb29.png
+- at: 2026-12-12T19:53:36.629737+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-dark-390-viewport.2dd07d49ff11508679ed20ebe2de96cc.png
+- at: 2026-12-12T19:53:36.735137+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-dark-390.2a1f751899ede394e6b8399135082a03.png
+- at: 2026-12-12T19:53:36.831482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-light-1440.a292cd0eda4d8503f621db7b2aa0072e.png
+- at: 2026-12-12T19:53:36.939686+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-light-1920.b82a8c8fe9912ad3ca26242942d9cf30.png
+- at: 2026-12-12T19:53:37.035575+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-light-390-viewport.3027cf23249e5b9f5ebdbfa262456f13.png
+- at: 2026-12-12T19:53:37.128540+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-agents-light-390.03f902aa7653ee50ad0bb7493ebfd9fa.png
+- at: 2026-12-12T19:53:37.218499+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-dark-1440.51c271de644ac6d00ca26260b58b3263.png
+- at: 2026-12-12T19:53:37.326869+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-dark-1920.932165733d708841782d0bd77f799bd0.png
+- at: 2026-12-12T19:53:37.414270+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-dark-390-viewport.d72d4a4c17515a23f25ae7963a337c43.png
+- at: 2026-12-12T19:53:37.502391+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-dark-390.6d68416d7300267e92202ddec3deef53.png
+- at: 2026-12-12T19:53:37.598953+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-light-1440.7952e5ba17055bdbcd3aec82f401b7ad.png
+- at: 2026-12-12T19:53:37.692248+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-light-1920.98b56b9a13f8999cf527364dde2a5d9c.png
+- at: 2026-12-12T19:53:37.783516+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-light-390-viewport.9559dc3c682d1a271d4492f5393cb830.png
+- at: 2026-12-12T19:53:37.886026+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-light-390.589eae43436f6a318fbcc1e91df18aa6.png
+- at: 2026-12-12T19:53:37.988381+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-waits-open-dark-1440.0eeff5bfd9d12545ba23337edfab88d4.png
+- at: 2026-12-12T19:53:38.077596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-waits-open-dark-1920.358755716474808a1cf648c2060344e3.png
+- at: 2026-12-12T19:53:38.178801+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-waits-open-dark-390-viewport.d416a07a38896a9b32b3afd76f2efaf7.png
+- at: 2026-12-12T19:53:38.276752+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-waits-open-dark-390.db172bb04ff3b6c70328d869f1908782.png
+- at: 2026-12-12T19:53:38.373991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-waits-open-light-1440.6760c84317e36eb084ffc5602176b9e5.png
+- at: 2026-12-12T19:53:38.470212+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-waits-open-light-1920.def4327e95f5f558d15053f4c9425834.png
+- at: 2026-12-12T19:53:38.567223+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-waits-open-light-390-viewport.0125b209262cbf87cd8f6e3dc31593ff.png
+- at: 2026-12-12T19:53:38.662820+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-agents-waits-open-light-390.80466adfb6cbe9f645e7518054e64f23.png
+- at: 2026-12-12T19:53:38.754928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-panel-dark-1440.01d3fdd8813f3314b96e4a1741d2c40e.png
+- at: 2026-12-12T19:53:38.839816+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-panel-dark-1920.f5a44ad4338e0b43ffcf2b4e46e23c09.png
+- at: 2026-12-12T19:53:38.933983+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-panel-dark-390-viewport.d17420085445fa0e1afeb858143ff28f.png
+- at: 2026-12-12T19:53:39.019896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-panel-dark-390.4e489e49fc72dd0b8cee34a01120f84e.png
+- at: 2026-12-12T19:53:39.122599+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-panel-light-1440.697ab0aa9c1a6ef918254cc09631aa0d.png
+- at: 2026-12-12T19:53:39.229572+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-panel-light-1920.30fb4076de72525b19a0ca8b9f13dab2.png
+- at: 2026-12-12T19:53:39.335848+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-panel-light-390-viewport.6bf4ed8f8cdea8d153497620055dd80d.png
+- at: 2026-12-12T19:53:39.439768+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-task-panel-light-390.b2e2d9a5df3cdb0ec29f97a6826dd96a.png
+- at: 2026-12-12T19:53:39.531527+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-trace-dark-1440.65c3acac7cff7c644c5f980d6a905d2a.png
+- at: 2026-12-12T19:53:39.619278+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-trace-dark-1920.e2012d8092bdd4bc4b59d3c06dac0d08.png
+- at: 2026-12-12T19:53:39.721640+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-trace-dark-390-viewport.23f4d127b2338a02ee9d6759326a51e8.png
+- at: 2026-12-12T19:53:39.812297+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-trace-dark-390.65acc07c49cdf3fe97bba5a47f91a96e.png
+- at: 2026-12-12T19:53:39.891536+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-trace-light-1440.108c9dfd4d476a0e5bc72087f27e3b63.png
+- at: 2026-12-12T19:53:39.971610+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-trace-light-1920.c88a27aa2daa6c3d0eebb82992eba2c7.png
+- at: 2026-12-12T19:53:40.063992+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-trace-light-390-viewport.e7941410a18e487802404449409b1c69.png
+- at: 2026-12-12T19:53:40.144035+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-trace-light-390.6aad50e205898ac04bddbddf0298321e.png
+- at: 2026-12-12T19:53:40.228969+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-a-1440.fb882683feaad70aab7a76b925aa2884.png
+- at: 2026-12-12T19:53:40.324366+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-a-390.e661b26f3d342cf12f269a795229b034.png
+- at: 2026-12-12T19:53:40.416199+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-b-1440.b82a4bcd71aacec4079b6c9cbe3727b6.png
+- at: 2026-12-12T19:53:40.500743+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-b-390.725040102d741f8565df34301c932b36.png
+- at: 2026-12-12T19:53:40.583691+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-c-1440.8598aecf09ea0dbc20a076859ab05f24.png
+- at: 2026-12-12T19:53:40.673259+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:mock-c-390.686702d3b2ffdac8b0ffe65f6e45a933.png
+- at: 2026-12-12T19:53:40.758477+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:critique.52af202c2feb996f5561721eaec54154.md
+- at: 2026-12-12T19:54:20.350123+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T20:01:17.751151+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-blocked
+- at: 2026-12-12T20:01:25.647731+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-blocked
+    new: web-ui, ui, review-returned
+- at: 2026-12-12T20:02:31.492065+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T20:14:00.650420+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-panel-dark-1440.5e2218ce284313113a05b2ac0676bcac.png
+- at: 2026-12-12T20:14:00.763483+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-panel-dark-1920.c0fccee017ddace371d37d42a348a1bc.png
+- at: 2026-12-12T20:14:00.869935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-panel-dark-390.845732fabbe167196bcb4280188bc3c5.png
+- at: 2026-12-12T20:14:00.967319+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-panel-light-1440.a6e88a84dae00d43af5763c0f99b3989.png
+- at: 2026-12-12T20:14:01.060719+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-panel-light-1920.70f3c83fddc250f4b13843ab78b16ac8.png
+- at: 2026-12-12T20:14:01.152394+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-task-panel-light-390.2318b2834a36b9330aaabc977c396a99.png
+- at: 2026-12-12T20:14:01.245261+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-dark-1440.5ce3325fd4f584bdefdfc96c050e7ed9.png
+- at: 2026-12-12T20:14:01.360710+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-dark-1920.9dd33023491d39ab204ff3ce8f837435.png
+- at: 2026-12-12T20:14:01.466180+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-dark-390-viewport.fb8de4ed784ab5eef7040168b3e955c1.png
+- at: 2026-12-12T20:14:01.569604+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-dark-390.4facd3e99b8e514cec16453eae448d01.png
+- at: 2026-12-12T20:14:01.673730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-light-1440.bb5ec46bbb5d4645ea6a83c6db476a74.png
+- at: 2026-12-12T20:14:01.778399+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-light-1920.3ebad529f1a70fa15e61ab26cab106da.png
+- at: 2026-12-12T20:14:01.877730+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-light-390-viewport.043a4a18bd28a6d831ca773aa26c9216.png
+- at: 2026-12-12T20:14:01.973904+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-light-390.599e4a07f4edb000ed325577463fafd9.png
+- at: 2026-12-12T20:14:02.069543+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-waits-open-dark-1440.6023de374e9329ab80a101aedccdb4d9.png
+- at: 2026-12-12T20:14:02.172626+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-waits-open-dark-1920.9275dd3e79b524af65cfb447a52719d8.png
+- at: 2026-12-12T20:14:02.281839+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-waits-open-dark-390-viewport.0a6fa4e84dc1fc6308a5602241eecc70.png
+- at: 2026-12-12T20:14:02.394981+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-waits-open-dark-390.4c483fba3005438989552bf52b2d8a4c.png
+- at: 2026-12-12T20:14:02.514392+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-waits-open-light-1440.4661dd2d3f9fec2afe181692d7f24d44.png
+- at: 2026-12-12T20:14:02.621555+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-waits-open-light-1920.1adea8f136c74d718cf7dc55e4e5b4e0.png
+- at: 2026-12-12T20:14:02.722715+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-waits-open-light-390-viewport.a8f907b7d13e4a0a5f7c885088411cd1.png
+- at: 2026-12-12T20:14:02.832879+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-agents-waits-open-light-390.c5e5c9382a0748b5911f0cacfc9fff36.png
+- at: 2026-12-12T20:14:02.954127+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-task-panel-dark-1440.3cc09e65936027332c48960efeabf6bf.png
+- at: 2026-12-12T20:14:03.063198+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-task-panel-dark-1920.638c3b1016e84765e845732a0513daef.png
+- at: 2026-12-12T20:14:03.180673+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-task-panel-dark-390.10d8694865fb3239fd3c0f3354d80c37.png
+- at: 2026-12-12T20:14:03.286652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-task-panel-light-1440.43eb911e8be025e62bae3a3d642dbe20.png
+- at: 2026-12-12T20:14:03.384625+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-task-panel-light-1920.4bbf519c599cf4c0206e1681b0865395.png
+- at: 2026-12-12T20:14:03.505468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-task-panel-light-390.bfef8d9d0235edbaf555b6285fc7dff9.png
+- at: 2026-12-12T20:14:03.623139+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-trace-dark-1440.a4608da7dbd67bdc375b9b33eb321207.png
+- at: 2026-12-12T20:14:03.733091+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-trace-dark-1920.fe92d4cbddf84655063cd37826021005.png
+- at: 2026-12-12T20:14:03.849034+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-trace-dark-390-viewport.d7b4908eb56c72ea2f3ec63b8e366431.png
+- at: 2026-12-12T20:14:03.943252+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-trace-dark-390.5e37baebfbc64bf87ef3940ed7ceffc4.png
+- at: 2026-12-12T20:14:04.040130+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-trace-light-1440.9abd2cfde63719d78c0b0d390788195e.png
+- at: 2026-12-12T20:14:04.149581+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-trace-light-1920.8f40ba83d423e29c4d65af690abd545c.png
+- at: 2026-12-12T20:14:04.258893+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-trace-light-390-viewport.08e33be52ac66f0e0f531c16f914bbf8.png
+- at: 2026-12-12T20:14:04.360203+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:rework-trace-light-390.c6f1e7f7e466eed6202700f14a285dbb.png
+- at: 2026-12-12T20:15:00.203400+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

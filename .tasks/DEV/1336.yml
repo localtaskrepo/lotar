@@ -1,11 +1,10 @@
 title: 'Project stats take 5–10 s on every call: /api/projects/stats does a full scan each time'
-status: HelpNeeded
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-12-11T20:09:22.277206+00:00
-modified: 2026-12-12T00:32:31.818739+00:00
+modified: 2026-12-12T18:18:55.644443+00:00
 relationships:
   depends_on:
   - DEV-1321
@@ -16,6 +15,7 @@ relationships:
   - DEV-21
   - DEV-1337
   - DEV-1340
+  - DEV-1354
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:52:13.073069+00:00
@@ -147,6 +147,14 @@ comments:
     choice:
     - live-verify
     note: 'Done criteria met, checked by triage 2026-12-12: `curl https://standards.pyxzl.net/api/projects/stats?project=LOCA` three times: 66, 69 and 64 ms (HTTP 200); release v0.16.15 (`v0.16.15` contains `020ab887c`, DEV-1321 Done, installed lotar 0.16.15). Target was under 200 ms. Please write this measurement into Done when box 2 and close.'
+- date: 2026-12-12T18:18:48.884223+00:00
+  author: claude
+  text: |-
+    Done: both done criteria met on 0.16.15, as triage's answer says (DEV-1354).
+
+    - Live: `curl https://standards.pyxzl.net/api/projects/stats?project=LOCA` 66, 69, 64 ms (triage, 00:32Z) and 81, 95, 119 ms (18:20Z); target under 200 ms
+    - Fixture: 95 ms cold, 26 ms warm (comment #3)
+    - Measurement written into Done when; reopen if it regresses
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7d85ff6258f417ac45faee81c4825e36d1919a7d4fd219f731a8b5517d6d529
 description: |-
@@ -159,11 +167,10 @@ description: |-
 
   ## Done when
 
-  - [ ] A test or bench on a fixture the size of LOCA (about 1,200 tickets) answers under 100 ms warm and under 1 s cold.
-  - [ ] After the release, a live check on the standards server answers under 200 ms. Write the measurement here.
+  - [x] A test or bench on a fixture the size of LOCA (about 1,200 tickets) answers under 100 ms warm and under 1 s cold.
+  - [x] After the release, a live check on the standards server answers under 200 ms. Write the measurement here. Measured on 0.16.15: 66, 69 and 64 ms (triage, 2026-12-12 00:32Z); 81, 95 and 119 ms (2026-12-12 18:20Z, `curl https://standards.pyxzl.net/api/projects/stats?project=LOCA`).
 tags:
 - backend
-- live-pending
 history:
 - at: 2026-12-11T20:09:27.179847+00:00
   actor: claude
@@ -282,3 +289,27 @@ history:
   - field: status
     old: Merging
     new: HelpNeeded
+- at: 2026-12-12T18:17:44.088553+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1354"]}'
+- at: 2026-12-12T18:18:48.472710+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+  - field: tags
+    old: backend, live-pending
+    new: backend
+- at: 2026-12-12T18:18:50.004528+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-12-12T18:18:55.644443+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox

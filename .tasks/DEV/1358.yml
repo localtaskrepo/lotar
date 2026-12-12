@@ -1,0 +1,98 @@
+title: Snappier web UI and a clearer Agents page
+status: Todo
+priority: High
+type: Epic
+reporter: claude
+assignee: '@fix'
+created: 2026-12-12T19:31:49.730858+00:00
+modified: 2026-12-12T20:10:59.599174+00:00
+relationships:
+  related:
+  - DEV-1208
+  - DEV-1335
+  - DEV-1355
+  children:
+  - DEV-1359
+  - DEV-1360
+  - DEV-1361
+  - DEV-1362
+  - DEV-1363
+  - DEV-1364
+  - DEV-1365
+  - DEV-1366
+  - DEV-1367
+comments:
+- date: 2026-12-12T19:31:50.789521+00:00
+  author: automation
+  text: 'No @fix job: DEV-1358 is an Epic: it groups child tickets, and lotar starts no agent job for it.'
+description: |-
+  The owner, 2026-12-12: "today we should anyway do a general performance review of the UI and see if we can't make it also feel snappier and more responsive", starting with the agents page. He chose "File all four" for the plan below (2026-12-12).
+
+  ## Children
+  1. UI performance review: every page at desktop and phone width, fixes, perf budget per page.
+  2. Agents page: running work first, a compact "why work waits", a ticket trace (all jobs and T3 threads of a ticket), more filters.
+  3. Research: fewer model-specific agent profiles (named models, one review profile, extends).
+  4. Live work shown on tickets everywhere a ticket appears.
+
+  Related: DEV-1335 (server performance epic), DEV-1355 (board on a phone), DEV-1208 (provider registry).
+
+  ## Done when
+  - [ ] Every child is done.
+tags:
+- web-ui
+history:
+- at: 2026-12-12T19:31:50.302928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208","DEV-1335","DEV-1355"]}'
+- at: 2026-12-12T19:31:50.724513+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T19:32:18.754587+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1359"]}'
+- at: 2026-12-12T19:32:21.438960+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1360"]}'
+- at: 2026-12-12T19:32:24.169584+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1361"]}'
+- at: 2026-12-12T19:32:27.900794+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1362"]}'
+- at: 2026-12-12T20:10:50.307916+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1363"]}'
+- at: 2026-12-12T20:10:53.126999+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1364"]}'
+- at: 2026-12-12T20:10:55.298869+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1365"]}'
+- at: 2026-12-12T20:10:57.561+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1366"]}'
+- at: 2026-12-12T20:10:59.599174+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1367"]}'

@@ -1,0 +1,273 @@
+title: 'Web UI performance review: measure every page at desktop and phone width, fix the worst, budget each page'
+status: Reviewing
+priority: High
+type: Chore
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-12T19:32:18.377841+00:00
+modified: 2026-12-12T20:12:21.836492+00:00
+relationships:
+  related:
+  - DEV-1341
+  - DEV-1355
+  - DEV-1363
+  - DEV-1364
+  - DEV-1365
+  - DEV-1366
+  - DEV-1367
+  - DEV-1362
+  parent: DEV-1358
+comments:
+- date: 2026-12-12T20:11:29.336052+00:00
+  author: claude
+  text: |-
+    Before/after on standards (7,500 tickets, 8 projects): no page asks twice on load any more; the slow ones are filed.
+
+    Requests on load / repeated / first data. "Before" is main's build at 1280 px. "After" is this build at 1280 px, with 390 px in brackets. Agents were running during the "after" runs, so its times are noisy; the quiet run came first.
+
+    | Page | Before | After |
+    |---|---|---|
+    | Tasks | 15 / 5 / 0.82 s | 10 / 0 / 0.84 s (20*, 3.3 s) |
+    | Tasks, all projects | 31 / 4 / 1.85 s | 30 / 0 / 1.83 s (DEV-1363) |
+    | Board | 16 / 5 / 1.83 s | 10 / 0 / 0.79 s (11, 3.3 s) |
+    | Sprints | 38 / 10 / 3.8 s | 16 / 0 / 1.3 s (DEV-1367) |
+    | Releases | 10 / 2 / 0.84 s | 7 / 0 / 0.33 s |
+    | Calendar | 14 / 4 | 9 / 0 / 0.19 s |
+    | Dependencies | 11 / 2 | 9 / 0 / 0.30-0.81 s |
+    | Insights | 23 / 6 | 10 / 0 / 0.19 s, 5.2 MB (DEV-1364) |
+    | Agents | 10 / 1 / 0.82 s | 8-9 / 0 / 0.32 s |
+    | Automations | 8 / 0 | 8-9 / 0, 1.1 MB (DEV-1366) |
+    | Sync | 12 / 2 | 9 / 0 / 0.80 s |
+    | Scan | 6 / 0 | 6 / 0 / 0.09 s |
+    | Config | 9 / 1 | 8 / 0 / 0.31 s |
+    | Task panel | 20 / 3 | 17 / 0 / 0.29 s |
+
+    \* The 390 px repeats all follow SSE task updates, not the page load (DEV-1365).
+
+    - Fixes: the API client shares identical in-flight GETs (`view/api/client.ts`). The project list is reused for 2 s (`useProjects.ts`), sprints are reused when loaded less than 2 s ago (`useSprints.ts`, `'recent'`), and releases ask once after the stream opens (`useReleases.ts`). Sprint task pages load in parallel (`SprintsList.vue`). Tasks and Board load projects and sprints together.
+    - Perf budget (`smoke/tests/perf.budgets.smoke.spec.ts`): all 14 pages, each with 1 s to first data, a request count, and 0 repeated URLs. It passes on the debug build; dependencies takes 1.3-2.3 s there, untimed.
+    - Filed under DEV-1358: DEV-1363 (all-projects list), DEV-1364 (insights 5.2 MB), DEV-1365 (SSE refetch storms), DEV-1366 (automation/show 1.1 MB), DEV-1367 (sprints load Done).
+    - Screenshots: 18 sheets (6 pages × 1920/1440/390), each with before/after in light and dark. Nothing visible changed.
+- date: 2026-12-12T20:11:38.648288+00:00
+  author: claude
+  text: |-
+    Done: every page loads without asking twice, the perf budget covers all 14 pages, and the slow ones are filed as DEV-1363..1367.
+
+    - Commit `1527c0667`. It merges cleanly with main (`git merge-tree --write-tree main HEAD`), and main has no newer commits on these files.
+    - Overlap: `agent/DEV-1355` conflicts in `smoke/tests/perf.budgets.smoke.spec.ts` and `docs/developers/performance-budgets.md` (both edit PAGES). `useCompletionPolicy.ts`, `useConfig.ts` and their specs are copied unchanged from `agent/DEV-1355` `76ff8f3aa`, so they merge cleanly.
+    - The request counts in the budget are from this branch. DEV-1355's board pages page Done separately and need their own counts after the rebase.
+    - Not met here: all-projects tasks (DEV-1363) and sprints (DEV-1367) are over 1 s on standards. Each has a child ticket that says why.
+  report:
+    commits:
+    - hash: 1527c0667
+      what: no repeated requests on page load, every page in the perf budget
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts
+      result: passed
+      reason: 155 files, 1756 tests
+    - command: LOTAR_BINARY_PATH=target/debug/lotar npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: debug build, times untimed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review and merge; if DEV-1355 lands first, rebase and merge its board pages and doneRows into the PAGES table, then rerun the perf spec for the counts
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35f85e72f06f20437445956499d850c78cb99235bebd0f01128ad2ee8ba18c53
+- attachment: boards-1440.d8f59f089a6c7be8f5b7d736b5bb55e2.png
+- attachment: boards-1920.c3db160eb7979dbe58cfa086376d26bc.png
+- attachment: boards-390.50a7718d62aa7fb25a87424b3fabd928.png
+- attachment: calendar-1440.b677f41f055bed1299d2cf1b90c7581c.png
+- attachment: calendar-1920.7731e21eb034093fa664f4030e879288.png
+- attachment: calendar-390.e8f18bdca453232185c54a7f56eae12f.png
+- attachment: releases-1440.e70d530ae647e9509726fce017c84918.png
+- attachment: releases-1920.4ee24788460f1c9ed9b16ffdf1a92fd4.png
+- attachment: releases-390.23a6dc8617e8902842e0723159007571.png
+- attachment: sprints-1440.12c7a692622da13fbbab82c2b0fe5db9.png
+- attachment: sprints-1920.f5f70d48f0048a2bf69c43880041a528.png
+- attachment: sprints-390.e001e44a7a3ff3cdfc91f6324ebc52cb.png
+- attachment: task-panel-1440.c8628b2b1c1e1d81ed7ec22e5b2535c1.png
+- attachment: task-panel-1920.ae2ae89dc1cc67ee2ca736703c68ad9e.png
+- attachment: task-panel-390.ad72d2e334d273038b0ce1931e15328d.png
+- attachment: tasks-1440.7cfc9560a212c25d89dd58c68d106afc.png
+- attachment: tasks-1920.85389a85d427bec36a3c06182fb8f98e.png
+- attachment: tasks-390.5da0e7d5d44d72e4c77562f5558540f2.png
+description: |-
+  Part 1 of DEV-1358 (owner 2026-12-12: "a general performance review of the UI ... make it also feel snappier and more responsive"; plan approved, "File all four").
+
+  ## Do
+  - On the standards server (port 19305, ~7,500 tickets in 8 projects), measure each page (Tasks, Boards, Sprints, Releases, Calendar, Dependencies, Insights, Agents, Automations, Sync, Scan, Config, task panel) at 1280 px and phone width: API requests and KB, duplicate requests, time to first data and to settled, long main-thread tasks, DOM size, and the cost of the SSE updates while agents run.
+  - Seen already: every page asks /api/projects/list up to three times and each project's /api/config/show twice; /boards pages through all Done tickets (DEV-1355, fixed separately).
+  - Fix the worst offenders in this ticket where each fix is small; file the larger ones as children of DEV-1358.
+  - Extend the perf budget (DEV-1341) with each page's request count and first-data time, so a regression fails CI.
+  - Write the before/after table into this ticket.
+
+  ## Done when
+  - [ ] Every page shows first data in under 1 s on the standards server at normal agent load, or has a filed child ticket that says why not.
+  - [ ] No page sends the same request twice on load.
+  - [ ] The perf budget covers every page.
+tags:
+- web-ui
+- ui
+history:
+- at: 2026-12-12T19:32:19.424364+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1341","DEV-1355"]}'
+- at: 2026-12-12T19:32:19.775868+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T19:32:43.970729+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T19:32:46.618588+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35f85e72f06f20437445956499d850c78cb99235bebd0f01128ad2ee8ba18c53
+- at: 2026-12-12T20:10:19.954405+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-1440.d8f59f089a6c7be8f5b7d736b5bb55e2.png
+- at: 2026-12-12T20:10:20.063558+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-1920.c3db160eb7979dbe58cfa086376d26bc.png
+- at: 2026-12-12T20:10:20.162725+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:boards-390.50a7718d62aa7fb25a87424b3fabd928.png
+- at: 2026-12-12T20:10:20.264698+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-1440.b677f41f055bed1299d2cf1b90c7581c.png
+- at: 2026-12-12T20:10:20.379089+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-1920.7731e21eb034093fa664f4030e879288.png
+- at: 2026-12-12T20:10:20.481769+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:calendar-390.e8f18bdca453232185c54a7f56eae12f.png
+- at: 2026-12-12T20:10:20.583615+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-1440.e70d530ae647e9509726fce017c84918.png
+- at: 2026-12-12T20:10:20.689520+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-1920.4ee24788460f1c9ed9b16ffdf1a92fd4.png
+- at: 2026-12-12T20:10:20.798829+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-390.23a6dc8617e8902842e0723159007571.png
+- at: 2026-12-12T20:10:20.895427+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-1440.12c7a692622da13fbbab82c2b0fe5db9.png
+- at: 2026-12-12T20:10:20.993236+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-1920.f5f70d48f0048a2bf69c43880041a528.png
+- at: 2026-12-12T20:10:21.110676+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-390.e001e44a7a3ff3cdfc91f6324ebc52cb.png
+- at: 2026-12-12T20:10:21.227331+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-1440.c8628b2b1c1e1d81ed7ec22e5b2535c1.png
+- at: 2026-12-12T20:10:21.335596+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-1920.ae2ae89dc1cc67ee2ca736703c68ad9e.png
+- at: 2026-12-12T20:10:21.454563+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-panel-390.ad72d2e334d273038b0ce1931e15328d.png
+- at: 2026-12-12T20:10:21.572050+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-1440.7cfc9560a212c25d89dd58c68d106afc.png
+- at: 2026-12-12T20:10:21.675635+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-1920.85389a85d427bec36a3c06182fb8f98e.png
+- at: 2026-12-12T20:10:21.779748+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-390.5da0e7d5d44d72e4c77562f5558540f2.png
+- at: 2026-12-12T20:10:22.087699+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, ui
+- at: 2026-12-12T20:10:50.308021+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1363"]}'
+- at: 2026-12-12T20:10:53.127128+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1364"]}'
+- at: 2026-12-12T20:10:55.298990+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1365"]}'
+- at: 2026-12-12T20:10:57.561126+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1366"]}'
+- at: 2026-12-12T20:10:59.599293+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1367"]}'
+- at: 2026-12-12T20:12:00.398660+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T20:12:21.836492+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1362"]}'

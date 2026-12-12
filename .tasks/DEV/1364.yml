@@ -1,0 +1,51 @@
+title: 'Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server'
+status: InProgress
+priority: High
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-12T20:10:52.771667+00:00
+modified: 2026-12-12T20:19:34.094351+00:00
+relationships:
+  related:
+  - DEV-1359
+  parent: DEV-1358
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
+description: |-
+  Found by DEV-1359 on standards: the Insights page asks `/api/tasks/list?include=history` for the whole project, 5.2 MB at 1280 and 390 px, and computes every chart in the browser. First data shows quickly (a loader, then 1.8-2.4 s to settle), but the transfer dominates on a phone.
+
+  Do: an insights endpoint that returns the aggregated series (per lens and period) instead of every ticket with history.
+
+  ## Done when
+  - [ ] `GET /api/insights` takes the task-list filters plus `period` (7d, 30d, 90d, 180d, 365d, all; default 30d) or `from`+`to` (local days, both needed, `to` inclusive) and `tz` (IANA zone for days, weeks and months; default the server's). It answers the range, the previous range (none for all time), the buckets, the open tasks as slim rows (no history, comments or description), the tasks completed in the range (id, title, assignee, done and cycle time), and every count, percentile, series and breakdown the seven lenses show. A bad `period`, `from`/`to` or `tz` is a 400.
+  - [ ] The numbers match what the browser computed before: done, started, reopened and time-in-status come from the same history rules (initial status inferred per project, configured first status as fallback; each task's own done states).
+  - [ ] The Insights page asks this endpoint once per load and once per filter or period change; it no longer asks `tasks/list?include=history`. Task events reload it at most once every 2 s; a reconnect reloads it. A failed load keeps the last answer and shows the error with Retry.
+  - [ ] Every lens (Overview, Delivery, Team, Planning, Quality, Agents, My work) shows the same charts, tables and drill-downs as before.
+  - [ ] On a standards-sized folder the answer for one project and 30 days is under 200 KB, and the page settles under 1 s; the perf budget's insights page carries its new request count and a size budget for the endpoint.
+  - [ ] `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and the help docs describe the endpoint.
+tags:
+- web-ui
+- perf
+history:
+- at: 2026-12-12T20:10:53.766504+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T20:15:47.754150+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T20:15:49.453210+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
+- at: 2026-12-12T20:19:34.094351+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines

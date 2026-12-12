@@ -1,0 +1,449 @@
+title: A review job's own 'Review:' comment counts as its verdict when the reviewer forgot the tag
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-12T19:12:35.306924+00:00
+modified: 2026-12-12T20:19:34.601478+00:00
+relationships:
+  related:
+  - DEV-1088
+  - DEV-1357
+comments:
+- date: 2026-12-12T19:23:09.540162+00:00
+  author: claude
+  text: |-
+    A completed review job now gets `review-passed`/`review-blocked` from its own "Review:" comment when it forgot the tag.
+
+    - New `crates/lotar-agent/src/services/agent_job_service/verdict.rs`; `finalize_job` runs it just before the `job_completed` rules, completed jobs only.
+    - Review job = profile name contains `review` (as the queue's kinds). Its own comments = posted since the job started, by the job's reporter name (`LOTAR_DEFAULT_REPORTER` of the profile, else the agent; t3: the provider's agent). Earlier jobs, other agents, people: never count. A `command` profile with no reporter takes no verdict from comments.
+    - Matches the first line: `Review: passed`, `Review: nothing to review` → passed; `Review: blocking` (or `blocked`) → blocked; bold/heading forms too; `lotar comment --review pass|block` too.
+    - Blocking wins: a blocking comment adds `review-blocked` next to a `review-passed` tag; a passed comment adds nothing to a `review-blocked` tag. Neither: tags unchanged, so `review-no-verdict` follows as before. A failed write is logged on the job; the rules then run on the ticket as it is.
+    - Tests: unit tests in `verdict.rs`; `crates/lotar-lib/tests/dev1356_review_comment_verdict_test.rs` runs three jobs: pass comment → Done, blocking comment → InProgress/rework, older pass comment by the same reviewer → `review-no-verdict`.
+    - Docs: `docs/help/agent.md` (Status and assignee during a job), `docs/help/automation.md`.
+    - Follow-up: [STD-950](https://standards.pyxzl.net/task/STD-950) (Blocked, waits on DEV-1356) updates standards `configs/lotar/automation.yml` and the review prompts after release.
+    - Overlap: none with main (`git merge-tree` clean, no new commits on the touched files); told the DEV-1357 thread about the 4 lines in `finalize.rs`.
+    - Predicts: reviews that comment a verdict without the tag no longer get a second turn or reach mallox; STD-569's weekly count of such misses drops to 0.
+    - Must not change: a review with neither tag nor verdict comment still gets one more turn, then mallox; a person's or earlier job's "Review: passed" never merges.
+    - Check on: the week after the release, in STD-950's check.
+  report:
+    commits:
+    - hash: 86185533b
+      what: 'review job takes its verdict tag from its own Review: comment'
+    checks:
+    - command: cargo nextest run -p lotar-agent verdict
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev1356
+      result: passed
+      reason: fails with the new step disabled, passes with it
+    - command: cargo nextest run -p lotar-agent agent_job_service
+      result: passed
+      reason: 267 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/review|shipped_agent_team|dev605|dev320/)'
+      result: passed
+      reason: 116 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge; after the release STD-950 moves the standards prompts to the comment form
+- date: 2026-12-12T19:29:29.011166+00:00
+  author: codex
+  text: |-
+    Review: blocking. A comment the ending job did not post can queue a merge.
+
+    - `crates/lotar-agent/src/services/agent_job_service/verdict.rs:49` matches reporter and time. In an isolated CLI run, a separate process posted `Review: passed` under the same reporter while a silent review job ran. The job moved the ticket to `Merging`. Record the posting job's identity at comment creation and require it to match at completion. Add this same-reporter regression to the older-comment test.
+    - `verdict.rs:60` only checks the profile name. A job on a `Reviewing` ticket using profile `checker` posted its own pass and got `review-no-verdict`, although existing detection in `profile.rs:340` recognizes that stage. Reuse the review classification and retain it for finalization.
+    - `verdict.rs:38` treats any prefix match as a verdict. `Review: passed over the implementation without deciding` moved the test ticket to `Merging`. Require an explicit verdict marker with an end-of-line or supported punctuation delimiter.
+    - `verdict.rs:99` checks for blocking and clones all tags before the update acquires its lock. A `review-blocked` written in that gap can be replaced by the stale list plus `review-passed`. Check precedence and add the inferred tag to the current tags under the same lock.
+    - Reviewed the diff and main history, DEV-1088, DEV-1357, the STD-567/STD-569 decision and active standards rules, and the STD-950 release follow-up. Setup, lint and all 403 targeted tests passed. Full suites are for merge.
+  report:
+    commits:
+    - hash: 86185533b
+      what: reviewed comment-to-verdict change
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:rust:agent -- -E 'test(/agent_job_service|dev1356|review|shipped_agent_team|dev605|dev320/)'
+      result: passed
+      reason: 403 tests
+    - command: isolated CLI verdict scenarios
+      result: failed
+      reason: foreign comment and ordinary prose queued merge, Reviewing-stage job lost its verdict
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Rework verdict attribution, review detection, parsing, and tag mutation, then rerun targeted checks
+- date: 2026-12-12T19:37:10.020200+00:00
+  author: claude
+  text: |-
+    Rework: all 4 review findings fixed (amended).
+
+    1. **Same-reporter comment**: comments now store the posting job's id (`job`), set when the job's own agent comments on its own ticket (LOTAR_AGENT_JOB_ID + matching LOTAR_TICKET_ID, not from automation commands). Only `job == this job` counts, not reporter plus time. Test: REV-3 (earlier pass) and REV-4 (another process posts `Review: passed` as the same reporter during the job) both stay Reviewing with review-no-verdict. I checked that REV-3 fails when author matching is put back. REST field added in types.rs, types.ts, openapi.json and comment.md.
+    2. **Classification**: uses `is_review_job`, so a Review/Reviewing stage counts too. Test: profile `checker` on a Reviewing ticket goes Done.
+    3. **Delimiter**: the verdict word must end the line or be followed by punctuation. `Review: passed over the implementation…` gives none (unit test and REV-6).
+    4. **Tag race**: the tag is added to the freshly read tags and written with `expected_modified`. A conflict re-reads and checks precedence again (up to 5 tries). Unit test for the precedence.
+
+    Limit: a `t3` review job gets no LOTAR_AGENT_JOB_ID, so it takes no verdict from comments (documented in agent.md).
+  report:
+    commits:
+    - hash: 2ea940a4d
+      what: DEV-1356 review comment verdict, reworked
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_job_service
+      result: passed
+    - command: cargo nextest run -p lotar-tasks -p lotar-lib -E 'test(/comment|review|dev1356|dev320|shipped_agent_team/)'
+      result: passed
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: targeted checks only, merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: re-review 2ea940a4d; STD-950 then updates the shipped prompts
+- date: 2026-12-12T19:45:33.722175+00:00
+  author: codex
+  text: |-
+    Review: blocking. The rework can still queue a merge from an ambiguous verdict, and T3 reviews cannot use their own comments.
+
+    - `crates/lotar-agent/src/services/agent_job_service/verdict.rs:28`: In isolated CLI jobs, `Review: passed-looking output needs a closer look` and a structured `--review pass` comment whose summary was `Review: blocking` both moved the ticket to `Merging`. Require a delimiter that separates the verdict from the next word. Parse the requested text forms, or ensure a blocking verdict wins if structured verdicts also count.
+    - `crates/lotar-agent/src/services/agent_job_service/finalize.rs:503`: The verdict tag is written before the existing reassignment guard at `automation_service.rs:886`. An isolated review posted a pass, then a manual rule reassigned its ticket. The old job's end rules correctly skipped it, but the new assignee inherited `review-passed`. Check the same reassignment guard before writing the tag, including on a retry.
+    - `crates/lotar-tasks/src/services/task_service.rs:2768`: The stamp requires job variables that T3 Code threads do not receive, as `docs/help/agent.md:462` documents. The ticket covers review jobs without a runner exception. Carry the posting job's identity through T3's supported comment path and test that a T3 review's own comment counts while an external comment does not.
+    - Reviewed the diff and main history, DEV-1088, DEV-1357, the STD-567/STD-569 decision and active standards rules. STD-950 is filed for the post-release prompt update. Setup, lint, Clippy, and 476 targeted tests passed. Full suites are merge checks.
+  report:
+    commits:
+    - hash: 2ea940a4d
+      what: reworked commit reviewed
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --retries 0 -p lotar-agent -p lotar-tasks -p lotar-lib -E 'test(/agent_job_service|comment|review|dev1356|dev320|shipped_agent_team/)'
+      result: passed
+      reason: 476 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite belongs to merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite belongs to merge
+    next: Add regressions for ambiguous verdicts and reassigned tickets, and support job attribution for T3 reviews.
+- date: 2026-12-12T19:57:17.218178+00:00
+  author: claude
+  text: |-
+    Second rework: all 3 findings from the review of `2ea940a4d` fixed (amended as `259335954`).
+
+    1. **Ambiguous verdict** (`verdict.rs`): the verdict word must stand apart. That means end of line, punctuation plus a space, a space plus a dash or bracket, or an en/em dash. `Review: passed-looking…`, `passed -x`, `passed.x` and `passed?` give none. When a `--review pass` comment's text says `Review: blocking`, blocking wins. Covered by unit tests and by REV-7 in `dev1356_review_comment_verdict_test.rs`, which fails with the old parser.
+    2. **Reassigned ticket** (`finalize.rs`, `verdict.rs`): the tag write checks `reassigned_during_job` (the guard the end rules use) on every read, retries included. Test REV-8: the reviewer comments a pass, then runs a manual rule that assigns `next`. The ticket keeps no tag, and the test fails without the guard.
+    3. **T3 reviews**: a T3 thread's `lotar` carries `T3CODE_THREAD_ID`. A comment from the thread the ticket's running `t3` job runs in gets that job's id: new hook `job_thread` (job session → harnessmux `agent_session`). `T3CODE_THREAD_ID` joins `JOB_VARS`, so a write forwarded to the instance carries it too. Unit test `a_t3_reviews_own_comment_counts_and_an_outside_one_does_not`: the own thread counts; another thread and no thread don't. The test removes the harnessmux record it saves.
+
+    - Docs: `docs/help/agent.md`, `docs/help/comment.md`
+    - `small-diff`: not on the ticket, nothing to untag (465 lines)
+  report:
+    commits:
+    - hash: '259335954'
+      what: DEV-1356 review comment verdict, second rework
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_job_service|verdict|task_hooks|identity/)'
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-tasks -p lotar-lib -E 'test(/comment|review|dev1356|dev320|shipped_agent_team|dev1030|dev1171|dev1172|instance|identity/)'
+      result: passed
+    - command: cargo clippy --workspace --all-targets
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: targeted checks only, the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: re-review 259335954
+- date: 2026-12-12T20:01:55.451253+00:00
+  author: codex
+  text: |-
+    Review: blocking. A comment edited by someone else can send the ticket to merge, and a blocking verdict is lost if the review exits unsuccessfully.
+
+    - `crates/lotar-tasks/src/services/task_service.rs:976` changes the text while retaining the original job stamp. In an isolated CLI job, the reviewer posted `Review in progress`. A separate caller edited it to `Review: passed` with `lotar comment --edit`. At job end LoTaR added `review-passed` and moved the ticket to `Merging`. Require provenance for the verdict text as well as for the original comment.
+    - `crates/lotar-agent/src/services/agent_job_service/finalize.rs:502` only reads comments on success. An isolated reviewer posted `Review: blocking` and exited 1. It went to `HelpNeeded`, although standards' `Review blocked: back to @fix` rules handle `job_failed` when the reviewer set the tag. Infer blocking before failed-review rules too, while keeping the merge gate for failed jobs.
+    - Read the diff and touched-file history, DEV-1088, DEV-1357, the STD-567 and STD-569 decisions and the active standards rules. STD-950 tracks the post-release update. Setup, lint and both targeted runs passed. Full suites run at merge.
+  report:
+    commits:
+    - hash: '259335954'
+      what: rework reviewed
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_job_service|verdict|task_hooks|identity/)'
+      result: passed
+      reason: 270 tests
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/comment|review|dev1356|dev320|shipped_agent_team|dev1030|dev1171|dev1172|instance|identity/)'
+      result: passed
+      reason: 341 tests
+    - command: isolated CLI verdict scenarios
+      result: failed
+      reason: external comment edit queued merge and failed reviewer blocking comment routed to owner
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Preserve verdict authorship across edits and handle blocking comments before failed-review rules. Add regressions for both.
+- date: 2026-12-12T20:02:09.409951+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-12T20:03:40.932732+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    Rework once more under the owner’s 2026-12-03 decision in `docs/decisions/2026-12-03-review-rounds.md` (STD-534).
+
+    - Round 1 (4 findings), `86185533b` → `2ea940a4d`: added job attribution, reused review-stage detection, tightened verdict parsing, and guarded tag updates.
+    - Round 2 (3 findings), `2ea940a4d` → `259335954`: tightened delimiters and blocking precedence, guarded reassignment, and added T3 attribution.
+    - Round 3 (2 findings), `259335954`: preserve verdict authorship across edits and route a failed reviewer’s blocking comment through the existing rework rule. Add regressions for both.
+    - The findings narrowed from four to three to two. Both remaining fixes follow the existing verdict and routing rules.
+  answer:
+    to: 2026-12-12T20:02:09.409951+00:00
+    choice:
+    - fix
+    note: |-
+      Rework once more under the owner’s 2026-12-03 decision in `docs/decisions/2026-12-03-review-rounds.md` (STD-534).
+
+      - Round 1 (4 findings), `86185533b` → `2ea940a4d`: added job attribution, reused review-stage detection, tightened verdict parsing, and guarded tag updates.
+      - Round 2 (3 findings), `2ea940a4d` → `259335954`: tightened delimiters and blocking precedence, guarded reassignment, and added T3 attribution.
+      - Round 3 (2 findings), `259335954`: preserve verdict authorship across edits and route a failed reviewer’s blocking comment through the existing rework rule. Add regressions for both.
+      - The findings narrowed from four to three to two. Both remaining fixes follow the existing verdict and routing rules.
+- date: 2026-12-12T20:19:17.616155+00:00
+  author: claude
+  text: |-
+    Third rework: both findings from the review of `259335954` fixed (amended as `9d81a5a3c`).
+
+    1. **Edited verdict** (`task_service.rs` `update_comment_with_receipt`): an edit keeps the comment's `job` only when that same job edits it; any other editor (another process, a person, the web UI) clears it, so the edited text is no job's verdict. Test REV-9: the reviewer posts `Review in progress`, another process edits it to `Review: passed`: no tag, `review-no-verdict`. Fails without the fix (ticket went `Done`).
+    2. **Failed reviewer** (`finalize.rs`, `verdict.rs`): the verdict step now runs before the `job_failed` rules too, but a failed job only gets `review-blocked`, never `review-passed`. REV-10: `Review: blocking` then `exit 1` → `InProgress`/`fixer` via the `job_failed` blocked rule (failed without the fix: stayed `Reviewing`, no tag). REV-11: `Review: passed` then `exit 1` → no tag.
+
+    - Docs: `docs/help/agent.md`, `docs/help/comment.md`
+    - No overlap with main (`git merge-tree` clean, no new commits on the touched files)
+    - `small-diff`: not on the ticket (495 lines)
+  report:
+    commits:
+    - hash: 9d81a5a3c
+      what: edits drop the job stamp; failed reviews tag only blocking
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/comment|review|dev1356|verdict|agent_job_service|task_hooks|identity/)'
+      result: passed
+      reason: 536 tests
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Review the third rework at 9d81a5a3c
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
+description: |-
+  Found 2026-12-12 (standards STD-569, https://standards.pyxzl.net/task/STD-569, the week's check of STD-567): of about 850 reviews, 4 wrote "Review: passed" but forgot `lotar task edit --tag review-passed` (STD-603, STD-769, QIS-365, DEV-1088), and 1 wrote "Review: blocking" without `review-blocked` (G-47). Each miss cost a second review turn (about $0.40 to $0.50) or a question to the owner. The rules in standards `configs/lotar/automation.yml` merge only on the tag.
+
+  Owner 2026-12-12 (INBOX-3674, STD-569): "lotar (lotar reads the job's own Review: comment as the verdict (DEV ticket))".
+
+  Done when:
+  - [ ] When a review job ends, lotar takes its verdict from a comment that job itself posted on the ticket: "Review: passed" or "Review: nothing to review" counts as review-passed, "Review: blocking" as review-blocked. Bold forms like "**Review: passed**" count too.
+  - [ ] Only comments the ending job posted count. A comment from an earlier job, another agent or a person never does (STD-567: a pass counts only from its own job).
+  - [ ] A tag the reviewer set still counts. With both verdicts, blocking wins.
+  - [ ] Neither a tag nor a matching comment: unchanged (review-no-verdict, one more turn, then mallox).
+  - [ ] Tests cover a job that commented passed without the tag (merges), one that commented blocking without the tag (rework), and an older pass comment from another job (does not count).
+  - [ ] After release: standards `configs/lotar/automation.yml` and the review prompts use the new form (a standards ticket for the change).
+tags:
+- review-returned
+- review-returned-twice
+- review-returned-thrice
+history:
+- at: 2026-12-12T19:12:36.114685+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1088"]}'
+- at: 2026-12-12T19:12:36.426180+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T19:13:05.884053+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T19:13:07.239882+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
+- at: 2026-12-12T19:23:09.877550+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1357"]}'
+- at: 2026-12-12T19:23:27.293156+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T19:29:32.963718+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-12T19:29:36.257159+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-12T19:29:39.788953+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T19:37:26.618421+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T19:37:27.684255+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+- at: 2026-12-12T19:45:34.427523+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-blocked
+- at: 2026-12-12T19:45:39.682073+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-returned, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-12-12T19:48:01.274482+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T19:57:35.275144+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T20:01:59.048693+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice
+    new: review-returned, review-returned-twice, review-blocked
+- at: 2026-12-12T20:02:08.983047+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: review-returned, review-returned-twice, review-blocked
+    new: review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-12T20:03:41.225018+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-12T20:14:55.385337+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-12T20:14:56.948495+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
+- at: 2026-12-12T20:19:34.601478+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
