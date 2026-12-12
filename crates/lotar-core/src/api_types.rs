@@ -1178,9 +1178,21 @@ pub struct AgentJobListResponse {
     /// With `limit`: the agent profiles of all jobs, for a filter (DEV-1325)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub agents: Vec<String>,
+    /// With `limit`: the projects of all jobs (the job's own, else its ticket's prefix), for a filter (DEV-1360)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub projects: Vec<String>,
+    /// With `limit`: the providers of all jobs (the usage's provider, else the runner), for a filter (DEV-1360)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub providers: Vec<String>,
+    /// With `limit`: the models jobs were asked to use, for a filter (DEV-1360)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<String>,
     /// With `tickets=true`: title, status and assignee of each listed job's and waiting entry's ticket (DEV-1325)
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub tickets: std::collections::BTreeMap<String, AgentJobTicket>,
+    /// With `threads=true`: the T3 Code link each listed t3 job's log records, by job ID (DEV-1360)
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub thread_links: std::collections::BTreeMap<String, String>,
 }
 
 /// A job's ticket as `GET /api/jobs?tickets=true` lists it (DEV-1325).

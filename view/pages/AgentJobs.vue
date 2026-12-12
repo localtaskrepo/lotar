@@ -20,8 +20,6 @@
       </template>
     </PageHeader>
 
-    <AgentQueueState v-if="queue" :queue="queue" :stats="queueStats" :queues="queues" />
-
     <AgentSetupPanel
       v-if="profilesLoaded && !profiles.length"
       :installed="installedRunners"
@@ -172,10 +170,26 @@
         </details>
       </UiCard>
 
+      <AgentQueueState v-if="queue" :queue="queue" :stats="queueStats" :queues="queues" />
+
       <UiCard class="agents-section" data-testid="agent-history" aria-label="History">
         <div class="agents-section__header">
-          <h2 class="section-title">History</h2>
-          <span v-if="activeTab === 'all'" class="section-note">failures first</span>
+          <h2 v-if="traceTicket" class="section-title" data-testid="agent-trace-title">
+            Jobs on {{ traceTicket }}<template v-if="withChildren"> and its sub-tickets</template>
+          </h2>
+          <h2 v-else class="section-title">History</h2>
+          <span v-if="traceTicket" class="section-note" data-testid="agent-trace-note"
+            >oldest first ·
+            <template v-if="jobs.length < historyTotal"
+              >{{ jobs.length }} of {{ historyTotal }} jobs loaded<template v-if="traceCost">
+                · {{ traceCost }} for those</template
+              ></template
+            ><template v-else
+              >{{ historyTotal }} {{ historyTotal === 1 ? 'job' : 'jobs'
+              }}<template v-if="traceCost"> · {{ traceCost }}</template></template
+            ></span
+          >
+          <span v-else-if="activeTab === 'all'" class="section-note">failures first</span>
         </div>
         <div class="filter-tabs" role="tablist" aria-label="Filter jobs">
           <button
@@ -201,21 +215,57 @@
             placeholder="Search ticket, title or summary"
             aria-label="Search jobs"
           />
+          <UiInput v-model="ticketFilter" class="job-filters__ticket" placeholder="Ticket ID" aria-label="Ticket" />
+          <label v-if="traceTicket" class="job-filters__children">
+            <input v-model="withChildren" type="checkbox" data-testid="agent-trace-children" />
+            With sub-tickets
+          </label>
+          <UiSelect v-if="projectOptions.length > 1 || projectFilter" v-model="projectFilter" aria-label="Project">
+            <option value="">All projects</option>
+            <option v-for="name in projectOptions" :key="name" :value="name">{{ name }}</option>
+          </UiSelect>
           <UiSelect v-model="profileFilter" aria-label="Agent">
             <option value="">All agents</option>
             <option v-for="option in profileOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
           </UiSelect>
-          <UiInput v-model="ticketFilter" class="job-filters__ticket" placeholder="Ticket ID" aria-label="Ticket" />
+          <UiSelect v-if="providerOptions.length > 1 || providerFilter" v-model="providerFilter" aria-label="Provider">
+            <option value="">All providers</option>
+            <option v-for="name in providerOptions" :key="name" :value="name">{{ name }}</option>
+          </UiSelect>
+          <UiSelect v-if="modelOptions.length > 1 || modelFilter" v-model="modelFilter" aria-label="Model">
+            <option value="">All models</option>
+            <option v-for="name in modelOptions" :key="name" :value="name">{{ name }}</option>
+          </UiSelect>
+          <UiSelect v-model="rangeFilter" aria-label="Time range">
+            <option v-for="option in RANGE_OPTIONS" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </UiSelect>
           <button v-if="hasJobFilters" type="button" class="link-button" @click="clearJobFilters">Clear</button>
         </div>
 
         <div v-if="loading && !jobs.length" class="muted">Loading jobs…</div>
+        <div
+          v-else-if="historyError && !jobs.length"
+          class="history-error"
+          role="alert"
+          data-testid="agent-history-error"
+        >
+          <span>Couldn't read the jobs: {{ historyError }}</span>
+          <UiButton variant="ghost" type="button" @click="refresh()">Retry</UiButton>
+        </div>
         <UiEmptyState
           v-else-if="!jobs.length"
           :title="
-            hasJobFilters ? 'No jobs match' : activeTab === 'all' ? 'No finished jobs yet' : `No ${activeTab} jobs`
+            traceTicket && !jobSearch.trim() && activeTab === 'all'
+              ? `No jobs on ${traceTicket}${withChildren ? ' or its sub-tickets' : ''}`
+              : hasJobFilters
+                ? 'No jobs match'
+                : activeTab === 'all'
+                  ? 'No finished jobs yet'
+                  : `No ${activeTab} jobs`
           "
           :description="
             hasJobFilters
@@ -226,7 +276,47 @@
           "
         />
         <template v-else>
-          <ul class="job-rows">
+          <ol v-if="traceTicket" class="trace-rows" data-testid="agent-trace">
+            <li
+              v-for="job in jobs"
+              :key="job.id"
+              class="trace-row"
+              :class="{ 'trace-row--selected': job.id === selectedJobId }"
+              data-testid="agent-trace-job"
+              :data-job-id="job.id"
+            >
+              <div class="trace-row__line">
+                <time class="trace-row__when" :datetime="job.started_at || job.created_at">{{
+                  formatDate(job.started_at || job.created_at)
+                }}</time>
+                <button class="chip" type="button" @click="openTask(job.ticket_id)">{{ job.ticket_id }}</button>
+                <span class="ticket-title">{{ ticketInfo[job.ticket_id]?.title }}</span>
+                <span class="job-row__status" :class="`job-row__status--${job.status}`">{{
+                  statusLabel(job.status)
+                }}</span>
+                <span class="job-row__num">{{ costOf(job) }}</span>
+              </div>
+              <div class="trace-row__line trace-row__meta">
+                <span class="job-row__agent">{{ job.agent ? `@${job.agent}` : 'no profile' }}</span>
+                <span>{{ job.runner }}</span>
+                <span v-if="providerModel(job)">{{ providerModel(job) }}</span>
+                <span v-if="jobDuration(job, now)">{{ jobDuration(job, now) }}</span>
+                <a
+                  v-if="threadLinks[job.id]"
+                  class="trace-row__link"
+                  :href="threadLinks[job.id]"
+                  target="_blank"
+                  rel="noopener"
+                  data-testid="agent-trace-thread"
+                  >Open in T3 Code</a
+                >
+                <button type="button" class="link-button" data-testid="agent-trace-log" @click="selectJob(job)">
+                  Job log
+                </button>
+              </div>
+            </li>
+          </ol>
+          <ul v-else class="job-rows">
             <li v-for="job in jobs" :key="job.id">
               <button
                 type="button"
@@ -261,7 +351,7 @@
               :disabled="loadingMore"
               @click="loadMore"
             >
-              {{ loadingMore ? 'Loading…' : 'Older jobs' }}
+              {{ loadingMore ? 'Loading…' : traceTicket ? 'Newer jobs' : 'Older jobs' }}
             </UiButton>
           </div>
         </template>
@@ -336,7 +426,7 @@
 <script setup lang="ts">
 import { errorText } from '../utils/errors'
 import PageHeader from '../components/PageHeader.vue'
-import { computed, inject, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import { routerKey } from 'vue-router'
 import { api } from '../api/client'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
@@ -386,17 +476,30 @@ const queue = ref<AgentQueueOverview | null>(null)
 const queues = ref<Record<string, AgentFolderQueue> | null>(null)
 const loading = ref(true)
 const error = ref('')
+// A failed read of the history shows in its card with a retry, never as an empty list.
+const historyError = ref('')
 type JobTab = 'all' | 'failed' | 'completed'
-const activeTab = ref<JobTab>('all')
+// The history's filters live in the URL (DEV-1360), so a filtered view or a ticket's trace is a link.
+const urlFilters = new URLSearchParams(window.location.search)
+const urlFilter = (key: string) => urlFilters.get(key)?.trim() ?? ''
+const tabOf = (status: string): JobTab => (status === 'failed' || status === 'completed' ? status : 'all')
+const activeTab = ref<JobTab>(tabOf(urlFilter('status')))
 // The history reads one page at a time; the server filters, counts and names the
 // tickets (DEV-1325), so a history of thousands of jobs stays cheap.
 const PAGE_SIZE = 50
+// A ticket's trace reads its jobs at once, oldest first; more would be a page of its own.
+const TRACE_LIMIT = 500
 // Running and queued jobs read at once; more would be a stuck queue, not a page.
 const ACTIVE_LIMIT = 200
 const nextBefore = ref<string | null>(null)
 const loadingMore = ref(false)
 const statusCounts = ref<Record<string, number>>({})
 const agentNames = ref<string[]>([])
+const projectNames = ref<string[]>([])
+const providerNames = ref<string[]>([])
+const modelNames = ref<string[]>([])
+// The T3 Code thread of each t3 job in a trace.
+const threadLinks = ref<Record<string, string>>({})
 const RUNNING_STATUSES = ['running', 'starting']
 const QUEUED_STATUSES = ['queued', 'pending']
 const ACTIVE_STATUSES = [...RUNNING_STATUSES, ...QUEUED_STATUSES]
@@ -445,17 +548,31 @@ function applyTickets(response: AgentJobListResponse) {
   if (response.tickets) ticketInfo.value = { ...ticketInfo.value, ...response.tickets }
 }
 
+/** The statuses a tab lists: a trace's All also lists the running and queued jobs. */
+function tabStatuses(tab: JobTab) {
+  return traceTicket.value && tab === 'all' ? [...TAB_STATUSES.all, ...ACTIVE_STATUSES] : TAB_STATUSES[tab]
+}
+
 /** The server-side filters of the history. */
 function viewQuery(): AgentJobListQuery {
+  const trace = Boolean(traceTicket.value)
   return {
-    status: TAB_STATUSES[activeTab.value].join(','),
+    status: tabStatuses(activeTab.value).join(','),
     agent: profileFilter.value || undefined,
-    ticket_id: ticketFilter.value.trim() || undefined,
+    ticket_id: traceTicket.value || undefined,
+    children: trace && withChildren.value ? true : undefined,
+    threads: trace || undefined,
+    project: projectFilter.value || undefined,
+    provider: providerFilter.value || undefined,
+    model: modelFilter.value || undefined,
+    since: rangeSince() ?? undefined,
     q: jobSearch.value.trim() || undefined,
-    order: activeTab.value === 'all' ? 'failed_first' : undefined,
+    order: trace ? 'oldest_first' : activeTab.value === 'all' ? 'failed_first' : undefined,
     tickets: true,
   }
 }
+
+const pageLimit = () => (traceTicket.value ? TRACE_LIMIT : PAGE_SIZE)
 
 // Job events come in bursts; read the running jobs and the queue once they settle.
 let queueTimer: ReturnType<typeof setTimeout> | null = null
@@ -506,7 +623,15 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 const firstLine = (text?: string | null) => (text ?? '').split('\n', 1)[0] ?? ''
 const costOf = (job: AgentJob) => (job.usage?.cost_usd !== undefined ? formatCost(job.usage.cost_usd) : '')
 
+/** The provider and model of a job, as the trace shows them. */
+function providerModel(job: AgentJob) {
+  const provider = job.usage?.provider
+  return [provider && provider !== job.runner ? provider : '', job.model ?? ''].filter(Boolean).join(' · ')
+}
+
 function statusLabel(status: string) {
+  if (status === 'running' || status === 'starting') return '● Running'
+  if (status === 'queued' || status === 'pending') return '◌ Queued'
   if (status === 'completed') return '✓ Done'
   if (status === 'failed') return '✕ Failed'
   if (status === 'cancelled') return '✕ Stopped'
@@ -516,15 +641,74 @@ function statusLabel(status: string) {
 
 // Search and filters of the history; the tabs count what they leave.
 // The server applies them; a job an event adds is checked here (matchesView).
-const jobSearch = ref('')
-const profileFilter = ref('')
-const ticketFilter = ref('')
-const hasJobFilters = computed(() => !!(jobSearch.value.trim() || profileFilter.value || ticketFilter.value))
+const jobSearch = ref(urlFilter('q'))
+const profileFilter = ref(urlFilter('agent'))
+const ticketFilter = ref(urlFilter('ticket'))
+const projectFilter = ref(urlFilter('project').toUpperCase())
+const providerFilter = ref(urlFilter('provider').toLowerCase())
+const modelFilter = ref(urlFilter('model'))
+const RANGE_OPTIONS = [
+  { value: '', label: 'Any time' },
+  { value: '24h', label: 'Last 24 hours' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+] as const
+const RANGE_MS: Record<string, number> = { '24h': 86_400_000, '7d': 7 * 86_400_000, '30d': 30 * 86_400_000 }
+const rangeOf = (range: string) => (RANGE_MS[range] ? range : '')
+const rangeFilter = ref(rangeOf(urlFilter('range')))
+/** The start of the picked time range, read at each request so the range keeps moving. */
+function rangeSince() {
+  const span = RANGE_MS[rangeFilter.value]
+  return span ? new Date(Date.now() - span).toISOString() : null
+}
+// A ticket's trace (DEV-1360): every job on it and, unless turned off, on its sub-tickets, oldest first.
+const withChildren = ref(urlFilter('children') !== '0')
+const traceTicket = computed(() => ticketFilter.value.trim().toUpperCase())
+const traceCost = computed(() => {
+  const costs = jobs.value.map((job) => job.usage?.cost_usd).filter((cost): cost is number => cost !== undefined)
+  return costs.length ? formatCost(costs.reduce((sum, cost) => sum + cost, 0)) : ''
+})
+const hasJobFilters = computed(
+  () =>
+    !!(
+      jobSearch.value.trim() ||
+      profileFilter.value ||
+      ticketFilter.value.trim() ||
+      projectFilter.value ||
+      providerFilter.value ||
+      modelFilter.value ||
+      rangeFilter.value
+    ),
+)
 function clearJobFilters() {
   jobSearch.value = ''
   profileFilter.value = ''
   ticketFilter.value = ''
+  projectFilter.value = ''
+  providerFilter.value = ''
+  modelFilter.value = ''
+  rangeFilter.value = ''
+  withChildren.value = true
 }
+
+/** Every filter as the URL `get` names it. */
+function applyFilters(get: (key: string) => string) {
+  activeTab.value = tabOf(get('status'))
+  jobSearch.value = get('q')
+  profileFilter.value = get('agent')
+  ticketFilter.value = get('ticket')
+  projectFilter.value = get('project').toUpperCase()
+  providerFilter.value = get('provider').toLowerCase()
+  modelFilter.value = get('model')
+  rangeFilter.value = rangeOf(get('range'))
+  withChildren.value = get('children') !== '0'
+}
+
+// The names to pick from; one picked stays listed.
+const withPicked = (names: string[], picked: string) => [...new Set([...names, ...(picked ? [picked] : [])])].sort()
+const projectOptions = computed(() => withPicked(projectNames.value, projectFilter.value))
+const providerOptions = computed(() => withPicked(providerNames.value, providerFilter.value))
+const modelOptions = computed(() => withPicked(modelNames.value, modelFilter.value))
 
 // The agent profiles that ran a job; one picked stays listed.
 const profileOptions = computed(() =>
@@ -535,14 +719,26 @@ const profileOptions = computed(() =>
 
 /** Whether a job belongs in the history as filtered; `inserting` also checks the search text. */
 function matchesView(job: AgentJob, inserting: boolean) {
-  return TAB_STATUSES[activeTab.value].includes(job.status) && matchesFilters(job, inserting)
+  return tabStatuses(activeTab.value).includes(job.status) && matchesFilters(job, inserting)
 }
 
 /** Whether a job matches the history's filters besides the tab, which the counts follow. */
 function matchesFilters(job: AgentJob, inserting: boolean) {
   if (profileFilter.value && job.agent !== profileFilter.value) return false
-  const ticket = ticketFilter.value.trim()
-  if (ticket && job.ticket_id.toLowerCase() !== ticket.toLowerCase()) return false
+  // A trace's sub-tickets are the ones its jobs already name.
+  const ticket = traceTicket.value
+  if (
+    ticket &&
+    job.ticket_id.toUpperCase() !== ticket &&
+    !(withChildren.value && jobs.value.some((listed) => listed.ticket_id === job.ticket_id))
+  )
+    return false
+  if (projectFilter.value && (job.project ?? projectOf(job.ticket_id)).toUpperCase() !== projectFilter.value)
+    return false
+  if (providerFilter.value && (job.usage?.provider ?? job.runner).toLowerCase() !== providerFilter.value) return false
+  if (modelFilter.value && job.model !== modelFilter.value) return false
+  const since = rangeSince()
+  if (since && job.created_at < since) return false
   const query = jobSearch.value.trim().toLowerCase()
   if (!inserting || !query) return true
   const text = [
@@ -558,11 +754,11 @@ function matchesFilters(job: AgentJob, inserting: boolean) {
 
 const countOf = (...statuses: string[]) => statuses.reduce((sum, status) => sum + (statusCounts.value[status] ?? 0), 0)
 const tabs = computed(() => [
-  { value: 'all' as const, label: 'All', count: countOf(...TAB_STATUSES.all) },
+  { value: 'all' as const, label: 'All', count: countOf(...tabStatuses('all')) },
   { value: 'failed' as const, label: 'Failed', count: countOf(...TAB_STATUSES.failed) },
   { value: 'completed' as const, label: 'Completed', count: countOf(...TAB_STATUSES.completed) },
 ])
-const historyTotal = computed(() => countOf(...TAB_STATUSES[activeTab.value]))
+const historyTotal = computed(() => countOf(...tabStatuses(activeTab.value)))
 
 // The running and queued jobs are read apart from the history, and events keep them current.
 const hasCancelableJobs = computed(() => activeJobs.value.length > 0)
@@ -676,7 +872,7 @@ async function refresh(options: { silent?: boolean } = {}) {
   }
   const seqAtRequest = eventSeq
   try {
-    const jobsResponse = await api.listAgentJobs({ ...viewQuery(), limit: PAGE_SIZE })
+    const jobsResponse = await api.listAgentJobs({ ...viewQuery(), limit: pageLimit() })
     if (myRefresh !== refreshSeq) {
       // A newer refresh superseded this one; its snapshot is at least as
       // fresh and owns the application (and the loading flag).
@@ -688,10 +884,18 @@ async function refresh(options: { silent?: boolean } = {}) {
     nextBefore.value = jobsResponse.next_before ?? null
     statusCounts.value = jobsResponse.status_counts ?? {}
     agentNames.value = jobsResponse.agents ?? []
+    projectNames.value = jobsResponse.projects ?? []
+    providerNames.value = jobsResponse.providers ?? []
+    modelNames.value = jobsResponse.models ?? []
+    threadLinks.value = jobsResponse.thread_links ?? {}
+    historyError.value = ''
     applyTickets(jobsResponse)
   } catch (err) {
     if (reportErrors && myRefresh === refreshSeq) {
-      error.value = errorText(err)
+      // The list on screen answered other filters: it gives way to the error and its retry.
+      jobs.value = []
+      nextBefore.value = null
+      historyError.value = errorText(err)
     }
   } finally {
     if (myRefresh === refreshSeq) {
@@ -704,17 +908,18 @@ function refreshAll(options: { silent?: boolean } = {}) {
   return Promise.all([refresh(options), refreshActive()])
 }
 
-// The next page of older jobs, under the same filters.
+// The next page under the same filters: older jobs, or in a trace newer ones.
 async function loadMore() {
   const before = nextBefore.value
   if (!before || loadingMore.value) return
   const myRefresh = refreshSeq
   loadingMore.value = true
   try {
-    const response = await api.listAgentJobs({ ...viewQuery(), limit: PAGE_SIZE, before })
+    const response = await api.listAgentJobs({ ...viewQuery(), limit: pageLimit(), before })
     if (myRefresh !== refreshSeq) return
     const known = new Set(jobs.value.map((job) => job.id))
-    jobs.value.push(...response.jobs.filter((job) => !known.has(job.id)))
+    jobs.value = sortJobs([...jobs.value, ...response.jobs.filter((job) => !known.has(job.id))])
+    threadLinks.value = { ...threadLinks.value, ...response.thread_links }
     nextBefore.value = response.next_before ?? null
     applyTickets(response)
   } catch (err) {
@@ -725,9 +930,14 @@ async function loadMore() {
 }
 
 // A filter or tab change reads the first page again; typing waits for a pause.
-watch([activeTab, profileFilter], () => void refresh())
+// Filters a link sets all at once read the page once, without the typing pause (`followingUrl`).
+let followingUrl = false
+watch([activeTab, profileFilter, projectFilter, providerFilter, modelFilter, rangeFilter, withChildren], () => {
+  if (!followingUrl) void refresh()
+})
 let typingTimer: ReturnType<typeof setTimeout> | null = null
 watch([jobSearch, ticketFilter], () => {
+  if (followingUrl) return
   if (typingTimer) clearTimeout(typingTimer)
   typingTimer = setTimeout(() => {
     typingTimer = null
@@ -799,7 +1009,25 @@ function updateFromEvent(payload: AgentJobEventPayload | null, kind: string) {
   ) {
     refreshTicketSoon(next.ticket_id)
     scheduleQueueRefresh()
+    if (mayJoinTrace(next)) scheduleTraceRefresh()
   }
+}
+
+// An open trace's sub-tickets are known on the server: a job on a ticket the trace doesn't list yet may be a
+// child's first, so the trace is read again (DEV-1360).
+function mayJoinTrace(job: AgentJob) {
+  const ticket = traceTicket.value
+  if (!ticket || !withChildren.value) return false
+  const id = job.ticket_id.toUpperCase()
+  return id !== ticket && !jobs.value.some((listed) => listed.ticket_id.toUpperCase() === id)
+}
+let traceTimer: ReturnType<typeof setTimeout> | null = null
+function scheduleTraceRefresh() {
+  if (traceTimer) clearTimeout(traceTimer)
+  traceTimer = setTimeout(() => {
+    traceTimer = null
+    void refresh({ silent: true })
+  }, 500)
 }
 
 /**
@@ -865,10 +1093,13 @@ function mergeJobFields(existing: AgentJob, next: AgentJob): AgentJob {
   }
 }
 
-// Newest first, as the server pages them; on All failed and cancelled jobs first.
+// Newest first, as the server pages them; on All failed and cancelled jobs first; a trace oldest first, as the
+// server pages it.
 const failedRank = (job: AgentJob) => (activeTab.value === 'all' && !isFailedJob(job) ? 1 : 0)
 const compareJobs = (a: AgentJob, b: AgentJob) =>
-  failedRank(a) - failedRank(b) || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)
+  traceTicket.value
+    ? a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)
+    : failedRank(a) - failedRank(b) || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)
 
 function sortJobs(list: AgentJob[]): AgentJob[] {
   return [...list].sort(compareJobs)
@@ -1174,10 +1405,61 @@ async function forgetJobLink() {
   await router.replace({ path: route.path, query, hash: route.hash })
 }
 
+// The filters into the URL, replacing the entry so Back leaves the page rather than undoing each pick.
+function filterQuery(): Record<string, string> {
+  const query: Record<string, string> = {
+    project: projectFilter.value,
+    ticket: ticketFilter.value.trim(),
+    agent: profileFilter.value,
+    provider: providerFilter.value,
+    model: modelFilter.value,
+    status: activeTab.value === 'all' ? '' : activeTab.value,
+    range: rangeFilter.value,
+    q: jobSearch.value.trim(),
+    children: traceTicket.value && !withChildren.value ? '0' : '',
+  }
+  return Object.fromEntries(Object.entries(query).filter(([, value]) => value))
+}
+
+const FILTER_KEYS = ['project', 'ticket', 'agent', 'provider', 'model', 'status', 'range', 'q', 'children']
+watch(filterQuery, (filters) => {
+  if (!router) return
+  const route = router.currentRoute.value
+  const kept = Object.fromEntries(Object.entries(route.query).filter(([key]) => !FILTER_KEYS.includes(key)))
+  void router.replace({ path: route.path, query: { ...kept, ...filters }, hash: route.hash })
+})
+
+// A link to another trace or view on this page (the task panel's timeline, Back) changes the URL without a new
+// page: the filters follow it. The URL of the filters as they stand is skipped, so typing isn't trimmed.
+const sameFilters = (a: Record<string, string>, b: Record<string, string>) =>
+  FILTER_KEYS.every((key) => (a[key] ?? '') === (b[key] ?? ''))
+if (router) {
+  watch(
+    () => router.currentRoute.value.query,
+    async (query) => {
+      if (router.currentRoute.value.path !== '/agents') return
+      const get = (key: string) => {
+        const value = query[key]
+        return ((Array.isArray(value) ? value[0] : value) ?? '').trim()
+      }
+      const fromUrl = Object.fromEntries(FILTER_KEYS.map((key) => [key, get(key)]))
+      if (sameFilters(fromUrl, filterQuery())) return
+      followingUrl = true
+      if (typingTimer) clearTimeout(typingTimer)
+      typingTimer = null
+      applyFilters(get)
+      await nextTick()
+      followingUrl = false
+      void refresh()
+    },
+  )
+}
+
 onBeforeUnmount(() => {
   if (clock) clearInterval(clock)
   if (queuePoll) clearInterval(queuePoll)
   if (queueTimer) clearTimeout(queueTimer)
+  if (traceTimer) clearTimeout(traceTimer)
   if (typingTimer) clearTimeout(typingTimer)
   sseUnsubscribers.splice(0).forEach((fn) => fn())
   sse?.close()
@@ -1339,6 +1621,15 @@ onBeforeUnmount(() => {
   color: var(--color-warning);
 }
 
+.history-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--color-danger);
+  font-size: 13px;
+}
+
 .history-footer {
   display: flex;
   align-items: center;
@@ -1480,6 +1771,63 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
+.job-filters__children {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.trace-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trace-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-top: 1px solid var(--color-border);
+}
+
+.trace-row--selected {
+  background: color-mix(in oklab, var(--color-accent) 12%, transparent);
+}
+
+.trace-row__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.trace-row__line .ticket-title {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.trace-row__when {
+  font-size: 12px;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.trace-row__meta {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.trace-row__link {
+  font-size: 12px;
+  color: var(--color-accent-strong);
+}
+
 .filter-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1577,6 +1925,16 @@ onBeforeUnmount(() => {
 
   .queue-row__actions {
     grid-column: 2;
+  }
+
+  .job-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .job-filters__search,
+  .job-filters .link-button {
+    grid-column: 1 / -1;
   }
 }
 </style>

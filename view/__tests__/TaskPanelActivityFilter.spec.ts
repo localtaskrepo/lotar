@@ -1,9 +1,11 @@
 import type { TaskComment, TaskTimelineEntry } from '../api/types'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import TaskPanelCommentsTab from '../components/task-panel/TaskPanelCommentsTab.vue'
 import TaskPanelTimelineTab from '../components/task-panel/TaskPanelTimelineTab.vue'
 import { COMMENT_FILTER_KEY, TIMELINE_FILTER_KEY } from '../composables/task-panel/useActivityFilter'
+import { useTaskPanelController } from '../composables/useTaskPanelController'
 
 const timeline = vi.hoisted(() => ({ entries: [] as unknown[] }))
 const sseHandlers = vi.hoisted(() => new Map<string, (event: MessageEvent) => void>())
@@ -185,6 +187,48 @@ describe('Comments and Timeline tab filters (DEV-502, DEV-518)', () => {
         await chip(wrapper, 'automation').trigger('click')
         expect(wrapper.findAll('.task-panel__comment')).toHaveLength(0)
         expect(wrapper.find('.task-panel__activity-filter-hidden').text()).toContain('1 of 1 comment hidden.')
+    })
+
+    // DEV-1360: a ticket with agent runs links to its trace on the Agents page.
+    // A parent whose jobs are all on its sub-tickets gets the link too.
+    it('links every timeline to the ticket trace on the Agents page', async () => {
+        const withJob = await mountTimeline()
+        expect(withJob.get('[data-testid="timeline-agents-trace"]').attributes('href')).toBe('/agents?ticket=DEV-1')
+        const withoutJob = await mountTimeline(timelineEntries.filter((entry) => entry.kind !== 'job'))
+        const link = withoutJob.get('[data-testid="timeline-agents-trace"]')
+        expect(link.attributes('href')).toBe('/agents?ticket=DEV-1')
+        expect(link.text()).toBe('All jobs on the Agents page')
+    })
+
+    // The panel closes on the way, so on a phone it doesn't cover the trace.
+    it('opens the trace and closes the task panel', async () => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [
+                { path: '/', component: { template: '<div />' } },
+                { path: '/agents', component: { template: '<div />' } },
+            ],
+        })
+        await router.push('/?taskPanel=DEV-1')
+        const panel = useTaskPanelController()
+        panel.openTaskPanel({ taskId: 'DEV-1' })
+        timeline.entries = timelineEntries
+        const wrapper = mount(TaskPanelTimelineTab, {
+            props: {
+                mode: 'edit',
+                taskId: 'DEV-1',
+                formatDate: (input: string) => input,
+                formatFieldName: (field: string) => field,
+                formatChangeValue: (value?: string | null) => value ?? '',
+                formatCommit: (value: string) => value.slice(0, 7),
+            },
+            global: { stubs: markdownStub, plugins: [router] },
+        })
+        await flushPromises()
+        await wrapper.get('[data-testid="timeline-agents-trace"]').trigger('click', { button: 0 })
+        await flushPromises()
+        expect(router.currentRoute.value.fullPath).toBe('/agents?ticket=DEV-1')
+        expect(panel.state.open).toBe(false)
     })
 
     it('offers the kind and author chips on a timeline with one entry', async () => {

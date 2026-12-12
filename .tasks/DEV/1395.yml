@@ -1,10 +1,11 @@
 title: Personal data in .tasks/DEV/1227.yml
-status: Done
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
+assignee: mallox
 created: 2026-12-14T14:05:00.533818+00:00
-modified: 2026-12-14T17:38:54.248385+00:00
+modified: 2026-12-14T18:00:44.997869+00:00
 relationships:
   related:
   - DEV-1227
@@ -140,6 +141,21 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: passed on CI on d82ae3d390e4 (https://github.com/localtaskrepo/lotar/actions/runs/49304765552)
+- date: 2026-12-14T18:00:43.166790+00:00
+  author: claude
+  text: |-
+    lotar is a public repo. Commit a68b373dd (DEV-1395) is the only commit waiting there: it removes a family member's first name from .tasks/DEV/1227.yml. The name stays in git history either way. Push it? (Asked in the chief of staff's picker; no answer after 30 minutes.)
+
+    Options:
+    - push: Push it: I push a68b373dd to public lotar main now. It's the only unpushed commit. (recommended)
+    - wait: Wait: it goes out with lotar's next push.
+  question:
+    options:
+    - key: push
+      label: 'Push it: I push a68b373dd to public lotar main now. It''s the only unpushed commit.'
+    - key: wait
+      label: 'Wait: it goes out with lotar''s next push.'
+    recommended: push
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd1b6c6d8928166528e6cfc4a5ad4008d40db0fd59a32b7215f5d25dced587fb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98931b1b1b2036e1e91b8826ac7700577211b6d553106c2f2a1ea70407a4fb0
@@ -265,4 +281,15 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1353"]}'
+- at: 2026-12-14T18:00:44.058102+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Done
+    new: HelpNeeded
+- at: 2026-12-14T18:00:44.997869+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
 fix_provider: antigravity

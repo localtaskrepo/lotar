@@ -1,46 +1,73 @@
 <template>
   <UiCard class="queue-state" data-testid="agent-queue-state" aria-label="Why work waits">
-    <h2 class="queue-state__title">Why work waits</h2>
-    <section
-      v-for="folder in folders"
-      :key="folder.repo"
-      class="queue-state__folder"
-      data-testid="agent-queue-state-folder"
-      :data-repo="folder.repo"
-      :aria-label="folders.length > 1 ? folderName(folder.repo) : undefined"
-    >
-      <div class="queue-state__summary">
-        <strong v-if="folders.length > 1" class="queue-state__repo">{{ folderName(folder.repo) }}</strong>
-        <span :class="`queue-state__worker queue-state__worker--${folder.queue.worker_state}`">
-          Worker {{ folder.queue.worker_state }}
-        </span>
-        <span data-testid="agent-queue-state-slots">{{ slotsText(folder) }}</span>
-      </div>
-      <ul v-if="items(folder).length" class="queue-state__items">
-        <li
-          v-for="item in items(folder)"
-          :key="item.key"
-          class="queue-state__item"
-          :class="`queue-state__item--${item.kind}`"
-          :data-testid="item.kind === 'provider' ? 'agent-provider-hold' : 'agent-queue-state-item'"
-          :data-kind="item.kind"
+    <details class="queue-state__details">
+      <summary class="queue-state__line" data-testid="agent-queue-state-line">
+        <h2 class="queue-state__title" aria-label="Why work waits">{{ phone ? 'Waits' : 'Why work waits' }}</h2>
+        <span :class="workerClass" :title="phone ? workerText : undefined">{{ phone ? workerShort : workerText }}</span>
+        <span
+          v-if="slotsLine"
+          class="queue-state__slots"
+          data-testid="agent-queue-state-line-slots"
+          :title="phone ? slotsLine : undefined"
+          >{{ phone ? slotsShort : slotsLine }}</span
         >
-          <span class="queue-state__label">{{ item.label }}</span>{{ ' ' }}
-          <MarkdownContent v-if="item.markdown" class="queue-state__text" :source="item.text" />
-          <span v-else class="queue-state__text">{{ item.text }}</span>{{ item.since ? ' ' : '' }}
-          <span v-if="item.since" class="queue-state__since">
-            since <time :datetime="item.since" :title="formatDateTime(item.since)">{{ relative(item.since) }}</time>
-          </span>
-        </li>
-      </ul>
-      <p v-else class="queue-state__clear">Nothing holds work back.</p>
-    </section>
+        <span class="queue-state__reasons" :title="reasonsTitle">
+          <span v-if="!reasons.length" class="queue-state__clear">{{
+            phone ? 'Nothing waits' : 'Nothing holds work back'
+          }}</span>
+          <span
+            v-for="reason in lineReasons"
+            :key="reason.label"
+            class="queue-state__reason"
+            data-testid="agent-queue-state-reason"
+            ><span class="queue-state__reason-label">{{ reason.label }}</span> <strong>{{ reason.count }}</strong></span
+          >
+        </span>
+      </summary>
+      <div class="queue-state__body">
+        <section
+          v-for="folder in folders"
+          :key="folder.repo"
+          class="queue-state__folder"
+          data-testid="agent-queue-state-folder"
+          :data-repo="folder.repo"
+          :aria-label="folders.length > 1 ? folderName(folder.repo) : undefined"
+        >
+          <div class="queue-state__summary">
+            <strong v-if="folders.length > 1" class="queue-state__repo">{{ folderName(folder.repo) }}</strong>
+            <span :class="`queue-state__worker queue-state__worker--${folder.queue.worker_state}`">
+              Worker {{ folder.queue.worker_state }}
+            </span>
+            <span data-testid="agent-queue-state-slots">{{ slotsText(folder) }}</span>
+          </div>
+          <ul v-if="items(folder).length" class="queue-state__items">
+            <li
+              v-for="item in items(folder)"
+              :key="item.key"
+              class="queue-state__item"
+              :class="`queue-state__item--${item.kind}`"
+              :data-testid="item.kind === 'provider' ? 'agent-provider-hold' : 'agent-queue-state-item'"
+              :data-kind="item.kind"
+            >
+              <span class="queue-state__label">{{ item.label }}</span>{{ ' ' }}
+              <MarkdownContent v-if="item.markdown" class="queue-state__text" :source="item.text" />
+              <span v-else class="queue-state__text">{{ item.text }}</span>{{ item.since ? ' ' : '' }}
+              <span v-if="item.since" class="queue-state__since">
+                since <time :datetime="item.since" :title="formatDateTime(item.since)">{{ relative(item.since) }}</time>
+              </span>
+            </li>
+          </ul>
+          <p v-else class="queue-state__clear">Nothing holds work back.</p>
+        </section>
+      </div>
+    </details>
   </UiCard>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { AgentFolderQueue, AgentProviderHold, AgentQueueOverview, AgentQueueStats } from '../api/types'
+import { NARROW_QUERY } from '../composables/useCompactLayout'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
 import MarkdownContent from './MarkdownContent.vue'
 import UiCard from './UiCard.vue'
@@ -76,6 +103,108 @@ const folders = computed<Folder[]>(() => {
     .map(([repo, folder]) => ({ repo, queue: folder.queue, stats: folder.queue_stats }))
     .sort((a, b) => (a.repo === '.' ? -1 : b.repo === '.' ? 1 : a.repo.localeCompare(b.repo)))
 })
+
+// The closed line (DEV-1360): the worker's state and how many entries wait for each reason.
+const workerText = computed(() => {
+  const states = folders.value.map((folder) => folder.queue.worker_state)
+  const distinct = [...new Set(states)]
+  if (distinct.length === 1) return `Worker ${distinct[0]}`
+  return `Workers: ${distinct.map((state) => `${states.filter((each) => each === state).length} ${state}`).join(', ')}`
+})
+// On a phone the closed line uses short words, so the worker, slots and reasons fit on it (390 px).
+const phone = ref(false)
+let phoneQuery: MediaQueryList | null = null
+const onPhoneChange = (event: MediaQueryListEvent) => (phone.value = event.matches)
+onMounted(() => {
+  phoneQuery = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null
+  phone.value = phoneQuery?.matches ?? false
+  phoneQuery?.addEventListener('change', onPhoneChange)
+})
+onBeforeUnmount(() => phoneQuery?.removeEventListener('change', onPhoneChange))
+const workerShort = computed(() => {
+  const states = [...new Set(folders.value.map((folder) => folder.queue.worker_state))]
+  const short = states.length === 1 ? (states[0] ?? '') : states.join('/')
+  return short.charAt(0).toUpperCase() + short.slice(1)
+})
+const workerClass = computed(() => {
+  const states = folders.value.map((folder) => folder.queue.worker_state)
+  const state = states.includes('stopped') ? 'stopped' : states.includes('active') ? 'active' : states[0]
+  return `queue-state__worker queue-state__worker--${state}`
+})
+
+/** The first clause of a wait reason, without its markdown: "waiting for a free slot (…)" reads "Waiting for a free slot". */
+function shortReason(text: string) {
+  const plain = text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`/g, '')
+  const first = (plain.split(/ \(|: |; |\. /)[0] ?? plain).trim()
+  const short = first.length > 60 ? `${first.slice(0, 59)}…` : first
+  return short.charAt(0).toUpperCase() + short.slice(1)
+}
+
+/** The few words of a reason a phone shows: "Provider hold" reads "Provider", "Waiting for the claude usage hold until …"
+ * reads "Claude hold". */
+const SHORT_LABELS: Record<string, string> = {
+  'Memory gate': 'Memory',
+  'Memory reading failed': 'Memory reading',
+  'Disk gate': 'Disk',
+  'Load supervisor': 'Load',
+  'Provider hold': 'Provider',
+  'Queue paused': 'Paused',
+  'Check lock': 'Check lock',
+}
+function phoneReason(label: string) {
+  const known = SHORT_LABELS[label]
+  if (known) return known
+  const words = label
+    .replace(/^waiting for (the |a |an |its )?/i, '')
+    .split(/ until | since | to /)[0]
+    ?.replace(/ usage hold$/, ' hold')
+    .trim()
+  const short = words || label
+  return short.charAt(0).toUpperCase() + short.slice(1)
+}
+
+const reasons = computed(() => {
+  const counts = new Map<string, number>()
+  const add = (label: string) => counts.set(label, (counts.get(label) ?? 0) + 1)
+  for (const folder of folders.value) {
+    for (const entry of folder.queue.pending) add(shortReason(entry.waits_for))
+    for (const item of items(folder)) {
+      // The queue's own reason is its first waiting entry's, counted above; a folder without waiting entries
+      // still says why (a stopped worker, jobs `lotar serve` holds).
+      if (item.kind === 'queue' || item.kind === 'worker') {
+        if (!folder.queue.pending.length) add(shortReason(item.text))
+      } else add(item.label)
+    }
+  }
+  return [...counts].map(([label, count]) => ({ label, count }))
+})
+// The reasons the closed line shows: on a phone in short words, those that read the same counted together.
+const lineReasons = computed(() => {
+  if (!phone.value) return reasons.value
+  const counts = new Map<string, number>()
+  for (const reason of reasons.value) {
+    const short = phoneReason(reason.label)
+    counts.set(short, (counts.get(short) ?? 0) + reason.count)
+  }
+  return [...counts].map(([label, count]) => ({ label, count }))
+})
+const reasonsTitle = computed(
+  () => reasons.value.map((reason) => `${reason.label} ${reason.count}`).join(' · ') || undefined,
+)
+
+// The slots of every folder together: "2 of 4 slots", "paused (max_parallel 0)", or the running count when
+// a folder sets no limit.
+const slotsLine = computed(() => {
+  const stats = folders.value.map((folder) => folder.stats).filter((each): each is AgentQueueStats => Boolean(each))
+  if (!stats.length) return ''
+  const running = stats.reduce((sum, each) => sum + each.running, 0)
+  if (stats.some((each) => each.max_parallel === null || each.max_parallel === undefined)) return `${running} running`
+  const max = stats.reduce((sum, each) => sum + (each.max_parallel ?? 0), 0)
+  return max === 0 ? 'Paused (max_parallel 0)' : `${running} of ${max} slots`
+})
+const slotsShort = computed(() =>
+  slotsLine.value.replace(/^(\d+) of (\d+) slots$/, '$1/$2').replace(' (max_parallel 0)', ''),
+)
 
 const folderName = (repo: string) => (repo === '.' ? 'This folder' : repo)
 
@@ -229,9 +358,106 @@ function items({ queue }: Folder): Item[] {
 }
 
 .queue-state__title {
+  display: inline;
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+  color: var(--color-fg);
+}
+
+.queue-state__line {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--color-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.queue-state__line::before {
+  content: '▸';
+  color: var(--color-muted);
+}
+
+.queue-state__details[open] > .queue-state__line::before {
+  content: '▾';
+}
+
+.queue-state__line::-webkit-details-marker {
+  display: none;
+}
+
+.queue-state__line > :not(.queue-state__reasons) {
+  flex-shrink: 0;
+}
+
+/* One line at any width: where the reasons don't fit, their labels shorten with an ellipsis, never their counts;
+   the tooltip and the details hold them in full. */
+.queue-state__reasons {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Each label, count and separator is an item of the reasons' row, so a label can shrink to its first letter. */
+.queue-state__reason {
+  display: contents;
+}
+
+.queue-state__reason + .queue-state__reason::before {
+  content: '·';
+  margin: 0 0.5em;
+}
+
+.queue-state__reasons > .queue-state__clear {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-state__reason-label {
+  flex: 0 1 auto;
+  min-width: 1.2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.queue-state__reason strong {
+  flex-shrink: 0;
+  margin-left: 0.3em;
+}
+
+@media (max-width: 640px) {
+  .queue-state__line {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .queue-state__title {
+    font-size: 14px;
+  }
+
+  /* The bold counts part the reasons; the narrow gap leaves room for six reasons at 390 px. */
+  .queue-state__reason + .queue-state__reason::before {
+    content: '';
+    margin: 0 0 0 0.5em;
+  }
+}
+
+.queue-state__reason strong {
+  color: var(--color-fg);
+}
+
+.queue-state__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 .queue-state__folder {

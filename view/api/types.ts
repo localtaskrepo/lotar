@@ -2298,8 +2298,16 @@ export interface AgentJobListResponse {
     next_before?: string
     /** Every agent profile that ran a job, to filter by; only with `limit`. */
     agents?: string[]
+    /** Every project of a job (its own, else its ticket's prefix), to filter by; only with `limit` (DEV-1360). */
+    projects?: string[]
+    /** Every provider of a job (its usage's provider, else its runner), to filter by; only with `limit` (DEV-1360). */
+    providers?: string[]
+    /** Every model a job was asked to use, to filter by; only with `limit` (DEV-1360). */
+    models?: string[]
     /** Title, status and assignee of the listed and queued jobs' tickets; with `tickets=true`. */
     tickets?: Record<string, AgentJobTicket>
+    /** The T3 Code link each listed t3 job's log records, by job ID; with `threads=true` (DEV-1360). */
+    thread_links?: Record<string, string>
 }
 
 /** Query of `GET /api/jobs`. Without `limit` it lists every job (DEV-1325). */
@@ -2307,6 +2315,18 @@ export interface AgentJobListQuery {
     /** One status or several, comma-separated. */
     status?: string
     ticket_id?: string
+    /** With `ticket_id`: also the jobs of its children and theirs, the ticket trace (DEV-1360). */
+    children?: boolean
+    /** Only the jobs of this project's tickets. */
+    project?: string
+    /** Only the jobs of this provider: the usage's provider, else the runner. */
+    provider?: string
+    /** Only the jobs asked to use this model. */
+    model?: string
+    /** Only jobs created at or after this RFC 3339 time. */
+    since?: string
+    /** Add `thread_links`: the T3 Code link of each listed t3 job. */
+    threads?: boolean
     /** Only running and queued jobs. */
     active?: boolean
     /** Agent profile name, with or without the leading `@`. */
@@ -2317,8 +2337,9 @@ export interface AgentJobListQuery {
     limit?: number
     /** `next_before` of the previous page. */
     before?: string
-    /** `failed_first`: failed and cancelled jobs first, each group newest first (DEV-1327). */
-    order?: 'newest' | 'failed_first'
+    /** `failed_first`: failed and cancelled jobs first, each group newest first (DEV-1327); `oldest_first`: a
+     * ticket trace's order, `before` then reads the newer jobs (DEV-1360). */
+    order?: 'newest' | 'failed_first' | 'oldest_first'
     /** Add the tickets' titles and statuses. */
     tickets?: boolean
 }

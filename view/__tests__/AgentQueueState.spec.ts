@@ -12,7 +12,7 @@ const idle = (extra: Partial<AgentQueueOverview> = {}): AgentQueueOverview => ({
     ...extra,
 })
 
-const texts = (wrapper: DOMWrapper<Element>, selector: string) =>
+const texts = (wrapper: Pick<DOMWrapper<Element>, 'findAll'>, selector: string) =>
     wrapper.findAll(selector).map((item) => item.text().replace(/\s+/g, ' '))
 
 describe('AgentQueueState', () => {
@@ -98,6 +98,23 @@ describe('AgentQueueState', () => {
             'commit signing fails (STD-3: gpg failed to sign the data)',
         )
         expect(there.get('[data-kind="disk"] time').attributes('datetime')).toBe('2026-12-10T09:00:00Z')
+
+        // DEV-1360: closed, the card is one line: the workers and how much holds work back for each reason.
+        expect(wrapper.get('details').attributes('open')).toBeUndefined()
+        const line = wrapper.get('[data-testid="agent-queue-state-line"]')
+        expect(line.text()).toContain('Workers: 1 active, 1 stopped')
+        expect(line.get('[data-testid="agent-queue-state-line-slots"]').text()).toBe('2 of 4 slots')
+        expect(texts(wrapper.get('details'), '[data-testid="agent-queue-state-reason"]')).toEqual([
+            'Memory gate 1',
+            'Load supervisor 1',
+            'Job paused 1',
+            'Check lock 1',
+            'Waiting for a queue worker 1',
+            'Memory reading failed 1',
+            'Disk gate 1',
+            'Provider hold 1',
+            'Queue paused 1',
+        ])
     })
 
     it('shows the single queue as one row and says when nothing holds work back', () => {
@@ -110,6 +127,114 @@ describe('AgentQueueState', () => {
         expect(text).not.toContain('This folder')
         expect(text).toContain('0 running, no max_parallel')
         expect(text).toContain('Nothing holds work back.')
+        expect(wrapper.get('[data-testid="agent-queue-state-line"]').text()).toBe(
+            'Why work waitsWorker idle0 runningNothing holds work back',
+        )
+    })
+
+    it('counts the waiting entries per reason on the closed line (DEV-1360)', () => {
+        const entry = (ticket_id: string, waits_for: string) => ({
+            ticket_id,
+            agent: 'fix',
+            queued_at: '2026-12-10T10:00:00Z',
+            attempts: 0,
+            kind: 'fix',
+            pinned: false,
+            starting: false,
+            waits_for,
+        })
+        const wrapper = mount(AgentQueueState, {
+            props: {
+                queue: idle({
+                    worker_state: 'active',
+                    reason: 'waiting for a free slot (2 running, the load supervisor allows 2 now)',
+                    pending: [
+                        entry('DEV-1', 'waiting for a free slot (2 running, the load supervisor allows 2 now)'),
+                        entry('DEV-2', 'waiting for a free slot (2 running, the load supervisor allows 2 now)'),
+                        entry('DEV-3', 'waits for [DEV-1](/task/DEV-1): its job runs'),
+                    ],
+                }),
+                stats: { running: 2, queued: 3 },
+                queues: null,
+            },
+        })
+        expect(texts(wrapper.get('details'), '[data-testid="agent-queue-state-reason"]')).toEqual([
+            'Waiting for a free slot 2',
+            'Waits for DEV-1 1',
+        ])
+        expect(wrapper.get('[data-testid="agent-queue-state-line"]').text()).toContain('Worker active')
+    })
+
+    // On a phone the closed line uses short words, with the long ones in the tooltips, so it fits 390 px.
+    it('shortens the closed line on a phone', async () => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+            matches: true,
+            media: query,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+        }))
+        try {
+            const held = mount(AgentQueueState, {
+                props: {
+                    queue: idle({
+                        worker_state: 'active',
+                        provider_holds: [
+                            { provider: 'claude', until: '2099-12-01T16:00:00Z', since: '2026-12-01T10:00:00Z' },
+                        ],
+                        pending: [
+                            {
+                                ticket_id: 'DEV-1',
+                                agent: 'review',
+                                queued_at: '2026-12-10T10:00:00Z',
+                                attempts: 0,
+                                kind: 'review',
+                                pinned: false,
+                                starting: false,
+                                waits_for: 'waiting for the claude usage hold until 2099-12-01T16:00:00Z',
+                            },
+                        ],
+                    }),
+                    stats: { running: 1, queued: 1, max_parallel: 4 },
+                    queues: null,
+                },
+            })
+            await held.vm.$nextTick()
+            const line = held.get('[data-testid="agent-queue-state-line"]')
+            expect(line.get('.queue-state__worker').text()).toBe('Active')
+            expect(line.get('[data-testid="agent-queue-state-line-slots"]').text()).toBe('1/4')
+            expect(line.get('[data-testid="agent-queue-state-line-slots"]').attributes('title')).toBe('1 of 4 slots')
+            expect(texts(line, '[data-testid="agent-queue-state-reason"]')).toEqual(['Claude hold 1', 'Provider 1'])
+            const clear = mount(AgentQueueState, { props: { queue: idle(), stats: null, queues: null } })
+            await clear.vm.$nextTick()
+            const clearLine = clear.get('[data-testid="agent-queue-state-line"]')
+            expect(clearLine.text()).toBe('WaitsIdleNothing waits')
+            // The heading keeps its full name for screen readers.
+            expect(clearLine.get('h2').attributes('aria-label')).toBe('Why work waits')
+        } finally {
+            vi.unstubAllGlobals()
+        }
+    })
+
+    // A folder's own queue reason with nothing pending still shows on the closed line.
+    it('puts a folder reason without pending entries on the closed line, with the slots', () => {
+        const wrapper = mount(AgentQueueState, {
+            props: {
+                queue: idle(),
+                stats: null,
+                queues: {
+                    '.': {
+                        queue: idle({ worker_state: 'active', reason: 'waiting for a free slot (3 of 3 running)' }),
+                        queue_stats: { running: 3, queued: 0, max_parallel: 3 },
+                    },
+                },
+            },
+        })
+        const line = wrapper.get('[data-testid="agent-queue-state-line"]')
+        expect(line.get('[data-testid="agent-queue-state-line-slots"]').text()).toBe('3 of 3 slots')
+        expect(line.text()).not.toContain('Nothing holds work back')
+        expect(texts(wrapper.get('details'), '[data-testid="agent-queue-state-reason"]')).toEqual([
+            'Waiting for a free slot 1',
+        ])
     })
 
     // DEV-1328: with a worker running, the reason no item explains is on the card.

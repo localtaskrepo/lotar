@@ -133,6 +133,25 @@ async function waitForText(page: import('@playwright/test').Page, selector: stri
 const DETAIL = '[data-testid="agent-job-detail"]';
 const LOG = `${DETAIL} section[aria-label="Log"]`;
 
+// How the closed "Why work waits" line fits (DEV-1360): whether the reasons fit their row, whether every reason's
+// count shows (a label may shorten), and whether the worker, the slots and the clear state show in full.
+async function queueLineFit(page: import('@playwright/test').Page) {
+    return page.getByTestId('agent-queue-state-line').evaluate((line) => {
+        const reasons = line.querySelector('.queue-state__reasons') as HTMLElement;
+        const clear = reasons.querySelector<HTMLElement>('.queue-state__clear');
+        const edge = reasons.getBoundingClientRect().right + 0.5;
+        const inside = [...line.children].filter((part) => part !== reasons) as HTMLElement[];
+        const counts = [...reasons.querySelectorAll('.queue-state__reason strong')] as HTMLElement[];
+        return {
+            all: reasons.scrollWidth <= reasons.clientWidth,
+            counts: counts.every((count) => count.getBoundingClientRect().right <= edge),
+            head:
+                (!clear || clear.scrollWidth <= clear.clientWidth) &&
+                inside.every((part) => part.getBoundingClientRect().right <= edge),
+        };
+    });
+}
+
 // Opens the drawer of the first row in a section (running, queued or history) that shows `text`.
 async function openJobRow(page: import('@playwright/test').Page, testId: string, text: string) {
     const row = page.getByTestId(testId).filter({ hasText: text }).first();
@@ -351,6 +370,51 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
                     const holds = page.getByTestId('agent-queue-state');
+                    // One closed line with a count per reason (DEV-1360); open it for the details.
+                    const line = holds.getByTestId('agent-queue-state-line');
+                    await waitForText(page, '[data-testid="agent-queue-state-line"]', 'Memory gate');
+                    expect(await line.textContent()).toContain('Provider hold');
+                    // On a phone the worker, the slots and every reason count show on the closed line, once the
+                    // short words apply: the title reads "Waits".
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    const title = line.locator('.queue-state__title');
+                    await waitUntil(
+                        'the phone line',
+                        15_000,
+                        async () => (await title.textContent())?.trim() === 'Waits',
+                    );
+                    expect(await queueLineFit(page)).toMatchObject({ head: true, counts: true });
+                    // Five reasons at once still show every count; the labels shorten instead. All five are set
+                    // here: the worker's own memory and provider holds come and go as it looks at the queue.
+                    await page.route('**/api/jobs?*', async (route) => {
+                        if (!route.request().url().includes('active=true')) return route.fallback();
+                        const response = await route.fetch();
+                        const body = await response.json();
+                        const since = new Date().toISOString();
+                        body.data.queue = {
+                            ...body.data.queue,
+                            memory_hold: { reason: 'macOS reports memory pressure warn', since },
+                            provider_holds: [{ provider: 'claude', since, until }],
+                            disk_hold: { reason: 'the disk is almost full', since },
+                            check_lock: { held_by: 'DEMO-1 merge', next: null },
+                            pauses: [
+                                { reason: 'signing', since, next_try_at: since, message: 'gpg failed', provider: null },
+                            ],
+                        };
+                        // One folder: the page reads `queues` over `queue` when a hub sends it.
+                        delete body.data.queues;
+                        await route.fulfill({ response, json: body });
+                    });
+                    await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                    await waitForText(page, '[data-testid="agent-queue-state-line"]', 'Check lock');
+                    await expect
+                        .poll(() => line.getByTestId('agent-queue-state-reason').count(), { timeout: 10_000 })
+                        .toBeGreaterThanOrEqual(5);
+                    expect(await queueLineFit(page)).toMatchObject({ head: true, counts: true });
+                    await page.unroute('**/api/jobs?*');
+                    await page.getByRole('button', { name: 'Refresh jobs' }).click();
+                    await page.setViewportSize({ width: 1280, height: 800 });
+                    await line.click();
                     const memory = holds.locator('[data-kind="memory"]');
                     await memory.waitFor();
                     expect(await memory.textContent()).toContain('macOS reports memory pressure warn');
@@ -490,6 +554,35 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
 
                     await page.click('.filter-tab:has-text("Failed")');
                     await waitUntil('the failed jobs', 15_000, async () => (await cards.count()) === 11);
+
+                    // DEV-1360: the filters are in the URL, and a ticket's trace lists its jobs oldest first.
+                    await page.goto(`${server.url}/agents?ticket=${task.id.toLowerCase()}&status=failed`);
+                    const trace = page.getByTestId('agent-trace-job');
+                    await waitUntil('the ticket trace', 15_000, async () => (await trace.count()) === 11);
+                    expect(await trace.first().getAttribute('data-job-id')).toBe('job-history-00');
+                    expect(await page.getByTestId('agent-trace-title').textContent()).toContain(`Jobs on ${task.id}`);
+                    await page.getByLabel('Ticket', { exact: true }).fill('');
+                    await waitUntil('the URL without the ticket', 15_000, async () => {
+                        const params = new URL(page.url()).searchParams;
+                        return !params.has('ticket') && params.get('status') === 'failed';
+                    });
+                    await waitUntil('the failed history', 15_000, async () => (await cards.count()) === 11);
+
+                    // On a phone the closed waits line still shows the worker, the slots and that nothing waits.
+                    await page.setViewportSize({ width: 390, height: 844 });
+                    await page.goto(`${server.url}/agents`);
+                    await page.getByTestId('agent-queue-state-line').waitFor();
+                    const idleLine = await queueLineFit(page);
+                    expect(idleLine).toMatchObject({ all: true, head: true });
+
+                    // The task panel's Timeline links to the trace and closes, so on a phone the trace is usable.
+                    await page.goto(`${server.url}/?project=UIAG&taskPanel=${task.id}`);
+                    await page.getByRole('tab', { name: 'Timeline', exact: true }).click();
+                    await page.getByTestId('timeline-agents-trace').click();
+                    await waitUntil('the trace from the panel', 15_000, async () => (await trace.count()) > 0);
+                    await page.locator('.task-panel').waitFor({ state: 'detached', timeout: 15_000 });
+                    await trace.first().getByTestId('agent-trace-log').click({ timeout: 5_000 });
+                    await page.locator(DETAIL).waitFor({ state: 'visible', timeout: 15_000 });
                 });
             } finally {
                 await server.stop();

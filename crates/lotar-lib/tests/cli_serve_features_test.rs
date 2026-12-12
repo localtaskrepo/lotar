@@ -782,6 +782,30 @@ fn hub_routes_reads_and_refuses_writes_across_folders() {
     assert!(serve.stop().success());
 }
 
+/// A ticket's trace on a hub follows a child into another served folder, and a ticket it can't read is an
+/// error the page can retry, not an empty trace (DEV-1360).
+#[test]
+fn hub_job_trace_follows_children_across_folders() {
+    let (_temp, primary, second) = hub_workspace();
+    let epic = primary.join(".tasks/FIRST/1.yml");
+    let yaml = std::fs::read_to_string(&epic).unwrap();
+    std::fs::write(&epic, format!("{yaml}relationships:\n  children:\n  - second:SECOND-1\n")).unwrap();
+    std::fs::write(primary.join(".tasks/FIRST/2.yml"), "title: [unclosed\n").unwrap();
+    let logs = second.join(".tasks/@agent-logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    std::fs::write(logs.join("job-hub-remote.jsonl"), format!("{JOB_HEADER}\n")).unwrap();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let get = |path, status| hub_json(&serve, "GET", path, None, status);
+    let trace = get("/api/jobs?ticket_id=FIRST-1&children=true", 200);
+    assert_eq!(trace["data"]["jobs"].as_array().map(Vec::len), Some(1), "{trace}");
+    assert_eq!(trace["data"]["jobs"][0]["id"], "job-hub-remote", "{trace}");
+    let own = get("/api/jobs?ticket_id=FIRST-1", 200);
+    assert_eq!(own["data"]["jobs"], serde_json::json!([]), "without children only the epic's own jobs: {own}");
+    let broken = get("/api/jobs?ticket_id=FIRST-2&children=true", 500);
+    assert!(broken["error"]["message"].as_str().is_some_and(|message| message.contains("FIRST-2")), "{broken}");
+    assert!(serve.stop().success());
+}
+
 /// The add-reference dialog's file suggestions and snippet come from the ticket's repository (DEV-1148).
 #[test]
 fn hub_reference_files_and_snippets_come_from_the_projects_repository() {

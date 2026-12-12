@@ -182,7 +182,9 @@ function serve(list: AgentJob[], extra: Record<string, unknown> = {}) {
 function historyQueries(): AgentJobListQuery[] {
     return (api.listAgentJobs as any).mock.calls
         .map((call: [AgentJobListQuery]) => call[0])
-        .filter((query: AgentJobListQuery) => !query.active && query.limit === 50 && query.status)
+        .filter(
+            (query: AgentJobListQuery) => !query.active && (query.limit === 50 || query.limit === 500) && query.status,
+        )
 }
 
 const lastHistoryQuery = () => {
@@ -1505,11 +1507,188 @@ describe('AgentJobs page context and actions', () => {
 
             await wrapper.findAll('.filter-tab')[0]!.trigger('click')
             await wrapper.get('select[aria-label="Agent"]').setValue('')
-            await wrapper.get('input[aria-label="Ticket"]').setValue('DEV-2')
+            // A ticket turns the history into its trace (DEV-1360): its jobs and its sub-tickets', oldest first.
+            await wrapper.get('input[aria-label="Ticket"]').setValue('dev-2')
             await typed()
-            expect(lastHistoryQuery()).toEqual(expect.objectContaining({ ticket_id: 'DEV-2' }))
-            expect(history()).toEqual(['job-c', 'job-b'])
+            expect(lastHistoryQuery()).toEqual(
+                expect.objectContaining({
+                    ticket_id: 'DEV-2',
+                    children: true,
+                    threads: true,
+                    limit: 500,
+                    order: 'oldest_first',
+                }),
+            )
+            expect(wrapper.get('[data-testid="agent-trace-title"]').text()).toBe('Jobs on DEV-2 and its sub-tickets')
+            expect(rowIds(wrapper, 'agent-trace-job')).toEqual(['job-b', 'job-c'])
+            await wrapper.get('[data-testid="agent-trace-children"]').setValue(false)
+            await flushPromises()
+            expect(lastHistoryQuery()).toEqual(expect.objectContaining({ ticket_id: 'DEV-2', children: undefined }))
         } finally {
+            wrapper.unmount()
+        }
+    })
+
+    // DEV-1360: the filters come from and go to the URL; a ticket's trace links each job's T3 Code thread.
+    it('reads the filters from the URL and shows a ticket trace with its threads', async () => {
+        window.history.replaceState(
+            null,
+            '',
+            '/agents?ticket=DEV-1&provider=t3&model=claude-opus-5-5&range=7d&status=failed',
+        )
+        const epic = job('job-1', {
+            ticket_id: 'DEV-1',
+            agent: 'fix',
+            runner: 't3',
+            model: 'claude-opus-5-5',
+            status: 'failed',
+            created_at: '2026-10-08T09:00:00.000Z',
+            started_at: '2026-10-08T09:00:00.000Z',
+            finished_at: '2026-10-08T09:12:00.000Z',
+            usage: { cost_usd: 1.5, provider: 't3' },
+        })
+        const child = job('job-2', {
+            ticket_id: 'DEV-2',
+            agent: 'review',
+            runner: 'codex',
+            model: 'gpt-5.5',
+            status: 'cancelled',
+            created_at: '2026-10-08T10:00:00.000Z',
+        })
+        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) => {
+            if (query.active) return { jobs: [], queue_stats: null }
+            return {
+                jobs: [child, epic],
+                status_counts: { failed: 1, cancelled: 1 },
+                agents: ['fix', 'review'],
+                projects: ['DEV'],
+                providers: ['codex', 't3'],
+                models: ['claude-opus-5-5', 'gpt-5.5'],
+                thread_links: { 'job-1': 'https://app.t3.codes/threads/example/thread-1' },
+            }
+        })
+        const before = Date.now()
+        const wrapper = await mountAgentJobs()
+        try {
+            const query = lastHistoryQuery()!
+            expect(query).toEqual(
+                expect.objectContaining({
+                    ticket_id: 'DEV-1',
+                    children: true,
+                    threads: true,
+                    provider: 't3',
+                    model: 'claude-opus-5-5',
+                    status: 'failed,cancelled',
+                    limit: 500,
+                }),
+            )
+            const since = Date.parse(query.since!)
+            expect(before - since).toBeGreaterThanOrEqual(7 * 86_400_000 - 1000)
+            expect(before - since).toBeLessThan(7 * 86_400_000 + 60_000)
+            expect((wrapper.get('select[aria-label="Provider"]').element as HTMLSelectElement).value).toBe('t3')
+            expect(wrapper.find('select[aria-label="Project"]').exists()).toBe(false)
+
+            expect(rowIds(wrapper, 'agent-trace-job')).toEqual(['job-1', 'job-2'])
+            const first = wrapper.get('[data-testid="agent-trace-job"]')
+            expect(first.text()).toContain('@fix')
+            expect(first.text()).toContain('claude-opus-5-5')
+            expect(first.text()).toContain('12m')
+            expect(first.text()).toContain('$1.50')
+            expect(first.get('[data-testid="agent-trace-thread"]').attributes('href')).toBe(
+                'https://app.t3.codes/threads/example/thread-1',
+            )
+            const second = wrapper.findAll('[data-testid="agent-trace-job"]')[1]!
+            expect(second.find('[data-testid="agent-trace-thread"]').exists()).toBe(false)
+            await second.get('[data-testid="agent-trace-log"]').trigger('click')
+            await flushPromises()
+            expect(api.getAgentJobLogs).toHaveBeenCalledWith('job-2')
+            expect(wrapper.get('[data-testid="agent-history"]').text()).toContain('oldest first · 2 jobs · $1.50')
+        } finally {
+            wrapper.unmount()
+            window.history.replaceState(null, '', '/')
+        }
+    })
+
+    it('follows a link to another ticket on the open page, keeps a filter the URL sets visible, and retries a failed read', async () => {
+        window.history.replaceState(null, '', '/agents?ticket=DEV-1&provider=t3')
+        const router = createRouter({
+            history: createWebHistory(),
+            routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
+        })
+        await router.push('/agents?ticket=DEV-1&provider=t3')
+        let fail = false
+        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) => {
+            if (query.active) return { jobs: [], queue_stats: null }
+            if (fail) throw new Error('Cannot read ticket DEV-9 for its trace')
+            return {
+                jobs: [job('job-1', { ticket_id: query.ticket_id, status: 'completed' })],
+                status_counts: { completed: 1 },
+                providers: ['t3'],
+            }
+        })
+        const wrapper = mount(AgentJobs, { attachTo: document.body, global: { stubs, plugins: [router] } })
+        try {
+            await flushPromises()
+            expect(lastHistoryQuery()).toEqual(expect.objectContaining({ ticket_id: 'DEV-1', provider: 't3' }))
+            // One provider to pick from, but the URL set it: the select stays so it can be cleared.
+            const provider = wrapper.get('select[aria-label="Provider"]')
+            expect((provider.element as HTMLSelectElement).value).toBe('t3')
+
+            const reads = historyQueries().length
+            await router.push('/agents?ticket=DEV-9')
+            await flushPromises()
+            expect(historyQueries()).toHaveLength(reads + 1)
+            expect(lastHistoryQuery()).toEqual(expect.objectContaining({ ticket_id: 'DEV-9', provider: undefined }))
+            expect((wrapper.get('input[aria-label="Ticket"]').element as HTMLInputElement).value).toBe('DEV-9')
+            expect(wrapper.find('select[aria-label="Provider"]').exists()).toBe(false)
+
+            fail = true
+            await router.push('/agents?ticket=DEV-8')
+            await flushPromises()
+            const error = wrapper.get('[data-testid="agent-history-error"]')
+            expect(error.text()).toContain('Cannot read ticket DEV-9 for its trace')
+            expect(wrapper.find('[data-testid="agent-trace-job"]').exists()).toBe(false)
+            fail = false
+            await error
+                .findAll('button')
+                .find((button) => button.text() === 'Retry')!
+                .trigger('click')
+            await flushPromises()
+            expect(wrapper.find('[data-testid="agent-history-error"]').exists()).toBe(false)
+            expect(rowIds(wrapper, 'agent-trace-job')).toEqual(['job-1'])
+        } finally {
+            window.history.replaceState(null, '', '/')
+            wrapper.unmount()
+        }
+    })
+
+    // DEV-1360: the server knows a trace's sub-tickets; a child's first job reads the open trace again.
+    it("reads an open trace again when a sub-ticket's first job starts", async () => {
+        window.history.replaceState(null, '', '/agents?ticket=DEV-1')
+        const epic = job('job-1', { ticket_id: 'DEV-1', status: 'completed', created_at: '2026-10-08T09:00:00.000Z' })
+        const first = job('job-2', { ticket_id: 'DEV-2', status: 'running', created_at: '2026-10-08T10:00:00.000Z' })
+        let childJobs: AgentJob[] = []
+        ;(api.listAgentJobs as any).mockImplementation(async (query: AgentJobListQuery) => {
+            if (query.active) return { jobs: childJobs, queue_stats: null }
+            return { jobs: [epic, ...childJobs], status_counts: { completed: 1 } }
+        })
+        const wrapper = await mountAgentJobs()
+        try {
+            expect(rowIds(wrapper, 'agent-trace-job')).toEqual(['job-1'])
+            const reads = historyQueries().length
+            childJobs = [first]
+            emitSse('agent_job_started', { id: 'job-2', ticket_id: 'DEV-2', status: 'running' })
+            await new Promise((resolve) => setTimeout(resolve, 600))
+            await flushPromises()
+            expect(historyQueries()).toHaveLength(reads + 1)
+            expect(rowIds(wrapper, 'agent-trace-job')).toEqual(['job-1', 'job-2'])
+            // A job on a ticket the trace lists already is merged in place, without another read.
+            emitSse('agent_job_completed', { id: 'job-2', ticket_id: 'DEV-2', status: 'completed' })
+            await new Promise((resolve) => setTimeout(resolve, 600))
+            await flushPromises()
+            expect(historyQueries()).toHaveLength(reads + 1)
+        } finally {
+            window.history.replaceState(null, '', '/')
             wrapper.unmount()
         }
     })

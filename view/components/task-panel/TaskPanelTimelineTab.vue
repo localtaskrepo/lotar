@@ -20,6 +20,15 @@
         @toggle="onToggle"
         @show-all="filter.showAll"
       />
+      <a
+        v-if="taskId"
+        class="timeline__trace-link"
+        :href="traceHref"
+        data-testid="timeline-agents-trace"
+        @click="openTrace"
+        :title="`Every agent job on ${taskId} and its sub-tickets`"
+        >All jobs on the Agents page</a
+      >
       <div class="task-panel__history-scroll" role="region" aria-label="Task timeline">
         <UiLoader v-if="loading && !entries.length" size="sm">Loading timeline…</UiLoader>
         <p v-else-if="error" class="error">{{ error }}</p>
@@ -142,8 +151,10 @@
 
 <script setup lang="ts">
 import { errorText } from '../../utils/errors'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { routerKey } from 'vue-router'
 import { api } from '../../api/client'
+import { useTaskPanelController } from '../../composables/useTaskPanelController'
 import type {
   AgentJob,
   AgentJobLogEntry,
@@ -208,6 +219,19 @@ const fieldGroup = (change: TaskHistoryChange) =>
 const kindKey = (kind: Kind) => `kind:${kind}`
 
 const filter = useActivityFilter(TIMELINE_FILTER_KEY)
+
+// The ticket's trace on the Agents page (DEV-1360): every job on it and its sub-tickets, with their T3 Code threads.
+// Always offered: a parent's jobs can all be on its sub-tickets. The panel closes once the page shows the trace, so
+// it doesn't cover it on a phone; closing after the move keeps the task page from going home as it closes.
+const router = inject(routerKey, null)
+const { closeTaskPanel } = useTaskPanelController()
+const traceHref = computed(() => `/agents?ticket=${encodeURIComponent(props.taskId)}`)
+async function openTrace(event: MouseEvent) {
+  if (!router || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+  event.preventDefault()
+  await router.push({ path: '/agents', query: { ticket: props.taskId } })
+  closeTaskPanel()
+}
 
 const entries = ref<TaskTimelineEntry[]>([])
 const loading = ref(false)
@@ -428,6 +452,12 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.timeline__trace-link {
+  align-self: flex-start;
+  font-size: var(--text-sm, 0.875rem);
+  color: var(--color-accent-strong);
+}
+
 .timeline__kind {
   font-size: var(--text-xs, 0.75rem);
   font-weight: 600;

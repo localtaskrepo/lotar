@@ -25,25 +25,31 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(response) => return response,
         };
         if let Some(hub) = hub::unscoped() {
-            return list_hub_jobs(&hub, req, &query);
+            return list_hub_jobs(&hub, &query);
         }
         let resolver = resolve_tasks_dir().ok();
         let mut jobs = match &resolver {
             Some(resolver) => crate::services::agent_job_service::AgentJobService::list_jobs_in(&resolver.path),
             None => crate::services::agent_job_service::AgentJobService::list_jobs(),
         };
-        if let Some(ticket_id) = req.query.get("ticket_id") {
-            // Jobs from before a move name the task's old ID (DEV-183).
-            match &resolver {
-                Some(resolver) => {
-                    let moves = crate::storage::moves::MoveResolver::new(&resolver.path);
-                    jobs.retain(|job| job.ticket_id == *ticket_id || moves.same(&job.ticket_id, ticket_id));
-                }
-                None => jobs.retain(|job| job.ticket_id == *ticket_id),
-            }
+        if let Some(ticket_id) = &query.ticket {
+            let root = resolver.as_ref().map(|resolver| resolver.path.as_path());
+            let ids = match root {
+                Some(root) => match trace_tickets(root, ticket_id, query.children, |_| None) {
+                    Ok(trace) => trace_ids_in(&trace, root),
+                    Err(err) => return internal_error(err),
+                },
+                None => vec![ticket_id.clone()],
+            };
+            retain_tickets(&mut jobs, root, &ids);
         }
         let roots: Vec<&Path> = resolver.iter().map(|resolver| resolver.path.as_path()).collect();
         let mut response = query.page(jobs, &roots);
+        if query.threads
+            && let Some(resolver) = &resolver
+        {
+            response.thread_links = thread_links(&response.jobs, |_| Some(resolver.path.clone()));
+        }
         // The counts and waiting tickets of every process, as `lotar agent queue` shows them (DEV-771).
         let overview = resolver.as_ref().and_then(|resolver| crate::services::agent_queue_service::AgentQueueService::overview(&resolver.path).ok());
         match overview {
@@ -249,7 +255,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
     });
 }
 
-fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest, query: &JobQuery) -> HttpResponse {
+fn list_hub_jobs(hub: &hub::Hub, query: &JobQuery) -> HttpResponse {
     let mut jobs = Vec::new();
     let mut queues = std::collections::BTreeMap::new();
     let mut queue = AgentQueueOverview {
@@ -268,12 +274,20 @@ fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest, query: &JobQuery) -> HttpRes
     };
     let mut stats = AgentQueueStats { running: 0, queued: 0, max_parallel: Some(0) };
     let mut reasons = Vec::new();
+    // A trace crosses the served folders: a child is read where its project lives (DEV-1360).
+    let owner = |id: &str| crate::storage::TaskId::parse(id).ok().and_then(|id| hub.project_owner(&id.project).map(Path::to_path_buf));
+    let trace = match &query.ticket {
+        Some(ticket_id) => match trace_tickets(hub.primary(), ticket_id, query.children, owner) {
+            Ok(trace) => Some(trace),
+            Err(err) => return internal_error(err),
+        },
+        None => None,
+    };
     for (index, folder) in hub.folders().iter().enumerate() {
         let mut folder_jobs = AgentJobService::folder_jobs(&folder.path);
         folder_jobs.retain(|job| job.project.as_deref().and_then(|project| hub.project_owner(project)).is_none_or(|root| root == folder.path));
-        if let Some(ticket_id) = req.query.get("ticket_id") {
-            let moves = crate::storage::moves::MoveResolver::new(&folder.path);
-            folder_jobs.retain(|job| job.ticket_id.eq_ignore_ascii_case(ticket_id) || moves.same(&job.ticket_id, ticket_id));
+        if let Some(trace) = &trace {
+            retain_tickets(&mut folder_jobs, Some(&folder.path), &trace_ids_in(trace, &folder.path));
         }
         jobs.extend(folder_jobs);
 
@@ -318,18 +332,36 @@ fn list_hub_jobs(hub: &hub::Hub, req: &HttpRequest, query: &JobQuery) -> HttpRes
     response.queue_stats = Some(stats);
     response.queue = Some(queue);
     response.queues = queues;
+    let root_of = |id: &str| {
+        let project = crate::storage::TaskId::parse(id).ok()?.project;
+        Some(hub.project_owner(&project).unwrap_or_else(|| hub.primary()).to_path_buf())
+    };
     if query.tickets {
-        response.tickets = job_tickets(&response, |id| {
-            let project = crate::storage::TaskId::parse(id).ok()?.project;
-            Some(hub.project_owner(&project).unwrap_or_else(|| hub.primary()).to_path_buf())
-        });
+        response.tickets = job_tickets(&response, root_of);
+    }
+    if query.threads {
+        response.thread_links = thread_links(&response.jobs, root_of);
     }
     ok_json(200, json!({"data": response}))
 }
 
-/// The filters and paging of `GET /api/jobs` besides `ticket_id` (DEV-1325). Without `limit` the list holds every
-/// job, as before paging, for the scripts that read it whole.
+/// The filters and paging of `GET /api/jobs` (DEV-1325, DEV-1360). Without `limit` the list holds every job, as
+/// before paging, for the scripts that read it whole.
 struct JobQuery {
+    /// `ticket_id`: one ticket's jobs, also under an old ID of a moved ticket; the handlers apply it
+    ticket: Option<String>,
+    /// `children=true` with `ticket_id`: also the jobs of its children and theirs, the ticket trace (DEV-1360)
+    children: bool,
+    /// `project`: the jobs of one project's tickets
+    project: Option<String>,
+    /// `provider`: the provider the job's usage names, else its runner
+    provider: Option<String>,
+    /// `model`: the model the job was asked to use
+    model: Option<String>,
+    /// `since`: jobs created at or after it
+    since: Option<jiff::Timestamp>,
+    /// `threads=true`: add the T3 Code link each listed t3 job's log records
+    threads: bool,
     /// `status`: one status or several, comma-separated
     statuses: Vec<String>,
     /// `active=true`: running and queued jobs only
@@ -341,8 +373,11 @@ struct JobQuery {
     limit: Option<usize>,
     /// `order=failed_first`: failed and cancelled jobs before the others, each newest first (DEV-1327)
     failed_first: bool,
+    /// `order=oldest_first`: oldest first, the order of a ticket trace (DEV-1360)
+    oldest_first: bool,
     /// `before`: the `next_before` of the previous page, `<created_at>|<id>`; with `failed_first`
-    /// `<rank>|<created_at>|<id>`, rank 0 for a failed or cancelled job, 1 for the others
+    /// `<rank>|<created_at>|<id>`, rank 0 for a failed or cancelled job, 1 for the others. With `oldest_first`
+    /// the page after it holds the newer jobs.
     before: Option<(u8, String, String)>,
     /// `tickets=true`: add the tickets' title, status and assignee
     tickets: bool,
@@ -362,10 +397,11 @@ impl JobQuery {
             None => None,
             Some(value) => Some(value.parse::<usize>().map_err(|_| bad_request(format!("Invalid limit: '{value}' (expected a number)")))?),
         };
-        let failed_first = match param("order") {
-            None | Some("newest") => false,
-            Some("failed_first") => true,
-            Some(other) => return Err(bad_request(format!("Invalid order: '{other}' (expected newest or failed_first)"))),
+        let (failed_first, oldest_first) = match param("order") {
+            None | Some("newest") => (false, false),
+            Some("failed_first") => (true, false),
+            Some("oldest_first") => (false, true),
+            Some(other) => return Err(bad_request(format!("Invalid order: '{other}' (expected newest, failed_first or oldest_first)"))),
         };
         let before = match param("before") {
             None => None,
@@ -384,7 +420,21 @@ impl JobQuery {
                 Some((rank, created_at.to_string(), id.to_string()))
             }
         };
+        let since = match param("since") {
+            None => None,
+            Some(value) => Some(
+                crate::utils::time::parse_rfc3339(value)
+                    .map_err(|_| bad_request(format!("Invalid since: '{value}' (use an RFC 3339 timestamp such as 2026-01-31T00:00:00Z)")))?,
+            ),
+        };
         Ok(Self {
+            ticket: param("ticket_id").map(str::to_string),
+            children: flag("children")?,
+            project: param("project").map(str::to_ascii_uppercase),
+            provider: param("provider").map(str::to_ascii_lowercase),
+            model: param("model").map(str::to_string),
+            since,
+            threads: flag("threads")?,
             statuses: param("status")
                 .map(|value| value.split(',').map(|status| status.trim().to_ascii_lowercase()).filter(|status| !status.is_empty()).collect())
                 .unwrap_or_default(),
@@ -393,6 +443,7 @@ impl JobQuery {
             text: param("q").map(str::to_lowercase),
             limit,
             failed_first,
+            oldest_first,
             before,
             tickets: flag("tickets")?,
         })
@@ -403,15 +454,37 @@ impl JobQuery {
         u8::from(self.failed_first && !["failed", "cancelled"].iter().any(|status| job.status.eq_ignore_ascii_case(status)))
     }
 
-    /// Filter, count and page the jobs, newest first (failed first with `failed_first`); `roots` are the task
+    /// Filter, count and page the jobs, newest first (failed first with `failed_first`, oldest first with
+    /// `oldest_first`); `roots` are the task
     /// folders the ticket text search reads.
     fn page(&self, mut jobs: Vec<AgentJob>, roots: &[&Path]) -> AgentJobListResponse {
         let paged = self.limit.is_some();
         let mut agents: Vec<String> = if paged { jobs.iter().filter_map(|job| job.agent.clone()).collect() } else { Vec::new() };
         agents.sort();
         agents.dedup();
+        let mut projects: Vec<String> = if paged { jobs.iter().map(|job| job_project(job).to_ascii_uppercase()).collect() } else { Vec::new() };
+        projects.sort();
+        projects.dedup();
+        let mut providers: Vec<String> = if paged { jobs.iter().map(job_provider).collect() } else { Vec::new() };
+        providers.sort();
+        providers.dedup();
+        let mut models: Vec<String> = if paged { jobs.iter().filter_map(|job| job.model.clone()).collect() } else { Vec::new() };
+        models.sort();
+        models.dedup();
         if let Some(agent) = &self.agent {
             jobs.retain(|job| job.agent.as_deref() == Some(agent.as_str()));
+        }
+        if let Some(project) = &self.project {
+            jobs.retain(|job| job_project(job).eq_ignore_ascii_case(project));
+        }
+        if let Some(provider) = &self.provider {
+            jobs.retain(|job| job_provider(job) == *provider);
+        }
+        if let Some(model) = &self.model {
+            jobs.retain(|job| job.model.as_deref() == Some(model.as_str()));
+        }
+        if let Some(since) = self.since {
+            jobs.retain(|job| crate::utils::time::parse_rfc3339(&job.created_at).is_ok_and(|created| created >= since));
         }
         if let Some(text) = &self.text {
             let tickets = tickets_matching(roots, text);
@@ -435,11 +508,17 @@ impl JobQuery {
         if self.active {
             jobs.retain(|job| ACTIVE_JOB_STATUSES.iter().any(|status| job.status.eq_ignore_ascii_case(status)));
         }
-        jobs.sort_by(|a, b| self.rank(a).cmp(&self.rank(b)).then_with(|| b.created_at.cmp(&a.created_at)).then_with(|| b.id.cmp(&a.id)));
+        if self.oldest_first {
+            jobs.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.id.cmp(&b.id)));
+        } else {
+            jobs.sort_by(|a, b| self.rank(a).cmp(&self.rank(b)).then_with(|| b.created_at.cmp(&a.created_at)).then_with(|| b.id.cmp(&a.id)));
+        }
         if let Some((rank, created_at, id)) = &self.before {
+            let cursor = (created_at.as_str(), id.as_str());
             jobs.retain(|job| {
                 let own = self.rank(job);
-                own > *rank || (own == *rank && (job.created_at.as_str(), job.id.as_str()) < (created_at.as_str(), id.as_str()))
+                let key = (job.created_at.as_str(), job.id.as_str());
+                if self.oldest_first { key > cursor } else { own > *rank || (own == *rank && key < cursor) }
             });
         }
         let mut next_before = None;
@@ -459,9 +538,148 @@ impl JobQuery {
             status_counts,
             next_before,
             agents,
+            projects,
+            providers,
+            models,
             tickets: Default::default(),
+            thread_links: Default::default(),
         }
     }
+}
+
+/// The provider of a job for the filter: the one its usage names, else its runner.
+fn job_provider(job: &AgentJob) -> String {
+    job.usage.as_ref().and_then(|usage| usage.provider.clone()).unwrap_or_else(|| job.runner.clone()).to_ascii_lowercase()
+}
+
+/// The project of a job: its own, else the prefix of its ticket ID.
+fn job_project(job: &AgentJob) -> &str {
+    job.project.as_deref().unwrap_or_else(|| job.ticket_id.split_once('-').map_or(job.ticket_id.as_str(), |(project, _)| project))
+}
+
+/// `ticket` and, with `children`, its children and theirs, each with the tasks folder that holds it (DEV-1360).
+/// The ticket is read from `root` unless `owner` names the folder of its project (a hub's served folders); a
+/// child in another repository (`repo:ID`) from that repository's folder. A ticket that is there but can't be
+/// read is an error: the trace would silently miss its children. Every unique descendant is walked, however
+/// many: a ticket seen before isn't walked again, so a cycle ends.
+fn trace_tickets(
+    root: &Path,
+    ticket: &str,
+    children: bool,
+    owner: impl Fn(&str) -> Option<std::path::PathBuf>,
+) -> Result<Vec<(std::path::PathBuf, String)>, String> {
+    let folder_of = |id: &str, fallback: &Path| canonical_dir(&owner(id).unwrap_or_else(|| fallback.to_path_buf()));
+    let first = (folder_of(ticket, root), ticket.to_string());
+    let mut seen = std::collections::HashSet::from([(first.0.clone(), first.1.to_ascii_uppercase())]);
+    let mut tickets = vec![first];
+    // Each folder's children are read once from its task index: a lookup per ticket rescans the folder.
+    let mut indexes: std::collections::HashMap<std::path::PathBuf, ChildIndex> = std::collections::HashMap::new();
+    let mut next = 0;
+    while children && next < tickets.len() {
+        let (folder, id) = tickets[next].clone();
+        let index = indexes.entry(folder.clone()).or_insert_with(|| child_index(&folder));
+        let key = id.to_ascii_uppercase();
+        let mut found = index.children.get(&key).cloned().unwrap_or_default();
+        // A ticket the index didn't load (archived, moved, or a file that doesn't load) is read on its own, even when
+        // a readable child names it as the parent: an unreadable one fails the trace.
+        if !index.loaded.contains(&key) {
+            found.extend(ticket_children(&folder, &id)?);
+        }
+        for child in found {
+            let entry = match crate::services::external_tasks::parse(&child) {
+                // A repository that isn't registered or can't be found leaves its child out, as elsewhere.
+                Some((repo, id)) => match crate::services::external_tasks::tasks_dir(&folder, &repo) {
+                    Ok(dir) => (canonical_dir(&dir), id),
+                    Err(_) => continue,
+                },
+                None => (folder_of(&child, &folder), child),
+            };
+            if seen.insert((entry.0.clone(), entry.1.to_ascii_uppercase())) {
+                tickets.push(entry);
+            }
+        }
+        next += 1;
+    }
+    Ok(tickets)
+}
+
+/// The IDs of a trace whose tickets `root` holds.
+fn trace_ids_in(trace: &[(std::path::PathBuf, String)], root: &Path) -> Vec<String> {
+    let root = canonical_dir(root);
+    trace.iter().filter(|(dir, _)| *dir == root).map(|(_, id)| id.clone()).collect()
+}
+
+fn canonical_dir(path: &Path) -> std::path::PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// The children of each active ticket in a folder, by its ID in upper case: those it lists and those naming it as
+/// their parent; and the IDs of the tickets the index read itself. A ticket only a child names as its parent isn't
+/// loaded: its own file may not load.
+#[derive(Default)]
+struct ChildIndex {
+    children: std::collections::HashMap<String, Vec<String>>,
+    loaded: std::collections::HashSet<String>,
+}
+
+fn child_index(root: &Path) -> ChildIndex {
+    let mut index = ChildIndex::default();
+    for (id, task, _) in crate::storage::manager::Storage::open_read_only(root).summaries_located() {
+        if task.deleted_at.is_some() || task.moved_to.is_some() {
+            continue;
+        }
+        if let Some(parent) = &task.parent {
+            let parent = crate::storage::moves::follow(root, parent).ok().flatten().unwrap_or_else(|| parent.clone());
+            index.children.entry(parent.to_ascii_uppercase()).or_default().push(id.clone());
+        }
+        let own = task.children.into_iter().filter(|child| !crate::storage::identity::aliases_match(child, &id));
+        index.children.entry(id.to_ascii_uppercase()).or_default().extend(own);
+        index.loaded.insert(id.to_ascii_uppercase());
+    }
+    index
+}
+
+/// The children of ticket `id` in `root` that the folder's index doesn't hold (an archived or moved ticket), those it
+/// lists and those naming it as their parent: none for a missing or deleted ticket, an error for one whose file
+/// can't be read. The listed ones come from the ticket itself, as the progress leaves out a child it can't read,
+/// which the trace then reports.
+fn ticket_children(root: &Path, id: &str) -> Result<Vec<String>, String> {
+    let storage = crate::storage::manager::Storage::open_read_only(root);
+    // Job filters match IDs in any case; the task lookup wants the stored one.
+    let get = |id: &str| crate::services::task_service::TaskService::get(&storage, id, None);
+    match get(id).or_else(|_| get(&id.to_ascii_uppercase())) {
+        Ok(task) => {
+            let mut children = task.relationships.children;
+            children.extend(task.child_progress.into_iter().flat_map(|progress| progress.children).map(|child| child.id));
+            Ok(children)
+        }
+        Err(err) if unreadable_task(root, id) => Err(format!("Cannot read ticket {id} for its trace: {err}")),
+        Err(_) => Ok(Vec::new()),
+    }
+}
+
+/// Whether `root` has a file for ticket `id` that doesn't load.
+fn unreadable_task(root: &Path, id: &str) -> bool {
+    let Ok(parsed) = crate::storage::TaskId::parse(&id.to_ascii_uppercase()) else { return false };
+    crate::storage::layout::task_files(&root.join(&parsed.project), crate::storage::layout::ArchiveFilter::All)
+        .into_iter()
+        .filter(|file| file.number == parsed.number)
+        .any(|file| crate::storage::search::StorageSearch::load_task_file(&file.path).is_none())
+}
+
+/// Keeps the jobs of the tickets `ids`, also those from before a move that name an old ID (DEV-183).
+fn retain_tickets(jobs: &mut Vec<AgentJob>, root: Option<&Path>, ids: &[String]) {
+    let moves = root.map(crate::storage::moves::MoveResolver::new);
+    jobs.retain(|job| ids.iter().any(|id| job.ticket_id.eq_ignore_ascii_case(id) || moves.as_ref().is_some_and(|moves| moves.same(&job.ticket_id, id))));
+}
+
+/// The T3 Code link of each listed t3 job whose log records one, read from the folder `root_of` names for its
+/// ticket (DEV-1360).
+fn thread_links(jobs: &[AgentJob], root_of: impl Fn(&str) -> Option<std::path::PathBuf>) -> std::collections::BTreeMap<String, String> {
+    jobs.iter()
+        .filter(|job| job.runner == "t3")
+        .filter_map(|job| Some((job.id.clone(), AgentJobService::t3_thread_link_in(&root_of(&job.ticket_id)?, &job.id)?)))
+        .collect()
 }
 
 /// The IDs of the tickets whose title or description holds `text`, for the job search.

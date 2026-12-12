@@ -80,6 +80,14 @@ impl AgentJobService {
     }
 }
 
+impl AgentJobService {
+    /// The T3 Code link the log of job `id` records, without asking T3 Code: for the ticket trace (DEV-1360).
+    pub fn t3_thread_link_in(tasks_dir: &Path, id: &str) -> Option<String> {
+        let (_, events) = Self::job_with_events_in(tasks_dir, id)?;
+        recorded_thread(&events)?.1
+    }
+}
+
 impl From<AgentJobT3Thread> for Answer {
     fn from(thread: AgentJobT3Thread) -> Self {
         Self { thread, active_run: None }

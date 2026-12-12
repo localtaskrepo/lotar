@@ -440,16 +440,22 @@
       },
       "get": {
         "summary": "List agent jobs",
-        "description": "Newest first (`order=failed_first`: failed and cancelled first). Includes jobs only the saved job logs hold (earlier server runs, other processes); a logged job without an end is running while a live process holds it, else failed. `ticket_id` also matches a moved task's old ID. Without `limit` every matching job is listed; with it one page, `next_before` for the next, `status_counts` and `agents` (DEV-1325).",
+        "description": "Newest first (`order=failed_first`: failed and cancelled first; `order=oldest_first`: oldest first). Includes jobs only the saved job logs hold (earlier server runs, other processes); a logged job without an end is running while a live process holds it, else failed. `ticket_id` also matches a moved task's old ID. Without `limit` every matching job is listed; with it one page, `next_before` for the next, `status_counts` and `agents` (DEV-1325).",
         "parameters": [
           { "name": "ticket_id", "in": "query", "description": "Only this ticket's jobs.", "schema": { "type": "string" } },
+          { "name": "children", "in": "query", "description": "With `ticket_id`: also the jobs of its children and theirs, the ticket trace (DEV-1360). On a hub a child in another served repository (`repo:ID`) counts too; a ticket of the trace that can't be read is a 500.", "schema": { "type": "boolean" } },
+          { "name": "project", "in": "query", "description": "Only the jobs of this project's tickets.", "schema": { "type": "string" } },
+          { "name": "provider", "in": "query", "description": "Only the jobs of this provider: the one the job's usage names, else its runner.", "schema": { "type": "string" } },
+          { "name": "model", "in": "query", "description": "Only the jobs asked to use this model.", "schema": { "type": "string" } },
+          { "name": "since", "in": "query", "description": "Only jobs created at or after this time (RFC 3339); another value is a 400.", "schema": { "type": "string", "format": "date-time" } },
+          { "name": "threads", "in": "query", "description": "Add `thread_links`: the T3 Code link each listed t3 job's log records.", "schema": { "type": "boolean" } },
           { "name": "status", "in": "query", "description": "One status or several, comma-separated (`failed,cancelled`).", "schema": { "type": "string" } },
           { "name": "active", "in": "query", "description": "Only running and queued jobs.", "schema": { "type": "boolean" } },
           { "name": "agent", "in": "query", "description": "Only this agent profile's jobs, with or without the leading `@`.", "schema": { "type": "string" } },
           { "name": "q", "in": "query", "description": "Text in the ticket ID, agent, runner, summary or last message, or in the ticket's title or description.", "schema": { "type": "string" } },
           { "name": "limit", "in": "query", "description": "Jobs per page; 0 reads only the queue and the counts.", "schema": { "type": "integer", "minimum": 0 } },
-          { "name": "before", "in": "query", "description": "`next_before` of the previous page (`<created_at>|<id>`; with `order=failed_first` `<rank>|<created_at>|<id>`).", "schema": { "type": "string" } },
-          { "name": "order", "in": "query", "description": "`newest` (default) or `failed_first`: failed and cancelled jobs first, each group newest first (DEV-1327).", "schema": { "type": "string", "enum": ["newest", "failed_first"] } },
+          { "name": "before", "in": "query", "description": "`next_before` of the previous page (`<created_at>|<id>`; with `order=failed_first` `<rank>|<created_at>|<id>`). With `order=oldest_first` the next page holds the jobs after it.", "schema": { "type": "string" } },
+          { "name": "order", "in": "query", "description": "`newest` (default), `failed_first`: failed and cancelled jobs first, each group newest first (DEV-1327), or `oldest_first`, as a ticket trace reads (DEV-1360).", "schema": { "type": "string", "enum": ["newest", "failed_first", "oldest_first"] } },
           { "name": "tickets", "in": "query", "description": "Add `tickets`: the listed jobs' and the waiting entries' tickets.", "schema": { "type": "boolean" } }
         ],
         "responses": {
@@ -11360,6 +11366,26 @@
             "type": "array",
             "items": { "type": "string" },
             "description": "The agent profiles that ran any job; only with `limit`."
+          },
+          "projects": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The projects of all jobs (the job's own, else its ticket's prefix); only with `limit`."
+          },
+          "providers": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The providers of all jobs (the usage's provider, else the runner); only with `limit`."
+          },
+          "models": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The models jobs were asked to use; only with `limit`."
+          },
+          "thread_links": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "With `threads=true`: the T3 Code link each listed t3 job's log records, by job ID."
           },
           "tickets": {
             "type": "object",

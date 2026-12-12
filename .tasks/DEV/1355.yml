@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:09:35.361270+00:00
-modified: 2026-12-14T17:39:02.540571+00:00
+modified: 2026-12-14T18:00:54.668514+00:00
 relationships:
   blocks:
   - DEV-1335
@@ -597,6 +597,42 @@ comments:
     - command: standards server timing and owner phone
       result: not_run
       reason: not deployed
+- date: 2026-12-14T18:00:53.162430+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1355` is in `main`.
+
+    - Rebased `agent/DEV-1355` onto `main` (`054a9f63e2fe`): `e3d754d76f81`
+    - Waited 7 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `e3d754d76f81`: https://github.com/localtaskrepo/lotar/actions/runs/49350366047
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1355` onto `main` (`45b03486a404`): `62f144389b34`
+    - The CI run passed on `e3d754d76f81`, and the rebase onto `main` was clean: `62f144389b34` landed without a new run
+    - Fast-forwarded `main` to `62f144389b34`
+    - Amended the pending `.tasks` changes into the merged commit: `167ed8bd1ab1`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 3cb6a9055
+      what: DEV-1357 Codex job whose model the API refuses ends completed, exit 0, with no work
+    - hash: 96b5ea7f4
+      what: DEV-1362 Show live agent work on a ticket everywhere a ticket appears
+    - hash: 45b03486a
+      what: DEV-1362 Show live agent work on a ticket everywhere a ticket appears
+    - hash: e89a1cc6c
+      what: 'DEV-1355 Board on a phone freezes: it loads every ticket of every project, Done included'
+    - hash: 167ed8bd1
+      what: 'DEV-1355 Board on a phone freezes: it loads every ticket of every project, Done included'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49350366047, on `e3d754d76f81` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49350366047, on `e3d754d76f81` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49350366047, on `e3d754d76f81` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc66dd5168d4674e3629c9bce638ac13f2b3eadd19f219ccf98985382a51e8e5
 - attachment: DEV-1355-board-all-dark-1440-after.f89a4549f72b75c6dfbe982140ee58da.jpg
@@ -676,9 +712,7 @@ description: |-
 tags:
 - web-ui
 - ui
-- review-returned
-- review-returned-twice
-- review-returned-thrice
+- live-pending
 history:
 - at: 2026-12-12T19:09:36.336185+00:00
   actor: claude
@@ -1242,4 +1276,10 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1396"]}'
+- at: 2026-12-14T18:00:54.668514+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
+    new: web-ui, ui, live-pending
 fix_provider: antigravity
