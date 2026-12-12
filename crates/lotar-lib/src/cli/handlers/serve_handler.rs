@@ -127,15 +127,17 @@ fn resolve_serve_port(cli_port: Option<u16>, tasks_root: &Path) -> Result<ServeP
     let global_config = persistence::config_file_server_port(&crate::utils::paths::global_config_path(tasks_root), "global config")?;
 
     let selection = select_port(cli_port, config_override, env, home_config, global_config);
-    // Where home ranks lowest, the repository's port and then the instance's
-    // win over home's, as `config show` reports (DEV-1031, DEV-1303).
+    // Where home ranks lowest, the repository's port and then, in a served
+    // folder, the instance's win over home's, as `config show` reports
+    // (DEV-1031, DEV-1303). A folder that only names the instance doesn't
+    // take its port (DEV-1348).
     if !matches!(selection.source, PortSource::HomeConfig | PortSource::ImplicitDefault) || !crate::config::instance::home_lowest(tasks_root) {
         return Ok(selection);
     }
     if let Some(port) = global_config {
         return Ok(ServePortSelection { port, source: PortSource::GlobalConfig });
     }
-    if let Some(instance) = crate::config::instance::layer_root(tasks_root)
+    if let Some(instance) = crate::config::instance::hub_layer_root(tasks_root)
         && let Some(port) = persistence::config_file_server_port(&crate::utils::paths::global_config_path(&instance), "instance config")?
     {
         return Ok(ServePortSelection { port, source: PortSource::InstanceConfig });

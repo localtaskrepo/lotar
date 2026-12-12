@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-10T10:40:33.846956+00:00
-modified: 2026-12-11T00:37:29.829036+00:00
+modified: 2026-12-12T00:46:16.753169+00:00
 relationships:
   blocks:
   - DEV-1309
@@ -21,6 +21,7 @@ relationships:
   - DEV-1323
   - DEV-1324
   - DEV-1321
+  - DEV-1348
 comments:
 - date: 2026-12-10T10:53:13.791005+00:00
   author: claude
@@ -943,3 +944,8 @@ history:
   - field: tags
     old: agent, live-closing
     new: agent
+- at: 2026-12-12T00:46:16.753169+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1348"]}'

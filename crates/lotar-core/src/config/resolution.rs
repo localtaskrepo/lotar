@@ -382,9 +382,7 @@ fn file_layers(root: &Path) -> GlobalConfig {
     if let Some(Ok(mut instance_config)) = crate::config::instance::layer_config(root) {
         // As for the repository's config below: hosts are the user's.
         instance_config.agent_hosts.clear();
-        let keys = crate::config::instance::layer_root(root)
-            .map(|instance| LayerKeys::from_file(&crate::utils::paths::global_config_path(&instance)).without("agent_hosts"))
-            .unwrap_or_default();
+        let keys = crate::config::instance::layer_keys(root).without("agent_hosts");
         merge_global_config_with(&mut config, instance_config, &keys);
     }
 
@@ -443,7 +441,8 @@ fn apply_served_port_order(resolved: &mut ResolvedConfig, root: &Path, global_fi
         return;
     }
     let instance = || {
-        let file = crate::utils::paths::global_config_path(&crate::config::instance::layer_root(root)?);
+        // A folder that only names the instance doesn't take its port (DEV-1348).
+        let file = crate::utils::paths::global_config_path(&crate::config::instance::hub_layer_root(root)?);
         crate::config::persistence::config_file_server_port(&file, "instance config").ok().flatten()
     };
     if let Some(port) = layers.global.or_else(instance) {

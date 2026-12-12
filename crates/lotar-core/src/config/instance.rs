@@ -258,13 +258,38 @@ fn named_tasks_dir(folder: &Path, raw: &str) -> Result<PathBuf, String> {
     Err(format!("no tasks folder at {}", path.display()))
 }
 
-/// The instance layer of `tasks_dir`'s config, `None` when it has none.
+/// Settings that describe the instance's own repository and server: its
+/// merge checks and push, its port, address and served folders. A folder
+/// that only names the instance doesn't take them (DEV-1348).
+const OWN_SETTINGS: &[&str] = &["agent_merge", "server_port", "server_public_url", "server_serve"];
+
+/// The instance layer of `tasks_dir`'s config, `None` when it has none;
+/// without the [`OWN_SETTINGS`] when the folder only names the instance.
 pub fn layer_config(tasks_dir: &Path) -> Option<Result<GlobalConfig, ConfigError>> {
     let root = layer_root(tasks_dir)?;
     match persistence::load_global_config(Some(&root)) {
         Err(ConfigError::FileNotFound(_)) => None,
+        Ok(config) if hub_layer_root(tasks_dir).is_none() => {
+            let defaults = GlobalConfig::default();
+            Some(Ok(GlobalConfig {
+                agent_merge: defaults.agent_merge,
+                server_port: defaults.server_port,
+                server_public_url: defaults.server_public_url,
+                server_serve: defaults.server_serve,
+                ..config
+            }))
+        }
         loaded => Some(loaded),
     }
+}
+
+/// The keys the instance layer of `tasks_dir`'s config sets, matching [`layer_config`].
+pub fn layer_keys(tasks_dir: &Path) -> crate::config::resolution::LayerKeys {
+    let Some(root) = layer_root(tasks_dir) else {
+        return crate::config::resolution::LayerKeys::default();
+    };
+    let keys = crate::config::resolution::LayerKeys::from_file(&crate::utils::paths::global_config_path(&root));
+    if hub_layer_root(tasks_dir).is_some() { keys } else { OWN_SETTINGS.iter().fold(keys, |keys, field| keys.without(field)) }
 }
 
 /// The folders a hub on `primary` serves, by registered name (`.` for

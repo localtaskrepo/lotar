@@ -94,7 +94,7 @@ impl<'a> GlobalScopeContext<'a> {
         let file_keys =
             |root: Option<std::path::PathBuf>| root.map(|root| LayerKeys::from_file(&crate::utils::paths::global_config_path(&root))).unwrap_or_default();
         let global_keys = file_keys(tasks_dir.filter(|_| global_cfg.is_some()).map(std::path::Path::to_path_buf));
-        let instance_keys = file_keys(tasks_dir.filter(|_| instance_cfg.is_some()).and_then(crate::config::instance::layer_root));
+        let instance_keys = tasks_dir.filter(|_| instance_cfg.is_some()).map(crate::config::instance::layer_keys).unwrap_or_default();
         Self {
             base_config,
             global_cfg,

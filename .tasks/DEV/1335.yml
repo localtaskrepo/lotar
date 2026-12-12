@@ -5,7 +5,7 @@ type: Epic
 reporter: claude
 assignee: mallox
 created: 2026-12-11T20:08:49.725599+00:00
-modified: 2026-12-11T22:41:10.411922+00:00
+modified: 2026-12-12T00:28:53.005376+00:00
 relationships:
   related:
   - DEV-1321
@@ -24,6 +24,10 @@ relationships:
   - DEV-1342
   - DEV-1345
   - DEV-1346
+comments:
+- date: 2026-12-12T00:28:53.005376+00:00
+  author: claude
+  text: 'Released in v0.16.15 and installed 16:25 PST. Live timings before and after are on DEV-1321''s comment: every endpoint now answers in 50–450 ms instead of 2–14 s. The 1-second goal can''t be confirmed at load ~40 yet, because the load was about 9 during the check.'
 description: |-
   The lotar web UI crawls and the Mac is under heavy load. On 2026-12-11 the owner said: "We really need to focus on performance improvements for the tool. The Web interface is crawling ... we need a major push towards performance and need to prioritize this ahead of everything else because right now I can barely interact with the system." He chose to file this epic without holding other jobs ("Epic only, no hold", 2026-12-11).
 

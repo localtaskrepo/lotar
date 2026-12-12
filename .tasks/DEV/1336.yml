@@ -1,11 +1,11 @@
 title: 'Project stats take 5–10 s on every call: /api/projects/stats does a full scan each time'
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-11T20:09:22.277206+00:00
-modified: 2026-12-11T22:38:39.982426+00:00
+modified: 2026-12-12T00:32:31.818739+00:00
 relationships:
   depends_on:
   - DEV-1321
@@ -115,6 +115,38 @@ comments:
 - date: 2026-12-11T22:38:39.982426+00:00
   author: automation
   text: Merged. Waiting for DEV-1321 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-12T00:32:15.064742+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `020ab887c`, `step lotar` at `0bf009dc4`.'
+- date: 2026-12-12T00:32:15.237676+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-12T00:32:31.787761+00:00
+  author: triage
+  text: |-
+    Answer: live-verify (I completed the manual steps and verified the result)
+
+    Done criteria met, checked by triage 2026-12-12: `curl https://standards.pyxzl.net/api/projects/stats?project=LOCA` three times: 66, 69 and 64 ms (HTTP 200); release v0.16.15 (`v0.16.15` contains `020ab887c`, DEV-1321 Done, installed lotar 0.16.15). Target was under 200 ms. Please write this measurement into Done when box 2 and close.
+  answer:
+    to: 2026-12-12T00:32:15.237676+00:00
+    choice:
+    - live-verify
+    note: 'Done criteria met, checked by triage 2026-12-12: `curl https://standards.pyxzl.net/api/projects/stats?project=LOCA` three times: 66, 69 and 64 ms (HTTP 200); release v0.16.15 (`v0.16.15` contains `020ab887c`, DEV-1321 Done, installed lotar 0.16.15). Target was under 200 ms. Please write this measurement into Done when box 2 and close.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac7d85ff6258f417ac45faee81c4825e36d1919a7d4fd219f731a8b5517d6d529
 description: |-
@@ -228,3 +260,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1321"]}'
+- at: 2026-12-12T00:29:10.816661+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1347"]}'
+- at: 2026-12-12T00:29:15.208850+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1347"]}'
+- at: 2026-12-12T00:32:15.742809+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-12T00:32:16.331025+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded

@@ -1,0 +1,207 @@
+title: A folder that names an instance also takes the instance's own agent.merge and server.public_url
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-12T00:46:16.197946+00:00
+modified: 2026-12-12T00:56:36.990137+00:00
+relationships:
+  related:
+  - DEV-1303
+  - DEV-1314
+  - DEV-1349
+comments:
+- date: 2026-12-12T00:51:34.300591+00:00
+  author: claude
+  text: |-
+    Fixed: a folder that only names an instance no longer takes its `agent.merge`, `server.port`, `server.public_url` or `server.serve`.
+
+    - `crates/lotar-core/src/config/instance.rs`: `layer_config` drops those settings when no hub serves the folder; new `layer_keys` drops them from the instance's key set too
+    - `resolution.rs` and `source_labels.rs` use `layer_keys`, so `config show --explain` no longer credits them to `instance`; the instance port fallback now applies only to served folders (`hub_layer_root`)
+    - Served folders unchanged: they still take all instance settings
+    - Test `config_explain_test::a_folder_that_names_an_instance_does_not_take_its_merge_or_server` fails before the fix, passes after
+    - `docs/help/serve.md` says which settings a naming folder doesn't take
+    - Commit `ba9a79321`; `git merge-tree` against main: no conflict, nothing landed meanwhile on these files
+    - 74 lines changed, so no `small-diff` tag
+  report:
+    commits:
+    - hash: ba9a79321
+      what: named instance layer drops agent.merge and server.*
+    checks:
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(instance) | test(served) | test(public_url) | test(port) | config_explain_test | dev265'
+      result: passed
+      reason: 355 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-12T00:53:01.910534+00:00
+  author: claude
+  text: |-
+    Review: blocking — `lotar serve` in a folder that only names an instance still binds the instance's `server.port`
+
+    - Read: `ba9a79321` diff, ticket, DEV-1303, callers of `instance::layer_root`/`layer_config`, recent main commits to the touched files (nothing newer than DEV-1314)
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok); `cargo nextest run -p lotar-lib --test integration -E 'test(/config_explain_test|instance/)'`: 29 passed, new test included
+    - Config layer, `config show --explain` and docs are fine: `agent.merge`, `server.public_url`, `server.port`, `server.serve` no longer come from the instance there
+    - **Blocking:** `crates/lotar-lib/src/cli/handlers/serve_handler.rs:138` `resolve_serve_port` still reads the port from `instance::layer_root` (served *or* named), with `home_lowest` true for a naming folder. Scratch check: hub `server.port: 47567`, app `instance: ../hub`, no other port: `config show` says `8080` with no source, `lotar serve` starts on `47567`. So the folder's own server takes the instance's port (colliding with the hub), contradicting the ticket ("does not take ... `server.*` from the instance"), the new `serve.md` line and `config show`
+    - Fix: use `instance::hub_layer_root(tasks_root)` there as `resolution.rs:445` now does, update the comment above it, and add a test (e.g. in the serve port tests) that a naming folder's `lotar serve` doesn't pick the instance port
+- date: 2026-12-12T00:54:43.035678+00:00
+  author: claude
+  text: |-
+    Review finding fixed: `lotar serve` in a folder that only names an instance no longer binds the instance's port.
+
+    - `crates/lotar-lib/src/cli/handlers/serve_handler.rs` `resolve_serve_port`: uses `instance::hub_layer_root`, as `resolution.rs` does
+    - Test `cli_serve_port_resolution_test::named_instance_port_is_not_taken`: was `named_instance_port_beats_home_config_port` (DEV-1303), which asserted the opposite; now the home port wins over the named instance's
+    - `docs/help/serve.md` `--port` port order: the instance's port only in a served folder
+    - Amended commit `100ac110f`; `git merge-tree` against main: no conflict
+    - 99 lines changed, no `small-diff` tag
+  report:
+    commits:
+    - hash: 100ac110f
+      what: named instance layer drops agent.merge and server.*, lotar serve included
+    checks:
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'cli_serve_port_resolution_test | instance | served | config_explain_test'
+      result: passed
+      reason: 117 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review again, then merge
+- date: 2026-12-12T00:56:29.470191+00:00
+  author: claude
+  text: |-
+    Review: passed — `100ac110f` keeps the instance's `agent.merge` and `server.*` out of a folder that only names it, in config, `config show` and `lotar serve`
+
+    - Read: `git diff main...HEAD` (`100ac110f`, HEAD of `agent/DEV-1348`), ticket and its 3 comments, DEV-1303, DEV-1314, all callers of `instance::layer_root`/`layer_config`/`hub_layer_root`, the last commits to the touched files on main (newest DEV-1314, already in the base)
+    - The earlier blocking finding is fixed: `serve_handler.rs:140` now uses `hub_layer_root`, same as `resolution.rs:445`
+    - `OWN_SETTINGS` covers every `server_*` field of `GlobalConfig` (`port`, `public_url`, `serve`) plus `agent_merge`; the merge job reads `agent_merge` from the resolved config (`run.rs:724`), so it no longer gets another repo's checks or push
+    - Tests: `config_explain_test::a_folder_that_names_an_instance_does_not_take_its_merge_or_server` (fails on main by its asserts) and `named_instance_port_is_not_taken` (the DEV-1303 test reversed)
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok); `cargo nextest run -p lotar-lib --test integration -E 'test(/config_explain_test|instance|serve_port_resolution/)'`: 54 passed; `cargo nextest run -p lotar-core -E 'test(/instance/)'`: 15 passed; `git merge-tree` against main: no conflict
+    - Minor, filed: [DEV-1349](https://lotar.pyxzl.net/task/DEV-1349) — `config validate` (`validate.rs:78`) still tells such a folder to move `agent.merge`/`server.*` from `~/.lotar` to the instance, where they no longer apply to it; the matching `serve.md` line too
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae32282ac7a63bbffc679d9af6830a26f09ddbdfe11fe458ad1d4ff1fdc45425
+description: |-
+  Found in standards STD-837 (instance settings move from the home config into standards' `.tasks/config.yml`), lotar 0.16.15.
+
+  ## Found
+  - A folder no hub serves, with only `instance: ~/Development/standards` in its `.tasks/config.yml`, resolves the instance's whole config below its own. Besides `agents` and the gates (DEV-1303's purpose) it gets settings that describe the instance's own repository:
+    - `agent.merge`: standards' `checks: [npm run -s check]`, `install: npm ci`, `push: true`, `finding_check`, `check_cores`
+    - `server.public_url`: `https://standards.pyxzl.net`, so `lotar show` would print ticket links to a server that doesn't serve the folder
+  - A merge job in such a folder would run another repo's checks and push, where the folder never asked for a push.
+  - Before, these repos read only `agents`, the gates and `agent.worktree` from the home config, so this is new with `instance:`.
+
+  ## Check
+  In a scratch home: a standards copy as the instance, a second git repo whose `.tasks/config.yml` is the one line `instance: ~/Development/standards`, then `lotar config show --format json` there:
+  - `config.agent_merge.push = true`, `config.agent_merge.checks.0 = "npm run -s check"`
+  - `config.server_public_url = "https://standards.pyxzl.net"`
+
+  ## Done when
+  - A folder that names an instance without being served by it does not take `agent.merge` and `server.*` from the instance (or `docs/help/serve.md` says which settings it takes and `lotar config validate` warns in such a folder when `agent.merge` comes from the instance).
+  - A test covers it.
+
+  Waiting on this: the rollout of `instance:` to the unserved repos without their own `agent.merge` (autospec, harnessmux, onall, curator, domain-checker, mailgpg), standards rollout ticket.
+tags:
+- health
+- review-returned
+custom_fields:
+  finding: instance-inherit:agent.merge
+history:
+- at: 2026-12-12T00:46:16.754140+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1303"]}'
+- at: 2026-12-12T00:46:17.054787+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T00:46:24.168691+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T00:46:25.183633+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae32282ac7a63bbffc679d9af6830a26f09ddbdfe11fe458ad1d4ff1fdc45425
+- at: 2026-12-12T00:51:48.982665+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T00:53:02.152327+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1314"]}'
+- at: 2026-12-12T00:53:02.537506+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-12T00:53:09.766772+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-12T00:53:14.203974+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T00:54:56.298995+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T00:56:14.780723+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1349"]}'
+- at: 2026-12-12T00:56:29.873527+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-passed
+- at: 2026-12-12T00:56:36.990137+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-passed
+    new: health, review-returned

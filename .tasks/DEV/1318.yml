@@ -1,11 +1,11 @@
 title: Release job cancels itself when its brew upgrade restarts lotar serve
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-10T20:59:16.093500+00:00
-modified: 2026-12-10T21:20:59.757962+00:00
+modified: 2026-12-12T00:57:26.047032+00:00
 relationships:
   depends_on:
   - DEV-1321
@@ -87,6 +87,56 @@ comments:
 - date: 2026-12-10T21:20:59.757962+00:00
   author: automation
   text: Merged. Waiting for DEV-1321 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-12T00:31:50.932855+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `c15bd3edb`, `step lotar` at `0bf009dc4`.'
+- date: 2026-12-12T00:31:51.219355+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-12T00:53:04.648816+00:00
+  author: mallox
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    (answered in INBOX-3640)
+  answer:
+    to: 2026-12-12T00:31:51.219355+00:00
+    choice:
+    - live-retry
+    note: (answered in INBOX-3640)
+- date: 2026-12-12T00:57:24.901811+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `c15bd3edb`, `step lotar` at `0bf009dc4`.'
+- date: 2026-12-12T00:57:25.092245+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-wait: Leave it open (recommended)
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-wait
+      label: Leave it open
+    recommended: live-wait
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/api.rs#895-907
 - file: .github/skills/release/SKILL.md
@@ -212,3 +262,37 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1321"]}'
+- at: 2026-12-12T00:29:11.809480+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1347"]}'
+- at: 2026-12-12T00:29:16.328455+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1347"]}'
+- at: 2026-12-12T00:31:51.785188+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-12T00:31:52.669251+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-12T00:53:05.145587+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-12T00:57:26.047032+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded

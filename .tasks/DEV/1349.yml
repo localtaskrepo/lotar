@@ -1,0 +1,119 @@
+title: config validate tells a folder that only names an instance to move agent.merge and server.* to the instance, which no longer applies them
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-12T00:56:14.226480+00:00
+modified: 2026-12-12T01:02:10.752577+00:00
+relationships:
+  related:
+  - DEV-1348
+comments:
+- date: 2026-12-12T01:00:27.077150+00:00
+  author: claude
+  text: |-
+    Fixed: in a folder that only names an instance, validate now says to move `agent.merge`/`server.*` to the folder's own config.
+
+    - Built on DEV-1348's `100ac110f` (Merging, not on main yet): the bug only exists with it. Branch holds both commits; once DEV-1348 lands, rebase drops it.
+    - `crates/lotar-core/src/config/instance.rs`: `is_own_setting()` over DEV-1348's `OWN_SETTINGS`.
+    - `crates/lotar-lib/src/cli/handlers/config/validate.rs`: not served + named instance + own setting → "move it to this folder's …/.tasks/config.yml"; other keys still point at the instance.
+    - `docs/help/serve.md`: the "instance settings can leave the home config" line now names the four exceptions.
+    - Test: `test_config_validate_named_instance_keeps_own_settings_in_the_folder` in `crates/lotar-lib/tests/config_validate_integration_test.rs`.
+    - No conflict with main (`git merge-tree`); diff 59 lines, no small-diff tag.
+  report:
+    commits:
+    - hash: 74a19c6ef
+      what: validate advises the folder's own config for agent.merge/server.* in a folder that only names an instance; serve.md agrees
+    checks:
+    - command: cargo nextest run --workspace -E 'test(config_validate) | test(named_instance) | test(names_an_instance)'
+      result: passed
+      reason: 24 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: 'Land after DEV-1348 (100ac110f): this branch is built on it'
+- date: 2026-12-12T01:02:03.453530+00:00
+  author: claude
+  text: |-
+    Review: passed. In a folder that only names an instance, validate now tells you to move `agent.merge` and `server.*` to the folder's own config. `docs/help/serve.md` says the same.
+
+    - Read: `74a19c6ef` (built on DEV-1348's `100ac110f`, which is in Merging), the ticket, DEV-1348, `OWN_SETTINGS` and `layer_config` in `crates/lotar-core/src/config/instance.rs`, and the recent main commits to the touched files.
+    - `validate.rs:78-91`: a folder that is not served and names an instance gets "this folder's …/.tasks/config.yml" for the four keys DEV-1348 keeps out (`is_own_setting` reuses `OWN_SETTINGS`). Every other case keeps the old message. This matches "Done when".
+    - `serve.md:182` names the four exceptions. Line 167, about served repos, is still correct.
+    - Test: `test_config_validate_named_instance_keeps_own_settings_in_the_folder` fails with `100ac110f`'s `validate.rs` ("move it to the instance's …/hub/…") and passes with the fix. I restored the file afterwards.
+    - Reran: `cargo nextest run --cargo-profile dev -E 'test(/^config_validate_integration_test::/)'`: 14 passed. `cargo clippy --workspace --all-targets -- -D warnings`: clean. `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - `worktree.ts create`: ran, no output. Not run: full `npm run lint`, `npm test` and smoke; the merge runs them.
+    - No stray files, no duplicate branch. Nothing filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70bd4a3ef89c5c138bf8bc8b74052a4c6d9064e2f29cba166558d512e2c2a2b7
+description: |-
+  Found in the DEV-1348 review (commit `100ac110f`).
+
+  ## Found
+  - Since DEV-1348 a folder that only names an instance (`instance:` in its `.tasks/config.yml`, no hub serves it) doesn't take the instance's `agent.merge`, `server.port`, `server.public_url`, `server.serve`.
+  - `crates/lotar-lib/src/cli/handlers/config/validate.rs:78-83` still warns there for every `INSTANCE_SETTINGS` key in `~/.lotar`: "move it to the instance's config.yml". For those four keys the advice is wrong: moved, they stop applying to that folder (a merge job loses its checks).
+  - `docs/help/serve.md` ("Once every folder that needs them names the instance, the instance settings can leave the home config") says the same.
+
+  ## Check
+  Scratch home with `agent.merge` in `~/.lotar`, a hub folder, an app folder with `instance: ../hub`: `lotar config validate` in app warns to move `agent.merge` to the hub.
+
+  ## Done when
+  - In a folder that only names an instance, validate doesn't tell it to move `agent.merge`/`server.*` to the instance (says the folder's own config instead, or nothing), and the serve.md line agrees.
+  - A test covers it.
+tags:
+- health
+history:
+- at: 2026-12-12T00:56:14.781638+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1348"]}'
+- at: 2026-12-12T00:56:15.284061+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T00:56:20.317909+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T00:56:21.768036+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A70bd4a3ef89c5c138bf8bc8b74052a4c6d9064e2f29cba166558d512e2c2a2b7
+- at: 2026-12-12T01:00:42.389766+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T01:02:04.103473+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-12T01:02:10.752577+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

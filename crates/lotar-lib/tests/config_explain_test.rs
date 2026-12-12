@@ -191,3 +191,46 @@ fn config_show_quotes_agent_profile_names_that_need_it() {
     let parsed: serde_yaml_ng::Value = serde_yaml_ng::from_str(yaml).unwrap_or_else(|err| panic!("valid YAML: {err}\n{stdout}"));
     assert_eq!(parsed["agents"]["team: fix"]["runner"], "command", "the original key\n{stdout}");
 }
+
+/// DEV-1348: a folder that only names an instance takes its agent profiles,
+/// not the merge checks, port and address of the instance's own repository.
+#[test]
+fn a_folder_that_names_an_instance_does_not_take_its_merge_or_server() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    let hub = root.join("hub/.tasks");
+    let app = root.join("app/.tasks");
+    std::fs::create_dir_all(&hub).unwrap();
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::write(
+        hub.join("config.yml"),
+        "server:\n  port: 4567\n  public_url: https://hub.example.net\nagents:\n  hub-fix:\n    runner: command\n    command: \"true\"\nagent:\n  merge:\n    push: true\n    checks: [npm run -s check]\n",
+    )
+    .unwrap();
+    std::fs::write(app.join("config.yml"), "instance: ../hub\n").unwrap();
+    let home = tempfile::tempdir().unwrap();
+
+    let output = crate::common::lotar_cmd()
+        .unwrap()
+        .current_dir(root.join("app"))
+        .env("HOME", home.path())
+        .env("LOTAR_IGNORE_HOME_CONFIG", "0")
+        .env_remove("LOTAR_INSTANCE_DIR")
+        .env_remove("LOTAR_TASKS_DIR")
+        .env_remove("LOTAR_PORT")
+        .args(["--format", "json", "config", "show"])
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let payload: serde_json::Value = serde_json::from_slice(&output).unwrap();
+    let config = &payload["config"];
+    assert!(config["agent_profiles"]["hub-fix"].is_object(), "the instance's profile still applies: {payload}");
+    assert!(config["agent_merge"].is_null(), "no merge from the instance: {payload}");
+    assert!(config["server_public_url"].is_null(), "no public_url from the instance: {payload}");
+    assert_ne!(config["server_port"], 4567, "no port from the instance: {payload}");
+    for key in ["agent.merge", "server.public_url", "server.port"] {
+        assert_ne!(payload["sources"][key], "instance", "{key} not credited to the instance: {payload}");
+    }
+}
