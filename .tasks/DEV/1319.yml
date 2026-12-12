@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-10T20:59:18.878111+00:00
-modified: 2026-12-10T22:49:37.170514+00:00
+modified: 2026-12-14T19:09:29.473026+00:00
 relationships:
   related:
   - DEV-1059
@@ -14,6 +14,7 @@ relationships:
   - DEV-1320
   - DEV-1316
   - DEV-1321
+  - DEV-1399
 comments:
 - date: 2026-12-10T21:09:00.277429+00:00
   author: claude
@@ -560,3 +561,8 @@ history:
   - field: tags
     old: ui, web-ui, live-closing
     new: ui, web-ui
+- at: 2026-12-14T19:09:29.473026+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1399"]}'

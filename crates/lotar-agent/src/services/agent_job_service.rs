@@ -70,6 +70,7 @@ mod run;
 mod saved;
 mod session;
 mod t3;
+mod verdict;
 mod worktree;
 pub(crate) use api::*;
 pub use build_root::*;
@@ -89,6 +90,7 @@ use run::*;
 pub use saved::*;
 use session::*;
 pub(crate) use t3::*;
+use verdict::*;
 pub use worktree::*;
 
 #[cfg(test)]

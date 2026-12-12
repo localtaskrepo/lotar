@@ -499,6 +499,9 @@ pub(super) fn finalize_job(
         end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, AutomationEvent::JobPaused, job_context));
     } else if !should_stop_job(job_id) {
         let event = if success { AutomationEvent::JobCompleted } else { AutomationEvent::JobFailed };
+        // A review that wrote its verdict but forgot the tag (DEV-1356); a
+        // failed one only blocks, it never passes.
+        end.step("the review's verdict", || tag_verdict_from_comment(job_id, ticket_id, tasks_dir, job_context.as_ref(), success));
         end.step("the end rules", || apply_job_end_rules(job_id, ticket_id, tasks_dir, event, job_context));
         if success {
             end.step("settling its T3 Code thread", || settle_t3_thread(job_id, ticket_id, tasks_dir, config));

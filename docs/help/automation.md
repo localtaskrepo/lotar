@@ -308,6 +308,8 @@ The sprint and release events skip tasks that are deleted or archived. These eve
 
 A status or assignee someone sets while the job runs (an agent handing the ticket back, for example) is the job's outcome: it replaces the `set.status`/`set.assignee` of the `job_completed`, `job_failed` and `job_cancelled` rules, whose other actions still run. A hand-back to an agent-named reporter (`claude`, `codex`) is dropped when one of these rules sets an assignee. Applied when the job ends, the outcome fires the `updated` and `assigned` rules like any other change. A ticket that was reassigned while the job ran (by a rule started with `lotar automation run`, for example) runs none of these end rules. See [Status and assignee during a job](agent.md#status-and-assignee-during-a-job).
 
+A review job that comments its verdict (`Review: passed`, `Review: blocking`) but forgets the tag gets `review-passed` or `review-blocked` from that comment before its `job_completed` rules run; only comments the job's own agent posted count. See [Status and assignee during a job](agent.md#status-and-assignee-during-a-job).
+
 Actions support `set`, `add`, `remove`, `comment`, `run`, `agent`, `tell_agent`, and `archive`; `updating` supports only `refuse`.
 
 ```yaml

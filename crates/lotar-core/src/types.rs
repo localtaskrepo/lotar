@@ -350,6 +350,10 @@ pub struct TaskComment {
     /// A hand-off report with a plain comment.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub report: Option<CommentReport>,
+    /// The agent job whose agent posted the comment on its own ticket
+    /// (DEV-1356): a review job's verdict counts only from its own comments.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub job: Option<String>,
     /// When the comment was deleted (DEV-809). A deleted comment stays in
     /// the file, in place, so positions don't shift and it can be
     /// restored; views leave it out, and a deleted question is withdrawn.
@@ -363,7 +367,7 @@ pub struct TaskComment {
 
 impl TaskComment {
     pub fn new(date: String, author: Option<String>, text: String) -> Self {
-        Self { date, author, text, question: None, answer: None, review: None, report: None, deleted_at: None, extra: Default::default() }
+        Self { date, author, text, question: None, answer: None, review: None, report: None, job: None, deleted_at: None, extra: Default::default() }
     }
 
     /// Whether the comment was deleted (DEV-809).

@@ -1,0 +1,300 @@
+//! A review job's verdict from its own comment (DEV-1356): a reviewer that
+//! wrote "Review: passed" but forgot `--tag review-passed` still passes.
+
+use super::*;
+
+/// The tag a passed review sets; [`REVIEW_BLOCKED_TAG`] is the blocking one.
+pub(super) const REVIEW_PASSED_TAG: &str = "review-passed";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Verdict {
+    Passed,
+    Blocking,
+}
+
+impl Verdict {
+    fn tag(self) -> &'static str {
+        match self {
+            Self::Passed => REVIEW_PASSED_TAG,
+            Self::Blocking => REVIEW_BLOCKED_TAG,
+        }
+    }
+}
+
+/// The verdict a comment opens with: "Review: passed" and "Review: nothing
+/// to review" pass, "Review: blocking" (or "blocked") blocks, also in bold or
+/// as a heading. The verdict must stand apart from what follows: it ends the
+/// line, or a punctuation mark and a space follow it (`.`, `,`, `;`, `:`,
+/// `!`, `)`), or a space and a dash or bracket (`Review: passed - all ran`,
+/// `Review: passed (one nit)`), or an en or em dash. "Review: passed over the
+/// parser" and "Review: passed-looking" are none. A `lotar comment --review`
+/// verdict counts too; when it and the text disagree, blocking wins.
+pub(super) fn comment_verdict(comment: &crate::types::TaskComment) -> Option<Verdict> {
+    let structured = comment.review.as_ref().and_then(|review| match review.verdict.trim() {
+        "pass" => Some(Verdict::Passed),
+        "block" => Some(Verdict::Blocking),
+        _ => None,
+    });
+    let text = text_verdict(&comment.text);
+    if structured == Some(Verdict::Blocking) || text == Some(Verdict::Blocking) { Some(Verdict::Blocking) } else { structured.or(text) }
+}
+
+fn text_verdict(text: &str) -> Option<Verdict> {
+    let first = text.lines().find(|line| !line.trim().is_empty())?;
+    let plain: String = first.chars().filter(|c| !matches!(c, '*' | '_' | '#' | '`')).collect::<String>().trim().to_lowercase();
+    let rest = plain.strip_prefix("review:")?.trim_start();
+    let says = |verdict: &str| rest.strip_prefix(verdict).is_some_and(stands_apart);
+    if says("passed") || says("nothing to review") {
+        Some(Verdict::Passed)
+    } else if says("blocking") || says("blocked") {
+        Some(Verdict::Blocking)
+    } else {
+        None
+    }
+}
+
+/// Whether the text after a verdict word separates it from the next word.
+fn stands_apart(after: &str) -> bool {
+    let ends = |rest: &str| rest.is_empty() || rest.starts_with(char::is_whitespace);
+    let mut chars = after.chars();
+    match chars.next() {
+        None => true,
+        Some('.' | ',' | ';' | ':' | '!' | ')') => ends(chars.as_str()),
+        Some('\u{2013}' | '\u{2014}') => true,
+        Some(c) if c.is_whitespace() => {
+            let after = after.trim_start();
+            let mut chars = after.chars();
+            match chars.next() {
+                None | Some('(' | '\u{2013}' | '\u{2014}') => true,
+                Some('-') => ends(chars.as_str()),
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+/// The verdict of the comments job `job_id` posted (their `job`); with both,
+/// blocking wins. Deleted comments and any other comment never count.
+pub(super) fn own_verdict(comments: &[crate::types::TaskComment], job_id: &str) -> Option<Verdict> {
+    let own = |comment: &&crate::types::TaskComment| comment.deleted_at.is_none() && comment.job.as_deref() == Some(job_id);
+    let verdicts: Vec<Verdict> = comments.iter().filter(own).filter_map(comment_verdict).collect();
+    if verdicts.contains(&Verdict::Blocking) { Some(Verdict::Blocking) } else { verdicts.first().copied() }
+}
+
+/// The tags with the verdict's tag added, or `None` when they need none: a
+/// tag the reviewer set stays, and a pass adds nothing to a blocking tag
+/// (with both verdicts, blocking wins).
+pub(super) fn tags_with_verdict(tags: &[String], verdict: Verdict) -> Option<Vec<String>> {
+    let tagged = |tag: &str| tags.iter().any(|existing| existing.trim().eq_ignore_ascii_case(tag));
+    if tagged(verdict.tag()) || tagged(REVIEW_BLOCKED_TAG) {
+        return None;
+    }
+    Some(tags.iter().cloned().chain([verdict.tag().to_string()]).collect())
+}
+
+/// When a review job completes (its profile or the ticket's stage says
+/// review, [`is_review_job`]), the verdict its own comment states becomes its
+/// tag, before the end rules read the tags. The tag goes on the ticket as it
+/// is then: a write that finds the ticket changed since it was read reads it
+/// again. A ticket reassigned while the job ran is in its next stage, whose
+/// end rules skip it too (DEV-566): it gets no tag. A job that failed
+/// (`completed` false) gets only a blocking verdict, so its `job_failed`
+/// rules can send the work back; its pass never queues a merge.
+pub(super) fn tag_verdict_from_comment(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, job: Option<&AutomationJobContext>, completed: bool) {
+    let agent = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.record.agent_profile.clone()));
+    let Some(agent) = agent else {
+        return;
+    };
+    if !is_review_job(tasks_dir, ticket_id, agent.as_deref()) {
+        return;
+    }
+    let mut storage = Storage::new(tasks_dir);
+    let mut note = None;
+    for _ in 0..5 {
+        let Ok(task) = TaskService::get(&storage, ticket_id, None) else {
+            break;
+        };
+        if job.is_some_and(|job| crate::services::automation_service::reassigned_during_job(job, task.assignee.as_deref())) {
+            break;
+        }
+        let Some(verdict) = own_verdict(&task.comments, job_id).filter(|verdict| completed || *verdict == Verdict::Blocking) else {
+            break;
+        };
+        let Some(tags) = tags_with_verdict(&task.tags, verdict) else {
+            break;
+        };
+        let tag = verdict.tag();
+        let patch = crate::api_types::TaskUpdate { tags: Some(tags), ..Default::default() };
+        // Only on the ticket as read: a tag written meanwhile isn't lost.
+        let context = crate::services::task_service::TaskUpdateContext {
+            expected_modified: Some(task.modified.clone()),
+            ..crate::services::task_service::TaskUpdateContext::automation_disabled()
+        };
+        match TaskService::update_with_context(&mut storage, ticket_id, patch, context) {
+            Ok(_) => {
+                note = Some(format!("The review's own comment gives its verdict: {ticket_id} tagged {tag}"));
+                break;
+            }
+            Err(LoTaRError::Conflict(_)) => continue,
+            Err(err) => {
+                note = Some(format!("The review's own comment gives its verdict, but tagging {ticket_id} {tag} failed: {err}"));
+                break;
+            }
+        }
+    }
+    if let Some(note) = note {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+    }
+}
+
+impl AgentJobService {
+    /// The T3 Code thread job `job_id` runs in: its harnessmux session's
+    /// agent session, from this process's job or the job's record.
+    pub fn job_thread(tasks_dir: &std::path::Path, job_id: &str) -> Option<String> {
+        let session = JOB_REGISTRY
+            .lock()
+            .ok()
+            .and_then(|registry| registry.jobs.get(job_id).and_then(|state| state.record.session_id.clone()))
+            .or_else(|| crate::services::agent_active_jobs::find_record(tasks_dir, job_id).and_then(|job| job.session_id))?;
+        crate::services::agent_runner::registry().load(&session).ok()?.agent_session
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn comment(job: Option<&str>, text: &str) -> crate::types::TaskComment {
+        let mut comment = crate::types::TaskComment::new("2026-12-12T10:00:00Z".into(), Some("claude".into()), text.into());
+        comment.job = job.map(str::to_string);
+        comment
+    }
+
+    #[test]
+    fn a_comment_opening_with_a_verdict_gives_it() {
+        assert_eq!(text_verdict("Review: passed. Every Done when item holds."), Some(Verdict::Passed));
+        assert_eq!(text_verdict("**Review: passed**\n\n- checks ran"), Some(Verdict::Passed));
+        assert_eq!(text_verdict("**Review:** passed"), Some(Verdict::Passed));
+        assert_eq!(text_verdict("Review: passed - all checks ran"), Some(Verdict::Passed));
+        assert_eq!(text_verdict("Review: passed (one nit)"), Some(Verdict::Passed));
+        assert_eq!(text_verdict("Review: nothing to review"), Some(Verdict::Passed));
+        assert_eq!(text_verdict("Review: blocking. The test is missing."), Some(Verdict::Blocking));
+        assert_eq!(text_verdict("Review: blocked: no test"), Some(Verdict::Blocking));
+        assert_eq!(text_verdict("## Review: Blocking"), Some(Verdict::Blocking));
+        assert_eq!(text_verdict("Review finding fixed: Review: passed"), None);
+        assert_eq!(text_verdict("Looked again, Review: passed"), None);
+        assert_eq!(text_verdict("Review: needs a person"), None);
+    }
+
+    #[test]
+    fn a_verdict_word_running_on_into_a_sentence_is_none() {
+        assert_eq!(text_verdict("Review: passed over the implementation without deciding"), None);
+        assert_eq!(text_verdict("Review: passedover"), None);
+        assert_eq!(text_verdict("Review: blocking issues may exist, still reading"), None);
+        assert_eq!(text_verdict("Review: blocked by nothing so far"), None);
+        assert_eq!(text_verdict("Review: passed-looking output needs a closer look"), None);
+        assert_eq!(text_verdict("Review: passed -looking"), None);
+        assert_eq!(text_verdict("Review: passed.looking"), None);
+        assert_eq!(text_verdict("Review: passed? Not sure yet"), None);
+        assert_eq!(text_verdict("Review: passed\u{2014}all checks ran"), Some(Verdict::Passed));
+    }
+
+    #[test]
+    fn a_review_verdict_comment_counts() {
+        let mut review = comment(None, "All good");
+        review.review = Some(crate::types::CommentReview { verdict: "block".into(), commit: None, findings: Vec::new(), extra: Default::default() });
+        assert_eq!(comment_verdict(&review), Some(Verdict::Blocking));
+    }
+
+    #[test]
+    fn a_structured_pass_whose_text_blocks_blocks() {
+        let mut review = comment(None, "Review: blocking. The test is missing.");
+        review.review = Some(crate::types::CommentReview { verdict: "pass".into(), commit: None, findings: Vec::new(), extra: Default::default() });
+        assert_eq!(comment_verdict(&review), Some(Verdict::Blocking));
+        review.text = "Checked the migration".into();
+        assert_eq!(comment_verdict(&review), Some(Verdict::Passed));
+    }
+
+    #[test]
+    fn only_the_jobs_own_comments_count_and_blocking_wins() {
+        let job = "job-1";
+        // Same reporter, same time window: only the job stamp tells them apart.
+        let unstamped = comment(None, "Review: passed");
+        let other_job = comment(Some("job-2"), "Review: blocking");
+        assert_eq!(own_verdict(&[unstamped.clone(), other_job.clone()], job), None);
+
+        let passed = comment(Some(job), "Review: passed");
+        assert_eq!(own_verdict(&[unstamped, passed.clone(), other_job], job), Some(Verdict::Passed));
+        let blocking = comment(Some(job), "**Review: blocking**");
+        assert_eq!(own_verdict(&[passed.clone(), blocking.clone()], job), Some(Verdict::Blocking));
+        assert_eq!(own_verdict(&[blocking, passed.clone()], job), Some(Verdict::Blocking));
+
+        let mut deleted = passed;
+        deleted.deleted_at = Some("2026-12-12T10:03:00Z".into());
+        assert_eq!(own_verdict(&[deleted], job), None);
+    }
+
+    #[test]
+    fn the_verdict_tag_joins_the_current_tags_and_blocking_wins() {
+        let tags = |list: &[&str]| list.iter().map(|tag| tag.to_string()).collect::<Vec<_>>();
+        assert_eq!(tags_with_verdict(&tags(&["bug"]), Verdict::Passed), Some(tags(&["bug", "review-passed"])));
+        assert_eq!(tags_with_verdict(&tags(&["review-passed"]), Verdict::Passed), None);
+        assert_eq!(tags_with_verdict(&tags(&["review-blocked"]), Verdict::Passed), None);
+        assert_eq!(tags_with_verdict(&tags(&["review-passed"]), Verdict::Blocking), Some(tags(&["review-passed", "review-blocked"])));
+        assert_eq!(tags_with_verdict(&tags(&["Review-Blocked"]), Verdict::Blocking), None);
+    }
+
+    /// A `t3` job's agent gets no LOTAR_* variables: its T3 Code thread names
+    /// the job, and only that thread's comments are the job's.
+    #[test]
+    fn a_t3_reviews_own_comment_counts_and_an_outside_one_does_not() {
+        crate::task_hooks::install_hooks();
+        let dir = tempfile::tempdir().unwrap();
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "default:\n  project: TRV\n").unwrap();
+        let mut storage = Storage::new(&tasks_dir);
+        let created =
+            TaskService::create(&mut storage, crate::api_types::TaskCreate { title: "T3 review".into(), project: Some("TRV".into()), ..Default::default() })
+                .unwrap();
+        let job = "dev1356-t3-review";
+        let mut state = super::super::tests::unit_job_state(job);
+        state.record.ticket_id = created.id.clone();
+        state.record.tasks_dir = tasks_dir.clone();
+        state.record.runner = "t3".into();
+        state.record.session_id = Some("lotar-dev1356-t3".into());
+        {
+            let mut registry = JOB_REGISTRY.lock().unwrap();
+            registry.jobs.insert(job.into(), state);
+            registry.active_by_ticket.insert(created.id.clone(), job.into());
+        }
+        let session = serde_json::json!({
+            "name": "lotar-dev1356-t3", "agent": "t3", "cwd": dir.path(), "agent_session": "thread-dev1356",
+            "created": "2026-12-12T08:00:00Z", "last_used": "2026-12-12T09:00:00Z", "state": "running",
+        });
+        crate::services::agent_runner::registry().save(&serde_json::from_value(session).unwrap()).unwrap();
+        // The registry is the user's own: the record goes again, also when an assertion fails.
+        struct Forget;
+        impl Drop for Forget {
+            fn drop(&mut self) {
+                let _ = crate::services::agent_runner::registry().remove("lotar-dev1356-t3");
+            }
+        }
+        let _forget = Forget;
+
+        let post = |storage: &mut Storage, thread: Option<&str>, text: &str| {
+            let vars = thread.map(|thread| ("T3CODE_THREAD_ID".to_string(), thread.to_string())).into_iter().collect();
+            let _caller = crate::utils::identity::act_in_caller_job(vars);
+            TaskService::add_comment(storage, &created.id, text).unwrap()
+        };
+        post(&mut storage, Some("thread-other"), "Review: blocking");
+        post(&mut storage, None, "Review: blocking");
+        let task = post(&mut storage, Some("thread-dev1356"), "Review: passed");
+        let jobs: Vec<Option<&str>> = task.comments.iter().map(|comment| comment.job.as_deref()).collect();
+        assert_eq!(jobs, vec![None, None, Some(job)]);
+        assert_eq!(own_verdict(&task.comments, job), Some(Verdict::Passed));
+    }
+}

@@ -104,8 +104,9 @@ pub fn act_as_caller(actor: Option<&str>) -> CallerGuard {
 }
 
 /// The variables an agent job's processes carry (DEV-320, DEV-525, DEV-531):
-/// its id, its ticket and, in an automation `run` command, the event.
-pub const JOB_VARS: [&str; 3] = ["LOTAR_AGENT_JOB_ID", "LOTAR_TICKET_ID", "LOTAR_AUTOMATION_EVENT"];
+/// its id, its ticket and, in an automation `run` command, the event; a `t3`
+/// job's agent only its T3 Code thread (DEV-1356).
+pub const JOB_VARS: [&str; 4] = ["LOTAR_AGENT_JOB_ID", "LOTAR_TICKET_ID", "LOTAR_AUTOMATION_EVENT", "T3CODE_THREAD_ID"];
 
 thread_local! {
     static CALLER_JOB: RefCell<Option<HashMap<String, String>>> = const { RefCell::new(None) };

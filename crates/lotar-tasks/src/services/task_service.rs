@@ -1105,6 +1105,8 @@ impl TaskService {
         let canonical_guard = canonical.clone();
         let identity_project = parsed.project.clone();
         let actor_override = context.actor_override;
+        // Outside the task lock: finding a T3 job's thread reads its records.
+        let posting = if actor_override.is_some() { None } else { posting_job(&root_path, &canonical) };
         let skip_repeat = context.skip_repeat;
         let mut repeated = None;
         let outcome = storage.mutate_task(&canonical, |task| {
@@ -1113,9 +1115,12 @@ impl TaskService {
             let stamp = Timestamp::now();
             let now = time::Rfc3339::to_rfc3339(&stamp);
             let actor = actor_override.or_else(|| resolve_current_user_for_project(Some(root_path.as_path()), Some(&identity_project)));
-            let Some(comment) = build(task, now.clone(), actor.clone())? else {
+            let Some(mut comment) = build(task, now.clone(), actor.clone())? else {
                 return Ok(false);
             };
+            if comment.job.is_none() {
+                comment.job = posting.clone();
+            }
             if skip_repeat && repeats(&task.comments, &comment, stamp) {
                 repeated = Some(comment);
                 return Ok(false);
@@ -1180,6 +1185,8 @@ impl TaskService {
         let root_path = storage.root_path.clone();
         let canonical_guard = canonical.clone();
         let identity_project = parsed.project.clone();
+        // Outside the task lock, as for a new comment (DEV-1356).
+        let editing = posting_job(&root_path, &canonical);
         let outcome = storage.mutate_task(&canonical, move |task| {
             // Lifecycle guard (DEV-92): tombstones are read-only.
             Self::ensure_not_deleted(task, &canonical_guard)?;
@@ -1195,6 +1202,11 @@ impl TaskService {
                 return Ok(false);
             }
             task.comments[index].text = text.to_string();
+            // The text is the job's only while the job itself edits it: an
+            // edit by anyone else leaves the comment no job's (DEV-1356).
+            if task.comments[index].job.is_some() && task.comments[index].job != editing {
+                task.comments[index].job = None;
+            }
             let now = time::now_rfc3339();
             task.history.push(TaskChangeLogEntry {
                 extra: Default::default(),
@@ -3013,6 +3025,26 @@ fn entry_matches_task(current: &dyn Fn(&str) -> String, entry_id: &str, task_id:
         (Ok(entry), Ok(task)) => entry == task || current(entry_id) == current(task_id),
         _ => entry_id.trim() == task_id.trim(),
     }
+}
+
+/// The job whose agent posts a comment on `ticket` (DEV-1356): the agent of
+/// a harnessmux or command job carries `LOTAR_AGENT_JOB_ID` and
+/// `LOTAR_TICKET_ID` with an empty `LOTAR_AUTOMATION_EVENT`; a `t3` job's
+/// agent carries only its T3 Code thread (`T3CODE_THREAD_ID`), which names
+/// the ticket's running job when that job runs in the thread. A rule's `run`
+/// command (an event) and other processes post no job's comment.
+fn posting_job(tasks_root: &Path, ticket: &str) -> Option<String> {
+    let env = crate::utils::identity::job_var;
+    if env("LOTAR_AUTOMATION_EVENT").is_some() {
+        return None;
+    }
+    if let Some(job) = env("LOTAR_AGENT_JOB_ID") {
+        return env("LOTAR_TICKET_ID").is_some_and(|id| ticket_alias_matches(&id, ticket)).then_some(job);
+    }
+    let thread = env("T3CODE_THREAD_ID")?;
+    let hooks = crate::hooks::get();
+    let job = hooks.running_job_id(tasks_root, ticket)?;
+    (hooks.job_thread(tasks_root, &job).as_deref() == Some(thread.as_str())).then_some(job)
 }
 
 /// Canonical alias equality for ticket identifiers (TP-1 == TP-001);

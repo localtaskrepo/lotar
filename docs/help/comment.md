@@ -263,5 +263,6 @@ EOF
 ## Notes
 
 - Each comment stores a UTC timestamp (RFC3339), its author and the text. The author is the identity the history records as actor (`default_reporter` such as `LOTAR_DEFAULT_REPORTER`, then git or system user; see [Identity & Users](./identity.md)). Comments written before lotar stored authors have no `author` and show without one.
+- A comment an agent job's agent posts on its own ticket also stores the job's id as `job` (DEV-1356), so a review job's verdict counts only from its own comments (see [Agent jobs](./agent.md#status-and-assignee-during-a-job)). The agent's `lotar` commands name the job: `LOTAR_AGENT_JOB_ID` with `LOTAR_TICKET_ID`, or in a T3 Code thread `T3CODE_THREAD_ID` when the ticket's running job runs in that thread. Comments by other processes, automation commands and people carry none, and an edit by any of them removes the job's id from the comment.
 - `lotar comment <ID>` and `lotar show` print the number and the author before the text (`#1  2025-08-19T10:30:42Z  alice: First note`).
 - Project context is inferred from the numeric ID using your current repo (or configured `default_project`). Pass a fully-qualified ID (`AUTH-1`) or `--project` when multiple prefixes exist.

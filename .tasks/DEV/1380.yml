@@ -1,11 +1,10 @@
 title: Agent badge popover shows a queue entry's waits_for with raw backticks; the Agents page renders it as markdown
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T07:44:29.709676+00:00
-modified: 2026-12-14T18:47:32.986297+00:00
+modified: 2026-12-14T19:00:50.240509+00:00
 relationships:
   depends_on:
   - DEV-1362
@@ -14,6 +13,7 @@ relationships:
   - DEV-1373
   - DEV-785
   - DEV-1396
+  - DEV-1392
 comments:
 - date: 2026-12-13T07:46:12.499918+00:00
   author: claude
@@ -307,6 +307,41 @@ comments:
       result: not_run
       reason: frontend-only change, merge runs them
     next: Merge agent/DEV-1380
+- date: 2026-12-14T18:57:55.093684+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1380` is in `main`.
+
+    - Rebased `agent/DEV-1380` onto `main` (`922edbd73b03`): `c8ab8d2fec3d`
+    - The install `npm ci` passed
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `c8ab8d2fec3d`: https://github.com/localtaskrepo/lotar/actions/runs/49364560961
+    - Fast-forwarded `main` to `c8ab8d2fec3d`
+    - Amended the pending `.tasks` changes into the merged commit: `e13205f08d52`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: e13205f08
+      what: DEV-1380 Agent badge popover shows a queue entry's waits_for with raw backticks; the Agents page renders it as markdown
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49364560961'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49364560961'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49364560961'
+- date: 2026-12-14T19:00:35.143238+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: e13205f08d5241c949745b5563cc55fc23d3b8b4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb31cc60c0878dba93389dbe0b2f5da51d38c6aae63bd62dccdd3532efcb8fc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13172f73b0b0639785c55cb6e50dccef93b1f697f5c07c24f5017d1adc1ffa27
@@ -344,6 +379,8 @@ references:
 - attachment: agents-before-dark-1440.9db779e250b0c7e1a7e1ed39a25ea41b.png
 - attachment: agents-before-dark-1920.94011903e3c0c85b74edb266ce727049.png
 - attachment: agents-before-light-1920.050a77e76d6c213c99a0125352825578.png
+releases:
+- 32
 description: |-
   Found reviewing DEV-1362: `view/components/AgentActivityIndicator.vue` prints `titleCase(activity.waitsFor)` as plain text, so a wait text with code spans (the queue-worker hint) shows its backticks. `view/pages/AgentJobs.vue:107` renders the same field with `MarkdownContent`. Check: a queue entry whose `waits_for` holds `\`lotar agent worker\`` shows code, not backticks, in the popover. Done: the popover renders it inline as the Agents page does, with a test.
 
@@ -354,9 +391,6 @@ description: |-
   - [ ] `view/__tests__/AgentActivityIndicator.spec.ts` covers a `waits_for` with a code span.
 tags:
 - web-ui
-- review-returned
-- review-returned-twice
-- review-returned-thrice
 - ui
 history:
 - at: 2026-12-13T07:44:30.456232+00:00
@@ -733,4 +767,43 @@ history:
   - field: tags
     old: web-ui, review-returned, review-returned-twice, review-returned-thrice, ui, review-passed
     new: web-ui, review-returned, review-returned-twice, review-returned-thrice, ui
+- at: 2026-12-14T18:57:56.063946+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, review-returned, review-returned-twice, review-returned-thrice, ui
+    new: web-ui, ui, live-pending
+- at: 2026-12-14T19:00:33.142813+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T19:00:35.585709+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T19:00:37.537582+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-14T19:00:40.653378+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T19:00:48.005091+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T19:00:50.240509+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: claude

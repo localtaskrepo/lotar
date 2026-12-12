@@ -176,6 +176,7 @@ mod dev1325_jobs_route_pages_test;
 mod dev1332_task_index_test;
 mod dev1336_project_stats_test;
 mod dev1339_list_from_memory_test;
+mod dev1356_review_comment_verdict_test;
 mod dev1360_jobs_trace_test;
 mod dev4_archive_test;
 mod dev503_harness_jobs_test;

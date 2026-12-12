@@ -108,6 +108,8 @@ pub trait TaskHooks: Sync {
     fn defer_job_outcome(&self, tasks_dir: &Path, outcome: &JobOutcome) -> std::io::Result<Option<JobOutcome>>;
     /// The agent job running or queued for the ticket, in any process.
     fn running_job_id(&self, tasks_dir: &Path, ticket_id: &str) -> Option<String>;
+    /// The T3 Code thread a running `t3` job works in (DEV-1356).
+    fn job_thread(&self, tasks_dir: &Path, job_id: &str) -> Option<String>;
     /// Whether a job of this process runs on the ticket or one waits for it
     /// in the queue (moving it would split the work).
     fn agent_work_pending(&self, tasks_dir: &Path, ticket_id: &str) -> bool;
@@ -134,6 +136,9 @@ impl TaskHooks for NoHooks {
         Ok(None)
     }
     fn running_job_id(&self, _: &Path, _: &str) -> Option<String> {
+        None
+    }
+    fn job_thread(&self, _: &Path, _: &str) -> Option<String> {
         None
     }
     fn agent_work_pending(&self, _: &Path, _: &str) -> bool {

@@ -1,0 +1,129 @@
+//! DEV-1356: a review job that comments its verdict but forgets the tag
+//! still passes or blocks. Only the job's own comments count: not a pass
+//! from before the job nor one another process posts under the same name
+//! while it runs, nor a job's comment someone else edited, and a verdict
+//! word running on into a sentence is none. A failed review only blocks.
+#![cfg(unix)]
+
+use crate::common;
+use common::TestFixtures;
+
+#[test]
+fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path().to_path_buf();
+    let lotar = common::lotar_bin();
+    // `prefix` runs the comment as another process would: without the job's
+    // id; `then` runs after it.
+    let reviewer = |name: &str, prefix: &str, text: &str, then: &str| {
+        format!(
+            "  {name}:\n    runner: command\n    command: sh\n    args: ['-c', '{prefix}\"{}\" comment \"$LOTAR_TICKET_ID\" \"{text}\"{then}']\n    env:\n      LOTAR_DEFAULT_REPORTER: reviewer\n",
+            lotar.display()
+        )
+    };
+    // A rule the reviewer runs hands the ticket on while the job runs.
+    let hand_on = format!("; \"{}\" automation run \"Hand on\" --select \"id:$LOTAR_TICKET_ID\"", lotar.display());
+    // Another process turns the reviewer's progress note into a pass.
+    let edited = format!("; env -u LOTAR_AGENT_JOB_ID \"{}\" comment \"$LOTAR_TICKET_ID\" --edit 1 \"Review: passed\"", lotar.display());
+    std::fs::write(
+        fixtures.tasks_root.join("config.yml"),
+        format!(
+            "default:\n  project: REV\nissue:\n  states: [Todo, InProgress, Reviewing, Done]\nagents:\n{}{}{}{}{}{}{}{}{}{}{}",
+            reviewer("review-pass", "", "**Review: passed**", ""),
+            reviewer("review-block", "", "Review: blocking, the test is missing", ""),
+            reviewer("review-quiet", "", "Looked at the branch", ""),
+            reviewer("review-sibling", "env -u LOTAR_AGENT_JOB_ID ", "Review: passed", ""),
+            // Not named review: the ticket's Reviewing stage makes it one.
+            reviewer("checker", "", "Review: passed", ""),
+            reviewer("review-vague", "", "Review: passed over the implementation without deciding", ""),
+            reviewer("review-hyphen", "", "Review: passed-looking output needs a closer look", ""),
+            reviewer("review-handed", "", "Review: passed", &hand_on),
+            reviewer("review-edited", "", "Review in progress", &edited),
+            // Failed reviews: a blocking comment sends the work back, a pass doesn't merge.
+            reviewer("review-block-fail", "", "Review: blocking", "; exit 1"),
+            reviewer("review-pass-fail", "", "Review: passed", "; exit 1"),
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        fixtures.tasks_root.join("automation.yml"),
+        "automation:\n  rules:\n\
+         \x20   - name: Passed\n      when:\n        all:\n          - tags: { any: [review-passed] }\n          - not: { tags: { any: [review-blocked] } }\n      on:\n        job_completed:\n          set:\n            status: Done\n\
+         \x20   - name: Blocked\n      when:\n        tags: { any: [review-blocked] }\n      on:\n        job_completed:\n          set:\n            status: InProgress\n            assignee: fixer\n        job_failed:\n          set:\n            status: InProgress\n            assignee: fixer\n\
+         \x20   - name: No verdict\n      when:\n        not: { tags: { any: [review-passed, review-blocked] } }\n      on:\n        job_completed:\n          add:\n            tags: [review-no-verdict]\n\
+         \x20   - name: Hand on\n      on:\n        manual:\n          set:\n            assignee: next\n",
+    )
+    .unwrap();
+    let cmd = || {
+        let mut cmd = std::process::Command::new(&lotar);
+        cmd.current_dir(&root)
+            .env_remove("RUST_TEST_THREADS")
+            .env_remove("LOTAR_AGENT_JOB_ID")
+            .env_remove("LOTAR_TICKET_ID")
+            .env_remove("LOTAR_DEFAULT_REPORTER")
+            .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+            .env("LOTAR_AGENT_QUEUE_DIR", root.join("queue"))
+            .env("LOTAR_TEST_SILENT", "1");
+        cmd
+    };
+    let ok = |out: std::process::Output| assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    for title in
+        ["passed", "blocking", "older pass", "pass by another process", "checker", "vague", "hyphen", "handed on", "edited", "block, failed", "pass, failed"]
+    {
+        ok(cmd().args(["add", title, "--status", "Reviewing"]).output().unwrap());
+    }
+    // An earlier job's pass, by the same reviewer.
+    ok(cmd().env("LOTAR_DEFAULT_REPORTER", "reviewer").args(["comment", "REV-3", "Review: passed"]).output().unwrap());
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    for (ticket, agent) in [
+        ("REV-1", "review-pass"),
+        ("REV-2", "review-block"),
+        ("REV-3", "review-quiet"),
+        ("REV-4", "review-sibling"),
+        ("REV-5", "checker"),
+        ("REV-6", "review-vague"),
+        ("REV-7", "review-hyphen"),
+        ("REV-8", "review-handed"),
+        ("REV-9", "review-edited"),
+        ("REV-10", "review-block-fail"),
+        ("REV-11", "review-pass-fail"),
+    ] {
+        // A failed job's `--wait` exits non-zero: its end rules ran all the same.
+        let out = cmd().args(["agent", "run", ticket, "review", "--agent", agent, "--wait"]).output().unwrap();
+        if !agent.ends_with("-fail") {
+            ok(out);
+        }
+    }
+
+    let show = |ticket: &str| {
+        let out = cmd().args(["--format", "json", "list", ticket]).output().unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        json["tasks"][0].clone()
+    };
+    let tags = |task: &serde_json::Value| {
+        task["tags"].as_array().cloned().unwrap_or_default().iter().filter_map(|t| t.as_str().map(str::to_string)).collect::<Vec<_>>()
+    };
+    let passed = show("REV-1");
+    assert_eq!(passed["status"], "Done", "{passed}");
+    assert!(tags(&passed).contains(&"review-passed".to_string()), "{passed}");
+    let blocked = show("REV-2");
+    assert_eq!((blocked["status"].as_str(), blocked["assignee"].as_str()), (Some("InProgress"), Some("fixer")), "{blocked}");
+    assert!(tags(&blocked).contains(&"review-blocked".to_string()), "{blocked}");
+    for ticket in ["REV-3", "REV-4", "REV-6", "REV-7", "REV-9"] {
+        let none = show(ticket);
+        assert_eq!(none["status"], "Reviewing", "{none}");
+        assert_eq!(tags(&none), vec!["review-no-verdict".to_string()], "{none}");
+    }
+    let checker = show("REV-5");
+    assert_eq!(checker["status"], "Done", "{checker}");
+    // Handed on while the job ran: the next stage's, no verdict carried over.
+    let handed = show("REV-8");
+    assert_eq!((handed["status"].as_str(), handed["assignee"].as_str()), (Some("Reviewing"), Some("next")), "{handed}");
+    assert!(tags(&handed).is_empty(), "{handed}");
+    let block_failed = show("REV-10");
+    assert_eq!((block_failed["status"].as_str(), block_failed["assignee"].as_str()), (Some("InProgress"), Some("fixer")), "{block_failed}");
+    assert_eq!(tags(&block_failed), vec!["review-blocked".to_string()], "{block_failed}");
+    let pass_failed = show("REV-11");
+    assert_eq!(pass_failed["status"], "Reviewing", "{pass_failed}");
+    assert!(tags(&pass_failed).is_empty(), "{pass_failed}");
+}

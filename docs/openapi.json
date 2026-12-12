@@ -7016,6 +7016,10 @@
           "report": {
             "$ref": "#/components/schemas/CommentReport"
           },
+          "job": {
+            "type": "string",
+            "description": "The agent job whose agent posted the comment on its own ticket (DEV-1356)."
+          },
           "deleted_at": {
             "type": "string",
             "description": "When the comment was deleted (DEV-809). It stays in the list so indexes don't shift; views leave it out, and a deleted question is withdrawn."

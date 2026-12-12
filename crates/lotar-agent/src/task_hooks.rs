@@ -71,6 +71,10 @@ impl TaskHooks for AgentHooks {
         AgentJobService::active_job_id(ticket_id).or_else(|| agent_active_jobs::for_ticket_elsewhere(tasks_dir, ticket_id).map(|job| job.job_id))
     }
 
+    fn job_thread(&self, tasks_dir: &Path, job_id: &str) -> Option<String> {
+        AgentJobService::job_thread(tasks_dir, job_id)
+    }
+
     fn agent_work_pending(&self, tasks_dir: &Path, ticket_id: &str) -> bool {
         AgentJobService::has_active_job(ticket_id)
             || AgentQueueService::list_pending(tasks_dir)
