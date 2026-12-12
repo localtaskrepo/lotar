@@ -89,6 +89,8 @@ pub(super) struct AgentJobRecord {
     pub(super) finished_at: Option<String>,
     pub(super) exit_code: Option<i32>,
     pub(super) last_message: Option<String>,
+    /// When the agent reported `last_message`, by [`super::saved::shows_as_last_message`] (DEV-1362).
+    pub(super) last_message_at: Option<String>,
     pub(super) summary: Option<String>,
     pub(super) session_id: Option<String>,
     pub(super) worktree_path: Option<String>,

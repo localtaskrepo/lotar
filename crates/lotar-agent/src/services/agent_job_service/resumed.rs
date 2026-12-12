@@ -774,6 +774,7 @@ fn adopt(
                     incomplete_token_usage: false,
                     question: None,
                     stalled_since: None,
+                    last_message_at: None,
                     is_merge_job: is_merge_job_candidate(&task, resumed.agent.as_deref()),
                 },
                 events: Vec::new(),

@@ -1897,6 +1897,8 @@ export interface AgentJob {
     finished_at?: string | null
     exit_code?: number | null
     last_message?: string | null
+    /** When the agent reported last_message: its last progress, reply or tool start or failure (DEV-1362) */
+    last_message_at?: string | null
     summary?: string | null
     session_id?: string | null
     worktree_path?: string | null
@@ -2078,6 +2080,12 @@ export interface AgentQueuedTicket {
     starting: boolean
     /** What the ticket waits for: a free slot, its ticket's running job, memory, a paused queue, a worker */
     waits_for: string
+    /** A queue pause or a usage limit's reset holds the entry back; the pause tries again or the limit resets then (DEV-1362) */
+    held_until?: string | null
+    /** The provider its job would run on: the entry's own, else its profile's, else its runner (DEV-1362) */
+    provider?: string | null
+    /** The model its job would run: the entry's own, else its profile's (DEV-1362) */
+    model?: string | null
 }
 
 export interface AgentParkedTicket {

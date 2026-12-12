@@ -861,6 +861,9 @@ pub struct AgentJob {
     pub exit_code: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub last_message: Option<String>,
+    /// When the agent reported `last_message`: its last progress, reply or tool start or failure (DEV-1362).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub last_message_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub summary: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -1376,6 +1379,15 @@ pub struct AgentQueuedTicket {
     pub starting: bool,
     /// What the ticket waits for: a free slot, its ticket's running job, memory, a paused queue, a worker
     pub waits_for: String,
+    /// A queue pause or a usage limit's reset holds the entry back; the pause tries again or the limit resets then (DEV-1362)
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub held_until: Option<String>,
+    /// The provider its job would run on: the entry's own, else its profile's, else its runner (DEV-1362)
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub provider: Option<String>,
+    /// The model its job would run: the entry's own, else its profile's (DEV-1362)
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub model: Option<String>,
 }
 
 /// A job waiting for its ticket's prerequisites.

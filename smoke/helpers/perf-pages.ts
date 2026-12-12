@@ -72,7 +72,8 @@ export const PAGES: readonly PageBudget[] = [
         data: '.backlog-group tbody tr',
         dataRequest: '/api/releases/backlog',
         firstDataMs: 1_000,
-        requests: 6,
+        // DEV-1362: the agent badge on release rows reads the shared `/api/jobs?active=true`.
+        requests: 7,
         ticket: 'DEV-1359',
     },
     {

@@ -443,6 +443,7 @@ const recentCommands = computed<PaletteCommand[]>(() =>
       group: 'Recent tasks' as const,
       label: recent.title || recent.id,
       detail: recent.id,
+      taskId: recent.id,
       emptyOnly: true,
       run: () => openTaskPanel({ taskId: recent.id }),
     })),

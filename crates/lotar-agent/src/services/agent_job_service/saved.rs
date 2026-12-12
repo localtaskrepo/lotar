@@ -25,6 +25,7 @@ pub(super) fn queued_job(id: String, req: AgentJobCreateRequest, profile: AgentP
         created_at: queued_at.clone(),
         orphaned_since: None,
         stalled_since: None,
+        last_message_at: None,
         queued_at: Some(queued_at),
         started_at: None,
         finished_at: None,
@@ -95,6 +96,7 @@ impl AgentJobRecord {
             finished_at: self.finished_at.clone(),
             exit_code: self.exit_code,
             last_message: self.last_message.clone(),
+            last_message_at: self.last_message_at.clone(),
             summary: self.summary.clone(),
             session_id: self.session_id.clone(),
             worktree_path: self.worktree_path.clone(),
@@ -283,12 +285,8 @@ pub(super) fn saved_job_dto(saved: &crate::services::agent_log_service::SavedJob
         finished_at: status.map(|status| status.at.clone()),
         exit_code: status.and_then(|status| status.exit_code),
         // Takeover and stall notes stay in the log only, as on the in-memory job and the live card (DEV-1022).
-        last_message: saved
-            .events
-            .iter()
-            .rev()
-            .filter(|entry| !matches!(entry.kind.as_str(), "agent_job_orphaned" | "agent_job_stalled"))
-            .find_map(|entry| entry.message.clone()),
+        last_message: last_message_entry(&saved.events).and_then(|entry| entry.message.clone()),
+        last_message_at: last_message_entry(&saved.events).map(|entry| entry.at.clone()),
         summary: status.and_then(|status| status.summary.clone()),
         session_id: status.and_then(|status| status.session_id.clone()),
         worktree_path: status.and_then(|status| status.worktree_path.clone()).or_else(|| header.worktree_path.clone()),
@@ -357,4 +355,9 @@ pub(super) fn job_context_for(id: &str) -> Option<AutomationJobContext> {
         provider: Some(state.scope.provider.clone()).filter(|provider| !provider.is_empty()),
         pause: None,
     })
+}
+
+/// The saved event whose message the job list shows, and whose time it shows with it.
+fn last_message_entry(events: &[crate::services::agent_log_service::JobLogEntry]) -> Option<&crate::services::agent_log_service::JobLogEntry> {
+    events.iter().rev().find(|entry| entry.shows_as_last_message())
 }

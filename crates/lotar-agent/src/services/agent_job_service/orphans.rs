@@ -386,6 +386,7 @@ pub(super) fn adopt_orphaned_job(tasks_dir: &std::path::Path, orphan: &crate::se
                     incomplete_token_usage: true,
                     question: None,
                     stalled_since: None,
+                    last_message_at: None,
                     is_merge_job,
                 },
                 events: Vec::new(),

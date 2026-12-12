@@ -26,6 +26,8 @@ const WALL_CLOCK_SPECS = [
     'tests/harness.agent-launcher.smoke.spec.ts',
     // The perf budget (DEV-1341) times endpoints and pages: alone, after the rest.
     'tests/perf.budgets.smoke.spec.ts',
+    // Its keyboard-focus check lost focus in a grouped run and passed alone (DEV-1362).
+    'tests/ui.agent-activity.smoke.spec.ts',
     'tests/ui.agent-jobs.smoke.spec.ts',
     'tests/ui.relationships.smoke.spec.ts',
 ];

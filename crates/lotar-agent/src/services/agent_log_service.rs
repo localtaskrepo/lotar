@@ -573,15 +573,43 @@ type SummaryCache = std::collections::HashMap<PathBuf, (LogStamp, Option<SavedJo
 /// [`AgentLogService::load_job_summaries`]'s logs by path, with the size and time they were read at.
 static SUMMARY_CACHE: std::sync::LazyLock<std::sync::Mutex<SummaryCache>> = std::sync::LazyLock::new(Default::default);
 
+/// Whether an event's message is the job's last message (DEV-1362): what
+/// the agent reports it does (progress, a reply, a tool's start or failure)
+/// or how the job ended. Not a takeover or stall note, which is lotar's
+/// (DEV-1022), a thought, the prompt, or a tool's completion, which doesn't
+/// say what the agent does now (DEV-789). The web UI applies the same rule to
+/// live events (`view/composables/useAgentActivity.ts`).
+pub fn shows_as_last_message(kind: &str, tool: Option<&crate::api_types::AgentJobTool>) -> bool {
+    match kind {
+        "agent_job_progress"
+        | "agent_job_message"
+        | "agent_job_result"
+        | "agent_job_completed"
+        | "agent_job_failed"
+        | "agent_job_cancelled"
+        | "agent_job_paused" => true,
+        "agent_job_tool" => tool.is_none_or(|tool| tool.status != "completed"),
+        _ => false,
+    }
+}
+
+impl JobLogEntry {
+    /// Whether the job list shows this entry's message as the job's last message (DEV-1362).
+    pub fn shows_as_last_message(&self) -> bool {
+        self.message.is_some() && shows_as_last_message(&self.kind, self.tool.as_ref())
+    }
+}
+
 impl SavedJob {
     /// The job with the events a job list reads: the first start, the last with a message, the last stall or
-    /// orphan mark (DEV-1003), and the last.
+    /// orphan mark (DEV-1003), the last message it shows (DEV-1362), and the last.
     pub fn for_list(self) -> SavedJob {
         let started = self.events.iter().position(|entry| entry.kind == "agent_job_started");
         let message = self.events.iter().rposition(|entry| entry.message.is_some());
         let marked = self.events.iter().rposition(|entry| matches!(entry.kind.as_str(), "agent_job_stalled" | "agent_job_orphaned"));
+        let shown = self.events.iter().rposition(JobLogEntry::shows_as_last_message);
         let last = self.events.len().checked_sub(1);
-        let mut keep: Vec<usize> = [started, message, marked, last].into_iter().flatten().collect();
+        let mut keep: Vec<usize> = [started, message, marked, shown, last].into_iter().flatten().collect();
         keep.sort_unstable();
         keep.dedup();
         let events = self.events.into_iter().enumerate().filter(|(index, _)| keep.contains(index)).map(|(_, entry)| entry).collect();

@@ -206,6 +206,7 @@
                       <span class="title">{{ shortTitle(t.title) }}</span>
                     </div>
                   </TaskHoverCard>
+                  <AgentActivityIndicator :task-id="t.id" class="calendar-agent" />
                 </li>
                 <li
                   v-if="hiddenCountFor(cell) > 0"
@@ -265,6 +266,7 @@
                 <span class="title">{{ t.title }}</span>
               </div>
             </TaskHoverCard>
+            <AgentActivityIndicator :task-id="t.id" label class="calendar-agent" />
           </li>
         </ul>
       </div>
@@ -282,6 +284,7 @@ import type { TaskDTO } from '../api/types'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
 import FilterBar from '../components/FilterBar.vue'
 import IconGlyph from '../components/IconGlyph.vue'
+import AgentActivityIndicator from '../components/AgentActivityIndicator.vue'
 import AttachmentTile from '../components/AttachmentTile.vue'
 import TaskHoverCard from '../components/TaskHoverCard.vue'
 import { firstPreviewImage, taskAttachments } from '../utils/taskAttachments'
@@ -940,6 +943,18 @@ watch(showSprints, (enabled, previous) => {
   white-space: nowrap;
   line-height: 1.1;
 }
+.calendar-agent {
+  flex: none;
+  margin-left: 0;
+}
+/* A narrow day cell puts the badge on its own line instead of over the ID. */
+.tasks .task-item {
+  flex-wrap: wrap;
+}
+.tasks .task-item > :first-child {
+  flex: 1 1 60px;
+  min-width: 0;
+}
 .tasks li.more {
   cursor: pointer;
 }
@@ -1080,6 +1095,9 @@ watch(showSprints, (enabled, previous) => {
 }
 
 .calendar-day-dialog__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 8px;
   border-radius: var(--radius-md);
   cursor: pointer;

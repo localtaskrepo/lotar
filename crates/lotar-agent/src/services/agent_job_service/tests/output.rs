@@ -496,6 +496,25 @@ fn a_job_costs_what_the_session_total_grew_by() {
     assert_eq!(meter.job, 0.75);
 }
 
+/// DEV-1362: the job says when the agent reported its last message; a stall
+/// or takeover note, a thought or a tool's completion doesn't move that time.
+#[test]
+fn a_job_records_when_it_reported_its_last_message() {
+    let mut state = unit_job_state("job-dev1362-activity");
+    assert_eq!(state.record.to_dto().last_message_at, None);
+    let progress = push_event(&mut state, "agent_job_progress", Some("Reading".into()));
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    push_event(&mut state, "agent_job_stalled", Some("no output for 600 s".into()));
+    push_event(&mut state, "agent_job_orphaned", None);
+    push_event(&mut state, "agent_job_thought", Some("Thinking".into()));
+    let done = crate::api_types::AgentJobTool { id: "t1".into(), title: "Read".into(), status: "completed".into(), ..Default::default() };
+    record_tool(&mut state, done);
+    assert_eq!(state.record.to_dto().last_message_at, Some(progress.at));
+    let failed = crate::api_types::AgentJobTool { id: "t2".into(), title: "Run".into(), status: "failed".into(), ..Default::default() };
+    let failed = record_tool(&mut state, failed);
+    assert_eq!(state.record.to_dto().last_message_at, Some(failed.at));
+}
+
 #[test]
 fn record_and_emit_carries_exact_pushed_sequence_and_at() {
     static SSE_TEST_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

@@ -20,6 +20,9 @@ pub(super) fn push_entry(state: &mut AgentJobState, event: AgentJobEvent) -> Age
     let at = time::now_rfc3339();
     state.next_sequence = state.next_sequence.saturating_add(1);
     let event = AgentJobEvent { sequence: state.next_sequence, at: at.clone(), ..event };
+    if event.message.is_some() && crate::services::agent_log_service::shows_as_last_message(&event.kind, event.tool.as_ref()) {
+        state.record.last_message_at = Some(at.clone());
+    }
     state.events.push(event.clone());
     if state.events.len() > EVENT_LOG_LIMIT {
         let start = state.events.len().saturating_sub(EVENT_LOG_LIMIT);

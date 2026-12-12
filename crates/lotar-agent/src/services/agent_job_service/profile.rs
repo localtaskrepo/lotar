@@ -321,6 +321,13 @@ pub(crate) fn profile_quota_function(tasks_dir: &std::path::Path, req: &AgentJob
     job_function(Some(req), &resolve_profile(&config, req).ok()?)
 }
 
+/// The provider and model a queued `req` would run on, as its job would
+/// report them (DEV-1362); `None` when its profile can't be resolved.
+pub(crate) fn planned_provider_model(config: &ResolvedConfig, req: &AgentJobCreateRequest) -> Option<(String, Option<String>)> {
+    let profile = resolve_profile(config, req).ok()?;
+    Some((job_provider(&profile), profile.model))
+}
+
 /// Whether the profile `req` runs on is `queue: first` (DEV-1243); `false`
 /// when its config or profile can't be read.
 pub(crate) fn profile_starts_first(tasks_dir: &std::path::Path, req: &AgentJobCreateRequest) -> bool {

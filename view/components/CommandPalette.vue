@@ -38,6 +38,8 @@
               <span v-if="item.detail" class="palette__detail">{{ item.detail }}</span>
               {{ item.label }}
             </span>
+            <!-- Outside the label's truncation; a tap or focus on it opens its details, not the task. -->
+            <AgentActivityIndicator v-if="item.taskId" :task-id="item.taskId" label class="palette__agent" />
             <kbd v-if="item.shortcut" class="palette__shortcut">{{ item.shortcut }}</kbd>
           </div>
         </div>
@@ -58,6 +60,7 @@
 import { computed, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
 import { commandMatchRank, PALETTE_GROUPS } from '../utils/keyboardShortcuts'
+import AgentActivityIndicator from './AgentActivityIndicator.vue'
 import UiModal from './UiModal.vue'
 
 export interface PaletteCommand {
@@ -71,6 +74,8 @@ export interface PaletteCommand {
   /** Extra words that should find this command. */
   keywords?: string
   shortcut?: string
+  /** A task (a recent one): shows its agent badge (DEV-1362). */
+  taskId?: string
   run: () => void
 }
 
@@ -80,6 +85,8 @@ interface PaletteItem {
   label: string
   detail?: string
   shortcut?: string
+  /** A task result: shows its agent badge (DEV-1362). */
+  taskId?: string
   run: () => void
 }
 
@@ -117,6 +124,7 @@ const taskItems = computed<PaletteItem[]>(() =>
     group: 'Tasks',
     label: task.title,
     detail: task.id,
+    taskId: task.id,
     run: () => emit('open-task', task.id),
   })),
 )
@@ -266,6 +274,10 @@ function onInputKeydown(event: KeyboardEvent) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.palette__agent {
+  flex: none;
 }
 
 .palette__detail {

@@ -59,6 +59,7 @@ type IconName =
   | 'eye-off'
   | 'download'
   | 'filter'
+  | 'pause'
   | 'play'
   | 'star'
   | 'external'
@@ -94,6 +95,9 @@ const ICONS: Record<IconName, IconDef> = {
       'M4 12v2',
       'M20 12v2',
     ],
+  },
+  pause: {
+    paths: ['M9 6v12', 'M15 6v12'],
   },
   play: {
     paths: ['M8 5.5v13a1 1 0 001.5.86l11-6.5a1 1 0 000-1.72l-11-6.5A1 1 0 008 5.5z'],

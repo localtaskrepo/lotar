@@ -11205,6 +11205,11 @@
           "last_message": {
             "type": ["string", "null"]
           },
+          "last_message_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the agent reported last_message: its last progress, reply or tool start or failure (DEV-1362)."
+          },
           "summary": {
             "type": ["string", "null"]
           },
@@ -11534,7 +11539,10 @@
           "priority": {"type": ["string", "null"], "description": "The ticket's priority when the entry was queued."},
           "pinned": {"type": "boolean", "description": "Moved by hand, or a paused job's retry: it keeps its place."},
           "starting": {"type": "boolean", "description": "A worker is starting its job: it can't be moved."},
-          "waits_for": {"type": "string", "description": "What the ticket waits for: a queue worker, memory, a usage limit's reset, a provider usage hold, a paused queue, a free slot, its ticket's running job, or `starting`."}
+          "waits_for": {"type": "string", "description": "What the ticket waits for: a queue worker, memory, a usage limit's reset, a provider usage hold, a paused queue, a free slot, its ticket's running job, or `starting`."},
+          "held_until": {"type": "string", "format": "date-time", "description": "A queue pause or a usage limit's reset holds the entry back, whatever it waits for first; the pause tries again or the limit resets then (DEV-1362)."},
+          "provider": {"type": "string", "description": "The provider its job would run on: the entry's own, else its profile's, else its runner (DEV-1362)."},
+          "model": {"type": "string", "description": "The model its job would run: the entry's own, else its profile's (DEV-1362)."}
         },
         "required": ["ticket_id", "agent", "queued_at", "attempts", "kind", "pinned", "starting", "waits_for"]
       },
