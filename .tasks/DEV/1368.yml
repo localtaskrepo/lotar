@@ -1,0 +1,186 @@
+title: 'Agent config: named models and one review profile that skips the author''s provider (avoid_author)'
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-12T20:38:20.333004+00:00
+modified: 2026-12-12T20:57:10.117567+00:00
+relationships:
+  related:
+  - DEV-1208
+  - DEV-1361
+  - DEV-1369
+comments:
+- date: 2026-12-12T20:56:54.822511+00:00
+  author: claude
+  text: |-
+    Implemented named models and `avoid_author` in one commit on `agent/DEV-1368`; it merges cleanly into main.
+
+    - `agent.models`: a name maps to one model ID, or to an ID per runner with `default`. Names resolve in `resolve_profile`, for the profile and each `usage_fallback` entry (a headless entry uses its own runner). `LOTAR_MODEL_<NAME>` overrides a configured name. A value that names nothing is the model ID, as before.
+    - `avoid_author`: a fix job's provider is written to the ticket's `fix_provider` when the job ends (`finalize.rs`). At job create, entries on that provider are dropped; when the profile's own provider wrote the fix, the job moves to the first entry left in a fresh session, or is refused when none is left. A run's own `--provider` wins. `agy`, `antigravity-3p` count as `antigravity`; `claudeAgent` as `claude`.
+    - `config show --explain` lists `agent.models` with `# (env LOTAR_MODEL_X)` for overrides; `GET /api/agents/profiles` adds `model_name` and `model_source` and returns the resolved `model` (`api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree). The Agents page shows `claude-opus-5-5 (opus from agent.models)`.
+    - Docs: `docs/help/agent.md` (Named models, Reviews off the fix's provider), `docs/help/config-reference.md`.
+    - UI review: 12 screenshots attached to this ticket, before (installed 0.16.15) and after, light and dark, at 1920, 1440 and 390 px: `agents-{before,after}-{light,dark}-{1920,1440,390}.png`. The only change is the Profiles table's settings line.
+    - No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: 9e2ff3855
+      what: agent.models names (per runner, LOTAR_MODEL_<NAME> override), avoid_author with the ticket's fix_provider, config show and Agents page sources, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run (agent_job_service, config_normalization_safety_test, config_explain_test, config_validation_test, /agent/, dev1368)
+      result: passed
+      reason: 729 tests
+    - command: vitest smoke ui.agent-jobs (agent.models row, setup)
+      result: passed
+    - command: npm test / npm run smoke (full)
+      result: not_run
+      reason: the merge runs them on CI
+    next: 'Review 9e2ff3855; DEV-1369 (extends) also edits AgentProfileDetail and resolution.rs: whoever lands second rebases'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba487c272dcc11f3062bdf31747db5506816bedb49d5bc31227cb17010531879
+- attachment: agents-after-dark-1440.0e00f76eb1110fbc5a106389b1ff97dc.png
+- attachment: agents-after-dark-1920.7f07f0ed4a6ee0fc365fda02f009eddb.png
+- attachment: agents-after-dark-390.5dad6c02c69504481de430a218d7a3a4.png
+- attachment: agents-after-light-1440.a01831b6aa288610e903f72810790062.png
+- attachment: agents-after-light-1920.300e61b7a73a092adec3771765231692.png
+- attachment: agents-after-light-390.ce050bc9bed2ded609cc3b0dc1785782.png
+- attachment: agents-before-dark-1440.1276cb52ecd1ca5ee222add66e71758a.png
+- attachment: agents-before-dark-1920.98e3d992bf60573b0a19b9e3be0ad98d.png
+- attachment: agents-before-dark-390.8297b316153b86d8a06db8705dade1e5.png
+- attachment: agents-before-light-1440.49a53f145522a83e977d0e573e148d91.png
+- attachment: agents-before-light-1920.03f4ee99fe95cdd86a156eab1ee94a5d.png
+- attachment: agents-before-light-390.a9c07bc2eedee57db1dad92761ec12db.png
+description: |-
+  One review profile that never reviews its author's provider, plus named models in config, so model switches are one line and the 14 `review-*-after-<provider>` profiles and their regexes can go. Options A and B of DEV-1361; the owner chose "c (All three, extends: included)", 2026-12-12 (DEV-1361, INBOX-3698). Option C (`extends:`) is DEV-1369.
+
+  Design and evidence: `docs/research/agent-profile-consolidation.md` (sections A, B, Before and after, Migration).
+
+  ## Plan
+  - **Named models (A):** `agent.models: { codex: <id>, gemini: <id>, opus: { default: <id>, claude: opus } }` in the global/home config (like `agent.model_prices`); a profile's `model`, each `usage_fallback` entry's `model` and a run's own `--model` may name one; overridable as `LOTAR_MODEL_<NAME>`; `config show` and the Agents page show where the effective model came from.
+  - **One review profile (B):** profile key `avoid_author: [<provider>...]`; when lotar starts a job on such a profile (review, retry review, review after a docs check), it skips the profile's provider and fallback entries whose provider wrote the ticket's last fix.
+  - lotar records the provider of the ticket's last fix job (profile name starting `fix`, today's `round_kind`) on the ticket as `fix_provider` (way 1 in the write-up), using today's `canonical_provider`; moves to DEV-1208's registry later.
+  - REST/config contract docs and help docs updated (`docs/help/`), `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` where a shape changes.
+
+  ## Done when
+  - [ ] `model: <name>` resolves through `agent.models` for a profile's `model`, every `usage_fallback` entry and a run's `--model`. A per-runner map uses the entry for the runner the job runs on (`claude`, `codex`, `antigravity`, `t3`), else `default`. A value that names no model passes through unchanged, as today.
+  - [ ] Which value wins: `LOTAR_MODEL_<NAME>` (name upper-cased, other characters `_`) over every runner entry of `agent.models.<name>`; only names defined in `agent.models` are overridable.
+  - [ ] `config show` lists `agent.models` with each name's effective model, an env override marked with its variable; the Agents page shows a profile's effective model and, for a name, the name and its source (`agent.models` or the env variable). Screenshots per ui-review.
+  - [ ] A fix job (profile name starting `fix`) that ends (completed, failed or paused, not cancelled) writes its provider (`claude`, `codex`, `antigravity`, ...) to the ticket's `fix_provider` before its end rules run; a provider lotar can't tell (a t3 job with no provider) clears it.
+  - [ ] A job on a profile with `avoid_author` whose ticket's `fix_provider` is in that list: runs on the first `usage_fallback` entry not on that provider when the profile's own provider is it, and never moves to an entry on it. The job log says so. With `avoid_author: [antigravity]` a Gemini-authored fix never reviews on Gemini, also for a retry or after-docs-check review on such a profile; a Claude- or Codex-authored fix keeps the full order. Tests per provider.
+  - [ ] Failure: every provider of the profile is the author's: the job doesn't start; the error names the profile and provider. A run's own `--provider` wins over `avoid_author`.
+  - [ ] A config without the new keys, and a ticket without `fix_provider`, behave as today.
+  - [ ] Help docs (`docs/help/agent.md`, `config-reference.md`) describe both keys and `fix_provider`.
+tags:
+- agent
+- backend
+- ui
+history:
+- at: 2026-12-12T20:38:22.136666+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208","DEV-1361"]}'
+- at: 2026-12-12T20:38:22.634682+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T20:38:32.611992+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1369"]}'
+- at: 2026-12-12T20:38:36.426046+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T20:38:37.891338+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba487c272dcc11f3062bdf31747db5506816bedb49d5bc31227cb17010531879
+- at: 2026-12-12T20:42:10.547875+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -9 lines
+- at: 2026-12-12T20:56:33.047828+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, ui
+- at: 2026-12-12T20:56:33.163270+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1440.0e00f76eb1110fbc5a106389b1ff97dc.png
+- at: 2026-12-12T20:56:33.244968+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-1920.7f07f0ed4a6ee0fc365fda02f009eddb.png
+- at: 2026-12-12T20:56:33.331166+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.5dad6c02c69504481de430a218d7a3a4.png
+- at: 2026-12-12T20:56:33.413257+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1440.a01831b6aa288610e903f72810790062.png
+- at: 2026-12-12T20:56:33.495096+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-1920.300e61b7a73a092adec3771765231692.png
+- at: 2026-12-12T20:56:33.590540+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.ce050bc9bed2ded609cc3b0dc1785782.png
+- at: 2026-12-12T20:56:33.684229+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1440.1276cb52ecd1ca5ee222add66e71758a.png
+- at: 2026-12-12T20:56:33.770897+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-1920.98e3d992bf60573b0a19b9e3be0ad98d.png
+- at: 2026-12-12T20:56:33.855395+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-dark-390.8297b316153b86d8a06db8705dade1e5.png
+- at: 2026-12-12T20:56:33.938256+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1440.49a53f145522a83e977d0e573e148d91.png
+- at: 2026-12-12T20:56:34.016098+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-1920.03f4ee99fe95cdd86a156eab1ee94a5d.png
+- at: 2026-12-12T20:56:34.097629+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-before-light-390.a9c07bc2eedee57db1dad92761ec12db.png
+- at: 2026-12-12T20:57:10.117567+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

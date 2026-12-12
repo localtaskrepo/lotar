@@ -1,17 +1,94 @@
 title: 'Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server'
-status: InProgress
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-12T20:19:34.094351+00:00
+modified: 2026-12-12T20:56:52.406324+00:00
 relationships:
   related:
   - DEV-1359
+  - DEV-1365
   parent: DEV-1358
+comments:
+- date: 2026-12-12T20:55:55.669983+00:00
+  author: claude
+  text: |-
+    Insights now loads one server-side summary instead of every ticket's history: 190 KB on the standards-sized perf fixture (target 200 KB), down from 5.2 MB.
+
+    - **New `GET /api/insights`:** takes the task-list filters plus `period`, or `from`+`to`, and `tz`. It answers the ranges and buckets, slim open rows, rows completed in the range, and every count, percentile, series and breakdown the 7 lenses show. A bad `period`, date or `tz` is a 400.
+    - **What the page does now:** one request per load and per filter or period change. Task events reload it at most once per 2 s, and a reconnect reloads it. A failed reload keeps the last numbers and shows Retry. Filter choices come from `/api/tasks/values`.
+    - **Numbers unchanged:** all 7 lenses render pixel-identical before and after on the Atlas demo (83 of 84 shots; one differs by 16 px of anti-aliasing). Full ui-review set attached: `insights-<lens>-<before|after>-<light|dark>-<1920|1440|390>.png`.
+    - **Slimmer open rows:** each row carries its due bucket, times in epoch ms, and `started_at` only for work in progress. The server counts stale work (`stale_open`).
+    - **Perf:** the warm answer takes about 105 ms. First data shows after about 320 ms, and the page makes 12 requests, 3 of them its own. The perf budget now covers the endpoint (200 KB) and the page (12 requests).
+    - **Fixture vs. real data:** the fixture has 821 open tickets; real STD has about 153 open, so its answer is much smaller.
+    - **Docs:** api_types.rs, types.ts, openapi.json (with a conformance recipe), api-quick-reference.md, serve.md and performance-budgets.md all describe the endpoint.
+    - **Clash with DEV-1365:** its pending `ui.live-update-requests.smoke.spec.ts` must also allow `/api/insights` from the insights page. We agreed that whichever of us lands second makes that change.
+  report:
+    commits:
+    - hash: 49ae3c5ad
+      what: server-side Insights endpoint, page and lenses use it, docs, perf budget
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --lib --test integration -E 'test(/insights|openapi|dev82|dev1364/)'
+      result: passed
+      reason: 34 tests
+    - command: vitest ProjectInsights, insightsMetrics, App, chartFrame, useActivity.feed, useProjectFilterSync.route, useCompletionPolicy
+      result: passed
+      reason: 99 tests
+    - command: smoke ui.insights + perf.budgets (release build)
+      result: passed
+    - command: full npm test / npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review and merge. When the second of DEV-1364 and DEV-1365 lands, let the insights page send /api/insights requests in DEV-1365's live-update request spec.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
+- attachment: insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
+- attachment: insights-agents-after-dark-1440.aa1a5518967fd40bf01ffdb2fa142ade.png
+- attachment: insights-agents-after-dark-1920.cbe22631222f27f22fce754dff25cab5.png
+- attachment: insights-agents-after-dark-390.55d0969b833d134b508b6b4637a98288.png
+- attachment: insights-agents-after-light-1440.b3b7e7faf58609ad34790d7072c3ca02.png
+- attachment: insights-agents-after-light-1920.cdec753469cb202f653cb9af2fc6bded.png
+- attachment: insights-agents-after-light-390.572ee10d2d4af5157da3185207b43d38.png
+- attachment: insights-delivery-after-dark-1440.463ada5c63ee9452c7faa564585cf742.png
+- attachment: insights-delivery-after-dark-1920.daab5b7a06e4400292f0641f318ab146.png
+- attachment: insights-delivery-after-dark-390.9a41248e6df32edb5eab0c017256f8f5.png
+- attachment: insights-delivery-after-light-1440.68c5f0f6659e310314e7ae5d8dcd45f8.png
+- attachment: insights-delivery-after-light-1920.62d8c3006c08bd5bd2b58a64691753bb.png
+- attachment: insights-delivery-after-light-390.2b2aec2c5b08331ad06d2f62e99321d7.png
+- attachment: insights-mine-after-dark-1440.2e4aedff943c06bf0e37af87672cce39.png
+- attachment: insights-mine-after-dark-1920.4be4b3742a662b156d758cae73091bde.png
+- attachment: insights-mine-after-dark-390.bb80cf3ce672f403a308b09fc1c81104.png
+- attachment: insights-mine-after-light-1440.c114fc64531abe9247e63d12fcd26cd8.png
+- attachment: insights-mine-after-light-1920.ce56aba08dfe6bee000f6626bf1621f9.png
+- attachment: insights-mine-after-light-390.38c220ce82689a493dcfcc23b3b6a215.png
+- attachment: insights-overview-after-dark-1440.0f432e3e79b2d6071ad7acb37f8860b5.png
+- attachment: insights-overview-after-dark-1920.f74f19f4e9e002ea2acc9c22db8cc6da.png
+- attachment: insights-overview-after-dark-390.5e926a5884a622a3738d45663cc811d0.png
+- attachment: insights-overview-after-light-1920.a9f44eea6689e63ce7eb8a28d9b9eb12.png
+- attachment: insights-overview-after-light-390.07c9c4641114e1be485bb2ea5d8ecd3b.png
+- attachment: insights-planning-after-dark-1440.58494e9503d022ff481a99b2c363df26.png
+- attachment: insights-planning-after-dark-1920.1cf7e7a32b0ddf069f3c85eb3e9e8e72.png
+- attachment: insights-planning-after-dark-390.4cd79e23934b14955c071346d31b90a4.png
+- attachment: insights-planning-after-light-1440.7cd352a132247a41a74664cc604710dc.png
+- attachment: insights-planning-after-light-1920.0811d3e7c7fb66c44325e5367176591f.png
+- attachment: insights-planning-after-light-390.8d5eccf96134b14ad12d7dfc93ce0c23.png
+- attachment: insights-quality-after-dark-1440.92a8937075d71a42627ded51adbd0421.png
+- attachment: insights-quality-after-dark-1920.c3e958697131745c47cfe0e38d9dafe1.png
+- attachment: insights-quality-after-dark-390.c8f532536f73c0729b2f7c78e9bed6d9.png
+- attachment: insights-quality-after-light-1440.ed8d17a49c0b5e4cea74511977ea6485.png
+- attachment: insights-quality-after-light-1920.aca063a7c91905c9fbfd2c262c3f1093.png
+- attachment: insights-quality-after-light-390.b2ae505470a257d757c58ea4f86e106c.png
+- attachment: insights-team-after-dark-1440.00df9dc47969a40a4b53eb4d3d3b7771.png
+- attachment: insights-team-after-dark-1920.09d35916e8fbe879c4ce5259e50dea2a.png
+- attachment: insights-team-after-dark-390.6bcb88af0a40675780ca23c63ad680c1.png
+- attachment: insights-team-after-light-1440.e02ef6adb1168f137835cb5bb91460e4.png
+- attachment: insights-team-after-light-1920.ed2b30aa87f4fc966a7d5c5a087c5918.png
+- attachment: insights-team-after-light-390.249204da021688211294559afe9c5bed.png
+- attachment: insights-team-before-light-1920.d8aeac12e32bfadcee6c614208fd601d.png
 description: |-
   Found by DEV-1359 on standards: the Insights page asks `/api/tasks/list?include=history` for the whole project, 5.2 MB at 1280 and 390 px, and computes every chart in the browser. First data shows quickly (a loader, then 1.8-2.4 s to settle), but the transfer dominates on a phone.
 
@@ -27,6 +104,7 @@ description: |-
 tags:
 - web-ui
 - perf
+- ui
 history:
 - at: 2026-12-12T20:10:53.766504+00:00
   actor: claude
@@ -49,3 +127,238 @@ history:
   changes:
   - field: description
     new: +7 -1 lines
+- at: 2026-12-12T20:55:16.797991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
+- at: 2026-12-12T20:55:20.610969+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-dark-1440.aa1a5518967fd40bf01ffdb2fa142ade.png
+- at: 2026-12-12T20:55:20.692397+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-dark-1920.cbe22631222f27f22fce754dff25cab5.png
+- at: 2026-12-12T20:55:20.767984+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-dark-390.55d0969b833d134b508b6b4637a98288.png
+- at: 2026-12-12T20:55:20.847738+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-light-1440.b3b7e7faf58609ad34790d7072c3ca02.png
+- at: 2026-12-12T20:55:20.940603+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-light-1920.cdec753469cb202f653cb9af2fc6bded.png
+- at: 2026-12-12T20:55:21.028870+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-light-390.572ee10d2d4af5157da3185207b43d38.png
+- at: 2026-12-12T20:55:21.461828+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-1440.463ada5c63ee9452c7faa564585cf742.png
+- at: 2026-12-12T20:55:21.557292+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-1920.daab5b7a06e4400292f0641f318ab146.png
+- at: 2026-12-12T20:55:21.643356+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-390.9a41248e6df32edb5eab0c017256f8f5.png
+- at: 2026-12-12T20:55:21.728024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-1440.68c5f0f6659e310314e7ae5d8dcd45f8.png
+- at: 2026-12-12T20:55:21.847223+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-1920.62d8c3006c08bd5bd2b58a64691753bb.png
+- at: 2026-12-12T20:55:21.945460+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-390.2b2aec2c5b08331ad06d2f62e99321d7.png
+- at: 2026-12-12T20:55:22.378131+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-dark-1440.2e4aedff943c06bf0e37af87672cce39.png
+- at: 2026-12-12T20:55:22.461053+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-dark-1920.4be4b3742a662b156d758cae73091bde.png
+- at: 2026-12-12T20:55:22.545268+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-dark-390.bb80cf3ce672f403a308b09fc1c81104.png
+- at: 2026-12-12T20:55:22.629566+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-light-1440.c114fc64531abe9247e63d12fcd26cd8.png
+- at: 2026-12-12T20:55:22.722104+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-light-1920.ce56aba08dfe6bee000f6626bf1621f9.png
+- at: 2026-12-12T20:55:22.806532+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-light-390.38c220ce82689a493dcfcc23b3b6a215.png
+- at: 2026-12-12T20:55:23.201060+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-1440.0f432e3e79b2d6071ad7acb37f8860b5.png
+- at: 2026-12-12T20:55:23.286211+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-1920.f74f19f4e9e002ea2acc9c22db8cc6da.png
+- at: 2026-12-12T20:55:23.369789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-390.5e926a5884a622a3738d45663cc811d0.png
+- at: 2026-12-12T20:55:23.459381+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-1920.a9f44eea6689e63ce7eb8a28d9b9eb12.png
+- at: 2026-12-12T20:55:23.549976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-390.07c9c4641114e1be485bb2ea5d8ecd3b.png
+- at: 2026-12-12T20:55:23.942607+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-1440.58494e9503d022ff481a99b2c363df26.png
+- at: 2026-12-12T20:55:24.028311+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-1920.1cf7e7a32b0ddf069f3c85eb3e9e8e72.png
+- at: 2026-12-12T20:55:24.109750+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-390.4cd79e23934b14955c071346d31b90a4.png
+- at: 2026-12-12T20:55:24.210535+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-1440.7cd352a132247a41a74664cc604710dc.png
+- at: 2026-12-12T20:55:24.295973+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-1920.0811d3e7c7fb66c44325e5367176591f.png
+- at: 2026-12-12T20:55:24.382125+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-390.8d5eccf96134b14ad12d7dfc93ce0c23.png
+- at: 2026-12-12T20:55:24.802507+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-dark-1440.92a8937075d71a42627ded51adbd0421.png
+- at: 2026-12-12T20:55:24.883925+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-dark-1920.c3e958697131745c47cfe0e38d9dafe1.png
+- at: 2026-12-12T20:55:24.972620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-dark-390.c8f532536f73c0729b2f7c78e9bed6d9.png
+- at: 2026-12-12T20:55:25.051954+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-light-1440.ed8d17a49c0b5e4cea74511977ea6485.png
+- at: 2026-12-12T20:55:25.136199+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-light-1920.aca063a7c91905c9fbfd2c262c3f1093.png
+- at: 2026-12-12T20:55:25.218558+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-light-390.b2ae505470a257d757c58ea4f86e106c.png
+- at: 2026-12-12T20:55:25.628029+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-1440.00df9dc47969a40a4b53eb4d3d3b7771.png
+- at: 2026-12-12T20:55:25.713515+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-1920.09d35916e8fbe879c4ce5259e50dea2a.png
+- at: 2026-12-12T20:55:25.792976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-390.6bcb88af0a40675780ca23c63ad680c1.png
+- at: 2026-12-12T20:55:25.872598+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-1440.e02ef6adb1168f137835cb5bb91460e4.png
+- at: 2026-12-12T20:55:25.961613+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-1920.ed2b30aa87f4fc966a7d5c5a087c5918.png
+- at: 2026-12-12T20:55:26.043634+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-390.249204da021688211294559afe9c5bed.png
+- at: 2026-12-12T20:55:26.346485+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-light-1920.d8aeac12e32bfadcee6c614208fd601d.png
+- at: 2026-12-12T20:55:31.317127+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf
+    new: web-ui, perf, ui
+- at: 2026-12-12T20:55:55.928343+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1365"]}'
+- at: 2026-12-12T20:56:52.406324+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -1,11 +1,11 @@
 title: 'Web UI performance review: measure every page at desktop and phone width, fix the worst, budget each page'
-status: Reviewing
+status: InProgress
 priority: High
 type: Chore
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-12T19:32:18.377841+00:00
-modified: 2026-12-12T20:12:21.836492+00:00
+modified: 2026-12-12T23:06:36.070810+00:00
 relationships:
   related:
   - DEV-1341
@@ -77,6 +77,46 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review and merge; if DEV-1355 lands first, rebase and merge its board pages and doneRows into the PAGES table, then rerun the perf spec for the counts
+- date: 2026-12-12T20:46:19.855083+00:00
+  author: claude
+  text: 'Stalled since 2026-12-12T20:12Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-12T23:05:51.065536+00:00
+  author: codex
+  text: |-
+    Review: blocking. Project creation can leave selectors stale, and the Scan budget can pass before settings load.
+
+    - `view/api/client.ts:205` + `view/composables/useProjects.ts:28`: after creation, `ConfigView.vue:908` clears the 2 s cache but the refresh still joins a GET started before creation. I held that GET open, called `notifyProjectsChanged()`, then returned the old list. There was one fetch, and the mounted selector and a new consumer both missed the new project. Give invalidation a fresh read and prevent superseded reads from repopulating the cache. Add a regression with the real client and a delayed response.
+    - `smoke/tests/perf.budgets.smoke.spec.ts:187,273`: Scan's first match is the static input form at `view/pages/ScanView.vue:11`. With `/api/config/inspect` delayed, Chromium recorded 1.38 s for the selector and 4.43 s for the settings response. CI's 2 s limit would pass that load. Use a marker for rendered settings or a confirmed successful empty state, and check the other new selectors with delayed responses.
+    - DEV-1359 comment #1 still lacks a comparable 1280/390 px before/after table with KB, time to settle, long tasks, DOM size and SSE cost. The earlier agent's four scratch JSON sweeps contain both widths, but all have `sse: null` and several selectors match page chrome. Publish the complete apples-to-apples measurements, with cold-load requests and agent-driven refreshes identified, and cite a child for each remaining over-1 s case. The check change's Predicts / Must not change / Check on lines are missing.
+    - The light 390 px before image in `sprints-390.e001e44a7a3ff3cdfc91f6324ebc52cb.png` shows the empty backlog at 0 tasks while the same-scope after shows 951. Replace it with a settled before capture. I read all 18 attached sheets and independently captured the six surfaces in light/dark at 1920/1440/390 px, including phone viewport and full-page captures, on a seeded local server.
+    - Reviewed `1527c0667` against `main`, the epic and related tickets, recent file history and the review/CI decisions. Lint and 79 targeted tests passed. Debug perf smoke passed request and duplicate counts across all 14 fixture entries after retrying with an absolute binary path (the relative invocation hit `ENOENT`). Release timing assertions and full suites were not run. No new tickets filed.
+  report:
+    commits:
+    - hash: 1527c0667
+      what: reviewed page-load deduplication and budgets
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent -- <8 changed specs>
+      result: passed
+      reason: 79 tests
+    - command: npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: absolute debug binary and freshly built UI, timings reported only
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    - command: CI release timing gate
+      result: not_run
+      reason: targeted local smoke used the debug binary
+    next: Make post-mutation reads fresh, make the budget wait for rendered data, and complete the standards table and Sprints baseline.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35f85e72f06f20437445956499d850c78cb99235bebd0f01128ad2ee8ba18c53
 - attachment: boards-1440.d8f59f089a6c7be8f5b7d736b5bb55e2.png
@@ -97,6 +137,7 @@ references:
 - attachment: tasks-1440.7cfc9560a212c25d89dd58c68d106afc.png
 - attachment: tasks-1920.85389a85d427bec36a3c06182fb8f98e.png
 - attachment: tasks-390.5da0e7d5d44d72e4c77562f5558540f2.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0975cf7851487b7726d6f48d9a31421be42aded8da12b6eeca5bbbc6c68ba437
 description: |-
   Part 1 of DEV-1358 (owner 2026-12-12: "a general performance review of the UI ... make it also feel snappier and more responsive"; plan approved, "File all four").
 
@@ -114,6 +155,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- review-returned
 history:
 - at: 2026-12-12T19:32:19.424364+00:00
   actor: claude
@@ -271,3 +313,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1362"]}'
+- at: 2026-12-12T23:05:56.774688+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-blocked
+- at: 2026-12-12T23:06:03.159516+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-blocked
+    new: web-ui, ui, review-returned
+- at: 2026-12-12T23:06:28.492918+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T23:06:36.070810+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0975cf7851487b7726d6f48d9a31421be42aded8da12b6eeca5bbbc6c68ba437

@@ -1,11 +1,11 @@
 title: Show live agent work on a ticket everywhere a ticket appears
-status: Reviewing
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-12T20:12:21.836894+00:00
+modified: 2026-12-12T23:10:24.094678+00:00
 relationships:
   related:
   - DEV-1365
@@ -81,6 +81,42 @@ comments:
     - Its perf budget fixes the request count on load for every page. With this change, calendar, dependencies and releases load the shared active-jobs request when an agent badge is shown. Whichever branch lands second adjusts those counts.
   report:
     next: 'If DEV-1359 lands first: rebase, run smoke/tests/perf.budgets.smoke.spec.ts, and raise the calendar, dependencies and releases counts by one for the shared active-jobs request (GET /api/jobs?active=true), with that reason in a comment'
+- date: 2026-12-12T23:05:05.115212+00:00
+  author: codex
+  text: |-
+    Review: blocking — search and keyboard users cannot open job details as specified, and the badge can misreport paused work.
+
+    - `view/components/CommandPalette.vue:40,271` renders a static tooltip inside the ellipsized result label. Chromium showed zero popovers on badge hover or tap, and the 390 px result clipped the whole badge. Keep the badge outside the title truncation and make its details reachable without activating the result.
+    - `view/components/AgentActivityIndicator.vue:19,170,331` has no focus-open handler. On a 390 × 844 viewport, the nine-job fixture produced a 942 px-high popover starting at y=89 and cut off its last links. Open on focus, make the links keyboard-reachable, and clamp the popover to available height with internal scrolling.
+    - `view/composables/useAgentActivity.ts:100,122` matches queue pauses by the ticket that triggered the pause. The server applies pauses to every entry in scope (`crates/lotar-agent/src/services/agent_queue_service.rs:290,1828`). A fixture held by another ticket's signing pause showed Queued. Use the queue's per-entry hold result and test a pause that affects multiple tickets.
+    - `view/composables/useAgentActivity.ts:79,137,218` drops the last-activity timestamp and stall warning on snapshot load or queue reload. A snapshot with a last message and `stalled_since` showed Working with no activity time. Each live event also stamps receipt time, even when it leaves the message unchanged. Preserve warning and message time through reconciliation and use the emitted event timestamp. Supply the snapshot's message timestamp through the shared response.
+    - Comment #1 reuses both 390 px board after files as the before evidence. The dark 390 px search after shows “Searching tasks…”. Attach actual mobile board before shots with the working lane visible and a loaded search after with the badge visible.
+    - Reviewed `0de69eb7f`, the full diff, main's file history, the owner decisions and DEV-1358/1359/1365. Worktree setup, frontend lint and 30 targeted tests passed. Perf smoke measured 15 task list and 16 board requests, within budget. Opened the ticket images and captured independent Chromium screenshots in both themes at 1920, 1440 and 390, including the calendar day dialog and dependency list. Scratch captures: `/private/tmp/lotar-review-1362/verified`.
+  report:
+    commits:
+    - hash: 0de69eb7f
+      what: reviewed live agent badges
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:frontend + npx oxlint -f agent + npx eslint . + npm run -s fmt:js:check + npm run -s lint:gates
+      result: passed
+    - command: npm run -s test:ui:agent -- view/__tests__/AgentActivityIndicator.spec.ts
+      result: passed
+      reason: 8 tests
+    - command: npm run -s test:smoke:quick:agent -- ui.agent-activity perf.budgets ui.releases
+      result: passed
+      reason: 6 tests
+    - command: npm run -s test:smoke:quick:agent -- ui.keyboard-shortcuts ui.keyboard-access ui.sprints-responsive ui.task-panel-load ui.board-relationships
+      result: passed
+      reason: 16 tests
+    - command: Chromium interaction and screenshots
+      result: failed
+      reason: focus, search, queue pause, activity timestamp, and phone overflow
+    - command: Full suites and Rust lint
+      result: not_run
+      reason: targeted UI review; no Rust change
+    next: Rework the badge interactions, shared activity data and viewport bounds, then attach the missing or loaded screenshots and rerun targeted checks.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afafd7d4f272c1b06621210dbe1f1b3053aa075179c3aad5a419be1fd1b06eb43
 - attachment: dev1362-after-board-dark-1440.7de97552ead734b7b7fa1fab23e0c696.png
@@ -184,6 +220,7 @@ references:
 - attachment: dev1362-before-sprints-light-1920.446da4a1965e43ad63d8837df0faaa78.png
 - attachment: dev1362-before-sprints-light-390.47edd002cc367af8bdad4d0273675616.png
 - attachment: dev1362-design-directions.18454848757a9f7d6efd50effebaa3f7.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6819b1fd73e71ead57f68ffddacdc8ada27139b79845dad38fd0a163b43690d0
 description: |-
   Part 4 of DEV-1358. The owner, 2026-12-12: "we should make sure that we show active information on tickets that are currently being worked on. I think we already show a little Android icon on tickets in some places, that was a great addition."
 
@@ -206,6 +243,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- review-returned
 history:
 - at: 2026-12-12T19:32:28.891260+00:00
   actor: claude
@@ -763,3 +801,29 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1359"]}'
+- at: 2026-12-12T23:05:09.464548+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, review-blocked
+- at: 2026-12-12T23:05:15.546256+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-blocked
+    new: web-ui, ui, review-returned
+- at: 2026-12-12T23:10:21.690442+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T23:10:24.094678+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6819b1fd73e71ead57f68ffddacdc8ada27139b79845dad38fd0a163b43690d0

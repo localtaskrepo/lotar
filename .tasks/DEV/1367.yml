@@ -1,27 +1,99 @@
 title: Sprints page loads every project ticket, Done included, to show the backlog
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:10:59.271509+00:00
-modified: 2026-12-12T20:19:52.018035+00:00
+modified: 2026-12-12T20:40:13.982750+00:00
 relationships:
   related:
   - DEV-1359
   - DEV-1355
   parent: DEV-1358
+comments:
+- date: 2026-12-12T20:35:52.258685+00:00
+  author: claude
+  text: |-
+    **Sprints page shows first data in ~0.5 s (STD) and ~0.8 s (all projects), down from 0.8 s and 4.7 s.**
+
+    - Loads open tickets and tickets in any sprint in full, plus the 100 most recently modified tickets; the backlog's older done tickets stay unloaded. A note "N older done tasks not loaded · **Load older**" loads 100 more.
+    - Data on a copy of standards: STD 887 KB → 200 KB; all projects 3.8 MB in 24 requests → 224 KB. Same timings at 1280 and 390 px.
+    - Falls back to loading everything when a project's done statuses are unknown or the open/sprint request fails. On main the all-projects exclusion of a status only some projects define is refused (400), so all-projects falls back there until DEV-1355's server fix lands.
+    - No REST change. Help: docs/help/sprints.md.
+    - Merge: conflicts with agent/DEV-1359 in the same `refreshTasks` block; clean against main.
+
+    Screenshots (before / after):
+    - Light 1920: [before](attachment:DEV-1367-sprints-backlog-light-1920-before.983ab5d31f49588f5b6245714861fdbe.jpg) / [after](attachment:DEV-1367-sprints-backlog-light-1920-after.7c6f60f44668653f624c48591568aba7.jpg)
+    - Light 1440: [before](attachment:DEV-1367-sprints-backlog-light-1440-before.d8000e941cef85857860d437fc6140a7.jpg) / [after](attachment:DEV-1367-sprints-backlog-light-1440-after.ad2c83dc67fae8878e51f9b94a778cca.jpg)
+    - Light 390: [before](attachment:DEV-1367-sprints-backlog-light-390-before.3f093fdbcf02b6d4f24b73a76f665da2.jpg) / [after](attachment:DEV-1367-sprints-backlog-light-390-after.795bc22a1fe8310e041dab117879addb.jpg)
+    - Dark 1920: [before](attachment:DEV-1367-sprints-backlog-dark-1920-before.8670667241d2bb197ebf9ec6b3d0443c.jpg) / [after](attachment:DEV-1367-sprints-backlog-dark-1920-after.60b0fe4ba951330badaf44b573659731.jpg)
+    - Dark 1440: [before](attachment:DEV-1367-sprints-backlog-dark-1440-before.9a11e9a1920c95a578b1387734de87a9.jpg) / [after](attachment:DEV-1367-sprints-backlog-dark-1440-after.1156461f9820ac6ffd0eeb2adcd6e9e7.jpg)
+    - Dark 390: [before](attachment:DEV-1367-sprints-backlog-dark-390-before.aae8a87a8332b1849136127933532cdf.jpg) / [after](attachment:DEV-1367-sprints-backlog-dark-390-after.0822122426b14336bb083c4012ea9469.jpg)
+  report:
+    commits:
+    - hash: 2e5675764
+      what: Sprints page loads open and sprint tickets in full, the backlog's done tickets 100 at a time
+    checks:
+    - command: vitest sprintTaskLoading + SprintsList* + useCompletionPolicy
+      result: passed
+      reason: 112/112
+    - command: npm run -s lint:frontend
+      result: passed
+    - command: oxlint view + eslint SprintsList.vue + prettier changed files
+      result: passed
+    - command: npm run -s lint:gates:js
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: smoke ui.sprints, ui.sprints-sort, ui.sprints-responsive, ui.sprint-task-create
+      result: passed
+      reason: 19/19
+    - command: 'browser on a copy of standards: first data and Load older'
+      result: passed
+    - command: npm run lint (clippy, cargo fmt)
+      result: not_run
+      reason: no Rust changes; merge runs it
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke (full)
+      result: not_run
+      reason: merge runs the full suites
+    next: Merge; expect a conflict in SprintsList.vue refreshTasks with agent/DEV-1359 (same loop) and possibly DEV-1365 (SSE refetches)
+- date: 2026-12-12T20:40:13.982750+00:00
+  author: automation
+  text: 'T3 Code ran the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A083eaa6d7c31065a179a46f4e289ff679e11c4f4fefca655007e5b4b366cb662 of the job job-20261212T201100.584Z-62 again, beside the running job job-20261212T203613.359Z-69. lotar stopped it: a ticket runs one thread at a time, none while it is Blocked.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A083eaa6d7c31065a179a46f4e289ff679e11c4f4fefca655007e5b4b366cb662
+- attachment: DEV-1367-sprints-backlog-dark-1440-after.1156461f9820ac6ffd0eeb2adcd6e9e7.jpg
+- attachment: DEV-1367-sprints-backlog-dark-1440-before.9a11e9a1920c95a578b1387734de87a9.jpg
+- attachment: DEV-1367-sprints-backlog-dark-1920-after.60b0fe4ba951330badaf44b573659731.jpg
+- attachment: DEV-1367-sprints-backlog-dark-1920-before.8670667241d2bb197ebf9ec6b3d0443c.jpg
+- attachment: DEV-1367-sprints-backlog-dark-390-after.0822122426b14336bb083c4012ea9469.jpg
+- attachment: DEV-1367-sprints-backlog-dark-390-before.aae8a87a8332b1849136127933532cdf.jpg
+- attachment: DEV-1367-sprints-backlog-light-1440-after.ad2c83dc67fae8878e51f9b94a778cca.jpg
+- attachment: DEV-1367-sprints-backlog-light-1440-before.d8000e941cef85857860d437fc6140a7.jpg
+- attachment: DEV-1367-sprints-backlog-light-1920-after.7c6f60f44668653f624c48591568aba7.jpg
+- attachment: DEV-1367-sprints-backlog-light-1920-before.983ab5d31f49588f5b6245714861fdbe.jpg
+- attachment: DEV-1367-sprints-backlog-light-390-after.795bc22a1fe8310e041dab117879addb.jpg
+- attachment: DEV-1367-sprints-backlog-light-390-before.3f093fdbcf02b6d4f24b73a76f665da2.jpg
 description: |-
   Found by DEV-1359 on standards: the Sprints page asks for every STD ticket (950 KB-2 MB, 1000 per page; DEV-1359 made the pages load in parallel) to show the unassigned backlog 50 rows at a time. First data 1.3 s at 1280 px, 2.3 s at 390 px.
 
   Do: as DEV-1355 does on the board, load open tickets plus a page of done ones, or a server-side backlog page.
 
-  Done when: the page shows first data under 1 s on standards at both widths.
+  ## Done when
+  - [ ] Open tickets and tickets in any sprint load in full; the backlog's done tickets load as the 100 most recently modified.
+  - [ ] Under the backlog, "N older done tasks not loaded" counts the rest; **Load older** raises the newest-first load by 100.
+  - [ ] A user filter (project, status, tags, search) applies to all three requests; the user's own sprint filter wins over the page's sprint list.
+  - [ ] Done statuses unknown for any project in scope, or a failed open or sprint request: the page loads every ticket as before. A failed newest-first request shows the usual load error.
+  - [ ] Changing project resets the limit to 100; live (SSE) refreshes keep a raised limit.
+  - [ ] First data under 1 s on standards at 1280 and 390 px.
 tags:
 - web-ui
 - perf
+- ui
 history:
 - at: 2026-12-12T20:11:00.305131+00:00
   actor: claude
@@ -39,3 +111,83 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A083eaa6d7c31065a179a46f4e289ff679e11c4f4fefca655007e5b4b366cb662
+- at: 2026-12-12T20:35:22.040275+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines
+- at: 2026-12-12T20:35:34.264244+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf
+    new: web-ui, perf, ui
+- at: 2026-12-12T20:35:34.399181+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-dark-1440-after.1156461f9820ac6ffd0eeb2adcd6e9e7.jpg
+- at: 2026-12-12T20:35:34.505834+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-dark-1440-before.9a11e9a1920c95a578b1387734de87a9.jpg
+- at: 2026-12-12T20:35:34.632502+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-dark-1920-after.60b0fe4ba951330badaf44b573659731.jpg
+- at: 2026-12-12T20:35:34.765154+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-dark-1920-before.8670667241d2bb197ebf9ec6b3d0443c.jpg
+- at: 2026-12-12T20:35:34.863398+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-dark-390-after.0822122426b14336bb083c4012ea9469.jpg
+- at: 2026-12-12T20:35:34.959572+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-dark-390-before.aae8a87a8332b1849136127933532cdf.jpg
+- at: 2026-12-12T20:35:35.082678+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-light-1440-after.ad2c83dc67fae8878e51f9b94a778cca.jpg
+- at: 2026-12-12T20:35:35.187039+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-light-1440-before.d8000e941cef85857860d437fc6140a7.jpg
+- at: 2026-12-12T20:35:35.293973+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-light-1920-after.7c6f60f44668653f624c48591568aba7.jpg
+- at: 2026-12-12T20:35:35.400338+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-light-1920-before.983ab5d31f49588f5b6245714861fdbe.jpg
+- at: 2026-12-12T20:35:35.515572+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-light-390-after.795bc22a1fe8310e041dab117879addb.jpg
+- at: 2026-12-12T20:35:35.623711+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1367-sprints-backlog-light-390-before.3f093fdbcf02b6d4f24b73a76f665da2.jpg
+- at: 2026-12-12T20:36:12.524353+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -5,11 +5,13 @@ type: Research
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:32:23.814376+00:00
-modified: 2026-12-12T20:14:55.614718+00:00
+modified: 2026-12-12T22:56:44.914562+00:00
 relationships:
   related:
   - DEV-1208
   - DEV-1303
+  - DEV-1368
+  - DEV-1369
   parent: DEV-1358
 comments:
 - date: 2026-12-12T19:36:49.910570+00:00
@@ -166,8 +168,92 @@ comments:
     - Verified the four prior review fixes against the repo (`crates/lotar-agent/src/services/automation_service.rs:3589-3597,3648-3651`, `crates/lotar-core/src/config/types.rs:304-316`, `.tasks/DEV/automation.yml` matching 33 lines with the cited `grep -cE`, and `DEV-1208` comment 2).
     - Checked the remaining lotar citations (`Cargo.toml:33`, `apply_merge` absent in `crates/`, `saved.rs:45-57`, `template.rs:194-208`, `env_overrides.rs`, `.tasks/config.yml`) and external links (`serde_yaml_ng` `apply_merge`, Claude Code `ANTHROPIC_DEFAULT_OPUS_MODEL`, Docker Compose `extends` and `${VAR:-default}`): all match.
     - Ends with one recommendation (A+B, way 1), its cost estimates, and one question to the owner.
+- date: 2026-12-12T20:30:56.125070+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1361` is in `main`.
+
+    - Rebase onto `main` changed nothing (`65657a453d5c`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `65657a453d5c`: https://github.com/localtaskrepo/lotar/actions/runs/49021698085
+    - Fast-forwarded `main` to `65657a453d5c`
+    - Amended the pending `.tasks` changes into the merged commit: `3a0bdb0ed9df`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 3a0bdb0ed
+      what: 'DEV-1361 Research: fewer model-specific agent profiles (named models, one review profile, extends)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49021698085'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49021698085'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49021698085'
+- date: 2026-12-12T20:37:24.565360+00:00
+  author: mallox
+  text: |-
+    Answer: c (All three, extends: included)
+
+    (answered in INBOX-3698)
+  answer:
+    to: 2026-12-12T19:36:51.190716+00:00
+    choice:
+    - c
+    note: (answered in INBOX-3698)
+- date: 2026-12-12T20:38:53.089582+00:00
+  author: claude
+  text: |-
+    Owner chose c (all three, `extends:` included): filed the work and recorded the decision in the write-up.
+
+    - DEV-1368: named models (`agent.models`) and one review profile with `avoid_author` (A and B); its @fix job already started.
+    - DEV-1369: profile inheritance with `extends:` (C), Todo.
+    - STD-955 (standards): migrate standards' config and its copies; Blocked, depends on `lotar:DEV-1368` and `lotar:DEV-1369` (needs every lotar binary upgraded first).
+    - `docs/research/agent-profile-consolidation.md`: new "Decision" section quoting the answer, commit `d97285368`.
+  report:
+    commits:
+    - hash: d97285368
+      what: write-up records the owner's choice c and the tickets it starts
+    checks:
+    - command: npx prettier --check docs/research/agent-profile-consolidation.md
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change, one markdown section added
+    next: Merge d97285368; the build work runs on DEV-1368, DEV-1369 and STD-955
+- date: 2026-12-12T22:56:36.035311+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Read `git log main..HEAD`, the branch diff and the file’s history. The reviewed research in `65657a453` is already on `main` as `3a0bdb0ed` with identical document content. `d97285368` adds only the Decision section in `docs/research/agent-profile-consolidation.md:230–236`.
+    - Verified option `c` against the owner’s answer in INBOX-3698 and DEV-1361. DEV-1368 and DEV-1369 cover all three changes. STD-955 depends on both and requires a release and binary upgrades before the config migration.
+    - Worktree setup, Prettier, the whitespace check and a read-only check that the decision patch applies to main all passed. Application lint, tests and smoke were skipped for this Markdown-only change.
+  report:
+    commits:
+    - hash: d97285368
+      what: reviewed the owner decision and rollout handoff
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npx --no-install prettier --check docs/research/agent-profile-consolidation.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git apply --check --cached (decision patch against main checkout)
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: Markdown-only decision record
+    - command: app tests and smoke
+      result: not_run
+      reason: Markdown-only decision record
+    next: Merge the decision record
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c38ab24b5b723d309f7da1f7112df7000f3d8f68b766ea74b80bb0ed546216d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae270234a0d4b5c8a2d28cc30ae12ed87933b4f4045df8c88d93be62535181ca9
 description: |-
   Part 3 of DEV-1358. The owner, 2026-12-12: "we have a lot of model specific agents configured. How is this going to work when we end up having more and more models? Can we reduce the number of config if we allow them to be parameterized somehow or by using variables or values from the environment to set different types of models? A review how to streamline this would also be good."
 
@@ -184,8 +270,6 @@ description: |-
   - [ ] A write-up in docs/research/ with a before/after of standards' config, the migration for the config copies, and one question to the owner with the options.
 tags:
 - agent
-- review-returned
-- review-returned-twice
 history:
 - at: 2026-12-12T19:32:25.383620+00:00
   actor: claude
@@ -300,3 +384,69 @@ history:
   - field: tags
     old: agent, review-returned, review-returned-twice, review-passed
     new: agent, review-returned, review-returned-twice
+- at: 2026-12-12T20:30:57.349815+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+  - field: tags
+    old: agent, review-returned, review-returned-twice
+    new: agent
+- at: 2026-12-12T20:37:27.158800+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-12T20:37:33.913396+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-12T20:37:37.086559+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae270234a0d4b5c8a2d28cc30ae12ed87933b4f4045df8c88d93be62535181ca9
+- at: 2026-12-12T20:38:22.136211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1368"]}'
+- at: 2026-12-12T20:38:24.333835+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1369"]}'
+- at: 2026-12-12T20:39:06.109869+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T22:56:40.293239+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent
+    new: agent, review-passed
+- at: 2026-12-12T22:56:44.914562+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, review-passed
+    new: agent

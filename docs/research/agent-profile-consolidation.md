@@ -226,3 +226,11 @@ Which change should lotar make first?
 - **b:** Named models only; keep the review copies.
 - **c:** All three, `extends:` included.
 - **d:** Nothing now; fold it into DEV-1208 (from 2027-01-15).
+
+## Decision
+
+The owner, 2026-12-12 (DEV-1361, INBOX-3698): "c (All three, extends: included)". The work:
+
+- DEV-1368: named models and one review profile with `avoid_author` (A and B).
+- DEV-1369: profile inheritance with `extends:` (C).
+- STD-955 in standards: the config and its copies, after a lotar release with both (migration above).

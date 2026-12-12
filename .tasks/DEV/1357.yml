@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-12T19:16:56.494058+00:00
-modified: 2026-12-12T20:19:43.614138+00:00
+modified: 2026-12-12T23:12:21.585774+00:00
 relationships:
   related:
   - DEV-1356
@@ -269,9 +269,84 @@ comments:
       result: not_run
       reason: merge runs them
     next: Review again, then merge
+- date: 2026-12-12T22:59:44.023726+00:00
+  author: codex
+  text: |-
+    Review: blocking. A takeover can hold the wrong provider, and a successful reply can be treated as a refusal.
+
+    - `crates/lotar-agent/src/services/agent_job_service/orphans.rs:410` rebuilds the provider from the named profile. The new hold at `orphans.rs:665` then uses that value. In an isolated CLI run I started a Claude profile with `--provider codex`, killed LoTaR mid-turn and let `lotar serve` take over. The resumed Codex turn refused the model and failed, but the log held Claude. A usage fallback can create the same profile/provider mismatch. Use the provider saved in `ActiveJob` with the existing lookup for older records, and test takeover when the configured and actual providers differ.
+    - `crates/lotar-agent/src/services/agent_job_service/session.rs:288` treats optional ACP usage as proof of refusal even when the adapter returns an ordinary reply. LoTaR supports replacement ACP commands (`docs/help/agent.md:47`). With one returning text and `end_turn` without usage, the installed build completed with exit 0 and the branch failed with exit 1 and recorded a provider hold. Require a refusal signal for a reply with text, and add a regression for a successful reply that omits usage.
+    - Reviewed `38a8f805c` against `main` at `3a0bdb0ed`, the touched-file history, DEV-1356, DEV-1177 and the STD-629/STD-753 retry rules. The original job log confirms refusal followed by completion. Lint, 762 targeted Rust tests and 72 smoke tests passed, including both earlier CI failures. Full suites are for merge.
+  report:
+    commits:
+    - hash: 38a8f805c
+      what: reviewed the refusal classifier and takeover rework
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent --lib
+      result: passed
+      reason: 605 tests, including the DEV-1177 fallback test
+    - command: cargo nextest run --cargo-profile dev --test integration -E 'test(/dev503|dev510|dev520|dev584|dev626|dev1188|harness|agent_job|orphan|taken_over/)'
+      result: passed
+      reason: 157 tests
+    - command: cargo build --bin lotar
+      result: passed
+    - command: npm run test:smoke:quick:agent (nine agent fixture specs)
+      result: passed
+      reason: 72 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: git diff --check main...HEAD and git merge-tree --write-tree main HEAD
+      result: passed
+    - command: Isolated CLI and server takeover with --provider codex on a claude profile
+      result: failed
+      reason: the Codex refusal held Claude
+    - command: Isolated CLI with a text-only ACP reply and no usage
+      result: failed
+      reason: branch exits 1, installed build exits 0
+    - command: Live provider retry
+      result: not_run
+      reason: reproduced with isolated ACP fixtures and checked the installed retry rules
+    - command: npm run test:agent and npm run smoke
+      result: not_run
+      reason: full suites run at merge
+    next: Use the job's recorded provider at takeover and narrow refusal detection. Add regressions for a routed job and a successful reply without usage.
+- date: 2026-12-12T23:12:06.300352+00:00
+  author: claude
+  text: |-
+    Both review findings fixed, amended into `e5a4e890e`.
+
+    - The review read `38a8f805c`, which was HEAD, so both findings stood
+    - Wrong provider on takeover: `orphans.rs` now takes the job's provider from its `ActiveJob` record (`provider_gate::record_provider`, now `pub(crate)`, which falls back to `recorded_provider` for older records), not from the profile. The takeover test now runs the claude profile with `--provider codex` and expects `codex` held and no `claude` hold. Without the fix it fails
+    - Ordinary reply without usage: `model_never_ran` (`session.rs`) counts a turn with reply text as refused only when the reply's last line shows an error (`not supported`, `unsupported`, `not available`, `does not exist`, `api error`, `denied`). A turn with no reply still counts. New test `a_reply_without_usage_from_a_replacement_acp_command_completes_the_job` checks that a Codex turn saying `Done.` without tokens ends with exit 0
+    - The test harness's fake agents.toml maps `codex` as well as `claude` to the fake ACP agent
+  report:
+    commits:
+    - hash: e5a4e890e
+      what: takeover holds the provider the job ran on; a reply needs an error sign to count as refused
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 646 tests
+    - command: cargo nextest run -p lotar-lib --test integration dev503_harness_jobs_test
+      result: passed
+      reason: 100 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A330c2be7925e737b832712b296bcc41fef5948cb770d92f3a10bec7e9175987b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef3282019e7107ecc6eded320697469b4f74a3a3aa8bb616f396c333de83ceb0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5e59f04acf7ba54e6bfe9a80922be5e10edc45152c8af6ac598589485699074
 description: |-
   ## Found
   Since 2026-12-12 18:57Z, Codex jobs started gpt-6.3-astra, and the API answered 'The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.' lotar logged that as an agent_job_message, then agent_job_completed: job-20261212T185703.507Z-122 (INBOX-3677), job-20261212T191357.921Z-129 (INBOX-3678), job-20261212T191613.035Z-138 (INBOX-3680) in standards. The tickets stay Todo with @triage, so nothing retries them, and usage_fallback doesn't trigger. Found by STD-944.
@@ -285,6 +360,8 @@ tags:
 - health
 - live-pending
 - review-returned
+- review-returned-twice
+- automation-limit-reached
 custom_fields:
   finding: agent:codex-model-refused
 history:
@@ -430,3 +507,44 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-12T22:59:47.249205+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, live-pending, review-returned
+    new: health, live-pending, review-returned, review-blocked
+- at: 2026-12-12T22:59:51.952492+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, live-pending, review-returned, review-blocked
+    new: health, live-pending, review-returned, review-returned-twice
+- at: 2026-12-12T23:07:38.404267+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T23:07:40.656745+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5e59f04acf7ba54e6bfe9a80922be5e10edc45152c8af6ac598589485699074
+- at: 2026-12-12T23:12:21.476846+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T23:12:21.585774+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, live-pending, review-returned, review-returned-twice
+    new: health, live-pending, review-returned, review-returned-twice, automation-limit-reached

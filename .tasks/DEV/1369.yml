@@ -1,0 +1,112 @@
+title: 'Agent config: profile inheritance with extends: instead of YAML anchors'
+status: Reviewing
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-12T20:38:23.658130+00:00
+modified: 2026-12-12T20:48:31.053283+00:00
+relationships:
+  related:
+  - DEV-1361
+  - DEV-1208
+  - DEV-1368
+comments:
+- date: 2026-12-12T20:48:14.950853+00:00
+  author: claude
+  text: |-
+    `extends:` and `abstract: true` work for agent profiles; commit `72b6e8c42`.
+
+    - Resolution: `resolve_agent_profile` in `crates/lotar-core/src/config/types.rs` merges top-level keys (child wins whole, like `<<:`), chains too; `ResolvedConfig.agent_profiles` is resolved and drops abstract ones, `agent_profiles_written` keeps them as written
+    - Errors (cycle, unknown parent, no runner) fail the load, `config validate` and `config set` as `agents.<name>...`
+    - `config show` prints `written:` and `resolved:` for such profiles (no `env`); JSON carries both maps; REST redacts `env` in both
+    - `lotar assignee <ID> @<abstract>` is refused; picker, `@agent` and rule targets use the resolved map, so abstract ones are out
+    - `config set agents` writes `extends`/`abstract` back as given (test `extends_is_written_back_as_written`)
+    - Docs: `docs/help/agent.md#profile-inheritance`, `docs/help/config-reference.md`
+    - Overlap: none with main (`git merge-tree` clean). DEV-1368 also edits `AgentProfileDetail`; told its thread, it confirmed no design conflict (whoever lands second rebases)
+    - Limit: a child can't unset a parent's key (e.g. `light: true`), only write another value; documented
+  report:
+    commits:
+    - hash: 72b6e8c42
+      what: extends/abstract for agent profiles, config show written+resolved, validation, docs
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-core) | test(config) | test(assignee) | test(profile) | test(automation_validation)'
+      result: passed
+      reason: 641 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it; no UI change
+    next: Review, then merge; afterwards standards' config can drop its anchors (separate standards ticket)
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad288e98ba428d532d4c243fc2686305cbd77f404980ff91180d7e1f1ce380a9c
+description: |-
+  Profile inheritance for agent profiles (`extends:` and abstract profiles) instead of YAML anchors. Option C of DEV-1361; the owner chose "c (All three, extends: included)", 2026-12-12 (DEV-1361, INBOX-3698).
+
+  Design: `docs/research/agent-profile-consolidation.md`, section C. Removes the remaining anchors in standards' config (`*t3-stall`, `*thread-tools`, `*headless-tools`, `*headless-env`, `*fix-name`) and the "edit by hand" warning.
+
+  ## Plan
+  - `extends: <profile>` merges the parent's keys under the child's; `abstract: true` profiles are not assignable.
+  - `lotar config set` keeps `extends` as written.
+
+  ## Done when
+  - [ ] `extends: <name>` resolves: each top-level key the child writes wins, whole (a child's `env`, `tools` or `args` replaces the parent's, as YAML `<<:` does); keys it leaves out come from the parent. Chains resolve (`a` extends `b` extends `c`). `abstract` itself is not inherited.
+  - [ ] A profile may extend one from a lower layer (a project profile extends a global one); a same-named profile in a higher layer replaces the lower one whole, as today.
+  - [ ] Fails: a cycle (also a profile extending itself), an unknown parent, or a non-abstract profile without a `runner` after resolution is a config error naming `agents.<name>`: `config validate` reports it, `config set` refuses to write it, and a load fails as for a bad `agent.hosts` entry.
+  - [ ] `config show` shows each profile with `extends` or `abstract` as written and as resolved; `config show --format json` carries `agent_profiles` (resolved) and `agent_profiles_written`.
+  - [ ] Abstract profiles stay out of the assignee picker, `@agent` matching and automation targets (a rule naming one gets the unknown-profile warning); `lotar assignee <ID> @<abstract>` is refused with a message.
+  - [ ] `lotar config set agents ...` writes `extends` and `abstract` back as written, not resolved.
+  - [ ] Help docs (`docs/help/agent.md`, `config-reference.md`) describe it; a config without `extends` behaves as today (existing tests pass).
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-12T20:38:24.334317+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1361"]}'
+- at: 2026-12-12T20:38:24.687182+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T20:38:31.925557+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-12T20:38:32.612094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1368"]}'
+- at: 2026-12-12T20:39:35.321534+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T20:39:37.125565+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad288e98ba428d532d4c243fc2686305cbd77f404980ff91180d7e1f1ce380a9c
+- at: 2026-12-12T20:41:30.590775+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -4 lines
+- at: 2026-12-12T20:48:31.053283+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

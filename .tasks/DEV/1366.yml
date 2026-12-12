@@ -1,23 +1,100 @@
 title: automation/show answers 1.1 MB on Automations and 552 KB on Config
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:10:57.244302+00:00
-modified: 2026-12-12T20:19:43.784262+00:00
+modified: 2026-12-12T22:21:42.286705+00:00
 relationships:
   related:
   - DEV-1359
   parent: DEV-1358
+comments:
+- date: 2026-12-12T20:35:34.724013+00:00
+  author: claude
+  text: |-
+    `/api/automation/show` on standards' rules: 1.1 MB → 381 KB decoded, 183 KB → 67 KB gzipped on the wire (commit `5d374c2fa`).
+
+    - Cause 1: every unset rule field was written as `null` (550 KB per copy from a 97 KB file). Fixed: `skip_serializing_if` in `crates/lotar-agent/src/automation/types.rs`.
+    - Cause 2: the same YAML went twice (`scope_yaml` = `effective_yaml`). `effective_yaml` is now left out when equal; the editor already hid the second box then.
+    - Found on the way: the YAML's key order changed per request (`HashMap`), so equal rules looked different. Now `BTreeMap` (sorted).
+    - What's left: standards' file reuses prompts via YAML anchors (`&fix-prompt` …); the parsed rules expand them to 375 KB. The file itself is 127 KB with comments, so no form reaches 100 KB decoded.
+    - Checks: `cargo nextest run -p lotar-agent` (644 passed, new test fails without the fix), lotar-lib automation/openapi/contract tests (209 passed), `npm run lint`, view specs for Automation/Config, smoke `api.automation` and `ui.automation`.
+- date: 2026-12-12T20:35:36.513952+00:00
+  author: claude
+  text: |-
+    Automations rules answer: 381 KB decoded / 67 KB gzipped now; standards' YAML anchors keep it over 100 KB decoded. Which target?
+
+    Options:
+    - wire: Accept: budget the gzipped size, <100 KB (recommended)
+    - raw: Editor gets the file's own text (comments, anchors): 127 KB / 27 KB gzipped
+    - lazy: Load rule details on demand: larger UI change, own ticket
+  question:
+    options:
+    - key: wire
+      label: 'Accept: budget the gzipped size, <100 KB'
+    - key: raw
+      label: 'Editor gets the file''s own text (comments, anchors): 127 KB / 27 KB gzipped'
+    - key: lazy
+      label: 'Load rule details on demand: larger UI change, own ticket'
+    recommended: wire
+- date: 2026-12-12T22:16:15.963646+00:00
+  author: mallox
+  text: |-
+    Answer: wire (Accept: budget the gzipped size, <100 KB)
+
+    (answered in INBOX-3699)
+  answer:
+    to: 2026-12-12T20:35:36.513952+00:00
+    choice:
+    - wire
+    note: (answered in INBOX-3699)
+- date: 2026-12-12T22:21:25.614594+00:00
+  author: claude
+  text: |-
+    Your pick holds: `/api/automation/show` on standards' rules is 67 KB gzipped (381 KB decoded), under 100 KB. The perf budget now enforces it.
+
+    - Measured with the branch's release binary on a copy of standards' `automation.yml`: 67,381 B gzipped, 381,519 B decoded.
+    - `smoke/tests/perf.budgets.smoke.spec.ts`: new endpoint `automation rules` with `gzip: true`. Its size check reads the gzipped answer a browser downloads. Limit 100 KB, your words quoted.
+    - `smoke/helpers/perf-fixture.ts`: 91 rules that reuse 6 long prompts through YAML anchors, like standards'. They answer 378 KB, 72-74 KB gzipped. No rule fires on the fixture.
+    - `docs/developers/performance-budgets.md` describes the fixture's rules and the gzipped budget.
+    - Amended into the ticket's one commit, now `7ae005e75` (was `5d374c2fa`, not pushed).
+  report:
+    commits:
+    - hash: 7ae005e75
+      what: rules answer without null fields, sorted, effective_yaml only when it differs; perf budget holds it under 100 KB gzipped
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts (release binary)
+      result: passed
+      reason: automation rules 71.9 KB gzipped, limit 100
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: earlier round, Rust unchanged since
+    - command: full suites
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03c8562fc0e135c6361bad150d025f04d285484994029158a30987bcf35f7b2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d70ec243b1190e8ae59025f524f6705aa81b496054437dc89a9d869885a9ef
 description: |-
   Found by DEV-1359 on standards: `/api/automation/show` is 1.1 MB on the Automations page and 552 KB on Config, where only the rules (a few KB of YAML) are shown. Automations settles in 3.7 s at 1280 px.
 
   Do: find what the answer carries (likely every rule's history or resolved per-project copies) and send only what the pages show.
 
-  Done when: the answer is under 100 KB on standards and the perf budget's endpoint table holds it.
+  ## Found (2026-12-12)
+  - The answer sent the rules twice (`scope_yaml` and `effective_yaml`, equal on standards), each with every unset field written as `null`: 550 KB per copy from a 97 KB file (127 KB with comments).
+  - Even without those, the parsed rules expand the file's YAML anchors (`&fix-prompt` and others): 375 KB of YAML.
+
+  ## Done when
+  - [x] `scope_yaml` and `effective_yaml` leave out unset fields (no `null`, `{}` or `[]`), and the YAML round-trips to the same rules.
+  - [x] The YAML is the same on every request (sorted maps), so equal rules compare equal.
+  - [x] `effective_yaml` is left out when it equals `scope_yaml`; the Automations page and Config's rule editor then show no second "effective rules" box, as before when they were equal.
+  - [x] API contract agrees: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/api-quick-reference.md`.
+  - [x] The size target the owner picked (2026-12-12: "Accept: budget the gzipped size, <100 KB") holds on standards, and the perf budget's endpoint table holds `/api/automation/show` at it.
 tags:
 - web-ui
 - perf
@@ -38,3 +115,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03c8562fc0e135c6361bad150d025f04d285484994029158a30987bcf35f7b2
+- at: 2026-12-12T20:35:23.480234+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -1 lines
+- at: 2026-12-12T20:35:52.746266+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-12T22:16:17.140699+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-12T22:16:24.331566+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-12T22:16:26.861129+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d70ec243b1190e8ae59025f524f6705aa81b496054437dc89a9d869885a9ef
+- at: 2026-12-12T22:21:25.432352+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -5 lines
+- at: 2026-12-12T22:21:42.286705+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

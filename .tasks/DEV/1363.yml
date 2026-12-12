@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-12T20:26:34.229102+00:00
+modified: 2026-12-12T20:39:51.044650+00:00
 relationships:
   related:
   - DEV-1359
@@ -49,6 +49,13 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: 'Review; on merge, whichever of DEV-1355/DEV-1363 lands second resolves useTaskStore.ts (both add QueryOptions: rowLimit and window)'
+- date: 2026-12-12T20:39:51.044650+00:00
+  author: claude
+  text: |-
+    Merge note: `view/composables/useTaskStore.ts` now also conflicts with DEV-1365 (`45800a140`, not on main yet).
+
+    - Keep both parts: DEV-1365's `liveAt`/`liveDelay()` limit, the `pendingIds` → `dirty` path for a query that isn't exact, and the `settleAwaitedEntities()` call in `runQueryRefresh`'s `finally`; plus this ticket's `window` (`QueryOptions`, the `#window=` key, the single request, `exact = !window && …`).
+    - What changes: a page refetch after a live update starts at most once a second. That's fine for the task list.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
 - attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png

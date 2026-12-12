@@ -1,0 +1,71 @@
+title: 'A stalled review job loses its own ''Review: blocking'' comment and goes to the owner instead of rework'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-12T23:09:05.587351+00:00
+modified: 2026-12-12T23:11:20.434354+00:00
+relationships:
+  depends_on:
+  - DEV-1356
+  related:
+  - DEV-1356
+comments:
+- date: 2026-12-12T23:11:09.472439+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1356 to land on main: the code this fixes exists only on its branch.
+
+    - The verdict inference to move into the failed-job path is in `9d81a5a3c` on `agent/DEV-1356`, not on main (`git merge-base --is-ancestor agent/DEV-1356 main`: no). DEV-1356 is still Reviewing.
+    - Building on that branch would land DEV-1356's commit through this ticket before its review ends, so no code change here yet.
+    - Already set: depends-on DEV-1356, tag `waits`. Resume once DEV-1356 is merged: move the inference (blocking only, never pass) ahead of the `job_failed` rules in `end_unfinished_job` and the failed branch of `finalize_job` in `crates/lotar-agent/src/services/agent_job_service/finalize.rs`, plus a stalled-reviewer test.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59aa30a8ea00ae2919cea71885c8e58b9e8e7dae0eeaabf2dd2bb4c0e9191ea2
+description: |-
+  Found 2026-12-12 in the fourth review of DEV-1356 (comment #10, commit `9d81a5a3c`); owner chose "land" with this follow-up (DEV-1356 #12, decision `docs/decisions/2026-12-03-review-rounds.md`).
+
+  A review job that posts its own `Review: blocking` comment and then hits its stall timeout ends as `RunEnd::Failed` (`process.rs`, `run.rs`). That path runs the `job_failed` rules at `crates/lotar-agent/src/services/agent_job_service/finalize.rs` (around line 718) without the verdict inference DEV-1356 added (around line 503). So the ticket gets no `review-blocked` tag and goes to the owner. The same stalled job with an explicit `review-blocked` tag goes to rework, as does a comment-only job that exits 1.
+
+  Check: isolated CLI run, a reviewer posts a job-stamped `Review: blocking`, then stalls past its timeout: ticket ends with no tag and goes to mallox.
+
+  Done when:
+  - [ ] Blocking inference from the job's own comment runs in the common failed-job path, before the rules, for stalls too.
+  - [ ] A failed or stalled job still never gets `review-passed` from a comment.
+  - [ ] A regression test covers the stalled reviewer with a `Review: blocking` comment (goes to rework).
+tags:
+- waits
+history:
+- at: 2026-12-12T23:09:08.058928+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T23:09:16.648395+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1356"]}'
+- at: 2026-12-12T23:09:18.260660+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-12T23:10:44.771898+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T23:10:46.130957+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59aa30a8ea00ae2919cea71885c8e58b9e8e7dae0eeaabf2dd2bb4c0e9191ea2
+- at: 2026-12-12T23:11:20.434354+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

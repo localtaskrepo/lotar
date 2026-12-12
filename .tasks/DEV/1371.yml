@@ -1,0 +1,98 @@
+title: 'Agent queue: reviews stop falling back once their reviewer''s hold has under 24 h left, so every review piles up for the last day of a hold'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-12T22:55:53.156850+00:00
+modified: 2026-12-12T23:04:21.719563+00:00
+relationships:
+  related:
+  - DEV-1353
+  - DEV-986
+  - DEV-1177
+comments:
+- date: 2026-12-12T23:04:07.179254+00:00
+  author: claude
+  text: |-
+    Reviews now leave a held reviewer for the usage fallback when the hold ends more than 2 h away (was 24 h).
+
+    - `REVIEW_FALLBACK_AFTER` 24 h → 2 h in `crates/lotar-agent/src/services/agent_job_service/profile.rs`; covers usage holds and a review's own limit reset (`not_before`). Start failures still move at once; all fallbacks held/full still waits.
+    - New test `a_review_held_more_than_two_hours_runs_on_its_fallback` (23 h hold → claude/opus); it fails on the old 24 h rule. The DEV-986 test now uses 1 h for the "waits" cases.
+    - Docs: `docs/help/agent.md` (Provider usage holds) and `docs/help/config-reference.md` (usage_fallback) say 2 hours.
+    - No overlap with main (`git merge-tree` clean, no new commits on these files). No other T3 threads running. Guidance: no durable finding.
+  report:
+    commits:
+    - hash: a40e051e1
+      what: reviews wait for a held reviewer only while the hold ends within 2 h
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/fallback|review|hold/)'
+      result: passed
+      reason: 79 tests
+    - command: new test fails with the old 24 h rule
+      result: passed
+      reason: fails before, passes after
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review on another model, then merge
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b6a65c3f7a84f8d72fbc6041eb3f1a6598371dfeb5df4389f630fe9f302abea
+description: |-
+  Found 2026-12-12 14:30 PST by the chief of staff: 24 reviews (DEV-1353..1369, STD-886/887/940/947, G-63..65, GLIT-150, LOCA-1053, QIS-371) queued on Antigravity, held until 2026-12-13T20:13Z, with Codex and Claude free and one job running on the machine. Cause: REVIEW_FALLBACK_AFTER (24 h, crates/lotar-agent/src/services/agent_job_service/profile.rs:197, from DEV-986) moves a review to its usage_fallback only while the hold ends more than 24 h from now. The Antigravity hold had run since 12-09; once under 24 h, new reviews waited about a day.
+
+  Owner 2026-12-01 on DEV-986: "Why is anything waiting for a week? That's a mistake". Owner 2026-12-12 14:40 PST (picker): "Move to Codex now (Recommended)", including this ticket to shorten the 24 h rule. Interim: the chief of staff extended the Antigravity hold to 2026-12-14T12:00Z in the lotar and standards queues so the reviews moved, and sets it back to 2026-12-13T20:13:38Z once they have started.
+
+  ## Done when
+
+  - [ ] A queued review (review profile, or ticket in Review/Reviewing) whose provider is held, by a usage hold or its own usage-limit reset (`not_before`), keeps its provider only while that hold ends within 2 h (the proposal); a hold ending later moves it to the first usage_fallback entry that is neither held nor full, at the queue worker's next round.
+  - [ ] Two holds on the provider: the one that ends last decides (as before).
+  - [ ] Every fallback entry held, limited or full: the review waits for whichever frees first (as before); a start failure still moves it at once (DEV-1177).
+  - [ ] Test next to `a_review_held_longer_than_a_day_runs_on_its_fallback`: a review held 23 h moves to its fallback; one held 1 h waits.
+  - [ ] `docs/help/agent.md` (Provider usage holds) and `docs/help/config-reference.md` (usage_fallback) say 2 h, not a day.
+history:
+- at: 2026-12-12T22:55:54.433549+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353","DEV-986"]}'
+- at: 2026-12-12T22:55:54.786336+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T23:00:52.880307+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T23:00:57.922202+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b6a65c3f7a84f8d72fbc6041eb3f1a6598371dfeb5df4389f630fe9f302abea
+- at: 2026-12-12T23:01:23.031662+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -1 lines
+- at: 2026-12-12T23:01:23.675078+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1177"]}'
+- at: 2026-12-12T23:04:21.719563+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

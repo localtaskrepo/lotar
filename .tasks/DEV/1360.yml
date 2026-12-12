@@ -1,11 +1,11 @@
 title: 'Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
-status: HelpNeeded
+status: Reviewing
 priority: High
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@review-after-claude'
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-12T20:15:00.203400+00:00
+modified: 2026-12-12T20:40:53.473938+00:00
 relationships:
   parent: DEV-1358
 comments:
@@ -137,6 +137,35 @@ comments:
       result: not_run
       reason: targeted checks only, the merge runs the full suites
     next: 'Owner: answer the layout question (keep / b / change), then the review reads 214dc9ebd'
+- date: 2026-12-12T20:40:10.739329+00:00
+  author: mallox
+  text: The image links in this thread are not writing but the arrangements are visible. Let's go with your recommendation and iterate from the (answered in INBOX-3696)
+  answer:
+    to: 2026-12-12T20:02:58.989248+00:00
+    note: The image links in this thread are not writing but the arrangements are visible. Let's go with your recommendation and iterate from the (answered in INBOX-3696)
+- date: 2026-12-12T20:40:38.411474+00:00
+  author: claude
+  text: |-
+    Layout approved: mockup A with C's two-line trace stays as built in `214dc9ebd`.
+
+    - **Decision (mallox, 2026-12-12, INBOX-3696):** "Let's go with your recommendation and iterate from the" built layout. That settles the STD-910 finding from the review.
+    - **Image links:** my comments named the screenshots in backticks (`rework-agents-*`), not as links, so they don't open from the comment. The files are under the ticket's **References** (attachments), for example `rework-agents-light-390-viewport…png` and `rework-trace-light-1440…png`.
+    - No code changes in this turn. The review fixes in `214dc9ebd` are ready for the re-review.
+  report:
+    commits:
+    - hash: 214dc9ebd
+      what: DEV-1360 Agents page with the review fixes (unchanged in this turn)
+    checks:
+    - command: code checks
+      result: not_run
+      reason: no code changed in this turn; 214dc9ebd passed lint:agent, nextest, vitest (72) and smoke (22) as comment 5 says
+    next: Review reads 214dc9ebd; layout changes after that go in follow-up tickets
+- date: 2026-12-12T20:40:46.891777+00:00
+  author: mallox
+  text: To clarify the links in the comments didn't render (answered in INBOX-3696)
+- date: 2026-12-12T20:40:53.473938+00:00
+  author: automation
+  text: 'The queued @fix job didn''t start: DEV-1360 is assigned to @review-after-claude now.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
 - attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
@@ -728,3 +757,24 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-12T20:40:12.140395+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-12T20:40:17.529898+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-12T20:40:48.929365+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

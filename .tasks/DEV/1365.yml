@@ -1,19 +1,173 @@
 title: 'SSE task updates refetch whole pages while agents run: board, sprints, tasks, insights and releases'
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T20:10:54.970801+00:00
-modified: 2026-12-12T20:26:03.331819+00:00
+modified: 2026-12-12T23:15:26.919415+00:00
 relationships:
   related:
   - DEV-1359
   - DEV-1362
   - DEV-1363
+  - DEV-1355
+  - DEV-1364
   parent: DEV-1358
+comments:
+- date: 2026-12-12T20:39:11.451210+00:00
+  author: claude
+  text: |-
+    Done: a live task update costs each open page at most one small `tasks/list?ids=` request. In the smoke test, 6 API updates cost every page 2 requests.
+    - Task store (Tasks, Board, Insights): events during a running full load now wait for it, then share one `ids=` request. Before, each one owed another full reload, which is why the all-projects list never stopped. Id-only watcher events no longer send a `tasks/get` when a list's `ids=` answer covers the ticket; parents refresh the same way. Each query's live refreshes start at most once a second.
+    - Sprints and Releases use the new `view/utils/taskEventBatch.ts` (250 ms debounce, 1 s spacing, no overlap). Sprints patches rows by ID with the page filter and no longer refetches the backlog order. Releases patches rows in place and reloads only when a ticket joins or leaves a release or the backlog, turns Done or reopens, is created into the backlog or deleted, or the request fails. Reconnect and `release_changed` still reload in full.
+    - Found by the smoke test: on Tasks, `TaskTable`'s keyed `<tbody>` fades out before the new rows mount, so the shared agent-activity stream dropped to zero users and reconnected (2 `jobs?active=true` per patch). It now stays open for 1 s after the last indicator leaves.
+    - Screenshots: before and after for Tasks, Board, Sprints, Releases and Insights, light and dark, at 1920, 1440 and 390 px; each shot is taken after a live update. Nothing visible changed. The Insights before shots are byte-identical to the after shots, so lotar stored each pair once under the after name (54 files).
+    - Overlap: `git merge-tree` against main is clean, and main has no newer commits on these files. It conflicts with agent/DEV-1355 in `useTaskStore.ts` (rowLimit and `exact` in runIdsRefresh/runQueryRefresh) and with agent/DEV-1359 in `SprintsList.vue` (refreshTasks/refreshAll). DEV-1355's thread already knows about the store changes.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 45800a140
+      what: live task events patch rows by ID on Tasks, Board, Insights, Sprints and Releases, with at most one refresh a second; agent-activity stream survives row re-renders; smoke test counts requests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: 'npx vitest run (view: useTaskStore, taskEventBatch, ReleasesList, SprintsList*, Board*, TasksList*, ProjectInsights, TaskPanel*, Dependencies*, useSse, AgentActivityIndicator, TaskTable)'
+      result: passed
+      reason: 52 files, 534 tests
+    - command: smoke ui.live-update-requests, ui.sse-reactivity, ui.releases, ui.sprints, ui.backlog-order, ui.agent-activity
+      result: passed
+      reason: 6 files, 18 tests
+    - command: smoke ui.live-update-requests on main's web build
+      result: failed
+      reason: expected, it shows the bug (Tasks 9 requests, Sprints whole list and backlog order, Releases 18 requests for 6 updates)
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: targeted checks only, the merge runs the full suites
+    next: 'Merge after DEV-1355 and DEV-1359, or rebase onto whichever lands first: both conflict (see bullets)'
+- date: 2026-12-12T20:39:35.550152+00:00
+  author: automation
+  text: 'Automation couldn''t set status to Done: DEV-1365''s work isn''t on main yet: merge it first. (automation rule ''Work on main first'')'
+- date: 2026-12-12T20:55:49.572027+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d of the job job-20261212T201056.145Z-60 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261212T205549.555Z-80: DEV-1365 goes back to @fix, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-12T23:02:21.427269+00:00
+  author: codex
+  text: |-
+    Review: blocking — Releases can keep stale pagination, and a superseded ID request can strand an id-only watcher update.
+
+    - `view/pages/ReleasesList.vue:1073–1077` — Reopen a Done ticket with no release while viewing page 1 of a 50-ticket backlog at 25 rows per page. The API total becomes 51, but the browser sends only `tasks/list?ids=SHOT-55` and stays on “Page 1 of 2”. Reloading shows “Page 1 of 3”. Distinguish a ticket entering the backlog from an unchanged ticket on another page, then schedule the throttled reload on entry.
+    - `view/composables/useTaskStore.ts:760,809–813` — Hold an id-only watcher event's `ids=` response, complete a newer full refresh, then let the ID request return no row. The generation guard returns before clearing the ID's request marker, so the fallback sees a request that will never answer. Reproduced one ID request, two full reads including setup, zero `tasks/get`, and the old entity title. Retire the superseded request's markers before returning, preserving any newer request's marker, then let the pending entity fall back.
+    - Reviewed the full `main...HEAD` diff for `45800a140`, the done criteria and fix comments, related tickets, owner decisions and recent main history. Confirmed the fix agent's pre-fix smoke failure from its run log. In this review the six-update smoke sent two `ids=` requests on each of the five pages.
+    - Inspected ticket attachments and fresh loaded browser captures for all five pages at 1920, 1440 and 390 px in light and dark. Verified the six Insights before/after pairs are byte-identical. The captures showed no layout regression.
+  report:
+    commits:
+    - hash: 45800a140
+      what: reviewed SSE task refresh change
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent (targeted)
+      result: passed
+      reason: 56 files, 570 tests
+    - command: npm run test:smoke:quick:agent (targeted, branch web assets)
+      result: passed
+      reason: 8 files, 26 tests
+    - command: Releases browser reopen with paged backlog
+      result: failed
+      reason: live pager stayed on Page 1 of 2 until reload
+    - command: Task-store superseded ID response
+      result: failed
+      reason: stale pending record prevented tasks/get
+    - command: npm test and npm run smoke
+      result: not_run
+      reason: full suites run at merge
+    next: Fix both regressions and add targeted tests for the paged Releases backlog and superseded ID request.
+- date: 2026-12-12T23:15:10.918997+00:00
+  author: claude
+  text: |-
+    Both review findings fixed, each with a test that failed before; amended as `34a20547b`.
+
+    - **Releases pagination** (`view/pages/ReleasesList.vue`): when the backlog has several pages and a changed ticket isn't shown, has no release and is in the picked project, the page now asks for the backlog count (`releases/backlog?limit=1`). If the count changed (a ticket reopened into the backlog, or one turned Done and left it), it reloads. If not, it just patches the rows. This covers the reviewer's case: reopening into a 50-ticket backlog now gives "Page 1 of 3". The extra small request only goes out in that off-page case.
+    - **Stranded watcher update** (`view/composables/useTaskStore.ts`): an `ids=` request that a newer full reload overtakes now clears its request markers before it returns. A newer request keeps its own markers. A ticket that neither request returns then falls back to one `tasks/get`. New test: "an id-only watcher event overtaken by a full reload…".
+    - **Flaky smoke, found while checking**: `ui.live-update-requests` failed 1 run in 4 on Tasks with 2 `jobs?active=true`. Browsers slow timers in background tabs, so the rows' fade-out could take longer than the 1 s the agent-activity stream stayed open. The grace is now 5 s (`view/composables/useAgentActivity.ts`). The smoke then passed 6 of 6 runs.
+  report:
+    commits:
+    - hash: 34a20547b
+      what: DEV-1365 live task updates (amended with both review fixes)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest useTaskStore, ReleasesList, AgentActivityIndicator, SprintsList.addTask, taskEventBatch
+      result: passed
+      reason: 119 tests
+    - command: smoke ui.live-update-requests (6 runs)
+      result: passed
+    - command: smoke ui.releases
+      result: passed
+    - command: npm test / full smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d
+- attachment: board-after-dark-1440.dbf212cf8b83bda26a211c7e2c93ae67.png
+- attachment: board-after-dark-1920.c96a8d3ad32f1e171fe3382c4d664acf.png
+- attachment: board-after-dark-390.5a69a24db166cedebc29575c1b286856.png
+- attachment: board-after-light-1440.0050b90833ca2c60f99a443b0eaef9a2.png
+- attachment: board-after-light-1920.bc19ef2c7f1c3da50be125b6b481e993.png
+- attachment: board-after-light-390.3e7b0e4e7a167e4531e3826ee8e14eab.png
+- attachment: board-before-dark-1440.56ddc066cf5c2bb1683dac10d4c5c55c.png
+- attachment: board-before-dark-1920.f620e96f1ed1e89019385258edac5b67.png
+- attachment: board-before-dark-390.aed329ef8175816fe2f0d0da40f783cd.png
+- attachment: board-before-light-1440.2c99c383fe3206a6ada9f4018dc98c2c.png
+- attachment: board-before-light-1920.0def4b91a8d318a81aeac06b98c65b7b.png
+- attachment: board-before-light-390.1bae4579952d1823ed65deb2c3e16d51.png
+- attachment: insights-after-dark-1440.171f08fc48e37469c76cc2f1b93cb5e2.png
+- attachment: insights-after-dark-1920.bd66b8572dfd381cce62121c4dfb5e92.png
+- attachment: insights-after-dark-390.e38ffd3454a44c44bd97490a9c6b4929.png
+- attachment: insights-after-light-1440.12ebd0cd10e8d5bf571333c0fe518eac.png
+- attachment: insights-after-light-1920.6e926b6c45cec616af510e09814bf6eb.png
+- attachment: insights-after-light-390.a5be5fc5c0f4754ac9e9f17842d90053.png
+- attachment: releases-after-dark-1440.7939cbcee6548de52edd42568743bb16.png
+- attachment: releases-after-dark-1920.b23c47ddb11d56c3d53e42482876aab2.png
+- attachment: releases-after-dark-390.e932cc0d0e4a59a4bfeb5d7a5acd4035.png
+- attachment: releases-after-light-1440.25c2743ae2b2d1b655dcc7328dcfac60.png
+- attachment: releases-after-light-1920.f41e381b3c95ab066f5f7dce92e47f92.png
+- attachment: releases-after-light-390.3e4336f658a4ccbade731e466960752e.png
+- attachment: releases-before-dark-1440.60b5935f2de534bea2ccee7e7783feb6.png
+- attachment: releases-before-dark-1920.0bdd30bf75e34d8673213a868043e685.png
+- attachment: releases-before-dark-390.f4a9d3f09b4300cbd7cc0ecb3eb9c60b.png
+- attachment: releases-before-light-1440.2e211a207496c9cb58ee313d98a0dbd7.png
+- attachment: releases-before-light-1920.e463319cfba50bb9159d0f8cabc91016.png
+- attachment: releases-before-light-390.37fc21af6719530fbdca11ed30b8e822.png
+- attachment: sprints-after-dark-1440.056ddf202d6c99935228f823d00d86ca.png
+- attachment: sprints-after-dark-1920.8ffd570b843d77b2d634920a63260e3e.png
+- attachment: sprints-after-dark-390.7c8f89ada07dd89cc7865a3aed8d8a12.png
+- attachment: sprints-after-light-1440.4575ab310018f01a9e7b673b8c38bd6f.png
+- attachment: sprints-after-light-1920.4e0bff5dba447cb95b7fbceef358863b.png
+- attachment: sprints-after-light-390.33135859fbe9a7d3e0dd832f2277300d.png
+- attachment: sprints-before-dark-1440.ec42fef88fefdf6187a5be31e1404c79.png
+- attachment: sprints-before-dark-1920.bdbf4407e737294400c612dac04ac6ae.png
+- attachment: sprints-before-dark-390.70515ae6a39f8061b98c3a79fa26b107.png
+- attachment: sprints-before-light-1440.f4c89426175d693b15d2c4df74b4d3ef.png
+- attachment: sprints-before-light-1920.5e1ee142130dff4226518b0d548b606f.png
+- attachment: sprints-before-light-390.41ec74e868565efe781e0156f35a83c2.png
+- attachment: tasks-after-dark-1440.e0d4e8a89c9c70ad965a338d3e47b1ed.png
+- attachment: tasks-after-dark-1920.cbfd8b98d2c38064910a450dbabe9830.png
+- attachment: tasks-after-dark-390.e42fc2d6958432b0fdd8fa18dccb17a7.png
+- attachment: tasks-after-light-1440.d8f25a503ec6cb966020d243a6c565c7.png
+- attachment: tasks-after-light-1920.ed858ed72ffb95023d3f04abad208ba4.png
+- attachment: tasks-after-light-390.bbab2ffe581a492ccb9ed4e377a4853a.png
+- attachment: tasks-before-dark-1440.bb6a9dde1e5f706bc89700e78591bca4.png
+- attachment: tasks-before-dark-1920.8fad837abcf282ecf678f62cfb4072f0.png
+- attachment: tasks-before-dark-390.7c07541e6324c868d4b0bfef262b5bc8.png
+- attachment: tasks-before-light-1440.7d98bfccceb89776d139498351ebaf23.png
+- attachment: tasks-before-light-1920.1f2d81276c068867af226af3b3880794.png
+- attachment: tasks-before-light-390.2cd0a3b16647f6636fdeeceff68d1481.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc7090504eae2af4448b89c0bc7367b39448402bae7ade435213e4e7c149f877
 description: |-
   Found by DEV-1359 on standards with agents running: each `task_updated` event makes pages fetch again what they already hold.
   - Sprints: every event refetches `/api/tasks/list?project=STD&limit=1000` (950 KB) and `/api/sprints/backlog/order` (56 KB): 5 times in 8 s.
@@ -24,16 +178,18 @@ description: |-
   Do: apply the event's ticket (or one `tasks/get`) to the loaded rows, and coalesce bursts (one refetch per second at most).
 
   ## Done when
-  - [ ] Task store (Tasks, Board, Insights): a task event costs each retained query one `tasks/list?ids=` request; events during a running full load are answered by one `ids=` request after it, not by another full load (the cause of the all-projects storm).
-  - [ ] An id-only `task_updated` (file watcher) sends no `tasks/get` when a retained query's `ids=` request answers the ticket; it fetches the ticket only when no query returned it. Parents of the changed ticket refresh the same way.
-  - [ ] Live refreshes of one query or page start at most once per second; a burst shares one request.
-  - [ ] Sprints: a task event asks `tasks/list?ids=<changed>` with the page's filter and patches, adds or drops those rows; no `/api/sprints/backlog/order` refetch (that file's changes come as `task_order_changed`, which still reloads). An event without an id, more than 50 pending ids, or a failed `ids=` request reloads the list once (throttled).
-  - [ ] Releases: a task event asks `tasks/list?ids=<changed>` and patches the rows in place. It reloads (throttled) only when a ticket joined or left a release, turned Done or reopened, was created into or deleted, or the request failed.
-  - [ ] SSE reconnect still reloads in full on every page.
-  - [ ] Smoke test drives task updates over the API with each page open and counts requests: at most one small request per update per page.
+  - [x] Task store (Tasks, Board, Insights): a task event costs each retained query one `tasks/list?ids=` request; events during a running full load are answered by one `ids=` request after it, not by another full load (the cause of the all-projects storm).
+  - [x] An id-only `task_updated` (file watcher) sends no `tasks/get` when a retained query's `ids=` request answers the ticket; it fetches the ticket only when no query returned it. Parents of the changed ticket refresh the same way.
+  - [x] Live refreshes of one query or page start at most once per second; a burst shares one request.
+  - [x] Sprints: a task event asks `tasks/list?ids=<changed>` with the page's filter and patches, adds or drops those rows; no `/api/sprints/backlog/order` refetch (that file's changes come as `task_order_changed`, which still reloads). An event without an id, more than 50 pending ids, or a failed `ids=` request reloads the list once (throttled).
+  - [x] Releases: a task event asks `tasks/list?ids=<changed>` and patches the rows in place. It reloads (throttled) only when a ticket joined or left a release, turned Done or reopened, was created into or deleted, or the request failed.
+  - [x] SSE reconnect still reloads in full on every page.
+  - [x] Smoke test drives task updates over the API with each page open and counts requests: at most one small request per update per page.
 tags:
 - web-ui
 - perf
+- ui
+- review-returned
 history:
 - at: 2026-12-12T20:10:55.872325+00:00
   actor: claude
@@ -61,3 +217,350 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1363"]}'
+- at: 2026-12-12T20:38:16.355531+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.dbf212cf8b83bda26a211c7e2c93ae67.png
+- at: 2026-12-12T20:38:21.451923+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.c96a8d3ad32f1e171fe3382c4d664acf.png
+- at: 2026-12-12T20:38:21.574125+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.5a69a24db166cedebc29575c1b286856.png
+- at: 2026-12-12T20:38:21.654343+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.0050b90833ca2c60f99a443b0eaef9a2.png
+- at: 2026-12-12T20:38:21.739483+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.bc19ef2c7f1c3da50be125b6b481e993.png
+- at: 2026-12-12T20:38:21.822669+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.3e7b0e4e7a167e4531e3826ee8e14eab.png
+- at: 2026-12-12T20:38:21.964798+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.56ddc066cf5c2bb1683dac10d4c5c55c.png
+- at: 2026-12-12T20:38:22.181041+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.f620e96f1ed1e89019385258edac5b67.png
+- at: 2026-12-12T20:38:22.257723+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.aed329ef8175816fe2f0d0da40f783cd.png
+- at: 2026-12-12T20:38:22.332114+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.2c99c383fe3206a6ada9f4018dc98c2c.png
+- at: 2026-12-12T20:38:22.413043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.0def4b91a8d318a81aeac06b98c65b7b.png
+- at: 2026-12-12T20:38:22.499902+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.1bae4579952d1823ed65deb2c3e16d51.png
+- at: 2026-12-12T20:38:22.580296+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-dark-1440.171f08fc48e37469c76cc2f1b93cb5e2.png
+- at: 2026-12-12T20:38:22.675435+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-dark-1920.bd66b8572dfd381cce62121c4dfb5e92.png
+- at: 2026-12-12T20:38:22.757758+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-dark-390.e38ffd3454a44c44bd97490a9c6b4929.png
+- at: 2026-12-12T20:38:22.843216+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-light-1440.12ebd0cd10e8d5bf571333c0fe518eac.png
+- at: 2026-12-12T20:38:22.924018+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-light-1920.6e926b6c45cec616af510e09814bf6eb.png
+- at: 2026-12-12T20:38:23.005832+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-after-light-390.a5be5fc5c0f4754ac9e9f17842d90053.png
+- at: 2026-12-12T20:38:23.400970+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1440.7939cbcee6548de52edd42568743bb16.png
+- at: 2026-12-12T20:38:23.481655+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-1920.b23c47ddb11d56c3d53e42482876aab2.png
+- at: 2026-12-12T20:38:23.564513+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-dark-390.e932cc0d0e4a59a4bfeb5d7a5acd4035.png
+- at: 2026-12-12T20:38:23.652946+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1440.25c2743ae2b2d1b655dcc7328dcfac60.png
+- at: 2026-12-12T20:38:23.765476+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-1920.f41e381b3c95ab066f5f7dce92e47f92.png
+- at: 2026-12-12T20:38:23.889847+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-after-light-390.3e4336f658a4ccbade731e466960752e.png
+- at: 2026-12-12T20:38:23.968508+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1440.60b5935f2de534bea2ccee7e7783feb6.png
+- at: 2026-12-12T20:38:24.043462+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-1920.0bdd30bf75e34d8673213a868043e685.png
+- at: 2026-12-12T20:38:24.123122+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-dark-390.f4a9d3f09b4300cbd7cc0ecb3eb9c60b.png
+- at: 2026-12-12T20:38:24.205639+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1440.2e211a207496c9cb58ee313d98a0dbd7.png
+- at: 2026-12-12T20:38:24.388689+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-1920.e463319cfba50bb9159d0f8cabc91016.png
+- at: 2026-12-12T20:38:24.473956+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:releases-before-light-390.37fc21af6719530fbdca11ed30b8e822.png
+- at: 2026-12-12T20:38:24.562558+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1440.056ddf202d6c99935228f823d00d86ca.png
+- at: 2026-12-12T20:38:24.648167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-1920.8ffd570b843d77b2d634920a63260e3e.png
+- at: 2026-12-12T20:38:24.737789+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-dark-390.7c8f89ada07dd89cc7865a3aed8d8a12.png
+- at: 2026-12-12T20:38:24.833112+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1440.4575ab310018f01a9e7b673b8c38bd6f.png
+- at: 2026-12-12T20:38:24.918477+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-1920.4e0bff5dba447cb95b7fbceef358863b.png
+- at: 2026-12-12T20:38:25.026150+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-after-light-390.33135859fbe9a7d3e0dd832f2277300d.png
+- at: 2026-12-12T20:38:25.124880+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1440.ec42fef88fefdf6187a5be31e1404c79.png
+- at: 2026-12-12T20:38:25.225472+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-1920.bdbf4407e737294400c612dac04ac6ae.png
+- at: 2026-12-12T20:38:25.311521+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-dark-390.70515ae6a39f8061b98c3a79fa26b107.png
+- at: 2026-12-12T20:38:25.391928+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1440.f4c89426175d693b15d2c4df74b4d3ef.png
+- at: 2026-12-12T20:38:25.479724+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-1920.5e1ee142130dff4226518b0d548b606f.png
+- at: 2026-12-12T20:38:25.567605+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-before-light-390.41ec74e868565efe781e0156f35a83c2.png
+- at: 2026-12-12T20:38:25.656151+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.e0d4e8a89c9c70ad965a338d3e47b1ed.png
+- at: 2026-12-12T20:38:25.744238+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.cbfd8b98d2c38064910a450dbabe9830.png
+- at: 2026-12-12T20:38:25.831935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.e42fc2d6958432b0fdd8fa18dccb17a7.png
+- at: 2026-12-12T20:38:25.924135+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.d8f25a503ec6cb966020d243a6c565c7.png
+- at: 2026-12-12T20:38:26.015018+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.ed858ed72ffb95023d3f04abad208ba4.png
+- at: 2026-12-12T20:38:26.105154+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.bbab2ffe581a492ccb9ed4e377a4853a.png
+- at: 2026-12-12T20:38:26.191523+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.bb6a9dde1e5f706bc89700e78591bca4.png
+- at: 2026-12-12T20:38:26.278027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.8fad837abcf282ecf678f62cfb4072f0.png
+- at: 2026-12-12T20:38:26.358734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.7c07541e6324c868d4b0bfef262b5bc8.png
+- at: 2026-12-12T20:38:26.442374+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.7d98bfccceb89776d139498351ebaf23.png
+- at: 2026-12-12T20:38:26.520969+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.1f2d81276c068867af226af3b3880794.png
+- at: 2026-12-12T20:38:26.596103+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.2cd0a3b16647f6636fdeeceff68d1481.png
+- at: 2026-12-12T20:38:26.756661+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf
+    new: web-ui, perf, ui
+- at: 2026-12-12T20:38:48.216495+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -7 lines
+- at: 2026-12-12T20:39:11.729805+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1355"]}'
+- at: 2026-12-12T20:39:33.088597+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T20:55:49.504465+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+- at: 2026-12-12T20:55:55.132131+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T20:55:55.928842+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1364"]}'
+- at: 2026-12-12T23:02:21.674352+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf, ui
+    new: web-ui, perf, ui, review-blocked
+- at: 2026-12-12T23:02:31.360158+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, ui, review-blocked
+    new: web-ui, perf, ui, review-returned
+- at: 2026-12-12T23:09:48.312953+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-12T23:09:52.415873+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc7090504eae2af4448b89c0bc7367b39448402bae7ade435213e4e7c149f877
+- at: 2026-12-12T23:15:26.919415+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
