@@ -1,0 +1,118 @@
+title: 'A refused end-of-job Done shows only in the job log: the ticket stays InProgress and looks stalled'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-12T05:28:57.656417+00:00
+modified: 2026-12-12T05:33:48.224964+00:00
+relationships:
+  related:
+  - DEV-1025
+  - DEV-1353
+comments:
+- date: 2026-12-12T05:32:15.814872+00:00
+  author: claude
+  text: |-
+    A refused end-of-job Done or assignee change now gets a ticket comment for every job.
+
+    - Cause: the refusal comment went through the 24h repeat filter (DEV-1025). G-60's 04:37 refusal had the same text as the 03:52 one, so it was dropped and only the job log kept it.
+    - Fix: at a job's end the comment names the job (`Automation couldn't set status to Done at the end of job <job>: …`) in `crates/lotar-agent/src/services/automation_service.rs` (`noting_refusal`). A later job gets its own comment. A replay of the same job end, or a rule's `set` in a loop, is still filtered out.
+    - Test: `a_refused_job_end_done_leaves_one_comment` now checks that a second job the same day (end rules and recorded outcome) gets its own comment, and that a replay of the same job does not.
+    - Docs: `docs/help/automation.md` "Refusing a change".
+    - Not changed: how a ticket says it dropped a commit on purpose. That stays open for the owner; today, a new hand-off comment whose `--commit` names commits already on main does it.
+    - No overlap with main (`git merge-tree` clean).
+  report:
+    commits:
+    - hash: 07d8d9c3f
+      what: job-end refusal comments name the job
+    checks:
+    - command: cargo nextest run -p lotar-agent refused_job_end
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/refus/) | test(/dev955/)'
+      result: passed
+      reason: 70 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge; the merge reruns the full suites
+- date: 2026-12-12T05:33:39.690204+00:00
+  author: claude
+  text: |-
+    Review: passed. Every refused end-of-job Done or assignee change now gets its own ticket comment.
+
+    - Read: `07d8d9c3f` (`automation_service.rs` `noting_refusal`, `apply_action`, `apply_job_outcome`; `docs/help/automation.md`), DEV-1025's repeat filter (`lotar-tasks` `task_service.rs` `repeats`), and the last 5 main commits to the touched files.
+    - Cause confirmed on G-60: comment #16 (03:52) holds the refusal text. The 04:37 refusal had the same text, so the 24h repeat filter dropped it.
+    - Fix: the comment names the job at a job's end, from the end rules (`is_job_end`) or the recorded outcome. A later job gets its own comment. A replay of the same job end, or a rule's `set` in a loop, is still dropped.
+    - Test: `a_refused_job_end_done_leaves_one_comment` covers a second job on the same day and a replay of the same job. Before the fix, the second job's comment was filtered out, so the test would have failed.
+    - Reran: `cargo nextest run -p lotar-agent refus` (14 passed), `cargo clippy -p lotar-agent --all-targets -D warnings`, `rustfmt --check`, `prettier --check docs/help/automation.md`: all clean. `worktree.ts create` ran.
+    - Minor, filed: DEV-1353 (tag owner). The ticket's open question, how a ticket says it dropped a commit on purpose, had no ticket of its own.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac27adfe1156eec91984cc691261efd318939681fdfc81504221e70c833de7431
+description: |-
+  Found: gairola G-60, job job-20261212T043754.586Z-66 (2026-12-12). The agent ran lotar status G-60 Done during the job; lotar answered 'Done will be set when the job ends'. At the job's end rule 'Work on main first' refused it ('G-60's work isn't on main yet'), because the newest comment with --commit named bbdf03d, a commit the review had blocked and the agent had dropped. The refusal was written only to .tasks/@agent-logs/<job>.jsonl ('The end rules for G-60 failed: ...'): no ticket comment, no timeline event. The ticket stayed InProgress with the agent as assignee, the live check called it stalled and restarted the agent. An earlier round (2026-12-12T03:52Z) did get a ticket comment for the same refusal.
+  Check: end a job whose recorded Done a refuse rule rejects; lotar show <ID> --brief and lotar task timeline <ID> name the refusal.
+  Done: a refused end-of-job status or assignee change is commented on the ticket (or shown in its timeline) every time, with the rule's message. Also worth deciding: how a ticket whose commit was dropped on purpose says so, other than a new comment with --commit naming commits already on main.
+tags:
+- health
+custom_fields:
+  finding: job-end-refusal:G-60
+history:
+- at: 2026-12-12T05:28:58.346219+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-12T05:29:03.843045+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T05:29:05.005359+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac27adfe1156eec91984cc691261efd318939681fdfc81504221e70c833de7431
+- at: 2026-12-12T05:32:16.437852+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1025"]}'
+- at: 2026-12-12T05:32:32.037129+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-12T05:33:29.310683+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353"]}'
+- at: 2026-12-12T05:33:40.154798+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-12T05:33:48.224964+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

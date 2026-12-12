@@ -1,11 +1,10 @@
 title: 'Smoke: make the spec that leaves its workspace in the temp folder clean up, once the guard names it'
-status: Blocked
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
 created: 2026-12-09T19:52:03.062867+00:00
-modified: 2026-12-09T21:45:14.810768+00:00
+modified: 2026-12-12T05:45:03.266376+00:00
 due_date: 2026-12-11
 relationships:
   related:
@@ -26,8 +25,24 @@ comments:
     Still waiting for a CI smoke run with the diagnostics; DEV-1286 is Done now, so one should come soon.
 
     - No ticket to depend on (the wait is a CI log event), so the due date 2026-12-11 is the wait. On that date `lotar status DEV-1288 Todo` + `lotar assignee DEV-1288 @fix` restarts it if no "Tests left" line showed up (then close it: nothing leaks).
+- date: 2026-12-12T04:37:59.030383+00:00
+  author: claude
+  text: 'Restarted as the due-date plan in the last comment says (owner 2026-12-11 19:50 PST: "Restart all five"). Found in STD-933.'
+- date: 2026-12-12T05:42:27.498363+00:00
+  author: claude
+  text: 'Stalled since 2026-12-12T04:37Z with no lotar job: the live check restarted @fix in a new thread, its job never started, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-12T05:44:50.688982+00:00
+  author: claude
+  text: |-
+    Done without a change: the leak hasn't come back in 24 CI runs since DEV-1286's guard landed.
+
+    - DEV-1286's fix is on main as `6e5dea449` (2026-12-09). The guard runs in smoke's `globalSetup` (`smoke/vitest.config.ts:58`, `scripts/vitest-temp-guard.mjs`).
+    - I searched the logs of all 24 Quality Assurance runs that finished since 2026-12-10, from `48888215333` to `48929439239`, on main and the merge branches: none has a "Tests left" line.
+    - That meets "Done": several runs with no "Tests left" line. No spec was ever named, so there's no spec to fix.
+    - No files changed, no commits. If the line comes back, the guard names the spec and a new finding can fix it.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A507a0d91f7d9d94889fc07cde19cf638ae48163977213f35a5b29bbdd31a4701
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af3045354093796f08b2729dff076f2689107a57d395091c62bdaab2a2096a287
 description: |-
   **Found** (review of DEV-1286, 2026-12-09): DEV-1286 asked that the spec leaving `lotar-smoke--<pid>-…` in the temp folder be found *and clean up*. Its fix (`39d214c23`) only adds diagnostics: smoke workspaces are named `lotar-smoke-<spec>-…` (`smoke/helpers/workspace.ts`) and `scripts/vitest-temp-guard.mjs` lists a left folder's entries. The leak itself could not be reproduced or found from run 48382483224.
 
@@ -38,7 +53,6 @@ description: |-
   **Done:** the spec that line names cleans up its workspace (or stops the process that writes into it after `dispose()`), with a test, and the CI smoke log has no "Tests left" line over several runs.
 tags:
 - health
-- waits
 history:
 - at: 2026-12-09T19:52:04.965685+00:00
   actor: claude
@@ -72,3 +86,34 @@ history:
   changes:
   - field: due_date
     new: 2026-12-11
+- at: 2026-12-12T04:37:59.970104+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-12T05:42:22.786945+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-12T05:43:05.476884+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af3045354093796f08b2729dff076f2689107a57d395091c62bdaab2a2096a287
+- at: 2026-12-12T05:44:51.239944+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-12T05:45:03.266376+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

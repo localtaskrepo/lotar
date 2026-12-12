@@ -1,14 +1,14 @@
 title: 'serve --open leaves the open/xdg-open child unreaped: one zombie per serve start'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T03:57:53.422245+00:00
-modified: 2026-12-12T04:01:17.321527+00:00
+modified: 2026-12-12T04:17:17.925709+00:00
 relationships:
   related:
   - DEV-1350
+  - DEV-1347
 comments:
 - date: 2026-12-12T03:59:45.793171+00:00
   author: claude
@@ -45,8 +45,52 @@ comments:
     - End to end: built `lotar` and ran `serve --open` in a scratch folder with a fake `open` first on `PATH`. The fake opener ran, and `ps` showed no child of the serve pid (no `Z`)
     - Minor, not filed: the unit test covers the new helper. It doesn't cover `open_browser` itself, because that would open a real browser. The end-to-end run above covers that path instead
     - `worktree.ts create` ran without errors. No files changed, nothing filed
+- date: 2026-12-12T04:13:00.594136+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1351` is in `main`.
+
+    - Rebase onto `main` changed nothing (`8df94080bcbc`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `8df94080bcbc`: https://github.com/localtaskrepo/lotar/actions/runs/48928378221
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1351` onto `main` (`fe04a2779167`): `6779f1ea6f6f`
+    - The CI run passed on `8df94080bcbc`, and the rebase onto `main` was clean: `6779f1ea6f6f` landed without a new run
+    - Fast-forwarded `main` to `6779f1ea6f6f`
+    - Amended the pending `.tasks` changes into the merged commit: `645ea9800389`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review:serve-open-zombie]`
+  report:
+    commits:
+    - hash: fe04a2779
+      what: 'DEV-1350 A zombie owner pid blocks a harnessmux session: process_alive counts a defunct process as alive'
+    - hash: 645ea9800
+      what: 'DEV-1351 serve --open leaves the open/xdg-open child unreaped: one zombie per serve start'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48928378221, on `8df94080bcbc` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48928378221, on `8df94080bcbc` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48928378221, on `8df94080bcbc` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-12T04:17:10.806263+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 645ea9800389a0ef0afe34df9dc2df9c12dd1c34
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afad32926f7ce57e6913315352a512dd72f9e361391c4e697c06729e2b70dda80
+releases:
+- 30
 description: 'Found in the DEV-1350 review (2026-12-11): `open_browser` in `crates/lotar-lib/src/cli/handlers/serve_handler.rs:435-445` drops the Child of `open` / `xdg-open` / `cmd /c start`, so a long-lived `lotar serve --open` keeps one defunct child. Check: after `lotar serve --open`, `ps -A -o pid,ppid,stat | awk ''$3 ~ /Z/''` shows no child of the serve pid. Done when: the child is waited for (a thread, as `spawn_worker` does since DEV-1350).'
 tags:
 - health
@@ -95,4 +139,43 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-12T04:13:01.838976+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-12T04:17:10.364761+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-12T04:17:11.036586+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-12T04:17:11.589035+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-12T04:17:12.800883+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-12T04:17:17.543725+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-12T04:17:17.925709+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
     new: health

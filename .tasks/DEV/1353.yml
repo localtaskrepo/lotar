@@ -1,0 +1,15 @@
+title: Decide how a ticket says it dropped a commit on purpose, so 'Work on main first' stops refusing its Done
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-12T05:33:29.045394+00:00
+relationships:
+  related:
+  - DEV-1352
+description: |-
+  Found: reviewing DEV-1352 (2026-12-11). G-60's end-of-job Done was refused by rule 'Work on main first' because its newest comment with `--commit` named `bbdf03d`, a commit the review had blocked and the agent had dropped. DEV-1352 now comments every refusal but left this open for the owner.
+  Question: how should a ticket say that a commit was dropped on purpose? Today the only way is a new hand-off comment whose `--commit` names commits already on main.
+  Done: the owner decided; the decision is recorded and, if needed, implemented (for example a hand-off flag or a commit marked dropped).
+tags:
+- owner

@@ -2001,15 +2001,20 @@ fn describe_change(previous: &TaskDTO, next: &TaskDTO) -> String {
 /// an `updating` rule refuses it (DEV-1070): otherwise only stderr and
 /// `automation_failed` say why the ticket didn't move. The comment repeats
 /// at most once a day (DEV-1025); a failure to write it is reported the
-/// same way, and the update's own error is returned unchanged.
-fn noting_refusal<T>(storage: &mut Storage, ticket_id: &str, update: impl FnOnce(&mut Storage) -> LoTaRResult<T>) -> LoTaRResult<T> {
+/// same way, and the update's own error is returned unchanged. A job's end
+/// names the job, so each job's refusal gets its own comment and only a
+/// replay of the same job end is left out (DEV-1352).
+fn noting_refusal<T>(storage: &mut Storage, ticket_id: &str, job_end: Option<&str>, update: impl FnOnce(&mut Storage) -> LoTaRResult<T>) -> LoTaRResult<T> {
     LAST_REFUSAL.with(|last| last.borrow_mut().take());
     let result = update(storage);
     let refusal = LAST_REFUSAL.with(|last| last.borrow_mut().take());
     if let (Err(LoTaRError::ValidationError(error)), Some(refusal)) = (&result, refusal)
         && *error == refusal.error
     {
-        let text = format!("Automation couldn't {}: {error}", refusal.change);
+        let text = match job_end {
+            Some(job_id) => format!("Automation couldn't {} at the end of job {job_id}: {error}", refusal.change),
+            None => format!("Automation couldn't {}: {error}", refusal.change),
+        };
         if let Err(err) = append_automation_comment(storage, ticket_id, &text) {
             report_automation_failure(ticket_id, "refusal comment", &format!("{text}. The comment could not be written: {err}"));
         }
@@ -3262,7 +3267,8 @@ fn apply_action(
     action: &AutomationAction,
     action_context: &AutomationActionContext,
 ) -> LoTaRResult<Vec<String>> {
-    noting_refusal(storage, &current.id, |storage| apply_action_steps(storage, current, config, action, action_context))
+    let job_end = action_context.job.as_ref().filter(|_| is_job_end(action_context.event)).map(|job| job.job_id.as_str());
+    noting_refusal(storage, &current.id, job_end, |storage| apply_action_steps(storage, current, config, action, action_context))
 }
 
 fn apply_action_steps(
@@ -3511,8 +3517,9 @@ fn without_outcome_fields<'a>(action: &'a AutomationAction, outcome: Option<&cra
 fn apply_job_outcome(storage: &mut Storage, ticket_id: &str, config: &ResolvedConfig, outcome: &crate::api_types::JobOutcome) -> LoTaRResult<()> {
     let base = TaskService::get(storage, ticket_id, None)?;
     let patch = TaskUpdate { status: outcome.status.clone(), assignee: outcome.assignee.clone(), ..TaskUpdate::default() };
-    let receipt =
-        noting_refusal(storage, &base.id, |storage| TaskService::update_with_receipt(storage, &base.id, patch, TaskUpdateContext::automation_disabled()))?;
+    let receipt = noting_refusal(storage, &base.id, Some(&outcome.job_id), |storage| {
+        TaskService::update_with_receipt(storage, &base.id, patch, TaskUpdateContext::automation_disabled())
+    })?;
     if !receipt.changed {
         return Ok(());
     }
@@ -5504,23 +5511,28 @@ mod pending_outcome_tests {
             provider: None,
             pause: None,
         };
-        let expected = |id: &str| format!("Automation couldn't set status to Done: {id} waits for its live step (automation rule 'Not yet')");
-        let refusals = |id: &str| {
+        let expected = |id: &str, job: &str| {
+            format!("Automation couldn't set status to Done at the end of job {job}: {id} waits for its live step (automation rule 'Not yet')")
+        };
+        let refusals = |id: &str, job: &str| {
             let task = TaskService::get(&Storage::new(&tasks_dir), id, None).unwrap();
             assert_eq!(task.status.as_str(), "Todo");
-            task.comments.iter().filter(|comment| comment.text == expected(id) && comment.author.as_deref() == Some("automation")).count()
+            task.comments.iter().filter(|comment| comment.text == expected(id, job) && comment.author.as_deref() == Some("automation")).count()
         };
 
         // The end rules' Done.
         let err = AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job("end-rules"))).unwrap_err();
         assert!(err.to_string().contains("PX-1 waits for its live step"), "{err}");
         AutomationService::apply_pending_outcomes(&tasks_dir);
-        assert_eq!(refusals("PX-1"), 1);
+        assert_eq!(refusals("PX-1", "end-rules"), 1);
         assert!(!end_action_path(&tasks_dir, "end-rules").exists(), "a refusal is permanent: no replay");
-        // A second job end the same day repeats the text: left out (DEV-1025).
-        assert!(AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job("again"))).is_err());
-        assert_eq!(refusals("PX-1"), 1);
+        // The same job end processed again repeats the text: left out (DEV-1025).
+        assert!(AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job("end-rules"))).is_err());
         assert_eq!(TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap().comments.len(), 1);
+        // A later job's end the same day is told on the ticket too (DEV-1352).
+        assert!(AutomationService::apply_job_event(&tasks_dir, "PX-1", AutomationEvent::JobCompleted, Some(job("again"))).is_err());
+        assert_eq!(refusals("PX-1", "again"), 1);
+        assert_eq!(TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap().comments.len(), 2);
 
         // The agent's recorded outcome.
         let outcome = crate::api_types::JobOutcome { job_id: "outcome".into(), status: Some("Done".into()), ..Default::default() };
@@ -5528,7 +5540,12 @@ mod pending_outcome_tests {
         let err = AutomationService::apply_job_event(&tasks_dir, "PX-2", AutomationEvent::JobCompleted, Some(job("outcome"))).unwrap_err();
         assert!(err.to_string().contains("PX-2 waits for its live step"), "{err}");
         AutomationService::apply_pending_outcomes(&tasks_dir);
-        assert_eq!(refusals("PX-2"), 1);
+        assert_eq!(refusals("PX-2", "outcome"), 1);
+        // The next job's recorded Done, refused again the same day (DEV-1352).
+        let outcome = crate::api_types::JobOutcome { job_id: "outcome-2".into(), status: Some("Done".into()), ..Default::default() };
+        crate::services::agent_active_jobs::record_outcome(&tasks_dir, &outcome).unwrap();
+        assert!(AutomationService::apply_job_event(&tasks_dir, "PX-2", AutomationEvent::JobCompleted, Some(job("outcome-2"))).is_err());
+        assert_eq!(refusals("PX-2", "outcome-2"), 1);
     }
 
     /// DEV-1201: a job that ends while its config can't be read keeps its
