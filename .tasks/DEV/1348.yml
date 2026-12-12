@@ -1,16 +1,16 @@
 title: A folder that names an instance also takes the instance's own agent.merge and server.public_url
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T00:46:16.197946+00:00
-modified: 2026-12-12T00:56:36.990137+00:00
+modified: 2026-12-12T01:12:19.594786+00:00
 relationships:
   related:
   - DEV-1303
   - DEV-1314
   - DEV-1349
+  - DEV-1347
 comments:
 - date: 2026-12-12T00:51:34.300591+00:00
   author: claude
@@ -89,8 +89,47 @@ comments:
     - Tests: `config_explain_test::a_folder_that_names_an_instance_does_not_take_its_merge_or_server` (fails on main by its asserts) and `named_instance_port_is_not_taken` (the DEV-1303 test reversed)
     - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok); `cargo nextest run -p lotar-lib --test integration -E 'test(/config_explain_test|instance|serve_port_resolution/)'`: 54 passed; `cargo nextest run -p lotar-core -E 'test(/instance/)'`: 15 passed; `git merge-tree` against main: no conflict
     - Minor, filed: [DEV-1349](https://lotar.pyxzl.net/task/DEV-1349) — `config validate` (`validate.rs:78`) still tells such a folder to move `agent.merge`/`server.*` from `~/.lotar` to the instance, where they no longer apply to it; the matching `serve.md` line too
+- date: 2026-12-12T01:08:26.715200+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1348` is in `main`.
+
+    - Rebase onto `main` changed nothing (`100ac110fc00`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `100ac110fc00`: https://github.com/localtaskrepo/lotar/actions/runs/48909411220
+    - Fast-forwarded `main` to `100ac110fc00`
+    - Amended the pending `.tasks` changes into the merged commit: `4d1fdf04269b`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[instance-inherit:agent.merge]`
+  report:
+    commits:
+    - hash: 4d1fdf042
+      what: DEV-1348 A folder that names an instance also takes the instance's own agent.merge and server.public_url
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48909411220'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48909411220'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/48909411220'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-12T01:12:09.392380+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 4d1fdf04269b2be82841226da183c23ef6a46d80
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aae32282ac7a63bbffc679d9af6830a26f09ddbdfe11fe458ad1d4ff1fdc45425
+releases:
+- 30
 description: |-
   Found in standards STD-837 (instance settings move from the home config into standards' `.tasks/config.yml`), lotar 0.16.15.
 
@@ -113,7 +152,6 @@ description: |-
   Waiting on this: the rollout of `instance:` to the unserved repos without their own `agent.merge` (autospec, harnessmux, onall, curator, domain-checker, mailgpg), standards rollout ticket.
 tags:
 - health
-- review-returned
 custom_fields:
   finding: instance-inherit:agent.merge
 history:
@@ -205,3 +243,42 @@ history:
   - field: tags
     old: health, review-returned, review-passed
     new: health, review-returned
+- at: 2026-12-12T01:08:28.302624+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending
+- at: 2026-12-12T01:12:08.971853+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-12T01:12:09.635701+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-12T01:12:10.254081+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-12T01:12:11.734338+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-12T01:12:19.136405+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-12T01:12:19.594786+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health

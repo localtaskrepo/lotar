@@ -482,3 +482,45 @@ fn test_config_validate_names_misplaced_automation_keys() {
         assert!(all.contains(" at line "), "{case}: {all}");
     }
 }
+
+/// DEV-1349: a folder that only names an instance doesn't take the instance's `agent.merge` and `server.*`
+/// (DEV-1348), so validate tells it to move those home settings to its own config, the others to the instance's.
+#[test]
+fn test_config_validate_named_instance_keeps_own_settings_in_the_folder() {
+    let temp_dir = TempDir::new().unwrap();
+    let hub = temp_dir.path().join("hub/.tasks");
+    let app = temp_dir.path().join("app/.tasks");
+    let home = temp_dir.path().join("home");
+    fs::create_dir_all(&hub).unwrap();
+    fs::create_dir_all(&app).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    fs::write(hub.join("config.yml"), "default:\n  project: HUB\n").unwrap();
+    fs::write(app.join("config.yml"), "instance: ../hub\n").unwrap();
+    fs::write(
+        home.join(concat!(".lo", "tar")),
+        "agent:\n  merge:\n    checks: [npm test]\n  worktree:\n    max_parallel_jobs: 2\nserver:\n  public_url: https://app.example.net\n",
+    )
+    .unwrap();
+
+    let output = Command::new(get_test_binary_path())
+        .args(["config", "validate"])
+        .current_dir(temp_dir.path().join("app"))
+        .env("HOME", &home)
+        .env_remove("LOTAR_TASKS_DIR")
+        .env_remove("LOTAR_INSTANCE_DIR")
+        .env_remove("RUST_TEST_THREADS")
+        .env_remove("LOTAR_TEST_MODE")
+        .env("LOTAR_IGNORE_HOME_CONFIG", "0")
+        .env_remove("LOTAR_TEST_SILENT")
+        .output()
+        .expect("Failed to execute command");
+    let all = format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+    let line = |key: &str| all.lines().find(|line| line.contains(&format!("instance setting '{key}'"))).unwrap_or_else(|| panic!("{key}: {all}")).to_string();
+
+    for key in ["agent.merge", "server.public_url"] {
+        let line = line(key);
+        assert!(line.contains("move it to this folder's") && line.contains("app/.tasks/config.yml"), "{line}\n{all}");
+    }
+    let gate = line("agent.worktree.max_parallel_jobs");
+    assert!(gate.contains("move it to the instance's") && gate.contains("hub/.tasks/config.yml"), "{gate}\n{all}");
+}

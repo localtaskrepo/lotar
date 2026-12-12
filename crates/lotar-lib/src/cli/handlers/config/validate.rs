@@ -75,11 +75,19 @@ impl ConfigHandler {
         if let Ok(home) = crate::config::persistence::load_home_config()
             && let Some(content) = dirs::home_dir().and_then(|dir| std::fs::read_to_string(dir.join(".lotar")).ok())
         {
-            let instance = crate::config::instance::serving(&resolver.path).or_else(|| crate::config::instance::layer_root(&resolver.path));
+            let served = crate::config::instance::serving(&resolver.path);
+            let instance = served.clone().or_else(|| crate::config::instance::layer_root(&resolver.path));
             if instance.is_some() || home.server_serve.is_some() {
                 let target = instance.as_deref().unwrap_or(&resolver.path).join("config.yml");
+                let own = resolver.path.join("config.yml");
                 for key in crate::config::instance::instance_settings_in(&content) {
-                    renderer.emit_warning(format_args!("Home config (~/.lotar) sets instance setting '{key}': move it to the instance's {}", target.display()));
+                    // A folder that only names the instance doesn't take these from it (DEV-1348).
+                    if served.is_none() && instance.is_some() && crate::config::instance::is_own_setting(key) {
+                        renderer.emit_warning(format_args!("Home config (~/.lotar) sets instance setting '{key}': move it to this folder's {}", own.display()));
+                    } else {
+                        renderer
+                            .emit_warning(format_args!("Home config (~/.lotar) sets instance setting '{key}': move it to the instance's {}", target.display()));
+                    }
                 }
             }
         }

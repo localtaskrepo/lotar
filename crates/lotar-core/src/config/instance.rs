@@ -283,6 +283,12 @@ pub fn layer_config(tasks_dir: &Path) -> Option<Result<GlobalConfig, ConfigError
     }
 }
 
+/// Whether the dotted [`INSTANCE_SETTINGS`] key is one of the [`OWN_SETTINGS`],
+/// which a folder that only names the instance doesn't take from it (DEV-1349).
+pub fn is_own_setting(key: &str) -> bool {
+    OWN_SETTINGS.contains(&key.replace('.', "_").as_str())
+}
+
 /// The keys the instance layer of `tasks_dir`'s config sets, matching [`layer_config`].
 pub fn layer_keys(tasks_dir: &Path) -> crate::config::resolution::LayerKeys {
     let Some(root) = layer_root(tasks_dir) else {
