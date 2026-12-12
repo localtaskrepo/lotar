@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-12T23:10:24.094678+00:00
+modified: 2026-12-13T06:53:32.300720+00:00
 relationships:
   related:
   - DEV-1365
@@ -117,14 +117,97 @@ comments:
       result: not_run
       reason: targeted UI review; no Rust change
     next: Rework the badge interactions, shared activity data and viewport bounds, then attach the missing or loaded screenshots and rerun targeted checks.
+- date: 2026-12-12T23:28:15.659931+00:00
+  author: claude
+  text: |-
+    All five review findings are fixed in `a0fc6d2f9` (amended, signed, not pushed).
+
+    - **(a) Search badge:** moved out of the shortened label in `view/components/CommandPalette.vue`. It is a button of its own, so clicking it opens the popover and leaves the result alone. A smoke test checks this; Escape closes the popover first, then the search.
+    - **(b) Keyboard and height:** `AgentActivityIndicator.vue` opens on keyboard focus, Tab reaches the job-log links, and Escape closes the popover and returns focus. The popover opens above or below the badge, whichever has more room, and scrolls inside. With nine jobs at 390×844 it is 746 px tall and stays on screen.
+    - **(c) Queue pauses:** each queued entry now carries `held_until`, set from its own hold (`agent_queue_service.rs`). The UI uses that instead of the ticket that started the pause. Tests cover one pause that holds several tickets and a ticket that only started a pause.
+    - **(d) Activity time and stall:** jobs now carry `last_activity_at`, the time of the last event that isn't a takeover or stall note. It is in `api_types.rs`, `view/api/types.ts` and `docs/openapi.json`. The job list keeps that event when it shortens logs (`agent_log_service.rs`), so the list and the detail agree. Reloads keep the stall warning and the newer message. Live events use the time the server sent them.
+    - **(e) Screenshots** (attached): `dev1362-before/after-board-*-390` with the In progress lane showing, and `after-board-popover-*-390`. At rest the board card looks the same as in 0.16.15, which already showed the robot icon; the new part is the popover. Also `before/after-search-*` with the task loaded and the badge visible, `after-search-popover-*`, and `after-popover-nine-jobs(-scrolled)-*-390`.
+  report:
+    commits:
+    - hash: a0fc6d2f9
+      what: review fixes amended into DEV-1362
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 644 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/job|queue|agent/)'
+      result: passed
+      reason: 409 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/openapi|status_feed|dev771/)'
+      result: passed
+      reason: 10 tests
+    - command: cargo clippy --workspace --all-targets -- -D warnings
+      result: passed
+    - command: npm run -s test:ui:agent (AgentActivityIndicator and related specs)
+      result: passed
+      reason: 452 tests
+    - command: npm run -s lint:frontend, oxlint, eslint, lint:gates
+      result: passed
+    - command: npm run -s test:smoke:quick:agent -- ui.agent-activity perf.budgets ui.keyboard-shortcuts ui.keyboard-access
+      result: passed
+      reason: 7 tests
+    - command: rustfmt --check and prettier --check on changed files
+      result: passed
+    - command: npm test, npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them on CI
+    next: Review a0fc6d2f9, then merge
+- date: 2026-12-13T06:16:16.047997+00:00
+  author: codex
+  text: |-
+    Review: blocking — a finished job can reappear, paused work can be hidden, and the popover can give an old message a new time.
+
+    - `view/composables/useAgentActivity.ts:154–165,203–206` — Chromium cleared the badge on `agent_job_completed`, then a delayed queue refresh brought it back as Working. Apply live events over in-flight snapshots, including removals. Test completion before a stale response arrives.
+    - `view/composables/useAgentActivity.ts:110–124,305–318` — the first queue entry suppresses every other entry for that ticket. Chromium showed only a queued merge when the same ticket also had a paused review. Keep distinct entries, deduplicate only those represented by a job, and apply the stated ranking. The queue popover also hardcodes a null model and often has no runner for profiles. Carry the resolved runner and model in the shared response.
+    - `view/composables/useAgentActivity.ts:212–240`, `crates/lotar-agent/src/services/agent_job_service/saved.rs:287–289` — a completed tool call left the displayed message unchanged but changed its time in Chromium from 12 minutes ago to 1 minute ago. Store and reconcile the timestamp of the displayed message, and use the same event-selection rule in snapshots and SSE.
+    - Reviewed the diff, main's history, owner decisions, and DEV-1358/1359/1365. Read the ticket images and captured both themes at 1920, 1440 and 390. At 390, the InProgress board tab showed the badges, and a nine-job search popover fit with internal scrolling. Tab reached Job log, Escape closed the popover, and tap kept search open. Scratch evidence is in `/private/tmp/dev1362-rereview`.
+    - The task list stayed at 15 requests and the board at 16. Badge smoke lost focus at `smoke/tests/ui.agent-activity.smoke.spec.ts:82` in the grouped run and passed alone. The checkout is clean.
+  report:
+    commits:
+    - hash: a0fc6d2f9
+      what: reviewed the amended live agent badge
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run -s build:smoke
+      result: passed
+    - command: npm run -s test:ui:agent -- view/__tests__/AgentActivityIndicator.spec.ts
+      result: passed
+      reason: 9 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent (activity, queue and event filters)
+      result: passed
+      reason: 6 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration (jobs and API filters)
+      result: passed
+      reason: 10 tests
+    - command: npm run -s test:smoke:quick:agent -- ui.agent-activity perf.budgets ui.keyboard-shortcuts ui.keyboard-access
+      result: failed
+      reason: 6 passed, badge keyboard-focus assertion failed under load
+    - command: npm run -s test:smoke:quick:agent -- ui.agent-activity
+      result: passed
+      reason: isolated rerun
+    - command: Chromium interaction and screenshots
+      result: failed
+      reason: stale jobs, mixed queue entries and message time
+    - command: Full suites
+      result: not_run
+      reason: merge CI owns them
+    next: Fix snapshot ordering, preserve each queue entry and its details, and keep the timestamp paired with its message. Add regression coverage and put the load-sensitive badge smoke in the serial wall-clock group.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afafd7d4f272c1b06621210dbe1f1b3053aa075179c3aad5a419be1fd1b06eb43
 - attachment: dev1362-after-board-dark-1440.7de97552ead734b7b7fa1fab23e0c696.png
 - attachment: dev1362-after-board-dark-1920.09c9664667f2002062fca1cf69a42cad.png
-- attachment: dev1362-after-board-dark-390.c53e6a6cf5fd70a978f8cb49022562e5.png
+- attachment: dev1362-after-board-dark-390.5ccc4f07d094811c52a0e40b1ce01a91.png
 - attachment: dev1362-after-board-light-1440.bffcd8655e583e3977b814da6164e68c.png
 - attachment: dev1362-after-board-light-1920.662ade697904e174b7214c49ee7d4bb0.png
-- attachment: dev1362-after-board-light-390.ae9010aaeed39a16ca9fc4be6247ee06.png
+- attachment: dev1362-after-board-light-390.66956e7372ea6f39ee8e62727ed7aeb3.png
 - attachment: dev1362-after-calendar-dark-1440.b9257c87fa99e33a81da4b754d1ec02a.png
 - attachment: dev1362-after-calendar-dark-1920.8b4e9b6247b477f1f1f12cfc3206a659.png
 - attachment: dev1362-after-calendar-dark-390.e6d6b91c94bcde7db91c934de5c98f27.png
@@ -161,12 +244,12 @@ references:
 - attachment: dev1362-after-releases-light-1440.b98046565d50975135d69ba1dcf202c2.png
 - attachment: dev1362-after-releases-light-1920.e39500a9835633b05a36be6f080e31ee.png
 - attachment: dev1362-after-releases-light-390.ba2b75ad270be46e06dc56231d53531f.png
-- attachment: dev1362-after-search-dark-1440.961a4f29701685a7f6798c70be282c07.png
-- attachment: dev1362-after-search-dark-1920.a021472d2df8c60159ddf0445b4131d5.png
-- attachment: dev1362-after-search-dark-390.88a4752cabcf5b2b0f07b687cbf73964.png
-- attachment: dev1362-after-search-light-1440.12670b12fa805b3b9d6c1ecadc420439.png
-- attachment: dev1362-after-search-light-1920.ef6ba6af1690f664b4e1a890b087846b.png
-- attachment: dev1362-after-search-light-390.3337e28ef99a8c0cf926cff5dfac6675.png
+- attachment: dev1362-after-search-dark-1440.864795b0de710b2b34cb267a7cbc3346.png
+- attachment: dev1362-after-search-dark-1920.d0cd7bdaeb3d428dcca523dae16fdc24.png
+- attachment: dev1362-after-search-dark-390.aaa0623d8bc75ad0fcfa91c72a8ac25f.png
+- attachment: dev1362-after-search-light-1440.ca1a2f8fab505f3f9e5cc355522c918c.png
+- attachment: dev1362-after-search-light-1920.3c53a24f6c8f037ce2c9808bc0d97a8b.png
+- attachment: dev1362-after-search-light-390.5fc57bc0992ee9b3c3ad5194c134ef1b.png
 - attachment: dev1362-after-sprints-dark-1440.bee977cdd79e8fc638cd97b0bc45e38c.png
 - attachment: dev1362-after-sprints-dark-1920.860cc5f880cdc3d0160e9c159e68fb35.png
 - attachment: dev1362-after-sprints-dark-390.85b1c78a35bd24f4f6fb3b2a944f8a00.png
@@ -207,12 +290,12 @@ references:
 - attachment: dev1362-before-releases-light-1440.0ee6628653f222e904cc1e4b7f584aa9.png
 - attachment: dev1362-before-releases-light-1920.254b140b9c03b085648d2a8c703bc5b9.png
 - attachment: dev1362-before-releases-light-390.bf99a41603b5279e0a6d991c9bbe5a57.png
-- attachment: dev1362-before-search-dark-1440.ac20dfa67f087e7d546715fbbc483083.png
-- attachment: dev1362-before-search-dark-1920.0bf8f2cbcc8a1f7aa7ac45d0b6b0b89e.png
-- attachment: dev1362-before-search-dark-390.d925a460b6bf963a41c026b7103e281d.png
-- attachment: dev1362-before-search-light-1440.ef2fc22d15e75b0b7e2b57d4274753c4.png
-- attachment: dev1362-before-search-light-1920.d72483eccead39cf8ddcaad3f27d97a7.png
-- attachment: dev1362-before-search-light-390.fe8a2f54f1c67405fe5317e26bc01f77.png
+- attachment: dev1362-before-search-dark-1440.f395eac42fa6bc8b52e1018284b69709.png
+- attachment: dev1362-before-search-dark-1920.c31824533bec378af2c2de36e2d4a8c5.png
+- attachment: dev1362-before-search-dark-390.b601703faed815a63b54b06ea4bce482.png
+- attachment: dev1362-before-search-light-1440.e593fd62e552871853e1cd86e4c98043.png
+- attachment: dev1362-before-search-light-1920.1d42b63d2a6eb38009e34179099cf51f.png
+- attachment: dev1362-before-search-light-390.72756234fd1ffcff4909d9cbbb69179a.png
 - attachment: dev1362-before-sprints-dark-1440.f55abd73797e91134d7aa27fcc284603.png
 - attachment: dev1362-before-sprints-dark-1920.be1ce5b564452a1df6c2772eaae2492d.png
 - attachment: dev1362-before-sprints-dark-390.2f24cfa3ecb197199097770e16712deb.png
@@ -221,6 +304,21 @@ references:
 - attachment: dev1362-before-sprints-light-390.47edd002cc367af8bdad4d0273675616.png
 - attachment: dev1362-design-directions.18454848757a9f7d6efd50effebaa3f7.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6819b1fd73e71ead57f68ffddacdc8ada27139b79845dad38fd0a163b43690d0
+- attachment: dev1362-before-board-dark-390.87c0e722072606bfa68581ebf8c0208a.png
+- attachment: dev1362-before-board-light-390.30e79d5754a96ae4259baecc2b0943be.png
+- attachment: dev1362-after-board-popover-dark-390.5b95a75ad11dc7c859d2d5124d22a51c.png
+- attachment: dev1362-after-board-popover-light-390.04fa850e44c376359d7667e2860f6520.png
+- attachment: dev1362-after-popover-nine-jobs-dark-390.2dd2a673fbea33d515d33331bb213497.png
+- attachment: dev1362-after-popover-nine-jobs-light-390.8faa0330cf943cfca131f6406333bf11.png
+- attachment: dev1362-after-popover-nine-jobs-scrolled-dark-390.33a84098352de54e084f33f210a4e458.png
+- attachment: dev1362-after-popover-nine-jobs-scrolled-light-390.9f8267cbe7eb6c06eec6f3334ab1002c.png
+- attachment: dev1362-after-search-popover-dark-1440.c32d9546592bdaf54d3375f5ae3d610f.png
+- attachment: dev1362-after-search-popover-dark-1920.29d479d59728965da326f729d6479e77.png
+- attachment: dev1362-after-search-popover-dark-390.49efefddd8652b8539ad34169c38ab61.png
+- attachment: dev1362-after-search-popover-light-1440.b626a53ade41c06e95a035e7982fe832.png
+- attachment: dev1362-after-search-popover-light-1920.9b1d90c9ea514b693ca6a96449ec55b4.png
+- attachment: dev1362-after-search-popover-light-390.5edf704eb52b17c9d230bfa460f2c6e1.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab312762c43c57e1318974adf512b8878dfa91450b602f8a4017edb457df90f9e
 description: |-
   Part 4 of DEV-1358. The owner, 2026-12-12: "we should make sure that we show active information on tickets that are currently being worked on. I think we already show a little Android icon on tickets in some places, that was a great addition."
 
@@ -244,6 +342,7 @@ tags:
 - web-ui
 - ui
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-12T19:32:28.891260+00:00
   actor: claude
@@ -827,3 +926,258 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6819b1fd73e71ead57f68ffddacdc8ada27139b79845dad38fd0a163b43690d0
+- at: 2026-12-12T23:27:54.705932+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-board-dark-390.5ccc4f07d094811c52a0e40b1ce01a91.png
+- at: 2026-12-12T23:27:54.766801+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-after-board-dark-390.c53e6a6cf5fd70a978f8cb49022562e5.png
+- at: 2026-12-12T23:27:54.859396+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-board-light-390.66956e7372ea6f39ee8e62727ed7aeb3.png
+- at: 2026-12-12T23:27:54.910733+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-after-board-light-390.ae9010aaeed39a16ca9fc4be6247ee06.png
+- at: 2026-12-12T23:27:55.013663+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-before-board-dark-390.87c0e722072606bfa68581ebf8c0208a.png
+- at: 2026-12-12T23:27:55.103534+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-before-board-light-390.30e79d5754a96ae4259baecc2b0943be.png
+- at: 2026-12-12T23:27:55.202398+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-board-popover-dark-390.5b95a75ad11dc7c859d2d5124d22a51c.png
+- at: 2026-12-12T23:27:55.297580+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-board-popover-light-390.04fa850e44c376359d7667e2860f6520.png
+- at: 2026-12-12T23:27:55.392334+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-popover-nine-jobs-dark-390.2dd2a673fbea33d515d33331bb213497.png
+- at: 2026-12-12T23:27:55.488163+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-popover-nine-jobs-light-390.8faa0330cf943cfca131f6406333bf11.png
+- at: 2026-12-12T23:27:55.577258+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-popover-nine-jobs-scrolled-dark-390.33a84098352de54e084f33f210a4e458.png
+- at: 2026-12-12T23:27:55.665638+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-popover-nine-jobs-scrolled-light-390.9f8267cbe7eb6c06eec6f3334ab1002c.png
+- at: 2026-12-12T23:27:55.764810+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-dark-1440.864795b0de710b2b34cb267a7cbc3346.png
+- at: 2026-12-12T23:27:55.816306+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-after-search-dark-1440.961a4f29701685a7f6798c70be282c07.png
+- at: 2026-12-12T23:27:55.918436+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-dark-1920.d0cd7bdaeb3d428dcca523dae16fdc24.png
+- at: 2026-12-12T23:27:55.971354+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-after-search-dark-1920.a021472d2df8c60159ddf0445b4131d5.png
+- at: 2026-12-12T23:27:56.065017+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-dark-390.aaa0623d8bc75ad0fcfa91c72a8ac25f.png
+- at: 2026-12-12T23:27:56.139866+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-after-search-dark-390.88a4752cabcf5b2b0f07b687cbf73964.png
+- at: 2026-12-12T23:27:56.235057+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-light-1440.ca1a2f8fab505f3f9e5cc355522c918c.png
+- at: 2026-12-12T23:27:56.291054+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-after-search-light-1440.12670b12fa805b3b9d6c1ecadc420439.png
+- at: 2026-12-12T23:27:56.393319+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-light-1920.3c53a24f6c8f037ce2c9808bc0d97a8b.png
+- at: 2026-12-12T23:27:56.450821+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-after-search-light-1920.ef6ba6af1690f664b4e1a890b087846b.png
+- at: 2026-12-12T23:27:56.544513+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-light-390.5fc57bc0992ee9b3c3ad5194c134ef1b.png
+- at: 2026-12-12T23:27:56.596260+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-after-search-light-390.3337e28ef99a8c0cf926cff5dfac6675.png
+- at: 2026-12-12T23:27:56.686465+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-before-search-dark-1440.f395eac42fa6bc8b52e1018284b69709.png
+- at: 2026-12-12T23:27:56.740271+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-before-search-dark-1440.ac20dfa67f087e7d546715fbbc483083.png
+- at: 2026-12-12T23:27:56.835011+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-before-search-dark-1920.c31824533bec378af2c2de36e2d4a8c5.png
+- at: 2026-12-12T23:27:56.888874+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-before-search-dark-1920.0bf8f2cbcc8a1f7aa7ac45d0b6b0b89e.png
+- at: 2026-12-12T23:27:56.993723+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-before-search-dark-390.b601703faed815a63b54b06ea4bce482.png
+- at: 2026-12-12T23:27:57.051863+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-before-search-dark-390.d925a460b6bf963a41c026b7103e281d.png
+- at: 2026-12-12T23:27:57.160547+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-before-search-light-1440.e593fd62e552871853e1cd86e4c98043.png
+- at: 2026-12-12T23:27:57.216787+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-before-search-light-1440.ef2fc22d15e75b0b7e2b57d4274753c4.png
+- at: 2026-12-12T23:27:57.314742+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-before-search-light-1920.1d42b63d2a6eb38009e34179099cf51f.png
+- at: 2026-12-12T23:27:57.367276+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-before-search-light-1920.d72483eccead39cf8ddcaad3f27d97a7.png
+- at: 2026-12-12T23:27:57.459997+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-before-search-light-390.72756234fd1ffcff4909d9cbbb69179a.png
+- at: 2026-12-12T23:27:57.509545+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:dev1362-before-search-light-390.fe8a2f54f1c67405fe5317e26bc01f77.png
+- at: 2026-12-12T23:27:57.598192+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-popover-dark-1440.c32d9546592bdaf54d3375f5ae3d610f.png
+- at: 2026-12-12T23:27:57.690269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-popover-dark-1920.29d479d59728965da326f729d6479e77.png
+- at: 2026-12-12T23:27:57.799701+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-popover-dark-390.49efefddd8652b8539ad34169c38ab61.png
+- at: 2026-12-12T23:27:57.898649+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-popover-light-1440.b626a53ade41c06e95a035e7982fe832.png
+- at: 2026-12-12T23:27:57.994407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-popover-light-1920.9b1d90c9ea514b693ca6a96449ec55b4.png
+- at: 2026-12-12T23:27:58.098829+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:dev1362-after-search-popover-light-390.5edf704eb52b17c9d230bfa460f2c6e1.png
+- at: 2026-12-12T23:28:32.823748+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T05:52:34.089127+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:52:34.535697+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T06:16:18.454869+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, review-returned, review-blocked
+- at: 2026-12-13T06:16:32.949323+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-returned, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice
+- at: 2026-12-13T06:53:30.350515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:53:32.300720+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab312762c43c57e1318974adf512b8878dfa91450b602f8a4017edb457df90f9e

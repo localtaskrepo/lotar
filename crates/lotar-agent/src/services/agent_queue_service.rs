@@ -5362,7 +5362,7 @@ mod tests {
 
     /// DEV-986: a headless review whose provider is held more than a day
     /// runs on its profile's usage fallback at once, also one paused on a
-    /// usage limit; under a shorter hold it waits for its reviewer.
+    /// usage limit; under a hold of an hour it waits for its reviewer.
     #[test]
     fn a_review_held_longer_than_a_day_runs_on_its_fallback() {
         let dir = tempdir().unwrap();
@@ -5394,8 +5394,8 @@ mod tests {
         let review = |ticket: &str| AgentQueueEntry { agent: "review-after-claude".into(), ..entry(ticket) };
 
         AgentQueueService::enqueue(&tasks_dir, review("TEST-1").request()).unwrap();
-        AgentQueueService::hold_provider(&tasks_dir, "codex", &after(2)).unwrap();
-        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "a 2 h hold keeps the review for codex");
+        AgentQueueService::hold_provider(&tasks_dir, "codex", &after(1)).unwrap();
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "a 1 h hold keeps the review for codex");
         let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
         assert!(queue.pending[0].waits_for.contains("codex usage hold"), "{:?}", queue.pending[0].waits_for);
 
@@ -5419,16 +5419,47 @@ mod tests {
         assert!(taken[0].fallback.is_none(), "no hold: the regular route");
 
         // Paused on codex's usage limit for a week, with no hold: it moves
-        // now; paused for two hours, it waits for the reset.
+        // now; paused for an hour, it waits for the reset.
         let paused = AgentQueueEntry { not_before: Some(after(24 * 7)), ..review("TEST-3") };
         AgentQueueService::requeue_first(&tasks_dir, &paused).unwrap();
         let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
         assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-3"]);
         assert!(taken[0].fallback.is_some());
         settle_taken(&tasks_dir, &taken[0], None).unwrap();
-        let paused = AgentQueueEntry { not_before: Some(after(2)), ..review("TEST-3") };
+        let paused = AgentQueueEntry { not_before: Some(after(1)), ..review("TEST-3") };
         AgentQueueService::requeue_first(&tasks_dir, &paused).unwrap();
         assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty());
+    }
+
+    /// DEV-1371: a review whose provider's hold ends in under a day, but
+    /// more than 2 h from now, runs on its fallback; it doesn't wait for the
+    /// hold's last day.
+    #[test]
+    fn a_review_held_more_than_two_hours_runs_on_its_fallback() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            "agents:\n  review-after-claude:\n    runner: codex\n    model: gpt-6.2-sol\n    usage_fallback:\n      provider: claude\n      model: opus\n",
+        )
+        .unwrap();
+        std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
+        std::fs::write(
+            tasks_dir.join("TEST/1.yml"),
+            "title: Review\nstatus: Reviewing\npriority: High\ntype: Bug\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+        )
+        .unwrap();
+        let after = |hours: i64| jiff::Timestamp::now().saturating_add(jiff::SignedDuration::from_hours(hours)).unwrap().to_rfc3339();
+        AgentQueueService::enqueue(&tasks_dir, AgentQueueEntry { agent: "review-after-claude".into(), ..entry("TEST-1") }.request()).unwrap();
+
+        AgentQueueService::hold_provider(&tasks_dir, "codex", &after(23)).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"]);
+        let fallback = taken[0].fallback.clone().expect("a 23 h hold moves the review to its fallback");
+        assert_eq!((fallback.provider.as_str(), fallback.model.as_str()), ("claude", "opus"));
     }
 
     /// DEV-835: a login pause holds only the jobs on its provider, beside a

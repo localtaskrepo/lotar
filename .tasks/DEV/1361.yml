@@ -1,11 +1,10 @@
 title: 'Research: fewer model-specific agent profiles (named models, one review profile, extends)'
-status: Merging
+status: Done
 priority: Medium
 type: Research
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T19:32:23.814376+00:00
-modified: 2026-12-12T22:56:44.914562+00:00
+modified: 2026-12-12T23:17:26.921207+00:00
 relationships:
   related:
   - DEV-1208
@@ -251,6 +250,33 @@ comments:
       result: not_run
       reason: Markdown-only decision record
     next: Merge the decision record
+- date: 2026-12-12T23:17:18.705209+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1361` is in `main`.
+
+    - Rebased `agent/DEV-1361` onto `main` (`3a0bdb0ed9df`): `edb7f954a1b8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `edb7f954a1b8`: https://github.com/localtaskrepo/lotar/actions/runs/49038207471
+    - Fast-forwarded `main` to `edb7f954a1b8`
+    - Amended the pending `.tasks` changes into the merged commit: `484121f9486b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 484121f94
+      what: 'DEV-1361 Research: fewer model-specific agent profiles (named models, one review profile, extends)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49038207471'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49038207471'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49038207471'
+- date: 2026-12-12T23:17:20.153042+00:00
+  author: claude
+  text: 'Merged; its question is answered already, so nothing waits for the owner: Done.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c38ab24b5b723d309f7da1f7112df7000f3d8f68b766ea74b80bb0ed546216d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae270234a0d4b5c8a2d28cc30ae12ed87933b4f4045df8c88d93be62535181ca9
@@ -450,3 +476,23 @@ history:
   - field: tags
     old: agent, review-passed
     new: agent
+- at: 2026-12-12T23:17:19.826973+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-12T23:17:20.953573+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-12-12T23:17:26.921207+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox

@@ -5,7 +5,7 @@ type: Epic
 reporter: claude
 assignee: '@fix'
 created: 2026-12-12T19:31:49.730858+00:00
-modified: 2026-12-12T20:10:59.599174+00:00
+modified: 2026-12-13T00:04:50.991543+00:00
 relationships:
   related:
   - DEV-1208
@@ -21,6 +21,7 @@ relationships:
   - DEV-1365
   - DEV-1366
   - DEV-1367
+  - DEV-1373
 comments:
 - date: 2026-12-12T19:31:50.789521+00:00
   author: automation
@@ -96,3 +97,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"children":["DEV-1367"]}'
+- at: 2026-12-13T00:04:50.991543+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1373"]}'

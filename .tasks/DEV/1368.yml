@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-12T20:38:20.333004+00:00
-modified: 2026-12-12T20:57:10.117567+00:00
+modified: 2026-12-13T06:45:35.233593+00:00
 relationships:
   related:
   - DEV-1208
@@ -39,20 +39,129 @@ comments:
       result: not_run
       reason: the merge runs them on CI
     next: 'Review 9e2ff3855; DEV-1369 (extends) also edits AgentProfileDetail and resolution.rs: whoever lands second rebases'
+- date: 2026-12-13T06:11:30.445701+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - **The queue can send a review to its author.** Reproduced with `fix_provider: antigravity`, a held Codex review profile, and Antigravity as its only fallback. The queue launched the local `agy` stub. `crates/lotar-agent/src/services/agent_job_service/api.rs:143` selects the fallback before applying `avoid_author`, then `api.rs:154` sets `req.provider`, which bypasses the check at `api.rs:227`. Apply the exclusion before queue holds and slots select a route, and distinguish a caller's explicit provider from one chosen by the queue.
+    - **Named models can use the wrong runner.** `crates/lotar-agent/src/services/agent_job_service/profile.rs:95` and `:101` look up raw runner spellings. A queued `agy` fallback launched on Antigravity with `model-default` instead of its configured `antigravity: gemini-exact`. Also, `crates/lotar-lib/src/routes/agents.rs:28` reports the Claude model for `runner: claude, provider: codex`, while job startup switches to Codex before resolving it. Use the canonical effective runner in both paths.
+    - **Config output disagrees about env overrides.** Global `config show --explain` reports the override, but `config show --project TEST --full --explain` and `config show --format json` report the configured ID. Plain global output shows the override without its variable. Share effective values and provenance across formats and scopes. See `crates/lotar-core/src/config/source_labels.rs:227` and `crates/lotar-lib/src/cli/handlers/config/render.rs:47`, `:328`.
+    - **The config REST contract is incomplete.** `GET /api/config/show` and `/api/config/inspect` emit `agent_models` through `crates/lotar-lib/src/services/config_service.rs:40` and `:109`. The corresponding config types in `view/api/types.ts:1553` and schemas in `docs/openapi.json:5385` omit it. Document the string and per-runner map forms on the config endpoints.
+    - **A long override variable pushes Run offscreen at 390 px.** With `LOTAR_MODEL_CLAUDE_OPUS_EXTENDED_CONTEXT_REVIEW`, the Profiles table widened the page to 627 px in both themes. Scrolling down reached Profiles, but its Run column was beyond the right edge. Wrap the model and source labels inside the profile cell in `view/components/AgentProfilesTable.vue:176`. Reviewer captures are in `/tmp/lotar-dev1368-visual.AtdAPa/stress-{light,dark}-390.png`.
+    - Read the ticket, fix handoff, related work and owner decision, rollout ticket `STD-955`, help/API contract, diff, and main's history for touched files. Inspected the 12 attached before/after screenshots and captured the Agents page in both themes at 1920, 1440, and 390 px, with viewport-height mobile shots. Lint, 729 targeted Rust tests, and both targeted smoke tests passed. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 9e2ff3855
+      what: reviewed named models and avoid_author
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace (agent and changed config filters)
+      result: passed
+      reason: 729 tests, one slow
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'agent.models|guides setting up'
+      result: passed
+      reason: 2 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge CI runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: merge CI runs the full suite
+    next: Fix the routing, model resolution, config output and mobile layout. Add regressions at the queue worker, CLI and browser entry points.
+- date: 2026-12-13T06:37:13.973653+00:00
+  author: claude
+  text: |-
+    Fixed all five review findings; amended into `f1620d17f`.
+
+    - **Queue sent a review to its author:** `avoid_author` now applies wherever a provider is picked: `preflight`, `queue_route` (before a hold or full slot picks a fallback) and the job's start. With every entry on the author's provider, the held review waits for its own. At start, only the queue entry's own provider counts as the run's `--provider`; a fallback the queue set doesn't bypass the check (`api.rs`, `profile.rs` `avoid_ticket_author`). New queue test `a_held_review_never_falls_back_to_its_fix_authors_provider`, which fails without the fix (it took the `agy` entry).
+    - **Wrong runner for named models:** `resolve_model_with` looks up the canonical runner (`agy` → `antigravity`, `t3code` → `t3`). The Agents route uses the new `profile_model`, which switches the runner by `provider` first (`runner: claude, provider: codex` → codex entry). Tests cover both, plus `agy` → `gemini-exact` in the queue test.
+    - **Config output disagreed:** `ResolvedConfig::effective_agent_models` applies `LOTAR_MODEL_<NAME>`. `config show` YAML and JSON use it in both scopes, and project scope now gets the `agent.models.<name>` labels. Plain output marks an override `# (LOTAR_MODEL_SOL)`. `/api/config/show` and `/inspect` return the effective values. `config_explain_test` covers global, `--project TEST --full`, plain and both JSON forms.
+    - **REST contract:** `agent_models` added to the config type in `view/api/types.ts` (new `AgentModelName`) and to `ResolvedConfigCompletion` in `docs/openapi.json`, with both forms (string and per-runner map).
+    - **Run offscreen at 390 px:** the profile settings label wraps (`overflow-wrap: anywhere` in `AgentProfilesTable.vue`). The smoke test now sets `LOTAR_MODEL_CLAUDE_OPUS_EXTENDED_CONTEXT_REVIEW` and checks at 390 px that Run and the page stay inside 390 px. Without the CSS fix it fails at 619 px. Replaced `agents-after-{light,dark}-390.png` with captures of this case. The reviewer's stress workspace now measures Run's right edge at 357 px in both themes.
+    - Docs: `docs/help/agent.md` covers runner spellings, effective values in every format and scope, and fallback selection under `avoid_author`.
+  report:
+    commits:
+    - hash: f1620d17f
+      what: named models and avoid_author, review findings fixed (amended 9e2ff3855)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-agent) | package(lotar-core) | test(/config|agents_profiles|agent_profiles|openapi|api_types/)'
+      result: passed
+      reason: 1219 tests
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'agent.models|guides setting up'
+      result: passed
+      reason: 2 tests
+    - command: npm test
+      result: not_run
+      reason: merge CI runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: merge CI runs the full suite
+    next: Review again
+- date: 2026-12-13T06:45:24.690090+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - **An early failed or paused fix leaves a stale author.** `crates/lotar-agent/src/services/agent_job_service/finalize.rs:710` writes job status and runs end rules without updating `fix_provider`. This path also handles `RunEnd::Failed` at `run.rs:843`. A Codex `fix` that failed worktree setup left `fix_provider: antigravity` on the fixture ticket. Record the provider through both finalizers before end rules, retaining the cancellation guard.
+    - **The queue resolves a fallback model twice.** `crates/lotar-agent/src/services/agent_job_service/profile.rs:102` resolves the fallback, then `api.rs:161` copies its ID into the request and `api.rs:195` resolves it as a fresh model name. With `gem: gemini-exact` and `gemini-exact: gemini-different`, the queued `agy` fallback recorded `gemini-different`. Carry the resolved ID through dispatch without another lookup, and test the worker path where an ID is also a name.
+    - **A T3 review waits for its excluded author's provider.** `crates/lotar-agent/src/services/agent_job_service/api.rs:137` applies `avoid_author` before learning the project default at `:141`. With the local T3 stub defaulting to Codex, `fix_provider: codex`, and Claude available, the worker left the review waiting on a two-hour Codex hold. Apply the default provider before filtering and before reserving a route so the first allowed provider takes the job.
+    - **T3's project default overwrites a named run model.** `crates/lotar-agent/src/services/agent_job_service/api.rs:207` applies the selection after model resolution. With a provider gate and no explicit T3 provider, `--model named` resolved to `requested-t3-model`, but the started job reported `project-default`. Use the default for missing settings and preserve the resolved requested model through launch.
+    - Reviewed the amended diff, touched-file history on main, help and REST contracts, ticket comments, related tickets, and the provider decision and rollout. Inspected the 12 attached screenshots and captured the Agents page again in both themes at all three widths, including 390 px viewport shots. Scrolling down to Profiles reached Run at 357 px in both themes. Lint, 1,219 targeted Rust tests, and both browser smoke tests passed. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: f1620d17f
+      what: reviewed amended named-model and avoid_author implementation
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'package(lotar-agent) | package(lotar-core) | test(/config|agents_profiles|agent_profiles|openapi|api_types/)'
+      result: passed
+      reason: 1219 tests
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'agent.models|guides setting up'
+      result: passed
+      reason: 2 tests
+    - command: Agents Playwright screenshots
+      result: passed
+      reason: light and dark at 1920, 1440, and 390 px
+    - command: Isolated job and queue reproductions
+      result: failed
+      reason: four behaviors below
+    - command: npm test
+      result: not_run
+      reason: merge CI runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: merge CI runs the full suite
+    next: Fix end-of-job provider recording, resolve queued models once, and apply T3 defaults before author exclusion while preserving explicit models
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba487c272dcc11f3062bdf31747db5506816bedb49d5bc31227cb17010531879
 - attachment: agents-after-dark-1440.0e00f76eb1110fbc5a106389b1ff97dc.png
 - attachment: agents-after-dark-1920.7f07f0ed4a6ee0fc365fda02f009eddb.png
-- attachment: agents-after-dark-390.5dad6c02c69504481de430a218d7a3a4.png
+- attachment: agents-after-dark-390.4abd1fb2a13f84f2de6c16396fa6ce1d.png
 - attachment: agents-after-light-1440.a01831b6aa288610e903f72810790062.png
 - attachment: agents-after-light-1920.300e61b7a73a092adec3771765231692.png
-- attachment: agents-after-light-390.ce050bc9bed2ded609cc3b0dc1785782.png
+- attachment: agents-after-light-390.09e51b466bbec56908a3530a44a5eb95.png
 - attachment: agents-before-dark-1440.1276cb52ecd1ca5ee222add66e71758a.png
 - attachment: agents-before-dark-1920.98e3d992bf60573b0a19b9e3be0ad98d.png
 - attachment: agents-before-dark-390.8297b316153b86d8a06db8705dade1e5.png
 - attachment: agents-before-light-1440.49a53f145522a83e977d0e573e148d91.png
 - attachment: agents-before-light-1920.03f4ee99fe95cdd86a156eab1ee94a5d.png
 - attachment: agents-before-light-390.a9c07bc2eedee57db1dad92761ec12db.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af92926ac9c3d995e2495a2f9625540a96eec103efe354115908fb4a25d63c184
 description: |-
   One review profile that never reviews its author's provider, plus named models in config, so model switches are one line and the 14 `review-*-after-<provider>` profiles and their regexes can go. Options A and B of DEV-1361; the owner chose "c (All three, extends: included)", 2026-12-12 (DEV-1361, INBOX-3698). Option C (`extends:`) is DEV-1369.
 
@@ -77,6 +186,8 @@ tags:
 - agent
 - backend
 - ui
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-12T20:38:22.136666+00:00
   actor: claude
@@ -184,3 +295,83 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T05:52:01.244828+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:52:01.414237+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T06:11:38.942095+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, backend, ui
+    new: agent, backend, ui, review-blocked
+- at: 2026-12-13T06:11:48.723945+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: agent, backend, ui, review-blocked
+    new: agent, backend, ui, review-returned
+- at: 2026-12-13T06:22:01.293633+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:22:40.042863+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af92926ac9c3d995e2495a2f9625540a96eec103efe354115908fb4a25d63c184
+- at: 2026-12-13T06:37:02.418531+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-light-390.09e51b466bbec56908a3530a44a5eb95.png
+- at: 2026-12-13T06:37:02.468799+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-light-390.ce050bc9bed2ded609cc3b0dc1785782.png
+- at: 2026-12-13T06:37:02.595426+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-after-dark-390.4abd1fb2a13f84f2de6c16396fa6ce1d.png
+- at: 2026-12-13T06:37:02.642630+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:agents-after-dark-390.5dad6c02c69504481de430a218d7a3a4.png
+- at: 2026-12-13T06:37:32.911863+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T06:45:28.966813+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, backend, ui, review-returned
+    new: agent, backend, ui, review-returned, review-blocked
+- at: 2026-12-13T06:45:35.233593+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: agent, backend, ui, review-returned, review-blocked
+    new: agent, backend, ui, review-returned, review-returned-twice

@@ -1,11 +1,11 @@
 title: 'All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
-status: Reviewing
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-12T20:39:51.044650+00:00
+modified: 2026-12-13T06:53:36.282864+00:00
 relationships:
   related:
   - DEV-1359
@@ -56,6 +56,104 @@ comments:
 
     - Keep both parts: DEV-1365's `liveAt`/`liveDelay()` limit, the `pendingIds` → `dirty` path for a query that isn't exact, and the `settleAwaitedEntities()` call in `runQueryRefresh`'s `finally`; plus this ticket's `window` (`QueryOptions`, the `#window=` key, the single request, `exact = !window && …`).
     - What changes: a page refetch after a live update starts at most once a second. That's fine for the task list.
+- date: 2026-12-13T05:57:45.083807+00:00
+  author: codex
+  text: |-
+    Review: blocking. Pagination cuts the download, but three cases fail on the list.
+
+    - `view/pages/TasksList.vue:987` — The offset clamp runs only in `applyFilter`. Deleting the sole row on page 2 via another session left `offset=50`, no pager and `51–50 / 50`. Reconcile offsets after successful live refreshes too, including a total of zero.
+    - `view/pages/TasksList.vue:969` — The URL and range change before the page handle. Holding config while loading page 2 displayed all 50 page-1 rows under `51–51 / 51`. Switch the handle or clear its rows with the offset change, before awaiting config. The error and Retry worked after the request failed.
+    - `view/pages/TasksList.vue:1106` — A page-1 selection keeps Bulk actions enabled on page 2. Select all there reported two targets for one visible row. Scope bulk targets and the displayed selection to the shown page.
+    - Reviewed the ticket, related work, main history and screenshots. On 8,800 fixture tickets, the branch used one list request versus nine and showed first rows in 818–884 ms on the latest repeat. The run still made 14 API calls. The 10-call all-projects budget in `smoke/tests/perf.budgets.smoke.spec.ts` comes from DEV-1359 (`c16a48656`), so verify it with both changes present.
+  report:
+    commits:
+    - hash: 97845617e
+      what: reviewed server-side task-list pagination
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts TasksList useTaskStore useTaskTableState
+      result: passed
+      reason: 132 tests
+    - command: npm run lint:frontend, lint:js, fmt:js:check, lint:gates:js
+      result: passed
+    - command: Playwright task-list navigation, Retry, SSE, bulk and CSV
+      result: failed
+      reason: reproduced the three findings above
+    - command: Playwright light and dark screenshots, 1920/1440/390
+      result: passed
+      reason: reviewed both sets and verified the before/after attachment hashes
+    - command: Local standards-sized fixture, 1280/390
+      result: passed
+      reason: one list request; latest first rows 818–884 ms
+    - command: Live standards server with this build and the all-projects smoke budget
+      result: not_run
+      reason: this build is local and DEV-1359 supplies the budget entry
+    - command: Rust lint and full test/smoke suites
+      result: not_run
+      reason: frontend-only review; full suites run at merge
+    next: Fix the page transition, live offset correction and bulk scope. Add regressions, then verify the all-projects perf budget with DEV-1359.
+- date: 2026-12-13T06:04:15.581118+00:00
+  author: claude
+  text: |-
+    Fixed all three review findings; amended as `e7debfd59`.
+
+    - The review read HEAD `97845617e` (it quotes that code).
+    - Empty page after a live update: the offset clamp is now `reconcileOffset()` in `view/pages/TasksList.vue`. It runs after every load and on a `totalCount` watcher once the page is loaded, so a live update that empties page 2 loads the last page. With no rows left it loads page 1 (offset 0).
+    - Old rows under the new range: `applyFilter` now adopts the new page's query together with the offset change, before the URL update and `refreshConfig`. While config loads, the list shows the new page's loader or its rows, never page 1's.
+    - Bulk selection: `carriedSelection` is removed. Switching to another page's query drops selected ids that aren't on that page. `scopedSelection` counts only the shown page's rows, as "Done when" says.
+    - Tests in `view/__tests__/TasksList.counts.spec.ts`: the pager test now expects page 1's selection to be dropped on page 2. There are new tests for config held during a page change and for a live update that empties the last page (and then empties the list). All three fail on `97845617e`.
+  report:
+    commits:
+    - hash: e7debfd59
+      what: page query switches with the offset, offset reconciled after live updates, selection scoped to the shown page
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TasksList view/__tests__/useTaskStore
+      result: passed
+      reason: 123 tests; the 3 changed/new tests fail on 97845617e
+    - command: npm run lint
+      result: passed
+    - command: browser repro of the three review cases
+      result: not_run
+      reason: covered by the new component tests
+    - command: perf budget with DEV-1359's spec
+      result: not_run
+      reason: DEV-1359 not on main
+    next: Review again
+- date: 2026-12-13T06:24:23.404884+00:00
+  author: codex
+  text: |-
+    Review: blocking. Two task-list cases fail on `e7debfd59`, and the standards timing target remains unverified under normal load.
+
+    - `view/pages/TasksList.vue:91` — Select a row and delete it from another session. After SSE refresh, the badge said `Selected 1 of 48` with zero checked rows and Bulk actions disabled. It counts raw IDs and still advertises cross-page selection. Prune IDs when the shown rows change and use the same page scope for the badge, accessible label and actions.
+    - `view/pages/TasksList.vue:649` — Opening `/?offset=999999999999999999999999` sends `offset=1e+24`. The API rejects it and Retry repeats the error, so the last page never loads. Bound the URL offset to a safe decimal integer before requesting the page, then clamp against the returned total.
+    - Read the ticket, related work, main history and attached screenshots (the fix records identical before/after images). Captured and inspected both themes at 1920, 1440 and 390 px. Browser checks confirmed page navigation, live last-page clamping, the loader and Retry, and full CSV export.
+    - Against the 8,800-ticket fixture, HEAD made one list call. With DEV-1359 `5bb46102f` added in scratch, the fixture made 10 API calls at both widths, meeting the count budget. The combined build took 5.9 s and 5.8 s on the live standards backend during high host load, so I could not confirm the 1 s target.
+  report:
+    commits:
+    - hash: e7debfd59
+      what: reviewed HEAD
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/TasksList view/__tests__/useTaskStore
+      result: passed
+      reason: 123 tests
+    - command: three pagination regressions on 97845617e
+      result: failed
+      reason: reproduced all three expected failures
+    - command: Playwright task-list scenarios
+      result: failed
+      reason: stale selection after SSE and large URL offsets
+    - command: standards first rows under 1 s
+      result: failed
+      reason: 5.9 s at 1280 px and 5.8 s at 390 px with DEV-1359, during high host load
+    - command: full perf smoke spec and full suites
+      result: not_run
+      reason: measured the all-projects entry against the combined build and left full suites to merge
+    next: Fix the selection and offset cases, then repeat the standards timing and DEV-1359 budget under normal load
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
 - attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
@@ -65,6 +163,7 @@ references:
 - attachment: DEV-1363-tasks-all-light-1920-after.b6887480b432096eede09abccf6f5476.png
 - attachment: DEV-1363-tasks-all-light-390-after.1bcadae94e79bd496041e3fa8975469a.png
 - attachment: DEV-1363-tasks-all-page2-light-1440-after.b1a789c0e96364338d1ed4a5fbce91f3.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd7517a9683e9e292c96f0f2dfee1f2bda3902db22d99b1964be27396586dec9
 description: |-
   Found by DEV-1359 on standards (7,500 tickets, 8 projects): `/` without a project asks `/api/tasks/list` for every ticket, 1000 per page, 7 pages, 6.3-7.4 MB. First rows show after 1.8 s at 1280 px and 2.3-4.8 s at 390 px; the first page alone is 1.1 MB.
 
@@ -85,6 +184,8 @@ tags:
 - web-ui
 - perf
 - ui
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-12T20:10:50.889781+00:00
   actor: claude
@@ -167,3 +268,69 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T05:51:31.492969+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:51:31.751297+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T05:57:49.504506+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf, ui
+    new: web-ui, perf, ui, review-blocked
+- at: 2026-12-13T05:57:54.261687+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, ui, review-blocked
+    new: web-ui, perf, ui, review-returned
+- at: 2026-12-13T06:01:03.514209+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:01:06.007317+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd7517a9683e9e292c96f0f2dfee1f2bda3902db22d99b1964be27396586dec9
+- at: 2026-12-13T06:04:31.934717+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T06:24:32.349528+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned
+    new: web-ui, perf, ui, review-returned, review-blocked
+- at: 2026-12-13T06:24:41.236754+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-blocked
+    new: web-ui, perf, ui, review-returned, review-returned-twice
+- at: 2026-12-13T06:53:36.282864+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress

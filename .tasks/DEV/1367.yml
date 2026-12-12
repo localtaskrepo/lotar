@@ -3,9 +3,9 @@ status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-12T20:10:59.271509+00:00
-modified: 2026-12-12T20:40:13.982750+00:00
+modified: 2026-12-13T06:42:43.919562+00:00
 relationships:
   related:
   - DEV-1359
@@ -64,6 +64,105 @@ comments:
 - date: 2026-12-12T20:40:13.982750+00:00
   author: automation
   text: 'T3 Code ran the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A083eaa6d7c31065a179a46f4e289ff679e11c4f4fefca655007e5b4b366cb662 of the job job-20261212T201100.584Z-62 again, beside the running job job-20261212T203613.359Z-69. lotar stopped it: a ticket runs one thread at a time, none while it is Blocked.'
+- date: 2026-12-13T05:57:09.945778+00:00
+  author: codex
+  text: |-
+    Review: blocking. The backlog can omit open tasks, use fewer than 100 done slots, and carry a raised limit into another project.
+
+    - `view/utils/sprintTaskLoading.ts:73` caps all matching tickets. Open and sprint tickets take slots from done backlog tickets already fetched separately. The new test at `view/__tests__/sprintTaskLoading.spec.ts:49` expects 80 of 300 done backlog tickets when 20 sprint tickets are newer. Page and count done backlog matches directly, then merge in the complete open and sprint results.
+    - `view/pages/SprintsList.vue:1974` and `view/utils/sprintTaskLoading.ts:65` exclude the union of done labels across projects. If a shared status is done in one project and open in another, a successful exclusion can hide older open tickets in the latter and count them as done. Apply each project's own policy when selecting open and done tickets. DEV-1355's server change allows exclusions for project-only labels and does not resolve this policy mismatch.
+    - `view/pages/SprintsList.vue:2869` resets only when the route differs from the local project. The filter picker sets the local project first. At 390 px I clicked **Load older** below the backlog, opened **Filters**, and switched STD to INBOX. The first INBOX newest request still used `limit=200`. Reset on the effective project change and test the picker plus an SSE refresh.
+    - `view/pages/SprintsList.vue:2014` clears the rows but keeps the previous count if the newest request fails. A forced 503 after **Load older** showed “Backlog is clear” beside the stale count of 756. Keep the last successful rows and count together with the error, or clear both for the failed load.
+    - First backlog row on the local standards copy was 831–932 ms at 1280 px and 1540–1548 ms at 390 px in repeat runs. The phone result missed 1 s. Remeasure on standards after the query is corrected.
+    - Read the ticket and fix comment, DEV-1355/1359/1358, owner guidance, the diff and recent main history. Checked all 12 attached before/after shots and captured and read fresh light/dark shots at 1920, 1440 and 390 px, including phone viewport and full-page shots. The new component test failed on main for the expected missing 100-row request. Targeted checks passed on the branch. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 2e5675764
+      what: reviewed Sprints backlog paging
+    checks:
+    - command: worktree.ts create
+      result: passed
+    - command: targeted Vitest SprintsList, sprintTaskLoading, useCompletionPolicy
+      result: passed
+      reason: 112 tests
+    - command: baseline SprintsList DEV-1367 case
+      result: failed
+      reason: expected red on main, missing 100-row request
+    - command: frontend typecheck, oxlint, ESLint, Prettier and JS gates
+      result: passed
+    - command: build:web, cargo build --bins and four targeted sprint smoke specs
+      result: passed
+      reason: 19 smoke tests
+    - command: Chromium review on standards copy
+      result: failed
+      reason: project reset, newest request error state and 390 px timing
+    - command: full lint, test and smoke suites
+      result: not_run
+      reason: targeted review checks only
+    next: Fix the backlog query, project reset and error state, then rerun the desktop and phone timing on standards
+- date: 2026-12-13T06:31:11.689305+00:00
+  author: claude
+  text: |-
+    Review findings fixed: done backlog gets its own 100 slots, per-project done statuses, limit resets on any project change, failed load clears the count.
+
+    - **Slots** (`view/utils/sprintTaskLoading.ts`): the newest-first request now asks only for done tickets (`status=<done labels>`, `sort_by=modified`). Sprint tickets in it are already loaded and take no backlog slot. The 100 newest done backlog tickets always load, and the count is exact. The unit test now expects 5 open + 20 sprint + 100 done.
+    - **Per-project policy**: "done" now means a status that every project in scope calls done. The open request excludes only those statuses, so a status that is done in STD but open in OPS loads in full and isn't counted. This also avoids the 400 for project-only statuses. New test: `treats a status as done only where every project in scope calls it done`.
+    - **Project reset** (`view/pages/SprintsList.vue`): `refreshTasks` resets the limit whenever the project in effect changes, which covers the route and the filter picker. Live refreshes keep a raised limit. A component test covers Load older, then an SSE `task_updated` (keeps 200), then the picker switching to OTH (first request at 100).
+    - **Failed done request**: rows and the "older done" count now clear together, and the error toast shows. Covered by the same test and checked in the browser with a forced 503 at 390 px.
+    - **Timing**: STD first row 819–885 ms at 1280 and 390 px (2 requests, 227 KB). The review measured 1.54 s at 390 px. All projects (STD + INBOX): 1.8 s, 529 KB, with each INBOX-wide request taking 0.8–1.4 s on the debug build. The ticket's 1 s budget is for the STD page.
+    - A user status filter narrows the done request; with only open statuses selected, the done request is skipped.
+    - Help: `docs/help/sprints.md`.
+  report:
+    commits:
+    - hash: aae9e1bb6
+      what: done backlog paged by its own query, per-project done statuses, limit reset on the project in effect, count cleared on failure
+    checks:
+    - command: npx vitest SprintsList*, sprintTaskLoading, useCompletionPolicy
+      result: passed
+      reason: 116 tests
+    - command: lint:frontend (vue-tsc, smoke tsc), oxlint, eslint, prettier check
+      result: passed
+    - command: build:web, cargo build --bins, 4 sprint UI smoke specs
+      result: passed
+      reason: 19 tests
+    - command: Playwright timing on a standards copy (debug build)
+      result: passed
+      reason: STD first row 819-885 ms at 1280 and 390 px
+    - command: full lint, test and smoke suites
+      result: not_run
+      reason: the merge runs them
+    next: Review again
+- date: 2026-12-13T06:42:33.797175+00:00
+  author: codex
+  text: |-
+    Review: blocking. All-projects paging still skips some done tickets in the count, and the newest request can download hundreds of extra backlog rows.
+
+    - `view/utils/sprintTaskLoading.ts:53` makes done status the intersection of project policies. On the standards copy, the all-projects open response returned all 27 STD backlog tickets in `WontDo`; the newest request and older count considered only `Done`. With disjoint policies it loads everything even when every policy is known. Use each project's done policy, then select and count the newest 100 done backlog rows across the scope. The test at `view/__tests__/sprintTaskLoading.spec.ts:60` currently expects the incorrect behavior.
+    - `view/utils/sprintTaskLoading.ts:104` increases the newest query by every loaded done sprint ticket. With 300 newer done backlog tickets and 300 older done sprint tickets, the loader fetched all 300 backlog tickets and discarded 200 locally. With 100 newest done tickets referencing a missing sprint, it filled all 100 slots with rows the backlog cannot display (`view/pages/SprintsList.vue:1556`). Restrict the newest query and its total to tickets with no sprint membership.
+    - `view/utils/sprintTaskLoading.ts:95` waits for every open and sprint page before requesting the newest done rows. Repeat navigations on the local standards copy usually took 0.82–0.89 s, but the first desktop navigation took 1.33 s. Fresh Chromium contexts on the busy machine took 1.95–6.43 s at 1280 px and 1.43–2.05 s at 390 px. Run the backlog-only request alongside the other queries and recheck the 1 s budget on standards under normal load.
+    - Read the ticket and its prior reviews, DEV-1355/1359/1358, the owner decisions, the branch diff and recent main history. Checked all 12 attached screenshots and fresh light/dark shots at 1920, 1440 and 390 px, including phone viewport and full-page shots. At 390 px, **Load older** reduced the count by 100, **Filters → Project** reset the limit to 100, and forced open/newest 503s exercised fallback and error handling. The SSE limit test passed. The prior review confirmed the component regression test failed on main. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: aae9e1bb6
+      what: reviewed Sprints backlog paging rework
+    checks:
+    - command: worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- SprintsList sprintTaskLoading useCompletionPolicy
+      result: passed
+      reason: 116 tests
+    - command: npm run build:smoke and four targeted sprint smoke specs
+      result: passed
+      reason: 19 tests
+    - command: Chromium review on local standards copy and focused loader cases
+      result: failed
+      reason: done backlog scope and fresh-load timing
+    - command: full unit and smoke suites
+      result: not_run
+      reason: merge checks
+    next: Query only done backlog matches using each project’s own completion policy, then verify the cap and first-load timing
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A083eaa6d7c31065a179a46f4e289ff679e11c4f4fefca655007e5b4b366cb662
 - attachment: DEV-1367-sprints-backlog-dark-1440-after.1156461f9820ac6ffd0eeb2adcd6e9e7.jpg
@@ -78,6 +177,7 @@ references:
 - attachment: DEV-1367-sprints-backlog-light-1920-before.983ab5d31f49588f5b6245714861fdbe.jpg
 - attachment: DEV-1367-sprints-backlog-light-390-after.795bc22a1fe8310e041dab117879addb.jpg
 - attachment: DEV-1367-sprints-backlog-light-390-before.3f093fdbcf02b6d4f24b73a76f665da2.jpg
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf214e946ed15f3e44e50df7deef51028d8e00bd148034771140b3820b0f94ea
 description: |-
   Found by DEV-1359 on standards: the Sprints page asks for every STD ticket (950 KB-2 MB, 1000 per page; DEV-1359 made the pages load in parallel) to show the unassigned backlog 50 rows at a time. First data 1.3 s at 1280 px, 2.3 s at 390 px.
 
@@ -94,6 +194,8 @@ tags:
 - web-ui
 - perf
 - ui
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-12T20:11:00.305131+00:00
   actor: claude
@@ -191,3 +293,63 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T05:51:39.430470+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:51:40.008557+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T05:57:10.668994+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf, ui
+    new: web-ui, perf, ui, review-blocked
+- at: 2026-12-13T05:57:20.322873+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, ui, review-blocked
+    new: web-ui, perf, ui, review-returned
+- at: 2026-12-13T06:21:09.029583+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:21:39.755590+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aaf214e946ed15f3e44e50df7deef51028d8e00bd148034771140b3820b0f94ea
+- at: 2026-12-13T06:31:31.167123+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T06:42:38.089497+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned
+    new: web-ui, perf, ui, review-returned, review-blocked
+- at: 2026-12-13T06:42:43.919562+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-blocked
+    new: web-ui, perf, ui, review-returned, review-returned-twice

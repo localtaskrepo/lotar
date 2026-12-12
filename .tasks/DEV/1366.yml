@@ -1,14 +1,17 @@
 title: automation/show answers 1.1 MB on Automations and 552 KB on Config
-status: Reviewing
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-12T20:10:57.244302+00:00
-modified: 2026-12-12T22:21:42.286705+00:00
+modified: 2026-12-13T06:46:25.665281+00:00
 relationships:
+  blocks:
+  - DEV-1374
   related:
   - DEV-1359
+  - DEV-1374
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:35:34.724013+00:00
@@ -77,9 +80,54 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Review, then merge
+- date: 2026-12-13T06:13:39.196090+00:00
+  author: codex
+  text: |-
+    Review: blocking. The response meets the size target, but still emits an unset action map, adds a CI time gate, and lacks the fix's before/after screenshots.
+
+    - `crates/lotar-agent/src/automation/types.rs:130`: a rule with `name: Draft` and `enabled: false` and no `on` comes back from `GET /api/automation/show` with `on: {}`. Omit the default action map and add this case to the round-trip test.
+    - `smoke/tests/perf.budgets.smoke.spec.ts:78` and `:238`: the new row also fails release CI when the warm median exceeds 200 ms after the 2× margin. Comment #3 approves only the gzipped size target. Make this row size-only.
+    - `view/pages/AutomationView.vue:83`, `view/pages/ConfigView.vue:303`: the fix comments and related tickets have no before/after sets for these editors. Attach both sets in light and dark at 1920, 1440 and 390 px. I read my own after captures in `/tmp/lotar-review-1366-rskhkE`. On mobile I opened Advanced YAML on Automations and used Config's Automation section. Each showed one YAML box for equal rules. The API still returned the inherited YAML when it differed.
+    - On an isolated copy of standards' rules, the installed binary sent 183,286 B gzipped and the review release binary sent 67,381 B. The release response was byte-identical across repeated requests. The smoke fixture passed at 71.9 KiB. The current-rules smoke assertion failed on the installed binary as expected.
+    - Reviewed `7ae005e75`, the diff and touched-file history on `main`, the ticket and related work, repo guidance, and the owner decision. The Rust, TypeScript, OpenAPI and help contracts agree. The budget change's fix comment lacks the `Predicts`, `Must not change` and `Check on` lines.
+    - Filed DEV-1374 for the gzip helper's error path, which leaves the smoke promise pending on an unexpected encoding.
+  report:
+    commits:
+    - hash: 7ae005e75
+      what: reviewed automation YAML compaction, response contract and wire-size budget
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent --cargo-profile dev -E 'test(automation)'
+      result: passed
+      reason: 105 tests
+    - command: cargo nextest run --cargo-profile dev (OpenAPI, REST contract, automation no-op filters)
+      result: passed
+      reason: 14 tests
+    - command: npm run test:ui -- (AutomationView and ConfigView dialogs, sections and alias specs)
+      result: passed
+      reason: 23 tests
+    - command: npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts tests/api.automation.smoke.spec.ts tests/ui.automation.smoke.spec.ts
+      result: passed
+      reason: 19 tests on release binary; local timings reported only
+    - command: Installed-binary API smoke countercheck
+      result: failed
+      reason: expected pre-fix failure on duplicate effective_yaml
+    - command: Chromium after screenshots
+      result: passed
+      reason: both editors, 1920, 1440, 390 px in light and dark
+    - command: Full suites
+      result: not_run
+      reason: merge job runs them
+    next: Omit default empty action maps, enforce the approved size limit alone, and attach before/after UI evidence for re-review.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03c8562fc0e135c6361bad150d025f04d285484994029158a30987bcf35f7b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d70ec243b1190e8ae59025f524f6705aa81b496054437dc89a9d869885a9ef
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cadea2c43ab37914ed7293d92ecf9b61f1bb34151116ee4024072d59ed69517
 description: |-
   Found by DEV-1359 on standards: `/api/automation/show` is 1.1 MB on the Automations page and 552 KB on Config, where only the rules (a few KB of YAML) are shown. Automations settles in 3.7 s at 1280 px.
 
@@ -98,6 +146,7 @@ description: |-
 tags:
 - web-ui
 - perf
+- review-returned
 history:
 - at: 2026-12-12T20:10:58.101153+00:00
   actor: claude
@@ -160,3 +209,49 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T05:52:06.928452+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:52:07.221314+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T06:08:13.594187+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1374"]}'
+- at: 2026-12-13T06:13:44.431425+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf
+    new: web-ui, perf, review-blocked
+- at: 2026-12-13T06:13:50.970538+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, review-blocked
+    new: web-ui, perf, review-returned
+- at: 2026-12-13T06:46:09.295903+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1374"]}'
+- at: 2026-12-13T06:46:23.978587+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:46:25.665281+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0cadea2c43ab37914ed7293d92ecf9b61f1bb34151116ee4024072d59ed69517

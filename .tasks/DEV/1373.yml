@@ -1,0 +1,201 @@
+title: 'Dependencies page shows first data after 28 s on standards: /api/relationships/graph takes 28 s'
+status: Reviewing
+priority: High
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-13T00:04:50.372323+00:00
+modified: 2026-12-13T06:46:10.260217+00:00
+relationships:
+  related:
+  - DEV-1359
+  parent: DEV-1358
+comments:
+- date: 2026-12-13T00:14:36.817125+00:00
+  author: claude
+  text: |-
+    Graph on standards' data: 31 s → 0.76 s (STD), 0.80 s (INBOX), same output.
+
+    - Cause (profiled with `sample`): `graph()` ran `inspect()` over the whole workspace, which looked up **every** cross-repo reference (`lotar:DEV-…`, thousands in STD+INBOX) via `external_tasks::resolve`, once per mention, then kept only the ~100 shown tasks' issues. Each lookup re-parsed `~/.lotar` (19 KB, agent profiles) in `repo_tasks_dir`. It grew with the tickets and the home config, hence 0.3 s → 28 s.
+    - Fix in `crates/lotar-tasks/src/services/relationships.rs`: `cross_repo_issues` takes a scope (graph: the shown nodes; check/repair: the project) and resolves each `(root, repo:ID)` once, with each repo's tasks folder read once (`external_tasks::resolve_with`).
+    - Output check: `lotar task relationships graph --project STD --format json` byte-identical before/after.
+    - Budget: `graph_and_check_look_up_each_shown_other_repo_ticket_once` pins the lookup count (deterministic, no wall clock); old code: 12, new: 2.
+    - No overlap with main (`git merge-tree` clean); no T3 thread on the same files.
+  report:
+    commits:
+    - hash: 90b0e8b64
+      what: graph/check look up other repos' tickets only for shown tasks, each once
+    checks:
+    - command: cargo nextest run -p lotar-tasks relationship
+      result: passed
+      reason: 89 tests
+    - command: cargo nextest run --workspace integration relationship/cross-repo/conformance modules
+      result: passed
+      reason: 33 tests
+    - command: npm run lint
+      result: passed
+    - command: new test fails on old code
+      result: passed
+      reason: 12 lookups vs 2
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: standards server timing
+      result: not_run
+      reason: the server changes only after a release; measured locally on standards' data
+    next: Review, then merge; after the next release re-time /api/relationships/graph?project=STD on 10.0.0.10:19305
+- date: 2026-12-13T06:01:53.324380+00:00
+  author: codex
+  text: |-
+    Review: blocking. A graph can still look up the same external ticket twice in one request.
+
+    - `crates/lotar-tasks/src/services/relationships.rs:1194` keys the ticket cache by the referring task's root. If two shown tasks in sibling roots inherit the same absolute `repos` entry and both reference `other:AA-1`, each root misses the cache and reads the same ticket. Resolve the repo binding per source root, then reuse ticket reads by destination tasks folder and canonical ID. Add a budget case with two source roots sharing a destination and keep coverage for roots that override the same alias to different destinations.
+    - Reviewed `90b0e8b64` against main, the ticket, DEV-1358, DEV-1359 and the CLI/API help. The saved `sample2.txt` profile confirms the old path through `cross_repo_issues` and `repo_tasks_dir`. The fix log shows the single-root budget failed on old code with 12 lookups against a budget of 2.
+    - On standards' data, the installed CLI took 52.85 s. The local build took 1.92 s on its first run and 0.68–0.70 s on three repeats. STD JSON was byte-identical. Both builds returned the same truncation diagnostic.
+    - Lint, 89 relationship tests and 33 integration tests passed. The local Dependencies page rendered in both themes at 1920, 1440 and 390 px. On mobile I opened it with **Show diagram**. The patch changes only Rust services and tests.
+  report:
+    commits:
+    - hash: 90b0e8b64
+      what: reviewed relationship lookup scoping and deduplication
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-tasks relationship
+      result: passed
+      reason: 89 tests
+    - command: cargo build --bin lotar and targeted workspace integration nextest
+      result: passed
+      reason: 33 tests after rebuilding the stale CLI binary
+    - command: local STD graph timing and JSON comparison
+      result: passed
+      reason: 0.68–0.70 s on three repeat runs, byte-identical output
+    - command: Dependencies Playwright on demo data
+      result: passed
+      reason: light and dark at 1920, 1440 and 390 px
+    - command: full suites and deployed standards timing
+      result: not_run
+      reason: full suites run at merge and deployment waits for release
+    next: Deduplicate graph ticket reads across source roots that resolve to the same destination and add a multi-root lookup budget test.
+- date: 2026-12-13T06:45:55.899569+00:00
+  author: claude
+  text: |-
+    Review finding fixed: sibling roots that share a repo now read its ticket once.
+
+    - Review read `90b0e8b64`, which was HEAD: fixed, amended into `3a6f42a2c`.
+    - `resolve_once` in `crates/lotar-tasks/src/services/relationships.rs`: each root's repo binding is read once (keyed by root and repo name), then each ticket once per destination tasks folder (canonical path) and `repo:ID`. The repo name stays in the key because the unresolved reason names it.
+    - New test `sibling_roots_sharing_a_repo_look_up_its_ticket_once`: the workspace root and a sibling root both point `other` at the same folder, and a third root points `other` somewhere else. Result: 2 lookups and only `DD-1` unresolved. Keyed by root, as before, it was 3, so the test fails on the old keying.
+    - Standards' data: `graph --project STD` took 0.61 s and `INBOX` 0.69 s. Both JSON outputs are byte-identical to a `90b0e8b64` build.
+  report:
+    commits:
+    - hash: 3a6f42a2c
+      what: graph and check look up each other-repo ticket once per destination folder
+    checks:
+    - command: 'cargo nextest run -p lotar-tasks --lib (relationship, external, look_up: 91 tests)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: graph --project STD/INBOX on standards' data, JSON vs 90b0e8b64
+      result: passed
+      reason: byte-identical, 0.61 s / 0.69 s
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec943ba7254b6e6f1de0a5f073862cce91e001d1a35c8cebd7947d872529adcb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A364ce9b493f2d576f8776720bbedf38a69c0e7b5ddc48a7fdaef059c775f5879
+description: |-
+  Found in the DEV-1359 rework measurement (2026-12-12), on the standards server (`10.0.0.10:19305`, 1 agent job running).
+
+  - `curl /api/relationships/graph?project=STD`: 28.2 s, 108 KB. `?project=INBOX`: 28.0 s, 100 KB. Same on every try.
+  - The same server answers `/api/tasks/list?project=STD&limit=50` in 0.15 s, and the first DEV-1359 round measured the graph at 0.3-0.8 s earlier the same day.
+  - The Dependencies page shows first data at 27-28 s at 1280 and 390 px on both main and DEV-1359, so the web UI isn't the cause: the server is.
+
+  ## Done when
+  - [ ] The cause is named in a comment, with the profile that shows it.
+  - [ ] `/api/relationships/graph` (and `lotar task relationships graph`) looks up other repos' tickets only for the tasks it returns, each distinct ticket once per request; `/api/relationships/check` and repair with a project only for that project's tasks.
+  - [ ] The graph's nodes, edges and issues stay the same as before for the same data (`external_unresolved` warnings of shown tasks still appear).
+  - [ ] A test pins the number of lookups (a deterministic budget, not wall-clock) and fails on the old code.
+  - [ ] `graph --project STD` on standards' data answers in under 1 s with a local build (measured; the standards server itself changes only after a release).
+tags:
+- web-ui
+- perf
+- review-returned
+history:
+- at: 2026-12-13T00:04:51.699838+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T00:04:59.309487+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T00:05:01.295165+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aec943ba7254b6e6f1de0a5f073862cce91e001d1a35c8cebd7947d872529adcb
+- at: 2026-12-13T00:11:05.754798+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -1 lines
+- at: 2026-12-13T00:14:51.904312+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T05:52:39.402878+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:52:39.570011+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T06:01:56.539128+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf
+    new: web-ui, perf, review-blocked
+- at: 2026-12-13T06:02:00.879102+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, review-blocked
+    new: web-ui, perf, review-returned
+- at: 2026-12-13T06:37:57.818496+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:37:59.590325+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A364ce9b493f2d576f8776720bbedf38a69c0e7b5ddc48a7fdaef059c775f5879
+- at: 2026-12-13T06:46:10.260217+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

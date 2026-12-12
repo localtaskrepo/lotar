@@ -1,11 +1,11 @@
 title: 'Web UI performance review: measure every page at desktop and phone width, fix the worst, budget each page'
-status: InProgress
+status: Reviewing
 priority: High
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-12T19:32:18.377841+00:00
-modified: 2026-12-12T23:06:36.070810+00:00
+modified: 2026-12-13T06:39:05.548322+00:00
 relationships:
   related:
   - DEV-1341
@@ -16,6 +16,7 @@ relationships:
   - DEV-1366
   - DEV-1367
   - DEV-1362
+  - DEV-1373
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:11:29.336052+00:00
@@ -117,6 +118,211 @@ comments:
       result: not_run
       reason: targeted local smoke used the debug binary
     next: Make post-mutation reads fresh, make the budget wait for rendered data, and complete the standards table and Sprints baseline.
+- date: 2026-12-13T00:05:53.990899+00:00
+  author: claude
+  text: |-
+    Before/after on standards, at 1280 and 390 px: requests and repeats drop on every list page, and first data is under 1 s everywhere except tasks-all and dependencies (both have child tickets).
+
+    - Setup: `main` web build against `c16a48656` web build, both through a proxy to the standards server (`10.0.0.10:19305`), 1 agent job running, cold load, Chromium.
+    - Cells show before→after. first = page data visible (ms), settled = no `/api/` for 2 s (ms), long = long tasks >50 ms, DOM = element count.
+
+    | page | px | req | KB | repeats | first | settled | long | DOM |
+    |---|---|---|---|---|---|---|---|---|
+    | tasks | 1280 | 14→9 | 996→968 | 5→0 | 566→575 | 1081→738 | 0 | 1977 |
+    | tasks | 390 | 14→9 | 996→968 | 5→0 | 737→383 | 982→479 | 0 | 1989 |
+    | tasks-all | 1280 | 38→34 | 6415→6400 | 4→0 | 1737→1437 | 2231→1609 | 0 | 2126 |
+    | tasks-all | 390 | 25→21 | 6368→6354 | 4→0 | 1608→1471 | 1941→1873 | 0 | 2138 |
+    | boards | 1280 | 15→9 | 996→968 | 5→0 | 767→596 | 1239→976 | 0 | 1539→1516 |
+    | boards | 390 | 15→9 | 996→968 | 5→0 | 679→563 | 947→900 | 0 | 577 |
+    | sprints | 1280 | 19→11 | 1052→1025 | 4→0 | 1906→450 | 2068→854 | 0 | 1137 |
+    | sprints | 390 | 19→11 | 1052→1025 | 4→0 | 1272→498 | 1764→640 | 0 | 1133 |
+    | releases | 1280 | 9→6 | 181→175 | 2→0 | 454→450 | 410→446 | 0 | 771 |
+    | releases | 390 | 9→6 | 176→175 | 2→0 | 959→463 | 476→385 | 0 | 767 |
+    | calendar | 1280 | 13→8 | 968→954 | 4→0 | 577→491 | 588→488 | 0 | 2698 |
+    | calendar | 390 | 13→8 | 968→954 | 4→0 | 592→554 | 591→551 | 0 | 2694 |
+    | dependencies | 1280 | 10→8 | 93→92 | 2→0 | 29781→27471 | 29778→27467 | 0 | 4190 |
+    | dependencies | 390 | 10→8 | 93→92 | 2→0 | 27673→28029 | →28025 | 0 | 2398 |
+    | insights | 1280 | 12→9 | 5299→5286 | 3→0 | 653→579 | 653→577 | 0 | 415 |
+    | insights | 390 | 12→9 | 5299→5286 | 3→0 | 591→599 | 591→596 | 0 | 411 |
+    | agents | 1280 | 8 | 91 | 0 | 630→449 | 664→448 | 0 | 1064→1061 |
+    | agents | 390 | 8 | 91 | 0 | 346→442 | 345→444 | 0 | 1057 |
+    | automations | 1280 | 7 | 1150 | 0 | 230→288 | 226→284 | 1 (60→64 ms) | 3902 |
+    | automations | 390 | 7 | 1150 | 0 | 207→230 | 197→227 | 1 (59→63 ms) | 3898 |
+    | sync | 1280 | 11→8 | 165→83 | 2→0 | 240→189 | 356→171 | 0 | 221 |
+    | sync | 390 | 11→8 | 165→83 | 2→0 | 292→174 | 416→155 | 0 | 217 |
+    | scan | 1280 | 5 | 42 | 0 | 333→177 | 329→175 | 0 | 232 |
+    | scan | 390 | 5 | 42 | 0 | 132→149 | 130→146 | 0 | 228 |
+    | config | 1280 | 8→7 | 646→605 | 1→0 | 196→289 | 242→326 | 0 | 1159 |
+    | config | 390 | 8→7 | 646→605 | 1→0 | 310→279 | 329→317 | 0 | 1155 |
+    | task panel | 1280 | 19→16 | 122→108 | 3→0 | 312→346 | 635→500 | 0 | 862 |
+    | task panel | 390 | 19→16 | 122→108 | 3→0 | 272→332 | 490→444 | 0 | 858 |
+
+    - Cold load vs agent-driven: the table counts only cold-load requests. Agent-driven (SSE) refreshes were measured separately, 60 s after settle at 1280, with 1 job running. They're the same before and after: 1 `config/show` (13 KB) on the list pages, and 4 `/api/jobs` refreshes (70 KB) on Agents. SSE refetch storms with many jobs: DEV-1365.
+    - Over 1 s after the fix: tasks-all 1.4-1.5 s (one request per project: [DEV-1363](https://lotar.pyxzl.net/task/DEV-1363)). dependencies 27-28 s because `/api/relationships/graph` takes 28 s on the server, on main too: [DEV-1373](https://lotar.pyxzl.net/task/DEV-1373) (new).
+    - Size, not time: insights 5.2 MB [DEV-1364](https://lotar.pyxzl.net/task/DEV-1364), automation/show 1.1 MB [DEV-1366](https://lotar.pyxzl.net/task/DEV-1366), sprints Done loading [DEV-1367](https://lotar.pyxzl.net/task/DEV-1367).
+    - Times under 1 s vary about ±150 ms between runs on a shared server. Counts, KB and repeats are exact.
+- date: 2026-12-13T00:06:15.630300+00:00
+  author: claude
+  text: |-
+    All four review findings are fixed, amended into `c16a48656` (signed, not pushed).
+
+    - **Stale list after project creation** (`client.ts`, `useProjects.ts`): shared in-flight GETs now live in `view/api/sharedGets.ts`. A POST answer, an SSE change event, and `forgetRecentProjects()` forget them, so the refresh starts a new GET. A generation counter keeps a superseded projects load out of the cache. Tests use the real client and a held-open response: `useProjects.freshAfterChange.spec.ts`, `history_client.spec.ts`, `useSse.spec.ts`. The recent-projects window is now 10 s (was 2 s), because with slow answers the task panel asked twice.
+    - **Selectors matched chrome or the static form** (`perf.budgets.smoke.spec.ts`): each page names its `dataRequest`. First data waits for that answer, then for a marker only the data renders: backlog rows, release rows, a non-refreshing insights panel, and `data-testid="scan-settings"` (new in `ScanView.vue`; it appears only after the config loads). A copy with every data answer delayed 3 s passed, with first data at 3.1 s or later on every page. `docs/developers/performance-budgets.md` says so.
+    - **Comparable table**: see the previous comment (1280/390 px, KB, settle time, long tasks, DOM, SSE, cold vs agent-driven). Correction: dependencies 390 px settled at 27669 ms before. New child [DEV-1373](https://lotar.pyxzl.net/task/DEV-1373) covers the 28 s graph endpoint. tasks-all is [DEV-1363](https://lotar.pyxzl.net/task/DEV-1363).
+    - **Unsettled sprints screenshot**: replaced all three sheets, now `sprints-390.126b47cd9fcd09a6fb1b16f0a6a1d671.png`, `sprints-1440.91bf1a63604af60f284b282882e9405b.png`, `sprints-1920.6b1a3899a5a671d9841a1227e05b6f36.png`. Before and after both show the settled backlog (1-50 / 959).
+
+    ![Sprints 390 px, before and after](attachment:sprints-390.126b47cd9fcd09a6fb1b16f0a6a1d671.png)
+
+    Predicts: no page asks for the same URL twice on load. Lists show data after a project change without a reload. The perf smoke fails if a page's data answer or data marker is missing, or exceeds its budget in CI.
+    Must not change: what each page shows, live updates over SSE, and the request counts in `PAGES`. Budgets aren't raised.
+    Check on: this ticket's merge CI smoke run (`perf.budgets.smoke.spec.ts` with a release binary).
+  report:
+    commits:
+    - hash: c16a48656
+      what: 'review fixes amended into the DEV-1359 commit: fresh reads after a change, data-gated perf budgets, Scan data marker'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:ui:agent
+      result: passed
+      reason: '156 files, 1760 tests (before the last test-only lint fix); the 4 changed specs re-run after formatting: 19 passed'
+    - command: cd smoke && npx vitest run tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: all 14 pages on the debug build; times reported, not enforced outside CI
+    - command: perf budget smoke with every data answer delayed 3 s (scratch copy)
+      result: passed
+      reason: every first data at 3.1 s or later, no extra requests or repeats
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites on GitHub Actions
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites on GitHub Actions
+    next: 'Merge: CI smoke runs perf.budgets with a release binary and enforces the page times'
+- date: 2026-12-13T05:59:29.935403+00:00
+  author: codex
+  text: |-
+    Review: blocking. A stale config can overwrite a fresh completion policy, and the Sync budget can accept a failed load.
+
+    - `view/composables/useConfig.ts:78` and `view/composables/useCompletionPolicy.ts:130`: hold a page's config GET, save new Done states through the client, and refresh the policy. When the held response returns, it replaces `Closed` with the old `Done`. The scratch regression reproduced this with the real client. Order shared-cache writes by request start, including failures, and test the delayed page response. These policy changes and their tests also exist byte-for-byte on DEV-1355. Coordinate the fix so there is one shared implementation.
+    - `smoke/tests/perf.budgets.smoke.spec.ts:194` and `view/pages/SyncHub.vue:48`: the response gate watches reports, but the selector watches remotes and also matches the scope error paragraph. Chromium accepted “Sync settings … are unavailable” after I returned 503 for `/api/config/inspect`. Gate on the successful response and rendered state for the same data. Cover the failed response as well as a delayed response.
+    - Comment #5 covers cold loads at both widths and links the two over-1 s cases. The SSE sweep covers 8 of 14 entries at 1280 px only. Its script counts every post-settle request without observing SSE messages. The reported traffic matches the 60 s calendar-day probe (`useCompletionPolicy.ts:323,356`) and the Agents 15 s queue poll (`AgentJobs.vue:430,1136`). Record refreshes tied to observed agent events at both widths and account for timer traffic separately. DEV-1365 already owns reducing the refreshes.
+    - The replacement Sprints screenshots show the settled backlog. The 18 attached sheets cover six views, but Scan has no before/after set for `view/pages/ScanView.vue:115`. Attach both themes at 1920, 1440 and 390 px. I captured and read my own after shots of all seven views on seeded data, including phone viewport and full-page shots. At 390 px, the filter controls are under the funnel button.
+    - Reviewed `c16a48656` against main, recent touched-file history, the related tickets, and the review and CI decisions. The rework includes Predicts / Must not change / Check on. Lint and all 89 targeted unit tests passed. Debug perf smoke passed request counts and zero duplicates on all 14 fixture entries. Release timing and the full suites were not run. No new tickets filed.
+  report:
+    commits:
+    - hash: c16a48656
+      what: reviewed page performance changes
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- <10 changed specs>
+      result: passed
+      reason: 89 tests
+    - command: npx vitest run --config smoke/vitest.config.ts tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: debug binary; request counts and duplicates enforced
+    - command: vitest policy-race.spec.ts (scratch)
+      result: failed
+      reason: a late GET overwrote the fresh policy
+    - command: node sync-probe.mjs (scratch)
+      result: failed
+      reason: budget selector accepted unavailable settings
+    - command: CI release timing
+      result: not_run
+      reason: local targeted smoke used the debug binary
+    - command: npm test
+      result: not_run
+      reason: full suite at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge
+    next: Guard completion-policy writes, fix the Sync data marker, and complete the SSE evidence and Scan screenshot set.
+- date: 2026-12-13T06:38:03.846489+00:00
+  author: claude
+  text: |-
+    SSE sweep on standards, 60 s per page after load, 1280 and 390 px, main build and `5bb46102f` side by side, 2 agent jobs running. The cells count the page's own SSE events and the requests it sent during the minute.
+
+    - Method: a wrapped `EventSource` logs every event the page receives. A request sent ≤2.5 s after an event counts as event-driven. The calendar-day probe (`/api/config/show`, 60 s) and the Agents queue poll (`/api/jobs?status=queued`, 15 s) count as timer traffic. Anything else counts as other. Each cell shows before → after: events, then event-driven req/KB, timer req/KB, other req/KB.
+    - Both builds ran in the same minute against the same server, so they saw about the same agent events. Event counts differ by page because each page subscribes to different events.
+
+    | page | px | events | event-driven | timer | other |
+    |---|---|---|---|---|---|
+    | tasks | 1280 | 80→82 | 3/11→3/11 | 1/13→1/13 | 0 |
+    | tasks | 390 | 16→3 | 6/28→0 | 1/13→1/13 | 0 |
+    | tasks-all | 1280 | 52→52 | 5/62→4/45 | 1/0→1/0 | 0 |
+    | tasks-all | 390 | 23→21 | 0→3/2678 | 1/13→1/0 | 0→10/7184 * |
+    | boards | 1280 | 59→58 | 7/45→3/26 | 1/13→1/13 | 0 |
+    | boards | 390 | 22→23 | 3/13→3/13 | 1/13→1/13 | 0 |
+    | sprints | 1280 | 47→43 | 16/2515→7/3003 | 1/13→1/13 | 2/340→0 |
+    | sprints | 390 | 27→19 | 0→0 | 1/13→1/13 | 0 |
+    | releases | 1280 | 21→25 | 14/1100→20/1648 | 0 | 0 |
+    | releases | 390 | 19→15 | 9/738→3/195 | 0 | 0 |
+    | calendar | 1280 | 21→21 | 7/3→7/3 | 0→1/13 | 1/13→0 |
+    | calendar | 390 | 28→17 | 20/88→2/942 | 1/13→0 | 0→3/956 * |
+    | dependencies | 1280 | 0→0 | 0 | 0→1/13 | 0 |
+    | dependencies | 390 | 18→14 | 5/5→0 | 0→1/0 | 0 |
+    | insights | 1280 | 18→19 | 13/64→13/64 | 1/13→1/13 | 0 |
+    | insights | 390 | 20→18 | 7/3→5/5 | 1/13→1/13 | 0 |
+    | agents | 1280 | 18→29 | 6/57→11/267 | 0 | 3/41→2/29 (`/api/jobs`) |
+    | agents | 390 | 73→75 | 4/45→11/106 | 0 | 2/29→0 |
+    | automations | 1280 | 1→0 | 0 | 0 | 0 |
+    | automations | 390 | 16→7 | 2/7→2/7 | 0 | 0 |
+    | sync, scan, config | both | 0–17 | 0, config 390: 1/14→1/14 | 0 | 0 |
+    | task panel | 1280 | 37→46 | 0 | 0→1/13 | 0 |
+    | task panel | 390 | –→0 | 0 | 0→1/13 | 0 |
+
+    - \* Not agent traffic: these are the tails of slow loads. The sweep script took a request still in flight for over 2 s as a settled page. For tasks-all at 390 px, 6 of the 7 task-list pages (1000 tickets each) and the 60 s probe landed in the window. A `task_updated` at 46 s then reloaded all 7 pages again (6.3 MB). The calendar at 390 px still loaded its logo, its config and its task list. The tasks-all reload is the cost [DEV-1363](https://lotar.pyxzl.net/task/DEV-1363) and [DEV-1365](https://lotar.pyxzl.net/task/DEV-1365) cover.
+    - Event-driven refreshes vary with what the agents changed in each minute. The large ones are sprints (2.5–3 MB, whole-page task lists on `task_updated`) and releases (1.1–1.6 MB). DEV-1365 owns reducing them. This ticket only records them.
+    - The timer traffic is one 13 KB `/api/config/show` per minute on most pages, plus the Agents queue poll. No page sends a timer request more often than that. The main run lost the phone task-panel row: its script ended before writing it.
+- date: 2026-12-13T06:38:40.593195+00:00
+  author: claude
+  text: |-
+    All four review findings are handled, amended into `5bb46102f` (signed, not pushed).
+
+    - **Stale config over a fresh policy** (`useCompletionPolicy.ts`, `useConfig.ts`): `startCompletionPolicyRequest(prefix)` numbers each config request when it is sent, `useConfig`'s page loads included. `primeCompletionPolicy`/`primeCompletionPolicyFailure` drop an answer or failure a later request superseded, so writes follow request start. New `useConfig.staleCompletionPolicy.spec.ts` reproduces your case with the real client: page GET held, `setConfig` saved, policy refreshed, held answer returned. It fails without the fix (`Closed` became `Done`) and passes with it. DEV-1355 has the same code: I commented there that the second branch to land keeps this version, so one implementation remains.
+    - **Sync gate** (`smoke/helpers/perf-pages.ts`, `SyncHub.vue`): Sync now waits for `/api/config/inspect?project=`, where its remotes come from, and then for `.remote-row` or the new `data-testid="sync-no-remotes"`. The scope error paragraph no longer matches. `measurePage` takes the first answer to the data request and fails if it isn't OK, instead of waiting for an OK one. The page table and `measurePage` moved to `smoke/helpers/perf-pages.ts`. The new `perf.page-gate.smoke.spec.ts` checks Sync, Scan and Config on a small folder in two ways. A 503 data answer must fail the measurement and show no data marker. A data answer delayed 1.5 s must give first data ≥1.5 s. The old Sync selector fails this spec. `docs/developers/performance-budgets.md` describes it.
+    - **SSE evidence**: comment #8 covers all 14 pages at 1280 and 390 px, main and branch in the same minute, with events observed on the page and timer traffic counted separately. Correction to #8: the Agents 15 s poll is `/api/jobs?active=true&limit=200&tickets=true`, 4 per minute (at 12, 27, 42 and 57 s). The script didn't name it as timer traffic, so for Agents 4 requests per minute in the event-driven and other columns are this poll. Agent-driven refreshes stay with DEV-1365.
+    - **Scan screenshots**: before and after, light and dark, at 1920, 1440 and 390 px. They match, as expected: the change only adds a `data-testid`.
+
+    ![Scan 1920](attachment:scan-1920.927f0530f443df1ecec1f54945164f3a.png)
+    ![Scan 1440](attachment:scan-1440.e12b5da51a677e56ffd2b506fb902236.png)
+    ![Scan 390](attachment:scan-390.fa9fa7fa34bf42cbafb42614ac31d814.png)
+
+    - Not touched: the 390 px funnel overlap you saw is in your own screenshots, and the review didn't say which view. Diff: 29 files, +1056/−134. No `small-diff` tag to remove.
+  report:
+    commits:
+    - hash: 5bb46102f
+      what: request-ordered completion policy, Sync gate on its config data, page gate spec
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- 12 touched specs
+      result: passed
+      reason: 91 + SyncHub 41
+    - command: useConfig.staleCompletionPolicy.spec.ts on the old source
+      result: failed
+      reason: expected, Closed overwritten by Done
+    - command: vitest smoke perf.page-gate.smoke.spec.ts
+      result: passed
+      reason: also fails with the old Sync selector, as it should
+    - command: vitest smoke perf.budgets.smoke.spec.ts
+      result: passed
+      reason: debug binary, 14 pages, request counts and 0 repeats; times untimed
+    - command: SSE sweep on standards, 14 pages at 1280 and 390 px, main and branch
+      result: passed
+      reason: 'comment #8'
+    - command: npm test
+      result: not_run
+      reason: full suite at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite at merge
+    next: Review 5bb46102f
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35f85e72f06f20437445956499d850c78cb99235bebd0f01128ad2ee8ba18c53
 - attachment: boards-1440.d8f59f089a6c7be8f5b7d736b5bb55e2.png
@@ -128,9 +334,9 @@ references:
 - attachment: releases-1440.e70d530ae647e9509726fce017c84918.png
 - attachment: releases-1920.4ee24788460f1c9ed9b16ffdf1a92fd4.png
 - attachment: releases-390.23a6dc8617e8902842e0723159007571.png
-- attachment: sprints-1440.12c7a692622da13fbbab82c2b0fe5db9.png
-- attachment: sprints-1920.f5f70d48f0048a2bf69c43880041a528.png
-- attachment: sprints-390.e001e44a7a3ff3cdfc91f6324ebc52cb.png
+- attachment: sprints-1440.91bf1a63604af60f284b282882e9405b.png
+- attachment: sprints-1920.6b1a3899a5a671d9841a1227e05b6f36.png
+- attachment: sprints-390.126b47cd9fcd09a6fb1b16f0a6a1d671.png
 - attachment: task-panel-1440.c8628b2b1c1e1d81ed7ec22e5b2535c1.png
 - attachment: task-panel-1920.ae2ae89dc1cc67ee2ca736703c68ad9e.png
 - attachment: task-panel-390.ad72d2e334d273038b0ce1931e15328d.png
@@ -138,6 +344,10 @@ references:
 - attachment: tasks-1920.85389a85d427bec36a3c06182fb8f98e.png
 - attachment: tasks-390.5da0e7d5d44d72e4c77562f5558540f2.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0975cf7851487b7726d6f48d9a31421be42aded8da12b6eeca5bbbc6c68ba437
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98ee70f0cae03ec49c8f7256f11bae4cea60cbd057572d9264c5394b218f04a0
+- attachment: scan-1920.927f0530f443df1ecec1f54945164f3a.png
+- attachment: scan-1440.e12b5da51a677e56ffd2b506fb902236.png
+- attachment: scan-390.fa9fa7fa34bf42cbafb42614ac31d814.png
 description: |-
   Part 1 of DEV-1358 (owner 2026-12-12: "a general performance review of the UI ... make it also feel snappier and more responsive"; plan approved, "File all four").
 
@@ -156,6 +366,7 @@ tags:
 - web-ui
 - ui
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-12T19:32:19.424364+00:00
   actor: claude
@@ -339,3 +550,97 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0975cf7851487b7726d6f48d9a31421be42aded8da12b6eeca5bbbc6c68ba437
+- at: 2026-12-13T00:03:43.526073+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-390.126b47cd9fcd09a6fb1b16f0a6a1d671.png
+- at: 2026-12-13T00:03:43.580616+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:sprints-390.e001e44a7a3ff3cdfc91f6324ebc52cb.png
+- at: 2026-12-13T00:03:43.667222+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-1440.91bf1a63604af60f284b282882e9405b.png
+- at: 2026-12-13T00:03:43.716963+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:sprints-1440.12c7a692622da13fbbab82c2b0fe5db9.png
+- at: 2026-12-13T00:03:43.802139+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:sprints-1920.6b1a3899a5a671d9841a1227e05b6f36.png
+- at: 2026-12-13T00:03:43.854424+00:00
+  actor: claude
+  changes:
+  - field: reference_removed
+    old: attachment:sprints-1920.f5f70d48f0048a2bf69c43880041a528.png
+- at: 2026-12-13T00:04:50.991674+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1373"]}'
+- at: 2026-12-13T00:06:42.856078+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T05:59:31.025373+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, review-returned, review-blocked
+- at: 2026-12-13T05:59:39.940199+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-returned, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice
+- at: 2026-12-13T05:59:57.227656+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:00:01.689929+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98ee70f0cae03ec49c8f7256f11bae4cea60cbd057572d9264c5394b218f04a0
+- at: 2026-12-13T06:05:23.798386+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-1920.927f0530f443df1ecec1f54945164f3a.png
+- at: 2026-12-13T06:05:23.924993+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-1440.e12b5da51a677e56ffd2b506fb902236.png
+- at: 2026-12-13T06:05:24.040209+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:scan-390.fa9fa7fa34bf42cbafb42614ac31d814.png
+- at: 2026-12-13T06:39:05.548322+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

@@ -193,8 +193,9 @@ pub(in crate::services) fn canonical_provider(provider: &str) -> &str {
 
 /// How long a review waits for its own provider's usage hold before it
 /// runs on its profile's usage fallback: a shorter hold keeps the review on
-/// the model it was meant for (DEV-986).
-pub(super) const REVIEW_FALLBACK_AFTER: SignedDuration = SignedDuration::from_hours(24);
+/// the model it was meant for (DEV-986); a longer one doesn't pile reviews
+/// up for the hold's last hours (DEV-1371).
+pub(super) const REVIEW_FALLBACK_AFTER: SignedDuration = SignedDuration::from_hours(2);
 
 /// The usage fallback entry a job moves to, and why (DEV-1085).
 #[derive(Debug, Default)]
@@ -235,8 +236,8 @@ pub(super) fn fallback_provider(profile: &AgentProfileDetail, entry: &crate::con
 /// job's own provider, `waits.kept_off` (the job's run on it hit its usage limit,
 /// DEV-1092), a usage or login hold holds its provider (its hold of the
 /// job's quota function too, DEV-1010), or that provider has no free slot.
-/// A review moves off a hold only when it ends more than a day from
-/// now, or its agent didn't start its session (DEV-1177); off a full
+/// A review moves off a hold only when it ends more than
+/// `REVIEW_FALLBACK_AFTER` from now, or its agent didn't start its session (DEV-1177); off a full
 /// provider at once.
 pub(super) fn provider_fallback(
     tasks_dir: &std::path::Path,

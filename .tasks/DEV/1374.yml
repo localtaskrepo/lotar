@@ -1,0 +1,68 @@
+title: Automation gzip budget assertion leaves the smoke test pending
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-13T06:08:05.867603+00:00
+modified: 2026-12-13T06:46:18.155915+00:00
+relationships:
+  depends_on:
+  - DEV-1366
+  related:
+  - DEV-1366
+comments:
+- date: 2026-12-13T06:46:09.857164+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1366: the code this fixes is only on `agent/DEV-1366` (`7ae005e75`), not on main.
+
+    - `gzipBytes` in `smoke/tests/perf.budgets.smoke.spec.ts:170` exists only on that branch; main has no copy to fix.
+    - No T3 thread is running DEV-1366, so the fix can't be folded in there.
+    - Planned fix once it lands: in the `end` handler, check `content-encoding` and `reject(new Error(...))` with the URL and the encoding it got, instead of calling `expect` there. Keep `resolve(bytes)` for gzip.
+    - Check: `npm run lint` plus a short Node script against a local server that answers once with gzip and once with no encoding.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355cb3dde2c78a34a1240f4b28cd3f0861d20bc3fcf6dafd3e365c399dd023e5
+description: |-
+  Found while reviewing DEV-1366. In `smoke/tests/perf.budgets.smoke.spec.ts:177`, `gzipBytes` asserts the encoding inside a raw HTTP event listener. A response with no encoding throws outside the promise and leaves the awaiting test pending. Reproduced with a small uncompressed HTTP response: Node emitted `ERR_ASSERTION` and the promise stayed unsettled.
+
+  Done when a missing or unexpected encoding rejects the awaited request with a useful error, and valid gzipped responses still report wire bytes.
+tags:
+- perf
+- waits
+custom_fields:
+  finding: smoke:automation-gzip-assertion
+history:
+- at: 2026-12-13T06:08:18.661446+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T06:45:43.756962+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T06:45:45.461461+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355cb3dde2c78a34a1240f4b28cd3f0861d20bc3fcf6dafd3e365c399dd023e5
+- at: 2026-12-13T06:46:09.296209+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1366"]}'
+- at: 2026-12-13T06:46:09.706215+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: perf
+    new: perf, waits
+- at: 2026-12-13T06:46:18.155915+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-12T20:56:52.406324+00:00
+modified: 2026-12-13T06:53:23.317530+00:00
 relationships:
   related:
   - DEV-1359
@@ -44,6 +44,80 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Review and merge. When the second of DEV-1364 and DEV-1365 lands, let the insights page send /api/insights requests in DEV-1365's live-update request spec.
+- date: 2026-12-13T06:04:24.707685+00:00
+  author: codex
+  text: |-
+    Review: blocking. Insights repeats its initial request and can display the wrong period and counts.
+
+    - `view/pages/ProjectInsights.vue:332–341,450–468` — Chromium sent two identical `/api/insights` requests opening `?project=ATLS` with a saved Status filter, and three opening plain `/insights` on a single-project workspace. Mount, project, and filter watchers can all load the same query. Wait for filter hydration and drive requests from one deduplicated query watcher. Cover both initial paths and simultaneous project/filter changes.
+    - `view/components/insights/insightsContext.ts:175–199` and `view/pages/ProjectInsights.vue:444–447` — I forced the 12-month request to fail after loading 90 days. Retry appeared, but the page and charts relabeled the retained 90-day values as 12-month results. Keep the displayed period, project, comparison labels and drill-down filters with the last successful response while Retry uses the requested selection.
+    - `crates/lotar-lib/src/routes/insights.rs:27–41` and `crates/lotar-lib/src/services/insights.rs:476–483` — a task created `InProgress` with no status history has `started_at` in its project and loses it in All projects. Apply the configured first-status fallback for each matched project, using the owning folder's config in a hub.
+    - `crates/lotar-lib/src/routes/insights.rs:9–22` and `crates/lotar-lib/src/services/insights.rs:31–43,476` — `period=`, `tz=`, `from=&to=` and compact dates `from=20260101&to=20260102` all returned 200. Preserve supplied empty values for validation and require `YYYY-MM-DD`. Also, `deletion=deleted` gave one fixture task on `/api/tasks/list` and zero on `/api/insights`. Honor the documented visibility filter or settle the endpoint contract before shipping it.
+    - `view/pages/ProjectInsights.vue:458–463` and `view/components/insights/insightsContext.ts:217–219` — the snapshot lost config and server-day invalidation. A completion-policy edit can leave counts stale, and a page open at server midnight keeps yesterday's due buckets. Route the existing config/day invalidations to the throttled Insights reload.
+    - `view/pages/ProjectInsights.vue:81–123` — the ticket has 42 after images and one before image. I found and inspected all 42 pairs in the fix scratch folder and captured all seven lenses independently in both themes at 1920, 1440 and 390 px. At 390 px I opened Toggle filters, picked Custom range for the date inputs, and scrolled the tab strip to Agents and My work. Attach the remaining before evidence, using labeled comparison sheets if identical images deduplicate.
+    - Reviewed the branch diff, main history, API contract/help, and DEV-1358/1359/1365. The performance fixture measured 190 KB, 12 requests and 923 ms to first data. `smoke/tests/perf.budgets.smoke.spec.ts:185–200` times panel visibility; verify the under-1-second settle criterion separately. The DEV-1365 request expectation still needs reconciliation when the second branch lands.
+  report:
+    commits:
+    - hash: 49ae3c5ad
+      what: reviewed Insights aggregation and UI
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev insights/OpenAPI filter
+      result: passed
+      reason: 34 tests
+    - command: npm run test:ui:agent (seven named specs)
+      result: passed
+      reason: 99 tests
+    - command: npm run test:smoke:quick:agent (ui.insights and perf.budgets)
+      result: passed
+      reason: 6 tests
+    - command: Independent Atlas browser and HTTP checks
+      result: failed
+      reason: duplicate requests, stale range labels, and filter/validation cases below
+    - command: Under-1-second page settle on standards-sized fixture
+      result: not_run
+      reason: the benchmark times first data only
+    - command: Full npm test and npm run smoke
+      result: not_run
+      reason: reserved for merge
+    next: Fix the request and snapshot handling and the API cases, attach the full visual evidence, and rerun the targeted checks.
+- date: 2026-12-13T06:53:07.669405+00:00
+  author: claude
+  text: |-
+    All six review findings fixed and amended into 82a54f14.
+
+    - **Duplicate requests:** the page waits for a new FilterBar `ready` event, which fires after hydration and the lone-project pick, then asks once. Project and filter changes are debounced together, and an unchanged query is not asked again. Vitest and smoke now check one request for `?project=` plus a saved filter, and for a single-project folder.
+    - **Relabel after a failure:** the title, subtitle and "vs previous" text come from the selection of the answer shown. A failed 12-month load keeps "last 90 days", and Retry asks for 365d.
+    - **First-status fallback in All projects:** the route uses each matched project's configured first status from its owning folder in a hub. Route test: DEMO-2 and OTHER-1 both get `started_at`.
+    - **Validation:** empty `period`, `tz`, `from` and `to`, and compact dates, are now a 400; only YYYY-MM-DD is accepted. `deletion=` is honoured, so `deleted` gives 1, as the list does. Docs and OpenAPI updated.
+    - **Invalidation:** the page reloads on `config_updated`, and once the server's day ends, using a new `server_day_end` field in the response (api_types, types.ts, openapi).
+    - **Before evidence:** 41 of 42 before shots are byte-identical to their after shots, so the store deduplicated them. I attached seven labelled before|after sheets, one per lens, covering light and dark at 1920, 1440 and 390 px. Each pair is marked byte-identical where it is.
+  report:
+    commits:
+    - hash: 82a54f14
+      what: amended 49ae3c5a with the six review fixes
+    checks:
+    - command: cargo nextest run -p lotar-lib -E 'test(insights) | test(openapi) | test(conformance)'
+      result: passed
+      reason: 21 tests
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/FilterBar.spec.ts view/__tests__/ProjectInsights.spec.ts
+      result: passed
+      reason: 95 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/ui.insights.smoke.spec.ts smoke/tests/perf.budgets.smoke.spec.ts
+      result: passed
+      reason: 7 tests, insights page 12 requests, 190 KB
+    - command: npm test
+      result: not_run
+      reason: full suites run at merge (agent.merge.ci)
+    - command: npm run smoke
+      result: not_run
+      reason: full suites run at merge (agent.merge.ci)
+    next: Re-review 82a54f14, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
 - attachment: insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
@@ -89,6 +163,14 @@ references:
 - attachment: insights-team-after-light-1920.ed2b30aa87f4fc966a7d5c5a087c5918.png
 - attachment: insights-team-after-light-390.249204da021688211294559afe9c5bed.png
 - attachment: insights-team-before-light-1920.d8aeac12e32bfadcee6c614208fd601d.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add2313167b542e667094b12e8a026f54652c1ce70980f2ff91f36b7894edc566
+- attachment: insights-agents-before-after-sheet.36f6f46d8dee91c1ff63d0bd65c16250.png
+- attachment: insights-delivery-before-after-sheet.dd1316c7166cf3ccf0308f7406d1bc51.png
+- attachment: insights-mine-before-after-sheet.08ba5ed526775b7e9fdae9771e9aa5c1.png
+- attachment: insights-overview-before-after-sheet.c03c9f3ce20ab6e45e580bcc4b1f535f.png
+- attachment: insights-planning-before-after-sheet.8aa23e301ef9f8c43fa8b2bcf7a2acbb.png
+- attachment: insights-quality-before-after-sheet.98a14b260e737bde0c4836c24a95cc50.png
+- attachment: insights-team-before-after-sheet.e023216f413353121ef7c33ba167d89b.png
 description: |-
   Found by DEV-1359 on standards: the Insights page asks `/api/tasks/list?include=history` for the whole project, 5.2 MB at 1280 and 390 px, and computes every chart in the browser. First data shows quickly (a loader, then 1.8-2.4 s to settle), but the transfer dominates on a phone.
 
@@ -105,6 +187,7 @@ tags:
 - web-ui
 - perf
 - ui
+- review-returned
 history:
 - at: 2026-12-12T20:10:53.766504+00:00
   actor: claude
@@ -354,6 +437,86 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1365"]}'
 - at: 2026-12-12T20:56:52.406324+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T05:51:56.201449+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:51:56.385059+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T06:04:30.790644+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf, ui
+    new: web-ui, perf, ui, review-blocked
+- at: 2026-12-13T06:04:36.499784+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, ui, review-blocked
+    new: web-ui, perf, ui, review-returned
+- at: 2026-12-13T06:42:57.485427+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:42:59.174964+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Add2313167b542e667094b12e8a026f54652c1ce70980f2ff91f36b7894edc566
+- at: 2026-12-13T06:52:20.154378+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-before-after-sheet.36f6f46d8dee91c1ff63d0bd65c16250.png
+- at: 2026-12-13T06:52:20.251918+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-after-sheet.dd1316c7166cf3ccf0308f7406d1bc51.png
+- at: 2026-12-13T06:52:20.335922+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-before-after-sheet.08ba5ed526775b7e9fdae9771e9aa5c1.png
+- at: 2026-12-13T06:52:20.433009+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-after-sheet.c03c9f3ce20ab6e45e580bcc4b1f535f.png
+- at: 2026-12-13T06:52:20.529309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-after-sheet.8aa23e301ef9f8c43fa8b2bcf7a2acbb.png
+- at: 2026-12-13T06:52:20.620357+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-before-after-sheet.98a14b260e737bde0c4836c24a95cc50.png
+- at: 2026-12-13T06:52:20.713595+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-after-sheet.e023216f413353121ef7c33ba167d89b.png
+- at: 2026-12-13T06:53:23.317530+00:00
   actor: mallox
   changes:
   - field: status

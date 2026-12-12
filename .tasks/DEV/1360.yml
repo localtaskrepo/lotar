@@ -1,11 +1,11 @@
 title: 'Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
-status: Reviewing
+status: HelpNeeded
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-12T20:40:53.473938+00:00
+modified: 2026-12-13T06:43:56.532695+00:00
 relationships:
   parent: DEV-1358
 comments:
@@ -166,6 +166,154 @@ comments:
 - date: 2026-12-12T20:40:53.473938+00:00
   author: automation
   text: 'The queued @fix job didn''t start: DEV-1360 is assigned to @review-after-claude now.'
+- date: 2026-12-13T05:58:14.863020+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - **Unreadable child disappears from the trace.** `crates/lotar-lib/src/routes/jobs.rs:613` takes children from `child_progress`, which already drops unreadable local children. After corrupting the listed child `DEMO-2`, its own trace returned 500, but its parent's trace returned 200 and dropped all seven of the child's jobs. Traverse the explicit child links as well as parent-derived links and propagate read errors to Retry.
+    - **A large epic silently drops grandchildren.** `crates/lotar-lib/src/routes/jobs.rs:560–578` stops walking once 500 IDs have been discovered. A parent with 499 direct children returned zero jobs despite a grandchild with a job visible on its immediate parent's trace. Walk all unique descendants before paging jobs and add a regression test for the boundary.
+    - **Timeline link leaves the trace covered.** `view/components/task-panel/TaskPanelTimelineTab.vue:225–229` changes the route but leaves the task panel open. At 390 px in both themes, the page loaded `/agents?ticket=DEMO-2` under the full-screen panel and its Job log button only worked after closing the panel by hand. Close the panel as part of same-tab navigation and assert the trace can be used immediately.
+    - **Closed waits line hides the reason on phones.** `view/components/AgentQueueState.vue:309–339` leaves 47 px for the 150 px idle message at 390 px. Both the attached and fresh shots show “Nothi…”. Use narrower labels and spacing so the worker, slots and reason counts or clear state are readable in one line on the phone. Verify a held queue as well as an idle one.
+    - Reviewed `214dc9ebd` against main, the ticket and epic, related work, owner approval, and the jobs API contracts. Read the before/rework attachments and captured fresh Agents, expanded waits, trace and Timeline views in light and dark at 1920, 1440 and 390 px. The approved layout and active URL filter visibility are present. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 214dc9ebd
+      what: reviewed Agents page and jobs API rework
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:ui:agent -- AgentJobs.spec AgentQueueState.spec TaskPanelActivityFilter.spec
+      result: passed
+      reason: 72 tests
+    - command: cargo nextest run --cargo-profile dev --workspace --test integration -E 'test(dev1360) | test(dev1325) | test(hub_job_trace)'
+      result: passed
+      reason: 3 tests
+    - command: npm run -s test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts smoke/tests/ui.hub.smoke.spec.ts
+      result: passed
+      reason: 22 tests
+    - command: Seeded REST and Chromium checks
+      result: failed
+      reason: trace silently drops descendants, Timeline leaves the task panel open, and the mobile summary clips the reason
+    - command: npm test and full smoke
+      result: not_run
+      reason: merge-only suites
+    next: Preserve complete traversal and surface descendant read errors, dismiss the task panel on trace navigation, and fit the wait summary at 390 px
+- date: 2026-12-13T06:31:02.515352+00:00
+  author: claude
+  text: |-
+    Rework of the four review findings, amended into **`bb7abc5c4`**.
+
+    - **Unreadable child dropped from the trace:** the walk now takes the children a ticket lists itself, as well as the children that name it as their parent. A listed child that can't be read fails the trace with a 500 that names it, and the page shows **Retry**. Test: a corrupted grandchild `TEST-3` fails `TEST-1`'s trace (`dev1360_jobs_trace_test`).
+    - **Large epic dropped grandchildren:** the 500-ticket cap is gone. Every unique descendant is walked, and a seen set stops cycles. Each folder's children come from its task index, read once. Archived and moved tickets fall back to the old lookup. New test `a_trace_walks_every_descendant_of_a_large_epic` uses 500 children plus a grandchild that has a job. Old code: 0 jobs. Per-ticket lookups took 12.7 s; the index takes 0.3 s.
+    - **Timeline link left the panel over the trace:** the link opens `/agents?ticket=…` and then closes the task panel. It closes after the navigation so the full-page task view doesn't send you home. Unit test in `TaskPanelActivityFilter.spec.ts`. The smoke test at 390 px clicks the link, waits for the panel to go, then opens **Job log** right away: `round3-trace-light-390`.
+    - **Waits line clipped on phones:** at ≤640 px the closed line uses short words: `Idle`, `1/4`, `Paused`, `Provider`, `Memory`, `Claude hold`. Reasons that shorten to the same word count together. The clear state reads `Nothing waits`, and the long forms stay in the tooltips. Idle at 390 px fits in full: `Why work waits · Idle · 0 running · Nothing waits` (`round3-idle-light-390`). Held at 390 px shows the worker, the slots and the first reason in full: `Active · Paused · Claude hold 1 · Me…` (`round3-held-light-390`). With three or more reasons, the end of the list is still cut on a phone. The full list is in the tooltip and the opened card. The smoke test checks both cases.
+    - `docs/help/agent.md` describes the phone line, the panel closing, the trace with no cap, and the error for a listed child.
+  report:
+    commits:
+    - hash: bb7abc5c4
+      what: complete trace traversal, panel closes on trace link, short waits line on phones
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run -s test:ui:agent -- AgentQueueState.spec TaskPanelActivityFilter.spec AgentJobs.spec
+      result: passed
+      reason: 74 tests
+    - command: cargo nextest run --cargo-profile dev --workspace --test integration -E 'test(dev1360) | test(dev1325) | test(hub_job_trace)'
+      result: passed
+      reason: 4 tests; both new trace tests failed on 214dc9ebd first
+    - command: npm run -s test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts smoke/tests/ui.hub.smoke.spec.ts smoke/tests/ui.activity-filter.smoke.spec.ts
+      result: passed
+      reason: 24 tests
+    - command: npm test and full smoke
+      result: not_run
+      reason: merge-only suites
+    - command: dark-theme and 1440/1920 screenshots of this round
+      result: not_run
+      reason: only the 390 px light shots were retaken; desktop layout is unchanged
+    next: Review bb7abc5c4
+- date: 2026-12-13T06:42:30.680443+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - **The phone waits line still hides reason counts.** `view/components/AgentQueueState.vue:394` clips the reasons. At 390 px in both themes, Memory and Disk fit but Provider and Check lock disappear. The attached `round3-held-light-390` also cuts off the memory count. Fit each count in the closed line and make the held-queue smoke test at `smoke/tests/ui.agent-jobs.smoke.spec.ts:378` check all counts. Refresh the 390 px after attachments in both themes. The current rework has only light-theme shots.
+    - **A readable child masks a corrupt ticket.** `crates/lotar-lib/src/routes/jobs.rs:581` treats a reverse-link index entry as proof the ticket was read. With DEMO-700 listing corrupt DEMO-701, and readable DEMO-702 naming DEMO-701 as its parent, both traces returned 200. Track which ticket files actually loaded and run the read-error check for other entries so the trace can show Retry.
+    - **An open trace misses the first job on a child.** `view/pages/AgentJobs.vue:726` matches descendants only when an existing row names them. In an open DEMO-700 trace, DEMO-701's first job appeared in Running now and finished while the trace still showed zero jobs. Reload showed it. Use server-resolved membership or refresh the trace when a job event may affect it. Cover the first job on a child in a regression test.
+    - Reviewed `bb7abc5c4` against main, the ticket and epic, related work, the approved mockups, and the API and help contracts. Read the attached before and after views and captured fresh Chromium views at 1920, 1440 and 390 px in both themes. At 390 px the filters were in History, and the Timeline link dismissed the panel and let Job log open in both themes. The large epic and Retry after a repaired child both worked. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: bb7abc5c4
+      what: reviewed Agents page, trace and filters
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:ui:agent -- AgentJobs.spec AgentQueueState.spec TaskPanelActivityFilter.spec
+      result: passed
+      reason: 74 tests
+    - command: cargo nextest run --cargo-profile dev --workspace --test integration -E 'test(dev1360) | test(dev1325) | test(hub_job_trace)'
+      result: passed
+      reason: 4 tests
+    - command: npm run -s test:smoke:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts smoke/tests/ui.hub.smoke.spec.ts smoke/tests/ui.activity-filter.smoke.spec.ts
+      result: failed
+      reason: 23 passed, external live-job row detached before click
+    - command: npm run -s test:smoke:quick:agent -- smoke/tests/ui.agent-jobs.smoke.spec.ts -t 'shows a job another process runs live from its log, without reload'
+      result: passed
+      reason: isolated retry
+    - command: Seeded REST and Chromium
+      result: failed
+      reason: incomplete live trace, masked read error, clipped wait counts
+    - command: npm test and full smoke
+      result: not_run
+      reason: merge-only suites
+    next: Keep all wait counts visible at 390 px, detect unreadable trace nodes even with reverse links, and update open traces when descendants get jobs
+- date: 2026-12-13T06:42:40.591963+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-13T06:43:56.500125+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    One more rework under the owner’s 2026-12-03 decision (STD-534, `docs/decisions/2026-12-03-review-rounds.md`).
+
+    - Round 1 (#2/#5, six blockers): `214dc9ebd` fixed route updates, cross-folder traces, oldest-first paging, hidden filters and the wait summary’s missing slots and wrapping. Before screenshots were added, and INBOX-3696 settled the layout.
+    - Round 2 (#10/#11, four blockers): `bb7abc5c4` removed the trace’s 500-ticket cap, caught unreadable listed children, closed the Timeline panel on navigation and shortened the phone summary.
+    - Round 3 (#12, three blockers): finish fitting the wait counts at 390 px, surface a corrupt ticket even when a readable child points to it, and refresh an open trace when a child gets its first job. The live-update case is new. The remaining findings narrow to three testable fixes within the approved layout.
+  answer:
+    to: 2026-12-13T06:42:40.591963+00:00
+    choice:
+    - fix
+    note: |-
+      One more rework under the owner’s 2026-12-03 decision (STD-534, `docs/decisions/2026-12-03-review-rounds.md`).
+
+      - Round 1 (#2/#5, six blockers): `214dc9ebd` fixed route updates, cross-folder traces, oldest-first paging, hidden filters and the wait summary’s missing slots and wrapping. Before screenshots were added, and INBOX-3696 settled the layout.
+      - Round 2 (#10/#11, four blockers): `bb7abc5c4` removed the trace’s 500-ticket cap, caught unreadable listed children, closed the Timeline panel on navigation and shortened the phone summary.
+      - Round 3 (#12, three blockers): finish fitting the wait counts at 390 px, surface a corrupt ticket even when a readable child points to it, and refresh an open trace when a child gets its first job. The live-update case is new. The remaining findings narrow to three testable fixes within the approved layout.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
 - attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
@@ -251,6 +399,10 @@ references:
 - attachment: rework-trace-light-1920.8f40ba83d423e29c4d65af690abd545c.png
 - attachment: rework-trace-light-390-viewport.08e33be52ac66f0e0f531c16f914bbf8.png
 - attachment: rework-trace-light-390.c6f1e7f7e466eed6202700f14a285dbb.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00b68871129c0a95538a2d9e7ddeea27f849a70bbcec3a6155a38b0264483e4
+- attachment: round3-idle-light-390.c18965aa9976308e6d277befd9ea8ea0.png
+- attachment: round3-held-light-390.b15efc2a228515ae769ba25876efe3e3.png
+- attachment: round3-trace-light-390.a0043b36078a83af1c023eb123374aa1.png
 description: |-
   Part 2 of DEV-1358. The owner, 2026-12-12: "I want to be able to filter agents for a task id and see all the agents that worked on it and all the threads. That makes it easy to trace back. Other filters probably also make sense. Then the 'why work waits' section is huge and the first thing I see. I'm sure this can be done much smaller and more important is what's running rather than what's not."
 
@@ -275,6 +427,8 @@ tags:
 - web-ui
 - ui
 - review-returned
+- review-returned-twice
+- review-returned-thrice
 history:
 - at: 2026-12-12T19:32:22.449074+00:00
   actor: claude
@@ -778,3 +932,87 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T05:51:45.483791+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:51:45.650862+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T05:58:19.139853+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned
+    new: web-ui, ui, review-returned, review-blocked
+- at: 2026-12-13T05:58:25.270864+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, ui, review-returned, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice
+- at: 2026-12-13T06:19:35.136469+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:19:55.611788+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00b68871129c0a95538a2d9e7ddeea27f849a70bbcec3a6155a38b0264483e4
+- at: 2026-12-13T06:30:50.087676+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round3-idle-light-390.c18965aa9976308e6d277befd9ea8ea0.png
+- at: 2026-12-13T06:30:50.226714+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round3-held-light-390.b15efc2a228515ae769ba25876efe3e3.png
+- at: 2026-12-13T06:30:50.360795+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:round3-trace-light-390.a0043b36078a83af1c023eb123374aa1.png
+- at: 2026-12-13T06:31:21.156547+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T06:42:34.662565+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice
+    new: web-ui, ui, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-13T06:42:40.372940+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-13T06:43:56.532695+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'

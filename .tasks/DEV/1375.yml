@@ -1,0 +1,35 @@
+title: Replay a review's comment verdict when its ticket was unreadable at job end
+status: Blocked
+priority: Medium
+type: Bug
+reporter: codex
+created: 2026-12-13T06:42:36.349583+00:00
+modified: 2026-12-13T06:42:48.418769+00:00
+relationships:
+  depends_on:
+  - DEV-1356
+  related:
+  - DEV-1201
+  - DEV-1356
+description: |-
+  DEV-1356 infers verdict tags once, in `finalize.rs`, before automation reads the ticket. If another writer has temporarily left the task YAML unreadable, `verdict.rs` exits before reading the comment. DEV-1201 preserves the job end, but `AutomationService::replay_kept_job_ends` matches the end rules directly once the ticket is readable. A completed reviewer that only commented can therefore take the no-verdict path after recovery.
+
+  ## Done when
+  - [ ] A completed review with a job-stamped verdict comment gets the corresponding tag when its kept job end is replayed, before matching end rules.
+  - [ ] A regression saves a review end while the ticket is unreadable, restores the ticket with its own verdict comment, and verifies that replay takes the verdict path.
+  - [ ] Failed jobs cannot gain a pass from replay, and reassigned tickets still skip end rules.
+tags:
+- waits
+custom_fields:
+  finding: agent:review-verdict-kept-job-end
+history:
+- at: 2026-12-13T06:42:37.165179+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1201","DEV-1356"]}'
+- at: 2026-12-13T06:42:48.418769+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1356"]}'

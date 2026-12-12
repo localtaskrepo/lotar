@@ -1,11 +1,11 @@
 title: 'SSE task updates refetch whole pages while agents run: board, sprints, tasks, insights and releases'
-status: Reviewing
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@fix'
 created: 2026-12-12T20:10:54.970801+00:00
-modified: 2026-12-12T23:15:26.919415+00:00
+modified: 2026-12-13T06:46:18.974122+00:00
 relationships:
   related:
   - DEV-1359
@@ -111,6 +111,49 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review again
+- date: 2026-12-13T06:08:11.115273+00:00
+  author: codex
+  text: |-
+    Review: blocking — Releases can show stale backlog rows, a second watcher update can be lost, and badge remounts can still reload jobs.
+
+    - `view/pages/ReleasesList.vue:1036,1093–1098` — One title edit on page 2 sent both `tasks/list?ids=SHOT-1` and `releases/backlog?limit=1`. Then I reopened `SHOT-55` and marked `SHOT-1` Done in one batch. The total stayed at 50, so page 1 kept `SHOT-30` where the API put `SHOT-55`. Determine backlog membership and page changes from the batched response or actual ticket transitions. Test the equal-count swap and the single-request budget on a paged backlog.
+    - `view/composables/useTaskStore.ts:747–753,828–830` — A second id-only event arrived while the first ID request was in flight. The first response returned the old matching row and cleared the shared pending marker. The second response excluded the ticket, leaving no `tasks/get` and the first edit in the entity cache. Track the newest awaited event per ID, and let only a response that covers it clear the marker.
+    - `view/composables/useAgentActivity.ts:183–196` — Every departing badge starts a disconnect timer. With two badges, remove the first, wait 4.8 s, remove the second, and remount after 400 ms. The first timer closed the stream during that 400 ms gap, causing a second connection and jobs load. Use one cancellable timer, started when the last badge leaves and cancelled when a badge returns.
+    - Reviewed the full `main...HEAD` diff for `34a20547b`, ticket comments, related tickets, owner decisions and recent main history. Confirmed both previous reproductions now pass in isolation. The six-update smoke sent three ID requests on Tasks and two on each other page.
+    - Inspected the attached before/after images and fresh loaded captures for all five pages in light and dark at 1920, 1440 and 390 px, including mobile viewport shots. No layout regression.
+  report:
+    commits:
+    - hash: 34a20547b
+      what: reviewed amended SSE task refresh change
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent (targeted)
+      result: passed
+      reason: 56 files, 572 tests
+    - command: npm run test:smoke:quick:agent (targeted, branch web assets)
+      result: passed
+      reason: 6 files, 18 tests
+    - command: Original review reproductions
+      result: passed
+      reason: single reopen showed Page 1 of 3 and superseded ID request fell back once
+    - command: Paged Releases API and browser repro
+      result: failed
+      reason: two requests on an off-page title edit and stale rows after an equal-count swap
+    - command: Consecutive watcher-event repro
+      result: failed
+      reason: second edit never reached the entity
+    - command: Staggered badge remount repro
+      result: failed
+      reason: opened a second event stream inside the grace period
+    - command: npm test and full npm run smoke
+      result: not_run
+      reason: full suites run at merge
+    next: Fix the three cases above and add targeted regression coverage. Put the timing-sensitive live-update smoke in the serial wall-clock group.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d
 - attachment: board-after-dark-1440.dbf212cf8b83bda26a211c7e2c93ae67.png
@@ -168,6 +211,7 @@ references:
 - attachment: tasks-before-light-1920.1f2d81276c068867af226af3b3880794.png
 - attachment: tasks-before-light-390.2cd0a3b16647f6636fdeeceff68d1481.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc7090504eae2af4448b89c0bc7367b39448402bae7ade435213e4e7c149f877
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9090d6b25fe93adf992a8cd1b0d1beb52d4d24cefdfb0c7004bc0a5e302a91bf
 description: |-
   Found by DEV-1359 on standards with agents running: each `task_updated` event makes pages fetch again what they already hold.
   - Sprints: every event refetches `/api/tasks/list?project=STD&limit=1000` (950 KB) and `/api/sprints/backlog/order` (56 KB): 5 times in 8 s.
@@ -190,6 +234,7 @@ tags:
 - perf
 - ui
 - review-returned
+- review-returned-twice
 history:
 - at: 2026-12-12T20:10:55.872325+00:00
   actor: claude
@@ -564,3 +609,39 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T05:52:29.035806+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:52:29.332941+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T06:08:13.909928+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned
+    new: web-ui, perf, ui, review-returned, review-blocked
+- at: 2026-12-13T06:08:23.244666+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-blocked
+    new: web-ui, perf, ui, review-returned, review-returned-twice
+- at: 2026-12-13T06:46:17.103973+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:46:18.974122+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9090d6b25fe93adf992a8cd1b0d1beb52d4d24cefdfb0c7004bc0a5e302a91bf

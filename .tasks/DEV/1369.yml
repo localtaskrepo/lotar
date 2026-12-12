@@ -1,16 +1,17 @@
 title: 'Agent config: profile inheritance with extends: instead of YAML anchors'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-12T20:38:23.658130+00:00
-modified: 2026-12-12T20:48:31.053283+00:00
+modified: 2026-12-13T06:53:29.512113+00:00
 relationships:
   related:
   - DEV-1361
   - DEV-1208
   - DEV-1368
+  - DEV-1376
 comments:
 - date: 2026-12-12T20:48:14.950853+00:00
   author: claude
@@ -42,8 +43,92 @@ comments:
       result: not_run
       reason: the merge runs it; no UI change
     next: Review, then merge; afterwards standards' config can drop its anchors (separate standards ticket)
+- date: 2026-12-13T06:00:54.345186+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - **Explicit child values disappear.** `crates/lotar-core/src/config/types.rs:353` and `:398` omit false and empty collections when the resolver serializes each layer at `:441`. Reproduced: a child with `light: false, args: [], env: {}` inherits all three parent values, including its env. `config set agents` also drops those keys and `abstract: false` on disk. Preserve key presence through parsing, merging and saving, and merge before defaulting.
+    - **A global write can break projects.** `crates/lotar-core/src/config/fields.rs:151` excludes agents from per-project revalidation, and `crates/lotar-core/src/config/candidate.rs:140` can skip an entire project agents map. Reproduced: removing global `base` succeeds even with project `child: {extends: base}`, then project config load fails. Validate the merged profile graph of each affected project before writing.
+    - **Project text output omits the feature.** `crates/lotar-core/src/config/source_labels.rs:211` supplies no `agents.<name>` labels for project scope, so `crates/lotar-lib/src/cli/handlers/config/render.rs:332` skips every profile. Reproduced with `config show --project TEST`; JSON showed the child. Add project-aware profile labels and cover the normal and full views.
+    - **An abstract target can pass rule validation silently.** `crates/lotar-agent/src/services/automation_validation.rs:203` checks enum fields in `set`, and `:235` checks named targets only for `tell_agent`. Reproduced: `set: {assignee: "@base"}` plus an `agent` prompt validates with no warning for abstract `base`. Warn for literal abstract targets through assignment too, while preserving directives and templates.
+    - **A missing runner gets the wrong diagnostic on set.** `crates/lotar-core/src/config/operations.rs:114`–`:118` rejects `{no-runner: {model: test}}` as an unsupported empty runner and omits `agents.no-runner`. Use a profile-path diagnostic or let resolved validation report the missing runner.
+    - **REST contract drift.** `crates/lotar-lib/src/services/config_service.rs:40` and `:109` expose `agent_profiles_written` through the resolved DTO, but `view/api/types.ts:1483` and `docs/openapi.json:5396` omit it. Keep the new map CLI-only or sync the REST contracts.
+    - Reviewed the diff, main's recent history for touched files, section C, related tickets and the owner's recorded decision. Worktree setup, lint and all 641 targeted tests passed. Isolated CLI cases reproduced the blockers above. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 72b6e8c42
+      what: reviewed profile inheritance against main
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-core) | test(config) | test(assignee) | test(profile) | test(automation_validation)'
+      result: passed
+      reason: 641 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: Isolated CLI inheritance and validation scenarios
+      result: failed
+      reason: see findings
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suite
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs the full suite; diff changes no pages, components or styles
+    next: Fix the blockers and add CLI regressions for the reproduced cases before re-review.
+- date: 2026-12-13T06:44:05.258205+00:00
+  author: claude
+  text: |-
+    All six review findings are fixed in amended commit `9c951ce04`.
+
+    - **Child values at their default:** `AgentProfileConfig` now (de)serializes itself and keeps the keys the file writes (`WrittenKeys`, `types.rs`). `light: false`, `args: []`, `env: {}`, `options: {}` and `abstract: false` now replace the parent's value, and `config set` writes them back in file order. Test: `a_child_value_at_its_default_still_wins_and_is_written_back`.
+    - **A global write broke projects:** `agents` is now `resolved()` in `fields.rs`, and `project_overrides_field("agents")` returns false in `candidate.rs`, so each project's merged profiles are revalidated. Removing a global `base` that a project's `child` extends is refused with `agents.child.extends`.
+    - **Project text output:** `build_project_source_labels_with_port` now labels `agents.<name>` (`project`, else the global file). `config show --project` lists the project's profiles, and `--full` adds the global ones.
+    - **Abstract rule target:** `set: { assignee: '@base' }` with abstract `base` now gets the unknown-profile warning. `tell_agent` already did. Templates and directives are left alone. Test: `warns_for_an_abstract_target`.
+    - **No-runner diagnostic:** `parse_agent_profiles` no longer rejects an empty runner as unsupported. Resolved validation reports `agents.no-runner: no runner, written or from extends`.
+    - **REST contract:** `agent_profiles` and `agent_profiles_written` are added to `ResolvedConfigDTO` in `view/api/types.ts` and to `ResolvedConfigCompletion` in `docs/openapi.json`, both with `env` redacted. `agent_profiles` was already sent but undocumented.
+    - **Tests and docs:** new CLI test `a_project_profile_extends_a_global_one` (`config_explain_test.rs`) covers the project show views, the refused global write and the no-runner message. `docs/help/agent.md` is updated: the "can't unset" limit is narrowed.
+  report:
+    commits:
+    - hash: 9c951ce04
+      what: profile inheritance, review findings fixed (amended)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'package(lotar-core) | test(config) | test(assignee) | test(profile) | test(automation_validation) | test(agent_setup) | test(agents)'
+      result: passed
+      reason: 657 tests
+    - command: cargo nextest run --workspace -E '(package(lotar-agent) & kind(lib)) | (package(lotar-lib) & kind(lib))'
+      result: passed
+      reason: 854 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it; no page changes
+    next: Review again
+- date: 2026-12-13T06:53:18.047541+00:00
+  author: claude
+  text: |-
+    Review: passed — `9c951ce04` does what "Done when" asks; the six earlier findings are fixed.
+
+    - Read: the full diff since `3a0bdb0ed`, the ticket and comments #1–#3, and [agent.md](docs/help/agent.md) / `config-reference.md`. `worktree.ts create` ran.
+    - Reran: targeted `cargo nextest` (profile inheritance, abstract, `config_explain`, `fields`, candidate, source labels): 87 passed. `npm run lint` passed.
+    - Tried by hand in a scratch workspace with the built binary:
+      - A project `child` extends global `review`, which extends abstract `headless`: it resolves with `light`, `effort` and `env` from the chain.
+      - `lotar assignee TEST-1 @headless` is refused; `@child` is accepted.
+      - A global `config set agents` that drops `review` is refused with `agents.child.extends`. A self-cycle (`x -> x`) and an unknown parent are refused too.
+      - `light: false` and `env: {}` are written back to the project file and replace the parent's values.
+      - `config show --project` and `--full` list the profiles. `--format json` carries both maps.
+    - Runtime lookups (`@agent` matching, automation, hosts) use `agent_profiles`, which leaves abstract profiles out.
+    - Minor, filed: [DEV-1376](https://lotar.pyxzl.net/task/DEV-1376). In `config show`, a profile's `written` line leaves out keys written at their default, for example `light: false` (`render.rs` `profile_flow`).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad288e98ba428d532d4c243fc2686305cbd77f404980ff91180d7e1f1ce380a9c
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ad8c8b26a43a2cb39510c141f895e68dcfd0570a554f9a4ab44037c2c6ee727
 description: |-
   Profile inheritance for agent profiles (`extends:` and abstract profiles) instead of YAML anchors. Option C of DEV-1361; the owner chose "c (All three, extends: included)", 2026-12-12 (DEV-1361, INBOX-3698).
 
@@ -64,6 +149,7 @@ description: |-
 tags:
 - agent
 - backend
+- review-returned
 history:
 - at: 2026-12-12T20:38:24.334317+00:00
   actor: claude
@@ -110,3 +196,71 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T05:51:52.597713+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:51:52.802851+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T06:00:56.921222+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, review-blocked
+- at: 2026-12-13T06:01:02.151232+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: agent, backend, review-blocked
+    new: agent, backend, review-returned
+- at: 2026-12-13T06:36:02.653397+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-13T06:36:04.999094+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9ad8c8b26a43a2cb39510c141f895e68dcfd0570a554f9a4ab44037c2c6ee727
+- at: 2026-12-13T06:44:20.819267+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T06:53:04.298210+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1376"]}'
+- at: 2026-12-13T06:53:18.666452+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, review-returned
+    new: agent, backend, review-returned, review-passed
+- at: 2026-12-13T06:53:29.512113+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: agent, backend, review-returned, review-passed
+    new: agent, backend, review-returned

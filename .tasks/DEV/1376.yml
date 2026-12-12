@@ -1,0 +1,26 @@
+title: 'config show: a profile''s written view leaves out keys written at their default'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-13T06:53:03.333609+00:00
+modified: 2026-12-13T06:53:04.683756+00:00
+relationships:
+  related:
+  - DEV-1369
+description: 'Found in the DEV-1369 review: `lotar config show --project TEST --full` shows `child: written: {"extends":"review"}` for a project profile written as `extends: review, light: false, env: {}`. `profile_flow` (`crates/lotar-lib/src/cli/handlers/config/render.rs`) serializes `AgentProfileDetail` with serde, which skips defaults; the resolution is right. Fix: render `written` from the profile''s written mapping (`WrittenKeys`), with a test.'
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-13T06:53:04.298553+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1369"]}'
+- at: 2026-12-13T06:53:04.683756+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

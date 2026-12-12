@@ -1,11 +1,11 @@
 title: Decide how a ticket says it dropped a commit on purpose, so 'Work on main first' stops refusing its Done
-status: Reviewing
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@review-after-claude'
+assignee: mallox
 created: 2026-12-12T05:33:29.045394+00:00
-modified: 2026-12-12T22:55:54.432880+00:00
+modified: 2026-12-13T05:56:11.728228+00:00
 relationships:
   blocks:
   - DEV-1370
@@ -288,6 +288,76 @@ comments:
       result: not_run
       reason: no UI change in this rework; the 12 attached before/after shots still apply
     next: Review the rework, then merge
+- date: 2026-12-13T05:55:59.307842+00:00
+  author: codex
+  text: |-
+    Review: blocking. Three scratch CLI cases gave the wrong Done decision.
+
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:170`: `git apply --unidiff-zero` can reverse the wrong line. In `settings.txt` the drop changed line 1 from `status=old` to `status=drop`. The kept commit set line 1 to `status=keep` and line 2 to `status=drop`. Main had `status=keep` and `status=old`. The fallback rewrote line 2 and `lotar status QA-1 Done` succeeded even though the kept edit to line 2 was missing. Require evidence that a reverse hunk targets the dropped edit. Cover this alongside the adjacent-line case.
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:126`: a dropped commit changed `status=old` to `status=drop` and added `discard.txt`. The kept commit changed that line to `status=keep`. Main had `status=keep` and no `discard.txt`, but Done was refused because undoing the overwritten hunk failed and prevented removal of the file. Preserve the later edit and remove the surviving dropped change. Add a CLI test for this mix of overwritten and surviving changes.
+    - `crates/lotar-agent/src/services/agent_job_service/landing.rs:90`: the ancestor filter also runs without a drop. A hand-off explicitly named an intermediate edit on the agent branch and main held only the branch's final squash. The installed CLI refused Done, matching the per-hash check on `main`. This branch allowed it. Keep the per-hash check when no relevant drop is recorded, as required by the fix comment's “Must not change” line.
+    - Reviewed the owner decision in INBOX-3661, related tickets DEV-1352/1370/1371, the shared Done rule, the full diff and recent history on main. The fix has the three STD-390 lines. Lint, 155 targeted Rust tests and 4 UI tests passed.
+    - Inspected all 12 attached images and fresh Chromium screenshots. At 390 px, open Comments and scroll to the report. The dropped hash and reason were visible in both themes at every width. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: c9f856b8b
+      what: reviewed against main
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:rust:agent (targeted Done, landed, elsewhere, dropped and merge)
+      result: passed
+      reason: 155 tests
+    - command: npm run test:ui:agent -- view/__tests__/CommentReport.spec.ts
+      result: passed
+      reason: 4 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: Scratch lotar status QA-1 Done
+      result: failed
+      reason: two false allows and one false refusal
+    - command: Chromium Comments screenshots and attachment comparison
+      result: passed
+      reason: light and dark at 1920, 1440 and 390 px
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Fix the three Done decisions and add CLI regressions before another review.
+- date: 2026-12-13T05:56:11.728228+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again, after three or more reworks (the comments above). Land it with follow-up tickets for the rest, rework, your decision on the findings, or WontDo?
+
+    Options:
+    - land: Land it, an agent files the remaining findings as follow-up tickets (recommended)
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: land
+      label: Land it, an agent files the remaining findings as follow-up tickets
+      set:
+        assignee: '@fix'
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: land
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acec40a26d720ec1d53d2b1425372faa73aa69f84872ba55dffec239f02ac7cb3
 - attachment: before-light-1920.3b023f1a8d812cc0f72346b6687aa101.png
@@ -524,3 +594,31 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1371"]}'
+- at: 2026-12-13T05:51:48.946619+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:51:49.103716+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T05:56:04.630873+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: owner, review-returned, review-returned-twice, review-returned-thrice, ui
+    new: owner, review-returned, review-returned-twice, review-returned-thrice, ui, review-blocked
+- at: 2026-12-13T05:56:11.471180+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: owner, review-returned, review-returned-twice, review-returned-thrice, ui, review-blocked
+    new: owner, review-returned, review-returned-twice, review-returned-thrice, ui

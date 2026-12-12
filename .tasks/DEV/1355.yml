@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-12T19:09:35.361270+00:00
-modified: 2026-12-12T23:07:23.542697+00:00
+modified: 2026-12-13T06:29:30.213047+00:00
 relationships:
   related:
   - DEV-1341
@@ -283,6 +283,138 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-13T04:39:00.775678+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    (answered in INBOX-3705)
+  answer:
+    to: 2026-12-12T23:07:23.542697+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-3705)
+- date: 2026-12-13T04:51:14.367524+00:00
+  author: claude
+  text: |-
+    Review round 4 fixed: all four findings addressed, amended into `bad4dc013`.
+
+    - **1, a shared status went over the cap:** `view/pages/Board.vue` `doneColumns` merges a status's per-project queries, newest first, and shows only the top 100 across them. The header shows the combined total. "Show more" asks each project only for what the next 100 needs (`CL 100 20`, `CX 100 20`). Smoke: CL and CX each have 120 Closed tickets: 100 cards, header 240, then 200 cards.
+    - **2, a failed config inflated Done:** projects that load in full are left out of the open query and the capped queries (`-project=CX` in `query`), so their tickets load once. Smoke: when CX's config returns 500, Done shows 150 (PG 130 + CX 20), not 170.
+    - **3, hidden column and card-rule cap:** the hidden-columns note counts unloaded tickets (220, not 100). A column with `maxVisible: 150` counts 150 and offers "Show 50 more". With `maxAgeDays` it stops once the oldest shown ticket is too old.
+    - **4, flaky smoke:** the flat paging step now waits for the `100+30` request and then the settled 120 cards. Request checks poll, since Playwright can deliver the event after the cards render. Passed 9 runs in a row.
+    - The next page now asks only for the tickets left (`100+30` for 130 Done), not a full 100.
+    - Screenshots: grouped all-projects board with CL and CX sharing `Closed`, light and dark at 1920, 1440 and 390, named `DEV-1355-shared-<width>-<theme>-<before|after>.png`. Before is 0.16.15 (240 Closed cards loaded), after is this build (100 shown, header 240).
+    - No guidance correction; no durable finding.
+  report:
+    commits:
+    - hash: bad4dc013
+      what: done statuses paged across projects, fallback projects loaded once, hidden/card-rule counts, stable smoke
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- Board, useTaskStore, useCompletionPolicy, useConfig specs
+      result: passed
+      reason: 263 tests; the 4 new/changed cases fail on the old Board.vue
+    - command: npm run test:smoke:quick:agent -- ui.board-done-paging perf.budgets ui.board*
+      result: passed
+      reason: done-paging passed 9 runs in a row after the fix
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict, nothing on main touched these files
+    - command: standards server timing and owner phone check
+      result: not_run
+      reason: not deployed
+    - command: full test and smoke suites
+      result: not_run
+      reason: merge CI runs them
+    next: Review on another model, then merge; the owner checks the board on his phone after release
+- date: 2026-12-13T04:51:34.296005+00:00
+  author: claude
+  text: |-
+    Your "fix" answer (#9) is already done in this job: no further change.
+
+    - The rework is commit `bad4dc013`; comment #10 lists the fixes, checks and screenshots.
+    - There are no other answers since the hand-off. The worktree is clean, and the ticket goes to review when this job ends.
+- date: 2026-12-13T06:07:29.059670+00:00
+  author: claude
+  text: |-
+    Shared completion-policy code: DEV-1359 fixed a race in it; whichever branch lands second takes the other's version.
+
+    - DEV-1355 carries the same `primeCompletionPolicy` changes as DEV-1359 (`view/composables/useCompletionPolicy.ts`, `useConfig.ts`, their two specs). Review of DEV-1359 found a page config GET answered after a save overwrote the refreshed policy (`Closed` back to `Done`).
+    - Fix in DEV-1359 `5bb46102f`: `startCompletionPolicyRequest(prefix)` numbers each request when it is sent; `primeCompletionPolicy(prefix, config, seq)` and `primeCompletionPolicyFailure(prefix, seq)` drop an answer a later request superseded. Regression: `view/__tests__/useConfig.staleCompletionPolicy.spec.ts`.
+    - When rebasing, keep DEV-1359's version of these files and drop the duplicate, so there is one implementation.
+- date: 2026-12-13T06:29:07.488299+00:00
+  author: codex
+  text: |-
+    Review: blocking. The all-projects board still overfetches shared closed statuses, can hide a ticket, and mismanages config responses.
+
+    - `view/pages/Board.vue:1014,1061–1068` still caps downloads per project. Two projects with 120 `Closed` tickets each returned 200 `Closed` rows on the first load in Chromium and 390 px WebKit. Page the newest 100 across projects on the server. `smoke/tests/ui.board-done-paging.smoke.spec.ts:186` currently expects both 100-row requests. Make the smoke and the budget at `smoke/tests/perf.budgets.smoke.spec.ts:99` count actual rows for a shared custom done status as well as `Done` and `WontDo`.
+    - `view/pages/Board.vue:1005–1014,1055–1056` excludes `Closed` from the open query everywhere, then requests it only in projects that still configure it. The fixture API returned 241 `Closed` tickets, but the board counted 240 and dropped `PG-132`, which is visible on its project board. Preserve tickets with stored statuses removed from their project's config, and cover that case in the regression test.
+    - `view/composables/useCompletionPolicy.ts:96,148–177` caches only a nonempty completion policy. With a successful config response containing `effective_done_states: []`, I recorded three GETs for `PG` on each board route. Cache the successful empty response and keep that project's task query uncapped.
+    - `view/composables/useConfig.ts:83–88` and `view/composables/useCompletionPolicy.ts:130–140` publish stale config responses. I reproduced an older page GET changing the policy from `Closed` back to `Done` after a refresh. Use the request sequencing and regression test from DEV-1359 `5bb46102f` so both branches land with one shared implementation.
+    - Read the diff, recent main history, related tickets and before/after attachments. Captured both board routes in light and dark at 1920, 1440 and 390 px. In WebKit at 390 px, Filters → View options exposed Group by. Show more expanded 100 to 130 cards, and SSE put a newly Done ticket first and removed it on reopen. The standard fixture passed at 16 and 22 requests. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: bad4dc013
+      what: reviewed board paging candidate
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD and git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+      reason: advisory lint-gates output
+    - command: npm run test:ui:agent -- Board, useTaskStore, useCompletionPolicy and useConfig
+      result: passed
+      reason: 263 tests
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --test integration (dev57_task_query_test)
+      result: passed
+      reason: 14 tests
+    - command: npm run test:smoke:quick:agent -- ui.board and perf.budgets
+      result: passed
+      reason: 14 tests on debug, timings report-only
+    - command: 390 px WebKit and Chromium screenshots
+      result: passed
+      reason: Show more and SSE move/reopen; separate request and count probes failed as above
+    - command: Standards server timing, ticket volume and owner phone
+      result: not_run
+      reason: candidate is not deployed
+    - command: Full test and smoke suites
+      result: not_run
+      reason: reserved for merge CI
+    next: Page each done status once across all eligible projects, retain stored statuses, cache an empty config result, and reuse DEV-1359’s request sequencing.
+- date: 2026-12-13T06:29:30.213047+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again, after three or more reworks (the comments above). Land it with follow-up tickets for the rest, rework, your decision on the findings, or WontDo?
+
+    Options:
+    - land: Land it, an agent files the remaining findings as follow-up tickets (recommended)
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: land
+      label: Land it, an agent files the remaining findings as follow-up tickets
+      set:
+        assignee: '@fix'
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: land
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc66dd5168d4674e3629c9bce638ac13f2b3eadd19f219ccf98985382a51e8e5
 - attachment: DEV-1355-board-all-dark-1440-after.f89a4549f72b75c6dfbe982140ee58da.jpg
@@ -309,6 +441,19 @@ references:
 - attachment: DEV-1355-grouped-390-light-before.daae260be992791fc1c9df65e4caa23c.png
 - attachment: DEV-1355-grouped-390-dark-before.e083a4247c6a8a6782c721c2750fa031.png
 - attachment: DEV-1355-grouped-390-dark-after.27e083d58af8764105b2cd64df637ac6.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0834f047cc4660dd3fca3f180456f67f82cd9fd14afcb164b9589982118884f
+- attachment: DEV-1355-shared-1440-dark-after.ce69f57d38357a066cc536275c57a688.png
+- attachment: DEV-1355-shared-1440-dark-before.72576f74580290d13d0a198aa14790a2.png
+- attachment: DEV-1355-shared-1440-light-after.2e57b7d90a94830e43bc970e815977eb.png
+- attachment: DEV-1355-shared-1440-light-before.b181dd0e4fe09288c6f9702400379f14.png
+- attachment: DEV-1355-shared-1920-dark-after.0e50dddaa54a39874c62405f267d81df.png
+- attachment: DEV-1355-shared-1920-dark-before.d93c5d62b1d2c6dc6d24444f9797067b.png
+- attachment: DEV-1355-shared-1920-light-after.73a5983bf593ded17c4ef51578ab2ee5.png
+- attachment: DEV-1355-shared-1920-light-before.e17c02f3ab0b981650c74d8e7b2e4aff.png
+- attachment: DEV-1355-shared-390-dark-after.0da27726d0800818a88d3d5bc00ab96f.png
+- attachment: DEV-1355-shared-390-dark-before.1540fc6b1927ae2a518eea3141834c66.png
+- attachment: DEV-1355-shared-390-light-after.8b9a2600621de50b1a89173dbbaa9ba8.png
+- attachment: DEV-1355-shared-390-light-before.4f8c1d8a4a15f506ba138b5d163e11c1.png
 description: |-
   The owner, 2026-12-12: "The inbox Web UI gets stuck when I open the UI to the board", on his phone's browser.
 
@@ -602,4 +747,118 @@ history:
     new: mallox
   - field: tags
     old: web-ui, ui, review-returned, review-returned-twice, review-blocked
+    new: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-13T04:39:00.788357+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-13T04:39:07.380407+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-13T04:39:09.789307+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0834f047cc4660dd3fca3f180456f67f82cd9fd14afcb164b9589982118884f
+- at: 2026-12-13T04:51:02.796280+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-1440-dark-after.ce69f57d38357a066cc536275c57a688.png
+- at: 2026-12-13T04:51:02.899024+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-1440-dark-before.72576f74580290d13d0a198aa14790a2.png
+- at: 2026-12-13T04:51:03.002410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-1440-light-after.2e57b7d90a94830e43bc970e815977eb.png
+- at: 2026-12-13T04:51:03.100575+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-1440-light-before.b181dd0e4fe09288c6f9702400379f14.png
+- at: 2026-12-13T04:51:03.196305+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-1920-dark-after.0e50dddaa54a39874c62405f267d81df.png
+- at: 2026-12-13T04:51:03.285133+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-1920-dark-before.d93c5d62b1d2c6dc6d24444f9797067b.png
+- at: 2026-12-13T04:51:03.372807+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-1920-light-after.73a5983bf593ded17c4ef51578ab2ee5.png
+- at: 2026-12-13T04:51:03.460879+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-1920-light-before.e17c02f3ab0b981650c74d8e7b2e4aff.png
+- at: 2026-12-13T04:51:03.553658+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-390-dark-after.0da27726d0800818a88d3d5bc00ab96f.png
+- at: 2026-12-13T04:51:03.646176+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-390-dark-before.1540fc6b1927ae2a518eea3141834c66.png
+- at: 2026-12-13T04:51:03.738763+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-390-light-after.8b9a2600621de50b1a89173dbbaa9ba8.png
+- at: 2026-12-13T04:51:03.829991+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1355-shared-390-light-before.4f8c1d8a4a15f506ba138b5d163e11c1.png
+- at: 2026-12-13T04:51:41.575025+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T05:52:43.103844+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+- at: 2026-12-13T05:52:43.363679+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T06:29:17.323742+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
+    new: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice, review-blocked
+- at: 2026-12-13T06:29:27.930518+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice, review-blocked
     new: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
