@@ -1,0 +1,150 @@
+title: 'Route around a held or failing provider: no waiting while a fallback has room, runner picked at start'
+status: Merging
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-13T08:15:18.654963+00:00
+modified: 2026-12-13T08:28:00.245176+00:00
+relationships:
+  related:
+  - DEV-1356
+  - DEV-1368
+  - DEV-1371
+  - DEV-986
+  - DEV-1382
+  - DEV-833
+comments:
+- date: 2026-12-13T08:23:53.249205+00:00
+  author: claude
+  text: |-
+    Reviews no longer wait for a held provider, and jobs queued in `lotar serve`'s memory pick their runner when they start.
+
+    - `profile.rs`: `REVIEW_FALLBACK_AFTER` (2 h) removed; `provider_fallback` moves reviews like other jobs. `avoid_author` (DEV-1368, on main) is the only review rule left.
+    - `registry.rs` `PendingJob::current_profile` + `dispatch.rs`: each dispatch round resolves the config, profile, runner, fallbacks and `avoid_author` again from the job's request (the run's own `--model`/`--provider` still win). If the profile no longer resolves, the job keeps its queued settings. Configs are read once per round per project.
+    - The queue file already stores only the profile name, prompt and the run's own settings. The worker resolves the rest when it takes an entry, so it needed no change.
+    - Tests: `a_review_held_20_hours_starts_on_its_fallback_at_once` (20 h and 1 h holds), `a_queued_job_starts_on_the_runner_its_profile_names_now` (failed before the dispatch change: stayed queued on claude/opus). Updated `a_held_review_runs_on_its_fallback`, `usage_holds_route_waiting_work_reviews_too_and_expire` and harness `a_held_review_runs_on_its_claude_fallback`, which asserted the old wait.
+    - Docs: `docs/help/agent.md` (Provider usage holds), `docs/help/config-reference.md` (usage_fallback).
+    - Overlap: main gained `1cd1bd377` (STD-967, `.tasks/config.yml` only), and `git merge-tree` found no conflict. I told DEV-1382's thread which functions I change; it keeps `start_failed` as it is.
+    - Not changed: `quota_function` is still stored at enqueue, since it is a classification and not a route.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 69e589ae1
+      what: reviews fall back on any hold; serve's queued jobs re-resolve their profile at dispatch
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_queue_service|agent_job_service/)'
+      result: passed
+      reason: 376 tests, after fixing usage_holds_route_waiting_work_reviews_too_and_expire
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev503_harness_jobs_test/)'
+      result: passed
+      reason: 98 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review on another model, then merge
+- date: 2026-12-13T08:27:52.756465+00:00
+  author: claude
+  text: |-
+    Review: passed. Each "Done when" point is met, the tests pass and no findings block the merge.
+
+    - Read: the diff of `69e589ae1` against `main` (`1cd1bd377`), the ticket and fix comment, DEV-1368's `avoid_author` and DEV-1371/DEV-986's 2 h rule, and recent main commits to `profile.rs`, `dispatch.rs`, `registry.rs`, `api.rs` and `agent_queue_service.rs`. No conflicting change landed since.
+    - `profile.rs`: `REVIEW_FALLBACK_AFTER` and the review check in `provider_fallback` are gone, so a review moves at once like any other job. `avoid_author` still drops the fix's provider in `route_profile` before a fallback is picked, both in `queue_route` and in the new `current_profile`.
+    - Unchanged, as asked: a `t3` entry paused on a usage limit keeps its thread (`resumes_thread` in `queue_route`). A run's own `--provider` gives no fallback. With every entry held or full, the job waits.
+    - `registry.rs` `PendingJob::current_profile` mirrors `start_job_inner`'s resolution: `resolve_queued_profile`, trust, t3 default, `route_profile`, with the run's own settings winning. `dispatch.rs` uses it each round, with configs cached once per project per round, and falls back to the queued settings when it returns `None`. The prompt and `record.effort` follow the new profile.
+    - Queue file: entries already store only the profile name, prompt and the run's own settings (`queue_route` resolves the rest when it takes an entry). No change needed.
+    - Docs: `docs/help/agent.md` and `docs/help/config-reference.md` drop the 2 h rule; no other mention of the rule is left (`grep` in the repo and standards).
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` (ok), `cargo nextest run -p lotar-agent -E 'test(/agent_job_service|agent_queue_service/)'` (376 passed), `cargo nextest run -p lotar-lib --test integration -E 'test(/dev503_harness_jobs/)'` (98 passed), `npm run lint` (passed). Nothing to put back.
+    - Not rerun: that `a_queued_job_starts_on_the_runner_its_profile_names_now` fails on main. The old dispatch kept `pending.profile` (claude, full), so the test would stay queued as the fix comment says.
+    - Note, not filed: when the profile no longer resolves, the job starts on its queued settings with no log line saying so. This matches "as before".
+    - Tickets filed: none.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a80a0301e821648a1b99697a6958ab62a8d4e58740c22cd00c3a4e78f00f9e
+description: |-
+  Owner 2026-12-13 00:10 PST, chief of staff's picker: "All four, alarm first (Recommended)" (queue reliability, parts: staff stall alarm STAF-134, this, automatic hold for a failing provider, profiles in one place).
+
+  ## Why
+  12-12: about 35 reviews waited for Gemini's usage hold (to 12-13 12:13 PST) while Codex and Claude had free slots, under REVIEW_FALLBACK_AFTER (DEV-986, 2 h since DEV-1371). The chief of staff switched the review profiles to Codex, but queued jobs keep the runner and model resolved at enqueue (`lotar serve` holds them in memory), so 21 had to be cancelled, cleared and re-assigned by hand. One of them (DEV-1356, tag automation-limit-reached) then didn't restart.
+
+  ## Plan
+  - A job never waits for a held provider while an entry of its usage_fallback has room. Reviews too: the only rule a review keeps is that it doesn't run on the provider that wrote the fix, which DEV-1368's `avoid_author` provides; once that lands, REVIEW_FALLBACK_AFTER goes (no wait). Until then: 0 for review profiles whose fallback entries differ from the fix's provider.
+  - A queued job (queue file and `lotar serve`'s memory) resolves its profile's runner, model and fallback when it starts, not when it was queued, so a config change, `lotar trust` or a new hold reaches jobs already waiting. The queue entry keeps the profile name and prompt only.
+  - Tests: a review queued under a hold of 20 h starts on its fallback at once; a profile switched after enqueue starts on the new runner.
+  - Depends on DEV-1368 for avoid_author.
+
+  ## Done when
+  - [ ] A queued job whose provider is held (a usage hold, or its own usage-limit reset `not_before` on a headless runner) runs on the first `usage_fallback` entry that is neither held, limited nor full, at the queue worker's next round, however long the hold. Reviews too: REVIEW_FALLBACK_AFTER (2 h) goes, as the owner's plan says: "once that lands, REVIEW_FALLBACK_AFTER goes (no wait)". DEV-1368's `avoid_author` is the only review rule left: an entry on the fix's provider is never taken.
+  - [ ] Unchanged: every entry held, limited, full or the author's: the job waits for whichever frees first. A provider the run or rule names keeps the job there (no fallback). A `t3` entry paused on a usage limit keeps waiting for its thread (DEV-833).
+  - [ ] A job waiting in `lotar serve`'s memory (`pending_queue`) resolves its profile (runner, model, provider, `usage_fallback`, `avoid_author`) and config again at every dispatch round, so a profile change, `lotar trust` or a new hold reaches it. Which wins: the run's own `--model`/`--provider`/`--effort` over the profile as it is now, over the profile as it was queued. A config or profile that no longer resolves (or every provider is the author's): the job keeps the settings it was queued with, as before, and its start reports any error.
+  - [ ] Queue file entries keep the profile name, prompt and the run's own settings only (the queue worker resolves the rest when it takes the entry): checked, no change needed beyond the above.
+  - [ ] Tests: a review queued under a 20 h hold starts on its fallback at once (queue file); a job waiting in memory whose profile is switched to another runner after enqueue starts on the new runner.
+  - [ ] `docs/help/agent.md` (Provider usage holds) and `docs/help/config-reference.md` (usage_fallback) drop the 2 h rule.
+history:
+- at: 2026-12-13T08:15:19.547943+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1356","DEV-1368","DEV-1371","DEV-986"]}'
+- at: 2026-12-13T08:15:19.887676+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T08:15:28.329097+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1382"]}'
+- at: 2026-12-13T08:15:37.109589+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T08:15:38.584109+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a80a0301e821648a1b99697a6958ab62a8d4e58740c22cd00c3a4e78f00f9e
+- at: 2026-12-13T08:17:15.656622+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -0 lines
+- at: 2026-12-13T08:17:15.915494+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-833"]}'
+- at: 2026-12-13T08:24:11.478228+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T08:27:53.211963+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-13T08:28:00.245176+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AgentActivityIndicator from '../components/AgentActivityIndicator.vue'
-import { applyAgentJobEvent } from '../composables/useAgentActivity'
+import { applyAgentJobEvent, STREAM_GRACE_MS } from '../composables/useAgentActivity'
 import { api } from '../api/client'
 
 // DEV-249: tasks an agent is working on show an indicator that says what the
@@ -48,6 +48,15 @@ vi.mock('../composables/useSse', () => ({
 }))
 
 describe('AgentActivityIndicator', () => {
+    // The shared stream closes a second after the last indicator leaves.
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    })
+    afterEach(() => {
+        vi.runAllTimers()
+        vi.useRealTimers()
+    })
+
     it('shows running and queued jobs and follows live job events', async () => {
         const one = mount(AgentActivityIndicator, { props: { taskId: 'DEV-1', label: true } })
         const two = mount(AgentActivityIndicator, { props: { taskId: 'DEV-2' } })
@@ -216,5 +225,51 @@ describe('AgentActivityIndicator', () => {
         expect(pill.text()).toContain('Asks')
         expect(pill.attributes('title')).toBe('fix asks: Run git push? (Allow, Deny)')
         card.unmount()
+    })
+
+    // DEV-1365: a list that re-renders its rows unmounts every indicator and
+    // mounts new ones in one go; that keeps the stream instead of reconnecting
+    // and reloading the jobs once per live task update.
+    it('keeps the job stream across a re-render of every indicator', async () => {
+        const first = mount(AgentActivityIndicator, { props: { taskId: 'DEV-1' } })
+        await flushPromises()
+        vi.mocked(api.listAgentJobs).mockClear()
+
+        // The old rows fade out (200 ms) before the new ones mount.
+        first.unmount()
+        vi.advanceTimersByTime(300)
+        const second = mount(AgentActivityIndicator, { props: { taskId: 'DEV-1' } })
+        vi.advanceTimersByTime(STREAM_GRACE_MS)
+        await flushPromises()
+        expect(api.listAgentJobs).not.toHaveBeenCalled()
+        expect(second.find('[data-testid="agent-activity"]').exists()).toBe(true)
+
+        // Once the last indicator is gone for good, the next one reconnects.
+        second.unmount()
+        vi.advanceTimersByTime(STREAM_GRACE_MS)
+        const third = mount(AgentActivityIndicator, { props: { taskId: 'DEV-1' } })
+        await flushPromises()
+        expect(api.listAgentJobs).toHaveBeenCalledTimes(1)
+        third.unmount()
+    })
+
+    // An earlier indicator's timer must not close the stream while a later one
+    // is between unmount and remount: the grace starts when the last one leaves.
+    it('times the grace from the last indicator that leaves', async () => {
+        const first = mount(AgentActivityIndicator, { props: { taskId: 'DEV-1' } })
+        const second = mount(AgentActivityIndicator, { props: { taskId: 'DEV-2' } })
+        await flushPromises()
+        vi.mocked(api.listAgentJobs).mockClear()
+
+        first.unmount()
+        vi.advanceTimersByTime(STREAM_GRACE_MS - 200)
+        second.unmount()
+        vi.advanceTimersByTime(400)
+        const third = mount(AgentActivityIndicator, { props: { taskId: 'DEV-2' } })
+        vi.advanceTimersByTime(STREAM_GRACE_MS)
+        await flushPromises()
+        expect(api.listAgentJobs).not.toHaveBeenCalled()
+        expect(third.find('[data-testid="agent-activity"]').exists()).toBe(true)
+        third.unmount()
     })
 })

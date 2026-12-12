@@ -1010,6 +1010,10 @@ export interface ReleaseBacklogResponse {
     offset: number
     /** Open tickets in no release. */
     tasks: TaskDTO[]
+    /** With `ids` (DEV-1365): the named tickets as list rows, wherever they stand; omitted when empty. */
+    named?: TaskDTO[]
+    /** With `ids`: the backlog index of each named ticket in it; omitted when empty. */
+    positions?: Record<string, number>
 }
 
 export interface ProjectListResponse {

@@ -1,11 +1,11 @@
 title: 'Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
-status: Merging
+status: InProgress
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-13T08:07:28.207786+00:00
+modified: 2026-12-13T08:26:35.045118+00:00
 relationships:
   related:
   - DEV-1378
@@ -390,6 +390,31 @@ comments:
 - date: 2026-12-13T08:07:28.207786+00:00
   author: claude
   text: 'Stalled since 2026-12-13T07:33Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-13T08:25:00.518730+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/49085427860 failed on `b336efe4e958`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 49085427860 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4009283Z [perf-budget] OK      sprints page, repeated requests                    0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4009992Z [perf-budget] OK      releases page, first data                      323ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4010570Z [perf-budget] OK      releases page, requests                            6 limit 6 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4011170Z [perf-budget] OK      releases page, repeated requests                   0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4011770Z [perf-budget] OK      calendar page, first data                      738ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4012360Z [perf-budget] OK      calendar page, requests                            9 limit 9 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4012983Z [perf-budget] OK      calendar page, repeated requests                   0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4013608Z [perf-budget] OK      dependencies page, first data                 1372ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4014210Z [perf-budget] OK      dependencies page, requests                        8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4014821Z [perf-budget] OK      dependencies page, repeated requests               0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4015427Z [perf-budget] OK      insights page, first data                      543ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4016028Z [perf-budget] OK      insights page, requests                           10 limit 10 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4016618Z [perf-budget] OK      insights page, repeated requests                   0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4017225Z [perf-budget] OK      agents page, first data                        194ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4017809Z [perf-budget] OK      agents page, requests                              7 limit 7 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4018389Z [perf-budget] OK      agents page, repeated requests                     0 limit 0 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4019012Z [perf-budget] OK      automations page, first data                   152ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4019621Z [perf-budget] OK      automations page, requests                         7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4020323Z [perf-budget] OK      automations page, repeated requests                0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4020925Z [perf-budget] OK      sync page, first data                          164ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4021495Z [perf-budget] OK      sync page, requests                                8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4022294Z [perf-budget] OK      sync page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4022885Z [perf-budget] OK      scan page, first data                          156ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4023580Z [perf-budget] OK      scan page, requests                                5 limit 5 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4024158Z [perf-budget] OK      scan page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4024774Z [perf-budget] OK      config page, first data                        180ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4025372Z [perf-budget] OK      config page, requests                              7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4025938Z [perf-budget] OK      config page, repeated requests                     0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4026524Z [perf-budget] OK      task panel page, first data                    409ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4027107Z [perf-budget] OK      task panel page, requests                         15 limit 15 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4027687Z [perf-budget] OK      task panel page, repeated requests                 0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.4027985Z \nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9262748Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 43268^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9263358Z    ^[[32m✓^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9263821Z      ^[[33m^[[2m✓^[[22m^[[39m keeps the main endpoints and pages under their budgets^[[33m 43265^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9344388Z \nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9345365Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9345586Z \nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9347865Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-jobs.smoke.spec.ts^[[2m > ^[[22mUI Agent Jobs page smoke tests^[[2m > ^[[22mshows why work waits: a memory hold and provider holds, and marks the affected queue entries\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9352459Z ^[[31m^[[1mAssertionError^[[22m: expected 4 to be greater than or equal to 5^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9353136Z ^[[36m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m406:41^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9535290Z     ^[[90m404|^[[39m                     await waitForText(page, '[data-testid=\"agent-queue…\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9535794Z     ^[[90m405|^[[39m                     const reasonCount = await line.getByTestId('agent-…\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9536345Z     ^[[90m406|^[[39m                     ^[[34mexpect^[[39m(reasonCount)^[[33m.^[[39m^[[34mtoBeGreaterThanOrEqual^[[39m(^[[34m5^[[39m)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9536743Z     ^[[90m   |^[[39m                                         ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9537070Z     ^[[90m407|^[[39m                     expect(await queueLineFit(page)).toMatchObject({ h…\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9537511Z     ^[[90m408|^[[39m                     ^[[35mawait^[[39m page^[[33m.^[[39m^[[34munroute^[[39m(^[[32m'**/api/jobs?*'^[[39m)^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9537953Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9538269Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9538609Z ^[[90m ^[[2m❯^[[22m tests/ui.agent-jobs.smoke.spec.ts:^[[2m371:17^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9538772Z \nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9540178Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9540354Z \nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9542948Z \nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9551310Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m125 passed^[[39m^[[22m^[[90m (126)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9554135Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m434 passed^[[39m^[[22m^[[90m (435)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9554671Z ^[[2m   Start at ^[[22m 08:20:53\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9558832Z ^[[2m   Duration ^[[22m 215.51s^[[2m (tests 87%, import 11%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:28.9568903Z \nSmoke Tests\tRun smoke suite\t2026-12-13T08:24:29.0209501Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebased `agent/DEV-1360` onto `main` (`2862a6f69c61`): `b336efe4e958`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49085427860'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49085427860'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49085427860'
+    next: The merge agent takes over in a new session
+- date: 2026-12-13T08:26:23.220966+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch's own new smoke test fails on CI, twice (run and rerun), so it goes back to the fix agent.
+
+    - **Run:** https://github.com/localtaskrepo/lotar/actions/runs/49085427860 on `b336efe4e958`. 125 of 126 smoke files passed.
+    - **Failing test:** `shows why work waits: a memory hold and provider holds, and marks the affected queue entries` (`smoke/tests/ui.agent-jobs.smoke.spec.ts:406`): `expected 4 to be greater than or equal to 5`. After the mocked `/api/jobs?active=true` adds the disk hold, check lock and signing pause, the closed line showed only 4 `agent-queue-state-reason` counts instead of 5.
+    - **Cause:** branch-made. This test exists only on this branch, not on main. A likely reason: the live response the route mock passes through lacked the `memory_hold` or the `provider_holds` at that moment on the Linux runner, so one of the five reasons was missing (`view/components/AgentQueueState.vue` `items()`). Fix it so the check doesn't rely on that timing, or make the mock set all five reasons itself, then make sure it passes on Linux.
+    - **Rebased** onto main `1cd1bd377`: `3a6352756`, no conflicts. No checks ran on it yet.
+    - Not related to DEV-1378 (a different test in the same file).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
 - attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
@@ -511,10 +536,8 @@ description: |-
 tags:
 - web-ui
 - ui
-- review-returned
-- review-returned-twice
-- review-returned-thrice
 - automation-limit-reached
+- live-pending
 history:
 - at: 2026-12-12T19:32:22.449074+00:00
   actor: claude
@@ -1201,3 +1224,18 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-13T08:26:34.610659+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
+    new: web-ui, ui, automation-limit-reached, live-pending
+- at: 2026-12-13T08:26:35.045118+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'

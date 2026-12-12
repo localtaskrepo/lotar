@@ -313,9 +313,9 @@ describe('SprintsList pagination', () => {
         await flushPromises()
         expect(doneLimits()).toEqual(['PRJ:100', 'PRJ:200'])
 
-        // A live update reloads with the raised limit.
+        // A live full reload (an event without an id, DEV-1365) keeps the raised limit.
         ;(api.listTasks as any).mockClear()
-        orderEvents.handlers.get('task_updated')!(new MessageEvent('task_updated', { data: '{"id":"PRJ-100"}' }))
+        orderEvents.handlers.get('task_updated')!(new MessageEvent('task_updated', { data: '{}' }))
         await new Promise((resolve) => setTimeout(resolve, 400))
         await flushPromises()
         expect(doneLimits()).toEqual(['PRJ:200'])

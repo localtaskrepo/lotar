@@ -245,7 +245,16 @@ pub(crate) fn handle_release_backlog(req: JsonRpcRequest) -> JsonRpcResponse {
     };
     let total = tasks.len();
     let page: Vec<_> = tasks.into_iter().skip(offset).take(limit).map(|(_, task)| task).collect();
-    let payload = ReleaseBacklogResponse { status: "ok".to_string(), total, count: page.len(), limit, offset, tasks: page };
+    let payload = ReleaseBacklogResponse {
+        status: "ok".to_string(),
+        total,
+        count: page.len(),
+        limit,
+        offset,
+        tasks: page,
+        named: Vec::new(),
+        positions: Default::default(),
+    };
     let mut value = serde_json::to_value(&payload).unwrap_or_else(|_| json!({}));
     if let Some(object) = value.as_object_mut() {
         let next = offset + payload.count;

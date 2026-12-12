@@ -1,11 +1,11 @@
 title: Automation gzip budget assertion leaves the smoke test pending
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-13T06:08:05.867603+00:00
-modified: 2026-12-13T06:46:18.155915+00:00
+modified: 2026-12-13T08:24:38.379138+00:00
 relationships:
   depends_on:
   - DEV-1366
@@ -21,15 +21,51 @@ comments:
     - No T3 thread is running DEV-1366, so the fix can't be folded in there.
     - Planned fix once it lands: in the `end` handler, check `content-encoding` and `reject(new Error(...))` with the URL and the encoding it got, instead of calling `expect` there. Keep `resolve(bytes)` for gzip.
     - Check: `npm run lint` plus a short Node script against a local server that answers once with gzip and once with no encoding.
+- date: 2026-12-13T08:21:59.321943+00:00
+  author: claude
+  text: |-
+    Fixed: a non-gzip answer now rejects `gzipBytes` with a clear error instead of leaving the perf smoke test pending.
+
+    - `smoke/tests/perf.budgets.smoke.spec.ts`: the `end` handler checks `content-encoding` and calls `reject(new Error("<url> answered with content-encoding <enc|(none)>, expected gzip"))`; gzip still resolves the wire bytes.
+    - Reproduced first: the version on main left the request unsettled after 2 s with an uncaught `ERR_ASSERTION`; the fixed one rejects.
+    - Branch rebased onto main (`f826e7d6f`, DEV-1366); commit `b98ffcc1a`.
+    - Perf spec passes on a debug build, gzipped size rows reported as before.
+  report:
+    commits:
+    - hash: b98ffcc1a
+      what: gzipBytes rejects a non-gzip answer instead of asserting in the end handler
+    checks:
+    - command: node scratch script, old vs new gzipBytes against a local server
+      result: passed
+      reason: old leaves the promise pending with an uncaught ERR_ASSERTION, new rejects with the URL and encoding; gzip still resolves wire bytes
+    - command: npm run lint
+      result: passed
+    - command: npm run test:smoke:quick:agent -- smoke/tests/perf.budgets.smoke.spec.ts
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge agent lands agent/DEV-1374
+- date: 2026-12-13T08:24:32.129178+00:00
+  author: claude
+  text: |-
+    Review: passed. `b98ffcc1a` does what "Done when" asks and nothing more.
+
+    - **Diff:** only `gzipBytes` in `smoke/tests/perf.budgets.smoke.spec.ts:128-145`. A missing or wrong `content-encoding` now rejects with an error that names the URL and the encoding. A gzipped answer still resolves its wire bytes. The `.tasks/config.yml` line in `main..HEAD` comes from main moving on (`1cd1bd377`), not from this branch.
+    - **My own repro** (scratch Node server): the old code threw an uncaught `ERR_ASSERTION` and stayed pending. The new code rejects for no encoding ("(none)") and for `br`. For gzip it resolves 40 bytes, which equals the gzipped body length.
+    - **Reran:** `npx prettier --check`, `npx oxlint` on the file and `npx tsc -p smoke --noEmit`: all passed. `npx vitest run --config smoke/vitest.config.ts smoke/tests/perf.budgets.smoke.spec.ts` on a fresh debug build passed in 52 s, with all budget rows OK.
+    - **Not run:** full `npm run lint`, `npm test` and `npm run smoke`. The merge runs them.
+    - **Setup and UI:** `worktree.ts create` exited 0. The diff changes no UI, so I took no screenshots.
+    - No minor findings, so no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355cb3dde2c78a34a1240f4b28cd3f0861d20bc3fcf6dafd3e365c399dd023e5
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1afdaaec29852d92cea49dc072bc468bdc239f4931600b9e2153661b630669d6
 description: |-
   Found while reviewing DEV-1366. In `smoke/tests/perf.budgets.smoke.spec.ts:177`, `gzipBytes` asserts the encoding inside a raw HTTP event listener. A response with no encoding throws outside the promise and leaves the awaiting test pending. Reproduced with a small uncompressed HTTP response: Node emitted `ERR_ASSERTION` and the promise stayed unsettled.
 
   Done when a missing or unexpected encoding rejects the awaited request with a useful error, and valid gzipped responses still report wire bytes.
 tags:
 - perf
-- waits
 custom_fields:
   finding: smoke:automation-gzip-assertion
 history:
@@ -66,3 +102,44 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-13T08:16:43.593400+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: perf, waits
+    new: perf
+- at: 2026-12-13T08:17:37.607310+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1afdaaec29852d92cea49dc072bc468bdc239f4931600b9e2153661b630669d6
+- at: 2026-12-13T08:22:16.716676+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T08:24:32.332107+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: perf
+    new: perf, review-passed
+- at: 2026-12-13T08:24:38.379138+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: perf, review-passed
+    new: perf

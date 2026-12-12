@@ -811,6 +811,7 @@ import type {
   SprintUpdateRequest,
   SprintVelocityResponse,
   TaskDTO,
+  TaskListResponse,
 } from '../api/types'
 import ColumnsMenu from '../components/ColumnsMenu.vue'
 import SprintViewSettings from '../components/SprintViewSettings.vue'
@@ -858,6 +859,7 @@ import {
   toTrimmedString,
 } from '../utils/sprintPlanning'
 import { RECENT_PAGE_SIZE, loadSprintPageTasks } from '../utils/sprintTaskLoading'
+import { createTaskEventBatch, eventTaskId } from '../utils/taskEventBatch'
 import { projectOf, removeKey } from '../utils/text'
 import { colKeyToSortBy, compareTaskIds, sortTasks as sortTasksByContract } from '../utils/taskSort'
 import {
@@ -1238,14 +1240,13 @@ function advanceOrderGeneration(sprint: number | null) {
 }
 let taskGeneration = 0
 let orderSse: ReturnType<typeof useSse> | null = null
-let taskEventTimer: number | null = null
-function scheduleTaskEventRefresh() {
-  if (taskEventTimer !== null) window.clearTimeout(taskEventTimer)
-  taskEventTimer = window.setTimeout(() => {
-    taskEventTimer = null
-    if (!disposed) void Promise.all([refreshTasks(), refreshBacklogOrder()])
-  }, 250)
-}
+// DEV-1365: a task event asks for just the changed tasks; the backlog order
+// file's own changes arrive as task_order_changed.
+const taskEvents = createTaskEventBatch(async ({ ids, full }) => {
+  if (disposed) return
+  if (full) await refreshTasks()
+  else await refreshTaskRows(ids)
+})
 const isSprintManual = (id: number) => manualSprints.value.includes(id)
 function toggleSprintManual(id: number) {
   manualSprints.value = isSprintManual(id)
@@ -2030,6 +2031,42 @@ async function refreshTasks() {
       initialized.value = true
     }
   }
+}
+
+/** Ask for `ids` with the page's filter and patch, add or drop their rows (DEV-1365). */
+async function refreshTaskRows(ids: string[]) {
+  // A full load that runs may have read these tasks before they changed: ask after it.
+  if (tasksLoading.value) {
+    for (const id of ids) taskEvents.add(id)
+    return
+  }
+  const generation = taskGeneration
+  const { serverFilter: payload, normalized: qnorm } = buildServerFilter(filter.value || {}, '')
+  if (qnorm.project) payload.project = qnorm.project
+  else if (project.value) payload.project = project.value
+  let response: TaskListResponse
+  try {
+    response = await api.listTasks({ ...payload, ids: ids.join(',') })
+  } catch {
+    if (!disposed) taskEvents.reloadAll()
+    return
+  }
+  const rows = (Array.isArray(response.tasks) ? response.tasks : []).map((task) => normalizeTaskRecord(task))
+  await ensureCompletionPolicies(rows)
+  if (disposed) return
+  if (generation !== taskGeneration) {
+    for (const id of ids) taskEvents.add(id)
+    return
+  }
+  const requested = new Set(ids.map((id) => id.toUpperCase()))
+  const next = tasks.value.filter((task) => !requested.has(task.id.toUpperCase()))
+  const positions = response.positions ?? {}
+  const placed = applySprintSmartFilters(rows, qnorm)
+    .filter((task) => requested.has(task.id.toUpperCase()))
+    .map((task) => ({ task, at: positions[task.id] ?? Number.MAX_SAFE_INTEGER }))
+    .sort((a, b) => a.at - b.at)
+  for (const { task, at } of placed) next.splice(Math.min(at, next.length), 0, task)
+  tasks.value = next
 }
 
 async function refreshAll(force: boolean | 'recent' = false) {
@@ -2853,8 +2890,8 @@ onMounted(() => {
   // another tab, the CLI) show up here without a reload (DEV-248). Bursts
   // collapse into one refresh.
   for (const kind of ['task_created', 'task_updated', 'task_deleted']) {
-    orderSse.on(kind, () => {
-      if (!disposed) scheduleTaskEventRefresh()
+    orderSse.on(kind, (event) => {
+      if (!disposed) taskEvents.add(eventTaskId(event))
     })
   }
   stopPreferencesListener = onPreferencesChanged((key) => {
@@ -2893,7 +2930,7 @@ onUnmounted(() => {
     if (filterTimer.value !== null) {
       window.clearTimeout(filterTimer.value)
     }
-    if (taskEventTimer !== null) window.clearTimeout(taskEventTimer)
+    taskEvents.stop()
   }
   stopPreferencesListener?.()
   stopPreferencesListener = null

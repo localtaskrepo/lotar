@@ -407,7 +407,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
-import type { ReleaseListItem, ReleaseUpdateRequest, TaskDTO } from '../api/types'
+import type { ReleaseBacklogResponse, ReleaseListItem, ReleaseUpdateRequest, TaskDTO } from '../api/types'
 import IconGlyph from '../components/IconGlyph.vue'
 import PageHeader from '../components/PageHeader.vue'
 import ReleaseTaskTable from '../components/ReleaseTaskTable.vue'
@@ -429,6 +429,7 @@ import { formatTaskDate, toDateInputValue } from '../utils/date'
 import { errorMessage } from '../utils/errors'
 import { readTasksPageSizePreference } from '../utils/preferences'
 import { formatProjectLabel } from '../utils/projectLabels'
+import { createTaskEventBatch, eventTaskId } from '../utils/taskEventBatch'
 import { projectOf } from '../utils/text'
 import { compareVersionText } from '../utils/versions'
 
@@ -1004,32 +1005,156 @@ async function confirmDelete() {
 // --- Live updates ---
 
 let sse: ReturnType<typeof useSse> | null = null
-let eventTimer: ReturnType<typeof setTimeout> | null = null
 let disposed = false
 
-function scheduleRefresh() {
+// DEV-1365: a task event asks where just the changed tickets stand and patches
+// their rows; only a change of what a release or the shown backlog page holds
+// reloads the page.
+const taskEvents = createTaskEventBatch(async ({ ids, full }) => {
   if (disposed) return
-  if (eventTimer !== null) clearTimeout(eventTimer)
-  eventTimer = setTimeout(() => {
-    eventTimer = null
-    if (!disposed) void refreshAll()
-  }, 150)
+  if (full || !(await patchTaskRows(ids))) {
+    rebuildRetried = false
+    await refreshAll()
+  }
+})
+/** The last `ids=` answer could not rebuild the backlog page and is asked again. */
+let rebuildRetried = false
+
+function isDone(task: TaskDTO | undefined): boolean {
+  return Boolean(task?.task_state?.is_done)
+}
+
+/**
+ * The shown backlog page rebuilt from where the named tickets now stand, or
+ * null when part of it is unknown. The backlog sorts recently changed tickets
+ * first, so a change moves its ticket; the rows that did not change keep their
+ * order, so between the first and the last of them on the page every position
+ * is known: theirs in order, with the changed tickets at their positions.
+ */
+function rebuildBacklogPage(
+  rows: TaskDTO[],
+  changed: Set<string>,
+  positions: Map<string, number>,
+  fresh: Map<string, TaskDTO>,
+  total: number,
+): TaskDTO[] | null {
+  const offset = backlogOffset.value
+  const size = Math.min(pageSize.value, total - offset)
+  if (size < 0 || (size === 0 && offset > 0)) return null
+  const at = new Map<number, TaskDTO>()
+  for (const [id, position] of positions) {
+    const row = fresh.get(id)
+    if (changed.has(id) && row) at.set(position, row)
+  }
+  const kept = rows.filter((row) => !changed.has(row.id.toUpperCase()))
+  const first = kept.length ? positions.get(kept[0]?.id.toUpperCase() ?? '') : undefined
+  const last = kept.length ? positions.get(kept[kept.length - 1]?.id.toUpperCase() ?? '') : undefined
+  if (kept.length) {
+    if (first === undefined || last === undefined) return null
+    let next = 0
+    for (let position = first; position <= last; position += 1) {
+      if (at.has(position)) continue
+      const row = kept[next++]
+      if (!row) return null
+      at.set(position, fresh.get(row.id.toUpperCase()) ?? row)
+    }
+    if (next !== kept.length) return null
+  }
+  const page: TaskDTO[] = []
+  for (let position = offset; position < offset + size; position += 1) {
+    const row = at.get(position)
+    if (!row) return null
+    page.push(row)
+  }
+  return page
+}
+
+/**
+ * Patch the loaded rows of `ids` with one request. False when a ticket joined
+ * or left a release, turned done or reopened, the shown backlog page cannot be
+ * rebuilt from the answer, or the request failed: the page then reloads.
+ */
+async function patchTaskRows(ids: string[]): Promise<boolean> {
+  // A running reload may read these tickets before they changed: ask after it.
+  const askLater = () => {
+    for (const id of ids) taskEvents.add(id)
+    return true
+  }
+  if (busy.value) return askLater()
+  const generation = loadGeneration
+  const rows = backlog.value
+  const changed = new Set(ids.map((id) => id.toUpperCase()))
+  // The first and last unchanged row anchor the shown page.
+  const kept = rows.filter((row) => !changed.has(row.id.toUpperCase())).map((row) => row.id)
+  const named = new Set([...ids, ...kept.slice(0, 1), ...kept.slice(-1)])
+  let response: ReleaseBacklogResponse
+  try {
+    response = await api.releaseBacklog({
+      ids: [...named].join(','),
+      ...(project.value ? { project: project.value } : {}),
+    })
+  } catch {
+    return false
+  }
+  if (disposed) return true
+  if (generation !== loadGeneration || busy.value || backlog.value !== rows) return askLater()
+  const fresh = new Map((response.named ?? []).map((task) => [task.id.toUpperCase(), task]))
+  const positions = new Map(Object.entries(response.positions ?? {}).map(([id, at]) => [id.toUpperCase(), at]))
+  const loadedRows = [...rows, ...Object.values(releaseTasks.value).flat()]
+  for (const id of ids) {
+    const task = fresh.get(id.toUpperCase())
+    const loaded = loadedRows.find((row) => row.id === id)
+    if (!task) {
+      if (loaded) return false
+      continue
+    }
+    const held = Object.entries(releaseTasks.value)
+      .filter(([, releaseRows]) => releaseRows.some((row) => row.id === id))
+      .map(([release]) => Number(release))
+      .sort((a, b) => a - b)
+    const now = [...(task.releases ?? [])].sort((a, b) => a - b)
+    if (now.join(',') !== held.join(',')) return false
+    if (loaded && isDone(loaded) !== isDone(task)) return false
+  }
+  const page = rebuildBacklogPage(rows, changed, positions, fresh, response.total)
+  if (!page) {
+    // A ticket the server changed before its event arrived breaks the
+    // rebuild: ask once more with the events that came meanwhile.
+    if (rebuildRetried) return false
+    rebuildRetried = true
+    return askLater()
+  }
+  rebuildRetried = false
+  const patch = (releaseRows: TaskDTO[]) => releaseRows.map((row) => fresh.get(row.id.toUpperCase()) ?? row)
+  releaseTasks.value = Object.fromEntries(
+    Object.entries(releaseTasks.value).map(([release, releaseRows]) => [release, patch(releaseRows)]),
+  )
+  backlog.value = page
+  backlogTotal.value = response.total
+  pruneSelection()
+  return true
 }
 
 onMounted(() => {
   sse = useSse(
     '/api/events',
     { kinds: 'release_changed,task_created,task_updated,task_deleted' },
-    { onReconnect: scheduleRefresh },
+    { onReconnect: () => taskEvents.reloadAll() },
   )
-  for (const kind of ['release_changed', 'task_created', 'task_updated', 'task_deleted']) sse.on(kind, scheduleRefresh)
+  sse.on('release_changed', () => taskEvents.reloadAll())
+  for (const kind of ['task_created', 'task_updated', 'task_deleted']) {
+    sse.on(kind, (event) => {
+      if (kind === 'task_deleted') taskEvents.reloadAll()
+      else taskEvents.add(eventTaskId(event))
+    })
+  }
   void refreshProjects()
   void refreshAll()
 })
 
 onUnmounted(() => {
   disposed = true
-  if (eventTimer !== null) clearTimeout(eventTimer)
+  taskEvents.stop()
   sse?.close()
 })
 </script>

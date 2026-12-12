@@ -1,0 +1,107 @@
+title: A provider whose jobs fail to start or fail fast gets a short hold, so its work moves to the fallbacks
+status: Reviewing
+priority: High
+type: Feature
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-13T08:15:27.549884+00:00
+modified: 2026-12-13T08:29:30.117385+00:00
+relationships:
+  related:
+  - DEV-1046
+  - DEV-1381
+  - DEV-1177
+comments:
+- date: 2026-12-13T08:29:12.336662+00:00
+  author: claude
+  text: |-
+    Done: a provider whose sessions fail to start, or whose jobs fail within 10 min with an overload/transport error, is held after 3 failures in 30 min for 60 min; jobs with a `usage_fallback` move there, one job probes at half-time.
+
+    - Config `agent.provider_health { failures, window, hold }`, `failures: 0` off; replaces DEV-1177's one-failure 30-min hold (`record_start_failure` removed).
+    - Holds live in `provider-health/<provider>.json` next to the queue file, apart from saved holds, so `credit.ts` (`lotar agent queue hold`) and health holds don't overwrite each other. Reason: `failing: <last error>`.
+    - Probe: success ends the hold, failure doubles it (cap 6 h). Probe is claimed under a lock, one per provider on the Mac; another tasks folder waits for its result.
+    - Code: `provider_gate.rs` (records, `fail`, `health_holds`), `session.rs` (what counts), `agent_queue_service.rs` (`claim_probes`, `retry_due`), `run.rs` (`launch_hold` lets the probe through).
+    - Docs: `docs/help/agent.md#provider-health`, `config-reference.md`, `serve.md`.
+    - Overlap: DEV-1381's commit `69e589ae1` (not on main) edits the same `provider_fallback` lines and doc paragraphs; on rebase keep DEV-1381's review routing and this ticket's reason text `<p> is failing, held until …`.
+    - staff (STAF-134) counts waiting jobs by `{provider} usage hold`; a health hold reads `waiting for the claude hold until …: failing: …` and `provider_holds[].reason` starts with `failing:`.
+  report:
+    commits:
+    - hash: f223d5651
+      what: provider health holds (agent.provider_health), probe, docs, tests
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+    - command: cargo nextest run --workspace (dev503_harness_jobs, config_validation, cli config tests)
+      result: passed
+    - command: cargo nextest run -p lotar-core -E test(/config/)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: 'Merge; DEV-1381 (agent/DEV-1381, 69e589ae1) conflicts in profile.rs and docs: whichever lands second rebases'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535089f9d9b1cd9c4b2f0bd77caed96e9fa2310e35fc494592d620967350689e
+description: |-
+  Owner 2026-12-13 00:10 PST, chief of staff's picker: "All four, alarm first (Recommended)" (queue reliability, parts: staff stall alarm STAF-134, routing DEV-1381, this, profiles in one place).
+
+  ## Why
+  12-04: 44 Gemini reviews hung before their agy session started (ACP initialize never completed) while lotar counted them as running; the queue stood until the reviewers were pointed back at Claude by hand (chief of staff outages.md). DEV-1046's session start timeout now fails such a job, but the next jobs go to the same provider and fail too.
+
+  ## Plan
+  - When N jobs on one provider fail to start, or fail within M minutes of starting with a provider error (not a review verdict or a check), in a window (defaults: 3 in 30 min), lotar sets a provider hold for 1 h with reason "failing: <last error>", as `lotar agent queue hold` does; held jobs then move to their usage_fallback (DEV-1381).
+  - Before the hour ends, one job may start on the provider as a probe; its success releases the hold, its failure doubles it (cap 6 h).
+  - The hold shows in `lotar agent queue`, `GET /api/jobs` and the Agents page with its reason, so standards' credit.ts and the staff stall alarm can tell it from a usage hold. credit.ts must not overwrite it (it sets holds from usage readings every 5 min): check scripts/credit.ts in standards and keep both.
+  - Config: `agent.provider_health: { failures, window, hold }`; off with failures: 0.
+  - Tests with a fake runner that fails to start.
+
+  ## Done when
+  - [x] Config `agent.provider_health: { failures, window, hold }` (global/instance config, like `agent.provider_gate`): `failures` default 3, `window` minutes default 30, `hold` minutes default 60; `failures: 0` turns it off (no counting, no health hold; this also ends DEV-1177's one-failure hold). Documented in `docs/help/config-reference.md` and `docs/help/agent.md`.
+  - [x] A failure counts per provider on this Mac: a session that doesn't start (start timeout or the agent's program/socket failing, not a session that only can't be resumed), or a job that ends within 10 minutes of its session start with a provider error (the runner reports `overloaded` or `transport`, or the session ends by itself). Not: a usage limit or login failure (their own holds), a review verdict, a failed check, a budget/stall/runtime stop, a cancel, a job on an agent host.
+  - [x] `failures` such failures within `window` minutes hold the provider for `hold` minutes with reason `failing: <last error>`; the count starts over then. Its jobs with a `usage_fallback` start there (reviews too, as DEV-1177), the others wait.
+  - [x] After half the hold, one held job on the provider may start as the probe (one per provider on this Mac; another only if the probe's job is gone). The probe ending without a provider failure releases the hold; its failure restarts the hold at double its length, at most 6 h (or `hold`, if longer). With no probe the hold ends at its deadline.
+  - [x] The hold shows in `lotar agent queue` (`holding <p> until … (since …): failing: …`), `GET /api/jobs` `provider_holds[].reason` and the Agents page, so it reads apart from a usage hold (no reason). An operator's or credit.ts's hold (`lotar agent queue hold`) and its release don't change the health hold, and the health hold doesn't change theirs: both apply, the later deadline wins in the overview.
+  - [x] A record that can't be read or written holds nothing (the job's outcome is unchanged).
+  - [x] Tests: unit tests of counting, window, probe release, doubling and cap; a queue test with a fake start failure routing a job to its fallback and letting one probe through; config default/off.
+history:
+- at: 2026-12-13T08:15:28.329166+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1046","DEV-1381"]}'
+- at: 2026-12-13T08:15:28.643673+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T08:15:37.758078+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T08:15:39.328984+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535089f9d9b1cd9c4b2f0bd77caed96e9fa2310e35fc494592d620967350689e
+- at: 2026-12-13T08:18:47.520591+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -0 lines
+- at: 2026-12-13T08:18:47.788824+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1177"]}'
+- at: 2026-12-13T08:29:30.117385+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'

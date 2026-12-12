@@ -2872,6 +2872,13 @@ pub struct ReleaseBacklogResponse {
     /// Open tickets in no release.
     #[serde(default)]
     pub tasks: Vec<TaskDTO>,
+    /// With `ids` (DEV-1365): the named tickets as list rows, wherever they
+    /// stand (backlog, a release, done); `tasks` is then empty.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub named: Vec<TaskListRow>,
+    /// With `ids`: the backlog index of each named ticket that is in it.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty", default)]
+    pub positions: BTreeMap<String, usize>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

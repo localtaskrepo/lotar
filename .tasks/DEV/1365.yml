@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T20:10:54.970801+00:00
-modified: 2026-12-13T07:39:03.663986+00:00
+modified: 2026-12-13T08:17:57.695068+00:00
 relationships:
   related:
   - DEV-1359
@@ -227,6 +227,12 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: 'Merge: rebase onto main and resolve the small SprintsList.vue conflict with DEV-1359'
+- date: 2026-12-13T08:17:57.695068+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1365` onto `main` conflicts in `view/pages/SprintsList.vue`; lotar aborted the rebase, `agent/DEV-1365` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d
 - attachment: board-after-dark-1440.dbf212cf8b83bda26a211c7e2c93ae67.png

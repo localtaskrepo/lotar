@@ -260,6 +260,8 @@ interface QueryEntry {
     idsTimer: ReturnType<typeof setTimeout> | null
     /** Per task: the latest `ids=` request that asked for it; older answers for it are dropped. */
     idRequests: Map<string, number>
+    /** DEV-1365: when the latest live refresh (`ids=` or full) of this query started (Date.now()). */
+    liveAt: number
 }
 
 // The server scans every task file per request, so full-list views fetch in
@@ -269,6 +271,8 @@ const PAGE_CONCURRENCY = 4
 const MAX_PAGES = 10_000
 /** Debounce for SSE-triggered authoritative refreshes of retained queries. */
 const LIVE_REFRESH_DEBOUNCE_MS = 250
+/** DEV-1365: a retained query's live refreshes (`ids=` or full) start at most this often. */
+const LIVE_REFRESH_MIN_INTERVAL_MS = 1000
 /** Debounce for fswatcher task_updated (ID-only) single-task fetches. */
 const FETCH_ONE_DEBOUNCE_MS = 150
 /**
@@ -372,6 +376,16 @@ function createTaskStore(client: ApiClient): TaskStoreState {
     const pendingFetches = new Map<string, { timer: ReturnType<typeof setTimeout>; includeDeleted: boolean }>()
     // DEV-274: when a full-DTO SSE event last updated each id (Date.now()).
     const fullDtoAppliedAt = new Map<string, number>()
+    // DEV-1365: id-only events whose task a retained query's `ids=` answer
+    // refreshes instead of `tasks/get`, each with the tick of its newest event.
+    // Only a response requested after that tick answers it.
+    const awaitedEntities = new Map<string, number>()
+    let awaitTick = 0
+
+    /** A response requested at tick `asOf` returned task `id`: it answers the events up to then. */
+    function answerAwaited(id: string, asOf: number): void {
+        if ((awaitedEntities.get(id) ?? Infinity) <= asOf) awaitedEntities.delete(id)
+    }
 
     function noteFullDto(id: string) {
         const now = Date.now()
@@ -379,6 +393,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             if (now - at > FULL_DTO_ECHO_MS) fullDtoAppliedAt.delete(key)
         }
         fullDtoAppliedAt.set(id, now)
+        awaitedEntities.delete(id)
         // A strict fetch queued by an earlier id-only event would only return
         // this DTO (or an older one) now.
         const pending = pendingFetches.get(id)
@@ -613,6 +628,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 pendingIds: new Set(),
                 idsTimer: null,
                 idRequests: new Map(),
+                liveAt: 0,
             }
             queries.set(key, entry)
         }
@@ -645,8 +661,22 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 entry.dirty = true
                 return
             }
+            entry.liveAt = Date.now()
             void runQueryRefresh(entry)
-        }, LIVE_REFRESH_DEBOUNCE_MS)
+        }, liveDelay(entry))
+    }
+
+    /** DEV-1365: wait for a burst to settle, and keep one second between a query's live refreshes. */
+    function liveDelay(entry: QueryEntry): number {
+        return Math.max(LIVE_REFRESH_DEBOUNCE_MS, entry.liveAt + LIVE_REFRESH_MIN_INTERVAL_MS - Date.now())
+    }
+
+    function scheduleIdsRefresh(entry: QueryEntry): void {
+        if (entry.idsTimer !== null) return
+        entry.idsTimer = setTimeout(() => {
+            entry.idsTimer = null
+            void runIdsRefresh(entry)
+        }, liveDelay(entry))
     }
 
     /**
@@ -689,15 +719,19 @@ function createTaskStore(client: ApiClient): TaskStoreState {
      * DEV-692: tasks `ids` changed. Each retained query asks the server where
      * just those tasks stand in it (`ids=`, debounced so a burst shares one
      * request) instead of reloading every row. A query reloads in full when a
-     * full reload is running or due anyway, when its rows are not one whole
-     * server answer, or when too many tasks are pending.
+     * full reload is due anyway, when its rows are not one whole server
+     * answer, or when too many tasks are pending. DEV-1365: tasks that change
+     * while a full load runs wait for it and then share one `ids=` request; a
+     * trailing full reload here kept a list that loads slower than agents
+     * write reloading for good.
      */
     function invalidateTaskIds(ids: Iterable<string>): void {
         const changed = Array.from(new Set(Array.from(ids).filter(Boolean)))
         if (!changed.length) return
         for (const entry of queries.values()) {
             if (entry.liveHandles <= 0) continue
-            if (!entry.exact || isRefreshRunning(entry) || entry.dirty || entry.refreshTimer !== null) {
+            const running = isRefreshRunning(entry)
+            if (entry.dirty || entry.refreshTimer !== null || (!entry.exact && !running)) {
                 clearPendingIds(entry)
                 invalidateEntry(entry)
                 continue
@@ -708,27 +742,78 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 invalidateEntry(entry)
                 continue
             }
-            if (entry.idsTimer === null) {
-                entry.idsTimer = setTimeout(() => {
-                    entry.idsTimer = null
-                    void runIdsRefresh(entry)
-                }, LIVE_REFRESH_DEBOUNCE_MS)
-            }
+            // A running full load asks for the pending tasks once it has published.
+            if (!running) scheduleIdsRefresh(entry)
+        }
+    }
+
+    /**
+     * DEV-1365: an id-only event's task. When a retained query's `ids=` request
+     * will answer it, that answer updates the entity and no `tasks/get` goes
+     * out; the task is fetched only if no query returns it.
+     */
+    function refreshEntitySoon(id: string): void {
+        let queried = false
+        for (const entry of queries.values()) {
+            if (entry.liveHandles > 0 && entry.pendingIds.has(id)) queried = true
+        }
+        if (queried) awaitedEntities.set(id, ++awaitTick)
+        else scheduleFetchOne(id, false)
+    }
+
+    /** True while a live query may still answer task `id`: it is pending there, or a full load is running or due. */
+    function mayStillAnswer(id: string): boolean {
+        for (const entry of queries.values()) {
+            if (entry.liveHandles <= 0) continue
+            if (entry.pendingIds.has(id) || entry.idRequests.has(id)) return true
+            if (isRefreshRunning(entry) || entry.refreshTimer !== null || entry.dirty) return true
+        }
+        return false
+    }
+
+    /** Fetch the awaited tasks no query can answer any more (DEV-1365). */
+    function settleAwaitedEntities(): void {
+        for (const id of awaitedEntities.keys()) {
+            if (mayStillAnswer(id)) continue
+            awaitedEntities.delete(id)
+            scheduleFetchOne(id, false)
         }
     }
 
     let idsRequestSeq = 0
 
+    /** Drop request `seq`'s markers for `requested`; returns the upper-cased ids it still owned. */
+    function retireIdRequests(entry: QueryEntry, requested: string[], seq: number): Set<string> {
+        const owned = new Set<string>()
+        for (const id of requested) {
+            if (entry.idRequests.get(id) !== seq) continue
+            entry.idRequests.delete(id)
+            owned.add(id.toUpperCase())
+        }
+        return owned
+    }
+
     async function runIdsRefresh(entry: QueryEntry): Promise<void> {
+        try {
+            await runIdsRequest(entry)
+        } finally {
+            settleAwaitedEntities()
+        }
+    }
+
+    async function runIdsRequest(entry: QueryEntry): Promise<void> {
+        if (isRefreshRunning(entry)) return // it asks for the pending tasks when it publishes
         const requested = Array.from(entry.pendingIds)
         entry.pendingIds.clear()
         if (!requested.length || entry.liveHandles <= 0) return
-        if (!entry.exact || isRefreshRunning(entry) || entry.refreshTimer !== null) {
+        if (!entry.exact || entry.refreshTimer !== null) {
             invalidateEntry(entry)
             return
         }
+        entry.liveAt = Date.now()
         const generation = entry.generation
         const requestClock = writeClock
+        const asOf = awaitTick
         const seq = ++idsRequestSeq
         for (const id of requested) entry.idRequests.set(id, seq)
         const filter = Object.fromEntries(Object.entries(entry.filter).filter(([key]) => !PAGING_KEYS.has(key)))
@@ -736,23 +821,23 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         try {
             response = await client.listTasks({ ...filter, ids: requested.join(',') })
         } catch {
-            for (const id of requested) if (entry.idRequests.get(id) === seq) entry.idRequests.delete(id)
+            retireIdRequests(entry, requested, seq)
             if (generation === entry.generation) invalidateEntry(entry)
             return
         }
-        // A full refresh started meanwhile answers these tasks too.
+        // This request no longer answers its tasks; a newer request for one keeps its own marker.
+        const settled = retireIdRequests(entry, requested, seq)
+        // A full refresh started meanwhile answers these tasks too; a task it
+        // leaves out falls back to `tasks/get` in settleAwaitedEntities.
         if (generation !== entry.generation || entry.liveHandles <= 0) return
-        const settled = new Set<string>()
-        for (const id of requested) {
-            if (entry.idRequests.get(id) !== seq) continue
-            entry.idRequests.delete(id)
-            settled.add(id.toUpperCase())
-        }
         if (!settled.size) return
         const rows = (Array.isArray(response.tasks) ? response.tasks : []).filter(
             (task) => task.id && settled.has(task.id.toUpperCase()),
         )
-        for (const task of rows) applyResponseEntity(task, requestClock)
+        for (const task of rows) {
+            applyResponseEntity(task, requestClock)
+            answerAwaited(task.id, asOf)
+        }
         const positions = response.positions ?? {}
         const order = entry.ids.value.filter((id) => !settled.has(id.toUpperCase()))
         const placed = rows
@@ -769,6 +854,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
     async function runQueryRefresh(entry: QueryEntry, opts: QueryRefreshOptions = {}): Promise<void> {
         const generation = ++entry.generation
         const requestClock = writeClock
+        const asOf = awaitTick
         // A full refresh answers pending `ids=` work too (DEV-692).
         clearPendingIds(entry)
         const pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE
@@ -791,6 +877,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 for (const task of batch) {
                     if (!task.id) continue
                     applyResponseEntity(task, requestClock)
+                    answerAwaited(task.id, asOf)
                     ranks.set(task.id, ranks.size)
                     ids.add(task.id)
                 }
@@ -831,11 +918,23 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             entry.hasSnapshot.value = true
             entry.status.value = 'ready'
             bump()
+            // Tasks that changed while this load ran (DEV-1365).
+            if (entry.pendingIds.size) {
+                if (entry.exact) scheduleIdsRefresh(entry)
+                else {
+                    clearPendingIds(entry)
+                    entry.dirty = true
+                }
+            }
         } catch (err: unknown) {
             if (generation !== entry.generation) return
             entry.exact = false
             entry.status.value = 'error'
             entry.error.value = errorText(err)
+            if (entry.pendingIds.size) {
+                clearPendingIds(entry)
+                entry.dirty = true
+            }
         } finally {
             entry.inFlight -= 1
             if (entry.runningGeneration === generation) entry.runningGeneration = null
@@ -845,6 +944,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 entry.dirty = false
                 if (entry.liveHandles > 0) scheduleEntryRefresh(entry)
             }
+            settleAwaitedEntities()
         }
     }
 
@@ -884,6 +984,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                     entry.dirty = false
                     // Last owner left: an in-flight refresh must not publish either.
                     if (entry.inFlight > 0) entry.generation += 1
+                    settleAwaitedEntities()
                 }
             },
         }
@@ -1045,7 +1146,9 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 parents.add(parentId)
             }
         }
-        for (const parentId of parents) scheduleFetchOne(parentId, false)
+        if (!parents.size) return
+        invalidateTaskIds(parents)
+        for (const parentId of parents) refreshEntitySoon(parentId)
     }
 
     /** task_* SSE payload: a full TaskDTO (API writes) or just `{ id }` (file watcher, deletes). */
@@ -1073,19 +1176,19 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 if (payload.title) {
                     writeEntity(payload as TaskDTO)
                     noteFullDto(id)
-                } else if (!fullDtoJustApplied(id)) {
-                    // Debounce per-ID so rapid writes don't flood single-task fetches.
-                    // The watcher's echo of a write whose full DTO just arrived
-                    // has nothing newer to fetch (DEV-274).
-                    scheduleFetchOne(id, false)
                 }
                 // Membership converges through the (coalesced) `ids=` request.
                 invalidateTaskIds([id])
+                // The watcher's echo of a write whose full DTO just arrived has
+                // nothing newer to fetch (DEV-274); otherwise the `ids=` answer
+                // or one debounced fetch refreshes the task.
+                if (!payload.title && !fullDtoJustApplied(id)) refreshEntitySoon(id)
                 break
             }
             case 'task_deleted': {
                 if (id) {
                     fullDtoAppliedAt.delete(id)
+                    awaitedEntities.delete(id)
                     // Cancel any pending fetch for this task.
                     const pending = pendingFetches.get(id)
                     if (pending) {
@@ -1179,6 +1282,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         for (const entry of pendingFetches.values()) clearTimeout(entry.timer)
         pendingFetches.clear()
         fullDtoAppliedAt.clear()
+        awaitedEntities.clear()
     }
 
     return {

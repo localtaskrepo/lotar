@@ -250,6 +250,8 @@ fn backlog(args: &ReleaseBacklogArgs, root: &Path, renderer: &OutputRenderer) ->
             limit: args.limit,
             offset: 0,
             tasks: shown,
+            named: Vec::new(),
+            positions: Default::default(),
         });
         return Ok(());
     }

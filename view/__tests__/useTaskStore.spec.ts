@@ -896,7 +896,7 @@ describe('TaskStore', () => {
             query.release()
         })
 
-        it('lets an in-flight refresh publish, then runs one trailing refresh for events during it (DEV-274)', async () => {
+        it('lets an in-flight refresh publish, then asks once by ID for the tasks that changed during it (DEV-274, DEV-1365)', async () => {
             const query = store.getQuery({ project: 'A' })
             query.retain()
             mockClient.listTasks.mockResolvedValueOnce(listResponse([makeTask('A-1')]))
@@ -908,7 +908,7 @@ describe('TaskStore', () => {
             const pending = query.refresh()
 
             // A burst of events while the refresh runs: none of them may
-            // discard it, and together they owe exactly one trailing refresh.
+            // discard it, and together they owe exactly one `ids=` request.
             fireEvent('task_updated', makeTask('A-1', { title: 'moved' }))
             await vi.advanceTimersByTimeAsync(100)
             fireEvent('task_created', makeTask('A-2'))
@@ -922,44 +922,45 @@ describe('TaskStore', () => {
             expect(query.ids.value).toEqual(['IN-FLIGHT-1'])
             expect(query.status.value).toBe('ready')
 
-            mockClient.listTasks.mockResolvedValue(listResponse([makeTask('FRESH-1')]))
+            mockClient.listTasks.mockResolvedValue({ ...listResponse([makeTask('A-2')], 2), positions: { 'A-2': 1 } })
             await vi.advanceTimersByTimeAsync(300)
-            await vi.waitFor(() => expect(query.tasks.value.map((t) => t.id)).toEqual(['FRESH-1']))
+            await vi.waitFor(() => expect(query.tasks.value.map((t) => t.id)).toEqual(['IN-FLIGHT-1', 'A-2']))
+            expect(mockClient.listTasks).toHaveBeenLastCalledWith({ project: 'A', ids: 'A-1,A-2' })
             expect(query.status.value).toBe('ready')
             await vi.advanceTimersByTimeAsync(1000)
             expect(mockClient.listTasks).toHaveBeenCalledTimes(3)
             query.release()
         })
 
-        it('keeps publishing when events arrive faster than a refresh completes (DEV-274)', async () => {
+        it('keeps publishing when events arrive faster than a refresh completes (DEV-274, DEV-1365)', async () => {
             const query = store.getQuery({ project: 'BUSY' })
             query.retain()
-            const responses: Array<ReturnType<typeof deferred<{ total: number; tasks: TaskDTO[] }>>> = []
-            mockClient.listTasks.mockImplementation(() => {
-                const next = deferred<{ total: number; tasks: TaskDTO[] }>()
-                responses.push(next)
-                return next.promise
+            const full = deferred<{ total: number; tasks: TaskDTO[] }>()
+            const idsRequests: string[] = []
+            mockClient.listTasks.mockImplementation((filter: TaskListFilter) => {
+                if (!filter.ids) return full.promise
+                idsRequests.push(filter.ids)
+                return Promise.resolve({ ...listResponse([makeTask('B-1')], 2), positions: { 'B-1': 0 } })
             })
             void query.refresh()
 
-            // Every refresh takes 1s; an event lands every 100ms throughout.
-            const published: string[][] = []
-            for (let tick = 1; tick <= 40; tick += 1) {
+            // The full load takes 1s; an event lands every 100ms for 5s.
+            for (let tick = 1; tick <= 50; tick += 1) {
                 fireEvent('task_updated', makeTask('B-1', { title: `edit ${tick}` }))
                 await vi.advanceTimersByTimeAsync(100)
-                if (tick % 10 === 0) {
-                    responses[responses.length - 1]!.resolve(listResponse([makeTask(`B-${tick}`)]))
+                if (tick === 10) {
+                    full.resolve(listResponse([makeTask('B-10')]))
                     await vi.advanceTimersByTimeAsync(0)
-                    published.push([...query.ids.value])
+                    expect(query.ids.value).toEqual(['B-10'])
                 }
             }
-            // Each slow refresh published its rows instead of being discarded.
-            expect(published).toEqual([['B-10'], ['B-20'], ['B-30'], ['B-40']])
-            // One refresh at a time: the initial run plus one trailing run after
-            // each publish (the last one starts after its debounce).
-            expect(responses.length).toBe(4)
-            await vi.advanceTimersByTimeAsync(300)
-            expect(responses.length).toBe(5)
+            // One full load; after it, at most one `ids=` request a second.
+            const fullLoads = mockClient.listTasks.mock.calls.filter(([filter]) => !(filter as TaskListFilter).ids)
+            expect(fullLoads.length).toBe(1)
+            expect(idsRequests.length).toBeGreaterThanOrEqual(3)
+            expect(idsRequests.length).toBeLessThanOrEqual(5)
+            expect(new Set(idsRequests)).toEqual(new Set(['B-1']))
+            expect(query.ids.value).toEqual(['B-1', 'B-10'])
             query.release()
         })
 
@@ -1097,20 +1098,47 @@ describe('TaskStore', () => {
             plain.release()
         })
 
-        it('an id-only watcher event fetches the one task and asks lists for it by ID', async () => {
+        it('an id-only watcher event asks lists for the task by ID and sends no tasks/get when a list answers (DEV-1365)', async () => {
             const query = await retainedQuery({ project: 'W' }, ['W-1'])
-            mockClient.getTask.mockResolvedValueOnce(makeTask('W-1', { modified: '2025-04-01T00:00:00Z' }))
             mockClient.listTasks.mockResolvedValueOnce({
-                ...listResponse([row('W-1', { modified: '2025-04-01T00:00:00Z' })]),
+                ...listResponse([row('W-1', { modified: '2025-04-01T00:00:00Z', title: 'renamed' })]),
                 positions: { 'W-1': 0 },
             })
             fireEvent('task_updated', { id: 'W-1' })
             await vi.advanceTimersByTimeAsync(300)
             await vi.waitFor(() => expect(mockClient.listTasks).toHaveBeenCalledTimes(1))
-            expect(mockClient.getTask).toHaveBeenCalledTimes(1)
             expect(mockClient.listTasks).toHaveBeenCalledWith({ project: 'W', ids: 'W-1' })
-            await vi.waitFor(() => expect(store._map.value.get('W-1')?.comments).toEqual([]))
+            await vi.waitFor(() => expect(store._map.value.get('W-1')?.title).toBe('renamed'))
+            await vi.advanceTimersByTimeAsync(1000)
+            expect(mockClient.getTask).not.toHaveBeenCalled()
             query.release()
+        })
+
+        it('an id-only watcher event fetches the task when no list returns it (DEV-1365)', async () => {
+            const query = await retainedQuery({ project: 'W' }, ['W-1'])
+            mockClient.listTasks.mockResolvedValueOnce({ ...listResponse([], 0), positions: {} })
+            mockClient.getTask.mockResolvedValueOnce(
+                makeTask('W-1', { modified: '2025-04-01T00:00:00Z', status: 'Done' }),
+            )
+            fireEvent('task_updated', { id: 'W-1' })
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(query.ids.value).toEqual([]))
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(mockClient.getTask).toHaveBeenCalledTimes(1))
+            await vi.waitFor(() => expect(store._map.value.get('W-1')?.status).toBe('Done'))
+            query.release()
+        })
+
+        it('an id-only watcher event with no retained list fetches the task once', async () => {
+            store.upsert(makeTask('W-5'))
+            mockClient.getTask.mockResolvedValueOnce(
+                makeTask('W-5', { modified: '2025-04-01T00:00:00Z', title: 'new' }),
+            )
+            fireEvent('task_updated', { id: 'W-5' })
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(store._map.value.get('W-5')?.title).toBe('new'))
+            expect(mockClient.getTask).toHaveBeenCalledTimes(1)
+            expect(mockClient.listTasks).not.toHaveBeenCalled()
         })
 
         it('reloads in full with more than 50 pending tasks', async () => {
@@ -1136,7 +1164,7 @@ describe('TaskStore', () => {
             query.release()
         })
 
-        it('reloads in full while a full reload runs, and when the list was never fully loaded', async () => {
+        it('asks by ID after a running full reload, and reloads in full when the list was never fully loaded', async () => {
             const query = await retainedQuery({ project: 'R' }, ['R-1'])
             const running = deferred<ReturnType<typeof listResponse>>()
             mockClient.listTasks.mockImplementationOnce(() => running.promise)
@@ -1144,11 +1172,24 @@ describe('TaskStore', () => {
             fireEvent('task_created', makeTask('R-2'))
             await vi.advanceTimersByTimeAsync(300)
             expect(mockClient.listTasks).toHaveBeenCalledTimes(1)
-            mockClient.listTasks.mockResolvedValueOnce(listResponse([row('R-1'), row('R-2')]))
+            mockClient.listTasks.mockResolvedValueOnce({ ...listResponse([row('R-2')], 2), positions: { 'R-2': 1 } })
             running.resolve(listResponse([row('R-1')]))
             await pending
             await vi.advanceTimersByTimeAsync(300)
             await vi.waitFor(() => expect(query.ids.value).toEqual(['R-1', 'R-2']))
+            expect(mockClient.listTasks).toHaveBeenLastCalledWith({ project: 'R', ids: 'R-2' })
+            expect(mockClient.listTasks).toHaveBeenCalledTimes(2)
+
+            // A full reload that fails leaves the changed tasks to a full reload.
+            const failing = deferred<ReturnType<typeof listResponse>>()
+            mockClient.listTasks.mockImplementationOnce(() => failing.promise)
+            const failed = query.refresh()
+            fireEvent('task_created', makeTask('R-3'))
+            mockClient.listTasks.mockResolvedValueOnce(listResponse([row('R-1'), row('R-2'), row('R-3')]))
+            failing.reject(new Error('offline'))
+            await failed
+            await vi.advanceTimersByTimeAsync(1100)
+            await vi.waitFor(() => expect(query.ids.value).toEqual(['R-1', 'R-2', 'R-3']))
             expect(mockClient.listTasks).toHaveBeenLastCalledWith({ project: 'R', limit: 1000, offset: 0 })
 
             const never = store.getQuery({ project: 'N' })
@@ -1192,6 +1233,52 @@ describe('TaskStore', () => {
             ids.resolve({ ...listResponse([row('G-2')], 2), positions: { 'G-2': 0 } })
             await vi.advanceTimersByTimeAsync(0)
             expect(query.ids.value).toEqual(['G-1'])
+            query.release()
+        })
+
+        it('an id-only watcher event overtaken by a full reload fetches the task when neither returns it (DEV-1365)', async () => {
+            const query = await retainedQuery({ project: 'W' }, ['W-1'])
+            const ids = deferred<TaskListResponseLike>()
+            mockClient.listTasks.mockImplementationOnce(() => ids.promise)
+            mockClient.getTask.mockResolvedValueOnce(
+                makeTask('W-9', { modified: '2025-04-01T00:00:00Z', title: 'moved' }),
+            )
+            fireEvent('task_updated', { id: 'W-9' })
+            await vi.advanceTimersByTimeAsync(300)
+            expect(mockClient.listTasks).toHaveBeenCalledTimes(1)
+            mockClient.listTasks.mockResolvedValueOnce(listResponse([row('W-1')]))
+            await query.refresh()
+            ids.resolve({ ...listResponse([], 0), positions: {} })
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(mockClient.getTask).toHaveBeenCalledTimes(1))
+            await vi.waitFor(() => expect(store._map.value.get('W-9')?.title).toBe('moved'))
+            query.release()
+        })
+
+        it('a second id-only event during an ids= request waits for an answer that covers it (DEV-1365)', async () => {
+            const query = await retainedQuery({ project: 'S' }, ['S-1'])
+            const first = deferred<TaskListResponseLike>()
+            mockClient.listTasks.mockImplementationOnce(() => first.promise)
+            fireEvent('task_updated', { id: 'S-1' })
+            await vi.advanceTimersByTimeAsync(300)
+            expect(mockClient.listTasks).toHaveBeenCalledTimes(1)
+            // The ticket changes again (and leaves the filter) while the first request runs.
+            fireEvent('task_updated', { id: 'S-1' })
+            first.resolve({
+                ...listResponse([row('S-1', { modified: '2025-03-01T00:00:00Z', title: 'first' })], 1),
+                positions: { 'S-1': 0 },
+            })
+            await vi.advanceTimersByTimeAsync(0)
+            mockClient.listTasks.mockResolvedValueOnce({ ...listResponse([], 0), positions: {} })
+            mockClient.getTask.mockResolvedValueOnce(
+                makeTask('S-1', { modified: '2025-04-01T00:00:00Z', title: 'second' }),
+            )
+            await vi.advanceTimersByTimeAsync(1100)
+            await vi.waitFor(() => expect(mockClient.listTasks).toHaveBeenCalledTimes(2))
+            expect(mockClient.listTasks).toHaveBeenLastCalledWith({ project: 'S', ids: 'S-1' })
+            await vi.advanceTimersByTimeAsync(300)
+            await vi.waitFor(() => expect(mockClient.getTask).toHaveBeenCalledTimes(1))
+            await vi.waitFor(() => expect(store._map.value.get('S-1')?.title).toBe('second'))
             query.release()
         })
     })

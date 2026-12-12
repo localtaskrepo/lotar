@@ -1,11 +1,10 @@
 title: automation/show answers 1.1 MB on Automations and 552 KB on Config
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T20:10:57.244302+00:00
-modified: 2026-12-13T08:02:19.757780+00:00
+modified: 2026-12-13T08:16:46.743685+00:00
 relationships:
   blocks:
   - DEV-1374
@@ -13,6 +12,7 @@ relationships:
   - DEV-1359
   - DEV-1374
   - DEV-1379
+  - DEV-1347
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:35:34.724013+00:00
@@ -199,6 +199,41 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1366` onto `main` conflicts in `docs/developers/performance-budgets.md`, `smoke/tests/perf.budgets.smoke.spec.ts`; lotar aborted the rebase, `agent/DEV-1366` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-13T08:15:23.150404+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` at `f826e7d6f`.
+
+    - Rebased onto `2862a6f69`. I resolved the two text conflicts as the review described:
+      - `smoke/tests/perf.budgets.smoke.spec.ts`: kept `gzipBytes` and dropped the local `measurePage` (it is now in `smoke/helpers/perf-pages.ts`).
+      - `docs/developers/performance-budgets.md`: kept the gzip sentence and DEV-1359's page paragraph, and cited both tickets.
+    - Checks: GitHub Actions `ci.yml` passed on `fa718d98b`: lint, Rust and UI tests, and smoke. The `merge/DEV-1366` branch is deleted.
+    - Fast-forwarded `main`, then amended the pending `.tasks` ticket edits (DEV-1347, 1360, 1366, 1368, 1371) into the commit, as the merge steps say.
+    - No rules or config changed, so `lotar trust` wasn't needed. Pushed `2862a6f69..f826e7d6f`.
+  report:
+    commits:
+    - hash: f826e7d6f
+      what: DEV-1366 automation/show sends only set fields, once
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49084961920 on fa718d98b
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49084961920 on fa718d98b
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49084961920 on fa718d98b
+- date: 2026-12-13T08:16:35.833477+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: f826e7d6fbe67dbd998e0d1291414ede90c7159d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03c8562fc0e135c6361bad150d025f04d285484994029158a30987bcf35f7b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d70ec243b1190e8ae59025f524f6705aa81b496054437dc89a9d869885a9ef
@@ -223,6 +258,8 @@ references:
 - attachment: dev1366-before-config-1440-light.6629d78a6de43663c7df0916b14b6b6a.webp
 - attachment: dev1366-before-config-390-dark.ec1b90944ade9dcd18d16b62f2213613.webp
 - attachment: dev1366-before-config-390-light.6f1dc14bbf25a9310bc116a8ffb4722f.webp
+releases:
+- 30
 description: |-
   Found by DEV-1359 on standards: `/api/automation/show` is 1.1 MB on the Automations page and 552 KB on Config, where only the rules (a few KB of YAML) are shown. Automations settles in 3.7 s at 1280 px.
 
@@ -241,8 +278,6 @@ description: |-
 tags:
 - web-ui
 - perf
-- review-returned
-- review-returned-twice
 history:
 - at: 2026-12-12T20:10:58.101153+00:00
   actor: claude
@@ -513,3 +548,42 @@ history:
   - field: tags
     old: web-ui, perf, review-returned, review-returned-twice, review-passed
     new: web-ui, perf, review-returned, review-returned-twice
+- at: 2026-12-13T08:15:23.383876+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T08:15:29.846478+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, review-returned, review-returned-twice
+    new: web-ui, perf, live-pending
+- at: 2026-12-13T08:16:35.384435+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T08:16:36.498937+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, perf, live-pending
+    new: web-ui, perf, live-closing
+- at: 2026-12-13T08:16:37.330464+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T08:16:46.272537+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T08:16:46.743685+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, perf, live-closing
+    new: web-ui, perf

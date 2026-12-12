@@ -217,6 +217,20 @@ fn rest_creates_fills_releases_and_marks_them_released() {
     let backlog: Vec<&str> = body["data"]["tasks"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap()).collect();
     assert_eq!(backlog, [open.as_str()]);
 
+    // DEV-1365: `ids` names tickets wherever they stand, with backlog positions and the whole total.
+    let ids = format!("{},{task},REL-99", open.to_lowercase());
+    let (status, body) = rest("GET", "/api/releases/backlog", &[("ids", ids.as_str())], Value::Null);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["data"]["total"], 1, "{body}");
+    assert_eq!(body["data"]["positions"], json!({ open.as_str(): 0 }), "{body}");
+    let named: Vec<&str> = body["data"]["named"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap()).collect();
+    assert_eq!(named, [open.as_str(), task.as_str()]);
+    assert_eq!(body["data"]["named"][1]["releases"], json!([1]));
+    assert!(body["data"]["named"][0].get("description").is_none(), "{body}");
+    let many = vec!["REL-1"; 101].join(",");
+    let (status, _) = rest("GET", "/api/releases/backlog", &[("ids", many.as_str())], Value::Null);
+    assert_eq!(status, 400);
+
     let (_, body) = rest("GET", "/api/tasks/list", &[("query", "release:2.0")], Value::Null);
     assert_eq!(body["data"]["total"], 1, "{body}");
 

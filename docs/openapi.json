@@ -2225,6 +2225,14 @@
             "description": "Web search syntax, e.g. type:bug."
           },
           {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "DEV-1365: CSV of up to 100 task IDs (case-insensitive). Returns those tickets as list rows in named wherever they stand, positions for those in the backlog (each one's index in it) and the full total; tasks stays empty and limit and offset are ignored. A page showing part of the backlog keeps it current after task events this way. More than 100 IDs return 400."
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -7699,6 +7707,21 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TaskDTO"
+            }
+          },
+          "named": {
+            "type": "array",
+            "description": "With ids (DEV-1365): the named tickets as list rows, wherever they stand. Omitted when empty.",
+            "items": {
+              "$ref": "#/components/schemas/TaskListRow"
+            }
+          },
+          "positions": {
+            "type": "object",
+            "description": "With ids: the backlog index of each named ticket in it. Omitted when empty.",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
             }
           }
         },

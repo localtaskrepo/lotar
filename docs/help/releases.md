@@ -99,7 +99,7 @@ Several values (`release:0.15,0.16`) match tickets in any of them. REST `/api/ta
 
 - `GET /api/releases/list` — releases in version order with counts (`task_count`, `done_count`, `open_count`), `state` (`planned` or `released`) and `overdue`.
 - `GET /api/releases/get?release=<release>` — one release with its tickets and history.
-- `GET /api/releases/backlog` — open tickets in no release; takes the `/api/tasks/list` filters plus `limit` and `offset`.
+- `GET /api/releases/backlog` — open tickets in no release; takes the `/api/tasks/list` filters plus `limit` and `offset`. With `ids=<A,B>` (up to 100) it answers instead where those tickets stand: `named` holds them as list rows, `positions` the backlog index of those in it, `total` the backlog's size.
 - `POST /api/releases/create`, `/update`, `/release`, `/reopen`, `/delete`.
 - `POST /api/releases/add`, `/move`, `/remove` with `{ "release": ..., "tasks": [...], "query": "..." }`.
 - Task create and update take `releases: [<id>]` (update replaces the list; `[]` or `null` clears it). Every task carries `releases`.

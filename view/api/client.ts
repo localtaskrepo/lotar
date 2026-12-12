@@ -636,7 +636,7 @@ export const api = {
         return get('/api/releases/get', { release })
     },
     releaseBacklog(
-        params: { project?: string; limit?: number; offset?: number } = {},
+        params: { project?: string; limit?: number; offset?: number; ids?: string } = {},
     ): Promise<ReleaseBacklogResponse> {
         return get('/api/releases/backlog', params)
     },

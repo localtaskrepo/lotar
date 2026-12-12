@@ -1,16 +1,17 @@
 title: 'All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-13T07:21:23.729050+00:00
+modified: 2026-12-13T08:37:03.544699+00:00
 relationships:
   related:
   - DEV-1359
   - DEV-1355
   - DEV-1365
+  - DEV-1373
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:26:00.330079+00:00
@@ -215,6 +216,125 @@ comments:
       result: not_run
       reason: frontend-only change; the merge runs the full suites
     next: 'Merge; whichever of DEV-1355/DEV-1365/DEV-1363 lands later resolves useTaskStore.ts as comment #2 says'
+- date: 2026-12-13T08:15:31.784431+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/49082036444 failed on `85895ecc3d90`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 49082036444 --log-failed`):\n```\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1549034Z [perf-budget] OK      sync page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1550334Z [perf-budget] OK      scan page, first data                          173ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1551673Z [perf-budget] OK      scan page, requests                                5 limit 5 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1553061Z [perf-budget] OK      scan page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1554636Z [perf-budget] OK      config page, first data                        238ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1556254Z [perf-budget] OK      config page, requests                              7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1557907Z [perf-budget] OK      config page, repeated requests                     0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1559304Z [perf-budget] OK      task panel page, first data                    562ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1560660Z [perf-budget] OK      task panel page, requests                         15 limit 15 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1561976Z [perf-budget] OK      task panel page, repeated requests                 0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.1563169Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6157030Z  ^[[31m❯^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m | ^[[22m^[[31m1 failed^[[39m^[[2m)^[[22m^[[33m 47358^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6158890Z    ^[[31m❯^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6160450Z ^[[31m     ^[[31m×^[[31m keeps the main endpoints and pages under their budgets^[[39m^[[33m 47355^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6249959Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6250946Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 2 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6253092Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6256485Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m load-sensitive ^[[49m^[[39m tests/ui.filter-autocomplete.smoke.spec.ts^[[2m > ^[[22mFilter autocomplete and search help (DEV-103)^[[2m > ^[[22moffers scoped filter suggestions and compact help beside search on mobile\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6277895Z ^[[31m^[[1mAssertionError^[[22m: expected undefined to be defined^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6279678Z ^[[36m ^[[2m❯^[[22m tests/ui.filter-autocomplete.smoke.spec.ts:^[[2m307:47^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6398246Z     ^[[90m305|^[[39m                             (params) => params.get('assignee') === 'al…\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6399216Z     ^[[90m306|^[[39m                         )^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6400380Z     ^[[90m307|^[[39m                         ^[[34mexpect^[[39m(assigneeQuery)^[[33m.^[[39m^[[34mtoBeDefined^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6401528Z     ^[[90m   |^[[39m                                               ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6402539Z     ^[[90m308|^[[39m                         await page.getByRole('button', { name: 'Remove…\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6403591Z     ^[[90m309|^[[39m                         await expect.poll(() => alphaApi.count()).toBe…\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6404564Z ^[[90m ^[[2m❯^[[22m helpers/ui.ts:^[[2m112:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6405494Z ^[[90m ^[[2m❯^[[22m withBrowser helpers/ui.ts:^[[2m92:20^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6406646Z ^[[90m ^[[2m❯^[[22m tests/ui.filter-autocomplete.smoke.spec.ts:^[[2m161:21^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6407474Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6408177Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6413143Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6437687Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6438735Z ^[[2m Test Files ^[[22m ^[[1m^[[31m2 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m124 passed^[[39m^[[22m^[[90m (126)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6450421Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts^[[2m > ^[[22mperf budget on a standards-sized folder (DEV-1341)^[[2m > ^[[22mkeeps the main endpoints and pages under their budgets\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6452649Z ^[[2m      Tests ^[[22m ^[[1m^[[31m2 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m432 passed^[[39m^[[22m^[[90m (434)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6453426Z ^[[2m   Start at ^[[22m 07:41:52\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6454017Z ^[[2m   Duration ^[[22m 254.72s^[[2m (tests 83%, import 14%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6454938Z ^[[31m^[[1mAssertionError^[[22m: over budget: expected [ Array(1) ] to deeply equal []^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6455385Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6455685Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6455991Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6456197Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6456478Z ^[[32m- []^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6456727Z ^[[31m+ [^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6457856Z ^[[31m+   \"dependencies page, first data: 2123 > 2000\",^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6458513Z ^[[31m+ ]^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6458749Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6459355Z ^[[36m ^[[2m❯^[[22m tests/perf.budgets.smoke.spec.ts:^[[2m228:15^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6460169Z     ^[[90m226|^[[39m                 )^[[33m,^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6460937Z     ^[[90m227|^[[39m                 ^[[32m'over budget'^[[39m^[[33m,^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6461567Z     ^[[90m228|^[[39m             )^[[33m.^[[39m^[[34mtoEqual^[[39m([])^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6462032Z     ^[[90m   |^[[39m               ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6462426Z     ^[[90m229|^[[39m         } ^[[35mfinally^[[39m {\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6462986Z     ^[[90m230|^[[39m             ^[[35mawait^[[39m workspace^[[33m.^[[39m^[[34mdispose^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6463676Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6463935Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6464160Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.6464474Z \nSmoke Tests\tRun smoke suite\t2026-12-13T07:46:07.7183232Z ##[error]Process completed with exit code 1.\n```.\n\n- Rebased `agent/DEV-1363` onto `main` (`5dd74c557701`): `85895ecc3d90`\n- Waited 30 min after CI for the other merge job to land or hand off"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49082036444'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49082036444'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49082036444'
+    next: The merge agent takes over in a new session
+- date: 2026-12-13T08:17:38.205584+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch breaks the smoke spec `smoke/tests/ui.filter-autocomplete.smoke.spec.ts`, so it goes back to @fix.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/49082036444 on `85895ecc3`. Attempt 1 failed on desktop and mobile; the rerun failed on mobile. Main's CI passes this spec (`49083532252`, `49084898052`).
+    - Reproduced here, deterministic: `npm run -s test:smoke:agent -- smoke/tests/ui.filter-autocomplete.smoke.spec.ts` fails 2 of 2. The failure moves between the tag, status and assignee steps (`expected undefined to be defined` on `appliedListQuery(...)`).
+    - Cause: `applyFilter` in `view/pages/TasksList.vue` now calls `adoptQuery(store.getQuery(builtFilter, { window }))` before `refreshConfig`, so the old rows vanish at once. The test takes "Alpha api task gone" as proof that the filtered `/api/tasks/list` request went out, then looks for it in the request log. A logged run shows the `tags=release+candidate` request does arrive, only after the rows changed.
+    - Fix one of two ways: have the spec wait for the request (`expect.poll` on `appliedListQuery`), or keep the rows the user sees consistent with the request timing. Pick whichever matches the intended UI. Then rebase onto main `f826e7d6f`.
+    - The other failure, `dependencies page, first data: 2123 > 2000` in `perf.budgets.smoke.spec.ts`, is not this branch: main failed it too (run `49081151696`), and DEV-1373 has since landed on main.
+    - Not run: lint and `test:agent`. Nothing was merged or pushed.
+- date: 2026-12-13T08:22:23.440075+00:00
+  author: claude
+  text: |-
+    Fixed the merge's smoke failure; rebased onto main and amended as `96a7505c3`.
+
+    - Cause: the list drops the old rows when a filter applies, before the filtered `/api/tasks/list` request goes out. That's intended, so the page stays as it is.
+    - Fix: `smoke/tests/ui.filter-autocomplete.smoke.spec.ts` now waits for the matching request (`waitForListQuery`, `expect.poll`) instead of reading the request log once the rows change.
+    - The spec passed 3 of 3 runs at desktop and mobile. `perf.budgets` passed too.
+    - Rebase onto `1cd1bd377`: no conflicts, and main hasn't changed `TasksList.vue` or `useTaskStore.ts`.
+    - UI unchanged since the screenshots already attached (only the test changed).
+  report:
+    commits:
+    - hash: 96a7505c3
+      what: task list loads one server page; filter-autocomplete smoke waits for the filtered request
+    checks:
+    - command: npm run test:smoke:agent -- smoke/tests/ui.filter-autocomplete.smoke.spec.ts smoke/tests/perf.budgets.smoke.spec.ts
+      result: passed
+    - command: smoke/tests/ui.filter-autocomplete.smoke.spec.ts 2 more runs
+      result: passed
+    - command: npm run test:ui:agent -- view/__tests__/TasksList view/__tests__/useTaskStore.spec.ts
+      result: passed
+      reason: 125 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: the merge runs it
+    - command: standards server 1 s timing
+      result: not_run
+      reason: needs deploy
+    next: Review, then merge
+- date: 2026-12-13T08:29:42.814829+00:00
+  author: claude
+  text: |-
+    Review: passed. `96a7505c3` fixes the merge's smoke failure with a test-only change; the list code is the version that passed review at `da7646770`.
+
+    - Read: `git range-diff` from `da7646770` to `96a7505c3`. The only new change is in `smoke/tests/ui.filter-autocomplete.smoke.spec.ts`: `waitForListQuery` polls for the filtered `/api/tasks/list` request instead of reading the request log once. Merge comments #8 and #9 and the `applyFilter` and `adoptQuery` code in `view/pages/TasksList.vue` agree: the old rows clear before the request goes out, which matches "previous page's rows are not shown".
+    - Main (`1cd1bd377`) has no newer commits to `TasksList.vue`, `useTaskStore.ts` or the spec.
+    - Reran on HEAD: `npm run lint` passed. `npm run test:ui:agent` on the 4 changed spec files passed (110 tests). `npm run test:smoke:agent -- smoke/tests/ui.filter-autocomplete.smoke.spec.ts smoke/tests/perf.budgets.smoke.spec.ts` passed 2 of 2 runs, load 7 to 21. "task list, all projects page" reached first data in 2011 ms (marked UNTIMED under load) and then 655 ms, with 9 requests (limit 10).
+    - Browser: debug build, 180 seeded tickets in 2 projects. `/?offset=150` showed `151–180 / 180`. `?offset=999999999999999999999` went to the last page (`offset=150`). Page 2 at 390 px showed `51–100 / 180`. I compared my light and dark screenshots at 1920, 1440 and 390 px with the fix's attached set and saw no problems.
+    - Noted, not filed: under load, an overflowing `offset=` showed "No tasks match your filters" for about 1.5 s before the last page loaded. That is the reconcile path the earlier review accepted.
+    - Not checked: the under-1-second target on the live standards server, because this build isn't deployed there. The perf spec's standards-sized fixture stood in for it.
+    - No new tickets filed.
+- date: 2026-12-13T08:31:47.794007+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-1363` at `96a7505c3`)
+- date: 2026-12-13T08:31:48.495654+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-13T08:32:10.598568+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Review passed on 96a7505c3 (comment 11); only the merge to main is missing, and the branch is rebased on main 1cd1bd377. Retry the merge step. Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+  answer:
+    to: 2026-12-13T08:31:48.495654+00:00
+    choice:
+    - live-retry
+    note: Review passed on 96a7505c3 (comment 11); only the merge to main is missing, and the branch is rebased on main 1cd1bd377. Retry the merge step. Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md).
+- date: 2026-12-13T08:37:02.439285+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-1363` at `96a7505c3`)
+- date: 2026-12-13T08:37:02.663693+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-wait: Leave it open (recommended)
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-wait
+      label: Leave it open
+    recommended: live-wait
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
 - attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
@@ -225,6 +345,7 @@ references:
 - attachment: DEV-1363-tasks-all-light-390-after.1bcadae94e79bd496041e3fa8975469a.png
 - attachment: DEV-1363-tasks-all-page2-light-1440-after.b1a789c0e96364338d1ed4a5fbce91f3.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd7517a9683e9e292c96f0f2dfee1f2bda3902db22d99b1964be27396586dec9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affe9810146ef80cefebe39dce3131d376c2aa257fd89e130b7a6bc85aea7d481
 description: |-
   Found by DEV-1359 on standards (7,500 tickets, 8 projects): `/` without a project asks `/api/tasks/list` for every ticket, 1000 per page, 7 pages, 6.3-7.4 MB. First rows show after 1.8 s at 1280 px and 2.3-4.8 s at 390 px; the first page alone is 1.1 MB.
 
@@ -245,8 +366,9 @@ tags:
 - web-ui
 - perf
 - ui
-- review-returned
-- review-returned-twice
+- live-pending
+- automation-limit-reached
+- retry-fix
 history:
 - at: 2026-12-12T20:10:50.889781+00:00
   actor: claude
@@ -422,3 +544,91 @@ history:
   - field: tags
     old: web-ui, perf, ui, review-returned, review-returned-twice, review-passed
     new: web-ui, perf, ui, review-returned, review-returned-twice
+- at: 2026-12-13T08:17:38.445638+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1373"]}'
+- at: 2026-12-13T08:17:45.814191+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice
+    new: web-ui, perf, ui, live-pending
+- at: 2026-12-13T08:17:45.914701+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-13T08:18:40.779900+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affe9810146ef80cefebe39dce3131d376c2aa257fd89e130b7a6bc85aea7d481
+- at: 2026-12-13T08:22:37.223256+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T08:29:43.000558+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending
+    new: web-ui, perf, ui, live-pending, review-passed
+- at: 2026-12-13T08:29:52.265704+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, perf, ui, live-pending, review-passed
+    new: web-ui, perf, ui, live-pending
+- at: 2026-12-13T08:29:52.356836+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending
+    new: web-ui, perf, ui, live-pending, automation-limit-reached
+- at: 2026-12-13T08:31:48.986969+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-13T08:31:49.651227+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-13T08:32:10.999682+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-13T08:32:11.226530+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending, automation-limit-reached
+    new: web-ui, perf, ui, live-pending, automation-limit-reached, retry-fix
+- at: 2026-12-13T08:37:03.544699+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded

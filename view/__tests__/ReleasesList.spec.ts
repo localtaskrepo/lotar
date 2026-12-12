@@ -4,10 +4,10 @@ import type { ReleaseListItem, TaskDTO } from '../api/types'
 
 enableAutoUnmount(afterEach)
 
-const events = vi.hoisted(() => ({ handlers: new Map<string, () => void>() }))
+const events = vi.hoisted(() => ({ handlers: new Map<string, (event?: { data: string }) => void>() }))
 vi.mock('../composables/useSse', () => ({
     useSse: () => ({
-        on: (kind: string, handler: () => void) => events.handlers.set(kind, handler),
+        on: (kind: string, handler: (event?: { data: string }) => void) => events.handlers.set(kind, handler),
         off: vi.fn(),
         close: vi.fn(),
     }),
@@ -15,6 +15,7 @@ vi.mock('../composables/useSse', () => ({
 
 vi.mock('../api/client', () => ({
     api: {
+        listTasks: vi.fn(),
         releaseList: vi.fn(),
         releaseGet: vi.fn(),
         releaseBacklog: vi.fn(),
@@ -414,10 +415,159 @@ describe('ReleasesList', () => {
             await mountPage()
             const before = vi.mocked(api.releaseList).mock.calls.length
             events.handlers.get('release_changed')?.()
-            await vi.advanceTimersByTimeAsync(200)
+            await vi.advanceTimersByTimeAsync(300)
             expect(vi.mocked(api.releaseList).mock.calls.length).toBe(before + 1)
         } finally {
             vi.useRealTimers()
         }
+    })
+
+    function requestCounts(): [number, number, number, number] {
+        const count = (method: (...args: never[]) => unknown) => vi.mocked(method).mock.calls.length
+        return [count(api.listTasks), count(api.releaseList), count(api.releaseGet), count(api.releaseBacklog)]
+    }
+
+    /** `releases/backlog?ids=` answers: rows of the named tickets, their backlog positions and the total. */
+    function whereAnswer(rows: TaskDTO[], positions: Record<string, number>, total: number) {
+        return { status: 'ok', total, count: 0, limit: 0, offset: 0, tasks: [], named: rows, positions }
+    }
+
+    function backlogIdsCalls() {
+        return vi.mocked(api.releaseBacklog).mock.calls.filter(([params]) => params?.ids)
+    }
+
+    it('patches a changed ticket in place with one small request (DEV-1365)', async () => {
+        vi.useFakeTimers()
+        try {
+            const wrapper = await mountPage()
+            vi.mocked(api.releaseBacklog).mockResolvedValue(
+                whereAnswer([{ ...task('A-2', [1]), title: 'Renamed', status: 'InProgress' }], { 'A-9': 0 }, 1),
+            )
+            const [tasks, lists, gets, backlogs] = requestCounts()
+            for (let index = 0; index < 5; index += 1) events.handlers.get('task_updated')?.({ data: '{"id":"A-2"}' })
+            await vi.advanceTimersByTimeAsync(300)
+            await flushPromises()
+            expect(requestCounts()).toEqual([tasks, lists, gets, backlogs + 1])
+            expect(api.releaseBacklog).toHaveBeenLastCalledWith({ ids: 'A-2,A-9' })
+            expect(groupOf(wrapper, 1).text()).toContain('Renamed')
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    it('reloads when a ticket joins a release or turns done (DEV-1365)', async () => {
+        vi.useFakeTimers()
+        try {
+            await mountPage()
+            const lists = vi.mocked(api.releaseList).mock.calls.length
+            vi.mocked(api.releaseBacklog)
+                .mockResolvedValueOnce(whereAnswer([task('A-7', [2])], { 'A-9': 0 }, 1))
+                .mockResolvedValueOnce(whereAnswer([task('A-3', [1], true)], { 'A-9': 0 }, 1))
+            events.handlers.get('task_updated')?.({ data: '{"id":"A-7"}' })
+            await vi.advanceTimersByTimeAsync(300)
+            await flushPromises()
+            expect(vi.mocked(api.releaseList).mock.calls.length).toBe(lists + 1)
+            events.handlers.get('task_updated')?.({ data: '{"id":"A-3"}' })
+            await vi.advanceTimersByTimeAsync(1100)
+            await flushPromises()
+            expect(vi.mocked(api.releaseList).mock.calls.length).toBe(lists + 2)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    describe('on a backlog of several pages (DEV-1365)', () => {
+        const rows = (from: number, to: number) =>
+            Array.from({ length: to - from + 1 }, (_, index) => task(`P-${from + index}`))
+        let where = whereAnswer([], {}, 120)
+
+        beforeEach(() => {
+            vi.useFakeTimers()
+            vi.mocked(api.releaseBacklog).mockImplementation(async (params = {}) => {
+                if (params.ids) return where
+                const offset = params.offset ?? 0
+                return { status: 'ok', total: 120, count: 50, limit: 50, offset, tasks: rows(offset + 1, offset + 50) }
+            })
+        })
+        afterEach(() => vi.useRealTimers())
+
+        async function changed(ids: string[]) {
+            for (const id of ids) events.handlers.get('task_updated')?.({ data: JSON.stringify({ id }) })
+            await vi.advanceTimersByTimeAsync(1100)
+            await flushPromises()
+        }
+
+        it('answers an edit of a ticket on another page with one request and updates the page count', async () => {
+            const wrapper = await mountPage()
+            const before = requestCounts()
+            where = whereAnswer(
+                [{ ...task('P-80'), title: 'Renamed' }, task('P-1'), task('P-50')],
+                { 'P-80': 79, 'P-1': 0, 'P-50': 49 },
+                121,
+            )
+            await changed(['P-80'])
+            expect(requestCounts()).toEqual([before[0], before[1], before[2], before[3] + 1])
+            expect(backlogIdsCalls().pop()?.[0]).toEqual({ ids: 'P-80,P-1,P-50' })
+            expect(wrapper.text()).toContain('of 3')
+        })
+
+        it('places a ticket entering the shown page as another leaves the backlog, the total unchanged', async () => {
+            const wrapper = await mountPage()
+            const before = requestCounts()
+            // Q-1 reopened onto page 1, Q-2 turned done: still 120 tickets, P-50 moves to page 2.
+            where = whereAnswer(
+                [task('Q-1'), task('Q-2', [], true), task('P-1'), task('P-50')],
+                { 'Q-1': 29, 'P-1': 0, 'P-50': 50 },
+                120,
+            )
+            await changed(['Q-1', 'Q-2'])
+            expect(requestCounts()).toEqual([before[0], before[1], before[2], before[3] + 1])
+            const shown = rowsOf(wrapper, 'backlog')
+            expect(shown).toHaveLength(50)
+            expect(shown[29]).toBe('Q-1')
+            expect(shown[shown.length - 1]).toBe('P-49')
+        })
+
+        it('moves an edited row to where the backlog now sorts it', async () => {
+            const wrapper = await mountPage()
+            const before = requestCounts()
+            // The backlog sorts recently changed tickets first.
+            where = whereAnswer(
+                [{ ...task('P-30'), title: 'Renamed' }, task('P-1'), task('P-50')],
+                { 'P-30': 0, 'P-1': 1, 'P-50': 49 },
+                120,
+            )
+            await changed(['P-30'])
+            expect(requestCounts()).toEqual([before[0], before[1], before[2], before[3] + 1])
+            expect(backlogIdsCalls().pop()?.[0]).toEqual({ ids: 'P-30,P-1,P-50' })
+            const shown = rowsOf(wrapper, 'backlog')
+            expect(shown.slice(0, 3)).toEqual(['P-30', 'P-1', 'P-2'])
+            expect(shown).toHaveLength(50)
+            expect(groupOf(wrapper, 'backlog').text()).toContain('Renamed')
+        })
+
+        it('reloads a later page, after asking once more, when a ticket leaves an earlier one as another joins after it', async () => {
+            const wrapper = await mountPage()
+            wrapper.findComponent({ name: 'UiPagination' }).vm.$emit('page', 2)
+            await flushPromises()
+            expect(rowsOf(wrapper, 'backlog')[0]).toBe('P-51')
+            const lists = vi.mocked(api.releaseList).mock.calls.length
+            // P-3 turned done on page 1, Q-9 joined at the end: page 2 starts one ticket later.
+            where = whereAnswer(
+                [task('P-3', [], true), task('Q-9'), task('P-51'), task('P-100')],
+                { 'Q-9': 119, 'P-51': 49, 'P-100': 98 },
+                120,
+            )
+            const asked = backlogIdsCalls().length
+            await changed(['P-3', 'Q-9'])
+            // First asked once more, in case an event was still on its way.
+            expect(vi.mocked(api.releaseList).mock.calls.length).toBe(lists)
+            expect(backlogIdsCalls()).toHaveLength(asked + 1)
+            await vi.advanceTimersByTimeAsync(1100)
+            await flushPromises()
+            expect(backlogIdsCalls()).toHaveLength(asked + 2)
+            expect(vi.mocked(api.releaseList).mock.calls.length).toBe(lists + 1)
+            expect(rowsOf(wrapper, 'backlog')[0]).toBe('P-51')
+        })
     })
 })

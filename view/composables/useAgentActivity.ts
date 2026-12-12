@@ -41,6 +41,13 @@ const EVENTS = [
     'agent_job_stalled',
 ]
 
+/**
+ * How long the stream stays open after the last indicator left (DEV-1365):
+ * the rows' fade-out can take over a second in a background tab, whose timers
+ * the browser slows.
+ */
+export const STREAM_GRACE_MS = 5000
+
 const jobs = ref(new Map<string, AgentActivity>())
 /**
  * The newest event sequence seen per job: a job another process runs reaches
@@ -51,6 +58,7 @@ const lastSequence = new Map<string, number>()
 let users = 0
 let stream: ReturnType<typeof useSse> | null = null
 let unsubscribers: Array<() => void> = []
+let graceTimer: ReturnType<typeof setTimeout> | null = null
 
 function fromJob(job: AgentJob): AgentActivity | null {
     if (!job.id || !job.ticket_id || !ACTIVE.has(job.status)) return null
@@ -175,15 +183,24 @@ function disconnect() {
  */
 export function useAgentActivity() {
     users += 1
-    if (users === 1) connect()
+    if (graceTimer) {
+        clearTimeout(graceTimer)
+        graceTimer = null
+    }
+    if (users === 1 && !stream) connect()
     if (getCurrentScope()) {
         onScopeDispose(() => {
             users -= 1
-            if (users === 0) {
+            if (users > 0) return
+            // A list that re-renders its rows fades the old ones out before
+            // the new indicators mount: keep the stream for them (DEV-1365).
+            // One timer, from the last user leaving to the next one arriving.
+            graceTimer = setTimeout(() => {
+                graceTimer = null
                 disconnect()
                 jobs.value = new Map()
                 lastSequence.clear()
-            }
+            }, STREAM_GRACE_MS)
         })
     }
     const byTask = computed(() => {

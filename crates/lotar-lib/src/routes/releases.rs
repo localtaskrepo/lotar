@@ -3,11 +3,14 @@
 use super::*;
 use crate::api_types::{
     ReleaseActionRequest, ReleaseAssignmentRequest, ReleaseAssignmentResponse, ReleaseBacklogResponse, ReleaseCreateRequest, ReleaseDeleteResponse,
-    ReleaseGetResponse, ReleaseListResponse, ReleaseMutationResponse, ReleaseUpdateRequest,
+    ReleaseGetResponse, ReleaseListResponse, ReleaseMutationResponse, ReleaseUpdateRequest, TaskListRow,
 };
 use crate::services::release_service::{ReleaseAssignmentAction, ReleasePatch, ReleaseRecord, ReleaseService};
 use crate::storage::manager::Storage;
 use crate::storage::release::Release;
+
+/// `ids` on `/api/releases/backlog` names at most this many tickets, as on `/api/tasks/list`.
+const MAX_BACKLOG_IDS: usize = 100;
 
 pub(super) fn register(api_server: &mut ApiServer) {
     api_server.register_handler("GET", "/api/releases/list", |_req: &HttpRequest| {
@@ -45,6 +48,16 @@ pub(super) fn register(api_server: &mut ApiServer) {
         for transport in ["limit", "offset"] {
             params.remove(transport);
         }
+        let ids = match params.remove("ids") {
+            None => None,
+            Some(raw) => {
+                let ids: Vec<String> = raw.split(',').map(str::trim).filter(|id| !id.is_empty()).map(str::to_string).collect();
+                if ids.len() > MAX_BACKLOG_IDS {
+                    return bad_request(format!("ids lists {} tasks; at most {MAX_BACKLOG_IDS} at a time", ids.len()));
+                }
+                Some(ids)
+            }
+        };
         let input = match crate::services::task_list::TaskQueryInput::from_params(&params) {
             Ok(input) => input,
             Err(error) => return bad_request(error.to_string()),
@@ -56,9 +69,39 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(error) => return bad_request(error.to_string()),
         };
         let total = tasks.len();
+        // DEV-1365: where the named tickets stand, so a page showing part of
+        // the backlog keeps it current after task events in one request.
+        if let Some(ids) = ids {
+            let mut positions = std::collections::BTreeMap::new();
+            for (index, (_, task)) in tasks.iter().enumerate() {
+                if ids.iter().any(|id| id.eq_ignore_ascii_case(&task.id)) {
+                    positions.insert(task.id.clone(), index);
+                }
+            }
+            let task_url = |id: &str| hub::primary_config().and_then(|config| config.task_url(id));
+            let named = ids
+                .iter()
+                .filter_map(|id| TaskService::get(&storage, &id.to_ascii_uppercase(), None).ok())
+                .map(|mut task| {
+                    task.url = task_url(&task.id);
+                    TaskListRow::from_task(task, false)
+                })
+                .collect();
+            let payload = ReleaseBacklogResponse { status: "ok".to_string(), total, count: 0, limit: 0, offset: 0, tasks: Vec::new(), named, positions };
+            return ok_json(200, json!({"data": payload}));
+        }
         let (start, end) = crate::utils::pagination::slice_bounds(total, page.offset, page.limit);
         let tasks: Vec<_> = tasks[start..end].iter().map(|(_, task)| task.clone()).collect();
-        let payload = ReleaseBacklogResponse { status: "ok".to_string(), total, count: tasks.len(), limit: page.limit, offset: page.offset, tasks };
+        let payload = ReleaseBacklogResponse {
+            status: "ok".to_string(),
+            total,
+            count: tasks.len(),
+            limit: page.limit,
+            offset: page.offset,
+            tasks,
+            named: Vec::new(),
+            positions: Default::default(),
+        };
         ok_json(200, json!({"data": payload}))
     });
 
