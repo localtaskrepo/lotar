@@ -61,12 +61,16 @@ list manifest as baseline artifacts. It is the only automatic run of
 `smoke/tests/perf.budgets.smoke.spec.ts` (DEV-1341) guards the server under the
 data that made the web UI crawl (DEV-1335). `smoke/helpers/perf-fixture.ts`
 builds a folder the size of standards' on 2026-12-11: 1,650 git-tracked
-tickets, 7,150 git-ignored inbox tickets, 2,260 job logs of about 60 KB, and
-640 ticket commits in the last 30 days (written with `git fast-import`). The
-spec then starts `lotar serve` and:
+tickets, 7,150 git-ignored inbox tickets, 2,260 job logs of about 60 KB,
+640 ticket commits in the last 30 days (written with `git fast-import`), and
+91 automation rules that reuse long prompts through YAML anchors (DEV-1366).
+The spec then starts `lotar serve` and:
 
 - times the main endpoints (the median of 5 warm requests; project stats also
-  its first, cold request) and checks each answer's size;
+  its first, cold request) and checks each answer's size: decoded, except the
+  automation rules (`gzip: true`), whose budget holds the gzipped answer a
+  browser downloads (owner, 2026-12-12: the expanded anchors keep it over
+  100 KB decoded) and which have no time budget;
 - opens every page in Chromium (task list for one project and for all, board,
   sprints, releases, calendar, dependencies, insights, agents, automations,
   sync, scan, config and the task panel, DEV-1359) and checks the time to the
@@ -81,8 +85,8 @@ for Sync, Scan and Config it fails the data answer (the page must fail, and no
 `data` element may show) and delays it 1.5 s (first data must wait for it).
 
 Each budget in the spec's `ENDPOINTS` and `PAGES` tables is the target of the
-ticket that set it (DEV-1336..1339, DEV-1335, DEV-1359). Times get a 2x margin
-(`TIME_MARGIN`) for slow runners and are enforced only in CI: `CI=true` (GitHub
+ticket that set it (DEV-1336..1339, DEV-1335, DEV-1359, DEV-1366). Times get a
+2x margin (`TIME_MARGIN`) for slow runners and are enforced only in CI: `CI=true` (GitHub
 Actions sets it) and a release binary. Elsewhere, such as a local `npm run smoke`
 on a loaded machine or a debug build, the spec reports times without failing on
 them (DEV-1345). Sizes and

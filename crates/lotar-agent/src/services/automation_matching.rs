@@ -7,7 +7,7 @@ use jiff::SignedDuration;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use regex::Regex;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -405,7 +405,7 @@ fn matches_group(
     true
 }
 
-fn matches_changes(group: &HashMap<String, crate::automation::types::AutomationChangeCondition>, changes: &ChangeSet, mode: MatchMode) -> bool {
+fn matches_changes(group: &BTreeMap<String, crate::automation::types::AutomationChangeCondition>, changes: &ChangeSet, mode: MatchMode) -> bool {
     if matches!(mode, MatchMode::Current) {
         return false;
     }
@@ -460,7 +460,7 @@ fn matches_job(condition: &AutomationJobCondition, changes: &ChangeSet) -> bool 
 }
 
 fn matches_field_map(
-    fields: &HashMap<String, AutomationFieldCondition>,
+    fields: &BTreeMap<String, AutomationFieldCondition>,
     current: &TaskDTO,
     changes: &ChangeSet,
     mode: MatchMode,
@@ -587,7 +587,7 @@ fn relationship_value(field: &str, current: &TaskDTO) -> Option<Option<Automatio
     }
 }
 
-fn matches_custom_fields(fields: &HashMap<String, AutomationFieldCondition>, current: &TaskDTO, changes: &ChangeSet, mode: MatchMode) -> bool {
+fn matches_custom_fields(fields: &BTreeMap<String, AutomationFieldCondition>, current: &TaskDTO, changes: &ChangeSet, mode: MatchMode) -> bool {
     fields.iter().all(|(key, condition)| matches_custom_field(key, condition, current, changes, mode))
 }
 

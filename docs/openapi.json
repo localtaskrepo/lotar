@@ -10467,15 +10467,15 @@
             "type": "string"
           },
           "effective_yaml": {
-            "type": "string"
+            "type": "string",
+            "description": "The rules that run for the scope; left out when they are scope_yaml itself."
           }
         },
         "required": [
           "scope",
           "source",
           "scope_exists",
-          "scope_yaml",
-          "effective_yaml"
+          "scope_yaml"
         ]
       },
       "AutomationSetRequest": {

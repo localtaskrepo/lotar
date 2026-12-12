@@ -1418,7 +1418,10 @@ pub struct AutomationInspectResponse {
     pub source: String,
     pub scope_exists: bool,
     pub scope_yaml: String,
-    pub effective_yaml: String,
+    /// The rules that run for the scope, left out when they are `scope_yaml`
+    /// itself, which on a large rule file halves the answer (DEV-1366).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_yaml: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

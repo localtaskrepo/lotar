@@ -117,6 +117,70 @@ function jobLog(index: number, bytes: number, now: number): string {
     return `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`;
 }
 
+const WORDS = (
+    'agent branch check comment commit config decide done fail file finding fix gate harness health issue job ' +
+    'lint main merge model owner path profile prompt push question queue repo review rule run session status step ' +
+    'tag test thread ticket tool when worktree before after every only never first then still'
+).split(' ');
+
+/** Prompt text with varied words, so gzip shrinks it about as much as a real prompt and not a repeated sentence. */
+function promptText(seed: number, bytes: number): string {
+    let state = seed + 1;
+    const lines: string[] = [];
+    let line = '';
+    let length = 0;
+    while (length < bytes) {
+        state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
+        const word = WORDS[state % WORDS.length] ?? 'ticket';
+        if (line.length + word.length > 100) {
+            lines.push(line);
+            length += line.length + 1;
+            line = '';
+        }
+        line = line ? `${line} ${word}` : word;
+    }
+    return lines.join('\n');
+}
+
+/**
+ * Rules shaped like standards' `.tasks/automation.yml` on 2026-12-12 (DEV-1366): 91 rules whose agent actions reuse
+ * a few long prompts through YAML anchors. `/api/automation/show` expands the anchors: standards' rules answer 381 KB,
+ * 67 KB gzipped; these 378 KB, 74 KB gzipped. Only `created` rules with tags no fixture ticket has, so none fires.
+ */
+function automationYaml(): string {
+    const rules = 91;
+    const prompts = 6;
+    const promptBytes = 3_300;
+    const out = ['automation:', '  rules:'];
+    for (let rule = 0; rule < rules; rule++) {
+        const anchor = `agent-${rule % prompts}`;
+        out.push(
+            `    - name: "Fixture rule ${rule + 1}: start the agent for a tagged ticket"`,
+            '      when:',
+            '        all:',
+            `          - tags: { any: [fixture-rule-${rule + 1}] }`,
+            '          - not: { status: Blocked }',
+            '      on:',
+            '        created:',
+            '          set:',
+            '            assignee: "@fix"',
+        );
+        if (rule < prompts) {
+            out.push(
+                `          agent: &${anchor}`,
+                '            model: "${{ticket.field:model}}"',
+                '            prompt: |',
+                ...promptText(rule, promptBytes)
+                    .split('\n')
+                    .map((text) => `              ${text}`),
+            );
+        } else {
+            out.push(`          agent: *${anchor}`);
+        }
+    }
+    return `${out.join('\n')}\n`;
+}
+
 async function writeAll(files: Iterable<[string, string]>): Promise<void> {
     let batch: Promise<void>[] = [];
     for (const [file, contents] of files) {
@@ -131,7 +195,7 @@ async function writeAll(files: Iterable<[string, string]>): Promise<void> {
 
 /**
  * Fill `workspace` with a tasks folder of the given size: tickets in a git-tracked project and a git-ignored inbox,
- * job logs, and commits to the tracked tickets spread over the last 30 days, which the activity feed reads. The
+ * job logs, automation rules, and commits to the tracked tickets spread over the last 30 days, which the activity feed reads. The
  * commits go in with `git fast-import`, one per ticket change, so hundreds of them take a second.
  */
 export async function buildPerfFixture(workspace: SmokeWorkspace, size: FixtureSize = STANDARDS_SIZE): Promise<void> {
@@ -149,6 +213,7 @@ export async function buildPerfFixture(workspace: SmokeWorkspace, size: FixtureS
         }),
     );
     await fs.writeFile(path.join(tracked, 'config.yml'), stringify({ project_name: 'Standards' }));
+    await fs.writeFile(path.join(tasks, 'automation.yml'), automationYaml());
     await fs.writeFile(path.join(inbox, 'config.yml'), stringify({ project_name: 'Inbox' }));
     // As in standards: the inbox tickets and the job logs stay out of git.
     await fs.writeFile(path.join(workspace.root, '.gitignore'), '.tasks/INBOX/[0-9]*.yml\n.tasks/@agent-logs/\n');

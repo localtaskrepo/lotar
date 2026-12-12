@@ -265,4 +265,16 @@ mod tests {
             assert!(skipped[0].contains("`shared` is ignored"), "{skipped:?}");
         }
     }
+
+    /// DEV-1366: the canonical YAML (rule editor, `/api/automation/show`) leaves out unset fields; with every one
+    /// written as `null` the standards rules grew from 97 KB to 550 KB.
+    #[test]
+    fn canonical_yaml_leaves_out_unset_fields_and_round_trips() {
+        let content = "automation:\n  rules:\n    - name: Ask\n      cooldown: 5m\n      when:\n        all:\n          - status: Done\n          - work:\n              landed: false\n      on:\n        updating:\n          refuse: not yet\n        job_completed:\n          set:\n            status: Review\n          agent:\n            model: opus\n          run:\n            command: echo\n    - name: Draft\n      enabled: false\n";
+        let file: AutomationFile = serde_yaml_ng::from_str(content).unwrap();
+        let yaml = to_canonical_yaml(&file).unwrap();
+        assert!(!yaml.contains("null") && !yaml.contains("{}") && !yaml.contains("[]"), "{yaml}");
+        let again: AutomationFile = serde_yaml_ng::from_str(&yaml).unwrap();
+        assert_eq!(file.automation.rules(), again.automation.rules());
+    }
 }

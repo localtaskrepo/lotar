@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T20:10:57.244302+00:00
-modified: 2026-12-13T07:35:07.495425+00:00
+modified: 2026-12-13T08:02:19.757780+00:00
 relationships:
   blocks:
   - DEV-1374
@@ -193,6 +193,12 @@ comments:
       - Spec: keep `gzipBytes`, drop the local `measurePage`, which DEV-1359 moved to `smoke/helpers/perf-pages.ts`, and drop the unused `Page` import.
       - Doc: keep both paragraphs and cite both DEV-1359 and DEV-1366.
     - **Filed (minor, existed before this change):** [DEV-1379](https://lotar.pyxzl.net/task/DEV-1379). Config's Scope YAML box sticks out about 30 px past its card. `.automation-builder__yaml` (`view/components/AutomationRulesEditor.vue:652`) needs `box-sizing: border-box`.
+- date: 2026-12-13T08:02:19.757780+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1366` onto `main` conflicts in `docs/developers/performance-budgets.md`, `smoke/tests/perf.budgets.smoke.spec.ts`; lotar aborted the rebase, `agent/DEV-1366` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad03c8562fc0e135c6361bad150d025f04d285484994029158a30987bcf35f7b2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48d70ec243b1190e8ae59025f524f6705aa81b496054437dc89a9d869885a9ef

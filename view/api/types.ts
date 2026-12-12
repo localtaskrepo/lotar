@@ -1704,7 +1704,8 @@ export interface AutomationInspectResponse {
     source: string
     scope_exists: boolean
     scope_yaml: string
-    effective_yaml: string
+    /** Left out when the rules that run are `scope_yaml` itself (DEV-1366). */
+    effective_yaml?: string
 }
 
 export interface AutomationSetRequest {

@@ -38,7 +38,7 @@ interface AutomationShowResponse {
         source: string;
         scope_exists: boolean;
         scope_yaml: string;
-        effective_yaml: string;
+        effective_yaml?: string;
     };
 }
 
@@ -406,8 +406,10 @@ describe.concurrent('REST API automation endpoints', () => {
                 const body = (await res.json()) as AutomationShowResponse;
                 expect(body.data.scope).toBe('global');
                 expect(body.data.scope_exists).toBe(true);
-                expect(body.data.effective_yaml).toContain('Auto-tag bugs');
                 expect(body.data.scope_yaml).toContain('Auto-tag bugs');
+                // The rules that run are the scope's own: sent once, without unset fields (DEV-1366).
+                expect(body.data.effective_yaml).toBeUndefined();
+                expect(body.data.scope_yaml).not.toContain('null');
                 expect(body.data.source).toBeTruthy();
             } finally {
                 await server.stop();
@@ -486,8 +488,8 @@ describe.concurrent('REST API automation endpoints', () => {
                 // Verify show returns the new rules
                 const showRes = await fetch(`${server.url}/api/automation/show`);
                 const showBody = (await showRes.json()) as AutomationShowResponse;
-                expect(showBody.data.effective_yaml).toContain('API-set rule');
-                expect(showBody.data.effective_yaml).toContain('api-set');
+                expect(showBody.data.scope_yaml).toContain('API-set rule');
+                expect(showBody.data.scope_yaml).toContain('api-set');
             } finally {
                 await server.stop();
             }

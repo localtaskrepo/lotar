@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-13T07:33:25.082280+00:00
+modified: 2026-12-13T08:07:28.207786+00:00
 relationships:
   related:
   - DEV-1378
@@ -387,6 +387,9 @@ comments:
       result: not_run
       reason: merge-only suites
     next: Merge 17563e8c5
+- date: 2026-12-13T08:07:28.207786+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T07:33Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
 - attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
@@ -1188,3 +1191,13 @@ history:
   - field: tags
     old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
     new: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice, automation-limit-reached
+- at: 2026-12-13T08:07:20.963761+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T08:07:22.059173+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'

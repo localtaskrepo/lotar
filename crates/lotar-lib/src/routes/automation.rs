@@ -5,16 +5,19 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let resolver = try_response!(resolve_tasks_dir());
         let project = req.query.get("project").map(|s| s.as_str());
         match AutomationService::inspect(resolver.path.as_path(), project) {
-            Ok(val) => data_json(
-                200,
-                &crate::api_types::AutomationInspectResponse {
-                    scope: val.scope.as_str().to_string(),
-                    source: val.source.as_str().to_string(),
-                    scope_exists: val.scope_exists,
-                    scope_yaml: val.scope_yaml,
-                    effective_yaml: val.effective_yaml,
-                },
-            ),
+            Ok(val) => {
+                let effective_yaml = (val.effective_yaml != val.scope_yaml).then_some(val.effective_yaml);
+                data_json(
+                    200,
+                    &crate::api_types::AutomationInspectResponse {
+                        scope: val.scope.as_str().to_string(),
+                        source: val.source.as_str().to_string(),
+                        scope_exists: val.scope_exists,
+                        scope_yaml: val.scope_yaml,
+                        effective_yaml,
+                    },
+                )
+            }
             Err(e) => internal_error(e.to_string()),
         }
     });

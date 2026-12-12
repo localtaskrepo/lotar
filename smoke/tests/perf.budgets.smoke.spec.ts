@@ -1,3 +1,4 @@
+import http from 'node:http';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
@@ -25,12 +26,14 @@ const TIME_MARGIN = 2;
 interface EndpointBudget {
     readonly label: string;
     readonly path: string;
-    /** Median of the warm requests, in ms. */
-    readonly ms: number;
+    /** Median of the warm requests, in ms; a size-only row has none. */
+    readonly ms?: number;
     /** The first request after the server started, in ms. */
     readonly coldMs?: number;
     /** Answer size; the task lists have no target of their own: about twice what standards' answered (57 KB). */
     readonly kb: number;
+    /** `kb` holds the gzipped answer a browser downloads, not the decoded one. */
+    readonly gzip?: boolean;
     /** The ticket that set the target. */
     readonly ticket: string;
     readonly pending?: string;
@@ -70,6 +73,9 @@ const ENDPOINTS: readonly EndpointBudget[] = [
         kb: 50,
         ticket: 'DEV-1338',
     },
+    // The owner, 2026-12-12: "Accept: budget the gzipped size, <100 KB". Expanded YAML anchors keep the decoded
+    // answer over 100 KB on standards' rules. Size only: he set no time target.
+    { label: 'automation rules', path: '/api/automation/show', kb: 100, gzip: true, ticket: 'DEV-1366' },
 ];
 
 const WARM_REQUESTS = 5;
@@ -115,6 +121,23 @@ async function timeRequest(url: string): Promise<{ ms: number; bytes: number }> 
     return { ms, bytes: body.byteLength };
 }
 
+/** The answer's size on the wire when the client accepts gzip, as a browser does. */
+function gzipBytes(url: string): Promise<number> {
+    return new Promise((resolve, reject) => {
+        http.get(url, { headers: { 'Accept-Encoding': 'gzip' } }, (response) => {
+            let bytes = 0;
+            response.on('data', (chunk: Buffer) => {
+                bytes += chunk.byteLength;
+            });
+            response.on('end', () => {
+                expect(response.headers['content-encoding'], url).toBe('gzip');
+                resolve(bytes);
+            });
+            response.on('error', reject);
+        }).on('error', reject);
+    });
+}
+
 describe('perf budget on a standards-sized folder (DEV-1341)', () => {
     it('keeps the main endpoints and pages under their budgets', { timeout: 600_000 }, async () => {
         if (!gitAvailable()) {
@@ -129,10 +152,6 @@ describe('perf budget on a standards-sized folder (DEV-1341)', () => {
                 for (const endpoint of ENDPOINTS) {
                     const url = `${server.url}${endpoint.path}`;
                     const cold = await timeRequest(url);
-                    const warm: number[] = [];
-                    for (let i = 0; i < WARM_REQUESTS; i++) {
-                        warm.push((await timeRequest(url)).ms);
-                    }
                     const base = { label: endpoint.label, ticket: endpoint.ticket, pending: endpoint.pending };
                     if (endpoint.coldMs !== undefined) {
                         checks.push({
@@ -144,18 +163,24 @@ describe('perf budget on a standards-sized folder (DEV-1341)', () => {
                             timed: true,
                         });
                     }
+                    if (endpoint.ms !== undefined) {
+                        const warm: number[] = [];
+                        for (let i = 0; i < WARM_REQUESTS; i++) {
+                            warm.push((await timeRequest(url)).ms);
+                        }
+                        checks.push({
+                            ...base,
+                            what: 'warm',
+                            measured: median(warm),
+                            limit: endpoint.ms * TIME_MARGIN,
+                            unit: 'ms',
+                            timed: true,
+                        });
+                    }
                     checks.push({
                         ...base,
-                        what: 'warm',
-                        measured: median(warm),
-                        limit: endpoint.ms * TIME_MARGIN,
-                        unit: 'ms',
-                        timed: true,
-                    });
-                    checks.push({
-                        ...base,
-                        what: 'size',
-                        measured: cold.bytes / 1024,
+                        what: endpoint.gzip ? 'size, gzipped' : 'size',
+                        measured: (endpoint.gzip ? await gzipBytes(url) : cold.bytes) / 1024,
                         limit: endpoint.kb,
                         unit: 'KB',
                         timed: false,

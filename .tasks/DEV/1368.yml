@@ -1,16 +1,17 @@
 title: 'Agent config: named models and one review profile that skips the author''s provider (avoid_author)'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T20:38:20.333004+00:00
-modified: 2026-12-13T07:46:40.375735+00:00
+modified: 2026-12-13T08:07:26.291229+00:00
 relationships:
   related:
   - DEV-1208
   - DEV-1361
   - DEV-1369
+  - DEV-1371
+  - DEV-1347
 comments:
 - date: 2026-12-12T20:56:54.822511+00:00
   author: claude
@@ -227,6 +228,43 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1368` onto `main` conflicts in `crates/lotar-agent/src/services/agent_queue_service.rs`, `crates/lotar-core/src/config/source_labels.rs`, `crates/lotar-lib/tests/config_explain_test.rs`, `docs/help/agent.md`, `docs/help/config-reference.md`; lotar aborted the rebase, `agent/DEV-1368` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-13T08:02:06.664573+00:00
+  author: claude
+  text: |-
+    Merged: `2862a6f69` is on main and pushed.
+
+    - **Rebase conflicts**, each kept both sides:
+      - `source_labels.rs`: kept main's `agent_profiles_written` loop and its `agent_profile_label` (DEV-1369), which now calls the branch's `defining_layer`. Added the branch's `agent.models` labels in both global and project scope.
+      - `agent_queue_service.rs`, `config_explain_test.rs`: kept main's tests (DEV-1371, DEV-1369) and the branch's tests.
+      - `docs/help/agent.md`, `config-reference.md`: kept main's 2-hour hold wording (DEV-1371) and the branch's new `avoid_author` section and key.
+    - `extends` merges profiles key by key, so a child profile inherits `avoid_author`.
+    - Checked here: `cargo check --workspace --tests` and 45 targeted tests (held review, extends, config show, avoid_author) passed.
+    - Checks on GitHub Actions passed on `83d644615`: https://github.com/localtaskrepo/lotar/actions/runs/49083741968. The `merge/DEV-1368` branch has been deleted.
+    - Amended into the merge commit: the `.tasks` ticket edits that were waiting in the main checkout. `lotar trust` wasn't needed: no rules or profile config changed.
+  report:
+    commits:
+    - hash: 2862a6f69
+      what: DEV-1368 rebased onto main, conflicts with DEV-1369 and DEV-1371 resolved, merged and pushed
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49083741968 on 83d644615 (same tree as 2862a6f69 apart from .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49083741968
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49083741968
+- date: 2026-12-13T08:07:20.666598+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 2862a6f69c61ec84c1769781495aef64dba07729
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aba487c272dcc11f3062bdf31747db5506816bedb49d5bc31227cb17010531879
 - attachment: agents-after-dark-1440.0e00f76eb1110fbc5a106389b1ff97dc.png
@@ -242,6 +280,8 @@ references:
 - attachment: agents-before-light-1920.03f4ee99fe95cdd86a156eab1ee94a5d.png
 - attachment: agents-before-light-390.a9c07bc2eedee57db1dad92761ec12db.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af92926ac9c3d995e2495a2f9625540a96eec103efe354115908fb4a25d63c184
+releases:
+- 30
 description: |-
   One review profile that never reviews its author's provider, plus named models in config, so model switches are one line and the 14 `review-*-after-<provider>` profiles and their regexes can go. Options A and B of DEV-1361; the owner chose "c (All three, extends: included)", 2026-12-12 (DEV-1361, INBOX-3698). Option C (`extends:`) is DEV-1369.
 
@@ -266,8 +306,6 @@ tags:
 - agent
 - backend
 - ui
-- review-returned
-- review-returned-twice
 history:
 - at: 2026-12-12T20:38:22.136666+00:00
   actor: claude
@@ -488,3 +526,47 @@ history:
   - field: tags
     old: agent, backend, ui, review-returned, review-returned-twice, review-passed
     new: agent, backend, ui, review-returned, review-returned-twice
+- at: 2026-12-13T08:02:06.901547+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1371"]}'
+- at: 2026-12-13T08:02:13.726455+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend, ui, review-returned, review-returned-twice
+    new: agent, backend, ui, live-pending
+- at: 2026-12-13T08:07:19.108373+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T08:07:20.917792+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T08:07:21.809162+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, ui, live-pending
+    new: agent, backend, ui, live-closing
+- at: 2026-12-13T08:07:22.740373+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T08:07:25.682605+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T08:07:26.291229+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, ui, live-closing
+    new: agent, backend, ui

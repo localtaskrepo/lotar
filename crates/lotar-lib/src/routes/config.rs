@@ -21,8 +21,6 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
     });
 
-    // GET /api/automation/show
-
     api_server.register_handler("POST", "/api/config/set", |req: &HttpRequest| {
         let resolver = try_response!(resolve_tasks_dir());
         let body: serde_json::Value = match parse_body_or_empty(req) {

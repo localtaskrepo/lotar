@@ -24,7 +24,7 @@ use crate::utils::time;
 use jiff::SignedDuration;
 use jiff::Timestamp;
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
@@ -3557,7 +3557,7 @@ pub(crate) struct SetPlan<'a> {
     pub tags: Option<Vec<String>>,
     /// Values from the `labels`/`label` alias.
     pub labels: Option<Vec<String>>,
-    pub custom_fields: Option<&'a HashMap<String, serde_yaml_ng::Value>>,
+    pub custom_fields: Option<&'a BTreeMap<String, serde_yaml_ng::Value>>,
     /// Enum inputs (after expansion) that did not parse.
     pub rejected: Vec<(SetEnumField, String)>,
 }

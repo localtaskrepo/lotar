@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AutomationFile {
@@ -115,19 +115,19 @@ impl AutomationRuleSet {
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AutomationRule {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
     /// Per-rule cooldown duration string (e.g. "60s", "5m").
     /// When set, the rule will not fire again on the same ticket within this duration.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cooldown: Option<String>,
     /// `false` keeps the rule in the file but stops it from running
     /// (DEV-241). Absent means on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
-    #[serde(default, alias = "triggers")]
+    #[serde(default, alias = "triggers", skip_serializing_if = "Option::is_none")]
     pub when: Option<AutomationConditionGroup>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "AutomationRuleActions::is_empty")]
     pub on: AutomationRuleActions,
 }
 
@@ -142,21 +142,21 @@ impl AutomationRule {
 pub struct AutomationRuleActions {
     // Legacy catch-all: fires on any matching task change (create or update).
     // New configs should use specific event hooks below instead.
-    #[serde(default, alias = "match")]
+    #[serde(default, alias = "match", skip_serializing_if = "Option::is_none")]
     pub start: Option<AutomationAction>,
 
     // Ticket events
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created: Option<AutomationAction>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated: Option<AutomationAction>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assigned: Option<AutomationAction>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commented: Option<AutomationAction>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprint_changed: Option<AutomationAction>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_changed: Option<AutomationAction>,
 
     // Whole-ticket, sprint and release events (DEV-1038)
@@ -184,13 +184,13 @@ pub struct AutomationRuleActions {
     pub released: Option<AutomationAction>,
 
     // Job events (canonical names; old names kept as serde aliases)
-    #[serde(default, alias = "job_start")]
+    #[serde(default, alias = "job_start", skip_serializing_if = "Option::is_none")]
     pub job_started: Option<AutomationAction>,
-    #[serde(default, alias = "complete", alias = "job_success", alias = "success")]
+    #[serde(default, alias = "complete", alias = "job_success", alias = "success", skip_serializing_if = "Option::is_none")]
     pub job_completed: Option<AutomationAction>,
-    #[serde(default, alias = "error", alias = "job_failure", alias = "failure")]
+    #[serde(default, alias = "error", alias = "job_failure", alias = "failure", skip_serializing_if = "Option::is_none")]
     pub job_failed: Option<AutomationAction>,
-    #[serde(default, alias = "cancel", alias = "job_cancel")]
+    #[serde(default, alias = "cancel", alias = "job_cancel", skip_serializing_if = "Option::is_none")]
     pub job_cancelled: Option<AutomationAction>,
     /// A job paused instead of failing: on a provider's usage limit until
     /// the reset, or with the queue (DEV-584). Its retry runs the end rules.
@@ -217,6 +217,11 @@ pub struct AutomationRuleActions {
 }
 
 impl AutomationRuleActions {
+    /// No event has an action: the canonical YAML leaves `on` out (DEV-1366).
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
     /// The rule's actions in the order its events are listed above.
     pub fn actions(&self) -> impl Iterator<Item = &AutomationAction> {
         [
@@ -251,14 +256,14 @@ impl AutomationRuleActions {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AutomationConditionGroup {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub all: Option<Vec<AutomationConditionGroup>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub any: Option<Vec<AutomationConditionGroup>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub not: Option<Box<AutomationConditionGroup>>,
-    #[serde(default)]
-    pub changes: Option<HashMap<String, AutomationChangeCondition>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changes: Option<BTreeMap<String, AutomationChangeCondition>>,
     /// Conditions on the task as it is now, whether or not the field changed
     /// in the update (DEV-298).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -279,10 +284,10 @@ pub struct AutomationConditionGroup {
     /// (DEV-955), on every event.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work: Option<AutomationWorkCondition>,
-    #[serde(default)]
-    pub custom_fields: HashMap<String, AutomationFieldCondition>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub custom_fields: BTreeMap<String, AutomationFieldCondition>,
     #[serde(flatten)]
-    pub fields: HashMap<String, AutomationFieldCondition>,
+    pub fields: BTreeMap<String, AutomationFieldCondition>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
@@ -376,9 +381,9 @@ impl AutomationCountCondition {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AutomationChangeCondition {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<AutomationFieldCondition>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<AutomationFieldCondition>,
 }
 
@@ -452,32 +457,32 @@ impl AutomationFieldCondition {
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct AutomationFieldConditionMap {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub equals: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#in: Option<Vec<String>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contains: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub any: Option<Vec<String>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub all: Option<Vec<String>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub none: Option<Vec<String>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starts_with: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exists: Option<bool>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub matches: Option<String>,
     /// Date is before this reference ("today", "YYYY-MM-DD")
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<String>,
     /// Date is within this duration from now ("3d", "1w")
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub within: Option<String>,
     /// Date is older than this duration ("30d", "2w")
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub older_than: Option<String>,
     /// One of the field's versions meets this range (DEV-373), e.g.
     /// `">=0.13 <0.14"` or `"^1.2"`; see `utils::version`.
@@ -487,16 +492,16 @@ pub struct AutomationFieldConditionMap {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AutomationAction {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub set: Option<AutomationActionSet>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub add: Option<AutomationTagAction>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remove: Option<AutomationTagAction>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<AutomationRunAction>,
     /// A plain comment, or a question with options (DEV-852).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comment: Option<AutomationComment>,
     /// A status note on the ticket's event log, kept outside git beside the
     /// job logs and shown on its timeline, not in the ticket file (DEV-1027).
@@ -505,7 +510,7 @@ pub struct AutomationAction {
     pub note: Option<String>,
     /// Settings for the agent job this action starts by assigning the
     /// ticket to an agent profile.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<AutomationAgentAction>,
     /// Tell the ticket's agent something (DEV-384): queued to its running
     /// job, else it starts the ticket's agent with the message.
@@ -539,32 +544,32 @@ pub struct AutomationTellAgentAction {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AutomationAgentAction {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
     /// Provider for the job (t3 runner), like `model`.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     /// `continue` runs the job in the ticket's last T3 Code thread, `fresh`
     /// in a new thread also when that thread has unmerged work.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<crate::config::types::AgentSession>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt: Option<String>,
     /// The T3 Code thread's title, like the profile's `thread_name`.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AutomationRunCommand {
     pub command: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub args: Vec<String>,
-    #[serde(default)]
-    pub env: HashMap<String, String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub env: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cwd: Option<String>,
     #[serde(default)]
     pub ignore_failure: bool,
@@ -639,48 +644,48 @@ pub enum AutomationRunAction {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AutomationActionSet {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assignee: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reporter: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub priority: Option<String>,
-    #[serde(default, rename = "type")]
+    #[serde(default, rename = "type", skip_serializing_if = "Option::is_none")]
     pub task_type: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub due_date: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tags: Option<StringOrVec>,
-    #[serde(default, alias = "label", alias = "labels")]
+    #[serde(default, alias = "label", alias = "labels", skip_serializing_if = "Option::is_none")]
     pub labels: Option<StringOrVec>,
-    #[serde(default)]
-    pub custom_fields: Option<HashMap<String, serde_yaml_ng::Value>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_fields: Option<BTreeMap<String, serde_yaml_ng::Value>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct AutomationTagAction {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tags: Option<StringOrVec>,
-    #[serde(default, alias = "label", alias = "labels")]
+    #[serde(default, alias = "label", alias = "labels", skip_serializing_if = "Option::is_none")]
     pub labels: Option<StringOrVec>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sprint: Option<String>,
     /// A release reference (ID, version, label) or `@next` (DEV-393).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release: Option<String>,
-    #[serde(default, alias = "blocked_by")]
+    #[serde(default, alias = "blocked_by", skip_serializing_if = "Option::is_none")]
     pub depends_on: Option<StringOrVec>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocks: Option<StringOrVec>,
-    #[serde(default, alias = "references")]
+    #[serde(default, alias = "references", skip_serializing_if = "Option::is_none")]
     pub related: Option<StringOrVec>,
 }
 
