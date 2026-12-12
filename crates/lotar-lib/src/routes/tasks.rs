@@ -1108,13 +1108,30 @@ fn query_tasks_shared(
     params: &std::collections::HashMap<String, String>,
     resolver: &TasksDirectoryResolver,
 ) -> Result<Vec<(String, crate::services::task_service::ListedTask)>, HttpResponse> {
-    use crate::services::task_list::{TaskQueryInput, run_shared};
+    query_tasks_with(params, resolver, crate::services::task_list::run_shared)
+}
+
+/// Like [`query_tasks_shared`], answering full [`crate::api_types::TaskDTO`]s
+/// with their history, for Insights (DEV-1364).
+pub(super) fn query_tasks(
+    params: &std::collections::HashMap<String, String>,
+    resolver: &TasksDirectoryResolver,
+) -> Result<Vec<(String, crate::api_types::TaskDTO)>, HttpResponse> {
+    query_tasks_with(params, resolver, crate::services::task_list::run)
+}
+
+fn query_tasks_with<T: crate::services::task_query::TaskQueryView>(
+    params: &std::collections::HashMap<String, String>,
+    resolver: &TasksDirectoryResolver,
+    run: fn(&crate::storage::manager::Storage, &crate::services::task_list::TaskQuery, Timestamp) -> Vec<(String, T)>,
+) -> Result<Vec<(String, T)>, HttpResponse> {
+    use crate::services::task_list::TaskQueryInput;
     let input = TaskQueryInput::from_params(params).map_err(|err| bad_request(err.to_string()))?;
     let now = Timestamp::now();
     let Some(hub) = hub::unscoped() else {
         let config = load_merged_config(resolver)?;
         let query = input.resolve(&config, &resolver.path).map_err(|err| bad_request(err.to_string()))?;
-        return Ok(run_shared(&read_storage(resolver), &query, now));
+        return Ok(run(&read_storage(resolver), &query, now));
     };
     let mut tasks = Vec::new();
     let mut order = None;
@@ -1124,7 +1141,7 @@ fn query_tasks_shared(
         let config = load_merged_config(&resolver)?;
         match input.clone().resolve(&config, root) {
             Ok(query) => {
-                tasks.extend(run_shared(&read_storage(&resolver), &query, now).into_iter().filter(|(id, _)| hub.owns_task(root, id)));
+                tasks.extend(run(&read_storage(&resolver), &query, now).into_iter().filter(|(id, _)| hub.owns_task(root, id)));
                 order.get_or_insert(query);
             }
             Err(err) => {

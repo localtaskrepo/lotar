@@ -92,11 +92,11 @@ for Sync, Scan and Config it fails the data answer (the page must fail, and no
 `data` element may show) and delays it 1.5 s (first data must wait for it).
 
 Each budget in the spec's `ENDPOINTS` and `PAGES` tables is the target of the
-ticket that set it (DEV-1336..1339, DEV-1335, DEV-1359, DEV-1366, DEV-1400). Times get a
-2x margin (`TIME_MARGIN`) for slow runners and are enforced only in CI: `CI=true` (GitHub
-Actions sets it) and a release binary. Elsewhere, such as a local `npm run smoke`
-on a loaded machine or a debug build, the spec reports times without failing on
-them (DEV-1345). Sizes and
+ticket that set it (DEV-1336..1339, DEV-1335, DEV-1359, DEV-1364, DEV-1366,
+DEV-1400). Times get a 2x margin (`TIME_MARGIN`) for slow runners and are
+enforced only in CI: `CI=true` (GitHub Actions sets it) and a release binary.
+Elsewhere, such as a local `npm run smoke` on a loaded machine or a debug build,
+the spec reports times without failing on them (DEV-1345). Sizes and
 request counts get no margin. A budget whose fix hasn't landed carries
 `pending: '<ticket>'`: the spec reports it and doesn't fail on it, and that
 ticket's change removes `pending`. Don't raise a budget to make a run pass.

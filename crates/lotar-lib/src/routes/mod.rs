@@ -47,6 +47,7 @@ mod branding;
 mod config;
 mod files;
 pub(crate) mod hub;
+mod insights;
 mod jobs;
 mod projects;
 mod references;
@@ -243,6 +244,7 @@ pub fn initialize(api_server: &mut ApiServer) {
     whoami::register(api_server);
     jobs::register(api_server);
     tasks::register(api_server);
+    insights::register(api_server);
     sprints::register(api_server);
     releases::register(api_server);
     references::register(api_server);

@@ -7,7 +7,7 @@ import { SmokeWorkspace } from '../helpers/workspace.js';
 /**
  * DEV-1365: while agents run, every task event made the open pages reload whole lists (the task list in all projects
  * never stopped, Sprints and Releases reloaded everything). Now one task update costs each open page at most one
- * small request: the task by ID, never the whole list.
+ * small request: the task by ID, never the whole list. Insights reloads its aggregated answer instead (DEV-1364).
  */
 
 interface Envelope<T> {
@@ -128,9 +128,12 @@ describe('live task updates on open pages (DEV-1365)', () => {
                     for (const { page, requests, urls } of report) {
                         expect(requests, `${page}: ${urls.join(', ')}`).toBeLessThanOrEqual(UPDATES);
                         // Only the changed tasks by ID: no whole list, release, backlog order or job reload.
-                        // Releases asks the backlog where the tickets stand (`releases/backlog?ids=`).
+                        // Releases asks the backlog where the tickets stand (`releases/backlog?ids=`). Insights
+                        // reloads its aggregated answer, at most once every 2 s (DEV-1364).
                         const other = urls.filter(
-                            (url) => !/^\/api\/(tasks\/list|releases\/backlog)\?.*\bids=/.test(url),
+                            (url) =>
+                                !/^\/api\/(tasks\/list|releases\/backlog)\?.*\bids=/.test(url) &&
+                                !(page === 'insights' && /^\/api\/insights(\?|$)/.test(url)),
                         );
                         expect(other, `${page} sent more than the changed tasks`).toEqual([]);
                     }

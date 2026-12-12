@@ -642,5 +642,3 @@ export function useCompletionPolicy(options: { tasks?: () => readonly TaskDTO[] 
         },
     }
 }
-
-export type CompletionPolicyApi = ReturnType<typeof useCompletionPolicy>

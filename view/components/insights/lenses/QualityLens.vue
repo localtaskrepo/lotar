@@ -11,23 +11,15 @@
       :clickable="bugTypesPresent"
       @select="openTasks({ type: bugTypeFilter }, true)"
     />
-    <StatTile
-      label="Reported"
-      :value="fmt(bugsReported.length)"
-      :delta="delta(bugsReported.length, bugsReportedPrev.length, 'down')"
-    />
-    <StatTile
-      label="Fixed"
-      :value="fmt(bugsFixed.length)"
-      :delta="delta(bugsFixed.length, bugsFixedPrev.length, 'up')"
-    />
+    <StatTile label="Reported" :value="fmt(bugsReported)" :delta="delta(bugsReported, bugsReportedPrev, 'down')" />
+    <StatTile label="Fixed" :value="fmt(bugsFixed)" :delta="delta(bugsFixed, bugsFixedPrev, 'up')" />
     <StatTile label="Time to fix (median)" :value="formatDays(bugFixP50)" hint="Reported to done" />
     <StatTile label="Bug share" :value="bugShare === null ? '—' : pct(bugShare)" caption="Of new work in the period" />
     <StatTile
       label="Reopened"
-      :value="fmt(reopened.length)"
+      :value="fmt(reopened)"
       hint="Tasks of any type moved from done back to an open status in the period"
-      :delta="delta(reopened.length, reopenedPrev.length, 'down')"
+      :delta="delta(reopened, reopenedPrev, 'down')"
     />
   </div>
   <div class="chart-grid">
@@ -35,7 +27,7 @@
       class="span-2"
       title="Reported vs fixed"
       :subtitle="`Bugs per ${bucketUnit}`"
-      :empty="!bugsReported.length && !bugsFixed.length"
+      :empty="!bugsReported && !bugsFixed"
     >
       <ColumnChart
         :labels="bucketLabels"
@@ -69,90 +61,51 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { TaskDTO } from '../../../api/types'
-import {
-  countPerBucket,
-  DAY_MS,
-  formatDays,
-  inRange,
-  isBugType,
-  leadDays,
-  openAtBucketEnds,
-  percentile,
-  type Range,
-} from '../../../utils/insightsMetrics'
+import { DAY_MS, formatDays, isBugType } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
 import ChartCard from '../ChartCard.vue'
 import ColumnChart from '../ColumnChart.vue'
-import { fmt, pct, useInsights, valuesOf } from '../insightsContext'
+import { fmt, pct, useInsights, type OpenTask } from '../insightsContext'
 import SeriesTable from '../SeriesTable.vue'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 import TrendChart from '../TrendChart.vue'
 
 const {
-  tasks,
+  data,
   now,
-  range,
-  prevRange,
-  buckets,
   bucketLabels,
   bucketPartial,
   bucketUnit,
-  timelines,
   open,
-  completed,
-  completedPrev,
-  created,
-  createdPrev,
+  stats,
+  prevStats,
+  series,
   priorityRows,
   delta,
   openTasks,
   openTask,
 } = useInsights()
 
-const isBug = (task: TaskDTO) => isBugType(task.task_type)
-const bugTypes = computed(() => [...new Set(tasks.value.filter(isBug).map((task) => task.task_type))])
+const isBug = (task: OpenTask) => isBugType(task.task_type)
+const bugTypes = computed(() => data.value?.bug_types ?? [])
 const bugTypesPresent = computed(() => bugTypes.value.length > 0)
 const bugTypeFilter = computed(() => bugTypes.value.join(','))
 const openBugs = computed(() => open.value.filter(isBug))
-const bugsReported = computed(() => created.value.filter((timeline) => isBug(timeline.task)))
-const bugsReportedPrev = computed(() => createdPrev.value.filter((timeline) => isBug(timeline.task)))
-const bugsFixed = computed(() => completed.value.filter((timeline) => isBug(timeline.task)))
-const bugsFixedPrev = computed(() => completedPrev.value.filter((timeline) => isBug(timeline.task)))
-const bugFixP50 = computed(() => percentile(valuesOf(bugsFixed.value, leadDays), 50))
-const bugShare = computed(() => (created.value.length ? bugsReported.value.length / created.value.length : null))
-const reopenedIn = (target: Range) =>
-  timelines.value.filter((timeline) => timeline.reopenedAt.some((at) => inRange(at, target)))
-const reopened = computed(() => reopenedIn(range.value))
-const reopenedPrev = computed(() => reopenedIn(prevRange.value))
+const bugsReported = computed(() => stats.value.bugs_reported)
+const bugsReportedPrev = computed(() => prevStats.value.bugs_reported)
+const bugsFixed = computed(() => stats.value.bugs_fixed)
+const bugsFixedPrev = computed(() => prevStats.value.bugs_fixed)
+const bugFixP50 = computed(() => stats.value.bug_fix_p50)
+const bugShare = computed(() => (stats.value.created ? bugsReported.value / stats.value.created : null))
+const reopened = computed(() => stats.value.reopened)
+const reopenedPrev = computed(() => prevStats.value.reopened)
 
 const bugSeries = computed(() => [
-  {
-    label: 'Reported',
-    values: countPerBucket(
-      bugsReported.value.map((timeline) => timeline.created),
-      buckets.value,
-    ),
-  },
-  {
-    label: 'Fixed',
-    values: countPerBucket(
-      bugsFixed.value.map((timeline) => timeline.doneAt),
-      buckets.value,
-    ),
-  },
+  { label: 'Reported', values: series.value.bugs_reported },
+  { label: 'Fixed', values: series.value.bugs_fixed },
 ])
-const openBugTrend = computed(() => [
-  {
-    label: 'Open bugs',
-    values: openAtBucketEnds(
-      timelines.value.filter((timeline) => isBug(timeline.task)),
-      buckets.value,
-      now.value,
-    ),
-  },
-])
+const openBugTrend = computed(() => [{ label: 'Open bugs', values: series.value.open_bugs }])
 
 const OLDEST_BUG_COLUMNS = [
   { key: 'priority', label: 'Priority' },
@@ -161,7 +114,7 @@ const OLDEST_BUG_COLUMNS = [
 ]
 const oldestBugRows = computed<TaskTableRow[]>(() =>
   openBugs.value
-    .map((task) => ({ task, age: (now.value - Date.parse(task.created)) / DAY_MS }))
+    .map((task) => ({ task, age: (now.value - task.created) / DAY_MS }))
     .sort((a, b) => b.age - a.age)
     .map(({ task, age }) => ({
       id: task.id,

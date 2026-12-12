@@ -4,14 +4,17 @@
       clear-label="Clear filters"
       :can-clear="hasFilters"
       reload-label="Refresh insights"
-      :reloading="loadingTasks"
+      :reloading="loading"
       @clear="clearFilters"
-      @reload="refreshTasks()"
+      @reload="load()"
     >
       <template #title>
         Insights
-        <span v-if="project" class="muted app-page-header__project" :title="projectLabel(project)"
-          >— {{ projectName(project) }}</span
+        <span
+          v-if="insights.project.value"
+          class="muted app-page-header__project"
+          :title="projectLabel(insights.project.value)"
+          >— {{ projectName(insights.project.value) }}</span
         >
       </template>
       <template #subtitle>{{ subtitle }}</template>
@@ -34,6 +37,7 @@
         emit-project-key
         storage-key="lotar.insights.filter"
         @update:value="onFilterUpdate"
+        @ready="onFilterReady"
       >
         <template #actions>
           <label class="toolbar-field">
@@ -101,17 +105,17 @@
       </button>
     </nav>
 
-    <div v-if="loadError && !tasks.length" class="card refresh-error" role="alert">
-      <span>Insights could not load: {{ loadError }}</span>
-      <UiButton variant="ghost" type="button" @click="refreshTasks()">Retry</UiButton>
+    <div v-if="loadError" class="card refresh-error" role="alert">
+      <span>{{ data ? 'Insights could not refresh' : 'Insights could not load' }}: {{ loadError }}</span>
+      <UiButton variant="ghost" type="button" @click="load()">Retry</UiButton>
     </div>
-    <div v-else-if="initialLoading" style="margin: 12px 0"><UiLoader>Loading insights…</UiLoader></div>
+    <div v-if="!data && loading" style="margin: 12px 0"><UiLoader>Loading insights…</UiLoader></div>
 
     <div
-      v-else
+      v-else-if="data"
       :id="`insights-panel-${activeLens}`"
       class="insights-panel"
-      :class="{ 'insights-panel--refreshing': loadingTasks }"
+      :class="{ 'insights-panel--refreshing': loading }"
       role="tabpanel"
       :aria-labelledby="`insights-tab-${activeLens}`"
     >
@@ -131,7 +135,7 @@ import { useProjectNames } from '../composables/useProjectNames'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api/client'
-import type { TaskDTO } from '../api/types'
+import type { InsightsQuery, InsightsResponse, TaskValuesDTO } from '../api/types'
 import FilterBar from '../components/FilterBar.vue'
 import { fmt, provideInsights, toDay, type PeriodChoice } from '../components/insights/insightsContext'
 import AgentsLens from '../components/insights/lenses/AgentsLens.vue'
@@ -146,12 +150,12 @@ import UiButton from '../components/UiButton.vue'
 import UiLoader from '../components/UiLoader.vue'
 import { useConfig } from '../composables/useConfig'
 import { buildServerFilter, useProjectFilterSync } from '../composables/useFilterBuilder'
-import { useFilterOptions } from '../composables/useFilterOptions'
 import { useSprintFilterOptions, useSprints } from '../composables/useSprints'
 import { useReleaseFilterOptions, useReleases } from '../composables/useReleases'
-import { useTaskStore, type TaskQueryHandle } from '../composables/useTaskStore'
+import { useSse } from '../composables/useSse'
 import { isPeriodKey, PERIOD_OPTIONS } from '../utils/insightsMetrics'
 import { storageGet, storageSet } from '../utils/storage'
+import { compareVersionText } from '../utils/versions'
 
 defineOptions({ name: 'ProjectInsights' })
 
@@ -208,7 +212,6 @@ const VIEW_QUERY_KEYS = ['view', 'period', 'from', 'to']
 
 const route = useRoute()
 const router = useRouter()
-const store = useTaskStore()
 const {
   statuses,
   priorities,
@@ -242,50 +245,147 @@ const {
   keepQuery: VIEW_QUERY_KEYS,
 })
 
-// One live task query (shared store, all pages, kept current over SSE).
-const query = shallowRef<TaskQueryHandle | null>(null)
-/** Switch to `handle` unless a query with its key is already active; returns the active query. */
-function adoptQuery(handle: TaskQueryHandle): TaskQueryHandle {
-  const current = query.value
-  if (current?.key === handle.key) return current
-  current?.release()
-  handle.retain()
-  query.value = handle
-  return handle
+// -- The server's numbers (DEV-1364) -------------------------------------------
+/** The latest answer; kept while a reload runs and when one fails. */
+const data = shallowRef<InsightsResponse | null>(null)
+/** What `data` answers: labels and drill-downs follow it, not a selection whose load failed or still runs. */
+interface Selection {
+  project: string
+  filter: Record<string, string>
+  period: PeriodChoice
+  customFrom: string
+  customTo: string
 }
-const tasks = computed<TaskDTO[]>(() => (query.value?.tasks.value ?? []).filter((task) => !task.deleted_at))
-const loadingTasks = computed(() => query.value?.status.value === 'loading')
-const loadError = computed(() => query.value?.error.value ?? null)
-const initialLoading = computed(() => !query.value || (loadingTasks.value && !query.value.hasSnapshot.value))
-
-const filterOptions = useFilterOptions(
-  () => tasks.value,
-  () => project.value,
-  {
-    scope: () => configScope.value,
-    tags: () => configuredTags.value,
-    members: () => members.value,
-    versionFields: () => versionFields.value,
-  },
-)
-
+const shown = shallowRef<Selection | null>(null)
+const loading = ref(false)
+const loadError = ref<string | null>(null)
 let disposed = false
-async function refreshTasks() {
+let generation = 0
+let lastLoad = 0
+/** The filter bar has restored saved filters and settled the project; loads wait for it. */
+let ready = false
+/** The query of the newest request, so the same query is not asked twice. */
+let requestedKey = ''
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+/** The selection as the endpoint gets it: an incomplete custom range asks for the last 30 days. */
+function requestedSelection(): Selection {
+  const complete = customRangeComplete.value
+  return {
+    project: project.value,
+    filter: filter.value,
+    period: period.value === 'custom' && !complete ? '30d' : period.value,
+    customFrom: customFrom.value,
+    customTo: customTo.value,
+  }
+}
+function queryFor(selection: Selection): InsightsQuery {
+  const { serverFilter } = buildServerFilter(selection.filter, selection.project)
+  const range =
+    selection.period === 'custom'
+      ? { from: selection.customFrom, to: selection.customTo }
+      : { period: selection.period }
+  return { ...serverFilter, ...range, tz: TZ }
+}
+const queryKey = computed(() => JSON.stringify(queryFor(requestedSelection())))
+async function load() {
   if (disposed) return
-  const { serverFilter } = buildServerFilter(filter.value, project.value)
-  // DEV-692: list rows leave history out; the metrics need it.
-  await adoptQuery(store.getQuery({ ...serverFilter, include: 'history' })).refresh()
+  const current = ++generation
+  lastLoad = Date.now()
+  loading.value = true
+  const selection = requestedSelection()
+  const query = queryFor(selection)
+  requestedKey = JSON.stringify(query)
+  try {
+    const answer = await api.insights(query)
+    if (disposed || current !== generation) return
+    data.value = answer
+    shown.value = selection
+    loadError.value = null
+    now.value = Date.now()
+  } catch (err) {
+    if (disposed || current !== generation) return
+    loadError.value = err instanceof Error ? err.message : String(err)
+  } finally {
+    if (!disposed && current === generation) loading.value = false
+  }
 }
 
+// Task changes reload the numbers at most once every 2 s; a reconnect reloads them.
+const RELOAD_INTERVAL_MS = 2_000
+let reloadTimer: ReturnType<typeof setTimeout> | null = null
+function scheduleReload() {
+  if (reloadTimer || disposed) return
+  reloadTimer = setTimeout(
+    () => {
+      reloadTimer = null
+      if (ready) void load()
+    },
+    Math.max(0, lastLoad + RELOAD_INTERVAL_MS - Date.now()),
+  )
+}
+let stream: ReturnType<typeof useSse> | null = null
+
+// Filter choices: the configured tags and members plus every value the tasks use.
+const taskValues = shallowRef<TaskValuesDTO | null>(null)
+let valuesGeneration = 0
+async function loadTaskValues() {
+  const current = ++valuesGeneration
+  const scope = project.value
+  try {
+    const values = await api.taskValues(scope || undefined)
+    if (!disposed && current === valuesGeneration) taskValues.value = values
+  } catch {
+    if (!disposed && current === valuesGeneration) taskValues.value = null
+  }
+}
+const filterOptions = computed(() => {
+  const unique = (values: string[]) =>
+    [...new Set(values.map((value) => value.trim()).filter((value) => value && value !== '*'))].sort((a, b) =>
+      a.localeCompare(b),
+    )
+  const configured = configScope.value === project.value
+  const versions = new Set(versionFields.value.map((name) => name.toLowerCase()))
+  const fields = taskValues.value?.custom_fields ?? {}
+  return {
+    tags: unique([...(configured ? configuredTags.value : []), ...(taskValues.value?.tags ?? [])]),
+    assignees: unique([...(configured ? members.value : []), ...(taskValues.value?.people ?? [])]),
+    customFieldValues: Object.fromEntries(
+      Object.entries(fields).map(([key, values]) => [
+        key,
+        [...new Set(values.filter(Boolean))].sort(
+          versions.has(key.toLowerCase()) ? compareVersionText : (a, b) => a.localeCompare(b),
+        ),
+      ]),
+    ),
+  }
+})
+
+// One request per query: the first once the filter bar is ready, then one per change. Filter and project changes
+// settle for 150 ms (typing, a project change that also resets filters); a period change asks at once.
+function loadIfChanged() {
+  if (ready && !disposed && queryKey.value !== requestedKey) void load()
+}
 let filterDebounce: ReturnType<typeof setTimeout> | null = null
-watch(filter, () => {
+watch([filter, project], () => {
   if (filterDebounce) clearTimeout(filterDebounce)
-  filterDebounce = setTimeout(() => void refreshTasks(), 150)
+  filterDebounce = setTimeout(() => {
+    filterDebounce = null
+    loadIfChanged()
+  }, 150)
 })
-watch(project, async (value) => {
-  await refreshConfig(value)
-  await refreshTasks()
+watch(project, (value) => {
+  void loadTaskValues()
+  void refreshConfig(value)
 })
+function onFilterReady() {
+  if (ready) return
+  ready = true
+  if (filterDebounce) clearTimeout(filterDebounce)
+  filterDebounce = null
+  loadIfChanged()
+  writeViewQuery()
+}
 
 function clearFilters() {
   clearFiltersAction(filterBarRef)
@@ -311,6 +411,9 @@ const activeLens = ref<LensKey>(readLens())
 const period = ref<PeriodChoice>(readPeriod())
 const customFrom = ref(readDay('from'))
 const customTo = ref(readDay('to'))
+const customRangeComplete = computed(
+  () => isDay(customFrom.value) && isDay(customTo.value) && customTo.value >= customFrom.value,
+)
 const activeLensInfo = computed(() =>
   required(
     LENSES.find((lens) => lens.key === activeLens.value),
@@ -352,7 +455,7 @@ function stepLens(direction: number) {
 }
 function setPeriod(value: string) {
   if (!isPeriodChoice(value)) return
-  if (value === 'custom' && !insights.customRange.value) {
+  if (value === 'custom' && !customRangeComplete.value) {
     // Start from the range that was showing, so the switch changes nothing yet.
     const showing = insights.range.value
     customFrom.value = toDay(showing.start)
@@ -386,32 +489,43 @@ watch(
 const me = ref('')
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | null = null
-watch(tasks, () => (now.value = Date.now()))
 
 // -- Shared metrics for the lens components -----------------------------------------
+// Labels, comparisons and drill-downs describe the answer on screen; until the first one, the requested selection.
+const showing = <K extends keyof Selection>(key: K) => computed(() => (shown.value ?? requestedSelection())[key])
 const insights = provideInsights({
-  tasks,
-  project,
-  filter,
+  data,
+  project: showing('project'),
+  filter: showing('filter'),
   statuses,
   priorities,
   types,
-  period,
-  customFrom,
-  customTo,
+  period: showing('period'),
+  customFrom: showing('customFrom'),
+  customTo: showing('customTo'),
   me,
   now,
 })
-const customInvalid = computed(() => period.value === 'custom' && !insights.customRange.value)
+const customInvalid = computed(() => period.value === 'custom' && !customRangeComplete.value)
+// A new period asks the server again; a half-picked custom range keeps the last 30 days.
+watch(
+  () => [period.value, customFrom.value, customTo.value],
+  () => loadIfChanged(),
+)
 const subtitle = computed(() => {
-  const scope = project.value ? `project ${projectName(project.value)}` : 'all projects'
+  const scoped = insights.project.value
+  const scope = scoped ? `project ${projectName(scoped)}` : 'all projects'
   const label = insights.periodLabel.value
-  return `${fmt(tasks.value.length)} tasks in ${scope} · ${period.value === 'custom' ? label : label.toLowerCase()}`
+  return `${fmt(data.value?.total ?? 0)} tasks in ${scope} · ${insights.period.value === 'custom' ? label : label.toLowerCase()}`
 })
 
 // -- Lifecycle --------------------------------------------------------------
 onMounted(async () => {
-  clock = setInterval(() => (now.value = Date.now()), 60_000)
+  clock = setInterval(() => {
+    now.value = Date.now()
+    // The server's day ended: the due buckets moved.
+    if (data.value && now.value >= data.value.server_day_end) scheduleReload()
+  }, 60_000)
   void api
     .whoami()
     .then((value) => {
@@ -419,17 +533,22 @@ onMounted(async () => {
     })
     .catch(() => undefined)
   void Promise.resolve(refreshSprints()).catch(() => undefined)
+  void loadTaskValues()
+  if (typeof EventSource !== 'undefined') {
+    stream = useSse('/api/events', {}, { onReconnect: scheduleReload })
+    // A config change can move done states and so every count.
+    for (const event of ['task_created', 'task_updated', 'task_deleted', 'task_restored', 'config_updated'])
+      stream.on(event, scheduleReload)
+  }
   await refreshConfig(project.value)
-  await refreshTasks()
-  writeViewQuery()
 })
 
 onUnmounted(() => {
   disposed = true
   if (filterDebounce) clearTimeout(filterDebounce)
   if (clock) clearInterval(clock)
-  query.value?.release()
-  query.value = null
+  if (reloadTimer) clearTimeout(reloadTimer)
+  stream?.close()
 })
 </script>
 

@@ -1,12 +1,19 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
-import type { AgentUsageTotals, TaskDTO } from '../api/types'
+import type {
+    AgentUsageTotals,
+    InsightsCompletedTask,
+    InsightsOpenTask,
+    InsightsPeriodStats,
+    InsightsResponse,
+} from '../api/types'
 import { invalidateCompletionPolicies } from '../composables/useCompletionPolicy'
-import { _resetTaskStore } from '../composables/useTaskStore'
 
 const api = vi.hoisted(() => ({
+    insights: vi.fn(),
     listTasks: vi.fn(),
+    taskValues: vi.fn(),
     showConfig: vi.fn(),
     whoami: vi.fn(),
     projectStats: vi.fn(),
@@ -17,8 +24,17 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('../api/client', () => ({ api }))
 vi.mock('../components/toast', () => ({ showToast: vi.fn() }))
+// The page's event stream: handlers by event name, and the reconnect hook.
+const sse = vi.hoisted(() => ({ handlers: new Map<string, () => void>(), onReconnect: null as null | (() => void) }))
 vi.mock('../composables/useSse', () => ({
-    useSse: vi.fn(() => ({ on: vi.fn(), off: vi.fn(), close: vi.fn() })),
+    useSse: vi.fn((_path: string, _params: object, opts: { onReconnect?: () => void } = {}) => {
+        sse.onReconnect = opts.onReconnect ?? null
+        return {
+            on: vi.fn((event: string, handler: () => void) => sse.handlers.set(event, handler)),
+            off: vi.fn(),
+            close: vi.fn(),
+        }
+    }),
 }))
 vi.mock('../composables/useSprints', async () => {
     const { ref } = await import('vue')
@@ -42,30 +58,94 @@ vi.mock('vue-router', () => ({
     RouterLink: { name: 'RouterLink', props: ['to'], template: '<a><slot /></a>' },
 }))
 
-// Renders the actions slot (Period) without the real filter bar.
-const FilterBarStub = { template: '<div class="filter-bar-stub"><slot name="actions" /></div>' }
+// Renders the actions slot (Period) without the real filter bar. On mount it publishes `hydration` (a restored
+// filter, a lone project), then says it is ready, as the real one does.
+const filterBar = vi.hoisted(() => ({ hydration: [] as Record<string, string>[] }))
+const FilterBarStub = {
+    name: 'FilterBar',
+    props: ['tagOptions', 'assigneeOptions', 'customFieldValues'],
+    emits: ['update:value', 'ready'],
+    mounted(this: { $emit: (event: string, value?: unknown) => void }) {
+        for (const value of filterBar.hydration) this.$emit('update:value', value)
+        this.$emit('ready')
+    },
+    template: '<div class="filter-bar-stub"><slot name="actions" /></div>',
+}
 
 const DAY = 86_400_000
 const NOW = Date.parse('2026-01-05T12:00:00Z')
 const iso = (offset: number) => new Date(NOW + offset * DAY).toISOString()
 
-function task(id: string, overrides: Partial<TaskDTO> = {}): TaskDTO {
+function stats(overrides: Partial<InsightsPeriodStats> = {}): InsightsPeriodStats {
+    return {
+        created: 0,
+        completed: 0,
+        lead_p50: null,
+        cycle_p50: null,
+        cycle_p85: null,
+        with_due: 0,
+        on_time: 0,
+        bugs_reported: 0,
+        bugs_fixed: 0,
+        bug_fix_p50: null,
+        reopened: 0,
+        ...overrides,
+    }
+}
+
+/** An open task row; `due` sets the server's due bucket. */
+function open(
+    id: string,
+    overrides: Partial<InsightsOpenTask> = {},
+    due?: InsightsOpenTask['due_bucket'],
+): InsightsOpenTask {
     return {
         id,
         title: `Task ${id}`,
         status: 'Todo',
         priority: 'Medium',
         task_type: 'Feature',
-        created: iso(-20),
-        modified: iso(-1),
-        tags: [],
-        relationships: {},
-        comments: [],
-        references: [],
-        sprints: [],
-        releases: [],
-        history: [],
-        custom_fields: {},
+        created: Date.parse(iso(-20)),
+        ...(due ? { due_bucket: due } : {}),
+        ...overrides,
+    }
+}
+
+function done(id: string, overrides: Partial<InsightsCompletedTask> = {}): InsightsCompletedTask {
+    return { id, title: `Task ${id}`, done_at: Date.parse(iso(-2)), ...overrides }
+}
+
+/** A server answer for the last 30 days in two weekly buckets. */
+function answer(overrides: Partial<InsightsResponse> = {}): InsightsResponse {
+    const zeros = [0, 0]
+    return {
+        total: 0,
+        server_day_end: NOW + DAY / 2,
+        range: { start: NOW - 30 * DAY, end: NOW },
+        previous: { start: NOW - 60 * DAY, end: NOW - 30 * DAY },
+        unit: 'week',
+        buckets: [
+            { start: NOW - 30 * DAY, end: NOW - 15 * DAY, partial: true },
+            { start: NOW - 15 * DAY, end: NOW, partial: true },
+        ],
+        open: [],
+        stale_open: 0,
+        completed: [],
+        bug_types: [],
+        current: stats(),
+        previous_stats: stats(),
+        series: {
+            created: zeros,
+            completed: zeros,
+            bugs_reported: zeros,
+            bugs_fixed: zeros,
+            open: zeros,
+            open_bugs: zeros,
+        },
+        cycle_histogram: [0, 0, 0, 0, 0, 0, 0],
+        completed_by: { task_type: [], priority: [], assignee: [], project: [] },
+        time_in_status: [],
+        activity: [],
         ...overrides,
     }
 }
@@ -131,17 +211,20 @@ describe('ProjectInsights', () => {
         vi.clearAllMocks()
         vi.useFakeTimers({ toFake: ['Date'] })
         vi.setSystemTime(NOW)
-        _resetTaskStore()
         localStorage.clear()
+        sse.handlers.clear()
+        sse.onReconnect = null
+        filterBar.hydration = []
         routeState.path = '/insights'
         routeState.query = {}
-        api.listTasks.mockResolvedValue({ total: 0, tasks: [] })
+        api.insights.mockResolvedValue(answer())
+        api.taskValues.mockResolvedValue({ people: [], tags: [], custom_fields: {} })
         api.whoami.mockResolvedValue('ana')
-        api.showConfig.mockImplementation(async (project?: string) => ({
+        api.showConfig.mockImplementation(async () => ({
             issue_states: ['Todo', 'Doing', 'Done', 'Closed'],
             issue_priorities: ['Low', 'Medium', 'High'],
             issue_types: ['Feature', 'Bug'],
-            effective_done_states: project === 'B' ? ['Closed'] : ['Done'],
+            effective_done_states: ['Done'],
             done_states_mode: 'explicit',
             task_calendar_day: '2026-01-05',
         }))
@@ -154,26 +237,97 @@ describe('ProjectInsights', () => {
         vi.useRealTimers()
     })
 
-    it('loads only the task list, never per-project stats or the git activity feed', async () => {
+    it('asks the insights endpoint once, never the task list with history, stats or the activity feed', async () => {
         await mountInsights()
-        expect(api.listTasks).toHaveBeenCalled()
+        expect(api.insights).toHaveBeenCalledTimes(1)
+        expect(api.insights).toHaveBeenCalledWith(
+            expect.objectContaining({ period: '30d', tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+        )
+        expect(api.listTasks).not.toHaveBeenCalled()
         expect(api.projectStats).not.toHaveBeenCalled()
         expect(api.activityFeed).not.toHaveBeenCalled()
     })
 
-    it('counts open and overdue work with each project policy, excluding due-today', async () => {
-        api.listTasks.mockResolvedValue({
-            total: 5,
-            tasks: [
-                task('A-1', { due_date: '2026-01-01' }),
-                task('A-2', { status: 'Closed', due_date: '2026-01-01' }),
-                task('B-1', { status: 'Closed', due_date: '2026-01-01' }),
-                task('B-2', { due_date: '2026-01-05' }),
-                task('A-3', { status: 'Done' }),
-            ],
-        })
+    it('asks once when the filter bar restores a project and a saved filter before it is ready', async () => {
+        routeState.query = { project: 'ATLS' }
+        filterBar.hydration = [{ project: 'ATLS', status: 'Todo' }]
         await mountInsights()
-        // A uses Done and B uses Closed as terminal, so A-2 (Closed) is open.
+        expect(api.insights).toHaveBeenCalledTimes(1)
+        expect(api.insights).toHaveBeenCalledWith(expect.objectContaining({ project: 'ATLS', status: ['Todo'] }))
+    })
+
+    it('asks once when the filter bar settles a lone project on a plain visit', async () => {
+        filterBar.hydration = [{ project: 'SOLO' }]
+        await mountInsights()
+        expect(api.insights).toHaveBeenCalledTimes(1)
+        expect(api.insights).toHaveBeenCalledWith(expect.objectContaining({ project: 'SOLO' }))
+    })
+
+    it('asks once for a project and filter change arriving together', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+        vi.setSystemTime(NOW)
+        await mountInsights()
+        const bar = wrapper!.findComponent({ name: 'FilterBar' })
+        bar.vm.$emit('update:value', { project: 'B' })
+        bar.vm.$emit('update:value', { project: 'B', status: 'Todo' })
+        await vi.advanceTimersByTimeAsync(150)
+        await flushPromises()
+        expect(api.insights).toHaveBeenCalledTimes(2)
+        expect(api.insights).toHaveBeenLastCalledWith(expect.objectContaining({ project: 'B', status: ['Todo'] }))
+        // The same query again asks nothing.
+        bar.vm.$emit('update:value', { project: 'B', status: 'Todo' })
+        await vi.advanceTimersByTimeAsync(150)
+        expect(api.insights).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the labels of the numbers on screen when a period change fails, and retries the new period', async () => {
+        routeState.query = { period: '90d' }
+        api.insights.mockResolvedValue(answer({ total: 2, current: stats({ completed: 2 }), previous_stats: stats() }))
+        await mountInsights()
+        expect(wrapper!.text()).toContain('last 90 days')
+        api.insights.mockRejectedValueOnce(new Error('offline'))
+        await wrapper!.get('[data-testid="insights-period"]').setValue('365d')
+        await flushPromises()
+        expect(api.insights).toHaveBeenLastCalledWith(expect.objectContaining({ period: '365d' }))
+        expect(wrapper!.get('[role="alert"]').text()).toContain('offline')
+        expect(wrapper!.text()).toContain('last 90 days')
+        expect(wrapper!.text()).not.toContain('last 12 months')
+        expect(wrapper!.text()).toContain('vs previous 90 days')
+
+        api.insights.mockResolvedValue(answer({ total: 3 }))
+        await wrapper!
+            .findAll('button')
+            .find((button) => button.text() === 'Retry')!
+            .trigger('click')
+        await flushPromises()
+        expect(api.insights).toHaveBeenLastCalledWith(expect.objectContaining({ period: '365d' }))
+        expect(wrapper!.text()).toContain('last 12 months')
+    })
+
+    it('reloads after a config change and when the server day ends', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+        vi.setSystemTime(NOW)
+        await mountInsights()
+        expect(api.insights).toHaveBeenCalledTimes(1)
+        sse.handlers.get('config_updated')?.()
+        await vi.advanceTimersByTimeAsync(2_000)
+        await flushPromises()
+        expect(api.insights).toHaveBeenCalledTimes(2)
+        // The answer says the day ends in 12 h: the minute clock notices and reloads once.
+        api.insights.mockResolvedValue(answer({ server_day_end: NOW + DAY * 1.5 }))
+        await vi.advanceTimersByTimeAsync(DAY / 2 + 60_000)
+        await flushPromises()
+        expect(api.insights).toHaveBeenCalledTimes(3)
+    })
+
+    it('counts open and overdue work from the server due buckets, excluding due-today', async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                total: 5,
+                open: [open('A-1', {}, 'overdue'), open('A-2', {}, 'overdue'), open('B-2', {}, 'today')],
+            }),
+        )
+        await mountInsights()
         expect(tile('Open')).toBe('3')
         expect(tile('Overdue')).toBe('2')
 
@@ -182,20 +336,10 @@ describe('ProjectInsights', () => {
         expect(routerPush).toHaveBeenCalledWith({ path: '/', query: { due: 'overdue' } })
     })
 
-    it('derives cycle and lead time from status history', async () => {
-        api.listTasks.mockResolvedValue({
-            total: 1,
-            tasks: [
-                task('A-1', {
-                    status: 'Done',
-                    created: iso(-10),
-                    history: [
-                        { at: iso(-8), actor: 'ana', changes: [{ field: 'status', old: 'Todo', new: 'Doing' }] },
-                        { at: iso(-4), actor: 'ana', changes: [{ field: 'status', old: 'Doing', new: 'Done' }] },
-                    ],
-                }),
-            ],
-        })
+    it('shows the cycle and lead times the server measured', async () => {
+        api.insights.mockResolvedValue(
+            answer({ total: 1, completed: [done('A-1')], current: stats({ completed: 1, cycle_p50: 4, lead_p50: 6 }) }),
+        )
         await mountInsights()
         expect(tile('Completed')).toBe('1')
         await openLens('delivery')
@@ -204,18 +348,22 @@ describe('ProjectInsights', () => {
     })
 
     it('shows the signed-in person their own work', async () => {
-        api.listTasks.mockResolvedValue({
-            total: 3,
-            tasks: [
-                task('A-1', { assignee: 'ana', due_date: '2026-01-02' }),
-                task('A-2', { assignee: 'ana' }),
-                task('A-3', { assignee: 'ben' }),
-            ],
-        })
+        api.insights.mockResolvedValue(
+            answer({
+                total: 4,
+                open: [
+                    open('A-1', { assignee: 'ana', due_date: '2026-01-02' }, 'overdue'),
+                    open('A-2', { assignee: 'ana' }),
+                    open('A-3', { assignee: 'ben' }),
+                ],
+                completed: [done('A-4', { assignee: 'ana', cycle_days: 2 })],
+            }),
+        )
         await mountInsights()
         await openLens('mine')
         expect(tile('Assigned to me')).toBe('2')
         expect(tile('Overdue')).toBe('1')
+        expect(wrapper!.text()).toContain('A-4')
         await wrapper!.findAll('.task-table__link')[0]!.trigger('click')
         expect(openTaskPanel).toHaveBeenCalledWith({ taskId: 'A-1' })
     })
@@ -232,14 +380,15 @@ describe('ProjectInsights', () => {
     })
 
     it('never navigates back to Insights after the user has left (DEV-187)', async () => {
-        const slow = deferred<{ total: number; tasks: TaskDTO[] }>()
-        api.listTasks.mockReturnValue(slow.promise)
+        const slow = deferred<InsightsResponse>()
+        api.insights.mockReturnValue(slow.promise)
         const { default: ProjectInsights } = await import('../pages/ProjectInsights.vue')
         wrapper = mount(ProjectInsights, { global: { stubs: { FilterBar: FilterBarStub, RouterLink: true } } })
         await flushPromises()
-        // The user navigates elsewhere while the first load is still running.
+        // The URL got the view on mount; the user navigates elsewhere while the first load is still running.
+        routerReplace.mockClear()
         routeState.path = '/sprints'
-        slow.resolve({ total: 1, tasks: [task('A-1')] })
+        slow.resolve(answer({ total: 1, open: [open('A-1')] }))
         await flushPromises()
         expect(routerReplace).not.toHaveBeenCalled()
         expect(routerPush).not.toHaveBeenCalled()
@@ -248,34 +397,79 @@ describe('ProjectInsights', () => {
         wrapper.unmount()
         wrapper = undefined
         routeState.path = '/insights'
-        const late = deferred<{ total: number; tasks: TaskDTO[] }>()
-        api.listTasks.mockReturnValue(late.promise)
-        _resetTaskStore()
+        const late = deferred<InsightsResponse>()
+        api.insights.mockReturnValue(late.promise)
         const second = mount(ProjectInsights, { global: { stubs: { FilterBar: FilterBarStub, RouterLink: true } } })
         await flushPromises()
         second.unmount()
         routerReplace.mockClear()
-        late.resolve({ total: 0, tasks: [] })
+        late.resolve(answer())
         await flushPromises()
         expect(routerReplace).not.toHaveBeenCalled()
     })
 
     it('offers a retry when the first load fails', async () => {
-        api.listTasks.mockRejectedValueOnce(new Error('boom'))
+        api.insights.mockRejectedValueOnce(new Error('boom'))
         await mountInsights()
         const retry = wrapper!.findAll('button').find((button) => button.text() === 'Retry')
         expect(retry).toBeTruthy()
-        api.listTasks.mockResolvedValue({ total: 1, tasks: [task('A-1')] })
+        api.insights.mockResolvedValue(answer({ total: 1, open: [open('A-1')] }))
         await retry!.trigger('click')
         await flushPromises()
         expect(tile('Open')).toBe('1')
+        expect(wrapper!.find('[role="alert"]').exists()).toBe(false)
+    })
+
+    it('keeps the last numbers and shows the error with Retry when a reload fails', async () => {
+        api.insights.mockResolvedValue(answer({ total: 2, open: [open('A-1'), open('A-2')] }))
+        await mountInsights()
+        api.insights.mockRejectedValueOnce(new Error('offline'))
+        await wrapper!.get('[title="Refresh insights"]').trigger('click')
+        await flushPromises()
+        expect(api.insights).toHaveBeenCalledTimes(2)
+        expect(wrapper!.get('[role="alert"]').text()).toContain('offline')
+        expect(tile('Open')).toBe('2')
+    })
+
+    it('reloads on task events at most once every 2 s, and on a reconnect', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+        vi.setSystemTime(NOW)
+        await mountInsights()
+        expect(api.insights).toHaveBeenCalledTimes(1)
+        sse.handlers.get('task_updated')?.()
+        sse.handlers.get('task_created')?.()
+        sse.handlers.get('task_deleted')?.()
+        await vi.advanceTimersByTimeAsync(1_999)
+        expect(api.insights).toHaveBeenCalledTimes(1)
+        await vi.advanceTimersByTimeAsync(1)
+        await flushPromises()
+        expect(api.insights).toHaveBeenCalledTimes(2)
+        sse.handlers.get('task_updated')?.()
+        await vi.advanceTimersByTimeAsync(2_000)
+        await flushPromises()
+        expect(api.insights).toHaveBeenCalledTimes(3)
+        // A reconnect may have missed events: reload, still throttled.
+        sse.onReconnect?.()
+        await vi.advanceTimersByTimeAsync(2_000)
+        await flushPromises()
+        expect(api.insights).toHaveBeenCalledTimes(4)
+    })
+
+    it('offers every tag, person and field value the tasks use as filter choices, not only the open ones', async () => {
+        api.taskValues.mockResolvedValue({
+            people: ['ben', 'ana'],
+            tags: ['ui'],
+            custom_fields: { area: ['web', 'api'] },
+        })
+        await mountInsights()
+        const bar = wrapper!.findComponent({ name: 'FilterBar' })
+        expect(bar.props('tagOptions')).toEqual(['ui'])
+        expect(bar.props('assigneeOptions')).toEqual(['ana', 'ben'])
+        expect(bar.props('customFieldValues')).toEqual({ area: ['api', 'web'] })
     })
 
     it('limits open-work drill-downs to open statuses so the list matches the count', async () => {
-        api.listTasks.mockResolvedValue({
-            total: 3,
-            tasks: [task('A-1'), task('A-2', { status: 'Doing' }), task('A-3', { status: 'Done' })],
-        })
+        api.insights.mockResolvedValue(answer({ total: 3, open: [open('A-1'), open('A-2', { status: 'Doing' })] }))
         await mountInsights()
         expect(tile('Open')).toBe('2')
         const openTile = wrapper!.findAll('.stat-tile').find((el) => el.text().startsWith('Open'))!
@@ -284,24 +478,13 @@ describe('ProjectInsights', () => {
         expect(query.status.split(',').sort()).toEqual(['Doing', 'Todo'])
     })
 
-    it('keeps a custom date range in the URL and uses it for the numbers', async () => {
-        api.listTasks.mockResolvedValue({
-            total: 2,
-            tasks: [
-                task('A-1', {
-                    status: 'Done',
-                    history: [{ at: iso(-40), actor: 'ana', changes: [{ field: 'status', old: 'Todo', new: 'Done' }] }],
-                }),
-                task('A-2', {
-                    status: 'Done',
-                    history: [{ at: iso(-2), actor: 'ana', changes: [{ field: 'status', old: 'Todo', new: 'Done' }] }],
-                }),
-            ],
-        })
+    it('keeps a custom date range in the URL and asks the server for it', async () => {
         await mountInsights()
-        expect(tile('Completed')).toBe('1')
         await wrapper!.get('[data-testid="insights-period"]').setValue('custom')
         await flushPromises()
+        api.insights.mockResolvedValue(
+            answer({ total: 2, current: stats({ completed: 1 }), previous_stats: stats({ completed: 0 }) }),
+        )
         await wrapper!.get('[data-testid="insights-from"]').setValue('2025-11-01')
         await wrapper!.get('[data-testid="insights-from"]').trigger('change')
         await wrapper!.get('[data-testid="insights-to"]').setValue('2025-12-31')
@@ -311,22 +494,26 @@ describe('ProjectInsights', () => {
             path: '/insights',
             query: { view: 'overview', period: 'custom', from: '2025-11-01', to: '2025-12-31' },
         })
+        expect(api.insights).toHaveBeenLastCalledWith(expect.objectContaining({ from: '2025-11-01', to: '2025-12-31' }))
+        expect(api.insights.mock.lastCall![0].period).toBeUndefined()
         expect(tile('Completed')).toBe('1')
         expect(wrapper!.text()).toContain('Up 1 vs previous period')
     })
 
     it('splits throughput by type into stacked series with an Other group', async () => {
         const types = ['Feature', 'Bug', 'Chore', 'Spike', 'Docs']
-        api.listTasks.mockResolvedValue({
-            total: types.length,
-            tasks: types.map((type, index) =>
-                task(`A-${index + 1}`, {
-                    task_type: type,
-                    status: 'Done',
-                    history: [{ at: iso(-3), actor: 'ana', changes: [{ field: 'status', old: 'Todo', new: 'Done' }] }],
-                }),
-            ),
-        })
+        api.insights.mockResolvedValue(
+            answer({
+                total: types.length,
+                current: stats({ completed: types.length }),
+                completed_by: {
+                    task_type: types.map((key) => ({ key, count: 1, series: [0, 1], cycle_p50: null })),
+                    priority: [],
+                    assignee: [],
+                    project: [],
+                },
+            }),
+        )
         await mountInsights()
         await openLens('delivery')
         await wrapper!.get('[data-testid="insights-throughput-split"]').setValue('type')
@@ -337,15 +524,7 @@ describe('ProjectInsights', () => {
     })
 
     it('shows agent cost, rates and review → fix rounds per done ticket in the Agents view (DEV-1293)', async () => {
-        api.listTasks.mockResolvedValue({
-            total: 2,
-            tasks: ['A-1', 'A-2'].map((id) =>
-                task(id, {
-                    status: 'Done',
-                    history: [{ at: iso(-2), actor: 'ana', changes: [{ field: 'status', old: 'Todo', new: 'Done' }] }],
-                }),
-            ),
-        })
+        api.insights.mockResolvedValue(answer({ total: 2, completed: [done('A-1'), done('A-2')] }))
         const totals = usage({
             jobs: 4,
             failed: 1,
@@ -403,16 +582,7 @@ describe('ProjectInsights', () => {
 
     it("counts a moved ticket's jobs under its earlier ID in the Agents view's done tickets (DEV-1300)", async () => {
         routeState.query = { project: 'A' }
-        api.listTasks.mockResolvedValue({
-            total: 1,
-            tasks: [
-                task('A-5', {
-                    status: 'Done',
-                    moved_from: ['B-2'],
-                    history: [{ at: iso(-2), actor: 'ana', changes: [{ field: 'status', old: 'Todo', new: 'Done' }] }],
-                }),
-            ],
-        })
+        api.insights.mockResolvedValue(answer({ total: 1, completed: [done('A-5')] }))
         // The server keys rows by current ID; a project scope would drop the jobs B-2 ran in project B.
         api.agentUsage.mockImplementation(async ({ group, project }: { group: string; project?: string }) => {
             const all = usage({ jobs: 3, review_jobs: 1, fix_jobs: 2, rework_jobs: 1, tickets: 1 })

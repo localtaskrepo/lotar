@@ -79,23 +79,15 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { TaskDTO } from '../../../api/types'
-import {
-  activityByActor,
-  countBy,
-  cycleDays,
-  effortTotals,
-  formatDays,
-  percentile,
-  type StatusTimeline,
-} from '../../../utils/insightsMetrics'
+import type { InsightsCompletedTask } from '../../../api/types'
+import { countBy, effortTotals, formatDays } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
 import ChartCard from '../ChartCard.vue'
-import { effortText, fmt, rows, useInsights, valuesOf } from '../insightsContext'
+import { effortText, fmt, median, rows, useInsights, type OpenTask } from '../insightsContext'
 import StatTile from '../StatTile.vue'
 
-const { range, periodLabel, timelines, openTimelines, open, completed, overdue, cycleP85, startedDays, openTasks } =
-  useInsights()
+const { data, periodLabel, open, completed, overdue, stats, startedDays, openTasks } = useInsights()
+const cycleP85 = computed(() => stats.value.cycle_p85)
 
 const unassignedOpen = computed(() => open.value.filter((task) => !task.assignee))
 
@@ -134,18 +126,18 @@ function sortPeople(key: PersonSort) {
 
 const people = computed<PersonRow[]>(() => {
   // One pass over open and completed work.
-  const groups = new Map<string, { open: TaskDTO[]; done: StatusTimeline[]; wip: StatusTimeline[] }>()
+  const groups = new Map<string, { open: OpenTask[]; done: InsightsCompletedTask[]; wip: OpenTask[] }>()
   const group = (key: string) => {
     let entry = groups.get(key)
     if (!entry) groups.set(key, (entry = { open: [], done: [], wip: [] }))
     return entry
   }
-  for (const timeline of openTimelines.value) {
-    const entry = group(timeline.task.assignee || '')
-    entry.open.push(timeline.task)
-    if (timeline.inProgress) entry.wip.push(timeline)
+  for (const task of open.value) {
+    const entry = group(task.assignee || '')
+    entry.open.push(task)
+    if (task.started_at != null) entry.wip.push(task)
   }
-  for (const timeline of completed.value) group(timeline.task.assignee || '').done.push(timeline)
+  for (const task of completed.value) group(task.assignee || '').done.push(task)
   const overdueIds = new Set(overdue.value.map((task) => task.id))
   const list = [...groups.entries()].map(([key, entry]) => ({
     key: key || '(unassigned)',
@@ -155,7 +147,7 @@ const people = computed<PersonRow[]>(() => {
     inProgress: entry.wip.length,
     overdue: entry.open.filter((task) => overdueIds.has(task.id)).length,
     completed: entry.done.length,
-    cycle: percentile(valuesOf(entry.done, cycleDays), 50),
+    cycle: median(entry.done.map((task) => task.cycle_days)),
     oldest: entry.wip.length ? Math.max(...entry.wip.map(startedDays)) : null,
     effortHours: effortTotals(entry.open).hours,
     effort: effortText(entry.open),
@@ -178,17 +170,15 @@ const openPerPerson = computed(() =>
 )
 const completedByPerson = computed(() =>
   rows(
-    countBy(
-      completed.value.map((timeline) => timeline.task),
-      (task) => task.assignee,
-      'Unassigned',
-    ),
+    countBy(completed.value, (task) => task.assignee, 'Unassigned'),
     'Unassigned',
     // The Tasks list cannot filter by completion date.
     false,
   ),
 )
-const activity = computed(() => activityByActor(timelines.value, range.value))
+const activity = computed(() =>
+  (data.value?.activity ?? []).map((entry) => ({ key: entry.key || '(unknown)', count: entry.count })),
+)
 const activityRows = computed(() => rows(activity.value, '(unknown)', false))
 const contributors = computed(() => activity.value.filter((entry) => entry.key !== '(unknown)').length)
 </script>

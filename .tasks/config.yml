@@ -1,6 +1,7 @@
 instance: ~/Development/standards
 ui:
   theme: synthwave:ice
+  name: LoTaR
 default:
   project: DEV
 server:

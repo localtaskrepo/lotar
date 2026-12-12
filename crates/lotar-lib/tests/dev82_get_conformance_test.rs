@@ -130,6 +130,7 @@ fn recipe(path: &str, fx: &Fixture) -> Option<(String, Vec<(&'static str, String
         "/api/sync/reports/get" => Some((path.into(), q(&[("path", REPORT)]))),
         "/api/sprints/summary" | "/api/sprints/burndown" => Some((path.into(), q(&[("sprint", &fx.sprint)]))),
         "/api/agent-usage" => Some((path.into(), q(&[("group", "project"), ("split", "outcome")]))),
+        "/api/insights" => Some((path.into(), q(&[("project", "TEST"), ("period", "all"), ("tz", "UTC")]))),
         "/api/sprints/velocity" => Some((path.into(), q(&[("include_active", "true")]))),
         "/api/activity/feed" | "/api/activity/series" | "/api/activity/authors" | "/api/activity/changed_tasks" => plain(path),
         "/api/status" | "/api/whoami" | "/api/agents/profiles" | "/api/config/inspect" | "/api/branding" => plain(path),

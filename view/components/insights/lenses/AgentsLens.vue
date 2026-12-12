@@ -298,7 +298,7 @@ const outcomeRows = computed<BarRow[]>(() => {
 const doneTickets = computed(() => {
   const byTicket = new Map((ticketReport.value?.rows ?? []).map((row) => [row.key, row]))
   return completed.value
-    .map((timeline) => ({ task: timeline.task, usage: byTicket.get(timeline.task.id) }))
+    .map((task) => ({ task, usage: byTicket.get(task.id) }))
     .filter((entry): entry is { task: (typeof entry)['task']; usage: AgentUsageRow } => entry.usage !== undefined)
     .sort((a, b) => b.usage.list_price_cost_usd - a.usage.list_price_cost_usd)
 })

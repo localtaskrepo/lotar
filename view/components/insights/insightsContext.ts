@@ -1,38 +1,24 @@
 import { computed, inject, provide, type ComputedRef, type InjectionKey, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { TaskDTO } from '../../api/types'
-import { useCompletionPolicy, type CompletionPolicyApi } from '../../composables/useCompletionPolicy'
+import type { InsightsCompletedTask, InsightsOpenTask, InsightsPeriodStats, InsightsResponse } from '../../api/types'
 import { useTaskPanelController } from '../../composables/useTaskPanelController'
 import { required } from '../../utils/lookup'
 import {
-    bucketsFor,
-    bucketUnitFor,
-    buildTimeline,
+    bucketLabel,
     changeRatio,
     countBy,
-    countPerBucket,
-    cycleDays,
     DAY_MS,
     effortTotals,
     formatDays,
-    inferInitialStatuses,
-    inRange,
-    leadDays,
     orderByConfigured,
     parseDue,
-    percentile,
     PERIOD_OPTIONS,
-    periodRange,
-    previousRange,
-    stablePercentile,
-    statusKey,
-    type CompletionLookup,
+    type Bucket,
+    type BucketUnit,
     type CountEntry,
     type PeriodKey,
     type Range,
-    type StatusTimeline,
 } from '../../utils/insightsMetrics'
-import { projectOf } from '../../utils/text'
 import type { BarRow, StatDelta } from './insightsTypes'
 
 // -- Formatting (pure) ----------------------------------------------------------
@@ -60,16 +46,21 @@ export function toDay(at: number): string {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 /** Summed effort, e.g. "12h + 5pt", or "—" when nothing is estimated. */
-export function effortText(list: TaskDTO[]): string {
+export function effortText(list: ReadonlyArray<{ effort?: string | null }>): string {
     const totals = effortTotals(list)
     const parts = []
     if (totals.hours) parts.push(`${Math.round(totals.hours)}h`)
     if (totals.points) parts.push(`${Math.round(totals.points * 10) / 10}pt`)
     return parts.join(' + ') || '—'
 }
-/** Non-null values of `pick` across `list`. */
-export function valuesOf(list: StatusTimeline[], pick: (timeline: StatusTimeline) => number | null): number[] {
-    return list.map(pick).filter((value): value is number => value !== null)
+/** The median of `values`, or null when there are none. */
+export function median(values: ReadonlyArray<number | null | undefined>): number | null {
+    const sorted = values.filter((value): value is number => typeof value === 'number').sort((a, b) => a - b)
+    if (!sorted.length) return null
+    const rank = (sorted.length - 1) / 2
+    const low = sorted[Math.floor(rank)] ?? 0
+    const high = sorted[Math.ceil(rank)] ?? low
+    return low + (high - low) * (rank - Math.floor(rank))
 }
 /** Rows whose key has no matching Tasks-list filter are not clickable. */
 export function rows(entries: CountEntry[], mutedKey = '(none)', clickable = true): BarRow[] {
@@ -84,9 +75,12 @@ export function rows(entries: CountEntry[], mutedKey = '(none)', clickable = tru
 
 // -- Shared state for the lenses -------------------------------------------------
 export type PeriodChoice = PeriodKey | 'custom'
+/** An open task as `GET /api/insights` returns it: no history, comments or description. */
+export type OpenTask = InsightsOpenTask
 
 export interface InsightsInput {
-    tasks: Readonly<Ref<TaskDTO[]>>
+    /** The latest answer of `GET /api/insights`; kept while a reload runs or fails. */
+    data: Readonly<Ref<InsightsResponse | null>>
     project: Readonly<Ref<string>>
     /** Current filter-bar values, carried into Tasks-list drill-downs. */
     filter: Readonly<Ref<Record<string, string>>>
@@ -104,37 +98,33 @@ export interface InsightsInput {
 export interface InsightsContext extends InsightsInput {
     customRange: ComputedRef<Range | null>
     range: ComputedRef<Range>
-    prevRange: ComputedRef<Range>
+    /** The equally long period before `range`; null for all time. */
+    prevRange: ComputedRef<Range | null>
     periodLabel: ComputedRef<string>
-    buckets: ComputedRef<ReturnType<typeof bucketsFor>>
+    buckets: ComputedRef<Bucket[]>
     bucketLabels: ComputedRef<string[]>
     bucketPartial: ComputedRef<boolean[]>
-    bucketUnit: ComputedRef<ReturnType<typeof bucketUnitFor>>
+    bucketUnit: ComputedRef<BucketUnit>
 
-    completion: CompletionPolicyApi
-    lookup: CompletionLookup
-    timelines: ComputedRef<StatusTimeline[]>
-    openTimelines: ComputedRef<StatusTimeline[]>
-    open: ComputedRef<TaskDTO[]>
-    completed: ComputedRef<StatusTimeline[]>
-    completedPrev: ComputedRef<StatusTimeline[]>
-    created: ComputedRef<StatusTimeline[]>
-    createdPrev: ComputedRef<StatusTimeline[]>
-    overdue: ComputedRef<TaskDTO[]>
+    open: ComputedRef<OpenTask[]>
+    /** Tasks completed in the period, newest first. */
+    completed: ComputedRef<InsightsCompletedTask[]>
+    /** Counts and percentiles for the period and the one before it. */
+    stats: ComputedRef<InsightsPeriodStats>
+    prevStats: ComputedRef<InsightsPeriodStats>
+    series: ComputedRef<InsightsResponse['series']>
+    overdue: ComputedRef<OpenTask[]>
     /** Matches the server's `due=soon`: tomorrow through seven days out. */
-    dueSoon: ComputedRef<TaskDTO[]>
-    noDueDate: ComputedRef<TaskDTO[]>
-    wip: ComputedRef<StatusTimeline[]>
-    completedSeries: ComputedRef<number[]>
-    leadP50: ComputedRef<number | null>
-    cycleP85: ComputedRef<number | null>
+    dueSoon: ComputedRef<OpenTask[]>
+    noDueDate: ComputedRef<OpenTask[]>
+    wip: ComputedRef<OpenTask[]>
     openByStatus: ComputedRef<BarRow[]>
     openByTag: ComputedRef<BarRow[]>
 
     /** Count rows for `list` by priority, highest first. */
-    priorityRows(list: TaskDTO[]): BarRow[]
+    priorityRows(list: OpenTask[]): BarRow[]
     /** Days since work on an in-progress task started. */
-    startedDays(timeline: StatusTimeline): number
+    startedDays(task: OpenTask): number
     /** Change vs the previous period; `goodWhen` says which direction is good news. */
     delta(current: number, previous: number, goodWhen: 'up' | 'down' | null, digits?: number): StatDelta | null
     /** Change in a duration vs the previous period (shorter is better). */
@@ -146,13 +136,35 @@ export interface InsightsContext extends InsightsInput {
 
 const INSIGHTS_KEY: InjectionKey<InsightsContext> = Symbol('insights')
 
+const NO_STATS: InsightsPeriodStats = {
+    created: 0,
+    completed: 0,
+    lead_p50: null,
+    cycle_p50: null,
+    cycle_p85: null,
+    with_due: 0,
+    on_time: 0,
+    bugs_reported: 0,
+    bugs_fixed: 0,
+    bug_fix_p50: null,
+    reopened: 0,
+}
+const NO_SERIES: InsightsResponse['series'] = {
+    created: [],
+    completed: [],
+    bugs_reported: [],
+    bugs_fixed: [],
+    open: [],
+    open_bugs: [],
+}
+
 /** Build the shared Insights state and provide it to the lens components. */
 export function provideInsights(input: InsightsInput): InsightsContext {
     const router = useRouter()
     const { openTaskPanel } = useTaskPanelController()
-    const { tasks, project, filter, statuses, priorities, period, customFrom, customTo, now } = input
+    const { data, project, filter, statuses, priorities, period, customFrom, customTo, now } = input
 
-    // -- Time ---------------------------------------------------------------------
+    // -- Time: the server's range and buckets; an estimate until it answers ----------
     const customRange = computed<Range | null>(() => {
         if (!customFrom.value || !customTo.value) return null
         const start = localDay(customFrom.value)
@@ -160,13 +172,14 @@ export function provideInsights(input: InsightsInput): InsightsContext {
         end.setDate(end.getDate() + 1)
         return end.getTime() > start ? { start, end: end.getTime() } : null
     })
-    const range = computed<Range>(() =>
-        period.value === 'custom'
-            ? (customRange.value ?? periodRange('30d', now.value))
-            : periodRange(period.value, now.value, tasks.value),
-    )
-    const prevRange = computed(() => previousRange(range.value))
-    const comparable = computed(() => period.value !== 'all')
+    const range = computed<Range>(() => {
+        if (data.value) return data.value.range
+        if (period.value === 'custom' && customRange.value) return customRange.value
+        const days = PERIOD_OPTIONS.find((option) => option.value === period.value)?.days ?? 30
+        return { start: now.value - days * DAY_MS, end: now.value }
+    })
+    const prevRange = computed<Range | null>(() => data.value?.previous ?? null)
+    const comparable = computed(() => !!data.value?.previous_stats)
     const shortDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
     const periodLabel = computed(() => {
         if (period.value === 'custom') {
@@ -185,53 +198,26 @@ export function provideInsights(input: InsightsInput): InsightsContext {
             ? 'previous period'
             : `previous ${periodLabel.value.replace(/^Last /, '').toLowerCase()}`,
     )
-    const buckets = computed(() => bucketsFor(range.value))
+    const bucketUnit = computed<BucketUnit>(() => data.value?.unit ?? 'day')
+    const buckets = computed<Bucket[]>(() =>
+        (data.value?.buckets ?? []).map((bucket) => ({
+            ...bucket,
+            label: bucketLabel(bucket.start, bucketUnit.value),
+        })),
+    )
     const bucketLabels = computed(() => buckets.value.map((bucket) => bucket.label))
     const bucketPartial = computed(() => buckets.value.map((bucket) => bucket.partial))
-    const bucketUnit = computed(() => bucketUnitFor(range.value))
 
-    // -- Timelines and core sets ------------------------------------------------
-    const completion = useCompletionPolicy({ tasks: () => tasks.value })
-    const lookup: CompletionLookup = {
-        isTaskDone: (task) => completion.isTaskDone(task),
-        // The same done labels isTaskDone relies on: the task's own policy first.
-        doneLabels: (task) =>
-            task.task_state?.done_states?.length
-                ? task.task_state.done_states
-                : completion.doneLabelsFor(projectOf(task.id)),
-    }
-    const initialStatuses = computed(() => {
-        const inferred = inferInitialStatuses(tasks.value)
-        if (project.value && !inferred.has(project.value) && statuses.value[0]) {
-            inferred.set(project.value, statusKey(statuses.value[0]))
-        }
-        return inferred
-    })
-    // Timelines are cached per task object, so this only re-parses changed tasks.
-    const timelines = computed<StatusTimeline[]>(() =>
-        tasks.value.map((task) => buildTimeline(task, lookup, initialStatuses.value.get(projectOf(task.id)) ?? null)),
-    )
-    const openTimelines = computed(() => timelines.value.filter((timeline) => !timeline.isDone))
-    const open = computed(() => openTimelines.value.map((timeline) => timeline.task))
-    const completed = computed(() => timelines.value.filter((timeline) => inRange(timeline.doneAt, range.value)))
-    const completedPrev = computed(() =>
-        timelines.value.filter((timeline) => inRange(timeline.doneAt, prevRange.value)),
-    )
-    const created = computed(() => timelines.value.filter((timeline) => inRange(timeline.created, range.value)))
-    const createdPrev = computed(() => timelines.value.filter((timeline) => inRange(timeline.created, prevRange.value)))
-    const overdue = computed(() => open.value.filter((task) => completion.isTaskOverdue(task)))
-    const dueSoon = computed(() => open.value.filter((task) => completion.dueBucketFor(task) === 'soon'))
+    // -- Open and completed work ---------------------------------------------------
+    const open = computed<OpenTask[]>(() => data.value?.open ?? [])
+    const completed = computed(() => data.value?.completed ?? [])
+    const stats = computed(() => data.value?.current ?? NO_STATS)
+    const prevStats = computed(() => data.value?.previous_stats ?? NO_STATS)
+    const series = computed(() => data.value?.series ?? NO_SERIES)
+    const overdue = computed(() => open.value.filter((task) => task.due_bucket === 'overdue'))
+    const dueSoon = computed(() => open.value.filter((task) => task.due_bucket === 'soon'))
     const noDueDate = computed(() => open.value.filter((task) => !task.due_date))
-    const wip = computed(() => openTimelines.value.filter((timeline) => timeline.inProgress))
-
-    const completedSeries = computed(() =>
-        countPerBucket(
-            completed.value.map((timeline) => timeline.doneAt),
-            buckets.value,
-        ),
-    )
-    const leadP50 = computed(() => percentile(valuesOf(completed.value, leadDays), 50))
-    const cycleP85 = computed(() => stablePercentile(valuesOf(completed.value, cycleDays), 85))
+    const wip = computed(() => open.value.filter((task) => task.started_at != null))
 
     // -- Breakdowns used by several lenses -----------------------------------------
     const openByStatus = computed(() =>
@@ -251,11 +237,11 @@ export function provideInsights(input: InsightsInput): InsightsContext {
     )
     const openByTag = computed(() =>
         rows(
-            countBy(open.value, (task) => (task.tags.length ? task.tags : null), 'No tag'),
+            countBy(open.value, (task) => (task.tags?.length ? task.tags : null), 'No tag'),
             'No tag',
         ),
     )
-    function priorityRows(list: TaskDTO[]): BarRow[] {
+    function priorityRows(list: OpenTask[]): BarRow[] {
         return rows(
             orderByConfigured(
                 countBy(list, (task) => task.priority),
@@ -263,8 +249,8 @@ export function provideInsights(input: InsightsInput): InsightsContext {
             ),
         )
     }
-    function startedDays(timeline: StatusTimeline): number {
-        return timeline.startedAt === null ? 0 : Math.max(0, (now.value - timeline.startedAt) / DAY_MS)
+    function startedDays(task: OpenTask): number {
+        return task.started_at == null ? 0 : Math.max(0, (now.value - task.started_at) / DAY_MS)
     }
 
     // -- Comparisons ---------------------------------------------------------------
@@ -316,22 +302,15 @@ export function provideInsights(input: InsightsInput): InsightsContext {
         bucketLabels,
         bucketPartial,
         bucketUnit,
-        completion,
-        lookup,
-        timelines,
-        openTimelines,
         open,
         completed,
-        completedPrev,
-        created,
-        createdPrev,
+        stats,
+        prevStats,
+        series,
         overdue,
         dueSoon,
         noDueDate,
         wip,
-        completedSeries,
-        leadP50,
-        cycleP85,
         openByStatus,
         openByTag,
         priorityRows,

@@ -1,15 +1,16 @@
 title: 'Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server'
-status: InProgress
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-14T20:33:22.552885+00:00
+modified: 2026-12-14T20:57:53.084204+00:00
 relationships:
   related:
   - DEV-1359
   - DEV-1365
+  - DEV-1391
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:55:55.669983+00:00
@@ -327,6 +328,105 @@ comments:
   answer:
     to: 2026-12-13T10:01:20.269265+00:00
     note: retry (answered in INBOX-3755)
+- date: 2026-12-14T20:39:18.774368+00:00
+  author: claude
+  text: |-
+    Retry (owner, INBOX-3755): rebased onto today's main and made it mergeable again; ready for the merge.
+
+    - **Rebase onto `a2bf8755a`:** main's DEV-1391 replaced the route's `query_tasks` with `query_tasks_shared` (shared `Arc` tasks). `crates/lotar-lib/src/routes/tasks.rs` now has one `query_tasks_with` for both: the list keeps `run_shared`, Insights uses `run` for full tasks with history.
+    - Kept both new test modules in `crates/lotar-lib/tests/integration.rs`. Added DEV-1364 to the tickets in `docs/developers/performance-budgets.md`.
+    - **DEV-1365 follow-up (#1, #10):** `smoke/tests/ui.live-update-requests.smoke.spec.ts` now lets the Insights page reload `/api/insights`. Insights sent 2 requests for 6 updates.
+    - Perf budget passes on the rebased branch.
+    - Removed the tag `automation-limit-reached` so the merge can start, as triage noted in INBOX-3755.
+  report:
+    commits:
+    - hash: 2ff4cc5b2
+      what: rebased onto main (a2bf8755a), live-update spec allows /api/insights
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --test integration -E 'test(/dev1364|dev1391|tasks_list|task_list|openapi|insights/)'
+      result: passed
+      reason: 13 tests
+    - command: cargo nextest run -p lotar-lib --lib -E 'test(/insights/)'
+      result: passed
+      reason: 15 tests
+    - command: npm run test:ui:agent -- view/__tests__
+      result: passed
+      reason: 1829 tests
+    - command: 'smoke: ui.insights, ui.live-update-requests, ui.advanced, perf.budgets, perf.page-gate'
+      result: passed
+      reason: 14 tests
+    - command: npm test, npm run smoke (full suites)
+      result: not_run
+      reason: the merge runs them
+    next: '@merge lands 2ff4cc5b2 on main'
+- date: 2026-12-14T20:45:48.531183+00:00
+  author: antigravity
+  text: |-
+    Review: passed. HEAD `2ff4cc5b2` cleanly rebases DEV-1364 onto `main` (`a2bf8755a`), resolves the DEV-1391 and DEV-1365 interactions, and meets every "Done when" item.
+
+    - **What I read:** `git range-diff 24ca55a79^..24ca55a79 main..HEAD`, the route/service/UI/types/docs diffs (`crates/lotar-lib/src/routes/tasks.rs`, `crates/lotar-lib/src/routes/insights.rs`, `crates/lotar-lib/src/services/insights.rs`, `view/pages/ProjectInsights.vue`, `view/components/insights/insightsContext.ts`, `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`, `docs/developers/performance-budgets.md`), and the ticket history (#1, #4, #17).
+    - **Rebase & interactions:** `query_tasks_with` in `crates/lotar-lib/src/routes/tasks.rs` cleanly shares filtering between DEV-1391's `query_tasks_shared` and Insights' full-history `query_tasks`. `smoke/tests/ui.live-update-requests.smoke.spec.ts` now allows `/api/insights` for the Insights page (2 requests for 6 updates).
+    - **Perf budget:** `perf.budgets` passed with `/api/insights` at 190.1 KB (limit 200 KB), warm 234 ms, Insights page first data 380 ms (debug build), 10 requests (limit 10), 0 repeated requests. `perf.page-gate` passed.
+    - **UI & screenshots:** Read all 7 attached before/after sheets; started this worktree's built server on a seeded Atlas demo, verified exactly 1 `/api/insights` and 0 `/api/tasks/list` requests across light/dark × 1920/1440/390 px, and inspected my own after screenshots (including 390 px viewport) across all 7 lenses. At 390 px, filters open via the funnel toggle, Period sits below the search bar, and lens tabs scroll horizontally cleanly; no visual issues.
+    - **Tickets filed:** none.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+      reason: retried outside sandbox for sccache
+    - command: cargo nextest run --cargo-profile dev --test integration -E 'test(/dev1364|dev1391|tasks_list|task_list|openapi|insights/)'
+      result: passed
+      reason: retried outside sandbox for sccache
+    - command: cargo nextest run --cargo-profile dev -p lotar-lib --lib -E 'test(/insights/)'
+      result: passed
+      reason: retried outside sandbox for sccache
+    - command: npm run test:ui:agent -- view/__tests__/FilterBar.spec.ts view/__tests__/ProjectInsights.spec.ts view/__tests__/insightsMetrics.spec.ts
+      result: passed
+      reason: 101 tests
+    - command: npm run test:smoke:quick:agent -- ui.insights, ui.live-update-requests, ui.advanced, perf.budgets, perf.page-gate
+      result: passed
+      reason: 14 tests, retried outside sandbox
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: full suites run on merge
+    next: Merge 2ff4cc5b2 onto main
+- date: 2026-12-14T20:57:53.084204+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M docs/help/preferences.md
+     M smoke/tests/ui.branding.smoke.spec.ts
+     M smoke/tests/ui.nav-layout.smoke.spec.ts
+     M smoke/tests/ui.theming.smoke.spec.ts
+     M view/App.vue
+     M view/__tests__/App.spec.ts
+     M view/styles.css
+    ```.
+
+    - Rebase onto `main` changed nothing (`2ff4cc5b2749`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `2ff4cc5b2749`: https://github.com/localtaskrepo/lotar/actions/runs/49388755985
+    - Fast-forwarded `main` to `2ff4cc5b2749`
+    - Amended the pending `.tasks` changes into the merged commit: `584f85f4ee29`
+  report:
+    commits:
+    - hash: 2ff4cc5b2
+      what: 'DEV-1364 Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49388755985'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49388755985'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49388755985'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
 - attachment: insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
@@ -400,7 +500,6 @@ tags:
 - ui
 - live-pending
 - review-returned
-- automation-limit-reached
 history:
 - at: 2026-12-12T20:10:53.766504+00:00
   actor: claude
@@ -880,3 +979,42 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9b49451033834060087512c8d0841f13f4280e2943820080409dd62504b7036
+- at: 2026-12-14T20:39:18.661763+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending, review-returned, automation-limit-reached
+    new: web-ui, perf, ui, live-pending, review-returned
+- at: 2026-12-14T20:39:19.353179+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1391"]}'
+- at: 2026-12-14T20:39:31.481348+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-14T20:45:37.697221+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending, review-returned
+    new: web-ui, perf, ui, live-pending, review-returned, review-passed
+- at: 2026-12-14T20:46:00.734301+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: web-ui, perf, ui, live-pending, review-returned, review-passed
+    new: web-ui, perf, ui, live-pending, review-returned
+fix_provider: claude

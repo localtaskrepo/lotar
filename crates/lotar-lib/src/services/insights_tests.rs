@@ -1,0 +1,282 @@
+use super::*;
+use serde_json::{Value, json};
+
+const UTC: TimeZone = TimeZone::UTC;
+
+fn ms(at: &str) -> i64 {
+    parse_ms(at).expect("timestamp")
+}
+
+/// A task as the list query returns it; `done` sets its runtime state with the done states Done and WontDo.
+fn task(fields: &Value, done: bool) -> TaskDTO {
+    let mut value = json!({
+        "id": "P-1", "title": "T", "status": "Todo", "priority": "Medium", "task_type": "Feature",
+        "created": "2026-01-01T00:00:00Z", "modified": "2026-01-01T00:00:00Z",
+        "task_state": {"is_done": done, "done_states": ["Done", "WontDo"], "due_bucket": null, "calendar_day": "2026-02-01"},
+    });
+    for (key, field) in fields.as_object().expect("object") {
+        value[key] = field.clone();
+    }
+    serde_json::from_value(value).expect("task dto")
+}
+
+fn moves(list: &[(&str, &str, &str)]) -> Value {
+    Value::Array(list.iter().map(|(at, old, new)| json!({"at": at, "actor": "ana", "changes": [{"field": "status", "old": old, "new": new}]})).collect())
+}
+
+/// Projects whose first configured status is Todo.
+fn todo_first(projects: &[&str]) -> HashMap<String, String> {
+    projects.iter().map(|project| (project.to_string(), "Todo".to_string())).collect()
+}
+
+#[test]
+fn period_parses_presets_and_custom_days() {
+    assert_eq!(InsightsPeriod::parse(None, None, None), Ok(InsightsPeriod::Days(30)));
+    assert_eq!(InsightsPeriod::parse(Some("all"), None, None), Ok(InsightsPeriod::All));
+    assert!(InsightsPeriod::parse(Some("5d"), None, None).is_err());
+    assert!(InsightsPeriod::parse(None, Some("2026-01-02"), None).is_err());
+    assert!(InsightsPeriod::parse(None, Some("2026-01-02"), Some("2026-01-01")).is_err());
+    assert!(InsightsPeriod::parse(None, Some("2026-1-2"), Some("2026-01-03")).is_err());
+    assert!(InsightsPeriod::parse(None, Some("20260101"), Some("20260102")).is_err(), "compact days");
+    assert!(InsightsPeriod::parse(None, Some(""), Some("")).is_err(), "empty days");
+    assert!(InsightsPeriod::parse(Some(""), None, None).is_err(), "empty period");
+    assert_eq!(
+        InsightsPeriod::parse(Some("custom"), Some("2026-01-02"), Some("2026-01-03")),
+        Ok(InsightsPeriod::Custom { from: "2026-01-02".parse().unwrap(), to: "2026-01-03".parse().unwrap() })
+    );
+}
+
+#[test]
+fn bug_types_match_whole_words() {
+    for bug in ["Bug", "bugs", "Defect", "Production incident", "Regression", "Hotfix"] {
+        assert!(is_bug_type(bug), "{bug}");
+    }
+    for other in ["Feature", "Debugging", "Chore"] {
+        assert!(!is_bug_type(other), "{other}");
+    }
+}
+
+#[test]
+fn timeline_finds_start_done_and_reopening() {
+    let dto = task(
+        &json!({"status": "Done", "history": moves(&[
+            ("2026-01-02T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-03T00:00:00Z", "InProgress", "Done"),
+            ("2026-01-04T00:00:00Z", "Done", "InProgress"),
+            ("2026-01-06T00:00:00Z", "InProgress", "Done"),
+        ])}),
+        true,
+    );
+    let timeline = build_timeline(&dto, None);
+    assert_eq!(timeline.started_at, Some(ms("2026-01-02T00:00:00Z")));
+    assert_eq!(timeline.done_at, Some(ms("2026-01-06T00:00:00Z")), "the final done stretch");
+    assert_eq!(timeline.reopened_at, vec![ms("2026-01-04T00:00:00Z")]);
+    assert_eq!(cycle_days(&timeline), Some(4.0));
+    assert_eq!(lead_days(&timeline), Some(5.0));
+}
+
+#[test]
+fn created_into_an_active_status_starts_at_creation() {
+    let dto = task(&json!({"status": "InProgress"}), false);
+    let timeline = build_timeline(&dto, Some("todo"));
+    assert_eq!(timeline.started_at, Some(ms("2026-01-01T00:00:00Z")));
+    assert!(timeline.in_progress);
+    // Without a known starting status nothing counts as started.
+    assert_eq!(build_timeline(&dto, None).started_at, None);
+}
+
+#[test]
+fn starting_status_is_the_most_common_first_old_status() {
+    let a = task(&json!({"id": "P-1", "history": moves(&[("2026-01-02T00:00:00Z", "Backlog", "Doing")])}), false);
+    let b = task(&json!({"id": "P-2", "history": moves(&[("2026-01-02T00:00:00Z", "back-log", "Doing")])}), false);
+    let c = task(&json!({"id": "P-3", "history": moves(&[("2026-01-02T00:00:00Z", "Todo", "Doing")])}), false);
+    let inferred = infer_initial_statuses(&[&a, &b, &c]);
+    assert_eq!(inferred.get("P").map(String::as_str), Some("backlog"));
+}
+
+#[test]
+fn due_dates_hold_to_the_end_of_the_local_day() {
+    let la = TimeZone::get("America/Los_Angeles").expect("tz");
+    // Done 2026-01-10 at 23:00 in Los Angeles (07:00 UTC the next day).
+    let dto = task(&json!({"status": "Done", "due_date": "2026-01-10", "history": moves(&[("2026-01-11T07:00:00Z", "Todo", "Done")])}), true);
+    let timeline = build_timeline(&dto, None);
+    assert_eq!(met_due_date(&timeline, &la), Some(true));
+    assert_eq!(met_due_date(&timeline, &UTC), Some(false));
+}
+
+#[test]
+fn buckets_follow_days_weeks_from_monday_and_months() {
+    let now = ms("2026-02-04T12:00:00Z"); // a Wednesday
+    let days = period_range(&InsightsPeriod::Days(7), now, &UTC, &[]);
+    let list = buckets_for(days, unit_for(days), &UTC);
+    assert_eq!(unit_for(days), "day");
+    assert_eq!(list.len(), 8);
+    assert!(list[0].partial && !list[1].partial && list[7].partial);
+
+    let month = period_range(&InsightsPeriod::Days(30), now, &UTC, &[]);
+    let weeks = buckets_for(month, unit_for(month), &UTC);
+    assert_eq!(unit_for(month), "week");
+    assert_eq!(weeks[0].start, ms("2026-01-05T00:00:00Z"), "the Monday on or before the start");
+    assert!(weeks.windows(2).all(|pair| pair[0].end == pair[1].start && pair[1].end - pair[1].start == 7 * DAY_MS));
+
+    let year = period_range(&InsightsPeriod::Days(365), now, &UTC, &[]);
+    let months = buckets_for(year, unit_for(year), &UTC);
+    assert_eq!(months.len(), 13);
+    assert_eq!(months[0].start, ms("2025-02-01T00:00:00Z"));
+
+    let custom = period_range(&InsightsPeriod::Custom { from: "2026-01-01".parse().unwrap(), to: "2026-01-02".parse().unwrap() }, now, &UTC, &[]);
+    assert_eq!(custom, InsightsRange { start: ms("2026-01-01T00:00:00Z"), end: ms("2026-01-03T00:00:00Z") });
+}
+
+#[test]
+fn percentiles_interpolate() {
+    assert_eq!(percentile(&[], 50.0), None);
+    assert_eq!(percentile(&[4.0, 1.0, 2.0, 3.0], 50.0), Some(2.5));
+    assert_eq!(stable_percentile(&[1.0, 2.0, 3.0, 4.0], 85.0), None);
+}
+
+#[test]
+fn compute_counts_the_period_and_the_one_before() {
+    let now = ms("2026-02-01T00:00:00Z");
+    let tasks = vec![
+        // Done in the period: two days in Todo, three in InProgress; a bug, due in time.
+        task(
+            &json!({"id": "P-1", "status": "Done", "task_type": "Bug", "assignee": "ana", "created": "2026-01-20T00:00:00Z", "due_date": "2026-01-30",
+                "history": moves(&[("2026-01-22T00:00:00Z", "Todo", "InProgress"), ("2026-01-25T00:00:00Z", "InProgress", "Done")])}),
+            true,
+        ),
+        // Done in the previous period.
+        task(
+            &json!({"id": "P-2", "status": "Done", "created": "2025-12-01T00:00:00Z",
+                "history": moves(&[("2025-12-20T00:00:00Z", "Todo", "Done")])}),
+            true,
+        ),
+        // Open, in progress since January 28.
+        task(
+            &json!({"id": "P-3", "status": "InProgress", "created": "2026-01-10T00:00:00Z", "comments": [{"date": "2026-01-29T00:00:00Z", "author": "bo", "text": "hi"}],
+                "history": moves(&[("2026-01-28T00:00:00Z", "Todo", "InProgress")])}),
+            false,
+        ),
+    ];
+    let answer = compute(&tasks, &InsightsPeriod::Days(30), &UTC, now, &todo_first(&["P"]));
+    assert_eq!(answer.total, 3);
+    assert_eq!(answer.range, InsightsRange { start: ms("2026-01-02T00:00:00Z"), end: now });
+    assert_eq!(answer.previous, Some(InsightsRange { start: ms("2025-12-03T00:00:00Z"), end: ms("2026-01-02T00:00:00Z") }));
+    assert_eq!((answer.current.created, answer.current.completed, answer.current.bugs_fixed, answer.current.on_time), (2, 1, 1, 1));
+    assert_eq!(answer.current.cycle_p50, Some(3.0));
+    assert_eq!(answer.current.lead_p50, Some(5.0));
+    let previous = answer.previous_stats.expect("previous");
+    assert_eq!((previous.created, previous.completed), (0, 1));
+
+    assert_eq!(answer.open.len(), 1);
+    assert_eq!(answer.open[0].started_at, Some(ms("2026-01-28T00:00:00Z")));
+    assert_eq!(answer.completed.len(), 1);
+    assert_eq!(answer.completed[0].cycle_days, Some(3.0));
+    assert_eq!(answer.bug_types, vec!["Bug".to_string()]);
+
+    assert_eq!(answer.series.completed.iter().sum::<usize>(), 1);
+    assert_eq!(answer.series.created.iter().sum::<usize>(), 2);
+    assert_eq!(answer.series.open.last(), Some(&1));
+    assert_eq!(answer.completed_by.assignee[0].key, "ana");
+    assert_eq!(answer.cycle_histogram, vec![0, 0, 1, 0, 0, 0, 0]);
+
+    let times: Vec<(&str, f64)> = answer.time_in_status.iter().map(|entry| (entry.status.as_str(), entry.days)).collect();
+    assert_eq!(times, vec![("InProgress", 3.0), ("Todo", 2.0)]);
+    let activity: Vec<(&str, usize)> = answer.activity.iter().map(|entry| (entry.key.as_str(), entry.count)).collect();
+    assert_eq!(activity, vec![("ana", 3), ("bo", 1)]);
+
+    let all = compute(&tasks, &InsightsPeriod::All, &UTC, now, &todo_first(&["P"]));
+    assert_eq!(all.range.start, ms("2025-12-01T00:00:00Z"), "from the earliest creation");
+    assert!(all.previous.is_none() && all.previous_stats.is_none());
+}
+
+#[test]
+fn durations_fall_into_readable_bins() {
+    assert_eq!(duration_histogram(&[0.5, 2.0, 2.5, 10.0, 200.0]), vec![1, 2, 0, 1, 0, 0, 1]);
+}
+
+#[test]
+fn open_work_counts_at_each_bucket_end() {
+    let day = DAY_MS;
+    let t0 = ms("2026-01-01T00:00:00Z");
+    let buckets = [InsightsBucket { start: t0, end: t0 + 2 * day, partial: false }, InsightsBucket { start: t0 + 2 * day, end: t0 + 4 * day, partial: false }];
+    let open = task(&json!({"id": "P-1"}), false);
+    let done =
+        task(&json!({"id": "P-2", "created": "2026-01-02T00:00:00Z", "status": "Done", "history": moves(&[("2026-01-04T00:00:00Z", "Todo", "Done")])}), true);
+    let late = task(&json!({"id": "P-3", "created": "2026-01-04T00:00:00Z"}), false);
+    let timelines = [build_timeline(&open, None), build_timeline(&done, None), build_timeline(&late, None)];
+    assert_eq!(open_at_bucket_ends(&timelines, &buckets, t0 + 10 * day, |_| true), vec![2, 2]);
+}
+
+#[test]
+fn activity_counts_history_and_comments_once_per_actor() {
+    let range = InsightsRange { start: ms("2026-01-01T00:00:00Z"), end: ms("2026-01-11T00:00:00Z") };
+    let moved = task(
+        &json!({"id": "P-1", "history": [
+            {"at": "2026-01-02T00:00:00Z", "actor": "ana", "changes": [{"field": "status", "old": "Todo", "new": "InProgress"}]},
+            {"at": "2026-01-20T00:00:00Z", "actor": "ben", "changes": [{"field": "status", "old": "InProgress", "new": "Done"}]},
+        ]}),
+        false,
+    );
+    // An older file's comment marker counts once, through the comment.
+    let commented = task(
+        &json!({"id": "P-2",
+            "history": [{"at": "2026-01-03T00:00:00Z", "actor": null, "changes": [{"field": "comment_added"}]}],
+            "comments": [{"date": "2026-01-03T00:00:00Z", "text": "x"}],
+        }),
+        false,
+    );
+    let timelines = [build_timeline(&moved, None), build_timeline(&commented, None)];
+    let counts: Vec<(String, usize)> = activity_by_actor(&timelines, range).into_iter().map(|entry| (entry.key, entry.count)).collect();
+    assert_eq!(counts, vec![(String::new(), 1), ("ana".to_string(), 1)]);
+}
+
+#[test]
+fn time_in_status_averages_over_completed_tasks() {
+    let range = InsightsRange { start: ms("2026-01-01T00:00:00Z"), end: ms("2026-02-01T00:00:00Z") };
+    let a = task(
+        &json!({"id": "P-1", "status": "Done", "history": moves(&[
+            ("2026-01-03T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-05T00:00:00Z", "InProgress", "Done"),
+        ])}),
+        true,
+    );
+    let b = task(&json!({"id": "P-2", "status": "Done", "history": moves(&[("2026-01-02T00:00:00Z", "Todo", "Done")])}), true);
+    let timelines = [build_timeline(&a, None), build_timeline(&b, None)];
+    let rows: Vec<(String, f64, f64)> = time_in_status(&timelines, range).into_iter().map(|row| (row.status, row.days, row.share)).collect();
+    // Todo: 2 days (P-1) + 1 day (P-2) over two tasks; InProgress: 2 days over two tasks.
+    assert_eq!(rows, vec![("Todo".to_string(), 1.5, 1.0), ("InProgress".to_string(), 1.0, 0.5)]);
+}
+
+#[test]
+fn open_rows_carry_the_due_bucket_and_a_start_only_for_work_in_progress() {
+    let back = task(
+        &json!({"id": "P-2", "due_date": "2026-01-10", "tags": [], "history": moves(&[
+            ("2026-01-02T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-03T00:00:00Z", "InProgress", "Todo"),
+        ])}),
+        false,
+    );
+    let mut working = task(&json!({"id": "P-3", "status": "InProgress", "modified": "2026-01-05T00:00:00Z"}), false);
+    working.task_state.as_mut().expect("state").due_bucket = Some(crate::api_types::TaskDueBucketDTO::Overdue);
+    let answer = compute(&[back, working], &InsightsPeriod::Days(30), &UTC, ms("2026-02-01T00:00:00Z"), &todo_first(&["P"]));
+    let row = |id: &str| answer.open.iter().find(|row| row.id == id).expect("open row");
+    assert_eq!(row("P-2").started_at, None, "moved back to the starting status");
+    assert_eq!(row("P-3").started_at, Some(ms("2026-01-01T00:00:00Z")));
+    assert_eq!(row("P-3").due_bucket, Some(crate::api_types::TaskDueBucketDTO::Overdue));
+    assert_eq!(row("P-3").created, ms("2026-01-01T00:00:00Z"));
+    assert_eq!(answer.stale_open, 2, "neither changed since 2026-01-18");
+    let json = serde_json::to_value(row("P-2")).expect("json");
+    assert!(json.get("tags").is_none() && json.get("task_state").is_none(), "{json}");
+}
+
+#[test]
+fn every_project_without_history_starts_at_its_configured_first_status() {
+    // Created InProgress, never moved: started at creation in each project, also when both are listed together.
+    let a = task(&json!({"id": "A-1", "status": "InProgress"}), false);
+    let b = task(&json!({"id": "B-1", "status": "InProgress"}), false);
+    let answer = compute(&[a, b], &InsightsPeriod::Days(30), &UTC, ms("2026-01-10T00:00:00Z"), &todo_first(&["A", "B"]));
+    for row in &answer.open {
+        assert_eq!(row.started_at, Some(ms("2026-01-01T00:00:00Z")), "{}", row.id);
+    }
+}

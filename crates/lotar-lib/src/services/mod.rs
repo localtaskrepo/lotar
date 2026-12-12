@@ -7,6 +7,7 @@ pub mod audit_service;
 pub mod branding_service;
 pub mod config_service;
 pub mod finding_service;
+pub mod insights;
 pub mod instance_writes;
 pub mod project_service;
 pub mod repo_file_service;

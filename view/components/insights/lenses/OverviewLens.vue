@@ -3,15 +3,15 @@
     <StatTile label="Open" :value="fmt(open.length)" caption="Right now" clickable @select="openTasks({}, true)" />
     <StatTile
       label="Completed"
-      :value="fmt(completed.length)"
-      :delta="delta(completed.length, completedPrev.length, 'up')"
+      :value="fmt(stats.completed)"
+      :delta="delta(stats.completed, prevStats.completed, 'up')"
     />
-    <StatTile label="Created" :value="fmt(created.length)" :delta="delta(created.length, createdPrev.length, null)" />
+    <StatTile label="Created" :value="fmt(stats.created)" :delta="delta(stats.created, prevStats.created, null)" />
     <StatTile
       label="Median lead time"
-      :value="formatDays(leadP50)"
+      :value="formatDays(stats.lead_p50)"
       hint="Creation to done, for work completed in the period"
-      :delta="durationDelta(leadP50, leadP50Prev)"
+      :delta="durationDelta(stats.lead_p50, prevStats.lead_p50)"
     />
     <StatTile
       label="Overdue"
@@ -33,7 +33,7 @@
       class="span-2"
       title="Created vs completed"
       :subtitle="`Per ${bucketUnit}, ${periodLabel.toLowerCase()}`"
-      :empty="!created.length && !completed.length"
+      :empty="!stats.created && !stats.completed"
     >
       <ColumnChart
         :labels="bucketLabels"
@@ -48,7 +48,7 @@
     <ChartCard
       title="Open work over time"
       subtitle="Open tasks at the end of each period: is the backlog growing?"
-      :empty="!tasks.length"
+      :empty="!total"
     >
       <TrendChart :labels="bucketLabels" :series="openTrendSeries" summary="Open tasks over time" />
       <template #table>
@@ -87,45 +87,29 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import {
-  countBy,
-  countPerBucket,
-  DAY_MS,
-  formatDays,
-  leadDays,
-  metDueDate,
-  openAtBucketEnds,
-  orderByConfigured,
-  percentile,
-} from '../../../utils/insightsMetrics'
+import { countBy, formatDays, orderByConfigured } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
 import type { BarRow } from '../insightsTypes'
 import ChartCard from '../ChartCard.vue'
 import ColumnChart from '../ColumnChart.vue'
-import { fmt, pct, rows, useInsights, valuesOf } from '../insightsContext'
+import { fmt, pct, rows, useInsights } from '../insightsContext'
 import SeriesTable from '../SeriesTable.vue'
 import StatTile from '../StatTile.vue'
 import TrendChart from '../TrendChart.vue'
 
 const {
-  tasks,
+  data,
   types,
   priorities,
-  now,
   periodLabel,
-  buckets,
   bucketLabels,
   bucketPartial,
   bucketUnit,
-  timelines,
   open,
-  completed,
-  completedPrev,
-  created,
-  createdPrev,
+  stats,
+  prevStats,
+  series,
   overdue,
-  completedSeries,
-  leadP50,
   openByStatus,
   openByTag,
   priorityRows,
@@ -134,35 +118,19 @@ const {
   openTasks,
 } = useInsights()
 
-const leadP50Prev = computed(() => percentile(valuesOf(completedPrev.value, leadDays), 50))
-
-const onTimeResults = computed(() =>
-  completed.value.map(metDueDate).filter((value): value is boolean => value !== null),
-)
-const onTimeRate = computed(() =>
-  onTimeResults.value.length ? onTimeResults.value.filter(Boolean).length / onTimeResults.value.length : null,
-)
+const onTimeRate = computed(() => (stats.value.with_due ? stats.value.on_time / stats.value.with_due : null))
 const onTimeCaption = computed(() =>
-  onTimeResults.value.length ? `${onTimeResults.value.length} with a due date` : 'No completed work had a due date',
+  stats.value.with_due ? `${stats.value.with_due} with a due date` : 'No completed work had a due date',
 )
 
 const flowSeries = computed(() => [
-  {
-    label: 'Created',
-    values: countPerBucket(
-      created.value.map((timeline) => timeline.created),
-      buckets.value,
-    ),
-  },
-  { label: 'Completed', values: completedSeries.value },
+  { label: 'Created', values: series.value.created },
+  { label: 'Completed', values: series.value.completed },
 ])
-const openTrendSeries = computed(() => [
-  { label: 'Open', values: openAtBucketEnds(timelines.value, buckets.value, now.value) },
-])
+const openTrendSeries = computed(() => [{ label: 'Open', values: series.value.open }])
+const total = computed(() => data.value?.total ?? 0)
 
 // -- Needs attention -------------------------------------------------------------
-const staleCutoff = computed(() => now.value - 14 * DAY_MS)
-const stale = computed(() => open.value.filter((task) => Date.parse(task.modified) < staleCutoff.value))
 const unassignedOpen = computed(() => open.value.filter((task) => !task.assignee))
 const topPriority = computed(() => priorities.value[priorities.value.length - 1] ?? '')
 const urgentUnassigned = computed(() =>
@@ -180,7 +148,7 @@ const attention = computed<BarRow[]>(() =>
     {
       key: 'stale',
       label: 'No update in 14 days',
-      value: stale.value.length,
+      value: data.value?.stale_open ?? 0,
       // The Tasks list has no "not updated since" filter to drill into.
       clickable: false,
     },

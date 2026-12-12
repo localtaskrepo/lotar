@@ -718,6 +718,123 @@ export interface TaskListResponse {
     positions?: Record<string, number>
 }
 
+/** `GET /api/insights` (DEV-1364): the Insights page's numbers, computed on the server. Times are epoch ms. */
+/** Any /api/tasks/list filter plus the period. */
+export interface InsightsQuery extends TaskListFilter {
+    /** 7d, 30d, 90d, 180d, 365d or all (default 30d); or `from` and `to` (YYYY-MM-DD, `to` included). */
+    period?: string
+    from?: string
+    to?: string
+    /** IANA time zone for days, weeks and months; default the server's. */
+    tz?: string
+}
+
+export interface InsightsRange {
+    start: number
+    end: number
+}
+
+export interface InsightsBucket extends InsightsRange {
+    /** Only part of the bucket lies inside the range. */
+    partial: boolean
+}
+
+/** An open task without history, comments or description. */
+export interface InsightsOpenTask {
+    id: string
+    title: string
+    status: string
+    priority: string
+    task_type: string
+    assignee?: string
+    /** Epoch ms. */
+    created: number
+    due_date?: string
+    /** From the server's day when it answered; absent without a (parseable) due date. */
+    due_bucket?: TaskDueBucket
+    effort?: string
+    /** Absent when empty. */
+    tags?: string[]
+    /** Work in progress only: its first move into a status that is neither the starting one nor done. */
+    started_at?: number
+}
+
+export interface InsightsCompletedTask {
+    id: string
+    title: string
+    assignee?: string
+    done_at: number
+    cycle_days?: number
+}
+
+export interface InsightsPeriodStats {
+    created: number
+    completed: number
+    lead_p50: number | null
+    cycle_p50: number | null
+    /** From 5 completed tasks on. */
+    cycle_p85: number | null
+    with_due: number
+    on_time: number
+    bugs_reported: number
+    bugs_fixed: number
+    bug_fix_p50: number | null
+    reopened: number
+}
+
+export interface InsightsSeries {
+    created: number[]
+    completed: number[]
+    bugs_reported: number[]
+    bugs_fixed: number[]
+    open: number[]
+    open_bugs: number[]
+}
+
+/** Completed tasks of one group; `key` is `""` for none. */
+export interface InsightsGroup {
+    key: string
+    count: number
+    series: number[]
+    cycle_p50: number | null
+}
+
+export interface InsightsCount {
+    key: string
+    count: number
+}
+
+export interface InsightsResponse {
+    total: number
+    /** When the server's local day ends (epoch ms): the open tasks' due buckets change then. */
+    server_day_end: number
+    range: InsightsRange
+    /** None for all time. */
+    previous?: InsightsRange
+    unit: 'day' | 'week' | 'month'
+    buckets: InsightsBucket[]
+    open: InsightsOpenTask[]
+    /** Open tasks not changed for 14 days. */
+    stale_open: number
+    /** Completed in `range`, newest first. */
+    completed: InsightsCompletedTask[]
+    bug_types: string[]
+    current: InsightsPeriodStats
+    previous_stats?: InsightsPeriodStats
+    series: InsightsSeries
+    /** Cycle times of the completed tasks in bins: <1d, 1-3d, 3-7d, 1-2w, 2-4w, 1-3mo, 3mo+. */
+    cycle_histogram: number[]
+    completed_by: {
+        task_type: InsightsGroup[]
+        priority: InsightsGroup[]
+        assignee: InsightsGroup[]
+        project: InsightsGroup[]
+    }
+    time_in_status: Array<{ status: string; days: number; share: number }>
+    /** History entries and comments per actor in `range`; `""` for none. */
+    activity: InsightsCount[]
+}
+
 export interface SprintBacklogItem {
     id: string
     title: string

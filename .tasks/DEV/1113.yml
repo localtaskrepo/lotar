@@ -1,11 +1,10 @@
 title: 'Check: merge waits behind a merge agent stop after DEV-1077 ships'
-status: HelpNeeded
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-06T21:11:56.779595+00:00
-modified: 2026-12-14T20:33:21.272472+00:00
+modified: 2026-12-14T20:34:58.815656+00:00
 due_date: 2026-12-13
 relationships:
   depends_on:
@@ -57,8 +56,24 @@ comments:
     choice:
     - lock
     note: (answered in INBOX-3748)
+- date: 2026-12-14T20:34:47.731024+00:00
+  author: claude
+  text: |-
+    Filed the lock fix as [STD-985](https://standards.pyxzl.net/task/STD-985), as you answered (lock); this check is done.
+
+    - STD-985: standards' `npm run check` / `npm test` takes the machine's check lock itself, like lotar's `scripts/check-lock.mjs`; the one remaining miss (STD-822, 12-09) is its evidence.
+    - Everything else DEV-1113 checked passed on 0.16.15 (see comment of 2026-12-13). No files changed here.
+  report:
+    checks:
+    - command: lock waits since 2026-12-08 (all repos' agent logs)
+      result: passed
+      reason: 0 of 13 held by a merge agent
+    - command: merge agents' full checks under lotar agent check-lock
+      result: failed
+      reason: STD-822 once outside, moved to STD-985
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae324c49cdfa28494a325ae0a9ac13840bea1f0731c035a8df606d0df9c1add4d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a084ee34157cfef7bf936ceaafffcff82eacfaca3386d27aa8c6ca7ad25d5cf
 description: 'DEV-1077 makes a merge agent hold the machine''s check lock only while a check runs (`lotar agent check-lock -- <check>`). Check once it ships in a release and is installed: lock waits whose holder is ''the merge agent of …'' stop (were 129 of 562); waits name ''the check `…`'' instead and are short. Merge agents'' comments show their checks ran through `lotar agent check-lock`; none ran its full suite outside the lock.'
 history:
 - at: 2026-12-06T21:12:03.506083+00:00
@@ -100,3 +115,23 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
+- at: 2026-12-14T20:34:20.414539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T20:34:24.692243+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2a084ee34157cfef7bf936ceaafffcff82eacfaca3386d27aa8c6ca7ad25d5cf
+- at: 2026-12-14T20:34:58.815656+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

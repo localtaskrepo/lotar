@@ -47,28 +47,21 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { TaskDTO } from '../../../api/types'
-import { cycleDays, formatDays, parseDue, type StatusTimeline } from '../../../utils/insightsMetrics'
+import { formatDays, parseDue } from '../../../utils/insightsMetrics'
 import ChartCard from '../ChartCard.vue'
 import { dayFormat, fmt, formatDue, useInsights } from '../insightsContext'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 
-const { me, priorities, periodLabel, completion, open, completed, overdue, dueSoon, wip, openTasks, openTask } =
-  useInsights()
+const { me, priorities, periodLabel, open, completed, overdue, dueSoon, wip, openTasks, openTask } = useInsights()
 
-const isMine = (task: TaskDTO) => !!me.value && task.assignee === me.value
+const isMine = (task: { assignee?: string }) => !!me.value && task.assignee === me.value
 const myOpen = computed(() => open.value.filter(isMine))
-const myWip = computed(() => wip.value.filter((timeline) => isMine(timeline.task)))
+const myWip = computed(() => wip.value.filter(isMine))
 const myOverdue = computed(() => overdue.value.filter(isMine))
 const myDueSoon = computed(() => dueSoon.value.filter(isMine))
-const myCompleted = computed(() =>
-  completed.value
-    .filter(
-      (timeline): timeline is StatusTimeline & { doneAt: number } => timeline.doneAt !== null && isMine(timeline.task),
-    )
-    .sort((a, b) => b.doneAt - a.doneAt),
-)
+// The server lists completed work newest first.
+const myCompleted = computed(() => completed.value.filter(isMine))
 
 const priorityRank = computed(() => new Map(priorities.value.map((label, index) => [label.toLowerCase(), index])))
 const MY_OPEN_COLUMNS = [
@@ -88,7 +81,7 @@ const myOpenRows = computed<TaskTableRow[]>(() =>
       id: task.id,
       title: task.title,
       cells: { status: task.status, priority: task.priority, due: formatDue(task.due_date) },
-      alert: completion.isTaskOverdue(task) ? ['due'] : [],
+      alert: task.due_bucket === 'overdue' ? ['due'] : [],
     })),
 )
 const MY_COMPLETED_COLUMNS = [
@@ -96,12 +89,12 @@ const MY_COMPLETED_COLUMNS = [
   { key: 'cycle', label: 'Cycle time', numeric: true },
 ]
 const myCompletedRows = computed<TaskTableRow[]>(() =>
-  myCompleted.value.map((timeline) => ({
-    id: timeline.task.id,
-    title: timeline.task.title,
+  myCompleted.value.map((task) => ({
+    id: task.id,
+    title: task.title,
     cells: {
-      done: dayFormat.format(timeline.doneAt),
-      cycle: formatDays(cycleDays(timeline)),
+      done: dayFormat.format(task.done_at),
+      cycle: formatDays(task.cycle_days),
     },
   })),
 )

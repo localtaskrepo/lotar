@@ -67,6 +67,14 @@ const ENDPOINTS: readonly EndpointBudget[] = [
     },
     { label: 'last 50 jobs', path: '/api/jobs?limit=50', ms: 100, kb: 100, ticket: 'DEV-1337' },
     {
+        // DEV-1364: the Insights page's numbers instead of every task with its history (5.2 MB on standards).
+        label: 'insights, one project',
+        path: `/api/insights?project=${TRACKED_PROJECT}&period=30d&tz=UTC`,
+        ms: 300,
+        kb: 200,
+        ticket: 'DEV-1364',
+    },
+    {
         label: 'activity feed, 50',
         path: '/api/activity/feed?limit=50',
         ms: 300,

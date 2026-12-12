@@ -147,10 +147,11 @@ export const PAGES: readonly PageBudget[] = [
         label: 'insights',
         path: `/insights?project=${TRACKED_PROJECT}`,
         data: '.insights-panel:not(.insights-panel--refreshing)',
-        dataRequest: '/api/tasks/list',
+        // DEV-1364: one `/api/insights` answer instead of every task with its history.
+        dataRequest: '/api/insights',
         firstDataMs: 1_000,
         requests: 10,
-        ticket: 'DEV-1359',
+        ticket: 'DEV-1364',
     },
     {
         label: 'agents',

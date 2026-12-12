@@ -405,6 +405,255 @@
         }
       }
     },
+    "/api/insights": {
+      "get": {
+        "summary": "Insights",
+        "description": "What the Insights page shows for the tasks the /api/tasks/list filters match, aggregated on the server so the page does not download every task's history (DEV-1364): open tasks as slim rows, tasks completed in range, counts and durations for the range and the one before it, per-bucket series, the cycle-time histogram, completions by type, priority, assignee and project, time in status, and activity per actor. A bad period, date or time zone is a 400.",
+        "parameters": [
+          {
+            "name": "deletion",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "deleted",
+                "all"
+              ],
+              "default": "active"
+            },
+            "description": "Same lifecycle visibility as /api/tasks/list; deleted tasks are excluded by default."
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no",
+                "yes",
+                "all"
+              ],
+              "default": "no"
+            },
+            "description": "Same archive visibility as /api/tasks/list; archived tasks are excluded by default."
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Project prefix"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "CSV of statuses; validated against project config."
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "CSV of priorities; validated against project config."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "CSV of types; validated against project config."
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "CSV of tags."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Free-text search: every word must match in any order; supports \"quoted phrases\", -word exclusions, field scopes such as title:login, /regex/ terms and typo tolerance (docs/help/list.md#search-text). An invalid pattern returns 400."
+          },
+          {
+            "name": "sprints",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "CSV of positive sprint IDs. Invalid entries return 400."
+          },
+          {
+            "name": "releases",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "CSV of release selectors: none, an id (3 or #3), a label, or a version or version range (0.15, >=0.15 <0.16). Returns tasks in any of the selected releases (DEV-393)."
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Assignee filter (supports @me; use __none__ for unassigned tasks). Unresolvable @me returns 400."
+          },
+          {
+            "name": "due",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today",
+                "soon",
+                "later",
+                "overdue"
+              ]
+            },
+            "description": "Smart filter on due date; same buckets as /api/tasks/list. Blank explicit values and invalid values return 400."
+          },
+          {
+            "name": "recent",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*[dDwW]$"
+            },
+            "description": "Smart filter: only tasks modified in the last N days or weeks (e.g. 7d, 30d, 2w). Blank explicit values and invalid values return 400."
+          },
+          {
+            "name": "needs",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Smart filter CSV: tasks missing the listed fields (effort, due). Blank explicit values and invalid entries return 400."
+          },
+          {
+            "name": "has",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Smart filter CSV: keep tasks carrying every listed kind (attachment, image, link, tag, question: an unanswered question comment; plurals accepted). Blank explicit values and invalid entries return 400."
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Agent job state CSV (running, queued, waiting, paused): keep tasks an agent job works on in any listed state. running includes jobs that ask a question or are paused; queued includes jobs waiting for prerequisites; waiting is a running job that asks a question; paused is a job the load supervisor stopped or a paused job's retry in the queue. Blank explicit values and invalid entries return 400."
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filters and search text in the web search-box syntax, the same as `lotar list` (e.g. `status:todo,inprogress prio:high has:tag area=billing affects>=0.13 \"login redirect\"`). Version fields compare with <, <=, >, >= and =, ^, ~ ranges; comparisons of one field add up. Added to the other parameters: list filters add up, single values replace. Malformed terms return 400."
+          },
+          {
+            "name": "due_within",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Smart filter: tasks due from today through today + N days, inclusive (0 = due today). Invalid values return 400."
+          },
+          {
+            "name": "effort_min",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Keep tasks whose effort is at least this, inclusive (e.g. 2h, 1d, 3pt). Time and points never compare with each other; tasks without an effort are left out. Invalid values return 400."
+          },
+          {
+            "name": "effort_max",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Keep tasks whose effort is at most this, inclusive (e.g. 4h, 1d, 5pt). Time and points never compare with each other; tasks without an effort are left out. Invalid values return 400."
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "7d",
+                "30d",
+                "90d",
+                "180d",
+                "365d",
+                "all"
+              ],
+              "default": "30d"
+            },
+            "description": "Range ending now; `all` starts at the oldest matching task."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Custom range start, YYYY-MM-DD in `tz`; needs `to` and replaces `period`."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Custom range end day, inclusive, YYYY-MM-DD in `tz`; needs `from`."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "IANA time zone for day, week and month buckets (default the server's). An unknown zone is a 400."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Insights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeInsightsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "post": {
         "summary": "Create agent job",
@@ -11101,6 +11350,465 @@
               "key"
             ]
           }
+        ]
+      },
+      "InsightsRange": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "description": "Epoch ms"
+          },
+          "end": {
+            "type": "integer",
+            "description": "Epoch ms"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "InsightsBucket": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer"
+          },
+          "end": {
+            "type": "integer"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "Only part of the bucket lies inside the range."
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "partial"
+        ]
+      },
+      "InsightsOpenTask": {
+        "description": "An open task, slimmed to what the page lists and counts: no history, comments, description or completion policy.",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "task_type": {
+            "$ref": "#/components/schemas/TaskType"
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "created": {
+            "type": "integer",
+            "description": "Epoch ms"
+          },
+          "due_date": {
+            "type": "string"
+          },
+          "due_bucket": {
+            "type": "string",
+            "enum": [
+              "overdue",
+              "today",
+              "soon",
+              "later"
+            ],
+            "description": "From the server's day when it answered; absent without a (parseable) due date."
+          },
+          "effort": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Absent when empty."
+          },
+          "started_at": {
+            "type": "integer",
+            "description": "Work in progress only (started and not moved back to the starting status): its first move into a status that is neither the starting one nor done, epoch ms."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "priority",
+          "task_type",
+          "created"
+        ]
+      },
+      "InsightsCompletedTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "done_at": {
+            "type": "integer"
+          },
+          "cycle_days": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "done_at"
+        ]
+      },
+      "InsightsPeriodStats": {
+        "description": "Counts and durations for one range.",
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer"
+          },
+          "completed": {
+            "type": "integer"
+          },
+          "lead_p50": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Median days from creation to done."
+          },
+          "cycle_p50": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Median days from start of work to done."
+          },
+          "cycle_p85": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "85th percentile of the cycle time, from 5 completed tasks on."
+          },
+          "with_due": {
+            "type": "integer"
+          },
+          "on_time": {
+            "type": "integer"
+          },
+          "bugs_reported": {
+            "type": "integer"
+          },
+          "bugs_fixed": {
+            "type": "integer"
+          },
+          "bug_fix_p50": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reopened": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "completed",
+          "lead_p50",
+          "cycle_p50",
+          "cycle_p85",
+          "with_due",
+          "on_time",
+          "bugs_reported",
+          "bugs_fixed",
+          "bug_fix_p50",
+          "reopened"
+        ]
+      },
+      "InsightsSeries": {
+        "description": "Per-bucket counts in the current range; `open` counts open tasks at each bucket's end (or now).",
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "completed": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "bugs_reported": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "bugs_fixed": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "open_bugs": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "created",
+          "completed",
+          "bugs_reported",
+          "bugs_fixed",
+          "open",
+          "open_bugs"
+        ]
+      },
+      "InsightsGroup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "cycle_p50": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "count",
+          "series",
+          "cycle_p50"
+        ]
+      },
+      "InsightsCompletedBy": {
+        "description": "Tasks completed in range per dimension, largest first; an empty key stands for none.",
+        "type": "object",
+        "properties": {
+          "task_type": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsGroup"
+            }
+          },
+          "priority": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsGroup"
+            }
+          },
+          "assignee": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsGroup"
+            }
+          },
+          "project": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsGroup"
+            }
+          }
+        },
+        "required": [
+          "task_type",
+          "priority",
+          "assignee",
+          "project"
+        ]
+      },
+      "InsightsStatusTime": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "days": {
+            "type": "number"
+          },
+          "share": {
+            "type": "number",
+            "description": "Share of the completed tasks that passed through the status."
+          }
+        },
+        "required": [
+          "status",
+          "days",
+          "share"
+        ]
+      },
+      "InsightsCount": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ]
+      },
+      "InsightsResponse": {
+        "description": "The Insights page's numbers, computed on the server from every matching task's history (DEV-1364). Times are epoch milliseconds.",
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Tasks the filters match."
+          },
+          "server_day_end": {
+            "type": "integer",
+            "description": "When the server's local day ends (epoch ms): the open tasks' due buckets change then."
+          },
+          "range": {
+            "$ref": "#/components/schemas/InsightsRange"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/InsightsRange"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ]
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsBucket"
+            }
+          },
+          "open": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsOpenTask"
+            }
+          },
+          "stale_open": {
+            "type": "integer",
+            "description": "Open tasks not changed for 14 days."
+          },
+          "completed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsCompletedTask"
+            },
+            "description": "Completed in range, newest first."
+          },
+          "bug_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "current": {
+            "$ref": "#/components/schemas/InsightsPeriodStats"
+          },
+          "previous_stats": {
+            "$ref": "#/components/schemas/InsightsPeriodStats"
+          },
+          "series": {
+            "$ref": "#/components/schemas/InsightsSeries"
+          },
+          "cycle_histogram": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "Cycle times in the bins <1d, 1–3d, 3–7d, 1–2w, 2–4w, 1–3mo, 3mo+."
+          },
+          "completed_by": {
+            "$ref": "#/components/schemas/InsightsCompletedBy"
+          },
+          "time_in_status": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsStatusTime"
+            }
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsCount"
+            },
+            "description": "History entries and comments per actor in range."
+          }
+        },
+        "required": [
+          "total",
+          "server_day_end",
+          "range",
+          "unit",
+          "buckets",
+          "open",
+          "stale_open",
+          "completed",
+          "bug_types",
+          "current",
+          "series",
+          "cycle_histogram",
+          "completed_by",
+          "time_in_status",
+          "activity"
+        ]
+      },
+      "EnvelopeInsightsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/InsightsResponse"
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "AgentUsageReport": {

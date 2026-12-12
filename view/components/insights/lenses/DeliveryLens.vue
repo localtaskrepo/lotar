@@ -25,7 +25,7 @@
       class="span-2"
       title="Throughput"
       :subtitle="`Tasks completed per ${bucketUnit}`"
-      :empty="!completed.length"
+      :empty="!stats.completed"
     >
       <template #actions>
         <label class="toolbar-field">
@@ -51,7 +51,7 @@
     <ChartCard
       title="Cycle time distribution"
       subtitle="Work completed in the period"
-      :empty="!cycleValues.length"
+      :empty="!cycleMeasured"
       empty-text="No completed work with a recorded start."
     >
       <ColumnChart
@@ -88,43 +88,29 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { TaskDTO } from '../../../api/types'
-import {
-  countBy,
-  countPerBucket,
-  cycleDays,
-  durationHistogram,
-  formatDays,
-  percentile,
-  timeInStatus,
-  unitsIn,
-} from '../../../utils/insightsMetrics'
-import { projectOf } from '../../../utils/text'
+import type { InsightsGroup } from '../../../api/types'
+import { DURATION_BIN_LABELS, formatDays, unitsIn } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
 import type { BarRow } from '../insightsTypes'
 import ChartCard from '../ChartCard.vue'
 import ColumnChart, { type ColumnSeries } from '../ColumnChart.vue'
-import { fmt, pct, useInsights, valuesOf } from '../insightsContext'
+import { fmt, pct, useInsights } from '../insightsContext'
 import SeriesTable from '../SeriesTable.vue'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 
 const {
+  data,
   project,
   range,
   prevRange,
-  buckets,
   bucketLabels,
   bucketPartial,
   bucketUnit,
-  lookup,
-  timelines,
-  completed,
-  completedPrev,
+  stats,
+  prevStats,
+  series,
   wip,
-  completedSeries,
-  leadP50,
-  cycleP85,
   startedDays,
   delta,
   durationDelta,
@@ -132,15 +118,19 @@ const {
 } = useInsights()
 
 // -- Speed -----------------------------------------------------------------------
-const cycleValues = computed(() => valuesOf(completed.value, cycleDays))
-const cycleP50 = computed(() => percentile(cycleValues.value, 50))
-const cycleP50Prev = computed(() => percentile(valuesOf(completedPrev.value, cycleDays), 50))
-const cycleHistogram = computed(() => durationHistogram(cycleValues.value))
-const cycleBinLabels = computed(() => cycleHistogram.value.map((bin) => bin.label))
-const cycleBinSeries = computed(() => [{ label: 'Tasks', values: cycleHistogram.value.map((bin) => bin.count) }])
+const cycleP50 = computed(() => stats.value.cycle_p50)
+const cycleP50Prev = computed(() => prevStats.value.cycle_p50)
+const cycleP85 = computed(() => stats.value.cycle_p85)
+const leadP50 = computed(() => stats.value.lead_p50)
+const cycleHistogram = computed(() => data.value?.cycle_histogram ?? [])
+const cycleMeasured = computed(() => cycleHistogram.value.some((count) => count > 0))
+const cycleBinLabels = DURATION_BIN_LABELS
+const cycleBinSeries = computed(() => [{ label: 'Tasks', values: cycleHistogram.value }])
 /** Per whole day/week/month in the range (partial buckets don't dilute it). */
-const throughputPerUnit = computed(() => completed.value.length / unitsIn(range.value, bucketUnit.value))
-const throughputPerUnitPrev = computed(() => completedPrev.value.length / unitsIn(prevRange.value, bucketUnit.value))
+const throughputPerUnit = computed(() => stats.value.completed / unitsIn(range.value, bucketUnit.value))
+const throughputPerUnitPrev = computed(() =>
+  prevRange.value ? prevStats.value.completed / unitsIn(prevRange.value, bucketUnit.value) : 0,
+)
 
 // -- Throughput split ("what did we spend capacity on?") ----------------------------
 type SplitKey = 'none' | 'type' | 'priority' | 'assignee' | 'project'
@@ -153,36 +143,32 @@ const SPLIT_OPTIONS: Array<{ value: SplitKey; label: string }> = [
 ]
 const throughputSplit = ref<SplitKey>('none')
 const splitOptions = computed(() => SPLIT_OPTIONS.filter((option) => option.value !== 'project' || !project.value))
-function splitValue(task: TaskDTO, key: SplitKey): string {
-  if (key === 'type') return task.task_type || '(none)'
-  if (key === 'priority') return task.priority || '(none)'
-  if (key === 'assignee') return task.assignee || 'Unassigned'
-  return projectOf(task.id)
+function splitGroups(key: Exclude<SplitKey, 'none'>): InsightsGroup[] {
+  const by = data.value?.completed_by
+  if (!by) return []
+  return key === 'type' ? by.task_type : by[key]
 }
 const throughputSeries = computed<ColumnSeries[]>(() => {
   const key = throughputSplit.value
-  if (key === 'none') return [{ label: 'Completed', values: completedSeries.value }]
+  if (key === 'none') return [{ label: 'Completed', values: series.value.completed }]
   // The four largest groups keep their own colour; the rest fold into Other.
-  const totals = countBy(
-    completed.value.map((timeline) => timeline.task),
-    (task) => splitValue(task, key),
-  )
-  const top = totals.slice(0, totals.length > 4 ? 3 : 4).map((entry) => entry.key)
-  const doneAtFor = (keep: (group: string) => boolean) =>
-    countPerBucket(
-      completed.value.filter((timeline) => keep(splitValue(timeline.task, key))).map((timeline) => timeline.doneAt),
-      buckets.value,
+  const groups = splitGroups(key)
+  const top = groups.slice(0, groups.length > 4 ? 3 : 4)
+  const blank = key === 'assignee' ? 'Unassigned' : '(none)'
+  const result: ColumnSeries[] = top.map((group) => ({ label: group.key || blank, values: group.series }))
+  const rest = groups.slice(top.length)
+  if (rest.length) {
+    const values = bucketLabels.value.map((_, index) =>
+      rest.reduce((sum, group) => sum + (group.series[index] ?? 0), 0),
     )
-  const series: ColumnSeries[] = top.map((group) => ({ label: group, values: doneAtFor((value) => value === group) }))
-  if (totals.length > top.length) {
-    series.push({ label: 'Other', muted: true, values: doneAtFor((value) => !top.includes(value)) })
+    result.push({ label: 'Other', muted: true, values })
   }
-  return series
+  return result
 })
 
 // -- Where time goes -----------------------------------------------------------------
 const statusTimes = computed<BarRow[]>(() =>
-  timeInStatus(timelines.value, range.value, lookup).map((entry) => ({
+  (data.value?.time_in_status ?? []).map((entry) => ({
     key: entry.status,
     label: entry.status,
     value: entry.days,
@@ -199,7 +185,7 @@ const AGING_COLUMNS = [
 ]
 const agingRows = computed<TaskTableRow[]>(() =>
   wip.value
-    .map((timeline) => ({ task: timeline.task, age: startedDays(timeline) }))
+    .map((task) => ({ task, age: startedDays(task) }))
     .sort((a, b) => b.age - a.age)
     .map(({ task, age }) => ({
       id: task.id,

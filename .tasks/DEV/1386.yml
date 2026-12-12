@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-14T19:18:42.796612+00:00
+modified: 2026-12-14T20:38:49.188640+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
@@ -378,6 +378,49 @@ comments:
       - Re-asked because step lotar moved to 2cf6d271c (tracked in STD-978).
       - The memory peak fix is tracked in DEV-1387, waiting on DEV-1392 (v0.16.18).
       - Re-parking as Blocked with tag waits and cleared assignee.
+- date: 2026-12-14T20:36:46.669999+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `e6a9abaa9`, `step lotar` at `a2bf8755a`.'
+- date: 2026-12-14T20:36:47.353948+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-14T20:37:59.201026+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Leave the live check open until the standards server has a full day of uptime on v0.16.17.
+
+    - Same answer as `DEV-1386` #9, #13, #16, #19, #22 and #25 (`INBOX-3754`, `INBOX-3768`, `INBOX-3770`, `INBOX-3772`, `INBOX-3775`, `INBOX-3777`): `v0.16.17` started `2026-12-13 20:49Z` (`DEV-1390` #6), so the 24-hour threshold is `2026-12-14 20:50Z` (~12 min away).
+    - Re-asked because `step lotar` moved to `a2bf8755a` (tracked in `STD-978`).
+    - The memory peak fix is tracked in `DEV-1387`, waiting on `DEV-1392` (`v0.16.18`).
+    - Re-parking as `Blocked` with tag `waits` and cleared assignee.
+  answer:
+    to: 2026-12-14T20:36:47.353948+00:00
+    choice:
+    - live-wait
+    note: |-
+      Leave the live check open until the standards server has a full day of uptime on v0.16.17.
+
+      - Same answer as `DEV-1386` #9, #13, #16, #19, #22 and #25 (`INBOX-3754`, `INBOX-3768`, `INBOX-3770`, `INBOX-3772`, `INBOX-3775`, `INBOX-3777`): `v0.16.17` started `2026-12-13 20:49Z` (`DEV-1390` #6), so the 24-hour threshold is `2026-12-14 20:50Z` (~12 min away).
+      - Re-asked because `step lotar` moved to `a2bf8755a` (tracked in `STD-978`).
+      - The memory peak fix is tracked in `DEV-1387`, waiting on `DEV-1392` (`v0.16.18`).
+      - Re-parking as `Blocked` with tag `waits` and cleared assignee.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 releases:
@@ -670,6 +713,28 @@ history:
     old: HelpNeeded
     new: Blocked
 - at: 2026-12-14T19:18:42.796612+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-14T20:36:47.930224+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-14T20:36:49.124113+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-14T20:38:28.520917+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-14T20:38:49.188640+00:00
   actor: triage
   changes:
   - field: assignee

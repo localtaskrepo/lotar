@@ -12,7 +12,7 @@ type ResponseWaitTarget = {
     waitForResponse(predicate: WaitForResponsePredicate, options?: { timeout?: number }): Promise<unknown>;
 };
 
-const insightsRequiredEndpoint = '/api/tasks/list';
+const insightsRequiredEndpoint = '/api/insights';
 
 function createOkResponsePredicate(endpoint: string): WaitForResponsePredicate {
     return (response) => response.url().includes(endpoint) && response.ok();

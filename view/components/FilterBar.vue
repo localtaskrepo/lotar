@@ -521,6 +521,8 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:value', v: Record<string, string>): void
   (e: 'task-selected', id: string): void
+  /** Once: saved filters are restored and the project list has settled the project (a lone one, an unknown one). */
+  (e: 'ready'): void
 }>()
 
 const query = ref('')
@@ -563,6 +565,14 @@ let searchBlurTimer: number | undefined
 let unmounted = false
 let filtersHydrated = false
 let pendingHydrationEmit = false
+let readyEmitted = false
+/** Emit `ready` after both the restore and the project list, once their filter emits have flushed. */
+async function emitReadyOnce() {
+  if (readyEmitted || !filtersHydrated || !projectsLoaded.value) return
+  readyEmitted = true
+  await nextTick()
+  if (!unmounted) emit('ready')
+}
 // Keys that have dedicated UI controls and must not fall through to the
 // custom-field map. Derived from the grammar so aliases stay in one place.
 // Grammar keys without a control of their own (DEV-230) travel with the
@@ -1061,6 +1071,7 @@ onMounted(async () => {
     (project.value && project.value !== (props.value?.project || '') && hasSingleProject.value)
   )
     emitFilter(true)
+  void emitReadyOnce()
 })
 
 onUnmounted(() => {
@@ -1075,6 +1086,7 @@ onMounted(async () => {
     await refresh()
   } finally {
     projectsLoaded.value = true
+    void emitReadyOnce()
   }
 })
 

@@ -48,13 +48,18 @@ function tileValue(page: Page, label: string) {
         .then((text) => text?.trim() ?? '');
 }
 
-function trackLists(page: Page) {
+/** The page's `/api/insights` requests (DEV-1364: it no longer loads the task list). */
+function trackQueries(page: Page) {
     const urls: string[] = [];
+    let lists = 0;
     page.on('request', (request) => {
-        if (new URL(request.url()).pathname === '/api/tasks/list') urls.push(request.url());
+        const { pathname } = new URL(request.url());
+        if (pathname === '/api/insights') urls.push(request.url());
+        if (pathname === '/api/tasks/list') lists += 1;
     });
     return {
         urls,
+        lists: () => lists,
         withProject: (value: string | null) =>
             urls.filter((url) => new URL(url).searchParams.get('project') === value).length,
     };
@@ -92,17 +97,63 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                 await withBrowser({}, async (context) => {
                     // Track before navigating so the very first query is seen.
                     const page = await context.newPage();
-                    const lists = trackLists(page);
+                    const lists = trackQueries(page);
                     await page.goto(`${server.url}/insights?project=BASE`, { waitUntil: 'domcontentloaded' });
                     await expect.poll(() => tileValue(page, 'Open')).toBe('1');
                     expect(lists.urls.length).toBeGreaterThan(0);
                     expect(lists.withProject('BASE')).toBe(lists.urls.length);
+                    expect(lists.lists()).toBe(0);
 
                     await page.getByRole('button', { name: 'Toggle filters', exact: true }).click();
                     await page.getByTestId('filter-project').selectOption('');
                     await expect.poll(() => tileValue(page, 'Open')).toBe('2');
                     expect(lists.withProject(null)).toBeGreaterThan(0);
                     expect(lists.withProject('FRESH')).toBe(0);
+                    await page.close();
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
+    it('asks once per visit: a lone project, and a saved filter with ?project= (DEV-1364)', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create();
+        try {
+            await seedTask(workspace, { project: 'ONE', title: 'Insights lone todo' });
+            await seedTask(workspace, { project: 'ONE', title: 'Insights lone doing', status: 'InProgress' });
+            const server = await startLotarServer(workspace);
+            try {
+                await withBrowser({}, async (context) => {
+                    const page = await context.newPage();
+                    const queries = trackQueries(page);
+                    // Waits until no request went out for `ms`.
+                    const settle = async (ms = 1_500) => {
+                        let seen = -1;
+                        while (seen !== queries.urls.length) {
+                            seen = queries.urls.length;
+                            await page.waitForTimeout(ms);
+                        }
+                    };
+                    await page.goto(`${server.url}/insights`, { waitUntil: 'domcontentloaded' });
+                    await expect.poll(() => tileValue(page, 'Open')).toBe('2');
+                    await settle();
+                    expect(queries.urls).toHaveLength(1);
+                    expect(queries.withProject('ONE')).toBe(1);
+
+                    // A saved Status filter, restored on the next visit to ?project=ONE.
+                    await page.evaluate(() => {
+                        const saved = JSON.parse(localStorage.getItem('lotar.insights.filter') ?? '{}');
+                        localStorage.setItem('lotar.insights.filter', JSON.stringify({ ...saved, status: 'Todo' }));
+                    });
+                    queries.urls.length = 0;
+                    await page.goto(`${server.url}/insights?project=ONE`, { waitUntil: 'domcontentloaded' });
+                    await expect.poll(() => tileValue(page, 'Open')).toBe('1');
+                    await settle();
+                    expect(queries.urls).toHaveLength(1);
+                    expect(new URL(queries.urls[0]!).searchParams.get('status')).toBe('Todo');
                     await page.close();
                 });
             } finally {
@@ -246,8 +297,8 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                     let release!: () => void;
                     const held = new Promise<void>((resolve) => (release = resolve));
                     let heldOnce = false;
-                    await context.route('**/api/tasks/list**', async (route: Route) => {
-                        // Hold Insights' first task query (the first one the page makes).
+                    await context.route('**/api/insights**', async (route: Route) => {
+                        // Hold Insights' first query.
                         if (!heldOnce) {
                             heldOnce = true;
                             await held;
@@ -262,7 +313,7 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                     // Leave while Insights is still waiting for its data.
                     await page.getByRole('navigation').getByRole('link', { name: 'Sprints', exact: true }).click();
                     await page.waitForURL((url) => url.pathname === '/sprints');
-                    const finished = page.waitForResponse((response) => response.url().includes('/api/tasks/list'));
+                    const finished = page.waitForResponse((response) => response.url().includes('/api/insights'));
                     release();
                     await finished;
                     await page.waitForLoadState('networkidle');

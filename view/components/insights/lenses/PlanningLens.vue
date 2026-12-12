@@ -66,7 +66,7 @@
       class="span-2"
       title="Investment mix"
       :subtitle="`Completed work by type, ${periodLabel.toLowerCase()}`"
-      :empty="!completed.length"
+      :empty="!stats.completed"
     >
       <BarList :rows="completedByType" label="Completed tasks by type" />
     </ChartCard>
@@ -83,20 +83,8 @@ import { effortText, fmt, formatDue, rows, useInsights } from '../insightsContex
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 
-const {
-  now,
-  range,
-  periodLabel,
-  completion,
-  open,
-  completed,
-  overdue,
-  dueSoon,
-  noDueDate,
-  openByTag,
-  openTasks,
-  openTask,
-} = useInsights()
+const { data, now, range, periodLabel, open, stats, overdue, dueSoon, noDueDate, openByTag, openTasks, openTask } =
+  useInsights()
 
 const openEffortCaption = computed(
   () => `${effortTotals(open.value).estimated} of ${open.value.length} open tasks estimated`,
@@ -104,7 +92,7 @@ const openEffortCaption = computed(
 /** Matches the server's `needs=effort`: no effort value at all. */
 const unestimated = computed(() => open.value.filter((task) => !(task.effort ?? '').trim()))
 
-const weeklyThroughput = computed(() => completed.value.length / unitsIn(range.value, 'week'))
+const weeklyThroughput = computed(() => stats.value.completed / unitsIn(range.value, 'week'))
 const weeksToClear = computed(() => (weeklyThroughput.value > 0 ? open.value.length / weeklyThroughput.value : null))
 const forecastText = computed(() => {
   const weeks = weeksToClear.value
@@ -121,7 +109,7 @@ const forecastCaption = computed(() =>
 const dueOutlook = computed<BarRow[]>(() => {
   const counts = { overdue: 0, today: 0, soon: 0, later: 0 }
   for (const task of open.value) {
-    const bucket = completion.dueBucketFor(task)
+    const bucket = task.due_bucket
     if (bucket) counts[bucket] += 1
   }
   return [
@@ -140,7 +128,7 @@ function openDueBucket(key: string) {
 const upcoming = computed(() =>
   open.value
     .filter((task) => {
-      const bucket = completion.dueBucketFor(task)
+      const bucket = task.due_bucket
       if (bucket === 'overdue' || bucket === 'today' || bucket === 'soon') return true
       const due = parseDue(task.due_date)
       return due !== null && due <= now.value + 14 * DAY_MS
@@ -163,16 +151,13 @@ const upcomingRows = computed<TaskTableRow[]>(() =>
       priority: task.priority,
       assignee: task.assignee || '—',
     },
-    alert: completion.isTaskOverdue(task) ? ['due'] : [],
+    alert: task.due_bucket === 'overdue' ? ['due'] : [],
   })),
 )
 
 const completedByType = computed(() =>
   rows(
-    countBy(
-      completed.value.map((timeline) => timeline.task),
-      (task) => task.task_type,
-    ),
+    (data.value?.completed_by.task_type ?? []).map((group) => ({ key: group.key || '(none)', count: group.count })),
     '(none)',
     false,
   ),

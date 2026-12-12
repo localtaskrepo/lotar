@@ -8,6 +8,8 @@ import type {
     AgentJobCancelAllResponse,
     AgentUsageQuery,
     AgentUsageReport,
+    InsightsQuery,
+    InsightsResponse,
     AgentJobAnswerRequest,
     AgentJobCancelResponse,
     AgentJobCreateRequest,
@@ -505,6 +507,10 @@ export const api = {
     },
     agentUsage(params: AgentUsageQuery = {}): Promise<AgentUsageReport> {
         return get('/api/agent-usage', params)
+    },
+    /** The Insights page's numbers for the filters and period (DEV-1364). */
+    insights(params: InsightsQuery): Promise<InsightsResponse> {
+        return get('/api/insights', params)
     },
     runAgentJob(payload: AgentJobCreateRequest): Promise<AgentJobCreateResponse> {
         return post('/api/jobs', payload)

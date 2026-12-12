@@ -108,6 +108,34 @@ describe('FilterBar', () => {
         multi.unmount()
     })
 
+    it('says ready once, after the project list settled a lone project', async () => {
+        projectState.projectsRef!.value = []
+        let finishLoading = () => {}
+        projectState.refresh = () =>
+            new Promise<void>((resolve) => {
+                finishLoading = resolve
+            })
+        const log: string[] = []
+        const wrapper = mount(FilterBar, {
+            props: {
+                value: {},
+                emitProjectKey: true,
+                'onUpdate:value': (value: Record<string, string>) => log.push(`project=${value.project ?? ''}`),
+                onReady: () => log.push('ready'),
+            },
+        })
+        await flushPromises()
+        expect(log).not.toContain('ready')
+        projectState.projectsRef!.value = [{ name: 'solo', prefix: 'SOLO' }]
+        finishLoading()
+        await flushPromises()
+        // The lone project goes out before ready, so a page's first load already has it.
+        expect(log.filter((entry) => entry === 'ready')).toHaveLength(1)
+        expect(log.indexOf('project=SOLO')).toBeGreaterThanOrEqual(0)
+        expect(log.indexOf('project=SOLO')).toBeLessThan(log.indexOf('ready'))
+        wrapper.unmount()
+    })
+
     it('preserves incoming assignee when emitting after edits', async () => {
         const wrapper = mount(FilterBar, { props: { value: { assignee: '@me' } } })
         const search = findByPlaceholder(wrapper, 'Search')

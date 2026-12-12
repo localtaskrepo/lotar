@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-13T19:27:23.682214+00:00
-modified: 2026-12-14T17:38:21.271167+00:00
+modified: 2026-12-14T20:39:19.354648+00:00
 relationships:
   blocks:
   - DEV-1394
@@ -15,6 +15,7 @@ relationships:
   - DEV-1362
   - DEV-1356
   - DEV-1355
+  - DEV-1364
   parent: DEV-1335
 comments:
 - date: 2026-12-13T20:29:09.937235+00:00
@@ -234,4 +235,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1355"]}'
+- at: 2026-12-14T20:39:19.354648+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1364"]}'
 fix_provider: antigravity

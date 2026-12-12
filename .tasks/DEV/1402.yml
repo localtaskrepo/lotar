@@ -1,0 +1,109 @@
+title: 'Proposal: signal store: alarms record deduped signals outside git, reviews file one ticket per cause'
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-14T20:56:22.487998+00:00
+modified: 2026-12-14T20:56:30.854162+00:00
+relationships:
+  related:
+  - DEV-1353
+  - DEV-1368
+  - standards:STD-874
+  - standards:STD-954
+  - standards:STD-975
+comments:
+- date: 2026-12-14T20:56:29.334001+00:00
+  author: claude
+  text: |-
+    Build the signal store in lotar as described (store outside git, reviews file one ticket per cause, the 46 budget alarms superseded)?
+
+    Options:
+    - build: Build it as described (recommended)
+    - standards: Build it in the standards scripts instead
+    - no: Not now
+  question:
+    options:
+    - key: build
+      label: Build it as described
+    - key: standards
+      label: Build it in the standards scripts instead
+    - key: no
+      label: Not now
+      set:
+        status: WontDo
+    recommended: build
+description: |-
+  Right now every measurement an alarm takes becomes a ticket of its own. Budget alarms and repo-health findings grow the ticket count and git history with how much the agents work, not with how much needs fixing. The proposal: a signal store in lotar, outside git, that dedupes, counts and closes signals by itself. Reviews then file **one ticket per cause**. The owner asked for a more sensible way on 2026-12-14 in a staff thread ("is this effective how we're doing this? … If we need a system to support it we can set something up or even build it"), then chose "Proposal ticket".
+
+  ## The problem today
+
+  - **Budget alarms** (STD-874, `scripts/shares.ts` in standards): one investigation ticket for each open ticket over 3x its size class and over $5. 46 are open (STD-888 to STD-984, plus STD-760 and STD-773). They wait under the Epic STD-954 for the 12-15 cycle (owner 2026-12-12, STD-886: "cycle").
+  - About 14 of them are lotar tickets (DEV-1353 to DEV-1368), each at 3.0 to 3.2x. That is most likely one pattern, but it reads as 14 separate problems and would cost about 14 x $1.50 to investigate.
+  - **Repo health** (`scripts/repos.ts`): 507 health tickets filed in 7 days, 63 open, and daily bundles stacking up behind the start gate (STD-975, waiting for his answer).
+  - **Cost in git:** standards has 1,757 STD and 7,518 INBOX tickets, and 177 commits touched `.tasks` in the last 7 days. Every alarm adds a YAML file, history entries and links to its parent. STD-874, STD-886 and STD-954 alone are now 41 KB, mostly link lists.
+  - **Not the cause:** `lotar list` itself is still fast (0.4 s on standards). The cost is in git growth, in agents and reviews reading the piles, and in his attention.
+
+  ## Proposal
+
+  A ticket is the wrong shape for a measurement: a measurement should update in place, close by itself and be cheap to count.
+
+  - **Store:** `~/Library/Application Support/lotar/signals.sqlite` on MercuryX (`dirs::data_dir()`). It is outside every repo and included in Time Machine.
+    - Not `~/Library/Caches/lotar` (`queue_base_dir()`, where usage.json and the agent queue live): macOS may clear caches.
+    - One machine: all 24 standards schedules and the staff connector run on MercuryX. Another host would write through the lotar server.
+  - **Row:** `key` (e.g. `budget:ticket:DEV-1356`), `kind`, `repo`, `subject`, `value`, `first_seen`, `last_seen`, `count`, `open`/`resolved_at`, and a small JSON `detail`.
+    - The same key updates its row (count, last seen, value).
+    - A signal that wasn't recorded again in its kind's window resolves by itself.
+  - **Commands (sketch):**
+    - `lotar signal record <key> --kind <k> --subject <id> --value <n> [--detail <json>]`
+    - `lotar signal list [--kind] [--repo] [--open] --format json`
+    - `lotar signal summary --since 7d` (counts per kind and repo)
+    - `lotar signal resolve <key>`
+    - Generic, because lotar is public: any signal with a key, a subject and a value. Nothing specific to cost alarms.
+  - **Tickets only for work:** a signal never files a ticket by itself.
+    - The weekly finance review (budget) and the repo-health report group open signals by cause and file one ticket per cause with the evidence (`lotar signal list` output, keys). Example: "lotar jobs ~3x their class since 12-12, 14 tickets".
+    - Urgent breakage (red main, security) still files a High ticket at once, as today.
+  - **Surfaces:** the staff briefing and status dashboard (`src/lotar_api.rs`, `src/health.rs` in staff) show `lotar signal summary`: counts and trends, not a stream.
+  - **Migration:**
+    - `shares.ts` `overruns()` and the repo-health findings record signals instead of filing tickets.
+    - The 46 open budget alarms are imported as signals, then closed as Superseded into one investigation per cause. STD-954 closes.
+    - The STAF-134 stall alarm can follow later.
+
+  ## Alternatives considered
+
+  - **SQLite in standards scripts:** the same model, quicker to build, but only standards can use it.
+  - **One rolling ticket per repo per week:** fewer tickets, but the measurements still go into git, and every update is more history.
+  - **Alertmanager:** the right concepts (dedupe, group by, auto-resolve), but too heavy for one Mac.
+
+  ## Done when
+
+  - [ ] Owner approves (this ticket's question).
+  - [ ] `lotar signal` record/list/summary/resolve exist with tests, store in the data dir, documented in lotar's help.
+  - [ ] standards: `shares.ts` and `repos.ts` record signals; the finance and repo-health reviews file one ticket per cause.
+  - [ ] staff: the briefing and dashboard show the summary.
+  - [ ] The 46 open budget alarms are imported and superseded; STD-954 is closed.
+  - [ ] A week later: budget and health tickets filed per week drop from hundreds to a handful, and no outlier is missed (compare with `docs/evidence/finance.md`).
+tags:
+- proposal
+history:
+- at: 2026-12-14T20:56:23.085890+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353","DEV-1368"]}'
+- at: 2026-12-14T20:56:29.708209+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-874"]}'
+- at: 2026-12-14T20:56:30.281811+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-954"]}'
+- at: 2026-12-14T20:56:30.854162+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["standards:STD-975"]}'
