@@ -1,11 +1,10 @@
 title: 'Route around a held or failing provider: no waiting while a fallback has room, runner picked at start'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T08:15:18.654963+00:00
-modified: 2026-12-13T09:14:04.893123+00:00
+modified: 2026-12-13T09:17:07.986585+00:00
 relationships:
   related:
   - DEV-1356
@@ -14,6 +13,7 @@ relationships:
   - DEV-986
   - DEV-1382
   - DEV-833
+  - DEV-1347
 comments:
 - date: 2026-12-13T08:23:53.249205+00:00
   author: claude
@@ -94,8 +94,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49090044788, on `3ecbfccc82f8` before a clean rebase'
+- date: 2026-12-13T09:16:59.291742+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 669f1d4528c2136a47956424ae03e1f4ed12108d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a80a0301e821648a1b99697a6958ab62a8d4e58740c22cd00c3a4e78f00f9e
+releases:
+- 30
 description: |-
   Owner 2026-12-13 00:10 PST, chief of staff's picker: "All four, alarm first (Recommended)" (queue reliability, parts: staff stall alarm STAF-134, this, automatic hold for a failing provider, profiles in one place).
 
@@ -115,8 +127,6 @@ description: |-
   - [ ] Queue file entries keep the profile name, prompt and the run's own settings only (the queue worker resolves the rest when it takes the entry): checked, no change needed beyond the above.
   - [ ] Tests: a review queued under a 20 h hold starts on its fallback at once (queue file); a job waiting in memory whose profile is switched to another runner after enqueue starts on the new runner.
   - [ ] `docs/help/agent.md` (Provider usage holds) and `docs/help/config-reference.md` (usage_fallback) drop the 2 h rule.
-tags:
-- live-pending
 history:
 - at: 2026-12-13T08:15:19.547943+00:00
   actor: claude
@@ -187,3 +197,36 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-13T09:16:58.839276+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T09:16:59.538435+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T09:17:00.189201+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-13T09:17:01.748270+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T09:17:07.456520+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T09:17:07.986585+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''

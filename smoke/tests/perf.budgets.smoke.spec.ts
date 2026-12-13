@@ -121,7 +121,10 @@ async function timeRequest(url: string): Promise<{ ms: number; bytes: number }> 
     return { ms, bytes: body.byteLength };
 }
 
-/** The answer's size on the wire when the client accepts gzip, as a browser does. */
+/**
+ * The answer's size on the wire when the client accepts gzip, as a browser does. An answer that isn't gzipped
+ * rejects: an `expect` in the event handler would throw outside the promise and leave the test pending (DEV-1374).
+ */
 function gzipBytes(url: string): Promise<number> {
     return new Promise((resolve, reject) => {
         http.get(url, { headers: { 'Accept-Encoding': 'gzip' } }, (response) => {
@@ -130,8 +133,12 @@ function gzipBytes(url: string): Promise<number> {
                 bytes += chunk.byteLength;
             });
             response.on('end', () => {
-                expect(response.headers['content-encoding'], url).toBe('gzip');
-                resolve(bytes);
+                const encoding = response.headers['content-encoding'];
+                if (encoding === 'gzip') {
+                    resolve(bytes);
+                } else {
+                    reject(new Error(`${url} answered with content-encoding ${encoding ?? '(none)'}, expected gzip`));
+                }
             });
             response.on('error', reject);
         }).on('error', reject);

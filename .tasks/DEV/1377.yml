@@ -1,16 +1,16 @@
 title: MCP task_list has description omits sprint, which its enum offers
-status: Merging
+status: Done
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T07:22:12.477233+00:00
-modified: 2026-12-13T07:50:47.171949+00:00
+modified: 2026-12-13T09:16:55.407453+00:00
 relationships:
   depends_on:
   - DEV-1367
   related:
   - DEV-1367
+  - DEV-1347
 comments:
 - date: 2026-12-13T07:32:23.037566+00:00
   author: claude
@@ -56,8 +56,53 @@ comments:
     - Reran `rustfmt --edition 2024 --check` on both files (ok), `cargo nextest run -p lotar-lib --lib mcp` (75 passed) and the new test (passed). `worktree.ts create` ran clean.
     - Not rerun: `npm run lint`; the full suites run at merge. No UI changes, so no screenshots needed.
     - No findings, no tickets filed.
+- date: 2026-12-13T09:14:53.370802+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1377` is in `main`.
+
+    - Rebased `agent/DEV-1377` onto `main` (`a761773da0cc`): `326b3e7d5c8d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 17 min on `326b3e7d5c8d`: https://github.com/localtaskrepo/lotar/actions/runs/49089939700
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1377` onto `main` (`669f1d4528c2`): `9c7a9165a2bc`
+    - The CI run passed on `326b3e7d5c8d`, and the rebase onto `main` was clean: `9c7a9165a2bc` landed without a new run
+    - Fast-forwarded `main` to `9c7a9165a2bc`
+    - Amended the pending `.tasks` changes into the merged commit: `40446c56f054`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: b6642e3ff
+      what: DEV-1379 Config's Scope YAML box runs about 30 px past its card's right edge
+    - hash: 4ebb4bcc0
+      what: 'DEV-1378 Flaky smoke: ''shows a job another process runs live from its log'' fails alone about 1 in 8 runs: the running row never gets stable to click'
+    - hash: 669f1d452
+      what: 'DEV-1381 Route around a held or failing provider: no waiting while a fallback has room, runner picked at start'
+    - hash: 40446c56f
+      what: DEV-1377 MCP task_list has description omits sprint, which its enum offers
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089939700, on `326b3e7d5c8d` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089939700, on `326b3e7d5c8d` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089939700, on `326b3e7d5c8d` before a clean rebase'
+- date: 2026-12-13T09:16:47.205139+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 40446c56f054c47e7274b5cf537517fb975527fb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ecaafc576cdbbe07df53e170f1512973779af092cbbc82d933465b20efe86a0
+releases:
+- 30
 description: |-
   Found reviewing DEV-1367: `crates/lotar-lib/src/mcp/server/tools.rs` (make_task_list_tool, `has`) lists `sprint` in the enum, but the description still names only attachment, image, link, tag and question.
 
@@ -148,4 +193,43 @@ history:
     new: '@merge'
   - field: tags
     old: mcp, review-passed
+    new: mcp
+- at: 2026-12-13T09:14:54.664486+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: mcp
+    new: mcp, live-pending
+- at: 2026-12-13T09:16:46.288802+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T09:16:47.446196+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T09:16:48.195977+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: mcp, live-pending
+    new: mcp, live-closing
+- at: 2026-12-13T09:16:49.539906+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T09:16:54.838635+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T09:16:55.407453+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: mcp, live-closing
     new: mcp
