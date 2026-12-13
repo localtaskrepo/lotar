@@ -697,6 +697,33 @@ fn task_list_tool_description_documents_pagination() {
 }
 
 #[test]
+fn task_list_has_descriptions_name_every_has_value() {
+    let _lock = lock_var("LOTAR_TASKS_DIR");
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    seed_single_project_config(&tasks_dir);
+    set_tasks_dir_env(&tasks_dir);
+
+    let resp = dispatch(JsonRpcRequest { jsonrpc: "2.0".into(), id: Some(json!(1)), method: "tools/list".into(), params: json!({}) });
+    assert!(resp.error.is_none(), "tools/list failed: {:?}", resp.error);
+    let result = resp.result.expect("tools/list result");
+    let tools = result.get("tools").and_then(|v| v.as_array()).cloned().expect("tools array");
+    let task_list = tool_by_name(&tools, "task_list");
+    let has = task_list.pointer("/inputSchema/properties/has").expect("has property");
+    let has_description = has.get("description").and_then(Value::as_str).expect("has description");
+    let tool_csv = tool_description(task_list).split("has (CSV of ").nth(1).and_then(|rest| rest.split(')').next()).expect("tool description lists has values");
+    let values: Vec<&str> = has.pointer("/items/enum").and_then(Value::as_array).expect("has enum").iter().filter_map(Value::as_str).collect();
+    assert!(values.contains(&"sprint"), "has enum should offer sprint, got: {values:?}");
+    for value in values {
+        assert!(has_description.contains(value), "has description should name {value}, got: {has_description}");
+        assert!(tool_csv.split(',').any(|listed| listed == value), "task_list description should list has value {value}, got: {tool_csv}");
+    }
+
+    clear_tasks_dir_env();
+}
+
+#[test]
 fn tools_list_reports_enum_hints_with_single_project() {
     let _lock = lock_var("LOTAR_TASKS_DIR");
     let tmp = tempfile::tempdir().unwrap();

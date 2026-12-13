@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T08:15:18.654963+00:00
-modified: 2026-12-13T08:28:00.245176+00:00
+modified: 2026-12-13T09:14:04.893123+00:00
 relationships:
   related:
   - DEV-1356
@@ -63,6 +63,37 @@ comments:
     - Not rerun: that `a_queued_job_starts_on_the_runner_its_profile_names_now` fails on main. The old dispatch kept `pending.profile` (claude, full), so the test would stay queued as the fix comment says.
     - Note, not filed: when the profile no longer resolves, the job starts on its queued settings with no log line saying so. This matches "as before".
     - Tickets filed: none.
+- date: 2026-12-13T09:14:03.362785+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1381` is in `main`.
+
+    - Rebased `agent/DEV-1381` onto `main` (`a761773da0cc`): `3ecbfccc82f8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `3ecbfccc82f8`: https://github.com/localtaskrepo/lotar/actions/runs/49090044788
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1381` onto `main` (`4ebb4bcc0d97`): `d31e1b90d0fe`
+    - The CI run passed on `3ecbfccc82f8`, and the rebase onto `main` was clean: `d31e1b90d0fe` landed without a new run
+    - Fast-forwarded `main` to `d31e1b90d0fe`
+    - Amended the pending `.tasks` changes into the merged commit: `669f1d4528c2`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: b6642e3ff
+      what: DEV-1379 Config's Scope YAML box runs about 30 px past its card's right edge
+    - hash: 4ebb4bcc0
+      what: 'DEV-1378 Flaky smoke: ''shows a job another process runs live from its log'' fails alone about 1 in 8 runs: the running row never gets stable to click'
+    - hash: 669f1d452
+      what: 'DEV-1381 Route around a held or failing provider: no waiting while a fallback has room, runner picked at start'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49090044788, on `3ecbfccc82f8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49090044788, on `3ecbfccc82f8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49090044788, on `3ecbfccc82f8` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A01a80a0301e821648a1b99697a6958ab62a8d4e58740c22cd00c3a4e78f00f9e
 description: |-
@@ -84,6 +115,8 @@ description: |-
   - [ ] Queue file entries keep the profile name, prompt and the run's own settings only (the queue worker resolves the rest when it takes the entry): checked, no change needed beyond the above.
   - [ ] Tests: a review queued under a 20 h hold starts on its fallback at once (queue file); a job waiting in memory whose profile is switched to another runner after enqueue starts on the new runner.
   - [ ] `docs/help/agent.md` (Provider usage holds) and `docs/help/config-reference.md` (usage_fallback) drop the 2 h rule.
+tags:
+- live-pending
 history:
 - at: 2026-12-13T08:15:19.547943+00:00
   actor: claude
@@ -148,3 +181,9 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-13T09:14:04.893123+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
