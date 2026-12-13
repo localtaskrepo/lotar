@@ -1,11 +1,11 @@
 title: A review job's own 'Review:' comment counts as its verdict when the reviewer forgot the tag
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix-fable'
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-13T08:47:40.465049+00:00
+modified: 2026-12-13T09:51:48.488489+00:00
 relationships:
   blocks:
   - DEV-1372
@@ -471,6 +471,9 @@ comments:
     choice:
     - fix-fable
     note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the merge after the passed review stalled twice (07:36Z and 08:47Z); retry with the stronger profile.'
+- date: 2026-12-13T09:51:48.488489+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T08:47Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
@@ -795,3 +798,9 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, automation-limit-reached
     new: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, automation-limit-reached, retry-fix
+- at: 2026-12-13T09:51:43.640781+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

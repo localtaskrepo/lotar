@@ -226,6 +226,9 @@ pub enum OpenSessionError {
     StartTimedOut(String),
     /// Anything else: the agent's program, files and sockets.
     Other(String),
+    /// LoTaR's own side failed: the session is in use by another process, its harnessmux record couldn't be read or
+    /// written, or T3 Code's thread list didn't answer. Not the provider's failure (DEV-1383).
+    Local(String),
     /// The job was cancelled while its session started.
     Stopped,
 }
@@ -233,8 +236,20 @@ pub enum OpenSessionError {
 impl std::fmt::Display for OpenSessionError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotResumable(message) | Self::StartTimedOut(message) | Self::Other(message) => f.write_str(message),
+            Self::NotResumable(message) | Self::StartTimedOut(message) | Self::Other(message) | Self::Local(message) => f.write_str(message),
             Self::Stopped => f.write_str("the job was cancelled while its session started"),
+        }
+    }
+}
+
+impl OpenSessionError {
+    /// The failure to count against the session's provider (DEV-1382): the agent's program or socket failing, or its
+    /// start outlasting the limit. A session that can only not be resumed, LoTaR's own failures and a cancel don't
+    /// count (DEV-1383).
+    pub fn provider_failure(&self) -> Option<&str> {
+        match self {
+            Self::StartTimedOut(message) | Self::Other(message) => Some(message),
+            Self::NotResumable(_) | Self::Local(_) | Self::Stopped => None,
         }
     }
 }
@@ -404,7 +419,7 @@ pub fn open_session(
                 && let Ok(mut record) = registry.load(name)
             {
                 record.state = harnessmux::SessionState::Idle;
-                registry.save(&record).map_err(|err| OpenSessionError::Other(err.to_string()))?;
+                registry.save(&record).map_err(|err| OpenSessionError::Local(err.to_string()))?;
             }
         }
         if resume {
@@ -430,7 +445,7 @@ pub fn open_session(
                     })
                 })
             };
-            let save = |record: &harnessmux::SessionRecord| registry.save(record).map_err(|err| OpenSessionError::Other(err.to_string()));
+            let save = |record: &harnessmux::SessionRecord| registry.save(record).map_err(|err| OpenSessionError::Local(err.to_string()));
             let Ok(mut record) = registry.load(name) else { return resume(registry.clone()).await };
             let without_thread = t3_session_without_thread(&record);
             // harnessmux looks for a thread the last launch may have made when that launch was asked for, or, in a
@@ -458,7 +473,7 @@ pub fn open_session(
                     None if same_launch(&record.profile, &profile) => return Ok(session),
                     None => {
                         let _ = session.close().await;
-                        return Err(OpenSessionError::Other(format!(
+                        return Err(OpenSessionError::Local(format!(
                             "T3 Code's thread list couldn't be read within {}s, so LoTaR can't tell whether the session's last launch made a thread. It starts none: on this job's provider it could be a second thread, on the last launch's provider T3 Code may refuse it again. Run the job again once `t3 thread list` answers.",
                             T3_THREAD_LOOKUP.as_secs()
                         )));
@@ -466,7 +481,7 @@ pub fn open_session(
                     Some(false) => {}
                 }
                 let _ = session.close().await;
-                record = registry.load(name).map_err(|err| OpenSessionError::Other(err.to_string()))?;
+                record = registry.load(name).map_err(|err| OpenSessionError::Local(err.to_string()))?;
                 record.state = harnessmux::SessionState::Idle;
             }
             if without_thread {
@@ -479,9 +494,9 @@ pub fn open_session(
         if let Ok(existing) = registry.load(name)
             && let Some(pid) = session_owner(&registry, &existing)
         {
-            return Err(OpenSessionError::Other(format!("the session {name} is in use by process {pid}; close it with `harnessmux close {name}`")));
+            return Err(OpenSessionError::Local(format!("the session {name} is in use by process {pid}; close it with `harnessmux close {name}`")));
         }
-        registry.remove(name).map_err(|err| OpenSessionError::Other(err.to_string()))?;
+        registry.remove(name).map_err(|err| OpenSessionError::Local(err.to_string()))?;
         let options = harnessmux::StartOptions {
             name: Some(name.to_string()),
             agent: agent.to_string(),
@@ -870,6 +885,27 @@ mod tests {
         assert_eq!(session_owner(&registry, &record), None, "pid 1 started after the record's last write: another process");
         std::fs::remove_file(registry.record_path(&record.name)).expect("remove");
         assert_eq!(session_owner(&registry, &record), Some(1), "no write time: judged by pid");
+    }
+
+    /// DEV-1383: a session another process still owns fails the start as LoTaR's own error, which doesn't count
+    /// against the provider; the agent's failures and a start timeout do.
+    #[test]
+    fn a_session_in_use_is_no_provider_failure() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        // SAFETY: nextest runs each test in its own process.
+        unsafe { std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux")) };
+        let mut record = harnessmux::SessionRecord::new("lotar-DEV-1383-fix", "claude", dir.path(), harnessmux::Profile::default()).expect("record");
+        record.owner_pid = Some(1);
+        registry().save(&record).expect("save");
+        let table = harnessmux::AgentTable::parse(harnessmux::agents::BUILTIN, None).expect("table");
+        let Err(err) = open_session(&record.name, "claude", dir.path(), &table, harnessmux::Profile::default(), Open::New, &|| false) else {
+            panic!("the session is in use");
+        };
+        assert!(matches!(&err, OpenSessionError::Local(msg) if msg.contains("is in use by process 1")), "{err:?}");
+        assert_eq!(err.provider_failure(), None);
+        assert_eq!(OpenSessionError::Other("agent broke".into()).provider_failure(), Some("agent broke"));
+        assert_eq!(OpenSessionError::StartTimedOut("no answer".into()).provider_failure(), Some("no answer"));
+        assert_eq!(OpenSessionError::NotResumable("no transcript".into()).provider_failure(), None);
     }
 
     /// DEV-969: harnessmux's settle of a T3 Code thread has no time limit, and a job's end work waits on it.

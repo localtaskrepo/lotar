@@ -4,12 +4,13 @@ priority: Low
 type: Bug
 reporter: codex
 created: 2026-12-13T06:08:05.867603+00:00
-modified: 2026-12-13T09:21:58.081925+00:00
+modified: 2026-12-13T09:31:38.218420+00:00
 relationships:
   depends_on:
   - DEV-1366
   related:
   - DEV-1366
+  - DEV-1382
 comments:
 - date: 2026-12-13T06:46:09.857164+00:00
   author: claude
@@ -201,3 +202,8 @@ history:
   - field: tags
     old: perf, live-closing
     new: perf
+- at: 2026-12-13T09:31:38.218420+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1382"]}'

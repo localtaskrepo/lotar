@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-13T09:02:09.587051+00:00
+modified: 2026-12-13T09:37:07.468421+00:00
 relationships:
   related:
   - DEV-1378
@@ -437,6 +437,9 @@ comments:
       result: not_run
       reason: runs at merge on GitHub Actions
     next: 'Merge: CI smoke on Linux'
+- date: 2026-12-13T09:37:07.468421+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T09:02Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
 - attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png

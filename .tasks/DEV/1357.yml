@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@fix-fable'
 created: 2026-12-12T19:16:56.494058+00:00
-modified: 2026-12-13T09:21:54.300568+00:00
+modified: 2026-12-13T09:31:38.217594+00:00
 relationships:
   related:
   - DEV-1356
   - DEV-1177
+  - DEV-1382
 comments:
 - date: 2026-12-12T19:22:21.198060+00:00
   author: claude
@@ -699,3 +700,8 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-13T09:31:38.217594+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1382"]}'

@@ -1,11 +1,11 @@
 title: Provider health counts lotar's own session start errors as provider failures
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-13T09:04:49.211696+00:00
-modified: 2026-12-13T09:08:52.671055+00:00
+modified: 2026-12-13T09:39:43.233031+00:00
 relationships:
   depends_on:
   - DEV-1382
@@ -20,6 +20,40 @@ comments:
     - `provider_gate::record_failure` and the counting in `session.rs` exist only on `agent/DEV-1382` (`8985a0201`, status Merging); `main` (`b6642e3ff`) still counts only `StartTimedOut`.
     - Plan once it lands: split `OpenSessionError::Other` so lotar's own errors (session in use, registry load/save/remove, T3 thread list) get their own variant that `record_failure` skips; unit test for session-in-use.
     - Added depends-on DEV-1382 and tag `waits`; no code changed yet.
+- date: 2026-12-13T09:38:47.447936+00:00
+  author: claude
+  text: |-
+    Done: lotar's own session start errors no longer count against the provider.
+
+    - New `OpenSessionError::Local` in `crates/lotar-agent/src/services/agent_runner.rs` for a session in use, harnessmux registry load/save/remove and T3 Code's thread list not answering.
+    - `OpenSessionError::provider_failure()` decides what counts: `Other` (agent's program/socket, start turn wait) and `StartTimedOut`. `session.rs` passes only those to `provider_gate::record_failure`.
+    - Test `a_session_in_use_is_no_provider_failure`: a record owned by pid 1 fails the start as `Local` and doesn't count.
+    - Rebased onto `main` with DEV-1382 (`35789456d`); no overlap found. Tag `waits` removed.
+  report:
+    commits:
+    - hash: 214d539f2
+      what: lotar's own session start errors no longer count against the provider
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(agent_runner) | test(provider_gate) | test(session)'
+      result: passed
+      reason: 58 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+- date: 2026-12-13T09:39:38.627017+00:00
+  author: claude
+  text: |-
+    Review: passed. lotar's own start errors no longer count against the provider; both "Done when" items are met.
+
+    - Reviewed `214d539f2` on `main` (`35789456d`), which adds `OpenSessionError::Local` and `provider_failure()` in `crates/lotar-agent/src/services/agent_runner.rs` and changes `session.rs:127`.
+    - These errors now return `Local`: a session in use (`:497`), registry save/load/remove (`:422`, `:448`, `:484`, `:499`) and T3 Code's thread list not answering (`:476`). These still count: start/resume (`:444`, `:509`), the start turn wait (`:298`) and the start timeout (`:327`).
+    - The only other callers in `session.rs` match `Stopped` and `NotResumable` and are unaffected. The recent commits to both files on `main` don't conflict.
+    - Test `a_session_in_use_is_no_provider_failure` couldn't pass before the fix: the `Local` variant it checks for didn't exist.
+    - Reran: `cargo nextest run -p lotar-agent agent_runner` (19 passed), `cargo nextest run -p lotar-agent provider_gate agent_job_service::session a_session_in_use` (14 passed), `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean). `worktree.ts create` ran fine. Not rerun: `npm run lint` and the full suites, which the merge runs.
+    - No UI changes, no stray files, no findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa01116f76d1c632d9009955cf34c3c6745ae791487f8fb7b9f39b0fb605404ab
 description: |-
@@ -30,8 +64,6 @@ description: |-
   ## Done when
   - [ ] Only start errors from the agent's program or socket (harnessmux start/resume, the start turn wait, the start timeout) count in `provider_gate::record_failure`; a session in use, registry I/O and T3 thread-list errors don't.
   - [ ] A unit test shows a session-in-use error doesn't count.
-tags:
-- waits
 history:
 - at: 2026-12-13T09:04:50.255356+00:00
   actor: claude
@@ -66,3 +98,39 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-13T09:37:11.091217+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-13T09:38:59.543725+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T09:39:38.812305+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-13T09:39:43.233031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''

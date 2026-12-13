@@ -1,11 +1,10 @@
 title: A provider whose jobs fail to start or fail fast gets a short hold, so its work moves to the fallbacks
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T08:15:27.549884+00:00
-modified: 2026-12-13T09:19:32.033342+00:00
+modified: 2026-12-13T09:37:13.873660+00:00
 relationships:
   blocks:
   - DEV-1383
@@ -14,6 +13,9 @@ relationships:
   - DEV-1381
   - DEV-1177
   - DEV-1383
+  - DEV-1357
+  - DEV-1374
+  - DEV-1347
 comments:
 - date: 2026-12-13T08:29:12.336662+00:00
   author: claude
@@ -87,8 +89,43 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49090636753'
     next: The merge agent takes over in a new session
+- date: 2026-12-13T09:31:37.745298+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `35789456d` is on `main` and `origin/main`.
+
+    - Rebase conflicts with DEV-1381 (`profile.rs`, `docs/help/agent.md`, `config-reference.md`) resolved as the fix comment said: DEV-1381's review routing (reviews move however soon the hold ends), and this ticket's wording (`<p> is failing, held until …`, link to `#provider-health`).
+    - `worktree.ts create`: ok. CI on the rebased commit `ac7ee22e6`: all jobs passed, run https://github.com/localtaskrepo/lotar/actions/runs/49092018148; `merge/DEV-1382` deleted.
+    - Main checkout's pending `.tasks` changes (DEV-1357, DEV-1374, DEV-1382) amended into the commit, as the merge steps say.
+    - No rules or profiles changed: no `lotar trust` needed.
+  report:
+    commits:
+    - hash: 35789456d
+      what: DEV-1382 provider health holds, rebased onto DEV-1381
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49092018148 on ac7ee22e6 (same tree as 35789456d minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49092018148
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49092018148
+- date: 2026-12-13T09:37:03.159744+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: 35789456d0d3c773ae071a7004c01f3b2d6319b8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A535089f9d9b1cd9c4b2f0bd77caed96e9fa2310e35fc494592d620967350689e
+releases:
+- 30
 description: |-
   Owner 2026-12-13 00:10 PST, chief of staff's picker: "All four, alarm first (Recommended)" (queue reliability, parts: staff stall alarm STAF-134, routing DEV-1381, this, profiles in one place).
 
@@ -179,3 +216,47 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1383"]}'
+- at: 2026-12-13T09:31:38.218725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1357","DEV-1374"]}'
+- at: 2026-12-13T09:31:45.134178+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-13T09:37:02.619880+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T09:37:03.405972+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T09:37:04.635950+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-13T09:37:05.918979+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T09:37:13.415429+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T09:37:13.873660+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''
