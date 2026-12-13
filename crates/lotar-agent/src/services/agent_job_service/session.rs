@@ -110,7 +110,8 @@ pub(super) fn run_session(
     let failed = |err: &dyn std::fmt::Display| RunEnd::Failed(format!("Could not start the {} session {}: {err}", launch.agent, launch.name));
     // A start that fails counts against its provider on this Mac: enough of
     // them hold it, so the next jobs run on their usage fallback (DEV-1177,
-    // DEV-1382). A session that can only not be resumed says nothing about it.
+    // DEV-1382). A session that can only not be resumed, or LoTaR's own failure
+    // (a session in use, the registry, T3 Code's thread list), says nothing about it (DEV-1383).
     let provider = (launch.hosted.is_none())
         .then(|| JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.provider.clone())))
         .flatten()
@@ -123,8 +124,7 @@ pub(super) fn run_session(
         }
     };
     let start_failed = |err: &crate::services::agent_runner::OpenSessionError| {
-        use crate::services::agent_runner::OpenSessionError;
-        if let (OpenSessionError::StartTimedOut(message) | OpenSessionError::Other(message), Some(provider)) = (err, provider.as_deref()) {
+        if let (Some(message), Some(provider)) = (err.provider_failure(), provider.as_deref()) {
             note(crate::services::provider_gate::record_failure(tasks_dir, provider, ticket_id, message));
         }
         failed(err)
