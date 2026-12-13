@@ -1178,3 +1178,42 @@ fn without_github_the_checks_run_here_and_the_merge_says_why() {
     let checks: Vec<_> = merged.report.as_ref().expect("a report").checks.iter().map(|check| (check.command.as_str(), check.result.as_str())).collect();
     assert_eq!(checks, vec![("test -f feature.txt", "passed")]);
 }
+
+/// DEV-1393: `.tasks` changes written after `main`'s tip is already pushed
+/// must not be amended into the pushed commit (they wait in the working tree
+/// for the next commit).
+#[test]
+fn pending_tasks_after_push_are_not_amended_into_pushed_commit() {
+    let script_dir = tempfile::tempdir().expect("tempdir");
+    let check = script_dir.path().join("push-then-edit-tasks.sh");
+    let repo = Repo::new(&format!("  merge:\n    checks: ['sh \"{}\"']\n    push: true\n", check.display()));
+    // Commit `.tasks` so the post-push edit is a tracked modification (like DEV-1387).
+    git(&repo.root(), &["add", ".tasks"]);
+    git(&repo.root(), &["commit", "-qm", "Track tasks"]);
+    git(&repo.root(), &["push", "-q"]);
+    repo.commit_fix("feature.txt", "feature\n");
+
+    // While the check runs, simulate another merge landing and pushing this
+    // commit to origin/main, then writing a post-push ticket change to `.tasks`.
+    fs::write(
+        &check,
+        format!(
+            "#!/bin/sh\nset -e\nROOT=\"{root}\"\ngit -C \"$ROOT\" merge --ff-only --quiet \"{BRANCH}\"\ngit -C \"$ROOT\" push -q\nprintf '\\n# post-push ticket update\\n' >> \"$ROOT/.tasks/MRG/1.yml\"\n",
+            root = repo.root().display()
+        ),
+    )
+    .expect("write check");
+
+    let (status, prompt) = repo.merge();
+
+    assert_eq!(status, "completed");
+    assert_eq!(prompt, None, "no agent started");
+    let head = git(&repo.root(), &["rev-parse", "HEAD"]);
+    assert_eq!(head, repo.remote_head(), "local main did not amend the pushed commit or diverge from origin");
+    let tasks_status = git(&repo.root(), &["status", "--porcelain", "--", ".tasks"]);
+    assert!(tasks_status.contains(".tasks/MRG/1.yml"), "post-push .tasks change waits in the working tree: {tasks_status}");
+    let comments = repo.comments();
+    let merged = comments.iter().find(|comment| comment.text.starts_with("Merged without an agent")).expect("the outcome comment");
+    assert!(!merged.text.contains("Amended the pending"), "must not amend into pushed commit: {}", merged.text);
+    assert!(merged.text.contains("already pushed"), "{}", merged.text);
+}
