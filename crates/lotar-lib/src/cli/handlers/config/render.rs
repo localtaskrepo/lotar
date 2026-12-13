@@ -365,7 +365,7 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
         let resolved_profile = crate::config::types::resolve_agent_profile(&resolved.agent_profiles_written, name);
         if options.allows(Some(source)) {
             let _ = writeln!(agents_body, "  {}:{}", yaml_scalar(name), yaml_comment(Some(source), options));
-            let _ = writeln!(agents_body, "    written: {}", profile_flow(written));
+            let _ = writeln!(agents_body, "    written: {}", profile_flow(&written.written_mapping().unwrap_or_default()));
             match resolved_profile {
                 Ok(profile) => {
                     let _ = writeln!(agents_body, "    resolved: {}", profile_flow(&profile));
@@ -424,7 +424,7 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
 }
 
 /// A profile on one line, `env` left out: its values may be secrets.
-fn profile_flow(profile: &crate::config::types::AgentProfileDetail) -> String {
+fn profile_flow<T: Serialize>(profile: &T) -> String {
     let mut value = serde_json::to_value(profile).unwrap_or(serde_json::Value::Null);
     if let serde_json::Value::Object(fields) = &mut value {
         fields.remove("env");

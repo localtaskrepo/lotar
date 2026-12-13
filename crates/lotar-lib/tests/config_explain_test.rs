@@ -237,6 +237,7 @@ fn a_folder_that_names_an_instance_does_not_take_its_merge_or_server() {
 
 /// DEV-1369: config show gives a profile with `extends` or `abstract` as
 /// written and as resolved, without `env`; a cycle fails `config validate`.
+/// DEV-1376: the written view keeps keys written at their default.
 #[test]
 fn config_show_gives_extends_written_and_resolved() {
     let fixtures = TestFixtures::new();
@@ -244,7 +245,7 @@ fn config_show_gives_extends_written_and_resolved() {
     std::fs::create_dir_all(&tasks).unwrap();
     std::fs::write(
         tasks.join("config.yml"),
-        "agents:\n  headless:\n    abstract: true\n    runner: claude\n    effort: medium\n    env: { SECRET: hidden }\n  review:\n    extends: headless\n    model: opus\n  fix: codex\n",
+        "agents:\n  headless:\n    abstract: true\n    runner: claude\n    effort: medium\n    env: { SECRET: hidden }\n  review:\n    extends: headless\n    model: opus\n    light: false\n    args: []\n    env: {}\n  fix: codex\n",
     )
     .unwrap();
     let home = tempfile::tempdir().unwrap();
@@ -269,6 +270,10 @@ fn config_show_gives_extends_written_and_resolved() {
     let review = &parsed["agents"]["review"];
     assert_eq!(review["written"]["extends"], "headless", "{stdout}");
     assert!(review["written"].get("runner").is_none(), "as written\n{stdout}");
+    assert_eq!(review["written"]["light"], false, "a key written at its default\n{stdout}");
+    assert_eq!(review["written"]["args"], serde_yaml_ng::Value::Sequence(Vec::new()), "{stdout}");
+    assert!(review["written"].get("env").is_none(), "env stays out\n{stdout}");
+    assert!(review["resolved"].get("light").is_none(), "resolved as before\n{stdout}");
     assert_eq!(review["resolved"]["runner"], "claude", "{stdout}");
     assert_eq!(review["resolved"]["model"], "opus", "{stdout}");
     assert_eq!(review["resolved"]["effort"], "medium", "{stdout}");
@@ -280,6 +285,9 @@ fn config_show_gives_extends_written_and_resolved() {
     assert!(payload["config"]["agent_profiles"].get("headless").is_none(), "{payload}");
     assert_eq!(payload["config"]["agent_profiles"]["review"]["runner"], "claude", "{payload}");
     assert_eq!(payload["config"]["agent_profiles_written"]["review"]["extends"], "headless", "{payload}");
+    assert_eq!(payload["config"]["agent_profiles_written"]["review"]["light"], false, "{payload}");
+    assert_eq!(payload["config"]["agent_profiles_written"]["review"]["args"], serde_json::json!([]), "{payload}");
+    assert!(payload["config"]["agent_profiles"]["review"].get("light").is_none(), "{payload}");
 
     std::fs::write(tasks.join("config.yml"), "agents:\n  a:\n    extends: b\n  b:\n    extends: a\n").unwrap();
     let output = run(&["config", "validate"]);

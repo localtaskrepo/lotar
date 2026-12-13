@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T06:53:03.333609+00:00
-modified: 2026-12-13T07:41:12.355728+00:00
+modified: 2026-12-13T08:56:47.368308+00:00
 relationships:
   depends_on:
   - DEV-1369
@@ -60,6 +60,35 @@ comments:
     - **Reran:** `cargo nextest run -p lotar-lib --test integration config_` (278 passed), `cargo nextest run -p lotar-core config` (82 passed), `npm run lint` (passed). `worktree.ts create` ran clean.
     - **Not run:** `npm test` and smoke. The merge runs them.
     - **Findings:** none. No stray files and no other branch.
+- date: 2026-12-13T08:56:47.368308+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    c29106840 DEV-1365 SSE task updates refetch whole pages while agents run: board, sprints, tasks, insights and releases
+    1cd1bd377 STD-967 Agent profiles in one place: lotar reads the instance's profiles
+    ```.
+
+    - Rebased `agent/DEV-1376` onto `main` (`c291068405cb`): `322f43d075d8`
+    - Waited 4 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `322f43d075d8`: https://github.com/localtaskrepo/lotar/actions/runs/49088543119
+    - Fast-forwarded `main` to `322f43d075d8`
+    - Amended the pending `.tasks` changes into the merged commit: `04c8ce84d49e`
+  report:
+    commits:
+    - hash: 322f43d07
+      what: 'DEV-1376 config show: a profile''s written view leaves out keys written at their default'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49088543119'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49088543119'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49088543119'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8163b5042233d41153354cbfeaefcc77a27155773b6152e92d2d06b9b29f539
 description: |-

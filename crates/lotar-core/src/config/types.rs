@@ -442,11 +442,21 @@ impl PartialEq for WrittenKeys {
     }
 }
 
+/// Each profile as its file writes it, keys at their default included (DEV-1376).
+fn serialize_written_profiles<S: serde::Serializer>(profiles: &IndexMap<String, AgentProfileDetail>, serializer: S) -> Result<S::Ok, S::Error> {
+    use serde::ser::{Error, SerializeMap};
+    let mut map = serializer.serialize_map(Some(profiles.len()))?;
+    for (name, profile) in profiles {
+        map.serialize_entry(name, &profile.written_mapping().map_err(S::Error::custom)?)?;
+    }
+    map.end()
+}
+
 impl AgentProfileDetail {
     /// The profile as its file writes it, in the file's order: the keys it
     /// sets, also those [`WrittenKeys`] holds at their default, which
     /// serializing leaves out.
-    fn written_mapping(&self) -> Result<serde_yaml_ng::Mapping, serde_yaml_ng::Error> {
+    pub fn written_mapping(&self) -> Result<serde_yaml_ng::Mapping, serde_yaml_ng::Error> {
         use serde_yaml_ng::Value;
         let Value::Mapping(mut keys) = serde_yaml_ng::to_value(self)? else {
             return Ok(serde_yaml_ng::Mapping::new());
@@ -1828,8 +1838,9 @@ pub struct ResolvedConfig {
     /// Assignable profiles, `extends` resolved, abstract ones left out (DEV-1369).
     #[serde(skip_serializing_if = "IndexMap::is_empty", default)]
     pub agent_profiles: IndexMap<String, AgentProfileDetail>,
-    /// Every profile as its config file writes it, abstract ones included.
-    #[serde(skip_serializing_if = "IndexMap::is_empty", default)]
+    /// Every profile as its config file writes it, abstract ones included,
+    /// also keys written at their default (DEV-1376).
+    #[serde(skip_serializing_if = "IndexMap::is_empty", default, serialize_with = "serialize_written_profiles")]
     pub agent_profiles_written: IndexMap<String, AgentProfileDetail>,
     pub agent_worktree: AgentWorktreeConfig,
     #[serde(skip_serializing_if = "Option::is_none", default)]

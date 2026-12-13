@@ -1,11 +1,11 @@
 title: Show live agent work on a ticket everywhere a ticket appears
-status: Merging
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@fix'
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-13T07:46:11.703424+00:00
+modified: 2026-12-13T08:56:30.247848+00:00
 relationships:
   blocks:
   - DEV-1380
@@ -372,6 +372,37 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Merge agent/DEV-1362
+- date: 2026-12-13T08:42:45.451496+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1362` onto `main` conflicts in `view/__tests__/AgentActivityIndicator.spec.ts`, `view/composables/useAgentActivity.ts`; lotar aborted the rebase, `agent/DEV-1362` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-13T08:56:21.662914+00:00
+  author: claude
+  text: |-
+    Merge stopped: two CI checks fail because of the branch, so it goes back to the fix agent.
+
+    - **Rebase:** `agent/DEV-1362` is rebased onto main (`c29106840`, DEV-1365) as `dee927e33`. Both conflicts kept both sides. In `useAgentActivity.ts`, DEV-1365's 5 s stream grace timer now also clears this branch's queue, pause and event-count state. In `AgentActivityIndicator.spec.ts`, DEV-1365's two grace tests and this branch's tests are all kept. The "reloads once for a burst" test no longer sets its own fake timers, because the file's `beforeEach` sets them now. The spec passes: 13 of 13.
+    - **CI run** [49088620635](https://github.com/localtaskrepo/lotar/actions/runs/49088620635) on `dee927e33`: lint passed. Main's last runs are green.
+    - **UI tests failed:** 2 unhandled `TypeError: Cannot read properties of null (reading 'jobs')` at `view/composables/useAgentActivity.ts:190`, from `TaskTable.spec.ts` and `Calendar.spec.ts`. The branch moved `response.jobs` out of `reload()`'s `try`, and those specs' mock returns `null`. On main the read sat inside the `try`. The same errors show on the pre-rebase commit `7971834cc`. Rerun: `npx vitest run --config view/vitest.config.ts view/__tests__/TaskTable.spec.ts view/__tests__/Calendar.spec.ts`.
+    - **Smoke failed:** `smoke/tests/perf.budgets.smoke.spec.ts` gave "releases page, requests 7 limit 6 (DEV-1359)". The new badge on the release table adds the shared `GET /api/jobs?active=true`. DEV-1359 set that budget on main without the badge. Either raise the budget, with the reason, or avoid the request. The other pages' request counts are within budget.
+    - `merge/DEV-1362` is deleted.
+  report:
+    commits:
+    - hash: dee927e33
+      what: DEV-1362 rebased onto main c29106840 (DEV-1365), conflicts resolved
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/49088620635
+    - command: npm run -s test:agent
+      result: failed
+      reason: 2 unhandled TypeErrors from useAgentActivity reload, https://github.com/localtaskrepo/lotar/actions/runs/49088620635
+    - command: npm run -s smoke
+      result: failed
+      reason: perf budget, releases page requests 7 limit 6, https://github.com/localtaskrepo/lotar/actions/runs/49088620635
+    next: 'Fix agent: keep reload() tolerant of a missing/null response, settle the releases page request budget, then back to merge'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afafd7d4f272c1b06621210dbe1f1b3053aa075179c3aad5a419be1fd1b06eb43
 - attachment: dev1362-after-board-dark-1440.7de97552ead734b7b7fa1fab23e0c696.png
@@ -526,9 +557,8 @@ description: |-
 tags:
 - web-ui
 - ui
-- review-returned
-- review-returned-twice
-- review-returned-thrice
+- live-pending
+- automation-limit-reached
 history:
 - at: 2026-12-12T19:32:28.891260+00:00
   actor: claude
@@ -1513,3 +1543,24 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1380"]}'
+- at: 2026-12-13T08:56:30.024468+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
+    new: web-ui, ui, live-pending
+- at: 2026-12-13T08:56:30.137524+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-13T08:56:30.247848+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-pending, automation-limit-reached

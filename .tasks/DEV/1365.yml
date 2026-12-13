@@ -1,11 +1,10 @@
 title: 'SSE task updates refetch whole pages while agents run: board, sprints, tasks, insights and releases'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T20:10:54.970801+00:00
-modified: 2026-12-13T08:17:57.695068+00:00
+modified: 2026-12-13T08:47:07.516837+00:00
 relationships:
   related:
   - DEV-1359
@@ -13,6 +12,8 @@ relationships:
   - DEV-1363
   - DEV-1355
   - DEV-1364
+  - DEV-1347
+  - DEV-1367
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:39:11.451210+00:00
@@ -233,6 +234,41 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1365` onto `main` conflicts in `view/pages/SprintsList.vue`; lotar aborted the rebase, `agent/DEV-1365` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-13T08:42:19.750174+00:00
+  author: claude
+  text: |-
+    Merged into main as `c29106840`; not pushed: STD-967's unpushed commit `1cd1bd377` sits underneath, and STD-967 is still Blocked.
+
+    - **Conflict** in `view/pages/SprintsList.vue` with DEV-1367 (`4d4f6c5f4`), resolved because the two sides touch separate code: both imports kept (`sprintTaskLoading`, `taskEventBatch`), DEV-1365's `refreshTaskRows` kept, and DEV-1367's `refreshAll(force: boolean | 'recent')` signature kept.
+    - **Test adapted:** `SprintsList.backlogPagination.spec.ts` (DEV-1367) expected an event with an id to reload the whole list. Since DEV-1365 those events patch rows through `ids=`, so the test now sends an event without an id, which still reloads in full. It still checks that the raised done limit survives a live reload. 190/190 targeted UI tests passed locally.
+    - **CI:** all 10 jobs passed on the first rebase, https://github.com/localtaskrepo/lotar/actions/runs/49086398340 (`87dcd9290`). Main then moved (STD-967, only `.tasks/config.yml`), so I rebased again and all jobs passed on `d981ead5f`, https://github.com/localtaskrepo/lotar/actions/runs/49087452869. `merge/DEV-1365` deleted.
+    - **Trust:** this merge changes no rules or profiles, and `lotar trust --status` says Trusted.
+    - **Push waits** for STD-967. Its commit adds `instance:` to `.tasks/config.yml`, and STD-967 itself waits on DEV-1347.
+  report:
+    commits:
+    - hash: c29106840
+      what: DEV-1365 on main (rebased, Sprints conflict resolved; .tasks folded in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49087452869 on d981ead5f (tree of c29106840 minus .tasks)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49087452869 (Rust Quality Checks, UI Unit Tests)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49087452869 (Smoke Tests)
+    next: Push main once STD-967 (Blocked, its commit 1cd1bd377 is under this one) is finished
+- date: 2026-12-13T08:47:03.603732+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: c291068405cb32ee4bfe1e4b0c38125813246ff4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A356a3910cc082eb88bc797e66254c1993518e3043bd8810e15e304fa912c678d
 - attachment: board-after-dark-1440.dbf212cf8b83bda26a211c7e2c93ae67.png
@@ -291,6 +327,8 @@ references:
 - attachment: tasks-before-light-390.2cd0a3b16647f6636fdeeceff68d1481.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afc7090504eae2af4448b89c0bc7367b39448402bae7ade435213e4e7c149f877
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9090d6b25fe93adf992a8cd1b0d1beb52d4d24cefdfb0c7004bc0a5e302a91bf
+releases:
+- 30
 description: |-
   Found by DEV-1359 on standards with agents running: each `task_updated` event makes pages fetch again what they already hold.
   - Sprints: every event refetches `/api/tasks/list?project=STD&limit=1000` (950 KB) and `/api/sprints/backlog/order` (56 KB): 5 times in 8 s.
@@ -312,8 +350,6 @@ tags:
 - web-ui
 - perf
 - ui
-- review-returned
-- review-returned-twice
 history:
 - at: 2026-12-12T20:10:55.872325+00:00
   actor: claude
@@ -751,3 +787,42 @@ history:
   - field: tags
     old: web-ui, perf, ui, review-returned, review-returned-twice, review-passed
     new: web-ui, perf, ui, review-returned, review-returned-twice
+- at: 2026-12-13T08:42:20.244799+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347","DEV-1367"]}'
+- at: 2026-12-13T08:42:28.693686+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice
+    new: web-ui, perf, ui, live-pending
+- at: 2026-12-13T08:47:02.972427+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T08:47:04.328269+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-pending
+    new: web-ui, perf, ui, live-closing
+- at: 2026-12-13T08:47:05.392604+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T08:47:07.214050+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T08:47:07.516837+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, live-closing
+    new: web-ui, perf, ui
