@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T07:34:37.836546+00:00
-modified: 2026-12-13T07:48:45.600795+00:00
+modified: 2026-12-13T09:08:18.467453+00:00
 relationships:
   related:
   - DEV-1366
@@ -50,6 +50,35 @@ comments:
     - Screenshots: I read all 12 attached before/after images and took my own 6 after images: no visible problem. The floating Save bar over the card at 1440 light is the page's own sticky bar and shows in the before images too.
     - Setup: `worktree.ts create` ran without errors.
     - No minor findings and no tickets filed. The test checks the card's outer edge rather than the inner padding edge, but my measurement covers that.
+- date: 2026-12-13T09:08:17.382700+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1379` is in `main`.
+
+    - Rebased `agent/DEV-1379` onto `main` (`c291068405cb`): `18e10c058752`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `18e10c058752`: https://github.com/localtaskrepo/lotar/actions/runs/49089835914
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1379` onto `main` (`a761773da0cc`): `93774d782478`
+    - The CI run passed on `18e10c058752`, and the rebase onto `main` was clean: `93774d782478` landed without a new run
+    - Fast-forwarded `main` to `93774d782478`
+    - Amended the pending `.tasks` changes into the merged commit: `b6642e3ffa39`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: a761773da
+      what: 'DEV-1376 config show: a profile''s written view leaves out keys written at their default'
+    - hash: b6642e3ff
+      what: DEV-1379 Config's Scope YAML box runs about 30 px past its card's right edge
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089835914, on `18e10c058752` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089835914, on `18e10c058752` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089835914, on `18e10c058752` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91ab8b76fa155b98fb1fb1ce7d74f11b4c7a314b49079b11a855664d6d3a50b6
 - attachment: after-config-automation-1440-dark.19a2d380396eb6842b50efb5fac49c31.webp
@@ -78,6 +107,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- live-pending
 history:
 - at: 2026-12-13T07:34:38.240896+00:00
   actor: claude
@@ -198,3 +228,9 @@ history:
   - field: tags
     old: web-ui, ui, review-passed
     new: web-ui, ui
+- at: 2026-12-13T09:08:18.467453+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, live-pending

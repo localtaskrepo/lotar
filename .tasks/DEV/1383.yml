@@ -1,14 +1,27 @@
 title: Provider health counts lotar's own session start errors as provider failures
-status: Todo
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-13T09:04:49.211696+00:00
-modified: 2026-12-13T09:04:50.255356+00:00
+modified: 2026-12-13T09:08:52.671055+00:00
 relationships:
+  depends_on:
+  - DEV-1382
   related:
   - DEV-1382
+comments:
+- date: 2026-12-13T09:08:44.592583+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1382 to land on main: the code this fixes isn't there yet.
+
+    - `provider_gate::record_failure` and the counting in `session.rs` exist only on `agent/DEV-1382` (`8985a0201`, status Merging); `main` (`b6642e3ff`) still counts only `StartTimedOut`.
+    - Plan once it lands: split `OpenSessionError::Other` so lotar's own errors (session in use, registry load/save/remove, T3 thread list) get their own variant that `record_failure` skips; unit test for session-in-use.
+    - Added depends-on DEV-1382 and tag `waits`; no code changed yet.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa01116f76d1c632d9009955cf34c3c6745ae791487f8fb7b9f39b0fb605404ab
 description: |-
   Found in the DEV-1382 review.
 
@@ -17,9 +30,39 @@ description: |-
   ## Done when
   - [ ] Only start errors from the agent's program or socket (harnessmux start/resume, the start turn wait, the start timeout) count in `provider_gate::record_failure`; a session in use, registry I/O and T3 thread-list errors don't.
   - [ ] A unit test shows a session-in-use error doesn't count.
+tags:
+- waits
 history:
 - at: 2026-12-13T09:04:50.255356+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-13T09:08:24.483900+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T09:08:26.026839+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa01116f76d1c632d9009955cf34c3c6745ae791487f8fb7b9f39b0fb605404ab
+- at: 2026-12-13T09:08:44.053839+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1382"]}'
+- at: 2026-12-13T09:08:44.445085+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-13T09:08:52.671055+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

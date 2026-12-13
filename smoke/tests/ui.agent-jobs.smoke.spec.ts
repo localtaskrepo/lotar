@@ -1249,6 +1249,29 @@ describe.concurrent('UI Agent Jobs page smoke tests', () => {
             try {
                 await withPage(`${server.url}/agents`, async (page) => {
                     await page.getByTestId('agent-history').waitFor({ timeout: 15_000 });
+                    // The process that runs a job leaves a record of it next to the queue; without one the jobs
+                    // list counts an unfinished log as failed and the page drops the row the log's events added
+                    // (DEV-1378). The record's folder shares its name's hash with the server's instance file.
+                    const queueDir = path.join(workspace.root, '.agent-queue', 'agent-queue');
+                    const instance = (await fs.readdir(queueDir)).find((name) => /^instance-\w+\.json$/.test(name));
+                    expect(instance).toBeDefined();
+                    await fs.outputJson(
+                        path.join(
+                            queueDir,
+                            instance!.replace(/^instance-(\w+)\.json$/, 'active-$1'),
+                            'job-elsewhere-1.json',
+                        ),
+                        {
+                            job_id: 'job-elsewhere-1',
+                            ticket_id: task.id,
+                            runner: 'command',
+                            agent: 'mock',
+                            owner_pid: process.pid,
+                            child_pid: process.pid,
+                            started_at: at,
+                            tasks_dir: await fs.realpath(workspace.tasksDir),
+                        },
+                    );
                     await fs.outputFile(
                         log,
                         line({
