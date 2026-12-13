@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-13T19:04:00.317762+00:00
+modified: 2026-12-13T19:11:43.386884+00:00
 relationships:
+  depends_on:
+  - DEV-1390
   related:
   - DEV-1351
   - DEV-1386
@@ -53,6 +55,42 @@ comments:
     - The pairs explanation (an `ensure_worker`/`resume` race) is an inference that wasn't traced; the fix covers it either way.
     - Still open, as the ticket expects: "no `<defunct>` after a day" on the standards server, once it runs v0.16.16 or later.
     - No minor findings filed.
+- date: 2026-12-13T19:09:36.687374+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1388` is in `main`.
+
+    - Rebase onto `main` changed nothing (`79530c281cf8`)
+    - Waited 35 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 5 min on `79530c281cf8`: https://github.com/localtaskrepo/lotar/actions/runs/49150193174
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1388` onto `main` (`e6a9abaa96f0`): `9e640cf2c02b`
+    - The CI run passed on `79530c281cf8`, and the rebase onto `main` was clean: `9e640cf2c02b` landed without a new run
+    - Fast-forwarded `main` to `9e640cf2c02b`
+    - Amended the pending `.tasks` changes into the merged commit: `ce468ff45ee3`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[live:serve-zombies]`
+  report:
+    commits:
+    - hash: e6a9abaa9
+      what: 'DEV-1386 DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
+    - hash: ce468ff45
+      what: 'DEV-1388 lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49150193174, on `79530c281cf8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49150193174, on `79530c281cf8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49150193174, on `79530c281cf8` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-13T19:11:43.386884+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1390 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
 description: |-
@@ -75,7 +113,7 @@ description: |-
 tags:
 - backend
 - health
-- job-paused
+- live-pending
 custom_fields:
   finding: live:serve-zombies
 history:
@@ -143,3 +181,14 @@ history:
   - field: tags
     old: backend, health
     new: backend, health, job-paused
+- at: 2026-12-13T19:09:37.955814+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, health, job-paused
+    new: backend, health, live-pending
+- at: 2026-12-13T19:11:42.746557+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1390"]}'

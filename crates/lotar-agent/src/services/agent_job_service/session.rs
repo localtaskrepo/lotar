@@ -891,6 +891,8 @@ pub(super) fn drive_turns(
 /// after another; a gap the log can't fill (missing, unreadable or malformed)
 /// fails the job. An owner that took the session over counts on from the count
 /// its predecessor last saved, so its first event can repeat a seq in the log.
+/// A t3 owner that follows the thread's run sends the run's items from its
+/// start again; those the log already holds are skipped (DEV-1389).
 pub(super) struct SessionEvents {
     pub(super) live: tokio::sync::broadcast::Receiver<harnessmux::Event>,
     /// The log, or why lotar doesn't know where it is.
@@ -901,6 +903,15 @@ pub(super) struct SessionEvents {
     pub(super) last_seq: Option<u64>,
     /// Before the first event, nothing read is a duplicate: everything came after the log's end.
     pub(super) handed_out: bool,
+    /// The t3 activity items the log held when it opened, by [`item_key`].
+    pub(super) logged_items: std::collections::HashSet<String>,
+}
+
+/// A t3 activity item's event (its T3 item id and the event it gave), the
+/// same when a new owner sends that item again; none for other events.
+fn item_key(event: &harnessmux::Event) -> Option<String> {
+    let id = event.raw.as_ref()?.get("itemId")?.as_str()?;
+    Some(format!("{id}\n{}", serde_json::to_string(&event.body).ok()?))
 }
 
 impl SessionEvents {
@@ -918,7 +929,8 @@ impl SessionEvents {
             Ok(log)
         });
         let last_seq = log.is_ok().then(|| earlier.last().map_or(0, |event| event.seq));
-        (Self { live: subscribe(), log, pending: Default::default(), last_seq, handed_out: false }, earlier)
+        let logged_items = earlier.iter().filter_map(item_key).collect();
+        (Self { live: subscribe(), log, pending: Default::default(), last_seq, handed_out: false, logged_items }, earlier)
     }
 
     /// The next event, none when nothing came within `wait`. The error ends
@@ -945,7 +957,11 @@ impl SessionEvents {
                     _ => {
                         self.last_seq = Some(seq);
                         self.handed_out = true;
-                        return Ok(Some(entry.remove()));
+                        let event = entry.remove();
+                        if item_key(&event).is_some_and(|key| self.logged_items.contains(&key)) {
+                            continue;
+                        }
+                        return Ok(Some(event));
                     }
                 }
             }

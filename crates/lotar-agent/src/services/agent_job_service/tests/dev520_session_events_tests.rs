@@ -189,6 +189,34 @@ fn a_new_owner_that_numbers_events_again_is_followed() {
     assert_eq!(seen, [(2, Some(2)), (3, Some(2))]);
 }
 
+/// DEV-1389: a new owner that follows a t3 thread's run sends the run's items from its start again; the job hands
+/// out only those the previous owner didn't log: a tool it saw start now ends, and a later reply.
+#[test]
+fn a_new_owner_following_a_t3_run_hands_out_only_items_not_logged() {
+    let item = |seq: u64, id: &str, body: EventBody| Event { raw: Some(serde_json::json!({"itemId": id, "position": seq})), ..event(seq, 1, body) };
+    let thought = |seq| item(seq, "a", EventBody::ThoughtDelta { text: "thinking".into() });
+    let started = |seq| item(seq, "b", EventBody::ToolStarted { id: "b".into(), title: "ls".into(), kind: None, input: None, locations: Vec::new() });
+    let ended = |seq| item(seq, "b", EventBody::ToolFinished { id: "b".into(), status: "completed".into(), title: Some("ls".into()), output: None });
+    let reply = |seq| item(seq, "c", EventBody::MessageDelta { text: "done".into() });
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("events.jsonl");
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(&path).unwrap();
+    for event in [thought(1), started(2)] {
+        writeln!(file, "{}", serde_json::to_string(&event).unwrap()).unwrap();
+    }
+    let (tx, rx) = tokio::sync::broadcast::channel(16);
+    let (mut events, _) = SessionEvents::open(Ok(path.clone()), || rx);
+    for event in [thought(3), started(4), ended(5), reply(6)] {
+        writeln!(file, "{}", serde_json::to_string(&event).unwrap()).unwrap();
+        tx.send(event).unwrap();
+    }
+    let mut seen = Vec::new();
+    while let Ok(Some(event)) = events.next(Duration::from_millis(50)) {
+        seen.push(event.seq);
+    }
+    assert_eq!(seen, [5, 6]);
+}
+
 /// harnessmux still shows the turn when the job asks, so the job waits for the next event.
 struct Busy;
 

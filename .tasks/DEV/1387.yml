@@ -1,15 +1,43 @@
 title: lotar serve keeps ~320 MB of freed malloc memory after a 1.2 GB peak (standards server)
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-13T18:53:27.319632+00:00
-modified: 2026-12-13T18:53:46.097529+00:00
+modified: 2026-12-13T19:22:15.996154+00:00
 relationships:
   related:
   - DEV-1386
   parent: DEV-1335
+comments:
+- date: 2026-12-13T19:22:00.516341+00:00
+  author: claude
+  text: |-
+    Concurrent graph requests no longer re-parse every task; on a copy the graph-burst peak drops about 45%.
+
+    - **Peak request:** `GET /api/relationships/graph`, several at once. Each request re-parsed every task YAML in all 7 served folders (`parse_task`, 362 MB of a 1127 MB high water mark). Bursts of `tasks/list`, `export` and `values` also peak (0.7 to 1 GB for 10 parallel requests), from per-request deep clones of cached tasks.
+    - **Fix:** the relationship inventory takes tasks from the process parse cache (`StorageSearch::shared_task`, `cached_shared_task`) and shares their `Arc`s instead of parsing its own copies.
+    - **On a copy of the 7 folders** (release build, `MallocStackLogging=full`):
+      - 6x graph: peak 1024 → 637 MB, retained afterwards 552 → 340 MB
+      - 10x graph: peak 1672 → 927 MB, retained 606 → 334 MB
+      - 1 + 6 graph high water mark: 1199 → 630 MB (live server peak was 1174 MB)
+    - **Remaining per graph request (~30 MB):** `Task::clone` and `to_dto` in `relationships.rs` deep-clone history and comments only to build summaries and filters. Possible follow-ups: skip those clones, the list/export clones, or call `malloc_zone_pressure_relief` after a burst.
+    - Done when (b) stays open until the release.
+  report:
+    commits:
+    - hash: 2361a1cf3
+      what: relationship inventory reuses the process parse cache
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-tasks
+      result: passed
+      reason: 431 tests
+    - command: cargo nextest run -E 'test(/relationship|graph|dependenc/)'
+      result: passed
+      reason: 152 tests
+    next: 'After the release: check the standards server''s footprint stays under 400 MB after a day'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23f07ad2d95c7b19cd7bbb491d109e9f60421b29bbfe034d5f49712d1181c1d4
 description: |-
@@ -60,3 +88,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"parent":"DEV-1335"}'
+- at: 2026-12-13T19:22:15.996154+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+fix_provider: claude

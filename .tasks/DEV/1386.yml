@@ -5,8 +5,10 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-13T19:09:01.787337+00:00
+modified: 2026-12-13T19:11:46.123766+00:00
 relationships:
+  depends_on:
+  - DEV-1390
   blocks:
   - DEV-1335
   - DEV-1340
@@ -130,6 +132,9 @@ comments:
       result: passed
       reason: CI on 24a60d45d https://github.com/localtaskrepo/lotar/actions/runs/49150073850
     next: 'After the release that ships it: on the standards server, footprint under 400 MB after a day and under 5 % of a core idle over an hour (ps -o time)'
+- date: 2026-12-13T19:11:46.123766+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1390 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 description: |-
@@ -260,3 +265,8 @@ history:
   - field: tags
     old: health, backend, job-paused
     new: health, backend, live-pending
+- at: 2026-12-13T19:11:45.720480+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1390"]}'
