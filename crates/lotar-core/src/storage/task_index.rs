@@ -332,7 +332,7 @@ pub(crate) fn keyed_summaries(project_dir: &Path, files: &[TaskFile]) -> KeyedSu
     let misses: Vec<usize> = found.iter().enumerate().filter(|(_, (_, _, hit))| hit.is_none()).map(|(at, _)| at).collect();
     let parse = |&at: &usize| {
         let file: &TaskFile = &files[at];
-        crate::storage::search::StorageSearch::load_task_file_keyed(&file.path, found[at].1, read_at).map(|task| TaskSummary::of(&task))
+        crate::storage::search::StorageSearch::load_task_file_shared_keyed(&file.path, found[at].1, read_at).map(|task| TaskSummary::of(&task))
     };
     #[cfg(feature = "parallel")]
     let parsed: Vec<Option<TaskSummary>> = if misses.len() > 1 { misses.par_iter().map(parse).collect() } else { misses.iter().map(parse).collect() };

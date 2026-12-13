@@ -1376,7 +1376,6 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
     let exact_filter = crate::storage::TaskFilter { text_query: None, ..storage_filter.clone() };
     let mut configs = BTreeMap::new();
     let mut sprint_lookups = BTreeMap::new();
-    let mut metadata = BTreeMap::new();
     let mut matching = Vec::new();
     // The locked strict inventory is the sole source of graph membership. In
     // particular, do not call the task-list search (which can omit corrupt IDs).
@@ -1394,27 +1393,24 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
             if records.len() != 1 || records[0].root != *root {
                 continue;
             }
-            let Some(task) = &records[0].task else {
+            let Some(task) = records[0].task.as_ref() else {
                 continue;
             };
             let project = TaskId::parse(id).map_err(|e| invalid(format!("Invalid relationship task '{id}': {e}")))?.project;
-            let cfg = &configs[&(root.clone(), project.clone())];
-            let mut normalized = Task::clone(task);
-            crate::services::task_service::TaskService::ensure_task_defaults(&mut normalized, cfg, false);
-            let dto = crate::services::task_service::TaskService::to_dto(id, normalized, Some(sprints), cfg, now);
-            metadata.insert(id.clone(), RelationshipTaskSummary::from(&dto));
             if filter.project.as_ref().is_some_and(|p| *p != project)
                 || !crate::storage::search::StorageSearch::task_matches_filter(
                     id,
                     task,
                     if exact.as_ref() == Some(id) { &exact_filter } else { &storage_filter },
                 )
-                || (!filter.sprints.is_empty() && !dto.sprints.iter().any(|s| filter.sprints.contains(s)))
-                || releases.as_ref().is_some_and(|releases| !releases.matches(&dto.releases))
+                || (!filter.sprints.is_empty() && !sprints.get(id).is_some_and(|orders| orders.keys().any(|s| filter.sprints.contains(s))))
+                || releases.as_ref().is_some_and(|releases| !releases.matches(&task.releases))
             {
                 continue;
             }
-            let mut candidate = vec![(id.clone(), dto)];
+            let cfg = &configs[&(root.clone(), project)];
+            let graph_task = GraphTask::new(task, sprints.get(id), cfg, now);
+            let mut candidate = vec![(id.clone(), graph_task)];
             crate::services::task_list::apply_field_filters(&mut candidate, &unknown, &query_config);
             matching.extend(candidate);
         }
@@ -1565,6 +1561,14 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
             }
             _ => false,
         };
+        let summary = match (record, task) {
+            (Some(record), Some(task)) => {
+                let config = &configs[&(record.root.clone(), project.clone())];
+                let sprints = sprint_lookups.get(&record.root).and_then(|lookup| lookup.get(id));
+                Some(GraphTask::new(task, sprints, config, now).to_summary(id))
+            }
+            _ => None,
+        };
         nodes.push(RelationshipNode {
             id: id.clone(),
             title: task.map(|t| t.title.clone()),
@@ -1577,7 +1581,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
             },
             is_done,
             matches_filter: matches.contains(id),
-            task: metadata.remove(id),
+            task: summary,
         });
     }
     let edges = assertions
@@ -1595,6 +1599,201 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
         && !inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable"))
         && !issues.iter().any(|i| i.code == "missing");
     Ok(RelationshipGraphResponse { nodes, edges, issues, revision: inventory.revision, complete, truncated })
+}
+
+/// Borrowed view of an inventory task for graph filtering and summaries,
+/// avoiding `Task::clone` and `to_dto` on every task in the inventory
+/// (DEV-1391).
+#[derive(Clone)]
+struct GraphTask<'a> {
+    task: &'a Task,
+    status: Option<crate::types::TaskStatus>,
+    priority: Option<crate::types::Priority>,
+    task_type: Option<crate::types::TaskType>,
+    assignee: Option<String>,
+    reporter: Option<String>,
+    task_state: crate::api_types::TaskStateDTO,
+    sprints: Vec<u32>,
+}
+
+impl<'a> GraphTask<'a> {
+    fn new(task: &'a Task, sprint_orders: Option<&BTreeMap<u32, u32>>, config: &crate::config::types::ResolvedConfig, now: jiff::Timestamp) -> Self {
+        let status = if task.status.is_empty() { config.effective_default_status() } else { None };
+        let priority = if task.priority.is_empty() { config.effective_default_priority() } else { None };
+        let task_type = if task.task_type.is_empty() {
+            config.effective_default_task_type().map(|mut default_type| {
+                default_type.ensure_leading_uppercase();
+                default_type
+            })
+        } else {
+            None
+        };
+        let is_agent = |name: &str| config.agent_profiles.contains_key(name);
+        let assignee = task.assignee.as_deref().and_then(|a| {
+            let normalized = crate::utils::member::normalize_member_value(a, is_agent);
+            (normalized != a).then_some(normalized)
+        });
+        let reporter = task.reporter.as_deref().and_then(|r| {
+            let normalized = crate::utils::member::normalize_member_value(r, is_agent);
+            (normalized != r).then_some(normalized)
+        });
+        let effective_status = status.as_ref().unwrap_or(&task.status);
+        let task_state = crate::services::completion::compute_task_state(effective_status, task.due_date.as_deref(), config, now);
+        let sprints = sprint_orders.map(|orders| orders.keys().copied().collect()).unwrap_or_default();
+        Self { task, status, priority, task_type, assignee, reporter, task_state, sprints }
+    }
+
+    fn status(&self) -> &crate::types::TaskStatus {
+        self.status.as_ref().unwrap_or(&self.task.status)
+    }
+
+    fn priority(&self) -> &crate::types::Priority {
+        self.priority.as_ref().unwrap_or(&self.task.priority)
+    }
+
+    fn task_type(&self) -> &crate::types::TaskType {
+        self.task_type.as_ref().unwrap_or(&self.task.task_type)
+    }
+
+    fn assignee(&self) -> Option<&str> {
+        self.assignee.as_deref().or(self.task.assignee.as_deref())
+    }
+
+    fn reporter(&self) -> Option<&str> {
+        self.reporter.as_deref().or(self.task.reporter.as_deref())
+    }
+
+    fn modified(&self) -> &str {
+        if self.task.modified.is_empty() { &self.task.created } else { &self.task.modified }
+    }
+
+    fn to_summary(&self, id: &str) -> RelationshipTaskSummary {
+        RelationshipTaskSummary {
+            id: id.to_string(),
+            title: self.task.title.clone(),
+            status: self.status().clone(),
+            priority: self.priority().clone(),
+            task_type: self.task_type().clone(),
+            task_state: Some(self.task_state.clone()),
+            reporter: self.reporter().map(str::to_string),
+            assignee: self.assignee().map(str::to_string),
+            effort: self.task.effort.clone(),
+            tags: self.task.tags.clone(),
+            sprints: self.sprints.clone(),
+            due_date: self.task.due_date.clone(),
+            created: self.task.created.clone(),
+            modified: self.modified().to_string(),
+            custom_fields: self.task.custom_fields.clone(),
+        }
+    }
+}
+
+impl crate::utils::text_search::Searchable for GraphTask<'_> {
+    fn search_document<'a>(&'a self, id: &'a str) -> crate::utils::text_search::SearchDocument<'a> {
+        self.task.search_document(id)
+    }
+}
+
+impl crate::utils::custom_fields::TaskFilterSource for GraphTask<'_> {
+    fn reserved_field_values(&self, field: &str) -> Option<Vec<String>> {
+        match field {
+            "assignee" => Some(vec![self.assignee().unwrap_or_default().to_string()]),
+            "reporter" => Some(vec![self.reporter().unwrap_or_default().to_string()]),
+            "type" => Some(vec![self.task_type().to_string()]),
+            "status" => Some(vec![self.status().to_string()]),
+            "priority" => Some(vec![self.priority().to_string()]),
+            "tags" => Some(self.task.tags.clone()),
+            _ => None,
+        }
+    }
+
+    fn custom_fields(&self) -> &crate::types::CustomFields {
+        &self.task.custom_fields
+    }
+}
+
+impl crate::services::task_query::TaskSortFields for GraphTask<'_> {
+    fn title_str(&self) -> &str {
+        self.task.title.as_str()
+    }
+    fn status_str(&self) -> String {
+        self.status().to_string()
+    }
+    fn priority_str(&self) -> String {
+        self.priority().to_string()
+    }
+    fn type_str(&self) -> String {
+        self.task_type().to_string()
+    }
+    fn assignee(&self) -> Option<&str> {
+        self.assignee()
+    }
+    fn reporter(&self) -> Option<&str> {
+        self.reporter()
+    }
+    fn tags(&self) -> &[String] {
+        self.task.tags.as_slice()
+    }
+    fn sprints(&self) -> Vec<u32> {
+        let mut ids = self.sprints.clone();
+        ids.sort_unstable();
+        ids
+    }
+    fn releases(&self) -> &[u32] {
+        self.task.releases.as_slice()
+    }
+    fn due_date(&self) -> Option<&str> {
+        self.task.due_date.as_deref()
+    }
+    fn effort(&self) -> Option<&str> {
+        self.task.effort.as_deref()
+    }
+    fn created(&self) -> &str {
+        self.task.created.as_str()
+    }
+    fn modified(&self) -> &str {
+        self.modified()
+    }
+    fn custom_field_value(&self, name: &str) -> Option<String> {
+        crate::utils::custom_fields::extract_value_strings(&self.task.custom_fields, name).and_then(|values| values.into_iter().next())
+    }
+    fn custom_field_version(&self, name: &str) -> Option<crate::utils::version::Version> {
+        let value = crate::utils::custom_fields::find_value(&self.task.custom_fields, name)?;
+        crate::utils::version::value_versions(value).into_iter().min_by(crate::utils::version::Version::sort_cmp)
+    }
+}
+
+impl crate::services::task_query::TaskQueryView for GraphTask<'_> {
+    fn is_done(&self) -> bool {
+        self.task_state.is_done
+    }
+    fn deleted_at(&self) -> Option<&str> {
+        self.task.deleted_at.as_deref()
+    }
+    fn is_archived(&self) -> bool {
+        self.task.archived
+    }
+    fn status_ref(&self) -> &crate::types::TaskStatus {
+        self.status()
+    }
+    fn priority_ref(&self) -> &crate::types::Priority {
+        self.priority()
+    }
+    fn task_type_ref(&self) -> &crate::types::TaskType {
+        self.task_type()
+    }
+    fn references(&self) -> &[crate::types::ReferenceEntry] {
+        &self.task.references
+    }
+    fn comments(&self) -> &[crate::types::TaskComment] {
+        &self.task.comments
+    }
+    fn sprint_ids(&self) -> &[u32] {
+        &self.sprints
+    }
+    fn parent_ref(&self) -> Option<&str> {
+        self.task.relationships.parent.as_deref()
+    }
 }
 
 fn change_assertion(rel: &mut TaskRelationships, field: &str, target: &str, add: bool, inventory: &Inventory) {

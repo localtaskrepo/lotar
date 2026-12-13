@@ -1,14 +1,17 @@
 title: 'Bursts of tasks/list, export and values requests peak at 0.7–1 GB: each deep-clones every cached task'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-antigravity'
+assignee: '@merge'
 created: 2026-12-13T19:27:23.682214+00:00
-modified: 2026-12-13T21:01:29.871185+00:00
+modified: 2026-12-14T13:29:36.376326+00:00
 relationships:
+  blocks:
+  - DEV-1394
   related:
   - DEV-1387
+  - DEV-1394
   parent: DEV-1335
 comments:
 - date: 2026-12-13T20:29:09.937235+00:00
@@ -46,6 +49,29 @@ comments:
 - date: 2026-12-13T21:01:29.871185+00:00
   author: claude
   text: 'Stalled since 2026-12-13T20:29Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-14T13:29:00.629174+00:00
+  author: claude
+  text: |-
+    Review: passed. `b86c190c7` shares the parse cache's `Arc<Task>` on list, export, values and graph, and only the page's rows get built.
+
+    - **Read:** the whole diff (`git diff main...HEAD`, 11 Rust files), the ticket, the fix comment, DEV-1387 (`98a710f85` on main) and AGENTS.md.
+    - **Same results as before:** `ListedTask` and `GraphTask` apply the same defaults, member normalization, `task_state`, sprints and URL as `ensure_task_defaults` plus `to_dto`. `child_progress` was only set for display and no filter or sort reads it, so filling it in for the page rows alone changes nothing. Hub mode still fills it per root. The test `run_shared_matches_run_and_reuses_cached_arcs` checks that the old and new paths give the same JSON row, with and without history.
+    - **Reran:**
+      - `node ~/Development/standards/scripts/worktree.ts create`: ok.
+      - `cargo nextest run -p lotar-core -p lotar-tasks`: 432 passed.
+      - The fix comment's filtered nextest run (list, export, values, epic, relationship, graph and the new tests): 172 passed.
+      - `cargo clippy --workspace --all-targets`: clean.
+      - `rustfmt --check` on the changed files: clean.
+    - **Not rerun:** the 10× burst measurement on the 7 folders. It needs two release builds and the folder copy. The fix comment reports peaks 62–74 % lower and unchanged response bytes, and the change removes exactly those clones, so the numbers are plausible.
+    - **For the merge:** `git merge-tree main HEAD` now has a content conflict in `crates/lotar-core/src/storage/search.rs`. DEV-1387 split `load_task_file_keyed` into `parse` and `remember`. To resolve it, keep the split and keep this branch's `Arc` sharing: `remember` stores `Arc::clone(&task)`, and the keyed wrapper clones once. `relationships.rs` merges cleanly.
+    - **No test failed before the fix:** the ticket is a memory measurement and the new tests check that the `Arc` is shared, which is acceptable here.
+    - **Minor, filed:** [DEV-1394](https://lotar.pyxzl.net/task/DEV-1394). Defaults and member normalization are now copied three times, and the trait impls twice.
+- date: 2026-12-14T13:29:35.352743+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1391` onto `main` conflicts in `crates/lotar-core/src/storage/search.rs`; lotar aborted the rebase, `agent/DEV-1391` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7bb8646399efd357918249445c8a9e17744b641763e9477ae58e606e75f95c5
 description: |-
@@ -88,4 +114,32 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-antigravity'
+- at: 2026-12-14T13:28:45.438356+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1394"]}'
+- at: 2026-12-14T13:29:01.370952+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, review-passed
+- at: 2026-12-14T13:29:12.130569+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-antigravity'
+    new: '@merge'
+  - field: tags
+    old: backend, review-passed
+    new: backend
+- at: 2026-12-14T13:29:36.376326+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1394"]}'
 fix_provider: antigravity

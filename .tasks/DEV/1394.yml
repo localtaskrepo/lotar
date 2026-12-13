@@ -1,0 +1,75 @@
+title: 'Task defaults and member normalization are copied in three places: ensure_task_defaults, ListedTask, GraphTask'
+status: Blocked
+priority: Low
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-14T13:28:44.723839+00:00
+modified: 2026-12-14T13:30:05.127120+00:00
+relationships:
+  depends_on:
+  - DEV-1391
+  related:
+  - DEV-1391
+comments:
+- date: 2026-12-14T13:29:54.316329+00:00
+  author: antigravity
+  text: |-
+    Waiting for DEV-1391 to land on `main` before refactoring `ListedTask` and `GraphTask`.
+
+    - `ListedTask::from_shared` and `GraphTask::new` currently exist only on branch `agent/DEV-1391` (`b86c190c7`), not yet on `main` (`DEV-1391` is in `Merging`).
+    - Added `depends-on DEV-1391` and tagged `waits`; will continue in this thread once `DEV-1391` is done.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfc11632dbfe83d3cb3f3beb4ccff7b13c48726f302f7ed5854bff5b30134f67
+description: |-
+  Found 2026-12-14 by the DEV-1391 review.
+
+  ## Found
+
+  - DEV-1391 added `ListedTask::from_shared` (`crates/lotar-tasks/src/services/task_service.rs`) and `GraphTask::new` (`crates/lotar-tasks/src/services/relationships.rs`). Both repeat what `TaskService::ensure_task_defaults` does: default status, priority and type, and `@`-member normalization.
+  - Both types also carry identical `TaskSortFields`, `TaskQueryView` and `TaskFilterSource` impls (about 150 lines each).
+  - A change to the defaults or to member normalization must now be made in three places; a missed one makes the list, graph and task detail disagree.
+
+  ## Done when
+
+  - [ ] The default and normalization rules live in one function that `ensure_task_defaults`, the list path and the graph path all use.
+  - [ ] `ListedTask` and `GraphTask` share one set of trait impls (for example one borrowed view type), with the DEV-1391 memory savings kept.
+  - [ ] The DEV-1391 tests (`search_shared_reuses_parse_cache_arcs`, `run_shared_matches_run_and_reuses_cached_arcs`) and the relationship graph tests still pass.
+tags:
+- backend
+- waits
+history:
+- at: 2026-12-14T13:28:46.164002+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-14T13:28:54.735185+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T13:28:55.951181+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfc11632dbfe83d3cb3f3beb4ccff7b13c48726f302f7ed5854bff5b30134f67
+- at: 2026-12-14T13:29:36.376517+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1391"]}'
+- at: 2026-12-14T13:29:36.775456+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: backend
+    new: backend, waits
+- at: 2026-12-14T13:30:05.127120+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: antigravity

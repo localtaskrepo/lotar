@@ -87,7 +87,7 @@ impl ProjectService {
                 set.insert(trimmed.to_string());
             }
         };
-        for (_, task) in storage.search(&filter) {
+        for (_, task) in storage.search_shared(&filter) {
             for person in [&task.assignee, &task.reporter].into_iter().flatten() {
                 keep(&mut people, person);
             }

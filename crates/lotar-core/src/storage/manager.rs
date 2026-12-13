@@ -138,9 +138,21 @@ impl Storage {
         StorageSearch::search(&self.root_path, filter)
     }
 
+    /// [`Self::search`], sharing each cached [`Task`] by [`std::sync::Arc`]
+    /// instead of deep-cloning it (DEV-1391).
+    pub fn search_shared(&self, filter: &TaskFilter) -> Vec<(String, std::sync::Arc<Task>)> {
+        StorageSearch::search_shared(&self.root_path, filter)
+    }
+
     /// [`Self::search`] plus the tasks root each match was read from.
     pub fn search_located(&self, filter: &TaskFilter) -> Vec<(String, Task, std::path::PathBuf)> {
         StorageSearch::search_located(&self.root_path, filter)
+    }
+
+    /// [`Self::search_located`], sharing each cached [`Task`] by
+    /// [`std::sync::Arc`] instead of deep-cloning it (DEV-1391).
+    pub fn search_shared_located(&self, filter: &TaskFilter) -> Vec<crate::storage::search::LocatedSharedTask> {
+        StorageSearch::search_shared_located(&self.root_path, filter)
     }
 
     /// The summary of every active task and its tasks root (DEV-1332).

@@ -485,6 +485,138 @@ impl TaskSortFields for TaskDTO {
     }
 }
 
+impl TaskSortFields for crate::services::task_service::ListedTask {
+    fn title_str(&self) -> &str {
+        self.title()
+    }
+    fn status_str(&self) -> String {
+        self.status().to_string()
+    }
+    fn priority_str(&self) -> String {
+        self.priority().to_string()
+    }
+    fn type_str(&self) -> String {
+        self.task_type().to_string()
+    }
+    fn assignee(&self) -> Option<&str> {
+        self.assignee()
+    }
+    fn reporter(&self) -> Option<&str> {
+        self.reporter()
+    }
+    fn tags(&self) -> &[String] {
+        self.tags()
+    }
+    fn sprints(&self) -> Vec<u32> {
+        let mut ids = self.sprints.clone();
+        ids.sort_unstable();
+        ids
+    }
+    fn releases(&self) -> &[u32] {
+        self.task.releases.as_slice()
+    }
+    fn due_date(&self) -> Option<&str> {
+        self.due_date()
+    }
+    fn effort(&self) -> Option<&str> {
+        self.task.effort.as_deref()
+    }
+    fn created(&self) -> &str {
+        self.task.created.as_str()
+    }
+    fn modified(&self) -> &str {
+        self.modified()
+    }
+    fn custom_field_value(&self, name: &str) -> Option<String> {
+        crate::utils::custom_fields::extract_value_strings(&self.task.custom_fields, name).and_then(|values| values.into_iter().next())
+    }
+    fn custom_field_version(&self, name: &str) -> Option<crate::utils::version::Version> {
+        let value = crate::utils::custom_fields::find_value(&self.task.custom_fields, name)?;
+        crate::utils::version::value_versions(value).into_iter().min_by(crate::utils::version::Version::sort_cmp)
+    }
+}
+
+/// Read-only view of a task for shared filtering and ordering (DEV-1391):
+/// implemented for both [`TaskDTO`] and [`crate::services::task_service::ListedTask`].
+pub trait TaskQueryView: TaskSortFields + Searchable + crate::utils::custom_fields::TaskFilterSource {
+    fn is_done(&self) -> bool;
+    fn deleted_at(&self) -> Option<&str>;
+    fn is_archived(&self) -> bool;
+    fn status_ref(&self) -> &crate::types::TaskStatus;
+    fn priority_ref(&self) -> &crate::types::Priority;
+    fn task_type_ref(&self) -> &crate::types::TaskType;
+    fn references(&self) -> &[crate::types::ReferenceEntry];
+    fn comments(&self) -> &[crate::types::TaskComment];
+    fn sprint_ids(&self) -> &[u32];
+    fn parent_ref(&self) -> Option<&str>;
+}
+
+impl TaskQueryView for TaskDTO {
+    fn is_done(&self) -> bool {
+        self.task_state.as_ref().is_some_and(|state| state.is_done)
+    }
+    fn deleted_at(&self) -> Option<&str> {
+        self.deleted_at.as_deref()
+    }
+    fn is_archived(&self) -> bool {
+        self.archived
+    }
+    fn status_ref(&self) -> &crate::types::TaskStatus {
+        &self.status
+    }
+    fn priority_ref(&self) -> &crate::types::Priority {
+        &self.priority
+    }
+    fn task_type_ref(&self) -> &crate::types::TaskType {
+        &self.task_type
+    }
+    fn references(&self) -> &[crate::types::ReferenceEntry] {
+        &self.references
+    }
+    fn comments(&self) -> &[crate::types::TaskComment] {
+        &self.comments
+    }
+    fn sprint_ids(&self) -> &[u32] {
+        &self.sprints
+    }
+    fn parent_ref(&self) -> Option<&str> {
+        self.relationships.parent.as_deref()
+    }
+}
+
+impl TaskQueryView for crate::services::task_service::ListedTask {
+    fn is_done(&self) -> bool {
+        self.task_state.is_done
+    }
+    fn deleted_at(&self) -> Option<&str> {
+        self.task.deleted_at.as_deref()
+    }
+    fn is_archived(&self) -> bool {
+        self.archived
+    }
+    fn status_ref(&self) -> &crate::types::TaskStatus {
+        self.status()
+    }
+    fn priority_ref(&self) -> &crate::types::Priority {
+        self.priority()
+    }
+    fn task_type_ref(&self) -> &crate::types::TaskType {
+        self.task_type()
+    }
+    fn references(&self) -> &[crate::types::ReferenceEntry] {
+        &self.task.references
+    }
+    fn comments(&self) -> &[crate::types::TaskComment] {
+        &self.task.comments
+    }
+    fn sprint_ids(&self) -> &[u32] {
+        &self.sprints
+    }
+    fn parent_ref(&self) -> Option<&str> {
+        self.task.relationships.parent.as_deref()
+    }
+}
+
 /// A stored due value in its natural granularity: a bare calendar date or a
 /// full instant. Date-only values keep their date identity so bucketing and
 /// sorting never depend on local-midnight resolution (which does not exist
@@ -578,15 +710,15 @@ fn due_bucket_matches(due_local: Date, today: Date, filter: DueFilter) -> bool {
     }
 }
 
-fn task_matches_due(task: &TaskDTO, filter: DueFilter, today: Date) -> bool {
+fn task_matches_due<T: TaskQueryView>(task: &T, filter: DueFilter, today: Date) -> bool {
     // DEV-21: only the Overdue bucket excludes terminal tasks ("completed
     // work is not overdue work"). Today/Soon/Later keep matching done
     // tasks. The bucket itself is recomputed here from the raw due value
     // and the injected clock, never trusted from a TaskDTO snapshot.
-    if filter == DueFilter::Overdue && task.task_state.as_ref().is_some_and(|state| state.is_done) {
+    if filter == DueFilter::Overdue && task.is_done() {
         return false;
     }
-    due_raw_matches_bucket(task.due_date.as_deref(), filter, today)
+    due_raw_matches_bucket(task.due_date(), filter, today)
 }
 
 /// Shared predicate: does a stored due value fall in the requested bucket?
@@ -610,18 +742,18 @@ pub fn due_raw_within_window(raw: Option<&str>, today: Date, days: i64) -> bool 
     date >= today && date <= today + time::days(days)
 }
 
-fn task_matches_recent(task: &TaskDTO, cutoff: Timestamp) -> bool {
-    let Some(modified) = time::parse_rfc3339(task.modified.as_str()).ok() else {
+fn task_matches_recent<T: TaskQueryView>(task: &T, cutoff: Timestamp) -> bool {
+    let Some(modified) = time::parse_rfc3339(task.modified()).ok() else {
         return false;
     };
     modified >= cutoff
 }
 
-fn task_matches_needs(task: &TaskDTO, needs: &BTreeSet<NeedsFlag>) -> bool {
+fn task_matches_needs<T: TaskQueryView>(task: &T, needs: &BTreeSet<NeedsFlag>) -> bool {
     for flag in needs {
         let missing = match flag {
-            NeedsFlag::Effort => task.effort.as_deref().unwrap_or("").trim().is_empty(),
-            NeedsFlag::Due => task.due_date.as_deref().unwrap_or("").trim().is_empty(),
+            NeedsFlag::Effort => task.effort().unwrap_or("").trim().is_empty(),
+            NeedsFlag::Due => task.due_date().unwrap_or("").trim().is_empty(),
         };
         if !missing {
             return false;
@@ -634,19 +766,19 @@ fn is_image_name(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, ext)| IMAGE_EXTENSIONS.iter().any(|known| known.eq_ignore_ascii_case(ext)))
 }
 
-fn task_matches_has(task: &TaskDTO, has: &BTreeSet<HasFlag>) -> bool {
+fn task_matches_has<T: TaskQueryView>(task: &T, has: &BTreeSet<HasFlag>) -> bool {
     has.iter().all(|flag| match flag {
-        HasFlag::Tag => !task.tags.is_empty(),
-        HasFlag::Attachment => task.references.iter().any(|r| r.attachment.is_some()),
-        HasFlag::Image => task.references.iter().any(|r| r.attachment.as_deref().is_some_and(is_image_name)),
-        HasFlag::Link => task.references.iter().any(|r| r.link.is_some()),
-        HasFlag::Question => !crate::types::open_questions(&task.comments).is_empty(),
-        HasFlag::Sprint => !task.sprints.is_empty(),
+        HasFlag::Tag => !task.tags().is_empty(),
+        HasFlag::Attachment => task.references().iter().any(|r| r.attachment.is_some()),
+        HasFlag::Image => task.references().iter().any(|r| r.attachment.as_deref().is_some_and(is_image_name)),
+        HasFlag::Link => task.references().iter().any(|r| r.link.is_some()),
+        HasFlag::Question => !crate::types::open_questions(task.comments()).is_empty(),
+        HasFlag::Sprint => !task.sprint_ids().is_empty(),
     })
 }
 
 /// Apply the smart filters (`due`, `recent`, `needs`, `has`) in place.
-pub fn apply_smart_filters(tasks: &mut Vec<(String, TaskDTO)>, options: &TaskQueryOptions, now: Timestamp) {
+pub fn apply_smart_filters<T: TaskQueryView>(tasks: &mut Vec<(String, T)>, options: &TaskQueryOptions, now: Timestamp) {
     if options.due.is_none()
         && options.due_within_days.is_none()
         && options.recent.is_none()
@@ -661,7 +793,7 @@ pub fn apply_smart_filters(tasks: &mut Vec<(String, TaskDTO)>, options: &TaskQue
     let cutoff = options.recent.map(|filter| recent_cutoff(now, filter));
     tasks.retain(|(_, task)| {
         options.due.is_none_or(|filter| task_matches_due(task, filter, today))
-            && options.due_within_days.is_none_or(|days| due_raw_within_window(task.due_date.as_deref(), today, i64::from(days)))
+            && options.due_within_days.is_none_or(|days| due_raw_within_window(task.due_date(), today, i64::from(days)))
             && cutoff.is_none_or(|cutoff| task_matches_recent(task, cutoff))
             && task_matches_needs(task, &options.needs)
             && task_matches_has(task, &options.has)
@@ -671,11 +803,11 @@ pub fn apply_smart_filters(tasks: &mut Vec<(String, TaskDTO)>, options: &TaskQue
 
 /// Inclusive effort bounds. A task without an effort, or with one of the
 /// other kind (time vs points), does not match a bound.
-fn task_matches_effort(task: &TaskDTO, options: &TaskQueryOptions) -> bool {
+fn task_matches_effort<T: TaskQueryView>(task: &T, options: &TaskQueryOptions) -> bool {
     if options.effort_min.is_none() && options.effort_max.is_none() {
         return true;
     }
-    let Some(effort) = task.effort.as_deref().and_then(|raw| crate::utils::effort::parse_effort(raw).ok()) else {
+    let Some(effort) = task.effort().and_then(|raw| crate::utils::effort::parse_effort(raw).ok()) else {
         return false;
     };
     options.effort_min.as_ref().is_none_or(|min| effort.total_cmp_ge(min)) && options.effort_max.as_ref().is_none_or(|max| effort.total_cmp_le(max))
@@ -774,12 +906,12 @@ pub fn sort_tasks_ranked<T: TaskSortFields>(tasks: &mut [(String, T)], spec: &So
 
 /// Full executor: smart filters, then global ordering. Returns the filtered
 /// and ordered task list; pagination stays a caller concern.
-pub fn apply(tasks: &mut Vec<(String, TaskDTO)>, options: &TaskQueryOptions, now: Timestamp) {
+pub fn apply<T: TaskQueryView>(tasks: &mut Vec<(String, T)>, options: &TaskQueryOptions, now: Timestamp) {
     apply_smart_filters(tasks, options, now);
     order_tasks(tasks, options);
 }
 
-pub(super) fn order_tasks(tasks: &mut [(String, TaskDTO)], options: &TaskQueryOptions) {
+pub(super) fn order_tasks<T: TaskSortFields + Searchable>(tasks: &mut [(String, T)], options: &TaskQueryOptions) {
     if options.sort == SortSpec::Builtin(SortKey::Relevance) {
         sort_by_relevance(tasks, options.search.as_ref(), options.order);
     } else {

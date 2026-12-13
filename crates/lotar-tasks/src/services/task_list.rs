@@ -452,7 +452,7 @@ impl TaskQueryInput {
 
 impl TaskQuery {
     /// Apply the query's ordering to results already filtered across workspaces.
-    pub fn order_results(&self, tasks: &mut [(String, TaskDTO)]) {
+    pub fn order_results<T: task_query::TaskSortFields + crate::utils::text_search::Searchable>(&self, tasks: &mut [(String, T)]) {
         task_query::order_tasks(tasks, &self.options);
     }
 }
@@ -488,9 +488,9 @@ fn stored_status(tasks_root: &Path, project: Option<&str>, raw: &str, message: S
         archived: crate::storage::layout::ArchiveFilter::All,
         ..Default::default()
     };
-    crate::storage::search::StorageSearch::search(tasks_root, &filter)
+    crate::storage::search::StorageSearch::search_shared(tasks_root, &filter)
         .into_iter()
-        .map(|(_, task)| task.status)
+        .map(|(_, task)| task.status.clone())
         .find(|status| status.eq_ignore_case(wanted))
         .ok_or(message)
 }
@@ -499,26 +499,39 @@ fn stored_status(tasks_root: &Path, project: Option<&str>, raw: &str, message: S
 /// the caller.
 pub fn run(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(String, TaskDTO)> {
     let mut tasks = crate::services::task_service::TaskService::list(storage, &query.filter);
-    apply_release_filter(&mut tasks, query.releases.as_ref());
-    apply_parent_filter(storage, &mut tasks, &query.parents);
-    apply_agent_filter(storage, &mut tasks, &query.agent);
-    apply_field_filters(&mut tasks, &query.field_filters, &query.config);
-    task_query::apply(&mut tasks, &query.options, now);
-    remove_excluded(storage, query, &mut tasks, now);
+    apply_query_pipeline(storage, query, &mut tasks, now);
     tasks
 }
 
+/// Like [`run`], keeping each cached [`crate::storage::task::Task`] behind its
+/// shared [`std::sync::Arc`] instead of deep-cloning it into a [`TaskDTO`]
+/// (DEV-1391). Epic `child_progress` is left to callers that emit list rows.
+pub fn run_shared(storage: &Storage, query: &TaskQuery, now: Timestamp) -> Vec<(String, crate::services::task_service::ListedTask)> {
+    let mut tasks = crate::services::task_service::TaskService::list_shared(storage, &query.filter);
+    apply_query_pipeline(storage, query, &mut tasks, now);
+    tasks
+}
+
+fn apply_query_pipeline<T: task_query::TaskQueryView + Clone>(storage: &Storage, query: &TaskQuery, tasks: &mut Vec<(String, T)>, now: Timestamp) {
+    apply_release_filter(tasks, query.releases.as_ref());
+    apply_parent_filter(storage, tasks, &query.parents);
+    apply_agent_filter(storage, tasks, &query.agent);
+    apply_field_filters(tasks, &query.field_filters, &query.config);
+    task_query::apply(tasks, &query.options, now);
+    remove_excluded(storage, query, tasks, now);
+}
+
 /// Keep tasks in one of the releases a `release:` term selects (DEV-393).
-fn apply_release_filter(tasks: &mut Vec<(String, TaskDTO)>, filter: Option<&crate::services::release_service::ReleaseFilter>) {
+fn apply_release_filter<T: task_query::TaskQueryView>(tasks: &mut Vec<(String, T)>, filter: Option<&crate::services::release_service::ReleaseFilter>) {
     if let Some(filter) = filter {
-        tasks.retain(|(_, task)| filter.matches(&task.releases));
+        tasks.retain(|(_, task)| filter.matches(task.releases()));
     }
 }
 
 /// Keep the children of the tasks a `parent:` term names (DEV-1061): tasks
 /// whose `parent` is one of them, or that one of them lists in `children`.
 /// An ID that names no task keeps nothing.
-pub(crate) fn apply_parent_filter(storage: &Storage, tasks: &mut Vec<(String, TaskDTO)>, parents: &[String]) {
+pub(crate) fn apply_parent_filter<T: task_query::TaskQueryView>(storage: &Storage, tasks: &mut Vec<(String, T)>, parents: &[String]) {
     if parents.is_empty() {
         return;
     }
@@ -529,15 +542,14 @@ pub(crate) fn apply_parent_filter(storage: &Storage, tasks: &mut Vec<(String, Ta
         .collect();
     let same = crate::storage::identity::aliases_match;
     tasks.retain(|(id, task)| {
-        task.relationships.parent.as_deref().is_some_and(|parent| parents.iter().any(|wanted| same(parent, wanted)))
-            || listed.iter().any(|child| same(child, id))
+        task.parent_ref().is_some_and(|parent| parents.iter().any(|wanted| same(parent, wanted))) || listed.iter().any(|child| same(child, id))
     });
 }
 
 /// Keep the tasks an agent job works on in one of `states` (DEV-1292). The
 /// job registry lives in lotar-agent, which answers through the task hooks;
 /// without them no task has a job.
-pub(crate) fn apply_agent_filter(storage: &Storage, tasks: &mut Vec<(String, TaskDTO)>, states: &BTreeSet<task_query::AgentJobState>) {
+pub(crate) fn apply_agent_filter<T>(storage: &Storage, tasks: &mut Vec<(String, T)>, states: &BTreeSet<task_query::AgentJobState>) {
     if states.is_empty() {
         return;
     }
@@ -547,20 +559,20 @@ pub(crate) fn apply_agent_filter(storage: &Storage, tasks: &mut Vec<(String, Tas
 }
 
 /// Leave out tasks matching any of the query's exclusions (DEV-5).
-pub fn remove_excluded(storage: &Storage, query: &TaskQuery, tasks: &mut Vec<(String, TaskDTO)>, now: Timestamp) {
+pub fn remove_excluded<T: task_query::TaskQueryView + Clone>(storage: &Storage, query: &TaskQuery, tasks: &mut Vec<(String, T)>, now: Timestamp) {
     remove_matching(storage, &query.exclude, tasks, now);
 }
 
 /// Leave out tasks matching any of `exclusions`. Each exclusion is checked
 /// against the given tasks in memory, with the same filters [`run`] applies,
 /// rather than as its own workspace query (DEV-292).
-pub fn remove_matching(storage: &Storage, exclusions: &[TaskQuery], tasks: &mut Vec<(String, TaskDTO)>, now: Timestamp) {
+pub fn remove_matching<T: task_query::TaskQueryView + Clone>(storage: &Storage, exclusions: &[TaskQuery], tasks: &mut Vec<(String, T)>, now: Timestamp) {
     if exclusions.is_empty() || tasks.is_empty() {
         return;
     }
     let mut excluded: std::collections::HashSet<String> = std::collections::HashSet::new();
     for exclusion in exclusions {
-        let mut matching: Vec<(String, TaskDTO)> =
+        let mut matching: Vec<(String, T)> =
             tasks.iter().filter(|(id, task)| !excluded.contains(id) && dto_matches_list_filter(storage, id, task, &exclusion.filter)).cloned().collect();
         crate::services::task_service::TaskService::filter_assignees(&mut matching, &exclusion.filter);
         apply_release_filter(&mut matching, exclusion.releases.as_ref());
@@ -576,16 +588,16 @@ pub fn remove_matching(storage: &Storage, exclusions: &[TaskQuery], tasks: &mut 
 
 /// The storage-level part of a list filter, evaluated on a task object
 /// (mirrors `TaskService::list` and `StorageSearch::task_matches_filter`).
-fn dto_matches_list_filter(storage: &Storage, id: &str, task: &TaskDTO, filter: &TaskListFilter) -> bool {
+fn dto_matches_list_filter<T: task_query::TaskQueryView>(storage: &Storage, id: &str, task: &T, filter: &TaskListFilter) -> bool {
     use crate::storage::layout::ArchiveFilter;
     match filter.deletion {
-        DeletionFilter::Active if task.deleted_at.is_some() => return false,
-        DeletionFilter::Deleted if task.deleted_at.is_none() => return false,
+        DeletionFilter::Active if task.deleted_at().is_some() => return false,
+        DeletionFilter::Deleted if task.deleted_at().is_none() => return false,
         _ => {}
     }
     match filter.archived {
-        ArchiveFilter::Exclude if task.archived => return false,
-        ArchiveFilter::Only if !task.archived => return false,
+        ArchiveFilter::Exclude if task.is_archived() => return false,
+        ArchiveFilter::Only if !task.is_archived() => return false,
         _ => {}
     }
     if let Some(project) = filter.project.as_deref() {
@@ -595,33 +607,33 @@ fn dto_matches_list_filter(storage: &Storage, id: &str, task: &TaskDTO, filter: 
             return false;
         }
     }
-    if !filter.status.is_empty() && !filter.status.contains(&task.status) {
+    if !filter.status.is_empty() && !filter.status.contains(task.status_ref()) {
         return false;
     }
-    if !filter.priority.is_empty() && !filter.priority.contains(&task.priority) {
+    if !filter.priority.is_empty() && !filter.priority.contains(task.priority_ref()) {
         return false;
     }
-    if !filter.task_type.is_empty() && !filter.task_type.contains(&task.task_type) {
+    if !filter.task_type.is_empty() && !filter.task_type.contains(task.task_type_ref()) {
         return false;
     }
     if let Some(text) = filter.text_query.as_deref() {
-        use crate::utils::text_search::{SearchQuery, Searchable};
+        use crate::utils::text_search::SearchQuery;
         if !SearchQuery::parse(text).matches(&task.search_document(id)) {
             return false;
         }
     }
-    if !filter.tags.is_empty() && !filter.tags.iter().any(|wanted| task.tags.iter().any(|tag| crate::utils::fuzzy_match::fuzzy_contains(tag, wanted))) {
+    if !filter.tags.is_empty() && !filter.tags.iter().any(|wanted| task.tags().iter().any(|tag| crate::utils::fuzzy_match::fuzzy_contains(tag, wanted))) {
         return false;
     }
     for (name, allowed) in &filter.custom_fields {
-        let Some(values) = crate::utils::custom_fields::extract_value_strings(&task.custom_fields, name) else {
+        let Some(values) = crate::utils::custom_fields::extract_value_strings(task.custom_fields(), name) else {
             return false;
         };
         if values.is_empty() || !crate::utils::fuzzy_match::fuzzy_set_match(&values, allowed) {
             return false;
         }
     }
-    filter.sprints.is_empty() || task.sprints.iter().any(|s| filter.sprints.contains(s))
+    filter.sprints.is_empty() || task.sprint_ids().iter().any(|s| filter.sprints.contains(s))
 }
 
 /// IDs of the tasks a search in the web syntax selects, for commands that
@@ -640,7 +652,7 @@ pub fn select(storage: &Storage, base: &ResolvedConfig, tasks_root: &Path, searc
 
 /// Keep tasks whose field values loosely match every field filter. Version
 /// fields match when one of their versions meets one of the ranges.
-pub fn apply_field_filters(tasks: &mut Vec<(String, TaskDTO)>, filters: &BTreeMap<String, BTreeSet<String>>, config: &ResolvedConfig) {
+pub fn apply_field_filters<T: task_query::TaskQueryView>(tasks: &mut Vec<(String, T)>, filters: &BTreeMap<String, BTreeSet<String>>, config: &ResolvedConfig) {
     if filters.is_empty() {
         return;
     }
@@ -654,7 +666,7 @@ pub fn apply_field_filters(tasks: &mut Vec<(String, TaskDTO)>, filters: &BTreeMa
             if let Some(ranges) = ranges.get(key) {
                 let name = key.strip_prefix("field:").unwrap_or(key);
                 let versions =
-                    crate::utils::custom_fields::find_value(&task.custom_fields, name).map(crate::utils::version::value_versions).unwrap_or_default();
+                    crate::utils::custom_fields::find_value(task.custom_fields(), name).map(crate::utils::version::value_versions).unwrap_or_default();
                 return versions.iter().any(|version| ranges.iter().any(|range| range.matches(version)));
             }
             let values: Vec<String> = crate::utils::custom_fields::resolve_task_filter_values(id, task, key, config)
@@ -795,5 +807,52 @@ impl FieldSum {
         let field = self.field.strip_prefix("field:").unwrap_or(&self.field);
         let notes = if notes.is_empty() { String::new() } else { format!(" ({})", notes.join(", ")) };
         format!("Sum of {field}: {total} over {} task(s){notes}", self.counted)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn run_shared_matches_run_and_reuses_cached_arcs() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path().join("TST");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        std::fs::write(
+            project_dir.join("1.yml"),
+            "title: First task\nstatus: Todo\npriority: High\ntype: Bug\ntags:\n  - backend\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-02T00:00:00Z\ncomments:\n  - date: 2026-01-02T00:00:00Z\n    author: alice\n    text: Hello\n",
+        )
+        .unwrap();
+        std::fs::write(
+            project_dir.join("2.yml"),
+            "title: Second task\nstatus: Done\npriority: Low\ntype: Task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-03T00:00:00Z\n",
+        )
+        .unwrap();
+
+        let storage = Storage::open_read_only(dir.path());
+        let config = ResolvedConfig::from_global(crate::config::types::GlobalConfig::default());
+        let mut input = TaskQueryInput::default();
+        input.add_search(&crate::utils::search_syntax::parse("-status:done")).unwrap();
+        let query = input.resolve(&config, dir.path()).unwrap();
+        let now = Timestamp::now();
+
+        let owned = run(&storage, &query, now);
+        let shared_a = run_shared(&storage, &query, now);
+        let shared_b = run_shared(&storage, &query, now);
+
+        assert_eq!(owned.len(), 1);
+        assert_eq!(shared_a.len(), 1);
+        assert_eq!(owned[0].0, shared_a[0].0);
+        assert!(Arc::ptr_eq(&shared_a[0].1.task, &shared_b[0].1.task), "run_shared should share cached Arc<Task> across calls");
+
+        let row_from_dto = serde_json::to_value(crate::api_types::TaskListRow::from_task(owned[0].1.clone(), false)).unwrap();
+        let row_from_shared = serde_json::to_value(shared_a[0].1.clone().into_list_row(false)).unwrap();
+        assert_eq!(row_from_shared, row_from_dto);
+
+        let row_hist_dto = serde_json::to_value(crate::api_types::TaskListRow::from_task(owned[0].1.clone(), true)).unwrap();
+        let row_hist_shared = serde_json::to_value(shared_a[0].1.clone().into_list_row(true)).unwrap();
+        assert_eq!(row_hist_shared, row_hist_dto);
     }
 }

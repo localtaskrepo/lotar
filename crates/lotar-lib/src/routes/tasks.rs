@@ -87,35 +87,60 @@ pub(super) fn register(api_server: &mut ApiServer) {
         };
         // The shared task query (DEV-230): invalid explicit values are 400s,
         // never silently ignored; results come filtered and in global order.
-        let mut tasks = try_response!(query_tasks(&params, &resolver));
-        if let Some(config) = hub::primary_config() {
-            for (id, task) in &mut tasks {
-                task.url = config.task_url(id);
-            }
-        }
+        let tasks = try_response!(query_tasks_shared(&params, &resolver));
+        let primary_config = hub::primary_config();
         let total = tasks.len();
 
         // Rows leave out description, comments and history (DEV-692): they
-        // were ~90 % of the list and no list view shows them.
-        let payload = match ids {
+        // were ~90 % of the list and no list view shows them. Build rows only
+        // for the selected page so unshown tasks are never cloned (DEV-1391).
+        let (mut rows_with_roots, limit, offset, positions) = match ids {
             Some(ids) => {
                 let mut positions = std::collections::BTreeMap::new();
-                let mut rows = Vec::new();
+                let mut selected = Vec::new();
                 for (index, (_, task)) in tasks.into_iter().enumerate() {
                     if ids.iter().any(|id| id.eq_ignore_ascii_case(&task.id)) {
                         positions.insert(task.id.clone(), index);
-                        rows.push(crate::api_types::TaskListRow::from_task(task, with_history));
+                        let storage_root = std::sync::Arc::clone(&task.storage_root);
+                        let mut row = task.into_list_row(with_history);
+                        if let Some(config) = &primary_config {
+                            row.url = config.task_url(&row.id);
+                        }
+                        selected.push((storage_root, row));
                     }
                 }
-                crate::api_types::TaskListResponse { total, limit: rows.len(), offset: 0, tasks: rows, positions }
+                let limit = selected.len();
+                (selected, limit, 0, positions)
             }
             None => {
                 let (start, end) = crate::utils::pagination::slice_bounds(total, page.offset, page.limit);
-                let rows =
-                    tasks.into_iter().skip(start).take(end - start).map(|(_, task)| crate::api_types::TaskListRow::from_task(task, with_history)).collect();
-                crate::api_types::TaskListResponse { total, limit: page.limit, offset: page.offset, tasks: rows, positions: Default::default() }
+                let selected: Vec<_> = tasks
+                    .into_iter()
+                    .skip(start)
+                    .take(end - start)
+                    .map(|(_, task)| {
+                        let storage_root = std::sync::Arc::clone(&task.storage_root);
+                        let mut row = task.into_list_row(with_history);
+                        if let Some(config) = &primary_config {
+                            row.url = config.task_url(&row.id);
+                        }
+                        (storage_root, row)
+                    })
+                    .collect();
+                (selected, page.limit, page.offset, Default::default())
             }
         };
+
+        // Attach epic child_progress only for the paginated page, grouped by
+        // each row's storage root so hub-mode tasks resolve in their own root.
+        let roots: std::collections::BTreeSet<std::path::PathBuf> = rows_with_roots.iter().map(|(root, _)| (**root).clone()).collect();
+        for root in roots {
+            let storage = crate::storage::manager::Storage::open_read_only(&root);
+            crate::services::epic::attach_progress_to_rows(&storage, rows_with_roots.iter_mut().filter(|(r, _)| **r == root).map(|(_, row)| row));
+        }
+
+        let rows = rows_with_roots.into_iter().map(|(_, row)| row).collect();
+        let payload = crate::api_types::TaskListResponse { total, limit, offset, tasks: rows, positions };
 
         ok_json(200, json!({"data": payload}))
     });
@@ -168,7 +193,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
         }
         // Export shares the full list query (DEV-57): every filter, the
         // requested global order, and no pagination.
-        let tasks = try_response!(query_tasks(&params, &resolver));
+        let tasks = try_response!(query_tasks_shared(&params, &resolver));
 
         // RFC 4180 quoting; cells a spreadsheet would read as a formula get
         // a leading apostrophe (DEV-275).
@@ -180,13 +205,13 @@ pub(super) fn register(api_server: &mut ApiServer) {
         for (id, t) in tasks {
             let vals = [
                 esc(&id),
-                esc(&t.title.replace('\n', " ")),
-                esc(&t.status.to_string()),
-                esc(&t.priority.to_string()),
-                esc(&t.task_type.to_string()),
-                esc(&t.assignee.unwrap_or_default()),
-                esc(&t.due_date.unwrap_or_default()),
-                esc(&t.tags.join(";")),
+                esc(&t.title().replace('\n', " ")),
+                esc(&t.status().to_string()),
+                esc(&t.priority().to_string()),
+                esc(&t.task_type().to_string()),
+                esc(t.assignee().unwrap_or_default()),
+                esc(t.due_date().unwrap_or_default()),
+                esc(&t.tags().join(";")),
             ];
             wtr.push_str(&vals.join(","));
             wtr.push('\n');
@@ -1076,18 +1101,20 @@ fn publish_reference_change(
     }
 }
 
-/// Resolve each workspace's filters before sorting and paginating the combined result.
-fn query_tasks(
+/// Resolve each workspace's filters before sorting and paginating the combined
+/// result, keeping each cached task behind its shared [`std::sync::Arc`]
+/// instead of deep-cloning it into a [`crate::api_types::TaskDTO`] (DEV-1391).
+fn query_tasks_shared(
     params: &std::collections::HashMap<String, String>,
     resolver: &TasksDirectoryResolver,
-) -> Result<Vec<(String, crate::api_types::TaskDTO)>, HttpResponse> {
-    use crate::services::task_list::{TaskQueryInput, run};
+) -> Result<Vec<(String, crate::services::task_service::ListedTask)>, HttpResponse> {
+    use crate::services::task_list::{TaskQueryInput, run_shared};
     let input = TaskQueryInput::from_params(params).map_err(|err| bad_request(err.to_string()))?;
     let now = Timestamp::now();
     let Some(hub) = hub::unscoped() else {
         let config = load_merged_config(resolver)?;
         let query = input.resolve(&config, &resolver.path).map_err(|err| bad_request(err.to_string()))?;
-        return Ok(run(&read_storage(resolver), &query, now));
+        return Ok(run_shared(&read_storage(resolver), &query, now));
     };
     let mut tasks = Vec::new();
     let mut order = None;
@@ -1097,7 +1124,7 @@ fn query_tasks(
         let config = load_merged_config(&resolver)?;
         match input.clone().resolve(&config, root) {
             Ok(query) => {
-                tasks.extend(run(&read_storage(&resolver), &query, now).into_iter().filter(|(id, _)| hub.owns_task(root, id)));
+                tasks.extend(run_shared(&read_storage(&resolver), &query, now).into_iter().filter(|(id, _)| hub.owns_task(root, id)));
                 order.get_or_insert(query);
             }
             Err(err) => {

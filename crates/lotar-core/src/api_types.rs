@@ -2352,8 +2352,8 @@ impl TaskListRow {
     /// The list row of `task`; `with_history` keeps its history and the
     /// comment times.
     pub fn from_task(task: TaskDTO, with_history: bool) -> Self {
-        let open_question = open_question(&task.comments).cloned();
-        let status_since = status_since(&task);
+        let open_question = Self::open_question_of(&task.comments).cloned();
+        let status_since = Self::status_since_of(task.status.as_str(), &task.created, &task.history);
         let comment_activity =
             with_history.then(|| task.comments.iter().map(|comment| CommentActivity { date: comment.date.clone(), author: comment.author.clone() }).collect());
         Self {
@@ -2391,47 +2391,48 @@ impl TaskListRow {
             child_progress: task.child_progress,
         }
     }
-}
 
-/// The newest question comment no answer points to (DEV-488), as the web
-/// view's `lastOpenQuestion` picks it.
-fn open_question(comments: &[crate::types::TaskComment]) -> Option<&crate::types::TaskComment> {
-    crate::types::open_questions(comments).last().map(|&index| &comments[index])
+    /// The newest question comment no answer points to (DEV-488), as the web
+    /// view's `lastOpenQuestion` picks it.
+    pub fn open_question_of(comments: &[crate::types::TaskComment]) -> Option<&crate::types::TaskComment> {
+        crate::types::open_questions(comments).last().map(|&index| &comments[index])
+    }
+
+    /// When a task entered its current status; see [`TaskListRow::status_since`].
+    pub fn status_since_of(status: &str, created: &str, history: &[crate::types::TaskChangeLogEntry]) -> Option<String> {
+        let wanted = status_key(status);
+        let mut latest_into: Option<(jiff::Timestamp, &str)> = None;
+        let mut latest_any: Option<(jiff::Timestamp, &str)> = None;
+        let mut saw_status_change = false;
+        for entry in history {
+            let changes: Vec<_> = entry.changes.iter().filter(|change| change.field == "status").collect();
+            if changes.is_empty() {
+                continue;
+            }
+            saw_status_change = true;
+            let Ok(at) = entry.at.parse::<jiff::Timestamp>() else { continue };
+            if latest_any.is_none_or(|(seen, _)| at > seen) {
+                latest_any = Some((at, entry.at.as_str()));
+            }
+            if changes.iter().any(|change| change.new.as_deref().is_some_and(|new| status_key(new) == wanted)) && latest_into.is_none_or(|(seen, _)| at > seen)
+            {
+                latest_into = Some((at, entry.at.as_str()));
+            }
+        }
+        if let Some((_, at)) = latest_into {
+            return Some(at.to_string());
+        }
+        if !saw_status_change {
+            return created.parse::<jiff::Timestamp>().ok().map(|_| created.to_string());
+        }
+        latest_any.map(|(_, at)| at.to_string())
+    }
 }
 
 /// Status labels compared like board columns: case, spaces, `_` and `-`
 /// do not count.
 fn status_key(value: &str) -> String {
     value.chars().filter(|c| !c.is_whitespace() && *c != '_' && *c != '-').flat_map(char::to_lowercase).collect()
-}
-
-/// When `task` entered its current status; see [`TaskListRow::status_since`].
-fn status_since(task: &TaskDTO) -> Option<String> {
-    let wanted = status_key(task.status.as_str());
-    let mut latest_into: Option<(jiff::Timestamp, &str)> = None;
-    let mut latest_any: Option<(jiff::Timestamp, &str)> = None;
-    let mut saw_status_change = false;
-    for entry in &task.history {
-        let changes: Vec<_> = entry.changes.iter().filter(|change| change.field == "status").collect();
-        if changes.is_empty() {
-            continue;
-        }
-        saw_status_change = true;
-        let Ok(at) = entry.at.parse::<jiff::Timestamp>() else { continue };
-        if latest_any.is_none_or(|(seen, _)| at > seen) {
-            latest_any = Some((at, entry.at.as_str()));
-        }
-        if changes.iter().any(|change| change.new.as_deref().is_some_and(|new| status_key(new) == wanted)) && latest_into.is_none_or(|(seen, _)| at > seen) {
-            latest_into = Some((at, entry.at.as_str()));
-        }
-    }
-    if let Some((_, at)) = latest_into {
-        return Some(at.to_string());
-    }
-    if !saw_status_change {
-        return task.created.parse::<jiff::Timestamp>().ok().map(|_| task.created.clone());
-    }
-    latest_any.map(|(_, at)| at.to_string())
 }
 
 /// Deletion request shared by REST, MCP, and UI clients (DEV-92).

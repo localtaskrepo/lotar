@@ -160,17 +160,29 @@ fn child_progress<'a>(
 /// Set `child_progress` on each task that has children: in its `children`
 /// list or naming it as their `parent`.
 pub fn attach_progress<'a>(storage: &Storage, tasks: impl IntoIterator<Item = &'a mut TaskDTO>) {
+    attach_progress_with(storage, tasks.into_iter().map(|task| (task.id.as_str(), task.relationships.children.as_slice(), &mut task.child_progress)));
+}
+
+/// Set `child_progress` on each list row that has children, after pagination
+/// so non-page tasks need neither a [`TaskDTO`] nor a progress lookup (DEV-1391).
+pub fn attach_progress_to_rows<'a>(storage: &Storage, rows: impl IntoIterator<Item = &'a mut crate::api_types::TaskListRow>) {
+    attach_progress_with(storage, rows.into_iter().map(|row| (row.id.as_str(), row.relationships.children.as_slice(), &mut row.child_progress)));
+}
+
+fn attach_progress_with<'a>(storage: &Storage, tasks: impl IntoIterator<Item = (&'a str, &'a [String], &'a mut Option<ChildProgressDTO>)>) {
+    let items: Vec<_> = tasks.into_iter().collect();
+    if items.is_empty() {
+        return;
+    }
     let mut configs = ConfigCache::default();
     let (named_parent, listed) = scan(storage);
-    for task in tasks {
-        let by_parent = named_parent.get(&task.id).map(Vec::as_slice).unwrap_or_default();
-        if task.relationships.children.is_empty() && by_parent.is_empty() {
+    for (own_id, declared_children, slot) in items {
+        let by_parent = named_parent.get(own_id).map(Vec::as_slice).unwrap_or_default();
+        if declared_children.is_empty() && by_parent.is_empty() {
             continue;
         }
-        let own_id = task.id.clone();
-        let children =
-            task.relationships.children.iter().chain(by_parent).map(String::as_str).filter(|child| !crate::storage::identity::aliases_match(child, &own_id));
-        task.child_progress = child_progress(storage, children, &listed, &mut configs);
+        let children = declared_children.iter().chain(by_parent).map(String::as_str).filter(|child| !crate::storage::identity::aliases_match(child, own_id));
+        *slot = child_progress(storage, children, &listed, &mut configs);
     }
 }
 
