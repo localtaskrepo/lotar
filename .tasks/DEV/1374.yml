@@ -1,11 +1,10 @@
 title: Automation gzip budget assertion leaves the smoke test pending
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-13T06:08:05.867603+00:00
-modified: 2026-12-13T08:24:38.379138+00:00
+modified: 2026-12-13T09:21:58.081925+00:00
 relationships:
   depends_on:
   - DEV-1366
@@ -57,6 +56,36 @@ comments:
     - **Not run:** full `npm run lint`, `npm test` and `npm run smoke`. The merge runs them.
     - **Setup and UI:** `worktree.ts create` exited 0. The diff changes no UI, so I took no screenshots.
     - No minor findings, so no tickets filed.
+- date: 2026-12-13T09:19:14.859748+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1374` is in `main`.\n\n- Rebased `agent/DEV-1374` onto `main` (`a761773da0cc`): `d026cf173460`\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 21 min on `d026cf173460`: https://github.com/localtaskrepo/lotar/actions/runs/49089979972\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8525706Z [perf-budget] OK      calendar page, repeated requests                   0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8526950Z [perf-budget] OVER    dependencies page, first data                 2092ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8528319Z [perf-budget] OK      dependencies page, requests                        8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8529361Z [perf-budget] OK      dependencies page, repeated requests               0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8530090Z [perf-budget] OK      insights page, first data                      668ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8530772Z [perf-budget] OK      insights page, requests                           10 limit 10 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8531731Z [perf-budget] OK      insights page, repeated requests                   0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8532614Z [perf-budget] OK      agents page, first data                        242ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8533271Z [perf-budget] OK      agents page, requests                              7 limit 7 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8533940Z [perf-budget] OK      agents page, repeated requests                     0 limit 0 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8534642Z [perf-budget] OK      automations page, first data                   319ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8535332Z [perf-budget] OK      automations page, requests                         7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8536005Z [perf-budget] OK      automations page, repeated requests                0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8536673Z [perf-budget] OK      sync page, first data                          179ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8537316Z [perf-budget] OK      sync page, requests                                8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8537971Z [perf-budget] OK      sync page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8538623Z [perf-budget] OK      scan page, first data                          184ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8539288Z [perf-budget] OK      scan page, requests                                5 limit 5 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8539954Z [perf-budget] OK      scan page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8540630Z [perf-budget] OK      config page, first data                        237ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8541308Z [perf-budget] OK      config page, requests                              7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8542227Z [perf-budget] OK      config page, repeated requests                     0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8542922Z [perf-budget] OK      task panel page, first data                    529ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8543604Z [perf-budget] OK      task panel page, requests                         15 limit 15 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8544266Z [perf-budget] OK      task panel page, repeated requests                 0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:32.8544616Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3837661Z  ^[[31m❯^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m | ^[[22m^[[31m1 failed^[[39m^[[2m)^[[22m^[[33m 47887^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3838765Z    ^[[31m❯^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3839731Z ^[[31m     ^[[31m×^[[31m keeps the main endpoints and pages under their budgets^[[39m^[[33m 47884^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3925290Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3926536Z ^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m^[[1m^[[41m Failed Tests 1 ^[[49m^[[22m^[[31m⎯⎯⎯⎯⎯⎯⎯^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3927097Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3934106Z ^[[41m^[[1m FAIL ^[[22m^[[49m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts^[[2m > ^[[22mperf budget on a standards-sized folder (DEV-1341)^[[2m > ^[[22mkeeps the main endpoints and pages under their budgets\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3938408Z ^[[31m^[[1mAssertionError^[[22m: over budget: expected [ Array(1) ] to deeply equal []^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3939122Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3939456Z ^[[32m- Expected^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3940024Z ^[[31m+ Received^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3940309Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3940556Z ^[[32m- []^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3941035Z ^[[31m+ [^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3942141Z ^[[31m+   \"dependencies page, first data: 2092 > 2000\",^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3943213Z ^[[31m+ ]^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3943460Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.3944118Z ^[[36m ^[[2m❯^[[22m tests/perf.budgets.smoke.spec.ts:^[[2m260:15^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4003988Z     ^[[90m258|^[[39m                 )^[[33m,^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4004809Z     ^[[90m259|^[[39m                 ^[[32m'over budget'^[[39m^[[33m,^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4005703Z     ^[[90m260|^[[39m             )^[[33m.^[[39m^[[34mtoEqual^[[39m([])^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4006794Z     ^[[90m   |^[[39m               ^[[31m^^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4007449Z     ^[[90m261|^[[39m         } ^[[35mfinally^[[39m {\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4008415Z     ^[[90m262|^[[39m             ^[[35mawait^[[39m workspace^[[33m.^[[39m^[[34mdispose^[[39m()^[[33m;^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4008985Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4011615Z ^[[31m^[[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4012046Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4015839Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4024377Z ^[[2m Test Files ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m126 passed^[[39m^[[22m^[[90m (127)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4029148Z ^[[2m      Tests ^[[22m ^[[1m^[[31m1 failed^[[39m^[[22m^[[2m | ^[[22m^[[1m^[[32m435 passed^[[39m^[[22m^[[90m (436)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4029732Z ^[[2m   Start at ^[[22m 09:07:10\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4037078Z ^[[2m   Duration ^[[22m 263.15s^[[2m (tests 83%, import 14%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4053604Z \nSmoke Tests\tRun smoke suite\t2026-12-13T09:11:33.4729624Z ##[error]Process completed with exit code 1.\n```\n- `main` moved on during the checks: rebasing again\n- Rebased `agent/DEV-1374` onto `main` (`40446c56f054`): `e578c898c44c`\n- The CI run passed on `d026cf173460`, and the rebase onto `main` was clean: `e578c898c44c` landed without a new run\n- Fast-forwarded `main` to `e578c898c44c`\n- Amended the pending `.tasks` changes into the merged commit: `245ee9eca742`\n- Pushed 5 commits to `origin/main`\n- The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[smoke:automation-gzip-assertion]`"
+  report:
+    commits:
+    - hash: b6642e3ff
+      what: DEV-1379 Config's Scope YAML box runs about 30 px past its card's right edge
+    - hash: 4ebb4bcc0
+      what: 'DEV-1378 Flaky smoke: ''shows a job another process runs live from its log'' fails alone about 1 in 8 runs: the running row never gets stable to click'
+    - hash: 669f1d452
+      what: 'DEV-1381 Route around a held or failing provider: no waiting while a fallback has room, runner picked at start'
+    - hash: 40446c56f
+      what: DEV-1377 MCP task_list has description omits sprint, which its enum offers
+    - hash: 245ee9eca
+      what: DEV-1374 Automation gzip budget assertion leaves the smoke test pending
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089979972, on `d026cf173460` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089979972, on `d026cf173460` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089979972, on `d026cf173460` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-13T09:21:48.249351+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355cb3dde2c78a34a1240f4b28cd3f0861d20bc3fcf6dafd3e365c399dd023e5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1afdaaec29852d92cea49dc072bc468bdc239f4931600b9e2153661b630669d6
@@ -142,4 +171,33 @@ history:
     new: '@merge'
   - field: tags
     old: perf, review-passed
+    new: perf
+- at: 2026-12-13T09:19:16.309811+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: perf
+    new: perf, live-pending
+- at: 2026-12-13T09:21:48.684519+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: perf, live-pending
+    new: perf, live-closing
+- at: 2026-12-13T09:21:51.219880+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T09:21:57.248472+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T09:21:58.081925+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: perf, live-closing
     new: perf

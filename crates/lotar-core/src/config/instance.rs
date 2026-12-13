@@ -360,6 +360,7 @@ pub const INSTANCE_SETTINGS: &[&str] = &[
     "agent.merge",
     "agent.worktree.max_parallel_jobs",
     "agent.provider_gate",
+    "agent.provider_health",
     "agent.memory_gate",
     "agent.disk_gate",
     "agent.job_history",

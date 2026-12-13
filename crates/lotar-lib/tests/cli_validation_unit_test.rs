@@ -63,6 +63,7 @@ fn cfg() -> ResolvedConfig {
         agent_memory_gate: Default::default(),
         agent_disk_gate: Default::default(),
         agent_provider_gate: Default::default(),
+        agent_provider_health: Default::default(),
         agent_job_history: Default::default(),
         agent_model_prices: Default::default(),
         agent_models: Default::default(),

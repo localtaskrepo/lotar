@@ -865,6 +865,42 @@ const fn default_provider_gate_max_used_percent() -> u8 {
     90
 }
 
+/// When the agent queue holds a provider whose jobs fail to start or fail
+/// fast (DEV-1382): `agent.provider_health` in the global config. Its jobs
+/// with a `usage_fallback` run there meanwhile.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AgentProviderHealthConfig {
+    /// Failures on one provider within `window` that hold it. 0 turns the
+    /// hold off.
+    #[serde(default = "default_provider_health_failures")]
+    pub failures: usize,
+    /// Minutes in which `failures` count.
+    #[serde(default = "default_provider_health_window")]
+    pub window: u64,
+    /// Minutes the first hold lasts; each failed probe doubles it, to at
+    /// most 6 hours.
+    #[serde(default = "default_provider_health_hold")]
+    pub hold: u64,
+}
+
+impl Default for AgentProviderHealthConfig {
+    fn default() -> Self {
+        Self { failures: default_provider_health_failures(), window: default_provider_health_window(), hold: default_provider_health_hold() }
+    }
+}
+
+const fn default_provider_health_failures() -> usize {
+    3
+}
+
+const fn default_provider_health_window() -> u64 {
+    30
+}
+
+const fn default_provider_health_hold() -> u64 {
+    60
+}
+
 /// A second machine agent jobs run on over ssh (DEV-901): `agent.hosts.<name>`
 /// in the user's home config. A profile with `host: <name>` runs its jobs
 /// there when the Mac has no free slot.
@@ -1711,6 +1747,8 @@ pub struct GlobalConfig {
     #[serde(default)]
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
+    pub agent_provider_health: AgentProviderHealthConfig,
+    #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub agent_model_prices: BTreeMap<String, AgentModelPrice>,
@@ -1851,6 +1889,8 @@ pub struct ResolvedConfig {
     pub agent_disk_gate: AgentDiskGateConfig,
     #[serde(default)]
     pub agent_provider_gate: AgentProviderGateConfig,
+    #[serde(default)]
+    pub agent_provider_health: AgentProviderHealthConfig,
     #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -2124,6 +2164,7 @@ impl Default for GlobalConfig {
             agent_memory_gate: AgentMemoryGateConfig::default(),
             agent_disk_gate: AgentDiskGateConfig::default(),
             agent_provider_gate: AgentProviderGateConfig::default(),
+            agent_provider_health: AgentProviderHealthConfig::default(),
             agent_job_history: AgentJobHistoryConfig::default(),
             agent_model_prices: BTreeMap::new(),
             agent_models: BTreeMap::new(),

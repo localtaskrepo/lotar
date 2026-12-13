@@ -417,13 +417,13 @@ pub(super) fn provider_fallback(
         .map(|pause| time::parse_rfc3339(&pause.next_try_at).unwrap_or(Timestamp::MAX))
         .chain(own_wait)
         .max();
-    // The reason names a provider whose agent didn't start its session (DEV-1177).
+    // The reason names a provider whose jobs are failing (DEV-1177, DEV-1382).
     let start_failed = pauses.iter().any(|pause| pause.start_failed && pause.holds(scope));
     let full = slots.and_then(|slots| slots.full(&scope.provider));
     let why = match (held_until, &full) {
         (Some(until), _) => {
             if start_failed {
-                format!("{} didn't start its session, held until {}", scope.provider, until.to_rfc3339())
+                format!("{} is failing, held until {}", scope.provider, until.to_rfc3339())
             } else if until == Timestamp::MAX {
                 format!("{} is held", scope.provider)
             } else {

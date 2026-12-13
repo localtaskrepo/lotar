@@ -321,6 +321,7 @@ fn render_resolved_config_yaml(resolved: &ResolvedConfig, sources: &HashMap<Stri
     agent_written |= write_nested(&mut agent_body, 2, "memory_gate", &resolved.agent_memory_gate, sources.get("agent.memory_gate"), options);
     agent_written |= write_nested(&mut agent_body, 2, "disk_gate", &resolved.agent_disk_gate, sources.get("agent.disk_gate"), options);
     agent_written |= write_nested(&mut agent_body, 2, "provider_gate", &resolved.agent_provider_gate, sources.get("agent.provider_gate"), options);
+    agent_written |= write_nested(&mut agent_body, 2, "provider_health", &resolved.agent_provider_health, sources.get("agent.provider_health"), options);
     agent_written |= write_nested(&mut agent_body, 2, "job_history", &resolved.agent_job_history, sources.get("agent.job_history"), options);
     // Model names with their effective models (env overrides applied by
     // the caller); an env override names its variable, also without

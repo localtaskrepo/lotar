@@ -108,23 +108,24 @@ pub(super) fn run_session(
         prompt.to_mut().append("Agent host", &note);
     }
     let failed = |err: &dyn std::fmt::Display| RunEnd::Failed(format!("Could not start the {} session {}: {err}", launch.agent, launch.name));
-    // A start the agent never answered holds its provider on this Mac, so
-    // the next jobs run on their usage fallback (DEV-1177); one that starts
-    // ends that hold.
+    // A start that fails counts against its provider on this Mac: enough of
+    // them hold it, so the next jobs run on their usage fallback (DEV-1177,
+    // DEV-1382). A session that can only not be resumed says nothing about it.
     let provider = (launch.hosted.is_none())
         .then(|| JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.scope.provider.clone())))
         .flatten()
         .filter(|provider| !provider.is_empty());
-    let start_failed = |err: &crate::services::agent_runner::OpenSessionError| {
-        if let (crate::services::agent_runner::OpenSessionError::StartTimedOut(message), Some(provider)) = (err, provider.as_deref()) {
-            crate::services::provider_gate::record_start_failure(provider, message);
-            let note = format!(
-                "{provider} is held on this Mac until {}: jobs with a usage fallback run there meanwhile, the others wait.",
-                Timestamp::now().saturating_add(crate::services::provider_gate::START_FAILURE_HOLD).map_or_else(|_| "later".to_string(), |at| at.to_rfc3339())
-            );
+    let note = |note: Option<String>| {
+        if let Some(note) = note {
             update_job(job_id, |state| {
                 record_and_emit(state, "agent_job_progress", Some(note.clone()));
             });
+        }
+    };
+    let start_failed = |err: &crate::services::agent_runner::OpenSessionError| {
+        use crate::services::agent_runner::OpenSessionError;
+        if let (OpenSessionError::StartTimedOut(message) | OpenSessionError::Other(message), Some(provider)) = (err, provider.as_deref()) {
+            note(crate::services::provider_gate::record_failure(tasks_dir, provider, ticket_id, message));
         }
         failed(err)
     };
@@ -173,9 +174,7 @@ pub(super) fn run_session(
         }
         Err(err) => return start_failed(&err),
     };
-    if let Some(provider) = provider.as_deref() {
-        crate::services::provider_gate::clear_start_failure(provider);
-    }
+    let opened_at = Timestamp::now();
     // A thread the last launch of a session without one made after all keeps its provider, model and effort: the job
     // shows and records those (DEV-966).
     let mut recorded_profile = recorded_profile;
@@ -239,8 +238,45 @@ pub(super) fn run_session(
             let note = format!("{how} {} (`harnessmux attach {}` follows it).", launch.name, launch.name);
             record_and_emit(state, "agent_job_progress", Some(note));
         });
-        drive_session(job_id, tasks_dir, &session, &prompt.text, &working_dir_prefixes(launch.cwd), profile, context_messages)
+        let end = drive_session(job_id, tasks_dir, &session, &prompt.text, &working_dir_prefixes(launch.cwd), profile, context_messages);
+        if let Some(provider) = provider.as_deref() {
+            let fast = Timestamp::now().duration_since(opened_at) <= crate::services::provider_gate::FAIL_FAST;
+            match provider_failure(job_id, session.name(), &end).filter(|_| fast) {
+                Some(error) => note(crate::services::provider_gate::record_failure(tasks_dir, provider, ticket_id, &error)),
+                None if !matches!(end, RunEnd::Stopped) => note(crate::services::provider_gate::record_success(tasks_dir, provider, ticket_id)),
+                None => {}
+            }
+        }
+        end
     })
+}
+
+/// The provider error a job ended on (DEV-1382): the runner reported the
+/// provider overloaded or the connection lost, or the session ended by
+/// itself. Not a usage limit or login (their own holds), nor the job's own
+/// outcome.
+pub(super) fn provider_failure(job_id: &str, session: &str, end: &RunEnd) -> Option<String> {
+    let failed = match end {
+        RunEnd::Failed(_) => true,
+        RunEnd::Exited(code) => *code != Some(0) && *code != Some(WAITS_FOR_ANSWER),
+        _ => false,
+    };
+    if !failed {
+        return None;
+    }
+    let errors = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.runner_errors.clone())).unwrap_or_default();
+    provider_failure_in(&errors, session, end)
+}
+
+pub(super) fn provider_failure_in(errors: &[harnessmux::Failure], session: &str, end: &RunEnd) -> Option<String> {
+    let reported = errors.iter().find(|failure| matches!(failure.kind, harnessmux::FailureKind::Overloaded | harnessmux::FailureKind::Transport));
+    if let Some(failure) = reported {
+        return Some(failure.error.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or("the provider failed").chars().take(300).collect());
+    }
+    match end {
+        RunEnd::Failed(message) if message.starts_with(&format!("The session {session} ended: ")) => Some(message.chars().take(300).collect()),
+        _ => None,
+    }
 }
 
 /// Pass the resolved option through harnessmux's native options because its generic T3 effort always uses `effort`.
@@ -934,5 +970,27 @@ impl SessionEvents {
         let read = read.map_err(|why| format!("sent {missed} events lotar missed and can't read back: {why}"))?;
         self.pending.extend(read.into_iter().map(|event| (event.seq, event)));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use harnessmux::{Failure, FailureKind};
+
+    /// DEV-1382: an overload or transport error counts against the provider;
+    /// a usage limit, a login or the agent's own failure does not.
+    #[test]
+    fn only_provider_errors_count_as_a_provider_failure() {
+        let failed = RunEnd::Failed("exit 1".into());
+        let overloaded = [Failure::new("\n  529 Overloaded\nretry later", FailureKind::Overloaded)];
+        assert_eq!(provider_failure_in(&overloaded, "s", &failed).as_deref(), Some("529 Overloaded"));
+        assert!(provider_failure_in(&[Failure::new("connection reset", FailureKind::Transport)], "s", &failed).is_some());
+        for kind in [FailureKind::RateLimited, FailureKind::Quota, FailureKind::AuthRequired, FailureKind::ContextExhausted, FailureKind::Other] {
+            assert!(provider_failure_in(&[Failure::new("no", kind)], "s", &failed).is_none(), "{kind:?}");
+        }
+        let ended = RunEnd::Failed("The session s ended: the agent exited".into());
+        assert_eq!(provider_failure_in(&[], "s", &ended).as_deref(), Some("The session s ended: the agent exited"));
+        assert!(provider_failure_in(&[], "other", &ended).is_none());
     }
 }

@@ -384,6 +384,7 @@ fn source_label_for_global(context: &GlobalScopeContext<'_>, key: &str) -> &'sta
         "agent_memory_gate" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_memory_gate)),
         "agent_disk_gate" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_disk_gate)),
         "agent_provider_gate" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_provider_gate)),
+        "agent_provider_health" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_provider_health)),
         "agent_job_history" => scope_by_presence(context, key).unwrap_or_else(|| scope_field!(agent_job_history)),
         "sprints_defaults_capacity_points" => scope_for_global_value(
             &resolved.sprint_defaults.capacity_points,

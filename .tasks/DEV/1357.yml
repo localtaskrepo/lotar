@@ -1,11 +1,11 @@
 title: Codex job whose model the API refuses ends completed, exit 0, with no work
-status: HelpNeeded
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
 assignee: '@fix-fable'
 created: 2026-12-12T19:16:56.494058+00:00
-modified: 2026-12-13T08:22:12.689374+00:00
+modified: 2026-12-13T09:21:54.300568+00:00
 relationships:
   related:
   - DEV-1356
@@ -423,6 +423,9 @@ comments:
     choice:
     - fix-fable
     note: 'Same question as #14, which mallox answered fix-fable on 2026-12-13 (INBOX-3708). The stalls are queue waits, not a fault: 6 of 6 job slots run, Codex is held for usage until 2026-12-19T09:27Z, Antigravity until 2026-12-13T20:13Z. Retry on fix-fable.'
+- date: 2026-12-13T09:21:54.300568+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T08:22Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A330c2be7925e737b832712b296bcc41fef5948cb770d92f3a10bec7e9175987b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef3282019e7107ecc6eded320697469b4f74a3a3aa8bb616f396c333de83ceb0
@@ -690,3 +693,9 @@ history:
   - field: tags
     old: health, live-pending, review-returned, review-returned-twice, automation-limit-reached
     new: health, live-pending, review-returned, review-returned-twice, automation-limit-reached, retry-fable
+- at: 2026-12-13T09:21:49.881119+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress

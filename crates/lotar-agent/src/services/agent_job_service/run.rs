@@ -646,9 +646,9 @@ pub(super) enum LaunchHold {
 /// entry goes back as a new job. Else the job leaves no record when held,
 /// and its entry keeps the job ID its caller got.
 pub(super) fn launch_hold(job_id: &str, tasks_dir: &std::path::Path, launch: bool) -> LaunchHold {
-    let Some((mut entry, scope)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+    let Some((mut entry, scope, ticket)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
         let state = registry.jobs.get(job_id)?;
-        Some((state.queue_entry.clone()?, state.scope.clone()))
+        Some((state.queue_entry.clone()?, state.scope.clone(), state.record.ticket_id.clone()))
     }) else {
         return LaunchHold::Free;
     };
@@ -661,7 +661,9 @@ pub(super) fn launch_hold(job_id: &str, tasks_dir: &std::path::Path, launch: boo
             state.queue_entry = None;
         }
     };
-    let held = AgentQueueService::pauses(tasks_dir).iter().any(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope));
+    // A failing provider's probe launches through its hold (DEV-1382).
+    let probe = |pause: &QueuePause| pause.start_failed && pause.trying.as_deref() == Some(ticket.as_str());
+    let held = AgentQueueService::pauses(tasks_dir).iter().any(|pause| pause.reason == PauseReason::Usage && pause.holds(&scope) && !probe(pause));
     if !held && !launch {
         return LaunchHold::Free;
     }

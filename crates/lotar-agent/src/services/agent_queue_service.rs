@@ -142,8 +142,9 @@ pub struct QueuePause {
     /// (DEV-987): never saved, read again with each look at the queue.
     #[serde(skip)]
     pub gate: bool,
-    /// A gate's hold of a provider whose agent didn't start its session
-    /// (DEV-1177): reviews move off it to their usage fallback at once.
+    /// A gate's hold of a provider whose jobs failed to start or failed fast
+    /// (DEV-1177, DEV-1382): reviews move off it to their usage fallback at
+    /// once, and one held job may try it as the probe from `recheck_at`.
     #[serde(skip)]
     pub start_failed: bool,
     /// When one held job may next try a saved usage hold's provider, so a
@@ -189,6 +190,10 @@ impl QueuePause {
     /// again from each reading, has none.
     pub fn retry_due(&self) -> bool {
         let now = jiff::Timestamp::now();
+        // A failing provider's hold lets its probe start at `recheck_at` (DEV-1382).
+        if self.gate && self.start_failed {
+            return self.recheck_at.as_deref().and_then(|at| time::parse_rfc3339(at).ok()).is_some_and(|at| at <= now);
+        }
         if self.reason == PauseReason::Usage {
             let recheck = self
                 .recheck_at
@@ -1398,7 +1403,7 @@ impl AgentQueueService {
             let Some(held) = try_takes(scope, &pauses, &held, &due).filter(|held| !held.is_empty()) else {
                 return;
             };
-            if !ready() {
+            if !ready() || !claim_probes(tasks_dir, ticket_id, &pauses, &held) {
                 return;
             }
             let usage: Vec<usize> = held.iter().copied().filter(|&index| index < saved && pauses[index].reason == PauseReason::Usage).collect();
@@ -2599,6 +2604,14 @@ fn dequeue_startable(tasks_dir: &Path, memory_hold: Option<&MemoryHold>, disk_he
                 keep.push(entry);
                 continue;
             }
+            // A failing provider's probe is one job on the machine (DEV-1382).
+            if !claim_probes(tasks_dir, &entry.ticket_id, &pauses, &held) {
+                for &index in &held {
+                    retry_due[index] = false;
+                }
+                keep.push(entry);
+                continue;
+            }
             // The Mac first; when it is full or held, the profile's agent host (DEV-901, DEV-978).
             let light = entry.light(tasks_dir);
             let memory_held = memory_hold.is_some_and(|hold| hold.holds(light));
@@ -2651,6 +2664,14 @@ fn dequeue_startable(tasks_dir: &Path, memory_hold: Option<&MemoryHold>, disk_he
     })?;
     drop(provider_slots);
     entries
+}
+
+/// Makes the job of `ticket_id` the probe of each failing provider's hold
+/// in `held` (DEV-1382): false when another job took one meanwhile.
+fn claim_probes(tasks_dir: &Path, ticket_id: &str, pauses: &[QueuePause], held: &[usize]) -> bool {
+    held.iter().map(|&index| &pauses[index]).filter(|pause| pause.gate && pause.start_failed).all(|pause| {
+        pause.provider.as_deref().is_some_and(|provider| crate::services::provider_gate::claim_probe(tasks_dir, provider, ticket_id, pause.trying.as_deref()))
+    })
 }
 
 /// The pauses in `held` (indices into `pauses`) whose try a job of `scope`
@@ -4440,12 +4461,13 @@ mod tests {
         assert!(taken.iter().all(|entry| entry.fallback.is_none()), "expired holds restore the original route");
     }
 
-    /// DEV-1177: a session start the agent never answered holds its provider
-    /// for a while, so a waiting review moves to its usage fallback at once
-    /// rather than timing out on the same provider; a session that starts
-    /// ends the hold.
+    /// DEV-1177, DEV-1382: `agent.provider_health.failures` failed starts
+    /// within its window hold their provider, so a waiting review moves to
+    /// its usage fallback at once rather than failing on the same provider;
+    /// a job without one waits, and after half the hold one of them starts
+    /// as the probe, whose success ends the hold.
     #[test]
-    fn a_failed_session_start_routes_reviews_to_the_usage_fallback() {
+    fn a_failing_provider_routes_jobs_to_the_usage_fallback_and_lets_one_probe_through() {
         let dir = tempdir().unwrap();
         let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
         let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
@@ -4453,37 +4475,68 @@ mod tests {
         std::fs::create_dir_all(tasks_dir.join("TEST")).unwrap();
         std::fs::write(
             tasks_dir.join("config.yml"),
-            "agents:\n  review:\n    runner: t3\n    provider: claudeAgent\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n",
+            "agent:\n  provider_health:\n    failures: 2\nagents:\n  review:\n    runner: t3\n    provider: claudeAgent\n    usage_fallback:\n      provider: codex\n      model: gpt-6.2-sol\n  fix:\n    runner: t3\n    provider: claudeAgent\n",
         )
         .unwrap();
         std::fs::write(tasks_dir.join("TEST/config.yml"), "project:\n  name: Test\n").unwrap();
-        std::fs::write(
-            tasks_dir.join("TEST/1.yml"),
-            "title: Review\nstatus: Todo\npriority: High\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
-        )
-        .unwrap();
+        for n in 1..=3 {
+            std::fs::write(
+                tasks_dir.join(format!("TEST/{n}.yml")),
+                "title: Job\nstatus: Todo\npriority: High\ntype: Feature\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+            )
+            .unwrap();
+        }
         let review = AgentQueueEntry { agent: "review".into(), ..entry("TEST-1") };
+        let fix = |ticket: &str| AgentQueueEntry { agent: "fix".into(), ..entry(ticket) };
+        let failed = "the claude agent did not start its session within 300s";
 
-        crate::services::provider_gate::record_start_failure("claude", "the claude agent did not start its session within 300s");
-        AgentQueueService::requeue_first(&tasks_dir, &review).unwrap();
-        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
-        assert!(
-            queue
-                .provider_holds
-                .iter()
-                .any(|hold| hold.provider == "claude" && hold.reason.as_deref().is_some_and(|why| why.contains("didn't start its session")))
-        );
-        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
-        assert_eq!(taken.len(), 1);
-        assert_eq!(taken[0].fallback.as_ref().map(|entry| entry.provider.as_str()), Some("codex"));
-
-        AgentQueueService::launched(&tasks_dir, &taken[0]).unwrap();
-        crate::services::provider_gate::clear_start_failure("claude");
+        assert!(crate::services::provider_gate::record_failure(&tasks_dir, "claude", "TEST-9", failed).is_none(), "one failure holds nothing");
         assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
+        let note = crate::services::provider_gate::record_failure(&tasks_dir, "claude", "TEST-8", failed).expect("the second failure holds");
+        assert!(note.starts_with("claude is held on this Mac until "), "{note}");
+        let queue = AgentQueueService::overview(&tasks_dir).unwrap().to_api();
+        let hold = queue.provider_holds.iter().find(|hold| hold.provider == "claude").expect("the hold shows");
+        assert_eq!(hold.reason.as_deref(), Some(format!("failing: {failed}").as_str()));
+
         AgentQueueService::requeue_first(&tasks_dir, &review).unwrap();
+        AgentQueueService::requeue_first(&tasks_dir, &fix("TEST-2")).unwrap();
+        AgentQueueService::requeue_first(&tasks_dir, &fix("TEST-3")).unwrap();
         let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
-        assert_eq!(taken.len(), 1);
-        assert!(taken[0].fallback.is_none(), "a started session restores the review's own provider");
+        assert_eq!(taken.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["TEST-1"], "the fixes wait for the probe");
+        assert_eq!(taken[0].fallback.as_ref().map(|entry| entry.provider.as_str()), Some("codex"));
+        AgentQueueService::launched(&tasks_dir, &taken[0]).unwrap();
+
+        // Half the hold is over: one fix starts as the probe, the other waits.
+        let file = queue_dir().join("provider-health/claude.json");
+        let mut health: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        health["hold"]["probe_at"] = "2020-01-01T00:00:00Z".into();
+        std::fs::write(&file, serde_json::to_vec(&health).unwrap()).unwrap();
+        let taken = dequeue_startable(&tasks_dir, None, false).unwrap();
+        assert_eq!(taken.len(), 1, "{taken:?}");
+        let probe = taken[0].ticket_id.clone();
+        assert!(taken[0].fallback.is_none());
+        assert!(dequeue_startable(&tasks_dir, None, false).unwrap().is_empty(), "one probe at a time");
+        let hold = AgentQueueService::pauses(&tasks_dir).into_iter().find(|pause| pause.start_failed).expect("the hold stays while the probe runs");
+        assert_eq!(hold.trying.as_deref(), Some(probe.as_str()));
+
+        assert!(crate::services::provider_gate::record_success(&tasks_dir, "claude", "TEST-9").is_none(), "only the probe's success ends the hold");
+        assert!(crate::services::provider_gate::record_success(&tasks_dir, "claude", &probe).is_some());
+        assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
+    }
+
+    /// DEV-1382: `agent.provider_health.failures: 0` counts nothing and holds nothing.
+    #[test]
+    fn provider_health_off_holds_nothing() {
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "agent:\n  provider_health:\n    failures: 0\n").unwrap();
+        for ticket in ["TEST-1", "TEST-2", "TEST-3", "TEST-4"] {
+            assert!(crate::services::provider_gate::record_failure(&tasks_dir, "claude", ticket, "down").is_none());
+        }
+        assert!(AgentQueueService::pauses(&tasks_dir).is_empty());
+        assert!(!queue_dir().join("provider-health/claude.json").exists());
     }
 
     /// A queue folder whose `fix` profile runs on Codex and falls back to

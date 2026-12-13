@@ -10,9 +10,11 @@
 //!   queue holds it like an operator's usage hold, so jobs with a
 //!   `usage_fallback` move to its first entry that is neither held nor
 //!   full; a full provider's jobs move there too (DEV-1085).
-//! - A provider whose agent didn't start its session on this machine is
-//!   held for [`START_FAILURE_HOLD`] the same way, until one of its sessions
-//!   starts again (DEV-1177).
+//! - A provider whose jobs fail to start their session, or fail fast with a
+//!   provider error, `agent.provider_health.failures` times within its
+//!   `window` on this machine is held the same way for its `hold`; after half
+//!   of it one job tries it as the probe, whose success ends the hold and
+//!   whose failure doubles it (DEV-1177, DEV-1382).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{File, OpenOptions};
@@ -23,7 +25,7 @@ use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
 use crate::config::manager::ConfigManager;
-use crate::config::types::AgentProviderGateConfig;
+use crate::config::types::{AgentProviderGateConfig, AgentProviderHealthConfig};
 use crate::services::agent_active_jobs::ActiveJob;
 use crate::services::agent_queue_service::{HoldLimit, PauseReason, QueuePause, USAGE_RECHECK};
 use crate::services::provider_usage::UsageReading;
@@ -144,76 +146,216 @@ fn lifted_from(readings: &[UsageReading], pauses: &[QueuePause], threshold: u8, 
 
 /// The usage holds the newest readings call for, one per provider. A usage
 /// file that can't be read holds nothing.
-/// Also the holds of providers whose agent didn't start its session
-/// ([`record_start_failure`]).
+/// Also the holds of providers whose jobs failed to start or failed fast
+/// ([`record_failure`]).
 pub fn usage_holds(tasks_dir: &Path) -> Vec<QueuePause> {
     let threshold = config(tasks_dir).max_used_percent;
     let now = Timestamp::now();
     let mut holds = if threshold == 0 { Vec::new() } else { holds_from(&crate::services::provider_usage::readings().unwrap_or_default(), threshold, now) };
-    holds.extend(start_failure_holds(&start_failures_dir(), now));
+    if health_config(tasks_dir).failures > 0 {
+        holds.extend(health_holds(&health_dir(), &folder(tasks_dir), now));
+    }
     holds
 }
 
-/// How long a provider whose agent didn't start its session is held on this
-/// machine (DEV-1177): its jobs with a `usage_fallback` run there meanwhile,
-/// reviews too; the others wait for the hold to end, and the first of them
-/// then tries the provider again.
-pub const START_FAILURE_HOLD: SignedDuration = SignedDuration::from_mins(30);
+/// A job that ends within this of its session's start with a provider
+/// error failed fast (DEV-1382).
+pub const FAIL_FAST: SignedDuration = SignedDuration::from_mins(10);
 
-/// A provider's last session start that failed on this machine.
-#[derive(Debug, Serialize, Deserialize)]
-struct StartFailure {
+/// The longest a health hold doubles to, unless `agent.provider_health.hold`
+/// is longer (DEV-1382).
+const MAX_HEALTH_HOLD: SignedDuration = SignedDuration::from_hours(6);
+
+/// The tasks folder's `agent.provider_health`; the defaults when its config
+/// can't be read.
+pub fn health_config(tasks_dir: &Path) -> AgentProviderHealthConfig {
+    ConfigManager::new_manager_with_tasks_dir_readonly(tasks_dir).map(|config| config.get_resolved_config().agent_provider_health.clone()).unwrap_or_default()
+}
+
+/// A provider's recent failures on this machine and its hold (DEV-1382).
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+struct Health {
     provider: String,
+    /// When the failures not yet counted into a hold happened.
+    #[serde(default)]
+    failures: Vec<String>,
+    /// The last failure's error.
+    #[serde(default)]
     message: String,
-    at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hold: Option<HealthHold>,
 }
 
-fn start_failures_dir() -> PathBuf {
-    crate::services::agent_queue_service::queue_dir().join("start-failures")
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct HealthHold {
+    since: String,
+    until: String,
+    /// Its length, doubled by each failed probe.
+    minutes: i64,
+    /// When one held job may start as the probe: half the hold.
+    probe_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    probe: Option<Probe>,
 }
 
-fn start_failure_file(dir: &Path, provider: &str) -> PathBuf {
+/// The job that tries a held provider: its ticket and tasks folder.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Probe {
+    folder: String,
+    ticket: String,
+}
+
+fn folder(tasks_dir: &Path) -> String {
+    crate::services::agent_queue_service::canonical_tasks_dir(tasks_dir).display().to_string()
+}
+
+fn health_dir() -> PathBuf {
+    crate::services::agent_queue_service::queue_dir().join("provider-health")
+}
+
+fn health_file(dir: &Path, provider: &str) -> PathBuf {
     let name: String = provider.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     dir.join(format!("{name}.json"))
 }
 
-/// Holds `provider` for [`START_FAILURE_HOLD`]: its agent didn't start a
-/// session (`message`), so the next jobs on it would wait for the same start
-/// to time out (DEV-1177). A record that can't be written holds nothing.
-pub fn record_start_failure(provider: &str, message: &str) {
-    let dir = start_failures_dir();
-    let failure = StartFailure { provider: provider.to_string(), message: message.to_string(), at: Timestamp::now().to_rfc3339() };
-    if let Ok(json) = serde_json::to_vec(&failure) {
-        let _ = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(start_failure_file(&dir, provider), json));
+/// Changes `provider`'s record under the folder's lock; `None` when it
+/// can't be locked or written.
+fn with_health<R>(provider: &str, change: impl FnOnce(Option<Health>) -> (Option<Health>, R)) -> Option<R> {
+    let dir = health_dir();
+    std::fs::create_dir_all(&dir).ok()?;
+    let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(dir.join(".lock")).ok()?;
+    lock.lock_exclusive().ok()?;
+    let path = health_file(&dir, provider);
+    let health = std::fs::read(&path).ok().and_then(|json| serde_json::from_slice::<Health>(&json).ok());
+    let before = health.clone();
+    let (health, result) = change(health);
+    if health != before {
+        match &health {
+            Some(health) => std::fs::write(&path, serde_json::to_vec(health).ok()?).ok()?,
+            None => std::fs::remove_file(&path).ok()?,
+        }
     }
+    Some(result)
 }
 
-/// Ends `provider`'s hold for a failed start: one of its sessions started.
-pub fn clear_start_failure(provider: &str) {
-    let _ = std::fs::remove_file(start_failure_file(&start_failures_dir(), provider));
+fn plus(at: Timestamp, minutes: i64) -> Timestamp {
+    at.saturating_add(SignedDuration::from_mins(minutes)).unwrap_or(at)
 }
 
-fn start_failure_holds(dir: &Path, now: Timestamp) -> Vec<QueuePause> {
+fn new_hold(now: Timestamp, minutes: i64) -> HealthHold {
+    HealthHold { since: now.to_rfc3339(), until: plus(now, minutes).to_rfc3339(), minutes, probe_at: plus(now, minutes / 2).to_rfc3339(), probe: None }
+}
+
+/// A failure of `provider` that a job of `probe` saw: counts it, and holds
+/// the provider when it is the `failures`th within `window`; a failed probe
+/// holds it again for twice as long. The hold's deadline when one was set.
+fn fail(
+    health: Option<Health>,
+    config: &AgentProviderHealthConfig,
+    provider: &str,
+    probe: &Probe,
+    message: &str,
+    now: Timestamp,
+) -> (Option<Health>, Option<Timestamp>) {
+    let mut health = health.unwrap_or_else(|| Health { provider: provider.to_string(), ..Health::default() });
+    health.message = message.to_string();
+    let base = i64::try_from(config.hold).unwrap_or(i64::MAX).max(1);
+    if let Some(hold) = health.hold.as_ref().filter(|hold| hold.probe.as_ref() == Some(probe)) {
+        let minutes = hold.minutes.saturating_mul(2).min(MAX_HEALTH_HOLD.as_mins().max(base));
+        let hold = new_hold(now, minutes);
+        let until = hold.until.parse().ok();
+        health.hold = Some(hold);
+        return (Some(health), until);
+    }
+    if health.hold.as_ref().is_some_and(|hold| hold.until.parse::<Timestamp>().is_ok_and(|until| until > now)) {
+        return (Some(health), None);
+    }
+    let since = now.checked_sub(SignedDuration::from_mins(i64::try_from(config.window).unwrap_or(i64::MAX))).unwrap_or(Timestamp::MIN);
+    health.failures.retain(|at| at.parse::<Timestamp>().is_ok_and(|at| at > since));
+    health.failures.push(now.to_rfc3339());
+    if health.failures.len() < config.failures {
+        return (Some(health), None);
+    }
+    health.failures.clear();
+    let hold = new_hold(now, base);
+    let until = hold.until.parse().ok();
+    health.hold = Some(hold);
+    (Some(health), until)
+}
+
+/// Counts a failure of `provider` in a job of `ticket_id` (DEV-1382): its
+/// session didn't start, or the job failed fast with a provider error. The
+/// note for the job's log when it holds the provider; nothing with
+/// `agent.provider_health.failures: 0` or a record that can't be written.
+pub fn record_failure(tasks_dir: &Path, provider: &str, ticket_id: &str, message: &str) -> Option<String> {
+    let config = health_config(tasks_dir);
+    if config.failures == 0 {
+        return None;
+    }
+    let probe = Probe { folder: folder(tasks_dir), ticket: ticket_id.to_string() };
+    let until = with_health(provider, |health| fail(health, &config, provider, &probe, message, Timestamp::now()))??;
+    Some(format!(
+        "{provider} is held on this Mac until {}: its jobs failed to start or failed fast (agent.provider_health), so jobs with a usage fallback run there meanwhile, the others wait.",
+        until.to_rfc3339()
+    ))
+}
+
+/// A job of `ticket_id` on `provider` ended without a provider failure: when
+/// it was the hold's probe, the hold ends. The note for its log then.
+pub fn record_success(tasks_dir: &Path, provider: &str, ticket_id: &str) -> Option<String> {
+    let probe = Probe { folder: folder(tasks_dir), ticket: ticket_id.to_string() };
+    let released = with_health(provider, |health| match health {
+        Some(health) if health.hold.as_ref().and_then(|hold| hold.probe.as_ref()) == Some(&probe) => (None, true),
+        health => (health, false),
+    })?;
+    released.then(|| format!("{provider} works again: this job was its probe, so its hold on this Mac ended."))
+}
+
+/// Makes the job of `ticket_id` the probe of `provider`'s hold, when the
+/// probe is still the one the caller saw (`seen`, a ticket of this tasks
+/// folder; `None`: no probe). False when another took it meanwhile.
+pub fn claim_probe(tasks_dir: &Path, provider: &str, ticket_id: &str, seen: Option<&str>) -> bool {
+    let folder = folder(tasks_dir);
+    with_health(provider, |mut health| {
+        let Some(hold) = health.as_mut().and_then(|health| health.hold.as_mut()) else {
+            return (health, false);
+        };
+        let current = hold.probe.as_ref().map(|probe| (probe.folder.as_str(), probe.ticket.as_str()));
+        if current != seen.map(|ticket| (folder.as_str(), ticket)) {
+            return (health, false);
+        }
+        hold.probe = Some(Probe { folder: folder.clone(), ticket: ticket_id.to_string() });
+        (health, true)
+    })
+    .unwrap_or(false)
+}
+
+/// The holds of failing providers, as `folder` sees them: its own probe is
+/// the hold's try (`trying`), due at the hold's `probe_at`; another
+/// folder's keeps the try for itself.
+fn health_holds(dir: &Path, folder: &str, now: Timestamp) -> Vec<QueuePause> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut holds: Vec<QueuePause> = entries
         .filter_map(|entry| std::fs::read(entry.ok()?.path()).ok())
-        .filter_map(|json| serde_json::from_slice::<StartFailure>(&json).ok())
-        .filter_map(|failure| {
-            let until = failure.at.parse::<Timestamp>().ok()?.checked_add(START_FAILURE_HOLD).ok().filter(|until| *until > now)?;
+        .filter_map(|json| serde_json::from_slice::<Health>(&json).ok())
+        .filter_map(|health| {
+            let hold = health.hold?;
+            hold.until.parse::<Timestamp>().ok().filter(|until| *until > now)?;
+            let theirs = hold.probe.as_ref().is_some_and(|probe| probe.folder != folder);
             Some(QueuePause {
                 reason: PauseReason::Usage,
-                provider: Some(failure.provider.clone()),
-                message: format!("{} didn't start its session: {}", failure.provider, failure.message),
-                since: failure.at,
-                next_try_at: until.to_rfc3339(),
+                provider: Some(health.provider.clone()),
+                message: format!("failing: {}", health.message),
+                since: hold.since,
+                next_try_at: hold.until,
                 job_id: String::new(),
                 ticket_id: String::new(),
-                trying: None,
+                trying: hold.probe.filter(|_| !theirs).map(|probe| probe.ticket),
                 gate: true,
                 start_failed: true,
-                recheck_at: None,
+                recheck_at: (!theirs).then_some(hold.probe_at),
                 limit: None,
                 limit_read: true,
                 function: None,
@@ -840,5 +982,87 @@ mod tests {
         assert!(slots.take(""), "an unknown provider has no limit");
         let mut off = ProviderSlots::new(0, HashMap::from([("codex".to_string(), 9)]));
         assert!(off.take("codex"), "0 turns the limit off");
+    }
+
+    fn at(text: &str) -> Timestamp {
+        text.parse().unwrap()
+    }
+
+    fn probe(ticket: &str) -> Probe {
+        Probe { folder: "/work/.tasks".into(), ticket: ticket.into() }
+    }
+
+    /// DEV-1382: failures count within the window; the `failures`th holds
+    /// the provider for `hold` minutes, probe allowed after half of it.
+    #[test]
+    fn the_nth_failure_within_the_window_holds_the_provider() {
+        let config = AgentProviderHealthConfig::default();
+        assert_eq!((config.failures, config.window, config.hold), (3, 30, 60));
+        let (health, until) = fail(None, &config, "claude", &probe("A-1"), "overloaded", at("2026-12-13T10:00:00Z"));
+        assert!(until.is_none());
+        // 31 minutes later the first failure no longer counts.
+        let (health, until) = fail(health, &config, "claude", &probe("A-2"), "overloaded", at("2026-12-13T10:31:00Z"));
+        assert!(until.is_none());
+        let (health, until) = fail(health, &config, "claude", &probe("A-3"), "overloaded", at("2026-12-13T10:40:00Z"));
+        assert!(until.is_none(), "two within the window");
+        let (health, until) = fail(health, &config, "claude", &probe("A-4"), "transport", at("2026-12-13T10:50:00Z"));
+        assert_eq!(until, Some(at("2026-12-13T11:50:00Z")));
+        let health = health.unwrap();
+        assert!(health.failures.is_empty());
+        assert_eq!(health.message, "transport");
+        let hold = health.hold.unwrap();
+        assert_eq!((hold.minutes, hold.probe_at.as_str()), (60, "2026-12-13T11:20:00+00:00"));
+    }
+
+    /// DEV-1382: during a hold another job's failure only updates the
+    /// message; the probe's failure holds again for twice as long, up to
+    /// 6 hours.
+    #[test]
+    fn a_failed_probe_doubles_the_hold_up_to_six_hours() {
+        let config = AgentProviderHealthConfig { failures: 1, ..AgentProviderHealthConfig::default() };
+        let now = at("2026-12-13T10:00:00Z");
+        let (health, _) = fail(None, &config, "claude", &probe("A-1"), "first", now);
+        let (health, until) = fail(health, &config, "claude", &probe("A-2"), "second", at("2026-12-13T10:10:00Z"));
+        assert!(until.is_none());
+        let mut health = health.unwrap();
+        assert_eq!((health.message.as_str(), health.hold.as_ref().unwrap().minutes), ("second", 60));
+        let mut minutes = Vec::new();
+        for _ in 0..4 {
+            health.hold.as_mut().unwrap().probe = Some(probe("A-9"));
+            let (next, until) = fail(Some(health), &config, "claude", &probe("A-9"), "probe", now);
+            health = next.unwrap();
+            let hold = health.hold.as_ref().unwrap();
+            assert_eq!(until, Some(plus(now, hold.minutes)));
+            assert!(hold.probe.is_none(), "the next probe is claimed anew");
+            minutes.push(hold.minutes);
+        }
+        assert_eq!(minutes, [120, 240, 360, 360]);
+    }
+
+    /// DEV-1382: a hold whose probe belongs to another tasks folder offers
+    /// no try here; an expired hold or an unreadable record holds nothing.
+    #[test]
+    fn health_holds_show_only_active_holds_and_their_own_probe() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = AgentProviderHealthConfig { failures: 1, ..AgentProviderHealthConfig::default() };
+        let now = at("2026-12-13T10:00:00Z");
+        let (claude, _) = fail(None, &config, "claude", &probe("A-1"), "down", now);
+        let mut claude = claude.unwrap();
+        claude.hold.as_mut().unwrap().probe = Some(Probe { folder: "/other/.tasks".into(), ticket: "B-1".into() });
+        let (codex, _) = fail(None, &config, "codex", &probe("A-1"), "down", at("2026-12-13T08:00:00Z"));
+        std::fs::write(health_file(dir.path(), "claude"), serde_json::to_vec(&claude).unwrap()).unwrap();
+        std::fs::write(health_file(dir.path(), "codex"), serde_json::to_vec(&codex.unwrap()).unwrap()).unwrap();
+        std::fs::write(health_file(dir.path(), "cursor"), "{not json").unwrap();
+        std::fs::write(dir.path().join(".lock"), "").unwrap();
+
+        let holds = health_holds(dir.path(), "/work/.tasks", at("2026-12-13T10:30:00Z"));
+        assert_eq!(holds.len(), 1, "{holds:?}");
+        assert_eq!(holds[0].provider.as_deref(), Some("claude"));
+        assert_eq!(holds[0].message, "failing: down");
+        assert!(holds[0].start_failed && holds[0].gate);
+        assert!(holds[0].trying.is_none() && holds[0].recheck_at.is_none(), "the other folder's probe");
+        let holds = health_holds(dir.path(), "/other/.tasks", at("2026-12-13T10:30:00Z"));
+        assert_eq!(holds[0].trying.as_deref(), Some("B-1"));
+        assert!(holds[0].recheck_at.is_some());
     }
 }
