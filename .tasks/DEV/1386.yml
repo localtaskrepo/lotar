@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-13T19:08:04.045089+00:00
+modified: 2026-12-13T19:09:01.787337+00:00
 relationships:
   blocks:
   - DEV-1335
@@ -15,6 +15,7 @@ relationships:
   - DEV-1385
   - DEV-1387
   - DEV-1388
+  - DEV-1318
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:15:35.817039+00:00
@@ -103,6 +104,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49150073850'
     next: The merge agent takes over in a new session
+- date: 2026-12-13T19:08:54.468781+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `e6a9abaa9` on origin.
+
+    - LoTaR had already fast-forwarded `main` (CI passed on `24a60d45d`, run 49150073850) and stopped on an uncommitted `.tasks/DEV/1318.yml`
+    - That file (and `1386.yml`) were ticket edits: amended them into the merged commit twice, as `1318.yml` changed again (owner set DEV-1318 Done) → `e6a9abaa9`
+    - Main checkout clean; the only unpushed commit was this ticket's; `git push` ran its hooks (fmt, clippy) and pushed `161357c20..e6a9abaa9`
+    - No rules or agent profiles changed: no `lotar trust` needed
+    - Checks not rerun: the code is unchanged since CI passed; only `.tasks` files were amended
+    - Health check: the ticket names no check command; its live check waits for the release
+  report:
+    commits:
+    - hash: e6a9abaa9
+      what: idle T3 look resolves config once per project and profile (on main, pushed)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 24a60d45d https://github.com/localtaskrepo/lotar/actions/runs/49150073850
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on 24a60d45d https://github.com/localtaskrepo/lotar/actions/runs/49150073850
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on 24a60d45d https://github.com/localtaskrepo/lotar/actions/runs/49150073850
+    next: 'After the release that ships it: on the standards server, footprint under 400 MB after a day and under 5 % of a core idle over an hour (ps -o time)'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 description: |-
@@ -139,7 +166,7 @@ description: |-
 tags:
 - health
 - backend
-- job-paused
+- live-pending
 custom_fields:
   finding: live:DEV-1340
 history:
@@ -222,3 +249,14 @@ history:
   - field: tags
     old: health, backend
     new: health, backend, job-paused
+- at: 2026-12-13T19:08:54.923687+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1318"]}'
+- at: 2026-12-13T19:09:01.787337+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, backend, job-paused
+    new: health, backend, live-pending

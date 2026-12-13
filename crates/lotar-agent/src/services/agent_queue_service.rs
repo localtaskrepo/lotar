@@ -3305,13 +3305,19 @@ fn spawn_worker(tasks_dir: &Path) -> LoTaRResult<()> {
         cmd.stderr(Stdio::null());
     }
 
-    let mut child = cmd.spawn().map_err(LoTaRError::IoError)?;
-    // Reaped when it exits, so a long-lived `lotar serve` collects no
-    // defunct workers (DEV-1350).
+    spawn_reaped(&mut cmd).map_err(LoTaRError::IoError)?;
+    Ok(())
+}
+
+/// Starts `cmd` and waits for it on a thread, so a long-lived `lotar serve`
+/// collects no defunct workers (DEV-1350, DEV-1388). Returns its pid.
+fn spawn_reaped(cmd: &mut Command) -> std::io::Result<u32> {
+    let mut child = cmd.spawn()?;
+    let pid = child.id();
     thread::spawn(move || {
         let _ = child.wait();
     });
-    Ok(())
+    Ok(pid)
 }
 
 /// Marks where the login shell's PATH starts in its output, after anything
@@ -3516,6 +3522,19 @@ mod tests {
             "/opt/homebrew/bin:/opt/homebrew/bin:/usr/bin:/a/.cargo/bin"
         );
         assert_eq!(merge_paths("", "/usr/bin"), "/usr/bin");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_started_worker_is_reaped_when_it_exits() {
+        let pid = spawn_reaped(&mut Command::new("true")).expect("spawn true");
+        let pid = i32::try_from(pid).expect("pid");
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        // SAFETY: signal 0 only checks that the pid exists; an unreaped child stays a zombie that it still finds.
+        while unsafe { libc::kill(pid, 0) } == 0 {
+            assert!(std::time::Instant::now() < deadline, "the exited worker {pid} was never reaped (DEV-1388)");
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// DEV-1129: tests write job records and queue files to the process's
