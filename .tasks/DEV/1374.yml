@@ -4,13 +4,14 @@ priority: Low
 type: Bug
 reporter: codex
 created: 2026-12-13T06:08:05.867603+00:00
-modified: 2026-12-13T09:31:38.218420+00:00
+modified: 2026-12-13T18:15:14.644783+00:00
 relationships:
   depends_on:
   - DEV-1366
   related:
   - DEV-1366
   - DEV-1382
+  - DEV-1347
 comments:
 - date: 2026-12-13T06:46:09.857164+00:00
   author: claude
@@ -90,6 +91,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355cb3dde2c78a34a1240f4b28cd3f0861d20bc3fcf6dafd3e365c399dd023e5
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1afdaaec29852d92cea49dc072bc468bdc239f4931600b9e2153661b630669d6
+releases:
+- 30
 description: |-
   Found while reviewing DEV-1366. In `smoke/tests/perf.budgets.smoke.spec.ts:177`, `gzipBytes` asserts the encoding inside a raw HTTP event listener. A response with no encoding throws outside the promise and leaves the awaiting test pending. Reproduced with a small uncompressed HTTP response: Node emitted `ERR_ASSERTION` and the promise stayed unsettled.
 
@@ -207,3 +210,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1382"]}'
+- at: 2026-12-13T18:15:08.410721+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T18:15:14.644783+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'

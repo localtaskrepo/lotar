@@ -471,6 +471,26 @@ echo '[{"threadId":"mcp:profile","status":"completed","settled":false}]'
         assert_eq!(whole() - before, 0, "the look read job logs in full");
     }
 
+    #[test]
+    fn the_t3_clis_resolve_each_project_and_profile_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let tasks_dir = dir.path().join(".tasks");
+        std::fs::create_dir_all(&tasks_dir).unwrap();
+        // SAFETY: nextest runs each test in its own process.
+        unsafe {
+            std::env::set_var("HARNESSMUX_HOME", dir.path().join("harnessmux"));
+            std::env::set_var("T3CODE_HOME", dir.path().join("no-t3-server"));
+            std::env::set_var("LOTAR_TEST_SILENT", "1");
+        }
+        let tickets: Vec<String> = (1..=50).map(|n| format!("DEV-{n}")).chain((1..=50).map(|n| format!("STD-{n}"))).collect();
+        let lookups = || super::super::t3::PROFILE_LOOKUPS.load(std::sync::atomic::Ordering::Relaxed);
+        let before = lookups();
+
+        super::super::t3_clis(&tasks_dir, tickets.iter().map(|ticket| (ticket.as_str(), Some("fix"))).chain([("DEV-1", None)]));
+
+        assert_eq!(lookups() - before, 2, "one config lookup per project and profile, not per job");
+    }
+
     fn thread(id: &str, host: Option<&str>) -> Thread {
         Thread { ticket_id: "DEV-1".to_string(), job: None, agent: None, thread: id.to_string(), ended_at: String::new(), host: host.map(str::to_string) }
     }

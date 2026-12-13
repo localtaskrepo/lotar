@@ -1,14 +1,14 @@
 title: Release job cancels itself when its brew upgrade restarts lotar serve
-status: HelpNeeded
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-12-10T20:59:16.093500+00:00
-modified: 2026-12-13T04:39:43.617967+00:00
+modified: 2026-12-13T19:08:17.580771+00:00
 relationships:
   depends_on:
   - DEV-1321
+  - DEV-1347
   related:
   - DEV-1275
   - DEV-1315
@@ -16,6 +16,8 @@ relationships:
   - DEV-378
   - DEV-964
   - DEV-1319
+  - DEV-1385
+  - DEV-1389
 comments:
 - date: 2026-12-10T21:03:51.644234+00:00
   author: claude
@@ -148,10 +150,41 @@ comments:
     choice:
     - live-wait
     note: (answered in INBOX-3707)
+- date: 2026-12-13T18:12:21.897597+00:00
+  author: triage
+  text: |-
+    Waits for the release DEV-1347: the owner chose `live-wait` (#10, answered in INBOX-3707).
+
+    - Only an agent-run release (DEV-1347, Todo) shows the upgrade note, `agent_job_orphaned` and steps 6-8 finishing.
+    - Depends on DEV-1347 now; it continues when that is done, for the "After the install" check.
+- date: 2026-12-13T18:14:34.276422+00:00
+  author: claude
+  text: |-
+    Waits for the next release job, DEV-1347 (v0.16.16): its after-install check needs a release job to survive its own `brew upgrade lotar`.
+
+    - Owner answered live-wait (INBOX-3707), nothing else needs him; depends on DEV-1347, tag `waits`
+    - DEV-1347 goes to `@fix`, so it runs as an agent job; when it's Done, check its job log for the upgrade note, `agent_job_orphaned`, then its end
+- date: 2026-12-13T19:05:41.506346+00:00
+  author: claude
+  text: |-
+    After-the-install check in v0.16.16: the release job survived its own `brew upgrade lotar`.
+
+    - Job `job-20261213T181435.907Z-196` (DEV-1347): `exits for an upgrade; the next lotar process takes this job over` 19:03:57, then `agent_job_orphaned` (process 33798) 19:03:59; the job went on through steps 6–8
+    - Side effect: the takeover logged the thread's earlier entries again, filed as DEV-1389
+- date: 2026-12-13T19:08:01.517968+00:00
+  author: claude
+  text: |-
+    Done: the fix is in `main` and the live check passed, nothing left to change.
+
+    - Fix landed as `c15bd3edb` (same code as branch commit `f51f9340c`; `git diff f51f9340c c15bd3edb -- . ':!.tasks'` is empty)
+    - After the install: release job `job-20261213T181435.907Z-196` (DEV-1347, v0.16.16) logged the upgrade note, then `agent_job_orphaned`, then finished steps 6–8 (#13)
+    - Ticked all Done-when items; removed tags `waits` and `live-pending`
+    - Takeover side effect is tracked in DEV-1389
 references:
 - code: crates/lotar-agent/src/services/agent_job_service/api.rs#895-907
 - file: .github/skills/release/SKILL.md
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d97cc482409b003503b9771f4a4824f399d493140c50a37964c883f826c996e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A179f100265bd5d8b546c4d9dbe4252d7f8c4b9440f3780a0123911f742c8573e
 description: |-
   The release job cancels itself at step 6 of the release skill: `brew upgrade lotar` replaces the binary, `lotar serve` exits so launchd restarts the new version (DEV-305, `exit_when_binary_replaced` in `crates/lotar-agent/src/services/agent_job_service/api.rs`), and its shutdown cancels every running job, the release job included. Found by mallox on the Releases page 2026-12-10: v0.16.14 released with DEV-1275 still open and no next release planned.
 
@@ -170,19 +203,18 @@ description: |-
 
   ## Done when
 
-  - [ ] The upgrade exit (`lotar serve --exit-on-upgrade`, `lotar mcp` autoreload) leaves started jobs running with a log note, not cancelled; the next lotar process takes them over
-  - [ ] A job waiting in the exiting process's queue that came from the agent queue goes back to it; one only that process held is cancelled
-  - [ ] An MCP session that ends (stdin closed, no upgrade) still cancels its jobs
-  - [ ] A test covers the chosen behaviour
-  - [ ] Docs (`docs/release-guide.md`, the release skill, `docs/help/agent.md`, `docs/help/serve.md`) describe it
+  - [x] The upgrade exit (`lotar serve --exit-on-upgrade`, `lotar mcp` autoreload) leaves started jobs running with a log note, not cancelled; the next lotar process takes them over
+  - [x] A job waiting in the exiting process's queue that came from the agent queue goes back to it; one only that process held is cancelled
+  - [x] An MCP session that ends (stdin closed, no upgrade) still cancels its jobs
+  - [x] A test covers the chosen behaviour
+  - [x] Docs (`docs/release-guide.md`, the release skill, `docs/help/agent.md`, `docs/help/serve.md`) describe it
 
   ## After the install
 
-  - [ ] A release job survives its own `brew upgrade lotar` and finishes steps 6-8 without someone restarting it: its job log shows the upgrade note, then `agent_job_orphaned`, then its end
+  - [x] A release job survives its own `brew upgrade lotar` and finishes steps 6-8 without someone restarting it: its job log shows the upgrade note, then `agent_job_orphaned`, then its end
 tags:
 - agent
 - backend
-- live-pending
 history:
 - at: 2026-12-10T20:59:16.629672+00:00
   actor: claude
@@ -307,3 +339,72 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-13T18:10:26.195777+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1385"]}'
+- at: 2026-12-13T18:12:18.477549+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1347"]}'
+- at: 2026-12-13T18:12:18.995079+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-13T18:12:23.089440+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-13T18:14:34.163459+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, live-pending
+    new: agent, backend, live-pending, waits
+- at: 2026-12-13T18:14:34.989545+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-13T18:15:13.443634+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T19:05:33.189355+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1389"]}'
+- at: 2026-12-13T19:07:39.668405+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-13T19:07:40.900607+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A179f100265bd5d8b546c4d9dbe4252d7f8c4b9440f3780a0123911f742c8573e
+- at: 2026-12-13T19:08:01.324228+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agent, backend, live-pending, waits
+    new: agent, backend
+- at: 2026-12-13T19:08:17.580771+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

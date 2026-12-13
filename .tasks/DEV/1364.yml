@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-13T07:51:39.837846+00:00
+modified: 2026-12-13T10:01:21.391410+00:00
 relationships:
   related:
   - DEV-1359
@@ -292,6 +292,35 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-13T10:00:43.287291+00:00
+  author: mallox
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    (answered in INBOX-3722)
+  answer:
+    to: 2026-12-13T07:51:39.083189+00:00
+    choice:
+    - live-retry
+    note: (answered in INBOX-3722)
+- date: 2026-12-13T10:01:20.009785+00:00
+  author: automation
+  text: Live step incomplete. The ticket branch has no verified integration on main (`agent/DEV-1364` at `24ca55a79`)
+- date: 2026-12-13T10:01:20.269265+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-wait: Leave it open (recommended)
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-wait
+      label: Leave it open
+    recommended: live-wait
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
 - attachment: insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
@@ -814,4 +843,16 @@ history:
   changes:
   - field: status
     old: Merging
+    new: HelpNeeded
+- at: 2026-12-13T10:00:43.697166+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-13T10:01:21.391410+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
     new: HelpNeeded

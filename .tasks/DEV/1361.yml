@@ -4,13 +4,14 @@ priority: Medium
 type: Research
 reporter: claude
 created: 2026-12-12T19:32:23.814376+00:00
-modified: 2026-12-12T23:17:26.921207+00:00
+modified: 2026-12-13T18:15:14.644171+00:00
 relationships:
   related:
   - DEV-1208
   - DEV-1303
   - DEV-1368
   - DEV-1369
+  - DEV-1347
   parent: DEV-1358
 comments:
 - date: 2026-12-12T19:36:49.910570+00:00
@@ -280,6 +281,8 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7c38ab24b5b723d309f7da1f7112df7000f3d8f68b766ea74b80bb0ed546216d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae270234a0d4b5c8a2d28cc30ae12ed87933b4f4045df8c88d93be62535181ca9
+releases:
+- 30
 description: |-
   Part 3 of DEV-1358. The owner, 2026-12-12: "we have a lot of model specific agents configured. How is this going to work when we end up having more and more models? Can we reduce the number of config if we allow them to be parameterized somehow or by using variables or values from the environment to set different types of models? A review how to streamline this would also be good."
 
@@ -496,3 +499,13 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-13T18:15:08.824398+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T18:15:14.644171+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'

@@ -1,0 +1,224 @@
+title: 'DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-13T18:14:20.140406+00:00
+modified: 2026-12-13T19:08:04.045089+00:00
+relationships:
+  blocks:
+  - DEV-1335
+  - DEV-1340
+  related:
+  - DEV-1340
+  - DEV-1385
+  - DEV-1387
+  - DEV-1388
+  parent: DEV-1335
+comments:
+- date: 2026-12-13T18:15:35.817039+00:00
+  author: claude
+  text: |-
+    Sample of the live standards server (pid 41774, 0.16.15) from the DEV-1340 job, 2026-12-13 ~18:25Z: the CPU is thread churn plus file scans; most of the memory is freed heap not yet returned.
+
+    - `ps -o time`: 25 CPU-s in a 40 s `sample 41774 40`, about 60 % of a core. One TCP connection was open, so a UI client may have been polling.
+    - `footprint 41774`: 458 MB now (745 MB, peak 1174 MB at 18:12Z per triage). Of that, Malloc Small is 400 MB dirty, with 339 MB marked reclaimable: freed allocations the allocator keeps. Live heap is only about 120 MB, so the peaks come from bursts of short-lived allocation, not a growing cache.
+    - Threads: 118 seen in 40 s, about 70 of them short-lived (150–4,400 samples each). Each one stats, opens and reads directories (`stat` 2,762, `__open` 2,430, `getdirentries64` 768 samples), and one of them spawns and joins child threads (`_pthread_join`), like a `std::thread::scope` fan-out.
+    - Candidates in code: `web_server.rs:206` (one scoped thread per accepted connection), `task_index.rs` / `transaction.rs` scopes, `automation_service.rs` spawns.
+    - Limit: the release binary is stripped and has no dSYM, so the frames are bare addresses. Next step: run a symbolised release build on a copy of the served folders with a UI tab polling, then `sample` that build to name the functions.
+- date: 2026-12-13T18:54:04.655844+00:00
+  author: claude
+  text: |-
+    Idle CPU fixed: the 30 s T3 look resolved the full config once per ended job; now once per project and profile.
+
+    - `sample` of a symbol build on a copy of the standards folder: 3,690 of ~4,800 active samples in `resumed::look_at_threads` → `t3_clis` → `job_t3_cli` → `config_for_project`
+    - Fix in `crates/lotar-agent/src/services/agent_job_service/t3.rs`; test in `kept.rs` counts the lookups (100 → 2)
+    - Copy, 5 min idle: 7.9 → 2.4 CPU-s (2.6 % → 0.8 % of a core); live runs it for 7 folders
+    - Memory: live `footprint` 496 MB has 323 MB freed-but-held malloc after a 1,174 MB peak; idle copy stays ~120 MB. Peak is request-driven: filed DEV-1387
+    - Also filed DEV-1388: 16 unreaped children of the live server
+    - No overlap with main (`git merge-tree` clean); 38 lines changed, so no small-diff tag
+  report:
+    commits:
+    - hash: 3d25c8b89
+      what: t3_clis resolves each project and profile once, not once per ended job
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(/kept|resumed|t3/)'
+      result: passed
+      reason: 75 tests
+    - command: new test the_t3_clis_resolve_each_project_and_profile_once fails with the fix disabled
+      result: passed
+      reason: 100 lookups vs 2
+    - command: npm run lint
+      result: passed
+    - command: idle measurement on a copy of the standards folder
+      result: passed
+      reason: 2.6 % to 0.8 % of a core
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    - command: live standards server after release
+      result: not_run
+      reason: needs the release
+    next: 'After the release: on the standards server, idle CPU under 5 % over an hour; footprint goal depends on DEV-1387'
+- date: 2026-12-13T18:56:13.517548+00:00
+  author: claude
+  text: |-
+    Review: passed. The idle CPU fix keeps its old behaviour, and its test fails without it.
+
+    - Read: `3d25c8b89` (`t3.rs`, `kept.rs`, 38 lines), the ticket and both comments, DEV-1387 and DEV-1388 (both filed, InProgress), DEV-1340's commit `4e371a41b` (the last on main to touch `t3.rs`), and `AGENTS.md`
+    - Behaviour: `job_t3_cli` depends only on `tasks_dir`, the ticket's project and the profile, so a CLI resolved once per `(project, profile)` is the same one it gave before. Jobs with no profile were skipped before and still are, and `clis.contains` still removes duplicates
+    - Test `the_t3_clis_resolve_each_project_and_profile_once`: without the change, `t3_clis` resolves the config once per job, so the count would be 100 instead of 2 and the test would fail
+    - Done when: points 1 and 2 hold (memory peak is in DEV-1387). Point 3 is the live check after the release, so it can only run after the merge
+    - Reran: `node ~/Development/standards/scripts/worktree.ts create` passed; `cargo nextest run -p lotar-agent -E 'test(/kept|t3|resumed/)'`: 75 passed; `cargo clippy -p lotar-agent --all-targets -- -D warnings` was clean; `rustfmt --edition 2024 --check` on both files passed
+    - Not run: full suites and smoke (the merge runs them). No UI changes. No stray files, no second branch
+    - Findings: none
+- date: 2026-12-13T19:08:04.045089+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1318.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`24a60d45d8d3`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 4 min on `24a60d45d8d3`: https://github.com/localtaskrepo/lotar/actions/runs/49150073850
+    - Fast-forwarded `main` to `24a60d45d8d3`
+    - Amended the pending `.tasks` changes into the merged commit: `2f26d3b3d069`
+  report:
+    commits:
+    - hash: 24a60d45d
+      what: 'DEV-1386 DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49150073850'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49150073850'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49150073850'
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
+description: |-
+  DEV-1340's after-install check failed on the standards server (`lotar serve`, pid 41774, 0.16.15, port 19305), measured 2026-12-13 18:13Z by the DEV-1385 health job.
+
+  ## Found
+
+  - Up 1 d 17 h 43 min, 387 CPU-minutes: about 15 % of a core on average (target under 5 % with no requests).
+  - `footprint 41774`: 570 MB (target under 400 MB after a day); RSS 594 MB.
+  - Over 120 s (18:11–18:13Z) it used 64 CPU-s, about 54 % of a core; machine load about 6. Requests during that window were not ruled out.
+
+  ## Causes (2026-12-13)
+
+  - **Idle CPU:** every 30 s, `resumed::look_at_threads` calls `t3_clis` with every ended T3 job, and `t3_clis` resolved the project's whole config (`config_for_project`, agent profile inheritance, `ResolvedConfig` clones) once per job to find its T3 CLI. A `sample` of a symbol build on a copy of the standards folder put 3,690 of about 4,800 active samples there. Fix: resolve each (project, profile) once per call (`crates/lotar-agent/src/services/agent_job_service/t3.rs`).
+  - **Memory:** the live `footprint` at 18:14Z was 496 MB, of which 323 MB is Malloc Small *reclaimable*: memory freed after a 1,174 MB peak that malloc still holds. The idle server on a copy of the standards folder stays at about 120 MB. The peak comes from requests or the other six folders, not the idle loops: DEV-1387.
+  - Also seen: 16 unreaped children of the server, DEV-1388.
+
+  ## Measurements
+
+  Copy of the standards folder (`HOME` at an empty folder, no hub, no requests), `ci` profile with opt-level 2, CPU from minute 3 to 8:
+
+  | | idle CPU | footprint at 8 min | peak |
+  | --- | --- | --- | --- |
+  | before | 7.9 CPU-s in 300 s, 2.6 % of a core | 122 MB | 231 MB |
+  | after | 2.4 CPU-s in 300 s, 0.8 % of a core | 120 MB | 231 MB |
+
+  The live server runs this loop for seven folders, so the saving there is larger.
+
+  ## Done when
+
+  - [x] The cause of the idle CPU and of the memory above 400 MB is found and written here.
+  - [x] It is fixed, measured before and after on a copy of the served folders (memory peak: DEV-1387).
+  - [ ] After the release that ships it, on the standards server: under 400 MB footprint after a day, under 5 % of a core with no requests over an hour (`ps -o time`).
+tags:
+- health
+- backend
+- job-paused
+custom_fields:
+  finding: live:DEV-1340
+history:
+- at: 2026-12-13T18:14:21.148634+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1385"]}'
+- at: 2026-12-13T18:14:21.512340+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T18:14:39.403173+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T18:14:39.614793+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1335"]}'
+- at: 2026-12-13T18:14:41.133523+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
+- at: 2026-12-13T18:47:57.844658+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1340"]}'
+- at: 2026-12-13T18:53:28.072862+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1387"]}'
+- at: 2026-12-13T18:53:39.390706+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1388"]}'
+- at: 2026-12-13T18:53:57.613726+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +17 -4 lines
+- at: 2026-12-13T18:54:27.054493+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T18:56:14.278880+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend
+    new: health, backend, review-passed
+- at: 2026-12-13T18:56:19.103336+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, backend, review-passed
+    new: health, backend
+- at: 2026-12-13T19:04:00.394575+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, backend
+    new: health, backend, job-paused

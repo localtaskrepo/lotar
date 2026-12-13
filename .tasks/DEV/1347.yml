@@ -1,12 +1,13 @@
 title: Release v0.16.16
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
 created: 2026-12-12T00:29:09.420337+00:00
-modified: 2026-12-13T09:37:03.405781+00:00
+modified: 2026-12-13T19:07:33.636724+00:00
 relationships:
+  blocks:
+  - DEV-1318
   related:
   - DEV-1142
   - DEV-1152
@@ -28,6 +29,93 @@ relationships:
   - DEV-1377
   - DEV-1381
   - DEV-1382
+  - DEV-1383
+  - DEV-1385
+  - DEV-1361
+  - DEV-1374
+  - DEV-1378
+  - DEV-1389
+  - DEV-1390
+comments:
+- date: 2026-12-13T18:14:35.124602+00:00
+  author: claude
+  text: |-
+    Handed to the fix agent to ship v0.16.16 (patch release, no owner OK needed).
+
+    - Was parked in Todo on mallox with no question (health finding `parked:tickets`, DEV-1385)
+    - The release job also serves as DEV-1318's live check: it must survive its own `brew upgrade lotar`
+- date: 2026-12-13T18:15:14.224886+00:00
+  author: claude
+  text: |-
+    Step 1: every fix is on `main`; record 0.16.16 complete.
+
+    - 24 commits `v0.16.15..main`, tip `03edea62c`; all 19 Done tickets in the record have commits on `main`
+    - Added the merged tickets in no release: DEV-1374, DEV-1378, DEV-1361 (STD-967 is a standards config line)
+    - Waiting: DEV-1318 (fix `c15bd3edb` already in `v0.16.15`; this job's `brew upgrade` is its live check)
+- date: 2026-12-13T18:16:25.563053+00:00
+  author: claude
+  text: |-
+    Step 2: version bumped to 0.16.16 and pushed to `main` as `161357c20`.
+
+    - `Cargo.toml` workspace version and the five `=0.16.16` pins, `Cargo.lock` via `cargo build` (passed)
+    - No local lint/test/smoke: CI Quality Assurance is the gate (DEV-1152)
+- date: 2026-12-13T18:29:28.508318+00:00
+  author: claude
+  text: |-
+    Steps 3–4: QA green, signed tag `v0.16.16` pushed, record released.
+
+    - QA run `49145731153` on `161357c20`: success (Rust, smoke, security audit, builds)
+    - `git tag -s v0.16.16`, pushed; `lotar release release 0.16.16`
+    - Release run `49147086404` started
+- date: 2026-12-13T19:03:48.374507+00:00
+  author: claude
+  text: |-
+    Step 5: Release run `49147086404` green, all 20 jobs.
+
+    - First try: `Build (macos-arm64)` never got a `macos-latest` runner, cancelled after 15 min, no steps ran
+    - `gh run rerun --failed`: it and all downstream jobs (notarize, crates, npm, Docker, Homebrew, Scoop) succeeded
+- date: 2026-12-13T19:05:33.516642+00:00
+  author: claude
+  text: |-
+    Step 6: lotar 0.16.16 installed and checked live; all 22 shipped commits are in `v0.16.16`.
+
+    - `brew upgrade lotar` → `lotar 0.16.16`; `codesign --verify --strict` ok, Developer ID Application: Ravi Gairola (3HKD37M482), notarized run
+    - DEV-1318: this job survived its own upgrade: log shows the upgrade note, then `agent_job_orphaned` (pid 33798 took it over); side effect filed as DEV-1389 (takeover logs the thread's earlier entries again)
+    - DEV-1348/1349: `lotar config validate` in lotar (names the standards instance) no longer says to move `agent.merge`/`server.*`
+    - DEV-1350/1351: no defunct children of either `lotar serve` (`ps`); `serve --open` not run (opens a browser)
+    - DEV-1352, 1371, 1381, 1383: queue/job-end paths, no live event to drive; covered by tests in QA `49145731153`; `lotar agent queue` shows holds as documented
+    - DEV-1382: `lotar help agent` documents `agent.provider_health` defaults 3/30/60
+    - DEV-1368/1369/1376 (scratch config): `agent.models` with `LOTAR_MODEL_BIG` override shown; `extends` resolves; `written:` keeps `light: false`, `args: []`; `@base` (abstract) refused; `extends` cycle rejected by `config validate`
+    - DEV-1377: MCP `task_list` `has` description names all six values, `sprint` included
+    - DEV-1366: standards `/api/automation/show` 67 KB gzipped (< 100 KB)
+    - DEV-1373: standards `/api/relationships/graph?project=STD` 0.55 s warm (was 28 s)
+    - DEV-1359/1365/1367/1379: UI perf budget, SSE request counts and layout covered by QA smoke on `161357c20`; no browser run in this job
+    - DEV-1361: `docs/research/agent-profile-consolidation.md` in the tag; DEV-1374/1378: test fixes, smoke green in QA
+- date: 2026-12-13T19:06:52.673555+00:00
+  author: claude
+  text: |-
+    v0.16.16 shipped, installed and live-checked; next release DEV-1390 (record 0.16.17) opened.
+
+    - Steps 7–8: closing this hands DEV-1318 to its live check; DEV-1390 is Blocked on DEV-1389 (`waits`), its auto-started job cancelled
+    - Finding filed: DEV-1389 (orphan takeover re-logs the t3 thread's earlier entries)
+  report:
+    commits:
+    - hash: 161357c20
+      what: version 0.16.16, pushed to main, tag v0.16.16
+    checks:
+    - command: cargo build
+      result: passed
+    - command: Quality Assurance 49145731153
+      result: passed
+    - command: Release 49147086404
+      result: passed
+      reason: macos-arm64 build rerun after a runner timeout
+    - command: live check of 22 shipped tickets
+      result: passed
+      reason: DEV-1351 serve --open and UI pages not run live, covered by QA smoke
+    next: DEV-1390 Release v0.16.17 waits for DEV-1389
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0f1b7ca89ad8954b49b7bb4b5495e0a581a29134b4ff6adb1163036141acc3a
 releases:
 - 30
 description: |-
@@ -171,3 +259,59 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1382"]}'
+- at: 2026-12-13T09:56:45.815625+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1383"]}'
+- at: 2026-12-13T18:10:26.196662+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1385"]}'
+- at: 2026-12-13T18:12:18.477940+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1318"]}'
+- at: 2026-12-13T18:14:35.580106+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-13T18:14:47.934846+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T18:14:49.638367+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae0f1b7ca89ad8954b49b7bb4b5495e0a581a29134b4ff6adb1163036141acc3a
+- at: 2026-12-13T18:15:14.643887+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1361","DEV-1374","DEV-1378"]}'
+- at: 2026-12-13T19:05:21.619006+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1389"]}'
+- at: 2026-12-13T19:06:46.356647+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1390"]}'
+- at: 2026-12-13T19:07:33.636724+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

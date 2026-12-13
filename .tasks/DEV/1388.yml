@@ -1,0 +1,145 @@
+title: 'lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server'
+status: Merging
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-13T18:53:38.960262+00:00
+modified: 2026-12-13T19:04:00.317762+00:00
+relationships:
+  related:
+  - DEV-1351
+  - DEV-1386
+  - DEV-1350
+  parent: DEV-1335
+comments:
+- date: 2026-12-13T18:57:02.593746+00:00
+  author: claude
+  text: |-
+    Spawn site: the queue worker start (`spawn_worker`); already reaped in v0.16.16 by DEV-1350, now with a test.
+
+    - The standards server (pid 41774) runs 0.16.15; DEV-1350's `fe04a2779` (reaper thread for `spawn_worker`) landed after that tag, in v0.16.16.
+    - Pairs: `ensure_worker`/`resume` race from two near-simultaneous enqueues; both spawn a worker, the second exits on the slot lock, neither is waited on.
+    - Other server spawn sites checked (`automation_service`, `agent_hosts`, `hosted`, `merge`, `process`, `verify_service`, `serve_handler`): all wait.
+    - `crates/lotar-agent/src/services/agent_queue_service.rs`: `spawn_reaped` helper plus `a_started_worker_is_reaped_when_it_exits`, which fails with `drop(child)` in its place.
+    - No overlap with main (`git merge-tree` clean). 23+/4- lines, so no small-diff tag.
+  report:
+    commits:
+    - hash: 79530c281
+      what: worker spawn goes through spawn_reaped, with a zombie test
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_queue_service
+      result: passed
+      reason: 102 tests
+    - command: npm run lint
+      result: passed
+    - command: test fails without the reaper
+      result: passed
+      reason: drop(child) made it fail, never reaped
+    - command: no defunct child after a day on the standards server
+      result: not_run
+      reason: needs the release deployed
+    next: Review, merge; after the standards server runs 0.16.16+ for a day, check ps -o pid,ppid,stat -A for <defunct> children of it
+- date: 2026-12-13T18:58:26.509826+00:00
+  author: claude
+  text: |-
+    Review: passed. `79530c281` names the spawn site (`spawn_worker`) and adds a test that fails without the reaper.
+
+    - Spawn site confirmed: `fe04a2779` (DEV-1350) changed `cmd.spawn()?` (child dropped) to a wait thread; `git tag --contains` puts it in v0.16.16 only, so the 0.16.15 standards server still leaks.
+    - Diff: `spawn_reaped` helper in `crates/lotar-agent/src/services/agent_queue_service.rs:3314`, same behavior as before, plus test `a_started_worker_is_reaped_when_it_exits`.
+    - Reran: `cargo nextest run -p lotar-agent a_started_worker_is_reaped` passed. With `drop(child)` in place of the wait it fails after 10 s ("never reaped"); file restored afterwards.
+    - `rustfmt --check` and `cargo clippy -p lotar-agent --all-targets` are clean.
+    - I re-read the other server spawn sites (`agent_hosts.rs:737`, `:145`, `automation_service.rs:2704`, `process.rs:406`, `provider_usage.rs:487`, `login_shell_path`, `git.rs:263`). Each one waits or hands the child to an owner that waits.
+    - The pairs explanation (an `ensure_worker`/`resume` race) is an inference that wasn't traced; the fix covers it either way.
+    - Still open, as the ticket expects: "no `<defunct>` after a day" on the standards server, once it runs v0.16.16 or later.
+    - No minor findings filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
+description: |-
+  Found 2026-12-13 18:15Z while profiling DEV-1386.
+
+  ## Found
+
+  - `ps -o pid,ppid,lstart,stat -A | awk '$2==41774'`: 16 `<defunct>` children of the standards server (pid 41774, 0.16.15, started without `--open`, so not DEV-1351).
+  - They come in pairs with consecutive pids started the same second (e.g. 56213/56214 at 2026-12-12 11:18:11, 10467/10468 at 11:13:47), and a few singles (22998, 52216/52217, 55275/55276 on 2026-12-11).
+  - So some code path spawns two processes (a pipeline, or a process plus its helper) and drops the `Child` without `wait`.
+
+  ## Fix
+
+  Find the spawn sites the server runs (agent job start, T3 CLI calls, queue worker start, git calls) that drop a `Child`; wait on it (or a reaper thread), with a test that counts no zombie after the call.
+
+  ## Done when
+
+  - [ ] The spawn site is named and fixed, with a test.
+  - [ ] After the release, no `<defunct>` child of the standards server after a day.
+tags:
+- backend
+- health
+- job-paused
+custom_fields:
+  finding: live:serve-zombies
+history:
+- at: 2026-12-13T18:53:39.390815+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1351","DEV-1386"]}'
+- at: 2026-12-13T18:53:39.697115+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T18:53:43.714752+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T18:53:45.130108+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
+- at: 2026-12-13T18:53:46.658923+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1335"}'
+- at: 2026-12-13T18:57:02.925726+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1350"]}'
+- at: 2026-12-13T18:57:17.887787+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T18:58:27.219742+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, health
+    new: backend, health, review-passed
+- at: 2026-12-13T18:58:33.999071+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: backend, health, review-passed
+    new: backend, health
+- at: 2026-12-13T19:04:00.317762+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: backend, health
+    new: backend, health, job-paused

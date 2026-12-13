@@ -1,0 +1,62 @@
+title: lotar serve keeps ~320 MB of freed malloc memory after a 1.2 GB peak (standards server)
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-13T18:53:27.319632+00:00
+modified: 2026-12-13T18:53:46.097529+00:00
+relationships:
+  related:
+  - DEV-1386
+  parent: DEV-1335
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23f07ad2d95c7b19cd7bbb491d109e9f60421b29bbfe034d5f49712d1181c1d4
+description: |-
+  Found 2026-12-13 18:14Z on the standards server (pid 41774, 0.16.15, up 41 h) while working DEV-1386.
+
+  ## Found
+
+  - `footprint 41774`: 496 MB, of which Malloc Small 436 MB dirty with **323 MB reclaimable**: memory the server freed but macOS malloc still holds. `phys_footprint_peak` 1174 MB.
+  - The same server on a copy of the standards folder, idle, no requests: 120 MB footprint, peak 231 MB at startup. So the live excess comes from request-time peaks (web UI, MCP, agents calling the API) and the six other served folders, not from the idle loops.
+
+  ## Fix
+
+  Find which request builds the 1.2 GB peak (`MallocStackLogging=lite` on a copy of the served folders, replay the UI's and agents' requests, `malloc_history`/`heap`), make it stream or bound its allocation; if the peaks can't shrink enough, give freed memory back (`malloc_zone_pressure_relief`) after a request burst.
+
+  ## Done when
+
+  - [ ] The request(s) behind the peak are named here, with before and after peak footprint on a copy.
+  - [ ] After the release: the standards server under 400 MB footprint after a day.
+tags:
+- backend
+- health
+custom_fields:
+  finding: live:DEV-1386-memory
+history:
+- at: 2026-12-13T18:53:28.072985+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1386"]}'
+- at: 2026-12-13T18:53:28.364166+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T18:53:35.047796+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T18:53:36.518245+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23f07ad2d95c7b19cd7bbb491d109e9f60421b29bbfe034d5f49712d1181c1d4
+- at: 2026-12-13T18:53:46.097529+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"parent":"DEV-1335"}'

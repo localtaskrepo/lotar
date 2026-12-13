@@ -1,12 +1,14 @@
 title: 'Performance push: the web UI and lotar serve are too slow to use under agent load'
-status: Todo
+status: Blocked
 priority: High
 type: Epic
 reporter: claude
-assignee: mallox
 created: 2026-12-11T20:08:49.725599+00:00
-modified: 2026-12-12T19:31:50.302565+00:00
+modified: 2026-12-13T18:53:46.658724+00:00
 relationships:
+  depends_on:
+  - DEV-1355
+  - DEV-1386
   related:
   - DEV-1321
   - DEV-1325
@@ -14,6 +16,7 @@ relationships:
   - DEV-1346
   - DEV-1327
   - DEV-1358
+  - DEV-1385
   children:
   - DEV-1336
   - DEV-1337
@@ -26,10 +29,20 @@ relationships:
   - DEV-1345
   - DEV-1346
   - DEV-1355
+  - DEV-1386
+  - DEV-1387
+  - DEV-1388
 comments:
 - date: 2026-12-12T00:28:53.005376+00:00
   author: claude
   text: 'Released in v0.16.15 and installed 16:25 PST. Live timings before and after are on DEV-1321''s comment: every endpoint now answers in 50–450 ms instead of 2–14 s. The 1-second goal can''t be confirmed at load ~40 yet, because the load was about 9 during the check.'
+- date: 2026-12-13T18:14:40.230886+00:00
+  author: claude
+  text: |-
+    Epic waits for its open children: DEV-1355 (board on a phone) and DEV-1386 (serve still 570 MB, next cause after DEV-1340).
+
+    - DEV-1340 closed: its live check failed, so DEV-1386 is filed under this epic
+    - Blocked, depends on both, tag `waits`; when they're done the agent measures the 1-second goal at load ~40
 description: |-
   The lotar web UI crawls and the Mac is under heavy load. On 2026-12-11 the owner said: "We really need to focus on performance improvements for the tool. The Web interface is crawling ... we need a major push towards performance and need to prioritize this ahead of everything else because right now I can barely interact with the system." He chose to file this epic without holding other jobs ("Epic only, no hold", 2026-12-11).
 
@@ -61,6 +74,7 @@ description: |-
 tags:
 - backend
 - web-ui
+- waits
 history:
 - at: 2026-12-11T20:08:53.469020+00:00
   actor: claude
@@ -137,3 +151,50 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1358"]}'
+- at: 2026-12-13T18:10:26.196168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1385"]}'
+- at: 2026-12-13T18:14:20.551056+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1386"]}'
+- at: 2026-12-13T18:14:38.903567+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1355"]}'
+- at: 2026-12-13T18:14:39.614589+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1386"]}'
+- at: 2026-12-13T18:14:40.118364+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, web-ui
+    new: backend, web-ui, waits
+- at: 2026-12-13T18:14:40.723662+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-13T18:14:41.661135+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-13T18:53:46.097261+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1387"]}'
+- at: 2026-12-13T18:53:46.658724+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"children":["DEV-1388"]}'

@@ -1,22 +1,85 @@
 title: 'Check: merge waits behind a merge agent stop after DEV-1077 ships'
-status: Blocked
+status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
+assignee: mallox
 created: 2026-12-06T21:11:56.779595+00:00
-modified: 2026-12-06T21:12:03.506083+00:00
+modified: 2026-12-13T18:14:06.316231+00:00
 due_date: 2026-12-13
 relationships:
   depends_on:
   - DEV-1077
   related:
   - DEV-1077
+comments:
+- date: 2026-12-13T18:13:50.842415+00:00
+  author: claude
+  text: |-
+    Check run on 0.16.15 (DEV-1077 shipped in 0.16.10): waits behind a merge agent stopped; one merge agent still ran a full suite outside the lock.
+
+    - Lock waits since 2026-12-08, all repos' `.tasks/@agent-logs`: 13 real waits, **0** held by `the merge agent of …` (before: 56 of ~170 on 12-03..12-06). Holders now are `the check `…`` (e.g. `npm run -s check` of STD-703, waits 2 and 14 min) or `lotar's merge checks of …`. The 12-09 hits in `job-20261209T200509.305Z-1` are old lines quoted by an agent, not waits.
+    - Merge agents' check runs (scan of `agent_job_tool` commands, merge jobs since 12-08): lotar 14 jobs, QIS 41, gairola 3, staff 3, standards 1. Full checks went through `lotar agent check-lock` (e.g. QIS 31 runs, STD-822 `--cores 2 -- npm run -s check`).
+    - Outside the lock were only targeted runs (`cargo nextest run -E 'test(...)'`, single `npx vitest run <file>`, `cargo clippy -p ...`, `npm run -s test:hooks`), except **one**: STD-822 merge agent (`job-20261209T214912.311Z-168`, standards) ran `npm run -s check` (= gate + full `npm test`) bare at 23:18 UTC, about 2 min, then reran it under `lotar agent check-lock`. standards' `check` script doesn't take the lock itself.
+  report:
+    checks:
+    - command: lock waits by holder in .tasks/@agent-logs of all repos since 0.16.10 (2026-12-08..13)
+      result: passed
+    - command: merge agents' check commands in their job logs since 2026-12-08
+      result: failed
+      reason: 1 full suite outside the lock (STD-822)
+- date: 2026-12-13T18:13:52.373692+00:00
+  author: claude
+  text: |-
+    One merge agent (STD-822, 12-09) ran its full check once outside the lock, then again inside. Everything else passes. What next?
+
+    Options:
+    - done: Count it as passed and close the ticket
+    - lock: standards' npm run check takes the lock itself, like lotar's scripts/check-lock.mjs (new STD ticket) (recommended)
+    - watch: Keep the ticket open and check again in a week
+  question:
+    options:
+    - key: done
+      label: Count it as passed and close the ticket
+    - key: lock
+      label: standards' npm run check takes the lock itself, like lotar's scripts/check-lock.mjs (new STD ticket)
+    - key: watch
+      label: Keep the ticket open and check again in a week
+    recommended: lock
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae324c49cdfa28494a325ae0a9ac13840bea1f0731c035a8df606d0df9c1add4d
 description: 'DEV-1077 makes a merge agent hold the machine''s check lock only while a check runs (`lotar agent check-lock -- <check>`). Check once it ships in a release and is installed: lock waits whose holder is ''the merge agent of …'' stop (were 129 of 562); waits name ''the check `…`'' instead and are short. Merge agents'' comments show their checks ran through `lotar agent check-lock`; none ran its full suite outside the lock.'
-tags:
-- waits
 history:
 - at: 2026-12-06T21:12:03.506083+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1077"]}'
+- at: 2026-12-13T18:11:22.097497+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-13T18:11:22.438830+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T18:11:56.708983+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae324c49cdfa28494a325ae0a9ac13840bea1f0731c035a8df606d0df9c1add4d
+- at: 2026-12-13T18:14:06.316231+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox

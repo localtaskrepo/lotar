@@ -5,7 +5,7 @@ type: Bug
 reporter: mallox
 assignee: claude
 created: 2026-10-31T22:06:36.702785+00:00
-modified: 2026-12-11T18:45:11.530825+00:00
+modified: 2026-12-13T18:14:42.523214+00:00
 relationships:
   related:
   - DEV-230
@@ -17,6 +17,7 @@ relationships:
   - DEV-1289
   - DEV-1329
   - DEV-1330
+  - DEV-1385
 comments:
 - date: 2026-11-03T23:37:32.831561+00:00
   text: |-
@@ -31,6 +32,12 @@ comments:
 - date: 2026-12-11T18:45:11.530825+00:00
   author: claude
   text: 'The open step now has its own ticket: DEV-1330 (live response-schema conformance test for every GET endpoint), linked as related.'
+- date: 2026-12-13T18:14:42.523214+00:00
+  author: claude
+  text: |-
+    The step named above is done: DEV-1289 (live response-schema conformance test for every GET endpoint) is Done and shipped in release #28.
+
+    - DEV-1330 was closed as its duplicate, so no open ticket was linked
 description: |-
   Found by the DEV-253 product review and confirmed by an independent check that re-read the code and reproduced it where feasible.
 
@@ -134,3 +141,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1330"]}'
+- at: 2026-12-13T18:10:26.197041+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1385"]}'

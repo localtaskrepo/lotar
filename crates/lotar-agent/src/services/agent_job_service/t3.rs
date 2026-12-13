@@ -104,6 +104,8 @@ pub(super) fn t3_cli(tasks_dir: &std::path::Path) -> Option<T3Cli> {
 /// profile, or one the ticket's project no longer configures.
 pub(super) fn job_t3_cli(tasks_dir: &std::path::Path, ticket_id: &str, agent: Option<&str>) -> Option<T3Cli> {
     let profile = agent.and_then(|name| {
+        #[cfg(test)]
+        PROFILE_LOOKUPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
         crate::config::resolution::config_for_project(tasks_dir, project.as_deref()).ok()?.agent_profiles.get(name).cloned()
     });
@@ -120,12 +122,27 @@ pub(super) fn job_t3_cli(tasks_dir: &std::path::Path, ticket_id: &str, agent: Op
     Some(T3Cli { program, args, env, cwd })
 }
 
+/// How often [`job_t3_cli`] resolved a project's config for a profile, for tests (DEV-1386).
+#[cfg(test)]
+pub(super) static PROFILE_LOOKUPS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// The T3 CLIs that reach the T3 Code servers of the `(ticket, agent profile)`
 /// jobs, each once, the agent table's first: profiles may name other servers.
+/// Each project and profile is resolved once: the server's 30 s look passes
+/// every ended job, and resolving the config per job was most of its idle CPU
+/// (DEV-1386).
 pub(super) fn t3_clis<'a>(tasks_dir: &std::path::Path, jobs: impl IntoIterator<Item = (&'a str, Option<&'a str>)>) -> Vec<T3Cli> {
     let mut clis: Vec<T3Cli> = t3_cli(tasks_dir).into_iter().collect();
+    let mut resolved: HashSet<(Option<String>, &str)> = HashSet::new();
     for (ticket_id, agent) in jobs {
-        if let Some(cli) = agent.and_then(|agent| job_t3_cli(tasks_dir, ticket_id, Some(agent)))
+        let Some(agent) = agent else {
+            continue;
+        };
+        let project = crate::storage::TaskId::parse(ticket_id).ok().map(|id| id.project);
+        if !resolved.insert((project, agent)) {
+            continue;
+        }
+        if let Some(cli) = job_t3_cli(tasks_dir, ticket_id, Some(agent))
             && !clis.contains(&cli)
         {
             clis.push(cli);

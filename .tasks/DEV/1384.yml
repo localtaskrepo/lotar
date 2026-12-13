@@ -1,0 +1,69 @@
+title: Work on main first refuses Done when a dropped deletion sits next to a kept edit
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-13T10:47:01.337975+00:00
+modified: 2026-12-13T10:47:36.261466+00:00
+relationships:
+  depends_on:
+  - DEV-1353
+  related:
+  - DEV-1353
+comments:
+- date: 2026-12-13T10:47:29.570421+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1353: the code this fixes isn't on main yet.
+
+    - `resolve_revert` and the dev955 test cases exist only on `agent/DEV-1353` (`8d5a53678`, status Reviewing); `git grep "fn resolve_revert" main` finds nothing.
+    - Fixing it here would carry DEV-1353's whole commit into this branch. Added depends-on DEV-1353 and tag `waits`; resume once DEV-1353 lands on main.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0002b894958b501636c8c095413224c565cb30c3c054adbf7fbaeb1578002035
+description: |-
+  Found: reviewing DEV-1353 (2026-12-13). Base file `a b c`, dropped commit deletes `b`, kept commit changes `c` to `C`; main has `a b C` (all kept work). `lotar status <ID> Done` is refused.
+  Cause: `git merge-file --diff3` gives the conflict now=[C], after=[c], before=[b,c]. `resolve_revert` (`crates/lotar-agent/src/services/agent_job_service/landing.rs`) first applies 'a kept change that replaced every line the dropped commit left wins' (no line of after is in now), so `b` is never restored. The split rule alone gives the single answer [b, C].
+  Check: a CLI test in `crates/lotar-lib/tests/dev955_refuse_done_test.rs` with the case above (Done), plus the existing overwrite case still Done and unlanded kept work still refused.
+  Done: try the split rule before the overwrite shortcut (or only take the shortcut when no split exists), and the test passes.
+tags:
+- waits
+history:
+- at: 2026-12-13T10:47:01.930897+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353"]}'
+- at: 2026-12-13T10:47:02.229625+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T10:47:09.297240+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T10:47:10.758535+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0002b894958b501636c8c095413224c565cb30c3c054adbf7fbaeb1578002035
+- at: 2026-12-13T10:47:29.075932+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1353"]}'
+- at: 2026-12-13T10:47:29.457429+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-13T10:47:36.261466+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

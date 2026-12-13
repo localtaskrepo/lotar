@@ -1,0 +1,135 @@
+title: 'Repo health 2026-12-13: Agent tickets parked without a queue or a question: tickets and 4 more'
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-13T18:10:25.577933+00:00
+modified: 2026-12-13T18:16:18.386170+00:00
+relationships:
+  related:
+  - DEV-1315
+  - DEV-1318
+  - DEV-1329
+  - DEV-1335
+  - DEV-1340
+  - DEV-1347
+  - DEV-1354
+  - DEV-276
+  - DEV-1386
+  - DEV-1289
+  - DEV-1330
+  - DEV-1355
+comments:
+- date: 2026-12-13T18:15:59.328720+00:00
+  author: claude
+  text: |-
+    All 5 findings fixed with ticket edits only, nothing to commit.
+
+    - `parked:tickets` DEV-1347 (Release v0.16.16): moved to `@fix`; the release job is running (patch release, no owner OK needed)
+    - `parked:tickets` DEV-1335 (perf epic): Blocked, tag `waits`, depends on its open children DEV-1355 and DEV-1386
+    - `question`/`inbox` DEV-1340: live check failed after 41 h (`footprint` 570 MB, target < 400 MB; 15 % of a core on average); filed DEV-1386 under DEV-1335 (fix job running). Triage had already started a DEV-1340 fix job with the same result; I told it about DEV-1386. The job's end sets DEV-1340 Done
+    - `question`/`inbox` DEV-1318: triage had just made it Blocked on `@fix`, depending on DEV-1347; I added tag `waits`. It continues after the release job
+    - `untracked` DEV-276: commented "The step named above is done." DEV-1289 shipped it in release #28; DEV-1330 was its duplicate
+    - Why it came back: a `live-wait` answer from `scripts/live.ts` leaves the ticket HelpNeeded on mallox with no question, and the health check counts that. DEV-1354 had made DEV-1340 Blocked, but the next live sweep (18:22Z) set it back. STD-947 tracks the live-wait parking in standards
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: none of the 5 findings listed; only drift:automation.yml remains, not this ticket's
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A257ebed8f53d9814549eeb3fd41392ccb4096af4c32b66948ae24cb25ce12523
+description: |-
+  5 findings of the daily repo-health run on 2026-12-13 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Agent tickets parked without a queue or a question: tickets
+
+  2 agent-filed tickets wait in Todo with a person or session, no due date, no question and no agent queue: DEV-1347 (mallox), DEV-1335 (mallox) (lotar show <id>)
+
+  Recurs after DEV-1315 (closed 2026-12-10, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[parked:tickets]` while the problem is there.
+
+  Done when: Each listed ticket is with an agent queue or asks: an agent's work goes back to the fix agent (`lotar assignee <id> @fix` starts the fix job; the rule "Agent tickets: start the fix agent" runs only on creation, so `automation run` refuses it); one only the owner can decide is HelpNeeded on mallox with one question (skill lotar-workflow); one only he does gets tag owner; one waiting for a date gets that due date; one no longer needed is Done or WontDo with a comment. Ask the session or agent named on a ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1318
+
+  DEV-1318 (Release job cancels itself when its brew upgrade restarts lotar serve) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) (answered in INBOX-3707)" (lotar show DEV-1318)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1318]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1340
+
+  DEV-1340 (lotar serve holds 1.3 GB and burns a third of a core when idle (standards server)) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) Live-wait again: pid 41774 has about 18 h of uptime, the check needs a day (after 202…" (lotar show DEV-1340)
+
+  Recurs after DEV-1354 (closed 2026-12-12, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1340]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner, not in his inbox: DEV-1318
+
+  DEV-1318 (Release job cancels itself when its brew upgrade restarts lotar serve) waits for the owner (HelpNeeded, assigned to mallox) but has no open ticket in his inbox, so the briefing doesn't list it (lotar show DEV-1318)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[inbox:DEV-1318]` while the problem is there.
+
+  Done when: Each listed ticket is in the owner's inbox (an open INBOX ticket in standards with its ID as source: run `node ~/Development/standards/scripts/repos.ts --inbox <ID>` in its repo), or it moved on because nothing needs him: back to its agent with what his answer said, or Done. Ask the session or agent named on the ticket before you change it.
+
+  ## Done with an open step no ticket tracks: DEV-276
+
+  DEV-276 (REST contract consistency: bad JSON accepted, OpenAPI drift, status codes, upload cap, missing endpoint docs) is Done, but a comment names a step still open and no open ticket is linked: "Not done: a live response-schema conformance test for every GET endpoint;" (lotar show DEV-276)
+
+  Recurs after DEV-1329 (closed 2026-12-11, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[untracked:DEV-276]` while the problem is there.
+
+  Done when: The open step is a ticket of its own, linked to the Done ticket (lotar task relationships add <new> <ID> --kind related), or the Done ticket is reopened when its own work is not finished. When the step needs nothing more, say so in a comment on the Done ticket ("The step named above is done.", or dropped, or not needed): that comment clears it, and the finding is not filed again.
+tags:
+- health
+- recurring-fix
+custom_fields:
+  finding: health:2026-12-13
+history:
+- at: 2026-12-13T18:10:26.196956+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1315","DEV-1318","DEV-1329","DEV-1335","DEV-1340","DEV-1347","DEV-1354","DEV-276"]}'
+- at: 2026-12-13T18:10:26.572763+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T18:10:34.566700+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T18:10:35.913998+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A257ebed8f53d9814549eeb3fd41392ccb4096af4c32b66948ae24cb25ce12523
+- at: 2026-12-13T18:14:21.148481+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1386"]}'
+- at: 2026-12-13T18:15:59.694957+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1289","DEV-1330","DEV-1355"]}'
+- at: 2026-12-13T18:16:18.386170+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'

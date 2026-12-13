@@ -1,11 +1,11 @@
 title: Codex job whose model the API refuses ends completed, exit 0, with no work
-status: InProgress
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix-fable'
+assignee: mallox
 created: 2026-12-12T19:16:56.494058+00:00
-modified: 2026-12-13T09:31:38.217594+00:00
+modified: 2026-12-13T12:27:19.919788+00:00
 relationships:
   related:
   - DEV-1356
@@ -427,6 +427,35 @@ comments:
 - date: 2026-12-13T09:21:54.300568+00:00
   author: claude
   text: 'Stalled since 2026-12-13T08:22Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-13T10:22:07.643808+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T09:31Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-13T11:27:04.628519+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T10:22Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-13T12:27:15.488195+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review") at 2026-12-13T11:26Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A330c2be7925e737b832712b296bcc41fef5948cb770d92f3a10bec7e9175987b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef3282019e7107ecc6eded320697469b4f74a3a3aa8bb616f396c333de83ceb0
@@ -705,3 +734,28 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1382"]}'
+- at: 2026-12-13T10:22:01.016369+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix-fable'
+- at: 2026-12-13T10:22:02.088358+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T12:27:16.086729+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+- at: 2026-12-13T12:27:19.919788+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox

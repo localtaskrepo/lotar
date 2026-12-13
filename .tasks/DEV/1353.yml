@@ -1,18 +1,20 @@
 title: Decide how a ticket says it dropped a commit on purpose, so 'Work on main first' stops refusing its Done
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-12T05:33:29.045394+00:00
-modified: 2026-12-13T05:56:11.728228+00:00
+modified: 2026-12-13T10:47:29.075070+00:00
 relationships:
   blocks:
   - DEV-1370
+  - DEV-1384
   related:
   - DEV-1352
   - DEV-1370
   - DEV-1371
+  - DEV-1384
 comments:
 - date: 2026-12-12T19:13:50.683358+00:00
   author: mallox
@@ -358,6 +360,87 @@ comments:
         status: WontDo
         assignee: ''
     recommended: land
+- date: 2026-12-13T09:59:35.980090+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    (answered in INBOX-3714)
+  answer:
+    to: 2026-12-13T05:56:11.728228+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-3714)
+- date: 2026-12-13T10:08:24.786898+00:00
+  author: claude
+  text: |-
+    Fixed the three review findings (#11): no false allows, no false refusal; each has a CLI test that failed before.
+
+    - Wrong line (`landing.rs` `reverted_tree`): dropped the `git apply --unidiff-zero` fallback. A conflicting revert now runs `git merge-file --diff3` per file and resolves each conflict in `resolve_revert`: the dropped and kept changes must sit at opposite ends, and every split must agree. A kept change around a dropped line (git can't tell rewrite from move) refuses. Test `a_dropped_edit_a_kept_change_surrounds_holds_done_back`: main `keep/old` refused, `keep/drop` Done.
+    - Overwritten plus surviving change: a kept change that replaced every line the drop left wins; the drop's other files are still undone. Test `a_dropped_commit_partly_overwritten_by_a_kept_one_does_not_hold_done_back`.
+    - No drop: the ancestor filter runs only when a drop resolves here; otherwise each hand-off commit counts alone, as on `main`. Test `without_a_drop_each_hand_off_commit_counts_on_its_own`.
+    - The adjacent-line case (QA-2) still passes through the split rule. `docs/help/automation.md` updated. UI unchanged since the attached screenshots.
+    - Commit amended into the branch's one commit; no overlap with main.
+    - Predicts: tickets with `--dropped` stop getting false "Work on main first" refusals when main has the kept work.
+    - Must not change: unlanded kept commits still refuse Done; tickets without `--dropped` are checked exactly as before.
+    - Check on: 2026-12-26, [DEV-1370](https://lotar.pyxzl.net/task/DEV-1370).
+  report:
+    commits:
+    - hash: 8d5a53678
+      what: --dropped, landing reverts drops by conflict rules, per-hash check without a drop
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:rust:agent -- -E 'test(/done|landed|elsewhere|dropped|merge|refuse/)'
+      result: passed
+      reason: 257 tests
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: 'Review the rework of the three findings in #11'
+- date: 2026-12-13T10:47:20.157728+00:00
+  author: claude
+  text: |-
+    Review: passed. `--dropped` works as the owner decided (INBOX-3661), and all three findings from #11 are fixed. One minor false refusal is left; I filed it as DEV-1384.
+
+    - **Read:** the owner's answer (#1), reviews #3/#5/#7/#11, fix #14, DEV-1352/1370/1371, the full diff of `8d5a53678` and the last 5 main commits to `landing.rs`, `merge.rs` and `.config/nextest.toml`. Nothing on main conflicts.
+    - **Fix #14:** it has all three lines (Predicts, Must not change, Check on). Must not change holds: without `--dropped`, the ancestor filter is off (`landing.rs` `held_by_another`) and `landed_without` is the same as `commit_landed`. The new tests failed before the fix, as claimed. The `nextest.toml` wall-clock entry is the one named in #10, so it isn't a stray change.
+    - **Scratch CLI probes** (built binary, fresh repos, one dropped commit plus one kept commit):
+      - Main lacks the kept edit: Done refused. Checked with kept work on both sides of the drop, a kept rewrite of the dropped line, an added line and a deleted line. No false allow.
+      - Main has the kept work: Done allowed for a kept rewrite of the drop, a kept line added after the drop, and a dropped added line next to a kept edit.
+      - Kept work on both sides of the dropped line: Done refused, as the docs say.
+      - **Minor, [DEV-1384](https://lotar.pyxzl.net/task/DEV-1384):** a dropped deletion of `b` next to a kept edit `c` to `C`: main `a b C` is still refused. `resolve_revert` applies its "overwrite wins" shortcut before the split rule, and the split rule alone would give `b C`. Done is held back wrongly, never let through wrongly, and main refuses this case today too, so the merge can go ahead.
+    - **UI:** I read all 12 attachments and took my own screenshots of a `--dropped` report (`agent-browser`, light and dark at 1920/1440/390 px). The hash is struck through and the reason shows, with no overflow.
+  report:
+    commits:
+    - hash: 8d5a53678
+      what: reviewed against main
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:rust:agent -- -E 'test(/done|landed|elsewhere|dropped|merge|refuse/)'
+      result: passed
+      reason: 257 tests
+    - command: scratch lotar status Done probes (9 cases)
+      result: passed
+      reason: no false allow, 1 false refusal filed as DEV-1384
+    - command: agent-browser screenshots of the comment report
+      result: passed
+      reason: light and dark at 1920, 1440, 390 px
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acec40a26d720ec1d53d2b1425372faa73aa69f84872ba55dffec239f02ac7cb3
 - attachment: before-light-1920.3b023f1a8d812cc0f72346b6687aa101.png
@@ -373,6 +456,7 @@ references:
 - attachment: before-dark-390.074081d8e8c617e4dd01189b426aeceb.png
 - attachment: after-dark-390.a72630a3b0a40c83383f181b2498779d.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb2ba412f90b0efa9c1a759ab70b5c605f8613f099ff6b1ba69f28c85cc3dfe9
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cdfd0996193b265bd4ea07807a5a65360dc6efb05a7e647cf535d5cb535e293
 description: |-
   Found: reviewing DEV-1352 (2026-12-11). G-60's end-of-job Done was refused by rule 'Work on main first' because its newest comment with `--commit` named `bbdf03d`, a commit the review had blocked and the agent had dropped. DEV-1352 now comments every refusal but left this open for the owner.
   Question: how should a ticket say that a commit was dropped on purpose? Today the only way is a new hand-off comment whose `--commit` names commits already on main.
@@ -383,6 +467,7 @@ tags:
 - review-returned-twice
 - review-returned-thrice
 - ui
+- automation-limit-reached
 history:
 - at: 2026-12-12T19:13:52.096360+00:00
   actor: mallox
@@ -622,3 +707,63 @@ history:
   - field: tags
     old: owner, review-returned, review-returned-twice, review-returned-thrice, ui, review-blocked
     new: owner, review-returned, review-returned-twice, review-returned-thrice, ui
+- at: 2026-12-13T09:59:35.995502+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-13T10:01:07.263381+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-13T10:01:08.736656+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6cdfd0996193b265bd4ea07807a5a65360dc6efb05a7e647cf535d5cb535e293
+- at: 2026-12-13T10:08:45.121806+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-13T10:08:45.322892+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: owner, review-returned, review-returned-twice, review-returned-thrice, ui
+    new: owner, review-returned, review-returned-twice, review-returned-thrice, ui, automation-limit-reached
+- at: 2026-12-13T10:47:01.930101+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1384"]}'
+- at: 2026-12-13T10:47:20.689508+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: owner, review-returned, review-returned-twice, review-returned-thrice, ui, automation-limit-reached
+    new: owner, review-returned, review-returned-twice, review-returned-thrice, ui, automation-limit-reached, review-passed
+- at: 2026-12-13T10:47:28.613563+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: owner, review-returned, review-returned-twice, review-returned-thrice, ui, automation-limit-reached, review-passed
+    new: owner, review-returned, review-returned-twice, review-returned-thrice, ui, automation-limit-reached
+- at: 2026-12-13T10:47:29.075070+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1384"]}'

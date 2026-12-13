@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-11-12T07:35:38.897340+00:00
-modified: 2026-11-14T00:20:35.553473+00:00
+modified: 2026-12-13T10:16:55.792283+00:00
 relationships:
   related:
   - DEV-361
@@ -13,6 +13,7 @@ relationships:
   - DEV-370
   - DEV-271
   - DEV-57
+  - DEV-1355
 comments:
 - date: 2026-11-12T07:42:26.248102+00:00
   text: 'claude: Reproduced (Status ''blocked'' is not enabled for this project). The rejection is deliberate (DEV-271/DEV-57 keep project-only statuses out of the unscoped query), so I took the ticket''s second option: the error now names the projects that configure the status and the fix, e.g. "... ''<status>'' is configured only in project AM: add project:AM to the query". This applies to every query (list, archive/move --select, automation run, REST/MCP). Changed src/services/task_list.rs (stored_status), docs/help/list.md; test tests/dev241_automation_test.rs a_project_only_status_in_the_selection_says_how_to_scope_it (failed before, passes now). Commit 910ab2e on agent/DEV-371. Checks: npm run lint, npm run test:agent (2020 Rust, 1444 UI, release and hook tests), npm run smoke (379): all pass. If you''d rather have unscoped queries accept a project-only status (dropping the DEV-57 scoping), that''s a separate decision.'
@@ -81,3 +82,8 @@ history:
   changes:
   - field: releases
     new: '#1'
+- at: 2026-12-13T10:16:55.792283+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1355"]}'

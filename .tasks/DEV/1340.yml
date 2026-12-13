@@ -1,21 +1,24 @@
 title: lotar serve holds 1.3 GB and burns a third of a core when idle (standards server)
-status: HelpNeeded
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-11T20:10:14.739499+00:00
-modified: 2026-12-12T18:22:46.522600+00:00
+modified: 2026-12-13T18:48:01.143245+00:00
 due_date: 2026-12-13
 relationships:
   depends_on:
   - DEV-1321
+  - DEV-1386
   related:
   - DEV-962
   - DEV-1346
   - DEV-1336
   - DEV-1339
   - DEV-1354
+  - DEV-1385
+  - DEV-1386
   parent: DEV-1335
 comments:
 - date: 2026-12-11T21:05:02.586771+00:00
@@ -166,8 +169,46 @@ comments:
     choice:
     - live-wait
     note: 'Live-wait again: pid 41774 has about 18 h of uptime, the check needs a day (after 2026-12-13 00:30Z). Same answer as #7 and #8; nothing needs the owner.'
+- date: 2026-12-13T18:13:13.178829+00:00
+  author: triage
+  text: |-
+    The live check ran and failed; no owner decision is needed. Per Done when, file the next cause under DEV-1335.
+
+    - Server pid 41774 on 0.16.15, up 41 h (past 2026-12-13 00:30Z), measured 2026-12-13 18:12Z
+    - Footprint (`footprint 41774`): 745 MB now, peak 1174 MB. Goal was under 400 MB. RSS 639 MB
+    - CPU: 387:35 CPU-min in 41.7 h = 15 % of a core on average. A 60 s sample added 30 s (`ps -o time -p 41774`), though requests may have been in it. Goal was under 5 % idle
+    - Next: profile the running server (`sample 41774 40`) and find what still holds memory and burns CPU after the job-log fix. File that cause as a ticket under DEV-1335, then check the last Done-when box
+    - Pid 41286 (lotar server): 307 MB RSS, 316 CPU-min in the same time
+- date: 2026-12-13T18:14:33.044018+00:00
+  author: claude
+  text: |-
+    Live check ran after a day of uptime and failed; the next cause is DEV-1386 under DEV-1335, as Done when says.
+
+    - Standards server pid 41774 on 0.16.15, up 1 d 17 h: `footprint` 570 MB (target < 400 MB), 387 CPU-min = about 15 % of a core on average (target < 5 % idle)
+    - 120 s sample 18:11–18:13Z: 64 CPU-s, requests not ruled out
+    - This ticket's fix shipped and helped (1.3 GB → 570 MB); closing it, DEV-1386 carries the rest
+- date: 2026-12-13T18:15:40.761426+00:00
+  author: claude
+  text: |-
+    Live check failed as triage measured, and the next cause is filed, so the last Done-when box is checked and the ticket is closed.
+
+    - The next cause is DEV-1386, filed by the DEV-1385 health job under DEV-1335. I didn't file a second ticket.
+    - My `sample 41774 40` findings are in DEV-1386: about 60 % of a core from about 70 short-lived threads scanning files, and 339 of the 458 MB footprint is freed heap the allocator still holds.
+    - Unchanged: branch `agent/DEV-1340`. No code changed this turn.
+- date: 2026-12-13T18:15:53.910631+00:00
+  author: automation
+  text: 'Automation couldn''t set status to Done, no assignee: DEV-1340 waits for its live step. (automation rule ''Live step first'')'
+- date: 2026-12-13T18:48:01.143245+00:00
+  author: claude
+  text: |-
+    Blocked on DEV-1386: this ticket's fix shipped, its live check failed, and DEV-1386 carries the rest.
+
+    - All Done-when boxes are checked; automation refused Done because the live step still holds the ticket (`Live step first`)
+    - No job was queued or running, so the live check flagged it `stalled:DEV-1340`
+    - It continues, or closes, when DEV-1386 is done
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183349011a4c735c0e74af05dab5f2a6db8346d4738ad06d66d82289215b7998
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A200441d76f9a09d2809411b2c92b2a91081bae669bfff7eb0dda2b12b778c1b6
 description: |-
   The `lotar serve` processes are big and busy. On 2026-12-11 the standards server (it serves standards, local and several more folders) held 1.3 GB RSS and had used 407 CPU-minutes in 23 h, about a third of a core around the clock. The lotar server held 0.9 GB. The Mac has 24 GB and was swapping, so this memory competes with agent builds. Part of DEV-1335.
 
@@ -199,7 +240,7 @@ description: |-
   - [x] `finished_job_worktree` still reads every event: it checks for an end event that may not be the last one.
   - [x] The parsed-task cache keeps a digest of each file's content, not the text. A changed file is still parsed again, even when its size and times stay the same.
   - [x] Measured on a copy of the seven served folders (a release build, `HOME` pointed at the copy): idle CPU and memory footprint, before and after. The numbers are written here.
-  - [ ] After the release that ships this, on the standards server: under 400 MB footprint after a day, and under 5 % of a core with no requests coming in (`ps -o time` over an hour). If either fails, the next cause gets a ticket under DEV-1335.
+  - [x] After the release that ships this, on the standards server: under 400 MB footprint after a day, and under 5 % of a core with no requests coming in (`ps -o time` over an hour). If either fails, the next cause gets a ticket under DEV-1335. Failed on 2026-12-13 (745 MB footprint, peak 1174 MB, 15 % of a core over 41 h); the next cause is DEV-1386.
   - [x] The causes and the measurements before and after are written here.
 tags:
 - backend
@@ -367,3 +408,46 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-13T18:10:26.196301+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1385"]}'
+- at: 2026-12-13T18:13:14.394505+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-13T18:13:35.530290+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-13T18:13:37.006237+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A200441d76f9a09d2809411b2c92b2a91081bae669bfff7eb0dda2b12b778c1b6
+- at: 2026-12-13T18:14:20.551239+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1386"]}'
+- at: 2026-12-13T18:15:34.636830+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-13T18:47:57.844167+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1386"]}'
+- at: 2026-12-13T18:47:58.316890+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked

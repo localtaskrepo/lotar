@@ -4,12 +4,13 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-12T18:17:43.294387+00:00
-modified: 2026-12-12T18:19:42.890484+00:00
+modified: 2026-12-13T18:10:26.196841+00:00
 relationships:
   related:
   - DEV-1321
   - DEV-1336
   - DEV-1340
+  - DEV-1385
 comments:
 - date: 2026-12-12T18:19:25.756416+00:00
   author: claude
@@ -96,3 +97,8 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-13T18:10:26.196841+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1385"]}'

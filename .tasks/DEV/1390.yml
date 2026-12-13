@@ -1,0 +1,88 @@
+title: Release v0.16.17
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-13T19:05:45.024132+00:00
+modified: 2026-12-13T19:06:46.357320+00:00
+relationships:
+  depends_on:
+  - DEV-1389
+  related:
+  - DEV-1142
+  - DEV-1152
+  - DEV-1347
+comments:
+- date: 2026-12-13T19:06:45.789956+00:00
+  author: claude
+  text: |-
+    Opened by the v0.16.16 release (DEV-1347); waits for its first fix, DEV-1389.
+
+    - `origin/main` has nothing since `v0.16.16` but the release itself; the fix job that started on creation was cancelled (`job-20261213T190546.214Z-2`)
+    - Record 0.16.17 holds DEV-1390 and DEV-1389; once DEV-1389 is Done, "Prerequisites done" hands this back to @fix
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37620f574cddd707cd66f6b7fee5444df5952c29be37a4cf8fa7f75b81cfd777
+releases:
+- 31
+description: |-
+  Ship the next LoTaR patch release with `.github/skills/release/SKILL.md`, with `docs/release-guide.md` as the reference. Comment each step's result here.
+
+  - The fixes are on `main`: the tickets waiting for this one and the ones in the 0.16.17 record (`lotar release show 0.16.17`); add the tickets merged since `v0.16.16` that are in no release.
+  - Bump the workspace version, the five `=X.Y.Z` pins and Cargo.lock, with the local checks the skill names (owner 2026-12-07, "CI only (Recommended)", DEV-1152: QA in CI, smoke included, replaces the local lint, test and smoke). Commit and push to `main`.
+  - Wait for the Quality Assurance run on that commit to succeed, then push the signed tag `v0.16.17` and `lotar release release 0.16.17`. Every Release workflow job must succeed.
+  - `brew upgrade lotar`; check `lotar --version` and the Developer ID signature. Live-check each shipped ticket (DEV-1142): commit in the tag, its "Done when" works in the installed lotar, one comment line each; a failure gets a `--finding live:<ID>` ticket.
+  - Close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
+
+  Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
+tags:
+- waits
+history:
+- at: 2026-12-13T19:05:45.563364+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1142","DEV-1152"]}'
+- at: 2026-12-13T19:05:45.924640+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T19:05:51.748061+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T19:05:53.196515+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37620f574cddd707cd66f6b7fee5444df5952c29be37a4cf8fa7f75b81cfd777
+- at: 2026-12-13T19:06:39.888253+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#31'
+- at: 2026-12-13T19:06:41.060075+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1389"]}'
+- at: 2026-12-13T19:06:41.818792+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-13T19:06:42.201456+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-13T19:06:46.357320+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'

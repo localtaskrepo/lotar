@@ -4,10 +4,11 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-13T07:32:52.628663+00:00
-modified: 2026-12-13T09:11:53.069798+00:00
+modified: 2026-12-13T18:15:14.645154+00:00
 relationships:
   related:
   - DEV-1360
+  - DEV-1347
 comments:
 - date: 2026-12-13T07:40:25.013223+00:00
   author: claude
@@ -87,6 +88,8 @@ comments:
   text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25e97ed6e6b68db6dc91ece4c6a0eb15a1d24fb3e96db83f753d9f3aaa32d85e
+releases:
+- 30
 description: |-
   ## Found
   Reviewing DEV-1360 on 2026-12-12: the smoke test `shows a job another process runs live from its log, without reload` (`smoke/tests/ui.agent-jobs.smoke.spec.ts`, already in the `wall-clock` group) fails at `openJobRow` (line 159): the `agent-running-job` row resolves, is "not stable", then is "detached from the DOM" until the 30 s click timeout.
@@ -176,3 +179,13 @@ history:
   - field: tags
     old: health, live-closing
     new: health
+- at: 2026-12-13T18:15:08.625414+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T18:15:14.645154+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
