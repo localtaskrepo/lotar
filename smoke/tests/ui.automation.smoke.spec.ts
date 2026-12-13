@@ -111,6 +111,36 @@ describe.concurrent('UI Automation page smoke tests', () => {
         }
     });
 
+    it('keeps the Scope YAML and Effective rules boxes inside their card (DEV-1379)', async () => {
+        const workspace = await SmokeWorkspace.create({
+            seedFiles: { '.tasks/config.yml': BASE_CONFIG, '.tasks/automation.yml': SEED_RULES },
+        });
+        try {
+            await workspace.addTask('Layout target');
+            const server = await startLotarServer(workspace);
+            try {
+                await withPage(`${server.url}/automations`, async (page) => {
+                    await page.setViewportSize({ width: 390, height: 900 });
+                    await page.waitForSelector('.rule-card', { timeout: 15_000 });
+                    // The project has no rules of its own, so its effective rules differ and both boxes show.
+                    await page.selectOption('select[aria-label="Project scope"]', 'UIAUT');
+                    await page.getByText('Advanced YAML and rule engine settings', { exact: true }).click();
+                    const boxes = page.locator('.automation-builder__yaml');
+                    await expect.poll(() => boxes.count(), { timeout: 10_000 }).toBe(2);
+                    const card = (await page.locator('.automation-builder__advanced-body').boundingBox())!;
+                    for (const box of await boxes.all()) {
+                        const rect = (await box.boundingBox())!;
+                        expect(rect.x + rect.width).toBeLessThanOrEqual(card.x + card.width);
+                    }
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
+
     it('simulator tab renders and shows empty state for no match', async () => {
         const workspace = await SmokeWorkspace.create({
             seedFiles: {

@@ -1,0 +1,25 @@
+title: Provider health counts lotar's own session start errors as provider failures
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-13T09:04:49.211696+00:00
+modified: 2026-12-13T09:04:50.255356+00:00
+relationships:
+  related:
+  - DEV-1382
+description: |-
+  Found in the DEV-1382 review.
+
+  `crates/lotar-agent/src/services/agent_job_service/session.rs:127` counts every `OpenSessionError::Other` against the provider. `Other` also carries errors that aren't the provider's (`crates/lotar-agent/src/services/agent_runner.rs`): `the session <name> is in use by process <pid>` (:482), harnessmux registry load/save/remove errors (:407, :433, :469, :484), T3 Code's thread list not answering (:461). DEV-1382's "Done when" names only "the agent's program/socket failing".
+
+  ## Done when
+  - [ ] Only start errors from the agent's program or socket (harnessmux start/resume, the start turn wait, the start timeout) count in `provider_gate::record_failure`; a session in use, registry I/O and T3 thread-list errors don't.
+  - [ ] A unit test shows a session-in-use error doesn't count.
+history:
+- at: 2026-12-13T09:04:50.255356+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

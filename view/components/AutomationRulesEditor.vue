@@ -650,6 +650,7 @@ function closeRunDialog() {
 }
 
 .automation-builder__yaml {
+  box-sizing: border-box;
   width: 100%;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);

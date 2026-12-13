@@ -1,16 +1,17 @@
 title: 'config show: a profile''s written view leaves out keys written at their default'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T06:53:03.333609+00:00
-modified: 2026-12-13T08:56:47.368308+00:00
+modified: 2026-12-13T09:01:49.072861+00:00
 relationships:
   depends_on:
   - DEV-1369
   related:
   - DEV-1369
+  - DEV-1365
+  - DEV-1347
 comments:
 - date: 2026-12-13T07:06:25.672033+00:00
   author: claude
@@ -89,8 +90,43 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49088543119'
     next: The merge agent takes over in a new session
+- date: 2026-12-13T08:57:42.541913+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `a761773da` on origin.
+
+    - lotar had already fast-forwarded `main`. I amended the pending `.tasks/DEV/1376.yml` into the merge commit: `04c8ce84d` became `a761773da`.
+    - The other unpushed commits are finished work. DEV-1365 (`c29106840`) is Done. STD-967 (`1cd1bd377`) is still open, but its lotar part (the `instance:` line) is checked off, and what's left waits on other repos. So I pushed `f826e7d6f..a761773da`. The pre-push lint passed.
+    - The checks passed on CI on `322f43d07` (run 49088543119), and the rebase hasn't changed that commit since, so I didn't rerun them.
+    - Trust: the merge changes no rules or profiles, so `lotar trust` wasn't needed. `lotar trust --status` says Trusted.
+  report:
+    commits:
+    - hash: a761773da
+      what: 'DEV-1376 config show: written view lists keys at their default'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49088543119 on 322f43d07
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49088543119 on 322f43d07
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49088543119 on 322f43d07
+- date: 2026-12-13T09:01:40.112329+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: a761773da0ccda5fffd02edd8ff0dddb14232672
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8163b5042233d41153354cbfeaefcc77a27155773b6152e92d2d06b9b29f539
+releases:
+- 30
 description: |-
   Found in the DEV-1369 review: `lotar config show --project TEST --full` shows `child: written: {"extends":"review"}` for a project profile written as `extends: review, light: false, env: {}`. `profile_flow` (`crates/lotar-lib/src/cli/handlers/config/render.rs`) serializes `AgentProfileDetail` with serde, which skips defaults; the resolution is right. Fix: render `written` from the profile's written mapping (`WrittenKeys`), with a test.
 
@@ -181,4 +217,48 @@ history:
     new: '@merge'
   - field: tags
     old: agent, backend, review-passed
+    new: agent, backend
+- at: 2026-12-13T08:57:43.034471+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1365"]}'
+- at: 2026-12-13T08:57:48.894235+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agent, backend
+    new: agent, backend, live-pending
+- at: 2026-12-13T09:01:39.091780+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T09:01:40.413412+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T09:01:41.031394+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, live-pending
+    new: agent, backend, live-closing
+- at: 2026-12-13T09:01:41.853783+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T09:01:48.384583+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T09:01:49.072861+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agent, backend, live-closing
     new: agent, backend
