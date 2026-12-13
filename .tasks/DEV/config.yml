@@ -2,6 +2,7 @@ project:
   name: Local Task Repo
 members:
 - '@fix'
+- antigravity
 - claude
 - codex
 - fix
@@ -40,23 +41,3 @@ agent:
     - cargo
     - clean
     - --workspace
-# Temporary until Gemini's hold ends Sun 2026-12-13 12:13 PST (owner 2026-12-12 20:50 PST, cos picker "Codex first
-# until Sunday (Recommended)"): reviews start on Codex. This copy of the home profile review-after-claude replaces it
-# (a profile here replaces the home one whole); the chief of staff removes it Sunday.
-agents:
-  review-after-claude:
-    runner: codex
-    description: "Reviews a fix before merge, headless Codex until Gemini is back (Sun 12-13), then Opus"
-    permissions: full
-    model: gpt-6.2-sol
-    effort: medium
-    usage_fallback:
-      - provider: claude
-        model: opus
-    stall_timeout_seconds: 3900
-    env:
-      BASH_DEFAULT_TIMEOUT_MS: "3600000"
-      BASH_MAX_TIMEOUT_MS: "3600000"
-      ENABLE_CLAUDEAI_MCP_SERVERS: "false"
-    tools:
-      disallowed: [Artifact, Workflow, ScheduleWakeup, ReportFindings]

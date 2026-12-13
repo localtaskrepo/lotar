@@ -1,0 +1,91 @@
+title: 'Bursts of tasks/list, export and values requests peak at 0.7–1 GB: each deep-clones every cached task'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-antigravity'
+created: 2026-12-13T19:27:23.682214+00:00
+modified: 2026-12-13T21:01:29.871185+00:00
+relationships:
+  related:
+  - DEV-1387
+  parent: DEV-1335
+comments:
+- date: 2026-12-13T20:29:09.937235+00:00
+  author: antigravity
+  text: |-
+    Bursts of `tasks/list`, `export`, `values` and `graph` no longer deep-clone every cached task; 10x burst peaks drop 62–74% on a copy of the 7 served folders.
+
+    - **Changes:**
+      - `crates/lotar-core/src/storage/search.rs`, `manager.rs`, `task_index.rs`: added `load_task_file_shared_keyed`, `search_shared` and `search_shared_located` returning the parse cache's `Arc<Task>` directly.
+      - `crates/lotar-tasks/src/services/task_service.rs`, `task_query.rs`, `task_list.rs`, `epic.rs`, `crates/lotar-core/src/api_types.rs`: added `ListedTask` and `TaskQueryView` so `task_list::run_shared` filters and sorts without cloning `Task`s, and `TaskListRow` / `epic::attach_progress_to_rows` run only on the paginated slice.
+      - `crates/lotar-lib/src/routes/tasks.rs`, `project_service.rs`: switched `GET /api/tasks/list`, `GET /api/tasks/export` and `GET /api/tasks/values` to the shared path.
+      - `crates/lotar-tasks/src/services/relationships.rs`: replaced per-task `Task::clone` + `to_dto` in `graph` with borrowed `GraphTask<'_>` and lazy `RelationshipTaskSummary` built only for the selected nodes.
+    - **10x parallel burst on a copy of the 7 folders** (release build, `footprint --noCategories`):
+      - `GET /api/tasks/list`: peak `1007 → 260 MB` (-74%), retained `401 → 260 MB` (response 47,646 B unchanged)
+      - `GET /api/tasks/export`: peak `1005 → 318 MB` (-68%), retained `398 → 276 MB` (response 829,256 B unchanged)
+      - `GET /api/tasks/values`: peak `740 → 281 MB` (-62%), retained `409 → 235 MB` (response 80,317 B unchanged)
+      - `GET /api/relationships/graph` (without DEV-1387 on main yet): peak `1617 → 1044 MB` (-35%, -573 MB; response 100,407 B unchanged)
+    - **Overlap:** `git merge-tree --write-tree main HEAD` is clean (no commits on `main` since branch start). Related `DEV-1387` (`2361a1cf3`, currently Merging) also touches `crates/lotar-core/src/storage/search.rs` (content overlap) and `relationships.rs` (auto-merges cleanly).
+    - **Guidance:** no durable finding.
+  report:
+    commits:
+    - hash: b86c190c7
+      what: share parse-cache Arc<Task> across list, export, values and graph
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-core -p lotar-tasks
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/dev57_task_query|dev230_shared_task_query|dev275_export|dev545_task_values|dev692_list_rows|dev1339_list_from_memory|dev1061_epic|relationship|graph/)'
+      result: passed
+    - command: full Rust/UI/smoke suites
+      result: not_run
+      reason: merge runs them once (DEV-797)
+    next: Review b86c190c7; if DEV-1387 (2361a1cf3) lands on main first, rebase search.rs cleanly
+- date: 2026-12-13T21:01:29.871185+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T20:29Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7bb8646399efd357918249445c8a9e17744b641763e9477ae58e606e75f95c5
+description: |-
+  Found 2026-12-13 by the DEV-1387 review. DEV-1387 removed the graph requests' re-parse; its fix comment measured the other bursts but left them open.
+
+  ## Found
+
+  - 10 parallel `tasks/list`, `export` or `values` requests on a copy of the standards server's 7 folders peak at 0.7–1 GB (DEV-1387 fix comment).
+  - `StorageSearch::load_task_file_keyed` returns `(*hit.task).clone()` (`crates/lotar-core/src/storage/search.rs`): every request deep-copies each cached task, history and comments included.
+  - About 30 MB per graph request remains from `Task::clone` and `to_dto` in `crates/lotar-tasks/src/services/relationships.rs`, used only for summaries and filters.
+
+  ## Done when
+
+  - [ ] On a copy of the 7 folders, 10 parallel requests of each kind peak at least 40 % lower than before, measured the way DEV-1387 measured them.
+tags:
+- backend
+history:
+- at: 2026-12-13T19:27:24.885247+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T20:14:44.859479+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T20:14:46.192483+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7bb8646399efd357918249445c8a9e17744b641763e9477ae58e606e75f95c5
+- at: 2026-12-13T20:29:29.308269+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-antigravity'
+fix_provider: antigravity

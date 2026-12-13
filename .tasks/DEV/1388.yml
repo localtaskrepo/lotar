@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-13T19:11:43.386884+00:00
+modified: 2026-12-13T20:17:20.871119+00:00
 relationships:
   depends_on:
   - DEV-1390
@@ -13,6 +13,7 @@ relationships:
   - DEV-1351
   - DEV-1386
   - DEV-1350
+  - DEV-1387
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:57:02.593746+00:00
@@ -93,6 +94,8 @@ comments:
   text: Merged. Waiting for DEV-1390 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
+releases:
+- 31
 description: |-
   Found 2026-12-13 18:15Z while profiling DEV-1386.
 
@@ -192,3 +195,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1390"]}'
+- at: 2026-12-13T19:27:34.175344+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1387"]}'
+- at: 2026-12-13T20:17:20.871119+00:00
+  actor: antigravity
+  changes:
+  - field: releases
+    new: '#31'

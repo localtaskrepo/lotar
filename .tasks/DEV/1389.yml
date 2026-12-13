@@ -1,17 +1,17 @@
 title: Orphan takeover of a t3 job logs the thread's earlier entries again
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T19:05:20.937576+00:00
-modified: 2026-12-13T19:22:15.568406+00:00
+modified: 2026-12-13T19:27:34.175547+00:00
 relationships:
   blocks:
   - DEV-1390
   related:
   - DEV-1347
   - DEV-1318
+  - DEV-1387
 comments:
 - date: 2026-12-13T19:07:39.581142+00:00
   author: claude
@@ -74,6 +74,43 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49151374023'
     next: The merge agent takes over in a new session
+- date: 2026-12-13T19:22:45.450459+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `1fdb334ca` on origin.
+
+    - LoTaR had fast-forwarded `main` to `292b494f4` and amended `.tasks` into `7de41b9bc`; it stopped before pushing because `.tasks/DEV/1387.yml` had changed.
+    - I amended the new `.tasks` changes (`DEV/1387.yml`, `DEV/1389.yml`) into the merged commit to make `1fdb334ca`, then ran `git push`: `ce468ff45..1fdb334ca`. Pre-push Rust fmt and clippy passed.
+    - Checks: lint, test:agent and smoke passed on CI for this code (run 49151374023). The amend changed only `.tasks`, so I didn't rerun them.
+    - No rules or profiles changed, so `lotar trust` wasn't needed.
+    - Health check: I didn't rerun it. The old job log keeps its repeated entries, and only takeovers after a release with this fix will show the change.
+  report:
+    commits:
+    - hash: 1fdb334ca
+      what: skip t3 items the previous owner already logged on takeover, with test
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 292b494f4 https://github.com/localtaskrepo/lotar/actions/runs/49151374023
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI on 292b494f4 https://github.com/localtaskrepo/lotar/actions/runs/49151374023
+    - command: npm run -s smoke
+      result: passed
+      reason: CI on 292b494f4 https://github.com/localtaskrepo/lotar/actions/runs/49151374023
+    - command: lotar agent logs job-20261213T181435.907Z-196
+      result: not_run
+      reason: historical log, its repeats stay; the fix applies to future takeovers once released
+- date: 2026-12-13T19:26:34.883568+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.17, whose release ticket DEV-1390 runs the live check.
+  report:
+    commits:
+    - hash: 1fdb334ca2e5899501b32542fcccd523c87b7b66
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.17 (DEV-1390)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2591488b5b38b426cc795f4ef25933f0eee4db59963e36f16ade27cb17458f6
 releases:
@@ -152,4 +189,38 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-13T19:22:50.750867+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-13T19:26:35.661834+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-13T19:26:36.679043+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T19:26:44.313102+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T19:26:44.734158+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
+- at: 2026-12-13T19:27:34.175547+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1387"]}'
 fix_provider: claude

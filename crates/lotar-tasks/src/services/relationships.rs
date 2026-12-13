@@ -155,7 +155,7 @@ impl RelationshipCache {
         }
         let mut parsed = self.parsed.borrow_mut();
         for (path, bytes) in unparsed {
-            let task = parse_task(&bytes);
+            let task = parse_task(&path, &bytes);
             parsed.insert(path, (blake3::hash(&bytes), task));
         }
         let mut resolved = self.resolved.borrow_mut();
@@ -283,25 +283,28 @@ impl Resolver<'_> {
     }
 }
 
-fn parse_task(bytes: &[u8]) -> Option<Arc<Task>> {
+/// The task in `bytes`, read from `path`, from the process's parse cache:
+/// a server's graph requests share one parse of each file instead of each
+/// parsing every file again (DEV-1387).
+fn parse_task(path: &Path, bytes: &[u8]) -> Option<Arc<Task>> {
     #[cfg(test)]
     slow_step();
-    serde_yaml_ng::from_slice::<Task>(bytes).ok().map(Arc::new)
+    crate::storage::search::StorageSearch::shared_task(path, bytes)
 }
 
 /// [`parse_task`] for each, on every core once there are many: parsed one
 /// after another, the first dependency check of a manual automation run took
 /// 0.4 s of its 1.4 s on 1100 tickets (DEV-1119).
-fn parse_tasks(unparsed: &[(String, usize, Vec<u8>)]) -> Vec<Option<Arc<Task>>> {
+fn parse_tasks(unparsed: &[(&Path, &[u8])]) -> Vec<Option<Arc<Task>>> {
     const PER_THREAD: usize = 64;
     let threads = std::thread::available_parallelism().map_or(1, std::num::NonZero::get).min(unparsed.len().div_ceil(PER_THREAD));
     if threads <= 1 {
-        return unparsed.iter().map(|(_, _, bytes)| parse_task(bytes)).collect();
+        return unparsed.iter().map(|(path, bytes)| parse_task(path, bytes)).collect();
     }
     std::thread::scope(|scope| {
         let workers: Vec<_> = unparsed
             .chunks(unparsed.len().div_ceil(threads))
-            .map(|chunk| scope.spawn(move || chunk.iter().map(|(_, _, bytes)| parse_task(bytes)).collect::<Vec<_>>()))
+            .map(|chunk| scope.spawn(move || chunk.iter().map(|(path, bytes)| parse_task(path, bytes)).collect::<Vec<_>>()))
             .collect();
         workers.into_iter().flat_map(|worker| worker.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).collect()
     })
@@ -579,7 +582,10 @@ struct Scan {
 
 impl Scan {
     fn finish(mut self) -> LoTaRResult<Inventory> {
-        let tasks = parse_tasks(&self.unparsed);
+        let paths: Vec<PathBuf> = self.unparsed.iter().map(|(id, index, _)| self.inventory.records[id][*index].path.clone()).collect();
+        let files: Vec<(&Path, &[u8])> = paths.iter().map(PathBuf::as_path).zip(self.unparsed.iter().map(|(_, _, bytes)| bytes.as_slice())).collect();
+        let tasks = parse_tasks(&files);
+        drop(files);
         for ((id, index, bytes), task) in self.unparsed.into_iter().zip(tasks) {
             if let Some(record) = self.inventory.records.get_mut(&id).and_then(|records| records.get_mut(index)) {
                 self.inventory.parsed.insert(record.path.clone(), (blake3::hash(&bytes), task.clone()));
@@ -599,6 +605,8 @@ impl Inventory {
     /// Read and hash every task file; parse none: those `reuse` holds with
     /// the same hash come from there, the others are left to [`Scan::finish`].
     fn scan(storage: &Storage, reuse: &Parsed) -> LoTaRResult<Scan> {
+        #[cfg(test)]
+        run_hook(&INVENTORY_SCAN);
         let mut parsed_files = Parsed::new();
         let mut unparsed = Vec::new();
         let mut records: BTreeMap<String, Vec<Record>> = BTreeMap::new();
@@ -648,12 +656,20 @@ impl Inventory {
                         Ok(bytes) => {
                             hash.update(&bytes);
                             let digest = blake3::hash(&bytes);
-                            match reuse.get(&path) {
-                                Some((known, task)) if *known == digest => {
+                            // The process's parse cache before a parse: each
+                            // graph request held every file's text until it
+                            // parsed it again (DEV-1387).
+                            let known = reuse
+                                .get(&path)
+                                .filter(|(known, _)| *known == digest)
+                                .map(|(_, task)| task.clone())
+                                .or_else(|| crate::storage::search::StorageSearch::cached_shared_task(&path, digest).map(Some));
+                            match known {
+                                Some(task) => {
                                     parsed_files.insert(path.clone(), (digest, task.clone()));
-                                    task.clone()
+                                    task
                                 }
-                                _ => {
+                                None => {
                                     let id = parsed.canonical();
                                     let index = records.get(&id).map_or(0, Vec::len);
                                     unparsed.push((id, index, bytes));
@@ -2371,6 +2387,8 @@ thread_local! {
     static SLOW_STEP: RefCell<Hook> = const { RefCell::new(None) };
     /// Runs before each attempt of [`with_cache`].
     static BEFORE_ATTEMPT: RefCell<Hook> = const { RefCell::new(None) };
+    /// Runs at each [`Inventory::scan`], which reads every task file.
+    static INVENTORY_SCAN: RefCell<Hook> = const { RefCell::new(None) };
 }
 
 #[cfg(test)]

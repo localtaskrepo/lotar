@@ -887,12 +887,14 @@ fn strict_graph_distinguishes_missing_deleted_and_corrupt() {
 /// file's place, an unreadable one `None`.
 #[test]
 fn parse_tasks_keeps_each_result_in_its_place() {
-    let unparsed: Vec<(String, usize, Vec<u8>)> = (0..300)
+    let dir = tempfile::tempdir().unwrap();
+    let files: Vec<(PathBuf, Vec<u8>)> = (0..300)
         .map(|n| {
             let yaml = if n % 7 == 0 { "title: [unclosed".to_string() } else { format!("title: Task {n}\nstatus: Todo\ncreated: 2026-01-01T00:00:00Z\n") };
-            (format!("AA-{n}"), 0, yaml.into_bytes())
+            (dir.path().join(format!("AA/{n}.yml")), yaml.into_bytes())
         })
         .collect();
+    let unparsed: Vec<(&Path, &[u8])> = files.iter().map(|(path, bytes)| (path.as_path(), bytes.as_slice())).collect();
     let parsed = parse_tasks(&unparsed);
     assert_eq!(parsed.len(), unparsed.len());
     for (n, task) in parsed.iter().enumerate() {
@@ -900,6 +902,29 @@ fn parse_tasks_keeps_each_result_in_its_place() {
             Some(task) => assert_eq!(task.title, format!("Task {n}")),
             None => assert_eq!(n % 7, 0, "task {n} parses"),
         }
+    }
+}
+
+/// Each graph request parsed every task file again, about 60 MB of
+/// short-lived YAML values per request on the standards server; concurrent
+/// requests stacked to a 1.2 GB peak (DEV-1387). The inventory's tasks now
+/// are the parse cache's: the second load parses nothing and copies nothing.
+#[test]
+fn inventories_share_the_parse_cache_tasks() {
+    let f = Fixture::new();
+    f.write("AA-1", TaskRelationships { depends_on: vec!["AA-2".into()], ..Default::default() });
+    f.write("AA-2", Default::default());
+    let first = Inventory::load(&f.storage).unwrap();
+    let before = crate::storage::task::parse_count();
+
+    let second = Inventory::load(&f.storage).unwrap();
+
+    assert_eq!(crate::storage::task::parse_count(), before, "the second inventory parsed task files again");
+    for id in ["AA-1", "AA-2"] {
+        let record = second.unique(id).unwrap();
+        let shared = crate::storage::search::StorageSearch::shared_task(&record.path, &fs::read(&record.path).unwrap()).unwrap();
+        assert!(Arc::ptr_eq(record.task.as_ref().unwrap(), &shared), "{id} is a copy, not the cached task");
+        assert!(Arc::ptr_eq(first.unique(id).unwrap().task.as_ref().unwrap(), &shared));
     }
 }
 
@@ -912,32 +937,35 @@ fn dependency_memo_reads_the_inventory_once_until_a_task_is_written() {
     f.write("AA-1", TaskRelationships { depends_on: vec!["AA-2".into()], ..Default::default() });
     f.write("AA-2", Default::default());
     f.write("AA-3", Default::default());
-    let parses = Rc::new(std::cell::Cell::new(0));
-    let counter = Rc::clone(&parses);
-    SLOW_STEP.with(|hook| *hook.borrow_mut() = Some(Box::new(move || counter.set(counter.get() + 1))));
+    // Inventory scans, not parses: the process's parse cache (DEV-1387)
+    // serves a read of unchanged files without one.
+    let scans = Rc::new(std::cell::Cell::new(0));
+    let counter = Rc::clone(&scans);
+    INVENTORY_SCAN.with(|hook| *hook.borrow_mut() = Some(Box::new(move || counter.set(counter.get() + 1))));
     {
         let _memo = DependencyMemo::open();
         let _nested = DependencyMemo::open();
         assert_eq!(blocked_dependencies(&f.storage, "AA-1", &[]).unwrap(), ["AA-2"]);
-        let first = parses.get();
-        assert!(first >= 3, "read every task: {first}");
+        let first = scans.get();
+        assert!(first >= 1, "read every task: {first}");
         assert_eq!(blocked_dependencies(&f.storage, "AA-1", &[]).unwrap(), ["AA-2"]);
-        assert_eq!(parses.get(), first, "kept for the run");
+        assert_eq!(scans.get(), first, "kept for the run");
 
         let mut done = f.task("AA-2");
         done.status = "Done".into();
         fs::write(f.storage.root_path.join("AA/2.yml"), serde_yaml_ng::to_string(&done).unwrap()).unwrap();
         f.operation("AA-3", "AA-2", RelationshipKind::Related, RelationshipOperation::Add).unwrap();
-        let before = parses.get();
+        let before = scans.get();
         assert!(blocked_dependencies(&f.storage, "AA-1", &[]).unwrap().is_empty(), "read again after a write");
-        assert!(parses.get() > before);
+        assert!(scans.get() > before);
     }
-    let before = parses.get();
+    let before = scans.get();
     blocked_dependencies(&f.storage, "AA-1", &[]).unwrap();
-    let once = parses.get() - before;
+    let once = scans.get() - before;
+    assert!(once >= 1);
     blocked_dependencies(&f.storage, "AA-1", &[]).unwrap();
-    assert_eq!(parses.get() - before, 2 * once, "closed, every check reads again");
-    SLOW_STEP.with(|hook| hook.borrow_mut().take());
+    assert_eq!(scans.get() - before, 2 * once, "closed, every check reads again");
+    INVENTORY_SCAN.with(|hook| hook.borrow_mut().take());
 }
 
 #[test]
@@ -1745,20 +1773,15 @@ fn relationship_reads_take_their_slow_steps_with_the_locks_free() {
 fn graph_and_check_look_up_each_shown_other_repo_ticket_once() {
     let f = Fixture::new();
     other_repo(&f);
-    let tasks = |refs: bool| {
-        for (ids, tickets) in [(["BB-1", "BB-2", "BB-3"], ["other:AA-1", "other:AA-9"]), (["CC-1", "CC-2", "CC-3"], ["other:AA-2", "other:AA-3"])] {
-            for id in ids {
-                let depends_on = if refs { tickets.map(String::from).to_vec() } else { Vec::new() };
-                f.write(id, TaskRelationships { depends_on, ..Default::default() });
-            }
+    for (ids, tickets) in [(["BB-1", "BB-2", "BB-3"], ["other:AA-1", "other:AA-9"]), (["CC-1", "CC-2", "CC-3"], ["other:AA-2", "other:AA-3"])] {
+        for id in ids {
+            f.write(id, TaskRelationships { depends_on: tickets.map(String::from).to_vec(), ..Default::default() });
         }
-    };
-    // The slow steps also count parsed task files: the same files without
-    // other repos' tickets take only those.
-    tasks(false);
-    let files = slow_steps_with_free_locks(&f.storage, || drop(check(&f.storage, None).unwrap()));
-    tasks(true);
-    let lookups = |work: &dyn Fn()| slow_steps_with_free_locks(&f.storage, work) - files;
+    }
+    // The slow steps also count parsed task files: read once, they come from
+    // the process's parse cache (DEV-1387), so the steps count the lookups.
+    drop(Inventory::load(&f.storage).unwrap());
+    let lookups = |work: &dyn Fn()| slow_steps_with_free_locks(&f.storage, work);
     let project = RelationshipGraphRequest { project: Some("BB".into()), ..Default::default() };
     assert_eq!(lookups(&|| assert_eq!(graph(&f.storage, &project).unwrap().issues.len(), 3)), 2, "other:AA-1 and other:AA-9");
     assert_eq!(lookups(&|| assert_eq!(check(&f.storage, Some("BB")).unwrap().issues.len(), 3)), 2);
@@ -1883,8 +1906,9 @@ fn a_task_file_changed_before_the_locks_is_parsed_without_them() {
             let steps = slow_steps_with_free_locks(&f.storage, || {
                 drop(f.operation("AA-1", "BB-1", RelationshipKind::Dependency, RelationshipOperation::Add).unwrap());
             });
-            // The warm-up's three files, then the changed one again.
-            assert!(steps >= 4, "{steps}");
+            // The changed file again; the warm-up found the others in the
+            // process's parse cache (DEV-1387).
+            assert!(steps >= 1, "{steps}");
         },
     );
     assert_eq!(tries, 2);

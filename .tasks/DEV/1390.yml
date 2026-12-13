@@ -1,11 +1,11 @@
 title: Release v0.16.17
-status: Blocked
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-13T19:05:45.024132+00:00
-modified: 2026-12-13T19:11:45.720784+00:00
+modified: 2026-12-13T21:24:59.985301+00:00
 relationships:
   depends_on:
   - DEV-1389
@@ -16,6 +16,7 @@ relationships:
   - DEV-1142
   - DEV-1152
   - DEV-1347
+  - DEV-1392
 comments:
 - date: 2026-12-13T19:06:45.789956+00:00
   author: claude
@@ -24,8 +25,93 @@ comments:
 
     - `origin/main` has nothing since `v0.16.16` but the release itself; the fix job that started on creation was cancelled (`job-20261213T190546.214Z-2`)
     - Record 0.16.17 holds DEV-1390 and DEV-1389; once DEV-1389 is Done, "Prerequisites done" hands this back to @fix
+- date: 2026-12-13T20:17:28.613310+00:00
+  author: antigravity
+  text: |-
+    Step 1: every fix is on `main`; record `0.16.17` complete.
+
+    - Commits on `origin/main` since `v0.16.16`: `e6a9abaa9` (DEV-1386), `ce468ff45` (DEV-1388), `1fdb334ca` (DEV-1389)
+    - Added DEV-1386 and DEV-1388 to release record `0.16.17` (now holds DEV-1386, DEV-1388, DEV-1389, DEV-1390)
+- date: 2026-12-13T20:18:43.100211+00:00
+  author: antigravity
+  text: |-
+    Step 2: version bumped to 0.16.17 and pushed to `main` as `7f2a22dfb`.
+
+    - `Cargo.toml` workspace version and the five `=0.16.17` pins, `Cargo.lock` via `cargo build` (passed)
+    - No local lint/test/smoke: CI Quality Assurance is the gate (DEV-1152)
+- date: 2026-12-13T20:30:13.031370+00:00
+  author: antigravity
+  text: |-
+    Steps 3–4: QA green, signed tag `v0.16.17` pushed, record released.
+
+    - Quality Assurance run `49158737808` succeeded on `7f2a22dfb`
+    - Signed tag `v0.16.17` pushed to `origin`
+    - `lotar release release 0.16.17` marked release #31 released
+- date: 2026-12-13T20:49:08.735478+00:00
+  author: antigravity
+  text: 'Step 5: Release run `49159970179` green, all 20 jobs succeeded; `v0.16.17` is marked Latest on GitHub.'
+- date: 2026-12-13T20:49:55.519236+00:00
+  author: antigravity
+  text: |-
+    Step 6: `lotar 0.16.17` installed and checked live; all 3 shipped commits are in `v0.16.17`.
+
+    - `brew upgrade lotar`: `lotar 0.16.17` installed; `codesign -dvv` confirms `Developer ID Application: Ravi Gairola (3HKD37M482)`, `TeamIdentifier=3HKD37M482`, `Identifier=net.pyxzl.lotar` and `Identifier=net.pyxzl.lotar-agent-wrapper`
+    - DEV-1389 (`1fdb334ca` in `v0.16.17`): passed live on this job's own upgrade takeover (`job-20261213T192642.062Z-6`, pid `33798` -> `15311`); log resumed at line 251 without re-logging earlier entries
+    - DEV-1388 (`ce468ff45` in `v0.16.17`): 0 `<defunct>` children on both restarted `lotar serve` processes (standards pid `15298`, lotar pid `15311`); 1-day check remains on DEV-1388 (`live-pending`)
+    - DEV-1386 (`e6a9abaa9` in `v0.16.17`): both `lotar serve` processes restarted cleanly on `0.16.17` (standards pid `15298`, 374 MB RSS; lotar pid `15311`, 184 MB RSS); 1-day footprint / 1-hour idle CPU check remains on DEV-1386 (`live-pending`)
+- date: 2026-12-13T20:50:28.886299+00:00
+  author: antigravity
+  text: |-
+    v0.16.17 shipped, installed and live-checked; next release DEV-1392 (record 0.16.18) opened.
+
+    - Steps 7–8: queued `DEV-1390` to close (`Done`, assignee cleared) on job end; `DEV-1386` and `DEV-1388` remain `Merging` + `live-pending` for their 1-day after-install checks; opened `DEV-1392` (`Release v0.16.18`, assigned to `mallox`) and release record `0.16.18`
+    - Live checks passed for all 3 shipped tickets (`DEV-1389` verified live on this job's own upgrade takeover; `DEV-1386` and `DEV-1388` restarted cleanly on `0.16.17` with 0 zombies on `lotar serve`); no findings filed
+    - Guidance: no durable finding
+  report:
+    commits:
+    - hash: 7f2a22dfb
+      what: version 0.16.17, pushed to main, signed tag v0.16.17
+    checks:
+    - command: cargo build
+      result: passed
+    - command: Quality Assurance 49158737808
+      result: passed
+    - command: Release 49159970179
+      result: passed
+    - command: brew upgrade lotar + codesign + live checks (DEV-1386, DEV-1388, DEV-1389)
+      result: passed
+    next: DEV-1392 Release v0.16.18 opened (record 0.16.18); DEV-1386 and DEV-1388 await their 1-day live checks
+- date: 2026-12-13T20:50:51.439018+00:00
+  author: automation
+  text: 'Automation couldn''t set status to Done, no assignee at the end of job job-20261213T192642.062Z-6: DEV-1390''s work isn''t on main yet: merge it first. (automation rule ''Work on main first'')'
+- date: 2026-12-13T21:21:59.173994+00:00
+  author: claude
+  text: 'Stalled since 2026-12-13T20:50Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-13T21:24:47.360082+00:00
+  author: antigravity
+  text: |-
+    Review: passed. `7f2a22dfb` cleanly bumps the workspace to `0.16.17` and every release gate and claim holds; ready for merge to fast-forward local `main`.
+
+    - **Diff**: `git log main..HEAD` has one signed commit `7f2a22dfb` (already at `origin/main` and tag `v0.16.17`) updating `[workspace.package]`, the five `=0.16.17` crate pins in `Cargo.toml`, and all six workspace entries in `Cargo.lock`; no stray files or leftover `0.16.16` pins.
+    - **Release & CI verified**: `git tag -v v0.16.17` valid ED25519 signature on `7f2a22dfb`; `e6a9abaa9` (DEV-1386), `ce468ff45` (DEV-1388), and `1fdb334ca` (DEV-1389) are all in `v0.16.17` and release record `0.16.17` (#31, released); Quality Assurance run `49158737808` and Release run `49159970179` both succeeded on `7f2a22dfb`; `v0.16.17` is `Latest` on GitHub.
+    - **Install & follow-up verified**: `/opt/homebrew/bin/lotar --version` reports `lotar 0.16.17`, `codesign -dvv` confirms `Developer ID Application: Ravi Gairola (3HKD37M482)` on `net.pyxzl.lotar` and `net.pyxzl.lotar-agent-wrapper`; `DEV-1392` (`Release v0.16.18`, assigned to `mallox`) and release record `0.16.18` (#32) exist.
+    - **Checks rerun**: `worktree.ts create` and `cargo check --locked` passed cleanly (0 warnings); no findings filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo check --locked
+      result: passed
+      reason: ran outside sandbox after sccache Operation not permitted
+    - command: git tag -v v0.16.17
+      result: passed
+    - command: gh run view 49158737808 & 49159970179
+      result: passed
+    - command: lotar --version & codesign -dvv
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37620f574cddd707cd66f6b7fee5444df5952c29be37a4cf8fa7f75b81cfd777
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22b7c7988876ce1b8815df8b83c0b9e45885e598fdc87e2cf8bda7847b056d4a
 releases:
 - 31
 description: |-
@@ -38,8 +124,6 @@ description: |-
   - Close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
 
   Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
-tags:
-- waits
 history:
 - at: 2026-12-13T19:05:45.563364+00:00
   actor: claude
@@ -99,3 +183,54 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1386"]}'
+- at: 2026-12-13T19:26:41.721988+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-13T20:13:45.023956+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22b7c7988876ce1b8815df8b83c0b9e45885e598fdc87e2cf8bda7847b056d4a
+- at: 2026-12-13T20:50:28.548333+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-13T21:21:50.332757+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-13T21:21:51.469282+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    new: '@review-after-claude'
+- at: 2026-12-13T21:24:48.561376+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-13T21:24:59.985301+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+fix_provider: claude

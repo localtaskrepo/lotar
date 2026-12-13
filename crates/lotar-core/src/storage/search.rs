@@ -89,20 +89,26 @@ impl StorageSearch {
             return Some((*hit.task).clone());
         }
 
+        let task = Self::parse(path, &content)?;
+        Self::remember(cache_key, CachedTask { key, read_at, digest, task: Arc::new(task.clone()) });
+        Some(task)
+    }
+
+    fn parse(path: &Path, content: &str) -> Option<Task> {
         crate::storage::task::parsing();
-        let task = match serde_yaml_ng::from_str::<Task>(&content) {
-            Ok(task) => task,
+        match serde_yaml_ng::from_str::<Task>(content) {
+            Ok(task) => Some(task),
             // Hand-written files may leave out `created` or spell enums in
             // another case; the tolerant parser fills those in and still
             // rejects malformed data (DEV-271).
-            Err(e) => match crate::storage::task::parse_task_file_tolerant(path, &content) {
-                Some(task) => task,
-                None => {
-                    crate::storage::safety::warn_corrupt_once(path, &e.to_string());
-                    return None;
-                }
-            },
-        };
+            Err(e) => crate::storage::task::parse_task_file_tolerant(path, content).or_else(|| {
+                crate::storage::safety::warn_corrupt_once(path, &e.to_string());
+                None
+            }),
+        }
+    }
+
+    fn remember(path: PathBuf, entry: CachedTask) {
         if let Ok(mut cache) = task_cache().write() {
             // Opportunistic size guard: drop the whole cache if it grew past
             // the bound rather than tracking LRU state. Rebuilding it is
@@ -110,8 +116,24 @@ impl StorageSearch {
             if cache.len() >= TASK_CACHE_MAX_ENTRIES {
                 cache.clear();
             }
-            cache.insert(cache_key, CachedTask { key, read_at, digest, task: Arc::new(task.clone()) });
+            cache.insert(path, entry);
         }
+    }
+
+    /// The task parsed from `content`, read from `path`, shared with the
+    /// parse cache rather than copied: parsed only when the cache holds
+    /// other content for `path`. For readers that hold every task at once,
+    /// such as the relationship graph, which parsed each file again on every
+    /// request (DEV-1387).
+    pub fn shared_task(path: &Path, content: &[u8]) -> Option<Arc<Task>> {
+        let digest = blake3::hash(content);
+        if let Some(task) = Self::cached_shared_task(path, digest) {
+            return Some(task);
+        }
+        READ_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let task = Arc::new(Self::parse(path, std::str::from_utf8(content).ok()?)?);
+        // No metadata key: the next keyed read compares the content instead.
+        Self::remember(path.to_path_buf(), CachedTask { key: None, read_at: 0, digest, task: Arc::clone(&task) });
         Some(task)
     }
 
@@ -122,6 +144,13 @@ impl StorageSearch {
         if let Ok(mut cache) = task_cache().write() {
             cache.clear();
         }
+    }
+
+    /// The cached task of `path` when it was parsed from content with
+    /// `digest`; parses nothing, so readers under the storage locks may ask.
+    pub fn cached_shared_task(path: &Path, digest: blake3::Hash) -> Option<Arc<Task>> {
+        let cache = task_cache().read().ok()?;
+        cache.get(path).filter(|hit| hit.digest == digest).map(|hit| Arc::clone(&hit.task))
     }
 
     /// The task in `path` when its current content was parsed before, by
