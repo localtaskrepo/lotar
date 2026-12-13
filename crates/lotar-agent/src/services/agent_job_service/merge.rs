@@ -883,8 +883,8 @@ impl Merge<'_> {
     }
 
     /// Amend the main checkout's pending ticket changes into the commit
-    /// just merged while it is still main's tip: they belong to no ticket
-    /// (owner 2026-11-12, the merge prompt's step 4).
+    /// just merged while it is still main's tip and unpushed: they belong to
+    /// no ticket (owner 2026-11-12, the merge prompt's step 4; DEV-1393).
     fn amend_tasks(&mut self, merged: &str) -> Result<(), Stop> {
         let Some(tasks) = std::path::absolute(self.tasks_dir).ok().and_then(|tasks| tasks.strip_prefix(&self.repo_root).ok().map(Path::to_path_buf)) else {
             return Ok(());
@@ -892,6 +892,10 @@ impl Merge<'_> {
         let tasks = tasks.to_string_lossy().to_string();
         let root = self.repo_root.clone();
         if git(&root, &["status", "--porcelain", "--", &tasks]).map_err(hand_off)?.is_empty() || rev_parse(&root, "HEAD").as_deref() != Some(merged) {
+            return Ok(());
+        }
+        if head_is_pushed(&root).map_err(hand_off)? {
+            self.done.push(format!("Left pending `{tasks}` changes in the working tree: `{}` is already pushed", short(merged)));
             return Ok(());
         }
         git(&root, &["add", "--all", "--", &tasks]).map_err(|err| hand_off(format!("`git add {tasks}` in the main checkout failed: {err}")))?;
@@ -929,6 +933,11 @@ impl Merge<'_> {
     /// be in the pushed commits, so they don't count (DEV-1199).
     fn push(&mut self, main_before: &str) -> Result<(), Stop> {
         let root = self.repo_root.clone();
+        if head_is_pushed(&root).map_err(hand_off)? {
+            let upstream = git(&root, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).unwrap_or_else(|_| "@{u}".to_string());
+            self.done.push(format!("`{}` is already on `{upstream}`: nothing to push", self.main));
+            return Ok(());
+        }
         let changes = git(&root, &["status", "--porcelain", "--untracked-files=no"]).map_err(hand_off)?;
         if !changes.is_empty() {
             return Err(hand_off(format!("the main checkout has uncommitted changes, so lotar didn't push:\n```\n{}\n```", first_lines(&changes, 10))));
@@ -1041,6 +1050,16 @@ fn first_lines(text: &str, count: usize) -> String {
 fn last_lines(text: &str, count: usize) -> String {
     let lines: Vec<_> = text.trim_end().lines().collect();
     lines[lines.len().saturating_sub(count)..].join("\n")
+}
+
+/// Whether `HEAD` is already reachable from the current branch's upstream
+/// (`@{u}..HEAD` is empty; DEV-1393). Branches without an upstream return
+/// `false`.
+fn head_is_pushed(root: &Path) -> Result<bool, String> {
+    if git(root, &["rev-parse", "--verify", "--quiet", "@{u}"]).is_err() {
+        return Ok(false);
+    }
+    Ok(git(root, &["rev-list", "-n", "1", "@{u}..HEAD"])?.is_empty())
 }
 
 /// Whether `before..after` changes a lockfile anywhere in the tree.

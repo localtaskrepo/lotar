@@ -1,11 +1,11 @@
 title: 'DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-13T20:17:20.740040+00:00
+modified: 2026-12-13T22:28:28.747111+00:00
 relationships:
   depends_on:
   - DEV-1390
@@ -18,6 +18,7 @@ relationships:
   - DEV-1387
   - DEV-1388
   - DEV-1318
+  - DEV-1392
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:15:35.817039+00:00
@@ -135,6 +136,38 @@ comments:
 - date: 2026-12-13T19:11:46.123766+00:00
   author: automation
   text: Merged. Waiting for DEV-1390 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-13T22:27:01.078323+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `e6a9abaa9`, `step lotar` at `98a710f85`.'
+- date: 2026-12-13T22:27:01.419499+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-13T22:28:27.950203+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    v0.16.17 was installed at 2026-12-13 20:49Z (DEV-1390 #6, standards server pid 15298, 374 MB RSS), under 2 h ago. Done when needs a full day of uptime (recheck after 2026-12-14 20:50Z: under 400 MB footprint after a day, under 5 % of a core idle over an hour), and the footprint goal also depends on DEV-1387 (waiting on DEV-1392 / v0.16.18). Neither live-verify nor live-retry can pass yet; same as DEV-1340 #7/#11, nothing needs the owner.
+  answer:
+    to: 2026-12-13T22:27:01.419499+00:00
+    choice:
+    - live-wait
+    note: 'v0.16.17 was installed at 2026-12-13 20:49Z (DEV-1390 #6, standards server pid 15298, 374 MB RSS), under 2 h ago. Done when needs a full day of uptime (recheck after 2026-12-14 20:50Z: under 400 MB footprint after a day, under 5 % of a core idle over an hour), and the footprint goal also depends on DEV-1387 (waiting on DEV-1392 / v0.16.18). Neither live-verify nor live-retry can pass yet; same as DEV-1340 #7/#11, nothing needs the owner.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 releases:
@@ -277,3 +310,20 @@ history:
   changes:
   - field: releases
     new: '#31'
+- at: 2026-12-13T22:27:01.721944+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-13T22:27:02.064713+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-13T22:28:28.747111+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'

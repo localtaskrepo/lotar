@@ -5,13 +5,17 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T18:53:27.319632+00:00
-modified: 2026-12-13T21:41:24.872505+00:00
+modified: 2026-12-13T22:26:44.933021+00:00
 relationships:
+  depends_on:
+  - DEV-1390
+  - DEV-1392
   related:
   - DEV-1386
   - DEV-1391
   - DEV-1388
   - DEV-1389
+  - DEV-1393
   parent: DEV-1335
 comments:
 - date: 2026-12-13T19:22:00.516341+00:00
@@ -91,6 +95,35 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49166299231'
     next: The merge agent takes over in a new session
+- date: 2026-12-13T21:47:55.700911+00:00
+  author: antigravity
+  text: |-
+    Merged and pushed `DEV-1387` to `origin/main` as `98a710f85`.
+
+    - `origin/main` was ahead by `7f2a22dfb` (`DEV-1390 Release v0.16.17`, version bump in `Cargo.toml` and `Cargo.lock` only). Amended the pending `.tasks/DEV/1387.yml` change into the merged commit and rebased `main` onto `origin/main` (`7f2a22dfb..98a710f85`).
+    - Pushed `main` to `origin` (`pre-push` Rust formatting and clippy passed) and deleted the leftover `merge/DEV-1387` branch on `origin`.
+    - Trust: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks` verified `Trusted` (`lotar trust --status`).
+    - CI checks (`npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke`) passed on `16f7757566ef`: https://github.com/localtaskrepo/lotar/actions/runs/49166299231.
+  report:
+    commits:
+    - hash: 98a710f85
+      what: DEV-1387 lotar serve keeps ~320 MB of freed malloc memory after a 1.2 GB peak (standards server)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI (16f7757566ef): https://github.com/localtaskrepo/lotar/actions/runs/49166299231'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI (16f7757566ef): https://github.com/localtaskrepo/lotar/actions/runs/49166299231'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI (16f7757566ef): https://github.com/localtaskrepo/lotar/actions/runs/49166299231'
+- date: 2026-12-13T21:51:33.446890+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1390 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-13T22:26:44.933021+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1392 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23f07ad2d95c7b19cd7bbb491d109e9f60421b29bbfe034d5f49712d1181c1d4
 description: |-
@@ -112,6 +145,7 @@ description: |-
 tags:
 - backend
 - health
+- live-pending
 custom_fields:
   finding: live:DEV-1386-memory
 history:
@@ -188,4 +222,25 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-13T21:48:08.867034+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, health
+    new: backend, health, live-pending
+- at: 2026-12-13T21:51:33.075874+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1390"]}'
+- at: 2026-12-13T22:23:53.953437+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1393"]}'
+- at: 2026-12-13T22:26:44.419803+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1392"]}'
 fix_provider: claude

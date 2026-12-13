@@ -1,11 +1,11 @@
 title: 'lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server'
-status: Merging
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-13T20:17:20.871119+00:00
+modified: 2026-12-13T22:28:28.981943+00:00
 relationships:
   depends_on:
   - DEV-1390
@@ -14,6 +14,7 @@ relationships:
   - DEV-1386
   - DEV-1350
   - DEV-1387
+  - DEV-1340
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:57:02.593746+00:00
@@ -92,6 +93,47 @@ comments:
 - date: 2026-12-13T19:11:43.386884+00:00
   author: automation
   text: Merged. Waiting for DEV-1390 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-13T22:26:48.437645+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `ce468ff45`, `step lotar` at `98a710f85`.'
+- date: 2026-12-13T22:26:48.670867+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-13T22:28:28.298862+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Waiting for a day of uptime on v0.16.17 before running the after-install check (same as DEV-1340 #7).
+
+    - `lotar 0.16.17` installed at `2026-12-13T20:49Z` (`DEV-1390` #6); standards server pid `15298` has `01:38` uptime and `0` `<defunct>` children so far (`ps -o pid,ppid,lstart,etime,stat,command -A`).
+    - Done when requires no `<defunct>` child after a day, so neither `live-verify` nor `live-retry` can pass yet.
+    - Recheck after `2026-12-14 20:50Z`: `ps -o pid,ppid,stat -A` for `<defunct>` children of pid `15298`.
+  answer:
+    to: 2026-12-13T22:26:48.670867+00:00
+    choice:
+    - live-wait
+    note: |-
+      Waiting for a day of uptime on v0.16.17 before running the after-install check (same as DEV-1340 #7).
+
+      - `lotar 0.16.17` installed at `2026-12-13T20:49Z` (`DEV-1390` #6); standards server pid `15298` has `01:38` uptime and `0` `<defunct>` children so far (`ps -o pid,ppid,lstart,etime,stat,command -A`).
+      - Done when requires no `<defunct>` child after a day, so neither `live-verify` nor `live-retry` can pass yet.
+      - Recheck after `2026-12-14 20:50Z`: `ps -o pid,ppid,stat -A` for `<defunct>` children of pid `15298`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
 releases:
@@ -205,3 +247,20 @@ history:
   changes:
   - field: releases
     new: '#31'
+- at: 2026-12-13T22:26:49.442646+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-13T22:26:49.990485+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-13T22:28:28.981943+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340"]}'

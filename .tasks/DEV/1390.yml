@@ -1,22 +1,24 @@
 title: Release v0.16.17
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-13T19:05:45.024132+00:00
-modified: 2026-12-13T21:24:59.985301+00:00
+modified: 2026-12-13T22:23:53.953702+00:00
 relationships:
   depends_on:
   - DEV-1389
   blocks:
   - DEV-1388
   - DEV-1386
+  - DEV-1387
   related:
   - DEV-1142
   - DEV-1152
   - DEV-1347
   - DEV-1392
+  - DEV-1393
 comments:
 - date: 2026-12-13T19:06:45.789956+00:00
   author: claude
@@ -109,6 +111,98 @@ comments:
       result: passed
     - command: lotar --version & codesign -dvv
       result: passed
+- date: 2026-12-13T21:48:21.373469+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` was refused:
+    ```
+    pre-push: merge/<ID> push for CI; CI runs the checks.
+    To github.com:localtaskrepo/lotar.git
+     ! [rejected]            main -> main (non-fast-forward)
+    error: failed to push some refs to 'github.com:localtaskrepo/lotar.git'
+    hint: Updates were rejected because the tip of your current branch is behind
+    hint: its remote counterpart. If you want to integrate the remote changes,
+    hint: use 'git pull' before pushing again.
+    hint: See the 'Note about fast-forwards' in 'git push --help' for details.
+    ```.
+
+    - Rebase onto `main` changed nothing (`7f2a22dfb716`)
+    - Deleting `merge/DEV-1390` on `origin` could not run: did not finish within 30s
+    - Waited 8 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `7f2a22dfb716`: https://github.com/localtaskrepo/lotar/actions/runs/49166367971
+    - Fast-forwarded `main` to `98a710f85224`
+    - Amended the pending `.tasks` changes into the merged commit: `fb1cdd940069`
+  report:
+    commits:
+    - hash: 7f2a22dfb
+      what: DEV-1390 Release v0.16.17
+    - hash: 98a710f85
+      what: DEV-1387 lotar serve keeps ~320 MB of freed malloc memory after a 1.2 GB peak (standards server)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49166367971'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49166367971'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49166367971'
+    next: The merge agent takes over in a new session
+- date: 2026-12-13T21:50:14.118669+00:00
+  author: antigravity
+  text: |-
+    Merge blocked on `git push` (non-fast-forward): LoTaR's built-in merge amended an already-pushed commit on `main`.
+
+    - **Release already landed**: `7f2a22dfb` (`DEV-1390 Release v0.16.17`, tag `v0.16.17`) is already an ancestor of `origin/main` (`98a710f85`).
+    - **Cause of divergence**: `DEV-1387` merged and pushed `98a710f85` while `DEV-1390`'s CI ran. LoTaR's merge then did a no-op fast-forward on `main` and ran `git commit --amend --no-edit -- .tasks` on `98a710f85`, rewriting it into `fb1cdd940`. The only diff in `98a710f85..fb1cdd940` is `.tasks/DEV/1387.yml` (+31/-1 lines: DEV-1387's merge comment and `live-pending` tag).
+    - **Cleaned up**: deleted leftover `merge/DEV-1390` on `origin` (`git push origin --delete merge/DEV-1390`).
+    - **Not modified**: left `/Users/mallox/Development/@localtaskrepo/lotar` at `fb1cdd940` (with unstaged `M .tasks/DEV/1390.yml`) because merge policy forbids resetting in the main checkout.
+    - **Trust**: `/Users/mallox/Development/@localtaskrepo/lotar/.tasks` is `Trusted` (`lotar trust --status`).
+  report:
+    commits:
+    - hash: 7f2a22dfb
+      what: DEV-1390 Release v0.16.17 (already on origin/main and tagged v0.16.17)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI (7f2a22dfb716): https://github.com/localtaskrepo/lotar/actions/runs/49166367971'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI (7f2a22dfb716): https://github.com/localtaskrepo/lotar/actions/runs/49166367971'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI (7f2a22dfb716): https://github.com/localtaskrepo/lotar/actions/runs/49166367971'
+    next: mallox decides how to reconcile local main (fb1cdd940) with origin/main (98a710f85)
+- date: 2026-12-13T21:50:20.131746+00:00
+  author: antigravity
+  text: |-
+    Local main (fb1cdd940) diverged from origin/main (98a710f85) because lotar's merge amended .tasks/DEV/1387.yml into already-pushed 98a710f85. DEV-1390 (7f2a22dfb) is already on origin/main. How should we resolve local main?
+
+    Options:
+    - reset-close: Reset main to origin/main (keeping .tasks/DEV/1387.yml unstaged) and close DEV-1390 (recommended)
+    - commit-tasks: Reset main to origin/main, commit .tasks/DEV/1387.yml on top, push, and close DEV-1390
+    - self: I will fix local main myself
+  question:
+    options:
+    - key: reset-close
+      label: Reset main to origin/main (keeping .tasks/DEV/1387.yml unstaged) and close DEV-1390
+    - key: commit-tasks
+      label: Reset main to origin/main, commit .tasks/DEV/1387.yml on top, push, and close DEV-1390
+    - key: self
+      label: I will fix local main myself
+    recommended: reset-close
+- date: 2026-12-13T22:23:29.778314+00:00
+  author: claude
+  text: |-
+    Answer: reset-close (Reset main to origin/main (keeping .tasks/DEV/1387.yml unstaged) and close DEV-1390)
+
+    Chief of staff, 2026-12-13 14:30 PST: local main was origin/main plus a re-amended DEV-1387 commit (only .tasks/DEV/1387.yml differed). Moved local main to origin/main (98a710f85) with git reset --mixed; the newer ticket files stay in the working tree for the next commit. Release v0.16.17 is tagged, released and installed (review above), so closing.
+  answer:
+    to: 2026-12-13T21:50:20.131746+00:00
+    choice:
+    - reset-close
+    note: 'Chief of staff, 2026-12-13 14:30 PST: local main was origin/main plus a re-amended DEV-1387 commit (only .tasks/DEV/1387.yml differed). Moved local main to origin/main (98a710f85) with git reset --mixed; the newer ticket files stay in the working tree for the next commit. Release v0.16.17 is tagged, released and installed (review above), so closing.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A37620f574cddd707cd66f6b7fee5444df5952c29be37a4cf8fa7f75b81cfd777
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22b7c7988876ce1b8815df8b83c0b9e45885e598fdc87e2cf8bda7847b056d4a
@@ -233,4 +327,29 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-13T21:50:52.100491+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-13T21:51:33.076137+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1387"]}'
+- at: 2026-12-13T22:23:31.233104+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Done
+- at: 2026-12-13T22:23:53.953702+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1393"]}'
 fix_provider: claude

@@ -1,0 +1,175 @@
+title: Merge amends ticket files into an already-pushed commit; local main diverges
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-13T22:23:53.036462+00:00
+modified: 2026-12-14T07:24:40.685003+00:00
+relationships:
+  related:
+  - DEV-1387
+  - DEV-1390
+  - DEV-1295
+comments:
+- date: 2026-12-13T22:29:53.001178+00:00
+  author: antigravity
+  text: |-
+    Fixed `lotar`'s built-in merge so pending `.tasks` changes are never amended into an already-pushed commit.
+
+    - Root cause from `job-20261213T212845.164Z-2`, `DEV-1390` comment #11/#12, and `git reflog`: `DEV-1387`'s merge agent pushed `98a710f85` and commented on `DEV-1387` without amending; 11 s later, `DEV-1390`'s built-in merge (`crates/lotar-agent/src/services/agent_job_service/merge.rs`) did a no-op `git merge --ff-only`, then `Merge::amend_tasks` amended `.tasks/DEV/1387.yml` into the already-pushed `98a710f85` (`fb1cdd940`), causing `git push` to fail with `non-fast-forward`.
+    - Updated `Merge::amend_tasks` and `Merge::push` in `crates/lotar-agent/src/services/agent_job_service/merge.rs` to check `head_is_pushed` (`@{u}..HEAD` empty when an upstream exists): already-pushed commits are not amended (leaving `.tasks` changes in the working tree for the next commit), and `push` succeeds as a no-op when `HEAD` is already on its upstream.
+    - Added regression test `pending_tasks_after_push_are_not_amended_into_pushed_commit` in `crates/lotar-lib/tests/dev605_merge_without_agent_test.rs`.
+    - Overlap check with `main`: clean (`git merge-tree --write-tree main HEAD`), no commits on `HEAD..main` touching changed files. No durable guidance finding.
+  report:
+    commits:
+    - hash: a59777dd8
+      what: DEV-1393 Merge amends ticket files into an already-pushed commit; local main diverges
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev605_merge_without_agent_test)'
+      result: passed
+      reason: 47/47 passed including pending_tasks_after_push_are_not_amended_into_pushed_commit
+    - command: npm run lint
+      result: passed
+- date: 2026-12-14T01:25:17.835096+00:00
+  author: claude
+  text: |-
+    Review: blocking — the fix and test are right, but `docs/help/agent.md` still describes the old merge steps.
+
+    - **Read:** `a59777dd8` diff (`merge.rs`, `dev605_merge_without_agent_test.rs`), the ticket and fix comment, related DEV-1387/DEV-1390, the last 5 commits to `merge.rs` on main (DEV-1295 install before the amend still holds), `docs/help/agent.md` "lotar's own merge".
+    - **Done when:** met. `amend_tasks` skips once `@{u}..HEAD` is empty, so the `.tasks` changes stay in the working tree. `push` returns "nothing to push" instead of failing on those changes. The new test covers a merge whose ticket changes after the push.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` ok. `cargo nextest run -p lotar-lib --test integration -E 'test(dev605_merge_without_agent_test)'` 47/47 passed. `npm run lint` passed.
+    - **Test failed before the fix:** in a detached scratch copy with main's `merge.rs`, `pending_tasks_after_push_are_not_amended_into_pushed_commit` fails at `dev605_merge_without_agent_test.rs:1210`. Copy removed.
+    - **Blocking: stale docs.** `docs/help/agent.md:712` (step 5) still says the changes are amended "while it is still main's tip". Fix: add "and not yet on its upstream; otherwise they stay in the working tree for the next commit". `docs/help/agent.md:713` (step 7) should add: when main's tip is already on its upstream, lotar pushes nothing and says so (`` `main` is already on `origin/main`: nothing to push ``). `docs/help/serve.md:194` ("amends that folder's pending ticket changes into the merged commit") could say "while unpushed".
+    - No stray files or second copy of the fix. Not UI work. No owner decision touched: it follows the worktrees rule the ticket quotes.
+- date: 2026-12-14T01:26:47.654015+00:00
+  author: antigravity
+  text: |-
+    Updated `docs/help/agent.md` and `docs/help/serve.md` to document the unpushed-only `.tasks` amend and already-pushed no-op push behavior.
+
+    - `docs/help/agent.md:712` (step 5): noted that pending tasks changes are amended only while the merged commit is still main's tip and not yet on its upstream; otherwise they stay in the working tree for the next commit.
+    - `docs/help/agent.md:714` (step 7): documented that when main's tip is already on its upstream, lotar pushes nothing and reports `` `main` is already on `origin/main`: nothing to push ``.
+    - `docs/help/serve.md:194`: qualified the hub merge description to amend pending ticket changes into the merged commit while it is unpushed.
+    - Amended signed commit `36dec0ff1` on `agent/DEV-1393`; `npm run lint` passed (rebuilt `lotar-web-assets` with the updated help docs). No durable guidance finding.
+  report:
+    commits:
+    - hash: 36dec0ff1
+      what: DEV-1393 Merge amends ticket files into an already-pushed commit; local main diverges
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(dev605_merge_without_agent_test)'
+      result: not_run
+      reason: docs-only rework after review passed all 47 tests on unchanged code
+    next: Re-review 36dec0ff1
+- date: 2026-12-14T02:06:43.423462+00:00
+  author: claude
+  text: 'Stalled since 2026-12-14T01:27Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-14T07:24:35.699836+00:00
+  author: claude
+  text: |-
+    Review: passed — `36dec0ff1` fixes the docs the last review blocked on. Code and test are the same as before.
+
+    - **Read:** `git diff main..36dec0ff1` (`merge.rs`, `dev605_merge_without_agent_test.rs`, `docs/help/agent.md`, `docs/help/serve.md`), ticket comments #1–#4, the last 5 commits on main to the touched files. `git merge-tree` with main is clean.
+    - **Done when:** met. `amend_tasks` skips when `@{u}..HEAD` is empty, so the `.tasks` changes stay in the working tree for the next commit. `push` returns "nothing to push" in that case. `pending_tasks_after_push_are_not_amended_into_pushed_commit` covers a ticket change after the push (it failed before the fix, as the previous review found).
+    - **Docs:** `agent.md:712` (step 5) now says only unpushed; `agent.md:714` (step 7) describes the no-op push; `serve.md:194` says "while it is unpushed". They match the code.
+    - **Merge prompt:** the agent prompts don't amend `.tasks` themselves; only the worktree commit step in `agent-team.yml:327` amends, and only when unpushed. Nothing more to fix there.
+    - **Reran:** `node ~/Development/standards/scripts/worktree.ts create` ok. `cargo nextest run -p lotar-lib --test integration -E 'test(dev605_merge_without_agent_test)'` 47/47 passed. `npm run lint` passed. Worktree clean afterwards.
+    - No stray files, no owner decision touched, not UI work. No minor tickets filed.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A659e2374ef98d616c9ff04b05ae43407009896cbd6924c73ac834aefb31b34b2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad398c0532977fd2f60b2cf7828816380bc58e4b2e9542db19f261df74abd2684
+description: 'Found 2026-12-13 on DEV-1387: the merge (agent on Antigravity, lotar 0.16.17) pushed 98a710f85 to origin/main, then the ticket files were amended into it locally (fb1cdd940, only .tasks/DEV/1387.yml differed), so local main was ahead 1, behind 1 and DEV-1390''s merge stopped with a question to mallox. The chief of staff moved main back to origin/main with git reset --mixed (ticket files kept in the working tree). The worktrees rule amends .tasks only while the commit is unpushed (git log @{u}.. holds it). Check which step amended (lotar''s merge automation or the merge prompt) with the job logs of job-20261213T212845.164Z-2. Done when: a .tasks change after the push goes into no pushed commit (it waits for the next commit); a test covers a merge whose ticket changes after its push.'
+tags:
+- health
+- review-returned
+history:
+- at: 2026-12-13T22:23:53.954065+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1387","DEV-1390"]}'
+- at: 2026-12-13T22:23:54.262759+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-13T22:24:03.796092+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T22:24:04.996599+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A659e2374ef98d616c9ff04b05ae43407009896cbd6924c73ac834aefb31b34b2
+- at: 2026-12-13T22:30:13.459175+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-antigravity'
+- at: 2026-12-14T01:25:18.277094+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1295"]}'
+- at: 2026-12-14T01:25:18.664006+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-14T01:25:26.612692+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-antigravity'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-14T01:25:33.670175+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-14T01:25:34.962159+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad398c0532977fd2f60b2cf7828816380bc58e4b2e9542db19f261df74abd2684
+- at: 2026-12-14T01:27:09.660760+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-antigravity'
+- at: 2026-12-14T07:24:35.827200+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-passed
+- at: 2026-12-14T07:24:40.685003+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-antigravity'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-passed
+    new: health, review-returned
+fix_provider: antigravity
