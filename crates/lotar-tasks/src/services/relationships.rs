@@ -1053,15 +1053,23 @@ impl RepairAction {
     }
 }
 
-fn inspect(inventory: &Inventory) -> LoTaRResult<Vec<RelationshipIssue>> {
-    inspect_actions(inventory, Some(Resolver::Direct)).map(|(issues, _)| issues)
+/// The issues; other repos' tickets are looked up only for tasks `in_scope`,
+/// whose issues the caller keeps (DEV-1373).
+fn inspect(inventory: &Inventory, in_scope: &dyn Fn(&str) -> bool) -> LoTaRResult<Vec<RelationshipIssue>> {
+    inspect_actions(inventory, Some(Resolver::Direct), in_scope).map(|(issues, _)| issues)
+}
+
+/// Whether task `id` is in `project`, or any project without one.
+fn in_project(project: Option<&str>) -> impl Fn(&str) -> bool + '_ {
+    move |id| project.is_none_or(|p| TaskId::parse(id).is_ok_and(|id| id.project == p))
 }
 
 type Inspection = (Vec<RelationshipIssue>, BTreeMap<String, RepairAction>);
 
 /// The issues and the repairs of the safe ones. Without a `resolver`, other
-/// repos' tickets are not looked up: their issues (never safe) are left out.
-fn inspect_actions(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> LoTaRResult<Inspection> {
+/// repos' tickets are not looked up: their issues (never safe) are left out,
+/// as are those of tasks not `in_scope`.
+fn inspect_actions(inventory: &Inventory, resolver: Option<Resolver<'_>>, in_scope: &dyn Fn(&str) -> bool) -> LoTaRResult<Inspection> {
     let assertions = inventory.assertions();
     let one_sided_projects = one_sided_projects(inventory);
     let edges: BTreeSet<Edge> = assertions.keys().cloned().collect();
@@ -1080,7 +1088,7 @@ fn inspect_actions(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> LoT
             issues.push(issue(state, vec![id.clone()], false, format!("Task '{id}' is {state}")));
         }
     }
-    issues.extend(cross_repo_issues(inventory, resolver)?);
+    issues.extend(cross_repo_issues(inventory, resolver, in_scope)?);
     for (e, provenance) in &assertions {
         let tasks = vec![e.0.clone(), e.1.clone()];
         let valid = inventory.state(&e.0) == "active" && inventory.state(&e.1) == "active";
@@ -1165,23 +1173,29 @@ fn field_values(rel: &TaskRelationships) -> [(&'static str, Vec<&String>); 7] {
 
 /// Warnings for cross-repo references (DEV-386) that do not resolve now or
 /// sit in a field that cannot hold them. The other repo may only be
-/// unavailable for a while, so they never fail a check.
-fn cross_repo_issues(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> LoTaRResult<Vec<RelationshipIssue>> {
+/// unavailable for a while, so they never fail a check. Only tasks `in_scope`
+/// are looked at, and each ticket is looked up once: a workspace holds
+/// thousands of such references, and looking each up for every graph took the
+/// Dependencies page 28 s on standards (DEV-1373).
+fn cross_repo_issues(inventory: &Inventory, resolver: Option<Resolver<'_>>, in_scope: &dyn Fn(&str) -> bool) -> LoTaRResult<Vec<RelationshipIssue>> {
     let Some(resolver) = resolver else {
         return Ok(Vec::new());
     };
     let mut issues = Vec::new();
-    for (id, records) in &inventory.records {
+    let mut resolved = BTreeMap::new();
+    let mut tasks_dirs = BTreeMap::new();
+    for (id, records) in inventory.records.iter().filter(|(id, _)| in_scope(id)) {
         let [Record { root, task: Some(task), .. }] = records.as_slice() else {
             continue;
         };
         for (field, values) in field_values(&task.relationships) {
             for reference in values.into_iter().filter_map(|raw| crate::services::external_tasks::canonical(raw)) {
                 let problem = if CROSS_REPO_FIELDS.contains(&field) {
-                    resolver
-                        .resolve(root, &reference)?
-                        .err()
-                        .map(|reason| ("external_unresolved", format!("{id}.{field} = {reference} is unresolved: {reason}")))
+                    let result = match resolver {
+                        Resolver::Direct => resolve_once(&mut tasks_dirs, &mut resolved, root, &reference),
+                        Resolver::Cached(_) => resolver.resolve(root, &reference)?,
+                    };
+                    result.err().map(|reason| ("external_unresolved", format!("{id}.{field} = {reference} is unresolved: {reason}")))
                 } else {
                     Some(("external_field", format!("{id}.{field} = {reference}: a task in another repo can only be in {CROSS_REPO_FIELD_NAMES}")))
                 };
@@ -1196,9 +1210,31 @@ fn cross_repo_issues(inventory: &Inventory, resolver: Option<Resolver<'_>>) -> L
     Ok(issues)
 }
 
+/// [`crate::services::external_tasks::resolve`] of `reference` from tasks
+/// `root`, each repo binding read once per root and each ticket once per
+/// tasks folder it lives in: sibling roots sharing a repo share its reads,
+/// roots that point the same name elsewhere do not (DEV-1373).
+fn resolve_once(
+    tasks_dirs: &mut BTreeMap<(PathBuf, String), Result<PathBuf, String>>,
+    resolved: &mut BTreeMap<(PathBuf, String), Result<(), String>>,
+    root: &Path,
+    reference: &str,
+) -> Result<(), String> {
+    let (repo, _) = crate::services::external_tasks::parse(reference).ok_or_else(|| format!("'{reference}' is not a repo:ID reference"))?;
+    let dir = tasks_dirs
+        .entry((root.to_path_buf(), repo.clone()))
+        .or_insert_with(|| crate::services::external_tasks::tasks_dir(root, &repo).map(|dir| canonical_root(&dir)))
+        .clone()?;
+    // The reason names the repo, so its name is part of the key.
+    resolved
+        .entry((dir.clone(), reference.to_string()))
+        .or_insert_with(|| crate::services::external_tasks::resolve_with(reference, |_| Ok(dir)).map(|_| ()))
+        .clone()
+}
+
 pub fn check(storage: &Storage, project: Option<&str>) -> LoTaRResult<RelationshipCheckResponse> {
     let inventory = snapshot_inventory(storage, project)?;
-    let issues = scoped_issues(inspect(&inventory)?, project);
+    let issues = scoped_issues(inspect(&inventory, &in_project(project))?, project);
     let complete = !inventory.records.keys().any(|id| matches!(inventory.state(id), "ambiguous" | "unreadable")) && !issues.iter().any(|i| i.code == "missing");
     Ok(RelationshipCheckResponse { issues, revision: inventory.revision, complete })
 }
@@ -1533,7 +1569,7 @@ pub fn graph(storage: &Storage, request: &RelationshipGraphRequest) -> LoTaRResu
         .filter(|(e, _)| selected.contains(&e.0) && selected.contains(&e.1) && request.relationship_kinds.as_ref().is_none_or(|kinds| kinds.contains(&e.2)))
         .map(|((source, target, kind), provenance)| RelationshipEdge { source, target, kind, provenance })
         .collect();
-    let mut issues: Vec<_> = inspect(&inventory)?.into_iter().filter(|i| i.tasks.iter().any(|id| selected.contains(id))).collect();
+    let mut issues: Vec<_> = inspect(&inventory, &|id| selected.contains(id))?.into_iter().filter(|i| i.tasks.iter().any(|id| selected.contains(id))).collect();
     for node in &nodes {
         if node.state == "missing" && !issues.iter().any(|issue| issue.tasks.contains(&node.id)) {
             issues.push(issue("missing", vec![node.id.clone()], false, format!("Task '{}' is missing", node.id)));
@@ -2076,7 +2112,7 @@ fn selected_repair_plan(
         compact_history(inventory, project, &mut tasks);
         return Ok(tasks);
     }
-    let (issues, actions) = inspect_actions(inventory, resolver)?;
+    let (issues, actions) = inspect_actions(inventory, resolver, &in_project(request.project.as_deref()))?;
     let scoped: BTreeSet<_> = scoped_issues(issues, request.project.as_deref()).into_iter().map(|issue| issue.id).collect();
     let mut tasks = BTreeMap::new();
     let mut selected = BTreeSet::new();
@@ -2166,7 +2202,7 @@ fn retain_changed(tasks: &mut BTreeMap<String, Task>, inventory: &Inventory) {
 }
 
 fn repair_issues(inventory: &Inventory, request: &RelationshipRepairRequest) -> LoTaRResult<Vec<RelationshipIssue>> {
-    Ok(scoped_issues(inspect(inventory)?, request.project.as_deref())
+    Ok(scoped_issues(inspect(inventory, &in_project(request.project.as_deref()))?, request.project.as_deref())
         .into_iter()
         .filter(|issue| request.issue_ids.is_empty() || request.issue_ids.contains(&issue.id))
         .collect())

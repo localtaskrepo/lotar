@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T20:10:59.271509+00:00
-modified: 2026-12-13T07:32:42.334068+00:00
+modified: 2026-12-13T07:45:36.443366+00:00
 relationships:
   blocks:
   - DEV-1377
@@ -225,6 +225,29 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1367` onto `main` conflicts in `view/pages/SprintsList.vue`; lotar aborted the rebase, `agent/DEV-1367` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-13T07:45:28.751084+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `4d4f6c5f4` is on main.
+
+    - **Conflict:** `view/pages/SprintsList.vue`. Main (DEV-1359) had replaced the 200-row page loop with parallel 1000-row pages. This branch replaced the same loop with `loadSprintPageTasks`, whose `listPages` already does that parallel paging. I kept the branch's hunk and main's other change (`refreshAll('recent')`).
+    - **Checks:** all CI jobs passed on the rebased commit `be694beeb`: [run 49082398527](https://github.com/localtaskrepo/lotar/actions/runs/49082398527). That covered lint, Rust, UI unit tests and smoke. I then deleted the `merge/DEV-1367` branch.
+    - **Main checkout:** fast-forwarded. The pending `.tasks` changes were amended into the commit, so `be694beeb` became `4d4f6c5f4`. Only `.tasks` files differ between the two. Then I ran `git push`.
+    - **Trust:** not needed, because no rule or config files changed.
+  report:
+    commits:
+    - hash: 4d4f6c5f4
+      what: DEV-1367 Sprints page backlog loads open tickets plus newest 100 done
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49082398527 on be694beeb (same code)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49082398527
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49082398527
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A083eaa6d7c31065a179a46f4e289ff679e11c4f4fefca655007e5b4b366cb662
 - attachment: DEV-1367-sprints-backlog-dark-1440-after.1156461f9820ac6ffd0eeb2adcd6e9e7.jpg
@@ -256,8 +279,7 @@ tags:
 - web-ui
 - perf
 - ui
-- review-returned
-- review-returned-twice
+- live-pending
 history:
 - at: 2026-12-12T20:11:00.305131+00:00
   actor: claude
@@ -458,3 +480,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1377"]}'
+- at: 2026-12-13T07:45:36.443366+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, review-returned, review-returned-twice
+    new: web-ui, perf, ui, live-pending

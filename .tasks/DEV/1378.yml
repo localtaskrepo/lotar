@@ -1,11 +1,11 @@
 title: 'Flaky smoke: ''shows a job another process runs live from its log'' fails alone about 1 in 8 runs: the running row never gets stable to click'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-13T07:32:52.628663+00:00
-modified: 2026-12-13T07:40:40.812409+00:00
+modified: 2026-12-13T07:45:41.124624+00:00
 relationships:
   related:
   - DEV-1360
@@ -37,6 +37,18 @@ comments:
       result: not_run
       reason: the merge runs them
     next: Review, then merge
+- date: 2026-12-13T07:45:34.482906+00:00
+  author: claude
+  text: |-
+    Review: passed. The test-only fix is correct, and the ticket's check passed 20 of 20 alone runs.
+
+    - Reviewed `82a281372` (the only commit on `main..HEAD`): 23 lines in `smoke/tests/ui.agent-jobs.smoke.spec.ts`, no stray files. The main file has no newer commits than `f1d44a666`.
+    - Cause confirmed in the code: `logged_job_snapshot` (`crates/lotar-agent/src/services/agent_job_service/saved.rs:306`) reports a log as running only when an active record's owner is alive, so a log alone is counted as failed.
+    - Record path confirmed: `active-<hash>` (`agent_active_jobs.rs:122`) and `instance-<hash>.json` (`instance.rs:26`) both use `queue_hash(canonical_tasks_dir)`. The record's fields match `ActiveJob`. With no `owner_started`, an owner counts as alive while its pid runs (the test process).
+    - No product change, which fits the ticket: real runners register the record themselves.
+    - Reran the ticket check 20 times with `LOTAR_BINARY_PATH=/opt/homebrew/opt/lotar/bin/lotar`: 20 passed.
+    - `prettier --check`, `oxlint` and `tsc -p smoke/tsconfig.json` all passed on the file. No UI change, so no screenshots needed. Full suites are left to the merge.
+    - No findings, no tickets filed.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25e97ed6e6b68db6dc91ece4c6a0eb15a1d24fb3e96db83f753d9f3aaa32d85e
 description: |-
@@ -81,3 +93,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-13T07:45:34.748329+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-13T07:45:41.124624+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health

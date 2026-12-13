@@ -9,7 +9,7 @@
 use crate::config::types::is_repo_name;
 use crate::storage::TaskId;
 use crate::storage::task::Task;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The repo name and canonical task ID of `repo:ID`, or `None` for anything else.
 pub fn parse(raw: &str) -> Option<(String, String)> {
@@ -66,10 +66,16 @@ pub use crate::config::instance::{repo_tasks_dir as tasks_dir, repos as registry
 /// Read the task `raw` (`repo:ID`) names. Moved tasks are followed to their
 /// new ID; deleted ones are unresolved.
 pub fn resolve(local_root: &Path, raw: &str) -> Result<ExternalTask, String> {
+    resolve_with(raw, |repo| tasks_dir(local_root, repo))
+}
+
+/// [`resolve`] with the repo's tasks folder from `tasks_dir`: a caller that
+/// looks up many tickets reads the repo registry once (DEV-1373).
+pub fn resolve_with(raw: &str, tasks_dir: impl FnOnce(&str) -> Result<PathBuf, String>) -> Result<ExternalTask, String> {
     #[cfg(test)]
     crate::services::relationships::slow_step();
     let (repo, id) = parse(raw).ok_or_else(|| format!("'{raw}' is not a repo:ID reference"))?;
-    let root = tasks_dir(local_root, &repo)?;
+    let root = tasks_dir(&repo)?;
     let mut id = TaskId::parse(&id).map_err(|e| e.to_string())?;
     for _ in 0..=crate::storage::moves::MAX_MOVE_HOPS {
         let task = read_task(&root, &id).map_err(|reason| format!("{repo}:{} {reason}", id.canonical()))?;

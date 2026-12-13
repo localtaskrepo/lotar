@@ -1,14 +1,16 @@
 title: Agent badge popover shows a queue entry's waits_for with raw backticks; the Agents page renders it as markdown
-status: Todo
+status: InProgress
 priority: Low
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-13T07:44:29.709676+00:00
-modified: 2026-12-13T07:44:30.816692+00:00
+modified: 2026-12-13T07:45:52.621004+00:00
 relationships:
   related:
   - DEV-1362
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb31cc60c0878dba93389dbe0b2f5da51d38c6aae63bd62dccdd3532efcb8fc
 description: 'Found reviewing DEV-1362: `view/components/AgentActivityIndicator.vue` prints `titleCase(activity.waitsFor)` as plain text, so a wait text with code spans (the queue-worker hint) shows its backticks. `view/pages/AgentJobs.vue:107` renders the same field with `MarkdownContent`. Check: a queue entry whose `waits_for` holds `\`lotar agent worker\`` shows code, not backticks, in the popover. Done: the popover renders it inline as the Agents page does, with a test.'
 tags:
 - web-ui
@@ -23,3 +25,14 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-13T07:45:49.798811+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-13T07:45:52.621004+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb31cc60c0878dba93389dbe0b2f5da51d38c6aae63bd62dccdd3532efcb8fc

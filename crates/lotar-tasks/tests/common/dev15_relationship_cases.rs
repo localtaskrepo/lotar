@@ -1738,6 +1738,69 @@ fn relationship_reads_take_their_slow_steps_with_the_locks_free() {
     assert!(steps >= 4 * 2, "{steps}");
 }
 
+/// DEV-1373: the graph of one project looked up every other repo's ticket
+/// the whole workspace names, once per mention, and the Dependencies page
+/// waited 28 s on standards. Now only the shown tasks' tickets, each once.
+#[test]
+fn graph_and_check_look_up_each_shown_other_repo_ticket_once() {
+    let f = Fixture::new();
+    other_repo(&f);
+    let tasks = |refs: bool| {
+        for (ids, tickets) in [(["BB-1", "BB-2", "BB-3"], ["other:AA-1", "other:AA-9"]), (["CC-1", "CC-2", "CC-3"], ["other:AA-2", "other:AA-3"])] {
+            for id in ids {
+                let depends_on = if refs { tickets.map(String::from).to_vec() } else { Vec::new() };
+                f.write(id, TaskRelationships { depends_on, ..Default::default() });
+            }
+        }
+    };
+    // The slow steps also count parsed task files: the same files without
+    // other repos' tickets take only those.
+    tasks(false);
+    let files = slow_steps_with_free_locks(&f.storage, || drop(check(&f.storage, None).unwrap()));
+    tasks(true);
+    let lookups = |work: &dyn Fn()| slow_steps_with_free_locks(&f.storage, work) - files;
+    let project = RelationshipGraphRequest { project: Some("BB".into()), ..Default::default() };
+    assert_eq!(lookups(&|| assert_eq!(graph(&f.storage, &project).unwrap().issues.len(), 3)), 2, "other:AA-1 and other:AA-9");
+    assert_eq!(lookups(&|| assert_eq!(check(&f.storage, Some("BB")).unwrap().issues.len(), 3)), 2);
+    assert_eq!(lookups(&|| assert_eq!(check(&f.storage, None).unwrap().issues.len(), 9)), 4);
+}
+
+/// DEV-1373 review: sibling roots that point the same repo name at the same
+/// folder read its ticket once; a root that points the name elsewhere reads
+/// its own.
+#[test]
+fn sibling_roots_sharing_a_repo_look_up_its_ticket_once() {
+    let f = Fixture::new();
+    other_repo(&f);
+    let workspace = f.storage.root_path.parent().unwrap();
+    let other = workspace.parent().unwrap().join("other").canonicalize().unwrap();
+    let elsewhere = workspace.parent().unwrap().join("elsewhere/.tasks");
+    fs::create_dir_all(&elsewhere).unwrap();
+    for (dir, project, repo) in [("shared", "CC", &other), ("override", "DD", &elsewhere)] {
+        let root = workspace.join(dir).join(".tasks");
+        fs::create_dir_all(root.join(project)).unwrap();
+        fs::write(root.join("config.yml"), format!("repos:\n  other: {}\n", repo.display())).unwrap();
+    }
+    let tasks = |refs: bool| {
+        let depends_on = if refs { vec!["other:AA-1".to_string()] } else { Vec::new() };
+        f.write("BB-1", TaskRelationships { depends_on: depends_on.clone(), ..Default::default() });
+        for (dir, id) in [("shared", "CC/1.yml"), ("override", "DD/1.yml")] {
+            let task =
+                Task { title: id.into(), relationships: TaskRelationships { depends_on: depends_on.clone(), ..Default::default() }, ..Default::default() };
+            fs::write(workspace.join(dir).join(".tasks").join(id), serde_yaml_ng::to_string(&task).unwrap()).unwrap();
+        }
+    };
+    tasks(false);
+    let files = slow_steps_with_free_locks(&f.storage, || drop(check(&f.storage, None).unwrap()));
+    tasks(true);
+    let mut unresolved = Vec::new();
+    let lookups = slow_steps_with_free_locks(&f.storage, || {
+        unresolved = check(&f.storage, None).unwrap().issues.into_iter().filter(|i| i.code == "external_unresolved").flat_map(|i| i.tasks).collect();
+    }) - files;
+    assert_eq!(unresolved, ["DD-1"]);
+    assert_eq!(lookups, 2, "other:AA-1 in other, once for BB-1 and CC-1, and in elsewhere for DD-1");
+}
+
 /// DEV-815: relationship edits, mention linking, task creation and updates
 /// that change links, and repair parsed every task file and resolved other
 /// repos' tickets while they held every lock exclusively.
