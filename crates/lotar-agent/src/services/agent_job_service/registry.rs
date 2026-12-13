@@ -208,7 +208,7 @@ pub(super) struct PendingJob {
 impl PendingJob {
     /// The prompt from the ticket as it is now: a job can wait in the queue
     /// for hours, and its title, ticket context and comments change meanwhile
-    /// (DEV-870). The job keeps the settings it was queued with. When the
+    /// (DEV-870). Its settings are [`PendingJob::current_profile`]'s. When the
     /// ticket or instructions can't be read, the prompt built at create.
     /// Returns the prompt and the request text with the current title.
     pub(super) fn current_prompt(&self) -> (JobPrompt, String) {
@@ -225,6 +225,39 @@ impl PendingJob {
         TaskService::get(&storage, &self.ticket_id, None)
             .and_then(|task| inputs.build(&task, &self.request))
             .unwrap_or_else(|_| (self.prompt.clone(), self.user_prompt.clone()))
+    }
+
+    /// The job's config, profile and runner as they are now (DEV-1381): a
+    /// job can wait in `lotar serve`'s memory for hours, and meanwhile its
+    /// profile moves to another runner, model or usage fallback, or `lotar
+    /// trust` lets it run. Resolved as the job's start resolves them: the
+    /// run's own settings in `req` win over the profile, and the profile
+    /// keeps off the ticket's fix provider (`avoid_author`, DEV-1368).
+    /// `configs` holds the configs a dispatch round read already. `None`
+    /// keeps the settings it was queued with: the config or profile no
+    /// longer resolves, or no provider is left.
+    pub(super) fn current_profile(
+        &self,
+        req: &AgentJobCreateRequest,
+        queued: Option<&AgentQueueEntry>,
+        configs: &mut HashMap<std::path::PathBuf, Option<ResolvedConfig>>,
+    ) -> Option<(ResolvedConfig, AgentProfileDetail, AgentRunnerKind)> {
+        let project = crate::storage::TaskId::parse(&self.ticket_id).ok()?.project;
+        let config = configs
+            .entry(self.tasks_dir.join(&project))
+            .or_insert_with(|| crate::config::resolution::config_for_project(&self.tasks_dir, Some(&project)).ok())
+            .clone()?;
+        let mut profile = resolve_queued_profile(&config, req, queued).ok()?;
+        ensure_profile_trusted(&self.tasks_dir, req).ok()?;
+        let t3_default = if avoids_ticket_author(&self.tasks_dir, &self.ticket_id, &profile) {
+            queued.and_then(|entry| entry.t3_default.clone()).or_else(|| t3_default_for_holds(&self.tasks_dir, &profile, &[], true))
+        } else {
+            None
+        };
+        let run_provider = queued.map_or(req.provider.as_deref(), |entry| entry.provider.as_deref());
+        route_profile(&self.tasks_dir, &self.ticket_id, &mut profile, t3_default.as_ref(), self.agent.as_deref(), non_blank(run_provider).is_some()).ok()?;
+        let runner_kind = profile.runner.parse::<AgentRunnerKind>().ok()?;
+        Some((config, profile, runner_kind))
     }
 }
 

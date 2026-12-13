@@ -1,14 +1,14 @@
 title: Config's Scope YAML box runs about 30 px past its card's right edge
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T07:34:37.836546+00:00
-modified: 2026-12-13T09:08:18.467453+00:00
+modified: 2026-12-13T09:12:06.938275+00:00
 relationships:
   related:
   - DEV-1366
+  - DEV-1347
 comments:
 - date: 2026-12-13T07:43:34.449518+00:00
   author: claude
@@ -79,6 +79,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089835914, on `18e10c058752` before a clean rebase'
+- date: 2026-12-13T09:11:59.031030+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.16, whose release ticket DEV-1347 runs the live check.
+  report:
+    commits:
+    - hash: b6642e3ffa39b902fef9c6a66716a29d9c5e6687
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.16 (DEV-1347)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A91ab8b76fa155b98fb1fb1ce7d74f11b4c7a314b49079b11a855664d6d3a50b6
 - attachment: after-config-automation-1440-dark.19a2d380396eb6842b50efb5fac49c31.webp
@@ -93,6 +103,8 @@ references:
 - attachment: before-config-automation-1920-light.0cb48c60a5159134eb123574d1aaadf3.webp
 - attachment: before-config-automation-390-dark.404fe0a446e158871708187999ac7077.webp
 - attachment: before-config-automation-390-light.f4b6213d7c73f3a34a55720939e60ee4.webp
+releases:
+- 30
 description: |-
   Found reviewing DEV-1366 (also in its before screenshots): in Config > Automation > Advanced YAML, the Scope YAML and Effective rules textareas stick out past the card's right edge at every width.
 
@@ -107,7 +119,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-13T07:34:38.240896+00:00
   actor: claude
@@ -234,3 +245,36 @@ history:
   - field: tags
     old: web-ui, ui
     new: web-ui, ui, live-pending
+- at: 2026-12-13T09:11:58.660844+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#30'
+- at: 2026-12-13T09:11:59.273591+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347"]}'
+- at: 2026-12-13T09:11:59.769679+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-13T09:12:00.675699+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T09:12:06.493113+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T09:12:06.938275+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui

@@ -354,12 +354,6 @@ pub(in crate::services) fn canonical_provider(provider: &str) -> &str {
     if provider == "claudeAgent" { "claude" } else { provider }
 }
 
-/// How long a review waits for its own provider's usage hold before it
-/// runs on its profile's usage fallback: a shorter hold keeps the review on
-/// the model it was meant for (DEV-986); a longer one doesn't pile reviews
-/// up for the hold's last hours (DEV-1371).
-pub(super) const REVIEW_FALLBACK_AFTER: SignedDuration = SignedDuration::from_hours(2);
-
 /// The usage fallback entry a job moves to, and why (DEV-1085).
 #[derive(Debug, Default)]
 pub(in crate::services) struct FallbackChoice {
@@ -399,11 +393,10 @@ pub(super) fn fallback_provider(profile: &AgentProfileDetail, entry: &crate::con
 /// job's own provider, `waits.kept_off` (the job's run on it hit its usage limit,
 /// DEV-1092), a usage or login hold holds its provider (its hold of the
 /// job's quota function too, DEV-1010), or that provider has no free slot.
-/// A review moves off a hold only when it ends more than
-/// `REVIEW_FALLBACK_AFTER` from now, or its agent didn't start its session (DEV-1177); off a full
-/// provider at once.
+/// A review moves at once too, however long the hold (DEV-1381): it only
+/// keeps off the fix's provider, which [`avoid_author`] took out of the
+/// entries before.
 pub(super) fn provider_fallback(
-    tasks_dir: &std::path::Path,
     req: &AgentJobCreateRequest,
     profile: &AgentProfileDetail,
     scope: &JobScope,
@@ -424,19 +417,11 @@ pub(super) fn provider_fallback(
         .map(|pause| time::parse_rfc3339(&pause.next_try_at).unwrap_or(Timestamp::MAX))
         .chain(own_wait)
         .max();
-    // A provider whose agent didn't start its session fails a review too (DEV-1177).
+    // The reason names a provider whose agent didn't start its session (DEV-1177).
     let start_failed = pauses.iter().any(|pause| pause.start_failed && pause.holds(scope));
     let full = slots.and_then(|slots| slots.full(&scope.provider));
     let why = match (held_until, &full) {
         (Some(until), _) => {
-            // If the ticket cannot be read, its stage cannot authorize fallback.
-            let Ok(task) = TaskService::get(&Storage::new(tasks_dir), &req.ticket_id, None) else {
-                return FallbackChoice::default();
-            };
-            let review = review_stage_or_profile(task.status.as_str(), req.agent.as_deref());
-            if review && !start_failed && until.duration_since(Timestamp::now()) <= REVIEW_FALLBACK_AFTER {
-                return FallbackChoice::default();
-            }
             if start_failed {
                 format!("{} didn't start its session, held until {}", scope.provider, until.to_rfc3339())
             } else if until == Timestamp::MAX {
@@ -489,7 +474,7 @@ pub(super) fn skipped_fallbacks(registry: &JobRegistry, job_id: &str, pauses: &[
     }
     let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
     let slots = crate::services::provider_gate::ProviderSlots::read(&pending.tasks_dir, &own_providers(registry));
-    provider_fallback(&pending.tasks_dir, req, &profile, &scope, pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)).skipped
+    provider_fallback(req, &profile, &scope, pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)).skipped
 }
 
 /// The job log's note when the queue moved the job to its profile's usage

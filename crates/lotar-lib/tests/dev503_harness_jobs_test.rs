@@ -649,12 +649,11 @@ fn a_profile_command_starts_the_agent_with_its_args() {
     harness.run(&[]).success().stdout(predicate::str::contains("Own agent, from the profile, 1"));
 }
 
-/// DEV-986: a review profile on codex, with a codex program of its own and a claude usage fallback. Under a two-hour
-/// codex hold the worker starts nothing; under a week's hold it runs the review on the claude agent, not the profile's
-/// codex program, in a fresh session, and the job's record and log say so. A run that names claude itself is no
-/// fallback.
+/// DEV-986, DEV-1381: a review profile on codex, with a codex program of its own and a claude usage fallback. Under a
+/// two-hour codex hold the worker runs the review at once on the claude agent, not the profile's codex program, in a
+/// fresh session, and the job's record and log say so. A run that names claude itself is no fallback.
 #[test]
-fn a_review_held_a_week_runs_on_its_claude_fallback() {
+fn a_held_review_runs_on_its_claude_fallback() {
     let harness = harness("", &[]);
     let root = harness.root().to_path_buf();
     let fake = root.join("fake-acp.sh");
@@ -682,7 +681,7 @@ fn a_review_held_a_week_runs_on_its_claude_fallback() {
 
     cli(&["agent", "queue", "hold", "codex", "--until", &after(2)]);
     cli(&["agent", "run", "TEST-1", "Review it", "--agent", "reviewer"]);
-    // The worker runs until the queue is empty: under the 2 h hold it keeps the review and starts nothing.
+    // The worker runs until the queue is empty.
     let mut worker = std::process::Command::new(crate::common::lotar_bin())
         .current_dir(&root)
         .args(["agent", "worker"])
@@ -690,15 +689,6 @@ fn a_review_held_a_week_runs_on_its_claude_fallback() {
         .env_remove("LOTAR_AGENT_QUEUE_DISABLE_WORKER")
         .spawn()
         .unwrap();
-    std::thread::sleep(Duration::from_secs(2));
-    let waited = harness.log();
-    if waited.contains("session/new") {
-        let _ = worker.kill();
-        panic!("a 2 h hold keeps the review for codex: {waited}");
-    }
-    assert!(worker.try_wait().unwrap().is_none(), "the worker waits for the held review");
-
-    cli(&["agent", "queue", "hold", "codex", "--until", &after(24 * 7)]);
     wait_for("the worker to run the review and exit", || worker.try_wait().unwrap().is_some());
     wait_for_jobs_to_end(&harness.fixtures.tasks_root);
     let log = harness.log();

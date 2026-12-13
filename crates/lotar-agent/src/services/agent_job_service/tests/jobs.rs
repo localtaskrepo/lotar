@@ -225,6 +225,55 @@ fn a_full_providers_wait_reason_names_each_skipped_usage_fallback_entry() {
     assert!(held.ends_with(&format!("; usage_fallback skipped codex (gpt-6.2-sol) {full}, antigravity (pro) {full}")), "{held}");
 }
 
+/// DEV-1381: a job waiting in this process's queue starts on its profile
+/// as the config says when it starts: a profile switched to another runner
+/// after the job was queued starts it on the new runner, without its old
+/// model.
+#[test]
+fn a_queued_job_starts_on_the_runner_its_profile_names_now() {
+    let tmp = tempfile::tempdir().unwrap();
+    let tasks_dir = tmp.path().join("main").join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    let config = |fix: &str| {
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            format!("default:\n  project: AJB\nagent:\n  worktree:\n    enabled: false\n  provider_gate:\n    max_parallel_jobs: 1\nagents:\n  fix:\n{fix}"),
+        )
+        .unwrap();
+    };
+    config("    runner: claude\n    model: opus\n");
+    Storage::new(&tasks_dir)
+        .add(&crate::storage::task::Task::new(tasks_dir.clone(), "Queued job".to_string(), crate::types::Priority::from("Medium")), "AJB", None)
+        .unwrap();
+    // SAFETY: test-local overrides (nextest runs each test in its own
+    // process): the queue directory, normal memory, trusted profiles.
+    unsafe {
+        std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+        std::env::set_var("LOTAR_MEMORY_READING", "normal");
+        std::env::set_var(crate::config::trust::TRUST_ALL_ENV, "1");
+    }
+    // Another repository's job fills claude's one slot.
+    let other = tmp.path().join("other").join(".tasks");
+    std::fs::create_dir_all(&other).unwrap();
+    let record: crate::services::agent_active_jobs::ActiveJob = serde_json::from_value(serde_json::json!({
+        "job_id": "job-claude", "ticket_id": "OTH-1", "runner": "claude", "provider": "claude",
+        "owner_pid": std::process::id(), "child_pid": 0, "started_at": time::now_rfc3339(),
+    }))
+    .unwrap();
+    crate::services::agent_active_jobs::register(&other, &record);
+
+    let request = AgentJobCreateRequest { agent: Some("fix".to_string()), runner: None, ..dev56_job_request("AJB-1") };
+    let job = AgentJobService::start_job_with_tasks_dir(request, &tasks_dir).unwrap();
+    assert_eq!((job.status.as_str(), job.runner.as_str()), ("queued", "claude"));
+    process_pending_queue();
+    assert_eq!(AgentJobService::get_job(&job.id).unwrap().status, "queued", "claude is full");
+
+    config("    runner: command\n    command: 'true'\n");
+    process_pending_queue();
+    let started = AgentJobService::get_job(&job.id).unwrap();
+    assert_eq!((started.runner.as_str(), started.model.as_deref()), ("command", None), "{started:?}");
+}
+
 /// DEV-978 review: a start reads the gates under the slot lock, so a
 /// hold another process records while the start waits for that lock
 /// keeps the job queued.

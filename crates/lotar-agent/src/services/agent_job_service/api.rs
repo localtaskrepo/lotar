@@ -145,7 +145,7 @@ impl AgentJobService {
         let resumes_thread = not_before.is_some() && headless_runner(&profile.runner).is_none();
         let own_wait = not_before.and_then(|at| time::parse_rfc3339(at).ok()).filter(|at| *at > Timestamp::now());
         let choice = if allow_fallback && !resumes_thread {
-            provider_fallback(tasks_dir, req, &profile, &scope, pauses, FallbackWaits { own_wait, kept_off }, slots)
+            provider_fallback(req, &profile, &scope, pauses, FallbackWaits { own_wait, kept_off }, slots)
         } else {
             FallbackChoice::default()
         };

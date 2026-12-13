@@ -1,11 +1,10 @@
 title: 'Flaky smoke: ''shows a job another process runs live from its log'' fails alone about 1 in 8 runs: the running row never gets stable to click'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T07:32:52.628663+00:00
-modified: 2026-12-13T07:45:41.124624+00:00
+modified: 2026-12-13T09:11:53.069798+00:00
 relationships:
   related:
   - DEV-1360
@@ -49,6 +48,43 @@ comments:
     - Reran the ticket check 20 times with `LOTAR_BINARY_PATH=/opt/homebrew/opt/lotar/bin/lotar`: 20 passed.
     - `prettier --check`, `oxlint` and `tsc -p smoke/tsconfig.json` all passed on the file. No UI change, so no screenshots needed. Full suites are left to the merge.
     - No findings, no tickets filed.
+- date: 2026-12-13T09:10:00.982926+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1378` is in `main`.
+
+    - Rebased `agent/DEV-1378` onto `main` (`c291068405cb`): `991117842a03`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `991117842a03`: https://github.com/localtaskrepo/lotar/actions/runs/49089827793
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1378` onto `main` (`b6642e3ffa39`): `ccc02c2b925a`
+    - The CI run passed on `991117842a03`, and the rebase onto `main` was clean: `ccc02c2b925a` landed without a new run
+    - Fast-forwarded `main` to `ccc02c2b925a`
+    - Amended the pending `.tasks` changes into the merged commit: `4ebb4bcc0d97`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[smoke:ui.agent-jobs live job of another process row detached]`
+  report:
+    commits:
+    - hash: a761773da
+      what: 'DEV-1376 config show: a profile''s written view leaves out keys written at their default'
+    - hash: b6642e3ff
+      what: DEV-1379 Config's Scope YAML box runs about 30 px past its card's right edge
+    - hash: 4ebb4bcc0
+      what: 'DEV-1378 Flaky smoke: ''shows a job another process runs live from its log'' fails alone about 1 in 8 runs: the running row never gets stable to click'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089827793, on `991117842a03` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089827793, on `991117842a03` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49089827793, on `991117842a03` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-13T09:11:44.564750+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A25e97ed6e6b68db6dc91ece4c6a0eb15a1d24fb3e96db83f753d9f3aaa32d85e
 description: |-
@@ -110,4 +146,33 @@ history:
     new: '@merge'
   - field: tags
     old: health, review-passed
+    new: health
+- at: 2026-12-13T09:10:02.382792+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-13T09:11:45.582325+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-13T09:11:47.160906+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-13T09:11:52.491863+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-13T09:11:53.069798+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
     new: health

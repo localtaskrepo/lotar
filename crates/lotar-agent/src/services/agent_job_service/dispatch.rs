@@ -33,13 +33,20 @@ pub(super) fn process_pending_queue() {
             // Whether a merge would wait for the check lock, asked once a
             // pass: the first merge asked keeps its place in the lock's line.
             let lock_looked = std::cell::Cell::new(None::<bool>);
+            // The profile, runner and fallbacks as the config says now, not
+            // as when the job was queued (DEV-1381).
+            let mut configs = HashMap::new();
             let next = registry.pending_queue.iter().enumerate().find_map(|(index, pending)| {
                 let pauses = AgentQueueService::pauses(&pending.tasks_dir);
-                let mut profile = pending.profile.clone();
-                if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, &pauses, pending.config.agent_provider_gate.max_parallel_jobs > 0) {
+                let state = registry.jobs.get(&pending.job_id);
+                let current = state
+                    .and_then(|state| pending.current_profile(state.request.as_ref()?, state.queue_entry.as_ref(), &mut configs))
+                    .unwrap_or_else(|| (pending.config.clone(), pending.profile.clone(), pending.runner_kind));
+                let (config, mut profile, runner_kind) = current;
+                if let Some(selection) = t3_default_for_holds(&pending.tasks_dir, &profile, &pauses, config.agent_provider_gate.max_parallel_jobs > 0) {
                     selection.apply(&mut profile);
                 }
-                let scope = JobScope { provider: job_provider(&profile), ..pending.scope.clone() };
+                let scope = JobScope { commits: job_commits_with(&config, &profile), provider: job_provider(&profile), ..pending.scope.clone() };
                 // A merge that would wait for the machine's check lock
                 // waits; one placed on an agent host below takes the
                 // host's lock instead, unless lotar's own merge runs
@@ -67,13 +74,11 @@ pub(super) fn process_pending_queue() {
                 // A `queue: first` job doesn't wait behind the claims of
                 // other `first` entries (DEV-1243).
                 slots.set_first(profile_first(&profile));
-                let choice = registry
-                    .jobs
-                    .get(&pending.job_id)
+                let choice = state
                     .and_then(|state| {
                         let kept_off = FallbackKeptOff::of(state.fallback_not_before.as_deref(), &state.fallback_limited);
                         let req = state.request.as_ref().filter(|_| kept_off != FallbackKeptOff::All)?;
-                        Some(provider_fallback(&pending.tasks_dir, req, &profile, &scope, &pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)))
+                        Some(provider_fallback(req, &profile, &scope, &pauses, FallbackWaits { own_wait: None, kept_off }, Some(&slots)))
                     })
                     .unwrap_or_default();
                 let fallback = choice.entry.map(|entry| (choice.why.unwrap_or_default(), entry));
@@ -87,7 +92,7 @@ pub(super) fn process_pending_queue() {
                 // A Mac held by memory or CPU starts the job only on its
                 // profile's agent host; a held disk keeps it waiting (DEV-978).
                 let place = || {
-                    let light = pending.profile.light && !pending.is_merge_job;
+                    let light = profile.light && !pending.is_merge_job;
                     let placed = if mac_held(&pending.tasks_dir, pending.is_merge_job, light) {
                         host_takes_held(&pending.tasks_dir, pending.is_merge_job, light)
                             && host_while_held(&pending.tasks_dir, &pending.ticket_id, pending.agent.as_deref(), &pending.job_id)
@@ -118,14 +123,16 @@ pub(super) fn process_pending_queue() {
                 if !starts || crate::services::agent_hosts::job_host(&pending.job_id).is_some() {
                     crate::services::provider_gate::release(&pending.tasks_dir, &pending.ticket_id, None);
                 }
-                starts.then_some((index, fallback, scope, profile))
+                starts.then_some((index, fallback, scope, (config, profile, runner_kind)))
             });
-            let Some((mut pending, fallback, scope, profile)) =
-                next.and_then(|(index, fallback, scope, profile)| Some((registry.pending_queue.remove(index)?, fallback, scope, profile)))
+            let Some((mut pending, fallback, scope, (config, profile, runner_kind))) =
+                next.and_then(|(index, fallback, scope, current)| Some((registry.pending_queue.remove(index)?, fallback, scope, current)))
             else {
                 break;
             };
+            pending.config = config;
             pending.profile = profile;
+            pending.runner_kind = runner_kind;
             if let Some((why, fallback)) = fallback {
                 if let Some(state) = registry.jobs.get_mut(&pending.job_id) {
                     if state.unrouted_request.is_none() {
@@ -147,6 +154,7 @@ pub(super) fn process_pending_queue() {
             if let Some(state) = registry.jobs.get_mut(&pending.job_id) {
                 state.record.runner = pending.runner_kind.as_str().to_string();
                 state.record.model = pending.profile.model.clone();
+                state.record.effort = pending.profile.effort.clone();
                 state.scope = scope;
             }
             unqueued.push((pending.tasks_dir.clone(), pending.job_id.clone()));
