@@ -1,17 +1,17 @@
 title: 'Bursts of tasks/list, export and values requests peak at 0.7–1 GB: each deep-clones every cached task'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T19:27:23.682214+00:00
-modified: 2026-12-14T13:29:36.376326+00:00
+modified: 2026-12-14T13:51:48.517017+00:00
 relationships:
   blocks:
   - DEV-1394
   related:
   - DEV-1387
   - DEV-1394
+  - DEV-1392
   parent: DEV-1335
 comments:
 - date: 2026-12-13T20:29:09.937235+00:00
@@ -72,8 +72,43 @@ comments:
     lotar's merge needs the merge agent: rebasing `agent/DEV-1391` onto `main` conflicts in `crates/lotar-core/src/storage/search.rs`; lotar aborted the rebase, `agent/DEV-1391` is unchanged.
   report:
     next: The merge agent takes over in a new session
+- date: 2026-12-14T13:50:06.102934+00:00
+  author: antigravity
+  text: |-
+    Merged `agent/DEV-1391` into `main` (`a4653fc08`) and pushed to `origin/main`.
+
+    - **Rebase & conflict:** rebased `b86c190c7` onto `main` (`72286e0bd`) as `2460f1532`, resolving the conflict in `crates/lotar-core/src/storage/search.rs` by keeping DEV-1387's `parse`/`remember`/`shared_task` refactor while having `load_task_file_shared_keyed` wrap `Self::parse` in `Arc::new` and pass `Arc::clone(&task)` to `Self::remember`.
+    - **Checks:** `node ~/Development/standards/scripts/worktree.ts create` and `cargo nextest run -p lotar-core storage::search` passed locally; full GitHub Actions QA run `49298389360` (`https://github.com/localtaskrepo/lotar/actions/runs/49298389360`) passed on `2460f1532`, and temporary branch `merge/DEV-1391` was deleted.
+    - **Landing & push:** fast-forwarded `main` to `2460f1532`, amended uncommitted `.tasks` changes into `a4653fc08`, and pushed `72286e0bd..a4653fc08` to `origin/main` (`repos.json` has `"push": true`).
+    - **Trust:** not needed (no `.tasks` rules or config files changed).
+  report:
+    commits:
+    - hash: a4653fc08
+      what: 'DEV-1391 Bursts of tasks/list, export and values requests peak at 0.7–1 GB: each deep-clones every cached task'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/49298389360
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/49298389360
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/49298389360
+- date: 2026-12-14T13:51:39.059431+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: a4653fc08f3627358d44a6bef3a1b662072b9d7c
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae7bb8646399efd357918249445c8a9e17744b641763e9477ae58e606e75f95c5
+releases:
+- 32
 description: |-
   Found 2026-12-13 by the DEV-1387 review. DEV-1387 removed the graph requests' re-parse; its fix comment measured the other bursts but left them open.
 
@@ -142,4 +177,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1394"]}'
+- at: 2026-12-14T13:50:23.620484+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend
+    new: backend, live-pending
+- at: 2026-12-14T13:51:38.487601+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T13:51:39.315171+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T13:51:39.968198+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-pending
+    new: backend, live-closing
+- at: 2026-12-14T13:51:41.578478+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T13:51:47.685578+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T13:51:48.517017+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: backend, live-closing
+    new: backend
 fix_provider: antigravity

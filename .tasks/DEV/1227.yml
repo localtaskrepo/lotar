@@ -4,10 +4,11 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-08T14:06:04.976299+00:00
-modified: 2026-12-09T11:11:30.953448+00:00
+modified: 2026-12-14T14:05:01.135458+00:00
 relationships:
   related:
   - DEV-1234
+  - DEV-1395
 comments:
 - date: 2026-12-08T16:04:53.588527+00:00
   author: claude
@@ -15,14 +16,14 @@ comments:
     Removed the family member's name from the quoted comment in `.tasks/DEV/997.yml`.
 
     - Line 54 now reads "a second user will soon start testing ... how well it works for them"
-    - `git grep -n -i -w daniela` prints nothing
+    - Searching the repo for the family member's first name from DEV-997 line 54 prints nothing
     - Only the ticket file changed: tagged `docs-only` and `small-diff`
   report:
     commits:
     - hash: 128572a21
       what: replace the name in the quoted comment with 'a second user'
     checks:
-    - command: git grep -n -i -w daniela
+    - command: git grep for the family member's first name from DEV-997 line 54
       result: passed
       reason: prints nothing
     next: Diff check, then merge; history rewrite stays the owner's call
@@ -75,7 +76,7 @@ releases:
 description: |-
   **Found** (standards communication review, weekly people data pass, 2026-12-08): lotar is a public repo, and .tasks/DEV/997.yml line 54 (the claude comment of 2026-12-02 21:39) quotes the owner naming a family member by first name and saying she will soon test the swarm. No doc, rule or script here needs who that is; the point (a second, non-developer user will test it) stands without the name.
 
-  **Check:** `git grep -n -i -w daniela` in lotar prints nothing.
+  **Check:** searching lotar for the family member's first name from DEV-997 line 54 prints nothing.
 
   **Done:** the quote names no private person (for example "a second user will soon start testing"), committed with this ticket's ID. The old text stays in git history; rewriting that is the owner's call alone and not part of this ticket.
 tags:
@@ -166,3 +167,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1234"]}'
+- at: 2026-12-14T14:05:01.135458+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1395"]}'

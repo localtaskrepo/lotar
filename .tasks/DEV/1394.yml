@@ -1,11 +1,11 @@
 title: 'Task defaults and member normalization are copied in three places: ensure_task_defaults, ListedTask, GraphTask'
-status: Blocked
+status: Reviewing
 priority: Low
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-antigravity'
 created: 2026-12-14T13:28:44.723839+00:00
-modified: 2026-12-14T13:30:05.127120+00:00
+modified: 2026-12-14T14:02:05.997097+00:00
 relationships:
   depends_on:
   - DEV-1391
@@ -19,8 +19,35 @@ comments:
 
     - `ListedTask::from_shared` and `GraphTask::new` currently exist only on branch `agent/DEV-1391` (`b86c190c7`), not yet on `main` (`DEV-1391` is in `Merging`).
     - Added `depends-on DEV-1391` and tagged `waits`; will continue in this thread once `DEV-1391` is done.
+- date: 2026-12-14T14:01:44.061451+00:00
+  author: antigravity
+  text: |-
+    Unified task defaults, `@`-member normalization, and shared query view trait impls across `ensure_task_defaults`, `ListedTask`, and relationship graph projections.
+
+    - Extracted `TaskDefaults::compute` in `crates/lotar-tasks/src/services/task_service.rs`; `TaskService::ensure_task_defaults`, `ListedTask::from_shared`, and `TaskView::borrowed` all use it.
+    - Replaced duplicated `ListedTask` and `GraphTask` trait impls with one generic `TaskView<T, E = ()>` implementing `Searchable`, `TaskFilterSource`, `TaskSortFields`, and `TaskQueryView` (`crates/lotar-tasks/src/services/task_service.rs`, `crates/lotar-tasks/src/services/task_query.rs`).
+    - Removed `GraphTask` from `crates/lotar-tasks/src/services/relationships.rs` (now uses `TaskView::borrowed(&Task)` with `()` metadata and `graph_task_summary`) and updated `crates/lotar-lib/src/routes/tasks.rs` accessors.
+    - Added unit test `defaults_and_member_normalization_agree_across_ensure_list_and_graph_views`; `npm run lint` and 103 targeted nextest tests (including DEV-1391 Arc reuse tests and relationship graph tests) passed.
+    - Committed `18209d020` on `agent/DEV-1394`. No durable guidance finding.
+  report:
+    commits:
+    - hash: 18209d020
+      what: unify TaskDefaults::compute and shared TaskView<T, E> across ensure_task_defaults, ListedTask, and relationship graph
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace --no-fail-fast -E 'test(search_shared_reuses_parse_cache_arcs) | test(run_shared_matches_run_and_reuses_cached_arcs) | test(defaults_and_member_normalization_agree_across_ensure_list_and_graph_views) | test(services::relationships::) | test(dev15_relationships_cli_test)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: targeted checks per fix job policy; merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: backend-only refactor; merge runs full suites
+    next: Review and merge branch agent/DEV-1394
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfc11632dbfe83d3cb3f3beb4ccff7b13c48726f302f7ed5854bff5b30134f67
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A223ec35188812095cf9a7bebecfed9215d12cf611d95cc45390615fef4639fbb
 description: |-
   Found 2026-12-14 by the DEV-1391 review.
 
@@ -37,7 +64,6 @@ description: |-
   - [ ] The DEV-1391 tests (`search_shared_reuses_parse_cache_arcs`, `run_shared_matches_run_and_reuses_cached_arcs`) and the relationship graph tests still pass.
 tags:
 - backend
-- waits
 history:
 - at: 2026-12-14T13:28:46.164002+00:00
   actor: claude
@@ -72,4 +98,27 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-14T13:51:43.867935+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: backend, waits
+    new: backend
+- at: 2026-12-14T13:51:50.964912+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A223ec35188812095cf9a7bebecfed9215d12cf611d95cc45390615fef4639fbb
+- at: 2026-12-14T14:02:05.997097+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-antigravity'
 fix_provider: antigravity

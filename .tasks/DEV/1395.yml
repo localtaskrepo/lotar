@@ -1,0 +1,220 @@
+title: Personal data in .tasks/DEV/1227.yml
+status: InProgress
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-14T14:05:00.533818+00:00
+modified: 2026-12-14T14:21:02.996931+00:00
+relationships:
+  related:
+  - DEV-1227
+  - DEV-997
+comments:
+- date: 2026-12-14T14:06:03.567521+00:00
+  author: antigravity
+  text: |-
+    Removed the private first name from the three check lines in `.tasks/DEV/1227.yml`.
+
+    - Reworded lines 18, 25, and 78 in `.tasks/DEV/1227.yml` to describe the check ("the family member's first name from DEV-997 line 54") instead of naming the person
+    - Committed as `d82ae3d39` on `agent/DEV-1395`
+    - `grep -n 'git grep -n -i -w' .tasks/DEV/1227.yml` prints nothing and `lotar show DEV-1227 --brief` parses cleanly
+    - `git merge-tree --write-tree main HEAD` is clean and `git log HEAD..main -- .tasks/DEV/1227.yml` shows no overlap
+    - Only `.tasks/DEV/1227.yml` changed: tagged `docs-only` and `small-diff`; left status and assignee for automation
+  report:
+    commits:
+    - hash: d82ae3d39
+      what: reword lines 18, 25, and 78 of .tasks/DEV/1227.yml without the private name
+    checks:
+    - command: grep -n 'git grep -n -i -w' .tasks/DEV/1227.yml
+      result: passed
+      reason: prints nothing
+    - command: lotar --tasks-dir /Volumes/Builds/worktrees/lotar/DEV-1395/.tasks show DEV-1227 --brief
+      result: passed
+      reason: YAML parses cleanly
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: clean merge, no overlap on .tasks/DEV/1227.yml
+    next: Diff check, then merge; history rewrite stays the owner's call
+- date: 2026-12-14T14:06:25.081457+00:00
+  author: automation
+  text: |-
+    Review: passed by the docs-only check, no review agent (STD-707): the merge's checks are the gate
+
+    - `.tasks/DEV/1227.yml`
+- date: 2026-12-14T14:16:18.765334+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: `git merge --ff-only agent/DEV-1395` in the main checkout refused: error: Your local changes to the following files would be overwritten by merge:\n\t.tasks/DEV/1227.yml\nPlease commit your changes or stash them before you merge.\nAborting.\n\n- Rebase onto `main` changed nothing (`d82ae3d390e4`)\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `d82ae3d390e4`: https://github.com/localtaskrepo/lotar/actions/runs/49304765552"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49304765552'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49304765552'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49304765552'
+    next: The merge agent takes over in a new session
+- date: 2026-12-14T14:17:20.187671+00:00
+  author: antigravity
+  text: |-
+    Blocked at merge step 4: `git -C /Users/mallox/Development/@localtaskrepo/lotar merge --ff-only agent/DEV-1395` is refused because `.tasks/DEV/1227.yml` has uncommitted local changes in the main checkout.
+
+    - `agent/DEV-1395` (`d82ae3d390e4`) is rebased on `main` (`a4653fc08`, already pushed to `origin/main`) and edits lines 18, 25, and 78 of `.tasks/DEV/1227.yml`.
+    - Main checkout's uncommitted diff on `.tasks/DEV/1227.yml` is LoTaR's reverse relationship entry (`related: DEV-1395`, updated `modified`, and `history` entry at lines 7, 11, and 170–174) — disjoint hunks, no textual conflict.
+    - Main checkout also has uncommitted changes in `.tasks/DEV/1391.yml`, `1392.yml`, `1394.yml`, `997.yml` and untracked `.tasks/DEV/1395.yml`.
+    - Per merge step 4, left the main checkout untouched (no stash, reset, checkout, or commit) and handing back.
+  report:
+    commits:
+    - hash: d82ae3d390e4
+      what: remove private first name from three check lines in .tasks/DEV/1227.yml
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: passed on CI on d82ae3d390e4 (https://github.com/localtaskrepo/lotar/actions/runs/49304765552)
+    - command: npm run -s test:agent
+      result: passed
+      reason: passed on CI on d82ae3d390e4 (https://github.com/localtaskrepo/lotar/actions/runs/49304765552)
+    - command: npm run -s smoke
+      result: passed
+      reason: passed on CI on d82ae3d390e4 (https://github.com/localtaskrepo/lotar/actions/runs/49304765552)
+    next: Choose how to land DEV-1395 around the uncommitted .tasks/DEV/1227.yml changes in the main checkout
+- date: 2026-12-14T14:17:26.126298+00:00
+  author: antigravity
+  text: |-
+    How should DEV-1395 land while .tasks/DEV/1227.yml has uncommitted LoTaR relationship changes in the main checkout?
+
+    Options:
+    - apply-in-main: Apply d82ae3d390e4's 3-line edit onto .tasks/DEV/1227.yml in main (keeping the DEV-1395 link) and commit .tasks/ as a DEV-1395 commit (recommended)
+    - commit-tasks-first: Commit the uncommitted .tasks/ files on main first, then rebase agent/DEV-1395, re-run CI, and fast-forward
+    - manual: Leave it for mallox to resolve manually in the main checkout
+  question:
+    options:
+    - key: apply-in-main
+      label: Apply d82ae3d390e4's 3-line edit onto .tasks/DEV/1227.yml in main (keeping the DEV-1395 link) and commit .tasks/ as a DEV-1395 commit
+    - key: commit-tasks-first
+      label: Commit the uncommitted .tasks/ files on main first, then rebase agent/DEV-1395, re-run CI, and fast-forward
+    - key: manual
+      label: Leave it for mallox to resolve manually in the main checkout
+    recommended: apply-in-main
+- date: 2026-12-14T14:20:53.486115+00:00
+  author: triage
+  text: |-
+    Answer: apply-in-main (Apply d82ae3d390e4's 3-line edit onto .tasks/DEV/1227.yml in main (keeping the DEV-1395 link) and commit .tasks/ as a DEV-1395 commit)
+
+    Fold the uncommitted .tasks/ state into the DEV-1395 commit in main (owner 2026-11-11/12, docs/decisions/2026-11-11-worktrees.md: lotar state changes go into the merged commit; owner 2026-12-09, docs/decisions/2026-12-09-obvious-questions.md: obvious technical merge questions don't wait for the owner). CI already passed on d82ae3d390e4 and the main checkout's only uncommitted changes are .tasks/ files with disjoint hunks on .tasks/DEV/1227.yml.
+  answer:
+    to: 2026-12-14T14:17:26.126298+00:00
+    choice:
+    - apply-in-main
+    note: 'Fold the uncommitted .tasks/ state into the DEV-1395 commit in main (owner 2026-11-11/12, docs/decisions/2026-11-11-worktrees.md: lotar state changes go into the merged commit; owner 2026-12-09, docs/decisions/2026-12-09-obvious-questions.md: obvious technical merge questions don''t wait for the owner). CI already passed on d82ae3d390e4 and the main checkout''s only uncommitted changes are .tasks/ files with disjoint hunks on .tasks/DEV/1227.yml.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd1b6c6d8928166528e6cfc4a5ad4008d40db0fd59a32b7215f5d25dced587fb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98931b1b1b2036e1e91b8826ac7700577211b6d553106c2f2a1ea70407a4fb0
+description: |-
+  **Found** (standards communication review, weekly people data pass, 2026-12-14): lotar is public, and DEV-1227, the fix for a family member's first name in DEV-997, repeats that first name in its own check command: the description's Check line and the fix comment's two check lines (lines 18, 25 and 78 of .tasks/DEV/1227.yml). The review that filed DEV-1227 wrote the name into its check; the fix agent copied it.
+
+  **Check:** `grep -n 'git grep -n -i -w' .tasks/DEV/1227.yml` prints nothing, and no line of the file names a private person. A new check, where one is needed, names the kind and place ("the family member's first name from DEV-997 line 54"), not the name.
+
+  **Done:** the three lines reworded without the name, committed with this ticket's ID. The old text stays in git history; a rewrite is the owner's call alone and not part of this ticket.
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: privacy:.tasks/DEV/1227.yml
+history:
+- at: 2026-12-14T14:05:01.135658+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1227","DEV-997"]}'
+- at: 2026-12-14T14:05:01.460211+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-14T14:05:07.846540+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T14:05:09.170769+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd1b6c6d8928166528e6cfc4a5ad4008d40db0fd59a32b7215f5d25dced587fb
+- at: 2026-12-14T14:05:55.743708+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health
+    new: health, docs-only, small-diff
+- at: 2026-12-14T14:06:20.677528+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-docs-after-antigravity'
+- at: 2026-12-14T14:06:26.261722+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, docs-only, small-diff
+    new: health, docs-only, small-diff, review-passed
+- at: 2026-12-14T14:06:27.283295+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-docs-after-antigravity'
+    new: '@merge'
+  - field: tags
+    old: health, docs-only, small-diff, review-passed
+    new: health, small-diff
+- at: 2026-12-14T14:18:46.336611+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-14T14:18:46.441597+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-14T14:18:46.555040+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff
+- at: 2026-12-14T14:20:54.880989+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-14T14:21:01.736946+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T14:21:02.996931+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98931b1b1b2036e1e91b8826ac7700577211b6d553106c2f2a1ea70407a4fb0
+fix_provider: antigravity
