@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-14T14:05:00.533818+00:00
-modified: 2026-12-14T18:03:14.202990+00:00
+modified: 2026-12-14T18:51:17.512662+00:00
 relationships:
   related:
   - DEV-1227
@@ -169,6 +169,9 @@ comments:
 - date: 2026-12-14T18:03:04.375486+00:00
   author: claude
   text: 'Done: `a68b373dd` is on `origin/main` and `grep -n ''git grep -n -i -w'' .tasks/DEV/1227.yml` prints nothing.'
+- date: 2026-12-14T18:51:17.512662+00:00
+  author: claude
+  text: 'Owner 2026-12-14 (chief of staff picker): first "push, and force push a new history that removes the name"; after the side effects (400 signed commits and 12 release tags since 12-02, 904 unique cloners in 14 days, about 3,400 commit-hash references in tickets, lotar commit checks, other clones) he chose "Don''t rewrite". No GitHub Support purge request ("No"). a68b373dd is pushed; the name is in no current file.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd1b6c6d8928166528e6cfc4a5ad4008d40db0fd59a32b7215f5d25dced587fb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98931b1b1b2036e1e91b8826ac7700577211b6d553106c2f2a1ea70407a4fb0

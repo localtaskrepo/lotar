@@ -1,16 +1,17 @@
 title: Board without a project in a one-project workspace asks its task queries twice
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-14T17:37:54.514778+00:00
-modified: 2026-12-14T18:12:22.338341+00:00
+modified: 2026-12-14T18:37:43.206509+00:00
 relationships:
   depends_on:
   - DEV-1355
   related:
   - DEV-1355
+  - DEV-1392
+  - DEV-1380
 comments:
 - date: 2026-12-14T17:39:03.055581+00:00
   author: claude
@@ -76,8 +77,47 @@ comments:
       result: passed
       reason: clean
     next: Merge agent/DEV-1396 into main
+- date: 2026-12-14T18:26:57.002186+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1396` is in `main`.
+
+    - Rebased `agent/DEV-1396` onto `main` (`cc4b77ebcac0`): `e2be85262746`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `e2be85262746`: https://github.com/localtaskrepo/lotar/actions/runs/49357406090
+    - Fast-forwarded `main` to `e2be85262746`
+    - Amended the pending `.tasks` changes into the merged commit: `e413e95e422a`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[board-requests:one-project-duplicate]`
+  report:
+    commits:
+    - hash: e413e95e4
+      what: DEV-1396 Board without a project in a one-project workspace asks its task queries twice
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49357406090'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49357406090'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49357406090'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-14T18:28:09.294477+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: e413e95e422ab38186c7d9f890bf0d958e00bb69
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe20455b75650a1f36fe892a36e96f29b1d3c356c3300e7991d5a60b3e15274c
+releases:
+- 32
 description: 'Found reviewing DEV-1355 (2026-12-14). In a workspace with only project DEMO, opening `/boards` (no ?project) sends `/api/tasks/list?project=DEMO&status=Done&sort_by=modified&limit=100` twice, and in the embedded build the open query (`query=-status=Done&limit=1000`) twice too. Main''s board asks once. Likely cause: `refreshBoardTasks` now awaits `boardDonePlan` before `getQuery(...).refresh()`, so the onMounted call and the `route.query.project` watcher (`view/pages/Board.vue:1698-1712`) no longer share one in-flight refresh. Check: seed one project (`npm run seed:test-tasks`), open `/boards`, count `/api/tasks/list` URLs; perf budget''s one-project board opens `?project=` directly so it doesn''t see this. Done when each URL is asked once, with a test.'
 tags:
 - web-ui
@@ -159,4 +199,48 @@ history:
   - field: tags
     old: web-ui, health, review-passed
     new: web-ui, health
+- at: 2026-12-14T18:26:57.834269+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, health
+    new: web-ui, health, live-pending
+- at: 2026-12-14T18:28:07.554856+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T18:28:09.613785+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T18:28:10.300455+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, health, live-pending
+    new: web-ui, health, live-closing
+- at: 2026-12-14T18:28:11.627848+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T18:28:17.081831+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T18:28:17.947759+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, health, live-closing
+    new: web-ui, health
+- at: 2026-12-14T18:37:43.206509+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1380"]}'
 fix_provider: claude

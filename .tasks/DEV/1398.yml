@@ -1,0 +1,68 @@
+title: Ship the W51 dependency updates (922edbd73)
+status: Done
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-14T18:32:30.134419+00:00
+modified: 2026-12-14T18:35:30.698473+00:00
+relationships:
+  related:
+  - DEV-1392
+comments:
+- date: 2026-12-14T18:32:37.158260+00:00
+  author: claude
+  text: 'Queued lotar for delivery: scripts/live.ts deploys its preview and checks its routes, then asks the owner before production deploys anything beyond DEV-1398.'
+- date: 2026-12-14T18:35:18.328907+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: 922edbd73b037e37ec36dff3dc1c5b181f74efc9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
+releases:
+- 32
+description: The W51 security pass (STD-977, https://standards.pyxzl.net/task/STD-977) pushed `922edbd73` (in-range Cargo and npm lockfile updates, Actions pins) to main; it touches the lotar release step's paths (Cargo.lock, package-lock.json). Queued with `scripts/live.ts --request`; it ships with the next patch release.
+history:
+- at: 2026-12-14T18:32:36.730755+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, live-step:lotar
+- at: 2026-12-14T18:32:36.896708+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Merging
+- at: 2026-12-14T18:35:13.619048+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T18:35:19.337013+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T18:35:20.614022+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending, live-step:lotar
+    new: live-step:lotar, live-closing
+- at: 2026-12-14T18:35:23.096991+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T18:35:30.698473+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-step:lotar, live-closing
+    new: ''

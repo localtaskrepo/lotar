@@ -11,6 +11,8 @@ const handlers = vi.hoisted(() => new Map<string, (event: MessageEvent) => void>
 
 vi.mock('../api/client', () => ({
     api: {
+        // A known project, so markdown would link its ticket IDs (DEV-1380).
+        listProjects: vi.fn(async () => ({ projects: [{ prefix: 'DEV', name: 'Development' }], total: 1 })),
         listAgentJobs: vi.fn(async () => ({
             jobs: [
                 {
@@ -166,6 +168,28 @@ vi.mock('../api/client', () => ({
                         starting: false,
                         waits_for:
                             'waiting for a free slot (1 of the global agent.worktree.max_parallel_jobs 1 running)',
+                    },
+                    // DEV-1380: a wait text with a code span, as the queue-worker hint has.
+                    {
+                        ticket_id: 'DEV-17',
+                        agent: 'fix',
+                        queued_at: '',
+                        attempts: 0,
+                        kind: 'fix',
+                        pinned: false,
+                        starting: false,
+                        waits_for: 'waiting for a queue worker: start one with `lotar agent worker`',
+                    },
+                    // DEV-1380: a plain wait text that names a ticket keeps it as text.
+                    {
+                        ticket_id: 'DEV-18',
+                        agent: 'fix',
+                        queued_at: '',
+                        attempts: 0,
+                        kind: 'fix',
+                        pinned: false,
+                        starting: false,
+                        waits_for: "waiting for the machine's check lock: the merge of DEV-1 starts before it",
                     },
                 ],
                 waiting_for_prerequisites: [],
@@ -478,6 +502,49 @@ describe('AgentActivityIndicator', () => {
         const sections = [...document.querySelectorAll('[data-testid="agent-activity-popover"] section')]
         expect(sections.map((section) => section.getAttribute('data-status'))).toEqual(['running', 'queued'])
         expect(sections[1]?.textContent).toContain('codex · gpt-5')
+        card.unmount()
+    })
+
+    // DEV-1380: the wait text is markdown, as on the Agents page; a running job shows none.
+    it("renders a queue entry's wait text as markdown", async () => {
+        const card = mount(AgentActivityIndicator, {
+            props: { taskId: 'DEV-17', label: true },
+            attachTo: document.body,
+        })
+        await flushPromises()
+        await card.get('[data-testid="agent-activity"]').trigger('click')
+        const waits = document.querySelector('[data-testid="agent-activity-popover"] .agent-activity-pop__waits')
+        // The muted style is scoped to the popover: it sits on a wrapper the popover renders itself.
+        expect(waits?.parentElement?.tagName).toBe('SECTION')
+        expect(waits?.querySelector('.markdown-content')).not.toBeNull()
+        expect(waits?.textContent.trim()).toBe('Waiting for a queue worker: start one with lotar agent worker')
+        expect(waits?.querySelector('code')?.textContent).toBe('lotar agent worker')
+        expect(waits?.textContent).not.toContain('`')
+        card.unmount()
+
+        const both = mount(AgentActivityIndicator, { props: { taskId: 'DEV-9', label: true }, attachTo: document.body })
+        await flushPromises()
+        await both.get('[data-testid="agent-activity"]').trigger('click')
+        const sections = [...document.querySelectorAll('[data-testid="agent-activity-popover"] section')]
+        expect(
+            sections.map((section) => section.querySelector('.agent-activity-pop__waits')?.textContent.trim()),
+        ).toEqual([undefined, "Waiting for its ticket's running job job-9"])
+        both.unmount()
+    })
+
+    // DEV-1380: markdown formatting only; a ticket ID in a wait text gets no link.
+    it('keeps a ticket ID in a wait text as plain text', async () => {
+        const card = mount(AgentActivityIndicator, {
+            props: { taskId: 'DEV-18', label: true },
+            attachTo: document.body,
+        })
+        await flushPromises()
+        await card.get('[data-testid="agent-activity"]').trigger('click')
+        const waits = document.querySelector('[data-testid="agent-activity-popover"] .agent-activity-pop__waits')
+        expect(waits?.textContent.trim()).toBe(
+            "Waiting for the machine's check lock: the merge of DEV-1 starts before it",
+        )
+        expect(waits?.querySelector('a')).toBeNull()
         card.unmount()
     })
 

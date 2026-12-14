@@ -59,8 +59,14 @@
           <p v-if="activity.warning" class="agent-activity-pop__text agent-activity-pop__text--asks">
             {{ activity.warning.label }}{{ activity.warning.text ? `: ${activity.warning.text}` : '' }}
           </p>
-          <div v-if="activity.status !== 'running' && activity.waitsFor" class="agent-activity-pop__muted">
-            {{ titleCase(activity.waitsFor) }}
+          <!-- Markdown, as on the Agents page: a hint names a command in a code span (DEV-1380). -->
+          <!-- A wrapper, as MarkdownContent has several roots and takes no scoped class. No automatic
+               links: a ticket ID in a wait text stays muted text, as before. -->
+          <div
+            v-if="activity.status !== 'running' && activity.waitsFor"
+            class="agent-activity-pop__muted agent-activity-pop__waits"
+          >
+            <MarkdownContent :source="titleCase(activity.waitsFor)" :task-references="false" :file-references="false" />
           </div>
           <div v-if="activity.messageAt" class="agent-activity-pop__muted">
             Last activity {{ relative(activity.messageAt) }}
@@ -83,6 +89,7 @@ import { formatDuration } from '../utils/agentJobs'
 import { formatDateTime, formatRelativeTime } from '../utils/date'
 import { titleCase } from '../utils/text'
 import IconGlyph from './IconGlyph.vue'
+import MarkdownContent from './MarkdownContent.vue'
 
 /**
  * Shows that an agent is working on, queued for or paused on a task (DEV-249,
@@ -428,6 +435,10 @@ onBeforeUnmount(close)
 .agent-activity-pop__muted {
   color: var(--color-muted);
   font-size: var(--text-xs, 0.75rem);
+}
+
+.agent-activity-pop__waits {
+  overflow-wrap: anywhere;
 }
 
 .agent-activity-pop__text {

@@ -797,8 +797,14 @@ async function loadTicket(id: string) {
 }
 
 // Automation moves the ticket right after a job event; read it again shortly after.
+// Cleared when the page closes, as its other timers are.
+const ticketTimers = new Set<ReturnType<typeof setTimeout>>()
 function refreshTicketSoon(id: string) {
-  setTimeout(() => void loadTicket(id), 400)
+  const timer = setTimeout(() => {
+    ticketTimers.delete(timer)
+    void loadTicket(id)
+  }, 400)
+  ticketTimers.add(timer)
 }
 
 function openRunDialog(prefill: { ticket?: string; agent?: string | null } = {}) {
@@ -1461,6 +1467,7 @@ onBeforeUnmount(() => {
   if (queueTimer) clearTimeout(queueTimer)
   if (traceTimer) clearTimeout(traceTimer)
   if (typingTimer) clearTimeout(typingTimer)
+  ticketTimers.forEach((timer) => clearTimeout(timer))
   sseUnsubscribers.splice(0).forEach((fn) => fn())
   sse?.close()
 })

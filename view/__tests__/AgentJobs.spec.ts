@@ -1164,6 +1164,22 @@ describe('AgentJobs log sequence join', () => {
 })
 
 describe('AgentJobs page context and actions', () => {
+    // DEV-1380: a ticket read due after a job event doesn't outlive the page (it reached the next test).
+    // Fake timers: no wall-clock wait, so the file stays out of the serial `wall-clock` group (DEV-785).
+    it('drops the ticket read a job event scheduled when the page closes', async () => {
+        const wrapper = await mountAgentJobs()
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+        try {
+            emitSse('agent_job_completed', { id: 'job-running', ticket_id: 'DEV-1', status: 'completed' })
+            wrapper.unmount()
+            vi.advanceTimersByTime(600)
+            await flushPromises()
+            expect(api.getTask).not.toHaveBeenCalled()
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
     it('shows each job in its section with its ticket, and the ticket status and assignee in the drawer', async () => {
         const wrapper = await mountAgentJobs()
         try {

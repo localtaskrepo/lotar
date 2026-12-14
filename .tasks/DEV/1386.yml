@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-14T18:13:57.290808+00:00
+modified: 2026-12-14T18:40:48.995541+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
@@ -208,6 +208,90 @@ comments:
     choice:
     - live-wait
     note: 'Same as DEV-1386 #9 (INBOX-3754) and DEV-1397 #10: v0.16.17 started at 2026-12-13 20:49Z (DEV-1390 #6), so the 1-day live check cannot run until after 2026-12-14 20:50Z, and the footprint target also waits on DEV-1387 (DEV-1392 / v0.16.18). Re-asked because step lotar moved to cc4b77ebc (STD-978); re-parking as Blocked with tag waits.'
+- date: 2026-12-14T18:28:21.209745+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `e6a9abaa9`, `step lotar` at `e413e95e4`.'
+- date: 2026-12-14T18:28:21.671668+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-14T18:29:18.080912+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Leave the live check open until the standards server has a full day of uptime.
+
+    - `lsof` confirms PID `15298` still serves port `19305`. `ps` showed 21 h 39 min of uptime at `2026-12-14 18:29Z`. The 24-hour threshold is `20:50Z`.
+    - Same answer as DEV-1386 #9 and #13. STD-978 tracks why changing the step revision to `e413e95e4` reopened it.
+    - The memory fix is tracked in DEV-1387 and waits for DEV-1392 (`v0.16.18`).
+  answer:
+    to: 2026-12-14T18:28:21.671668+00:00
+    choice:
+    - live-wait
+    note: |-
+      Leave the live check open until the standards server has a full day of uptime.
+
+      - `lsof` confirms PID `15298` still serves port `19305`. `ps` showed 21 h 39 min of uptime at `2026-12-14 18:29Z`. The 24-hour threshold is `20:50Z`.
+      - Same answer as DEV-1386 #9 and #13. STD-978 tracks why changing the step revision to `e413e95e4` reopened it.
+      - The memory fix is tracked in DEV-1387 and waits for DEV-1392 (`v0.16.18`).
+- date: 2026-12-14T18:36:30.056956+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `e6a9abaa9`, `step lotar` at `922edbd73`.'
+- date: 2026-12-14T18:36:32.459762+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-14T18:40:09.424257+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Leave the live check open until the standards server has a full day of uptime on v0.16.17.
+
+    - Same answer as DEV-1386 #9, #13 and #16 (INBOX-3754, INBOX-3768, INBOX-3770): `v0.16.17` started `2026-12-13 20:49Z` (DEV-1390 #6), so the 24-hour threshold is `2026-12-14 20:50Z` (over 2 h away).
+    - Re-asked because `step lotar` moved to `922edbd73` (tracked in `STD-978`).
+    - The memory peak fix is tracked in `DEV-1387`, waiting on `DEV-1392` (`v0.16.18`).
+    - Re-parking as Blocked with tag `waits` and cleared assignee.
+  answer:
+    to: 2026-12-14T18:36:32.459762+00:00
+    choice:
+    - live-wait
+    note: |-
+      Leave the live check open until the standards server has a full day of uptime on v0.16.17.
+
+      - Same answer as DEV-1386 #9, #13 and #16 (INBOX-3754, INBOX-3768, INBOX-3770): `v0.16.17` started `2026-12-13 20:49Z` (DEV-1390 #6), so the 24-hour threshold is `2026-12-14 20:50Z` (over 2 h away).
+      - Re-asked because `step lotar` moved to `922edbd73` (tracked in `STD-978`).
+      - The memory peak fix is tracked in `DEV-1387`, waiting on `DEV-1392` (`v0.16.18`).
+      - Re-parking as Blocked with tag `waits` and cleared assignee.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 releases:
@@ -412,6 +496,50 @@ history:
     old: HelpNeeded
     new: Blocked
 - at: 2026-12-14T18:13:57.290808+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-14T18:28:25.359125+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-14T18:28:26.678363+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-14T18:29:27.792307+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-14T18:29:45.746225+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-14T18:36:38.443345+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-14T18:36:39.354747+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-14T18:40:22.412548+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-14T18:40:48.995541+00:00
   actor: triage
   changes:
   - field: assignee
