@@ -94,7 +94,7 @@ jobs:
           shared-key: coverage-${{ runner.os }}
 
       - name: Install cargo-llvm-cov and cargo-nextest
-        uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+        uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
         with:
           tool: cargo-llvm-cov,nextest
 

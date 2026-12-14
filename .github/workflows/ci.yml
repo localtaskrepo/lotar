@@ -131,12 +131,12 @@ jobs:
         persist-credentials: false
 
     - name: Setup Rust toolchain
-      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       with:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
 
     - name: Install sccache
-      uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: sccache
 
@@ -242,13 +242,13 @@ jobs:
         persist-credentials: false
       
     - name: Install Rust toolchain
-      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       with:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
         components: rustfmt, clippy
         
     - name: Install sccache
-      uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: sccache
 
@@ -269,7 +269,7 @@ jobs:
         save-if: true
 
     - name: Install cargo-nextest
-      uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: nextest
 
@@ -310,7 +310,7 @@ jobs:
     # Dead dependencies and duplication (npm run lint:gates, DEV-1287): the
     # baselines are Cargo.toml's cargo-machete ignored lists and .jscpd.json.
     - name: Install cargo-machete
-      uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: cargo-machete
 
@@ -567,12 +567,12 @@ jobs:
         persist-credentials: false
 
     - name: Install Rust toolchain
-      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       with:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
 
     - name: Install sccache
-      uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: sccache
 
@@ -657,7 +657,7 @@ jobs:
         Pop-Location
 
     - name: Install cargo-nextest
-      uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: nextest
 
@@ -810,7 +810,7 @@ jobs:
         persist-credentials: false
 
     - name: Setup Rust toolchain
-      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       with:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
         targets: ${{ matrix.rust_target }}
@@ -895,12 +895,12 @@ jobs:
         persist-credentials: false
       
     - name: Install Rust toolchain
-      uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       with:
         toolchain: ${{ env.RUST_TOOLCHAIN }}
       
     - name: Install cargo-deny
-      uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: cargo-deny
 
@@ -925,7 +925,7 @@ jobs:
         persist-credentials: false
 
     - name: Install zizmor
-      uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+      uses: taiki-e/install-action@6b1983e84476c97f6b18dcdbcd440e2c7b9cb579 # v2.91.0
       with:
         tool: zizmor@1.33.1
 
