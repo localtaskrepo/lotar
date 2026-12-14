@@ -5,13 +5,15 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-14T21:54:50.107671+00:00
+modified: 2026-12-14T21:55:45.496179+00:00
 relationships:
   related:
   - DEV-1359
   - DEV-1355
   - DEV-1365
   - DEV-1373
+  - DEV-1364
+  - DEV-1399
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:26:00.330079+00:00
@@ -532,6 +534,29 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49399904822'
     next: The merge agent takes over in a new session
+- date: 2026-12-14T21:55:38.434080+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `7bfbdef2f` on GitHub.
+
+    - lotar's merge had fast-forwarded `main` to `c6fbb3b03` after CI passed; I didn't rerun the checks (same commit).
+    - Amended the pending `.tasks/DEV/1363.yml` change into the merged commit: `7bfbdef2f`.
+    - Pushed `a2bf8755a..7bfbdef2f`. That also pushed `6f1664a2b` (DEV-1364) and `d894846f4` (DEV-1399). Both tickets are Done.
+    - Trust: not needed. The merge changed no rules or config (`d894846f4..main` touches no automation/config file).
+  report:
+    commits:
+    - hash: 7bfbdef2f
+      what: DEV-1363 task list asks the server for one page of rows
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49399904822 on c6fbb3b03 (lotar's merge)
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49399904822 on c6fbb3b03 (lotar's merge)
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49399904822 on c6fbb3b03 (lotar's merge)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
 - attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
@@ -565,6 +590,7 @@ tags:
 - perf
 - ui
 - automation-limit-reached
+- live-pending
 history:
 - at: 2026-12-12T20:10:50.889781+00:00
   actor: claude
@@ -932,4 +958,15 @@ history:
   - field: tags
     old: web-ui, perf, ui, automation-limit-reached, review-passed
     new: web-ui, perf, ui, automation-limit-reached
+- at: 2026-12-14T21:55:38.932475+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1364","DEV-1399"]}'
+- at: 2026-12-14T21:55:45.496179+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, automation-limit-reached
+    new: web-ui, perf, ui, automation-limit-reached, live-pending
 fix_provider: claude

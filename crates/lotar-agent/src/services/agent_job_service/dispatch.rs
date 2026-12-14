@@ -185,18 +185,41 @@ pub(super) fn process_pending_queue() {
 }
 
 pub(super) static QUEUE_WATCHED: AtomicBool = AtomicBool::new(false);
+/// A job queued while the watch runs: look at once, not after the backoff.
+static QUEUE_WATCH_NUDGED: AtomicBool = AtomicBool::new(false);
 pub(super) const QUEUE_WATCH_INTERVAL: Duration = Duration::from_millis(500);
+/// A pass costs about 45 ms of CPU per waiting job (config, trust, provider
+/// ledger), so a queue that stays blocked, say by the memory gate, is looked
+/// at less often, up to this (DEV-1386).
+pub(super) const QUEUE_WATCH_MAX_INTERVAL: Duration = Duration::from_secs(5);
+
+/// The wait before the next pass: back to the shortest once the queue moved,
+/// else twice as long, up to the longest.
+pub(super) fn next_queue_watch_interval(interval: Duration, moved: bool) -> Duration {
+    if moved { QUEUE_WATCH_INTERVAL } else { (interval * 2).min(QUEUE_WATCH_MAX_INTERVAL) }
+}
 
 /// A job of another process frees a slot without telling this one: while
-/// jobs wait in this process's queue, look for a free slot (DEV-646).
+/// jobs wait in this process's queue, look for a free slot (DEV-646). This
+/// process's own job ends and newly queued jobs look at once.
 pub(super) fn watch_pending_queue() {
     if QUEUE_WATCHED.swap(true, Ordering::SeqCst) {
+        QUEUE_WATCH_NUDGED.store(true, Ordering::SeqCst);
         return;
     }
-    let waiting = || JOB_REGISTRY.lock().is_ok_and(|registry| !registry.pending_queue.is_empty());
+    let queued = || JOB_REGISTRY.lock().map(|registry| registry.pending_queue.len()).unwrap_or_default();
     thread::spawn(move || {
+        let mut interval = QUEUE_WATCH_INTERVAL;
+        let mut waited = Duration::ZERO;
         loop {
             thread::sleep(QUEUE_WATCH_INTERVAL);
+            waited += QUEUE_WATCH_INTERVAL;
+            let nudged = QUEUE_WATCH_NUDGED.swap(false, Ordering::SeqCst);
+            if waited < interval && !nudged {
+                continue;
+            }
+            waited = Duration::ZERO;
+            let before = queued();
             // Idle builds go before the disk gate holds, outside the lock (DEV-837).
             let disk_gated: HashSet<std::path::PathBuf> = JOB_REGISTRY
                 .lock()
@@ -206,12 +229,13 @@ pub(super) fn watch_pending_queue() {
                 crate::services::disk_gate::clean(&tasks_dir);
             }
             process_pending_queue();
-            if waiting() {
+            interval = next_queue_watch_interval(interval, nudged || queued() != before);
+            if queued() > 0 {
                 continue;
             }
             QUEUE_WATCHED.store(false, Ordering::SeqCst);
             // A job queued meanwhile found the watch still running.
-            if !waiting() || QUEUE_WATCHED.swap(true, Ordering::SeqCst) {
+            if queued() == 0 || QUEUE_WATCHED.swap(true, Ordering::SeqCst) {
                 return;
             }
         }

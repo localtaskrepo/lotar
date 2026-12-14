@@ -1262,3 +1262,17 @@ fn an_upgrade_exit_leaves_started_jobs_for_the_next_process() {
         "{events:?}"
     );
 }
+
+/// DEV-1386: a queue that stays blocked was looked at every 500 ms, each pass
+/// resolving every waiting job's config and rewriting the provider ledger.
+#[test]
+fn the_queue_watch_backs_off_while_nothing_starts_and_returns_once_the_queue_moves() {
+    let mut interval = QUEUE_WATCH_INTERVAL;
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        interval = next_queue_watch_interval(interval, false);
+        seen.push(interval.as_millis());
+    }
+    assert_eq!(seen, [1000, 2000, 4000, 5000, 5000, 5000]);
+    assert_eq!(next_queue_watch_interval(interval, true), QUEUE_WATCH_INTERVAL);
+}

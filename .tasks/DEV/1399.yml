@@ -5,10 +5,11 @@ type: Feature
 reporter: claude
 assignee: claude
 created: 2026-12-14T19:09:28.982163+00:00
-modified: 2026-12-14T19:16:20.341501+00:00
+modified: 2026-12-14T21:55:38.935201+00:00
 relationships:
   related:
   - DEV-1319
+  - DEV-1363
 comments:
 - date: 2026-12-14T19:16:20.033702+00:00
   author: claude
@@ -52,3 +53,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-14T21:55:38.935201+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1363"]}'
