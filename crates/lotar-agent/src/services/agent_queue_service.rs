@@ -4992,6 +4992,31 @@ mod tests {
         crate::services::agent_active_jobs::unregister(&other, "job-claude");
     }
 
+    /// DEV-1403: `reserve_window_hours` from the config lets a window that
+    /// resets soon use up its reserve; one resetting later stays held.
+    #[test]
+    fn dev1403_the_reserve_window_from_the_config_lets_a_window_near_its_reset_run() {
+        use crate::services::provider_usage::{UsageReading, record};
+        let dir = tempdir().unwrap();
+        let _queue = EnvGuard::set("LOTAR_AGENT_QUEUE_DIR", dir.path().to_str().unwrap());
+        let _worker = EnvGuard::set("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        let tasks_dir = codex_queue(dir.path(), 2, "  provider_gate:\n    max_used_percent: 95\n    reserve_window_hours: 24\n");
+        let reading = |resets_in: i64| UsageReading {
+            provider: "codex".into(),
+            account: None,
+            window: Some("seven_day".into()),
+            status: "allowed_warning".into(),
+            used_percent: Some(96.0),
+            resets_at: Some(jiff::Timestamp::now().saturating_add(jiff::SignedDuration::from_hours(resets_in)).unwrap().to_rfc3339()),
+            read_at: time::now_rfc3339(),
+            job_id: Some("job-1".into()),
+        };
+        record(reading(20));
+        assert!(AgentQueueService::pauses(&tasks_dir).is_empty(), "20 hours to the reset: no reserve");
+        record(reading(5 * 24));
+        assert_eq!(AgentQueueService::pauses(&tasks_dir).len(), 1, "5 days to the reset: the reserve holds");
+    }
+
     /// DEV-987: a fresh seven_day reading over the threshold holds new
     /// Codex jobs until the reset and sends those with a fallback to
     /// Claude; a review waits. A paused job's reading, with no percent,

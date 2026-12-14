@@ -849,11 +849,20 @@ pub struct AgentProviderGateConfig {
     /// window resets. 0 turns the hold off.
     #[serde(default = "default_provider_gate_max_used_percent")]
     pub max_used_percent: u8,
+    /// Within this many hours of a window's reset, `max_used_percent`
+    /// holds nothing: only 100% or a rejection does (DEV-1403). 0: the
+    /// reserve holds whatever the reset time.
+    #[serde(default)]
+    pub reserve_window_hours: u32,
 }
 
 impl Default for AgentProviderGateConfig {
     fn default() -> Self {
-        Self { max_parallel_jobs: default_provider_gate_max_parallel_jobs(), max_used_percent: default_provider_gate_max_used_percent() }
+        Self {
+            max_parallel_jobs: default_provider_gate_max_parallel_jobs(),
+            max_used_percent: default_provider_gate_max_used_percent(),
+            reserve_window_hours: 0,
+        }
     }
 }
 

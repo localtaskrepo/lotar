@@ -1,11 +1,11 @@
 title: 'Board of all projects: cards show their project'
-status: Reviewing
+status: Merging
 priority: High
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-14T21:42:35.906811+00:00
-modified: 2026-12-14T21:51:03.848650+00:00
+modified: 2026-12-14T21:57:16.850916+00:00
 comments:
 - date: 2026-12-14T21:44:18.236745+00:00
   author: claude
@@ -39,6 +39,30 @@ comments:
       result: not_run
       reason: the merge runs the full suites
     next: Review, then merge
+- date: 2026-12-14T21:57:05.201865+00:00
+  author: antigravity
+  text: |-
+    Review: passed — all-projects board cards show their project name, the all-projects Tasks list adds the Project column, and single-project views stay clean.
+
+    - **Diff & scope**: reviewed `3d6edf85d` (`12` files) against `main` (`d894846f4`), `DEV-1404` Done-when items, `docs/help/serve.md`, and `docs/help/preferences.md`. Everything requested is covered with no stray files or unrelated edits.
+    - **Checks rerun** (after `node ~/Development/standards/scripts/worktree.ts create`): `npm run lint:frontend`, `npm run lint:js` (`0` warnings/errors), `npx prettier --check` on all 12 changed files, and `npm run test:ui:agent -- useColumns BoardCardMeta Board TaskTable TasksList taskSort Calendar Sprints` (`29` files, `332` tests) all passed.
+    - **UI review**: inspected the fix agent's attached before/after screenshots (`board-*`, `board-single-after-*`, `list-*` in light/dark at `1920`/`1440`/`390`) and ran the built worktree frontend against `/opt/homebrew/opt/lotar/bin/lotar serve` on a scratch two-project workspace (`Quarter Inch Studio`, `Staff`). Verified our own after screenshots in light/dark at `1920`/`1440`/`390` (at `390`, **Fields** and **Columns** stay reachable via the header icon buttons), **Fields** toggle + reload persistence + reset on `/boards`, absence on `/boards?project=QIS` and `/?project=QIS`, and `Project` column sort (`aria-sort="ascending"`) on `/` with zero console or page errors.
+    - **Findings**: none; no follow-up tickets filed.
+  report:
+    commits:
+    - hash: 3d6edf85d
+      what: Project field on the all-projects board and list, docs, tests
+    checks:
+    - command: npm run lint:frontend
+      result: passed
+    - command: npm run lint:js
+      result: passed
+    - command: prettier --check (12 changed files)
+      result: passed
+    - command: npm run test:ui:agent -- useColumns BoardCardMeta Board TaskTable TasksList taskSort Calendar Sprints
+      result: passed
+    - command: live UI review (Playwright, light/dark, 1920/1440/390)
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722e58ab67feefa30d4c0e27cf7039cff4950a787491390d80237a883ff386ef
 - attachment: board-after-dark-1440.e3beb965ab1ace4be19df98f55bdbe09.png
@@ -271,4 +295,22 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-14T21:57:05.427905+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-14T21:57:16.850916+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui
 fix_provider: claude

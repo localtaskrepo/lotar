@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-14T21:40:29.090774+00:00
+modified: 2026-12-14T21:56:12.232110+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
@@ -536,6 +536,39 @@ comments:
       result: not_run
       reason: merge runs full suites
     next: Merge, release, and run the 24 h live check on the standards server
+- date: 2026-12-14T21:56:12.232110+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1386` is in `main`.
+
+    - Rebase onto `main` changed nothing (`eac920ad6218`)
+    - Waited 29 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `eac920ad6218`: https://github.com/localtaskrepo/lotar/actions/runs/49400095121
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1386` onto `main` (`7bfbdef2f484`): `4ea30cb0cb4b`
+    - The CI run passed on `eac920ad6218`, and the rebase onto `main` was clean: `4ea30cb0cb4b` landed without a new run
+    - Fast-forwarded `main` to `4ea30cb0cb4b`
+    - Amended the pending `.tasks` changes into the merged commit: `80fc1e823e1a`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[live:DEV-1340]`
+  report:
+    commits:
+    - hash: 7bfbdef2f
+      what: 'DEV-1363 All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
+    - hash: 80fc1e823
+      what: 'DEV-1386 DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49400095121, on `eac920ad6218` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49400095121, on `eac920ad6218` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49400095121, on `eac920ad6218` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A108d2a387aa6b207b80ac5b6ce4530c177827bb8fff9345893fc227171d3a59d

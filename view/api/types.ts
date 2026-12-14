@@ -1534,6 +1534,8 @@ export interface AgentProviderGateConfig {
     max_parallel_jobs: number
     /** A fresh usage reading at or over this percent holds the provider; 0: off. */
     max_used_percent: number
+    /** Within this many hours of a window's reset only 100% or a rejection holds the provider (DEV-1403); 0: the reserve always holds. */
+    reserve_window_hours: number
 }
 
 /** `agent.hosts.<name>` (DEV-901, the user's home config only): a second machine T3 jobs run on over ssh. */
