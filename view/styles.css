@@ -702,37 +702,6 @@ main.container {
 	min-width: 0;
 }
 
-/* Sidebar toggle (DEV-1319): folds the sidebar into an icon strip and back. */
-.sidebar-toggle {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	margin-top: var(--space-2);
-	padding: 0.3rem var(--space-2);
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: none;
-	color: var(--topbar-muted);
-	font: inherit;
-	font-size: var(--text-xs);
-	cursor: pointer;
-}
-
-.sidebar-toggle:hover {
-	background: color-mix(in oklab, var(--topbar-fg) 7%, transparent);
-	color: var(--topbar-fg);
-}
-
-.sidebar-toggle:focus-visible {
-	outline: none;
-	box-shadow: var(--focus-ring);
-}
-
-.sidebar-toggle__icon {
-	width: 1rem;
-	height: 1rem;
-}
-
 /* The collapsed sidebar: a strip of icons, the pages take the freed width. */
 .app-shell--collapsed {
 	grid-template-columns: 3.75rem minmax(0, 1fr);
@@ -768,8 +737,7 @@ main.container {
 	padding: var(--space-2);
 }
 
-.app-shell--collapsed .nav__version,
-.app-shell--collapsed .sidebar-toggle__label {
+.app-shell--collapsed .nav__version {
 	display: none;
 }
 

@@ -3,12 +3,14 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand-group">
-          <a
+          <!-- In the sidebar the logo folds and unfolds it (DEV-1399); the top bar
+               has no sidebar, so there it links home. -->
+          <component
+            :is="topbarNav ? 'a' : 'button'"
             class="brand"
             :class="{ 'brand--custom': brandIsCustom }"
-            href="/"
-            :aria-label="`${appName} home`"
-            @click.prevent="go('/')"
+            v-bind="brandAttrs"
+            @click="onBrandClick"
           >
             <!-- The collapsed sidebar has room for the app icon only (DEV-1319). -->
             <img
@@ -32,7 +34,7 @@
               <img class="brand__logo brand__logo--dark" :src="logoDark" alt="" width="574" height="152" />
             </template>
             <span class="brand__name" :class="{ 'brand__name--visible': branding.name }">{{ appName }}</span>
-          </a>
+          </component>
           <div class="topbar-actions">
             <UiButton
               variant="ghost"
@@ -90,20 +92,6 @@
           </button>
           <small class="nav__version muted">LoTaR v{{ version }}</small>
         </nav>
-        <button
-          v-if="!topbarNav"
-          type="button"
-          class="sidebar-toggle"
-          data-testid="sidebar-toggle"
-          aria-controls="main-nav"
-          :aria-expanded="sidebarCollapsed ? 'false' : 'true'"
-          :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-          :title="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
-          @click="toggleSidebar"
-        >
-          <IconGlyph :name="sidebarCollapsed ? 'chevron-right' : 'chevron-left'" class="sidebar-toggle__icon" />
-          <span class="sidebar-toggle__label">Collapse</span>
-        </button>
       </div>
     </header>
     <main class="container">
@@ -302,6 +290,26 @@ const sidebarCollapsed = computed(() => !topbarNav.value && collapsedPreference.
 function toggleSidebar() {
   collapsedPreference.value = !collapsedPreference.value
   storeSidebarCollapsedPreference(collapsedPreference.value)
+}
+const brandAttrs = computed(() => {
+  if (topbarNav.value) return { href: '/', 'aria-label': `${appName.value} home` }
+  const label = sidebarCollapsed.value ? 'Expand sidebar' : 'Collapse sidebar'
+  return {
+    type: 'button',
+    'data-testid': 'sidebar-toggle',
+    'aria-controls': 'main-nav',
+    'aria-expanded': sidebarCollapsed.value ? 'false' : 'true',
+    'aria-label': label,
+    title: label,
+  }
+})
+function onBrandClick(event: MouseEvent) {
+  if (!topbarNav.value) {
+    toggleSidebar()
+    return
+  }
+  event.preventDefault()
+  go('/')
 }
 
 // In the top bar the nav row scrolls sideways: keep the current page's link in view.
@@ -622,6 +630,22 @@ watch(
   display: inline-flex;
   flex-shrink: 0;
   text-decoration: none;
+}
+
+/* In the sidebar the logo is the button that folds it (DEV-1399). */
+button.brand {
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button.brand:hover {
+  background: color-mix(in oklab, var(--topbar-fg) 7%, transparent);
 }
 
 .brand:focus-visible {

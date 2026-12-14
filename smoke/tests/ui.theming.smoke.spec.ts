@@ -123,8 +123,9 @@ describe('UI theming and repository branding (DEV-218)', () => {
                     await expect(select).toContainText('Paper · Green ink');
                     await expect(select.locator('.theme-select__tag')).toHaveText('Configured');
                     await page.goto(`${server.url}/config`);
-                    const brand = page.locator('a.brand');
-                    await expect(brand).toHaveAttribute('aria-label', 'Acme Tracker home');
+                    // In the sidebar the logo is its fold button (DEV-1399).
+                    const brand = page.locator('header .brand');
+                    await expect(brand).toHaveAttribute('aria-label', 'Collapse sidebar');
                     await expect(brand.locator('.brand__name')).toHaveText('Acme Tracker');
                     await expect(brand.locator('img.brand__logo--light')).toHaveAttribute(
                         'src',

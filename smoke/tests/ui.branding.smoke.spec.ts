@@ -79,7 +79,7 @@ describe.concurrent('Embedded branding (DEV-100)', () => {
             try {
                 await withPage(`${server.url}/preferences?project=BRAND`, async (page) => {
                     await page.setViewportSize({ width: 1280, height: 900 });
-                    const home = page.getByRole('link', { name: 'LoTaR home', exact: true });
+                    const home = page.getByRole('button', { name: 'Collapse sidebar', exact: true });
                     const light = home.locator('.brand__logo--light');
                     const dark = home.locator('.brand__logo--dark');
                     for (const mode of [
@@ -108,8 +108,12 @@ describe.concurrent('Embedded branding (DEV-100)', () => {
                     await expect.poll(() => editor.locator('select').first().inputValue()).toBe('BRAND');
                     await editor.getByRole('button', { name: 'Close panel', exact: true }).click();
                     await editor.waitFor({ state: 'detached' });
+                    // The logo folds the sidebar and stays on the page (DEV-1399).
                     await home.click();
-                    await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+                    await expect
+                        .poll(() => page.getByRole('button', { name: 'Expand sidebar', exact: true }).isVisible())
+                        .toBe(true);
+                    expect(new URL(page.url()).pathname).toBe('/preferences');
                     expect(await workspace.listTaskFiles()).toEqual([]);
                 });
             } finally {

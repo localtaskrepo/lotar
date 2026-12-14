@@ -146,10 +146,15 @@ describe('App shell', () => {
     })
 
     // DEV-1319: the sidebar folds into icons, named by tooltip and aria-label.
+    // DEV-1399: the logo is the toggle; the sidebar has no other one.
     it('collapses the sidebar to icons and remembers it', async () => {
         localStorage.removeItem('lotar.preferences.layout.sidebarCollapsed')
         const wrapper = await mountApp('/insights')
         const toggle = wrapper.get('[data-testid="sidebar-toggle"]')
+        expect(toggle.element.tagName).toBe('BUTTON')
+        expect(toggle.classes()).toContain('brand')
+        expect(toggle.attributes('aria-label')).toBe('Collapse sidebar')
+        expect(wrapper.findAll('[aria-controls="main-nav"]')).toHaveLength(1)
         expect(toggle.attributes('aria-expanded')).toBe('true')
         expect(toggle.attributes('aria-controls')).toBe('main-nav')
         expect(wrapper.find('#main-nav').exists()).toBe(true)
@@ -161,6 +166,8 @@ describe('App shell', () => {
         expect(insights.attributes('aria-label')).toBe('Insights')
         expect(insights.attributes('title')).toBe('Insights')
         expect(localStorage.getItem('lotar.preferences.layout.sidebarCollapsed')).toBe('true')
+        // Folding the sidebar stays on the page.
+        expect(wrapper.vm.$router.currentRoute.value.path).toBe('/insights')
         wrapper.unmount()
 
         const reloaded = await mountApp('/insights')
@@ -182,6 +189,11 @@ describe('App shell', () => {
         expect(shell.classes()).toContain('app-shell--topbar')
         expect(shell.classes()).not.toContain('app-shell--collapsed')
         expect(wrapper.find('[data-testid="sidebar-toggle"]').exists()).toBe(false)
+        // Without a sidebar the logo links home.
+        const brand = wrapper.get('.brand')
+        expect(brand.element.tagName).toBe('A')
+        expect(brand.attributes('href')).toBe('/')
+        expect(brand.attributes('aria-expanded')).toBeUndefined()
         expect(localStorage.getItem('lotar.preferences.layout.navigation')).toBe('topbar')
         await wrapper.get('[data-testid="preferences-nav-layout"]').setValue('sidebar')
         await flushPromises()
@@ -205,11 +217,10 @@ describe('App shell', () => {
         wrapper.unmount()
     })
 
-    it('renders supplied light and dark branding with one accessible home link', async () => {
+    it('renders supplied light and dark branding in one accessible sidebar toggle', async () => {
         const wrapper = await mountApp('/insights')
-        const brand = wrapper.find('a.brand')
-        expect(brand.attributes('aria-label')).toBe('LoTaR home')
-        expect(brand.attributes('href')).toBe('/')
+        const brand = wrapper.get('.brand')
+        expect(brand.attributes('aria-label')).toBe('Collapse sidebar')
         expect(brand.findAll('img')).toHaveLength(2)
         expect(brand.find('.brand__logo--light').attributes('src')).toBe(logoLight)
         expect(brand.find('.brand__logo--dark').attributes('src')).toBe(logoDark)
@@ -218,18 +229,22 @@ describe('App shell', () => {
         wrapper.unmount()
     })
 
-    it('returns to Tasks through the branded home link', async () => {
+    it('returns to Tasks through the branded home link in the top bar', async () => {
+        localStorage.setItem('lotar.preferences.layout.navigation', 'topbar')
         const router = createTestRouter()
         await router.push('/insights')
         await router.isReady()
         const wrapper = mount(App, {
             global: { plugins: [router], stubs: { TaskPanelHost: true, ToastHost: true, ActivityDrawer: true } },
         })
-        await wrapper.find('a.brand').trigger('click')
+        const brand = wrapper.get('a.brand')
+        expect(brand.attributes('aria-label')).toBe('LoTaR home')
+        await brand.trigger('click')
         await router.isReady()
         await flushPromises()
         expect(router.currentRoute.value.path).toBe('/')
         wrapper.unmount()
+        localStorage.removeItem('lotar.preferences.layout.navigation')
     })
 
     it('renders nav links', async () => {
