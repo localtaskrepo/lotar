@@ -655,4 +655,31 @@ describe('AgentActivityIndicator', () => {
         expect(onDialog).not.toHaveBeenCalled()
         host.unmount()
     })
+
+    // DEV-1362: scrolling an unrelated container (e.g. the table behind a task panel) keeps the popover open;
+    // scrolling an ancestor that actually moves the badge closes it.
+    it('ignores scroll events on unrelated containers and closes when an ancestor scrolls', async () => {
+        const host = mount(
+            {
+                components: { AgentActivityIndicator },
+                template:
+                    '<div><div class="background-scroll"></div><div class="badge-scroll"><AgentActivityIndicator task-id="DEV-9" label /></div></div>',
+            },
+            { attachTo: document.body },
+        )
+        await flushPromises()
+        const pill = host.get('[data-testid="agent-activity"]')
+        await pill.trigger('click')
+        await flushPromises()
+        expect(document.querySelector('[data-testid="agent-activity-popover"]')).not.toBeNull()
+
+        host.get('.background-scroll').element.dispatchEvent(new Event('scroll'))
+        await flushPromises()
+        expect(document.querySelector('[data-testid="agent-activity-popover"]')).not.toBeNull()
+
+        host.get('.badge-scroll').element.dispatchEvent(new Event('scroll'))
+        await flushPromises()
+        expect(document.querySelector('[data-testid="agent-activity-popover"]')).toBeNull()
+        host.unmount()
+    })
 })

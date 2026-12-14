@@ -283,7 +283,11 @@ function onOutside(event: Event) {
 }
 
 function onScroll(event: Event) {
-  if (popover.value && event.target instanceof Node && popover.value.contains(event.target)) return
+  const target = event.target
+  if (popover.value && target instanceof Node && popover.value.contains(target)) return
+  const anchor = triggerElement()
+  // Only close when the scrolling container actually moves the badge (not e.g. a table behind a modal).
+  if (target instanceof Node && anchor && !target.contains(anchor)) return
   close()
 }
 

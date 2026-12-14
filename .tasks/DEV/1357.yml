@@ -1,11 +1,11 @@
 title: Codex job whose model the API refuses ends completed, exit 0, with no work
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-12T19:16:56.494058+00:00
-modified: 2026-12-14T17:46:15.413767+00:00
+modified: 2026-12-14T17:59:53.136288+00:00
 relationships:
   related:
   - DEV-1356
@@ -15,6 +15,7 @@ relationships:
   - DEV-1383
   - DEV-1389
   - DEV-1311
+  - DEV-1353
 comments:
 - date: 2026-12-12T19:22:21.198060+00:00
   author: claude
@@ -567,6 +568,32 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49349393295'
     next: The merge agent takes over in a new session
+- date: 2026-12-14T17:59:45.181436+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `3cb6a9055`.
+
+    - Rebase conflicts came from an old copy of the DEV-1353 commit (`df7a7dbca`). On `main` it was amended to `c89c21896`, which only changed `.tasks`. I dropped the old copy with `git rebase --onto main df7a7dbca`, which applied cleanly: `3f9b9de82`
+    - `worktree.ts create` ran fine. All CI jobs passed on `3f9b9de82`: run `49351900478`. I deleted `merge/DEV-1357` afterwards
+    - Fast-forwarded `main`, then amended the pending `.tasks` changes (other tickets too) into `3cb6a9055` and pushed `054a9f63e..3cb6a9055`
+    - No automation or config files changed, so no `lotar trust` was needed
+  report:
+    commits:
+    - hash: 3cb6a9055
+      what: DEV-1357 model-refused Codex/Claude turn fails the job as a failed start and counts against provider health
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 3f9b9de82 (same tree as 3cb6a9055 minus .tasks) https://github.com/localtaskrepo/lotar/actions/runs/49351900478
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/49351900478
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/49351900478
+    - command: lotar agent logs job-20261212T191613.035Z-138
+      result: not_run
+      reason: a log of a past job; it can't change after the fix, so rerunning it shows nothing new
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A330c2be7925e737b832712b296bcc41fef5948cb770d92f3a10bec7e9175987b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef3282019e7107ecc6eded320697469b4f74a3a3aa8bb616f396c333de83ceb0
@@ -583,10 +610,6 @@ description: |-
   A turn that ends on a provider error (model refused or not supported, no tool call, no reply) counts as failed, so the start-failure handling and fallback apply. A test covers the Codex refusal message.
 tags:
 - health
-- live-pending
-- review-returned
-- review-returned-twice
-- retry-fable
 custom_fields:
   finding: agent:codex-model-refused
 history:
@@ -930,4 +953,30 @@ history:
   - field: tags
     old: health, live-pending, review-returned, review-returned-twice, retry-fable, review-passed
     new: health, live-pending, review-returned, review-returned-twice, retry-fable
+- at: 2026-12-14T17:59:45.663044+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353"]}'
+- at: 2026-12-14T17:59:52.924204+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, live-pending, review-returned, review-returned-twice, retry-fable
+    new: health, live-pending
+- at: 2026-12-14T17:59:53.029648+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-14T17:59:53.136288+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health
 fix_provider: antigravity
