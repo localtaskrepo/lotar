@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
-import { withPage } from '../helpers/ui.js';
+import { loadedBoardCards, withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 // DEV-1355: the board loads 100 Done tickets per status; the rest (up to 100 more) is fetched at offset 100 and appended.
@@ -131,7 +131,7 @@ describe.concurrent('Board Done paging (DEV-1355)', () => {
                 await withPage(`${server.url}/boards?project=PG`, async (page) => {
                     await page.setViewportSize({ width: 1280, height: 900 });
                     const donePages = recordDonePages(page);
-                    const doneCards = () => page.locator('[data-status="Done"] article.task').count();
+                    const doneCards = () => loadedBoardCards(page.locator('[data-status="Done"]'));
                     await page.getByTestId('board-groupby').selectOption('assignee');
                     await expect.poll(doneCards).toBe(100);
                     const more = page.getByTestId('board-load-more');
@@ -171,11 +171,11 @@ describe.concurrent('Board Done paging (DEV-1355)', () => {
                     await page.reload();
                     await page.locator('.board-tab').filter({ hasText: 'Done' }).click();
                     const lane = page.locator('.board-compact__lane');
-                    await expect.poll(() => lane.locator('article.task').count()).toBe(100);
+                    await expect.poll(() => loadedBoardCards(lane)).toBe(100);
                     const more = page.getByTestId('board-load-more');
                     await expect.poll(() => more.textContent()).toContain('Show 30 more Done');
                     await more.click();
-                    await expect.poll(() => lane.locator('article.task').count()).toBe(DONE);
+                    await expect.poll(() => loadedBoardCards(lane)).toBe(DONE);
                     await expect.poll(() => more.count()).toBe(0);
                     await expect.poll(() => donePages.slice(-1)).toEqual(['100+30']);
                 });
@@ -218,7 +218,7 @@ describe.concurrent('Board Done paging (DEV-1355)', () => {
 
                     // Grouped, Closed shows the newest 100 across projects, then the next 100.
                     await page.getByTestId('board-groupby').selectOption('assignee');
-                    const closedCards = () => page.locator('[data-status="Closed"] article.task').count();
+                    const closedCards = () => loadedBoardCards(page.locator('[data-status="Closed"]'));
                     await expect.poll(closedCards).toBe(100);
                     const next = page.locator('[data-testid="board-load-more"][data-status="Closed"]');
                     await expect.poll(() => next.textContent()).toContain('Show 100 more Closed');

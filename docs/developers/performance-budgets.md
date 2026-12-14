@@ -80,6 +80,11 @@ The spec then starts `lotar serve` and:
   and that no URL was asked for twice in that time;
 - counts the done tickets the board's `/api/tasks/list` answers carry: at most
   one page of 100 per done status, not all of them (DEV-1355).
+- for the board of all projects, flat and grouped into priority swimlanes,
+  records the main thread's long tasks while it loads: the longest (200 ms) and
+  the total blocking time, each task's time over 50 ms summed (500 ms), so the
+  page doesn't freeze (DEV-1400). A page's `storage` entries are set in
+  `localStorage` before it opens (`null` removes the key).
 
 The page table and the measuring live in `smoke/helpers/perf-pages.ts`.
 `smoke/tests/perf.page-gate.smoke.spec.ts` checks the gate on a small folder:
@@ -87,7 +92,7 @@ for Sync, Scan and Config it fails the data answer (the page must fail, and no
 `data` element may show) and delays it 1.5 s (first data must wait for it).
 
 Each budget in the spec's `ENDPOINTS` and `PAGES` tables is the target of the
-ticket that set it (DEV-1336..1339, DEV-1335, DEV-1359, DEV-1366). Times get a
+ticket that set it (DEV-1336..1339, DEV-1335, DEV-1359, DEV-1366, DEV-1400). Times get a
 2x margin (`TIME_MARGIN`) for slow runners and are enforced only in CI: `CI=true` (GitHub
 Actions sets it) and a release binary. Elsewhere, such as a local `npm run smoke`
 on a loaded machine or a debug build, the spec reports times without failing on

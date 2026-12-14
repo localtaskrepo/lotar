@@ -5,8 +5,10 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-14T18:03:46.992718+00:00
+modified: 2026-12-14T19:16:37.752193+00:00
 relationships:
+  depends_on:
+  - DEV-1392
   blocks:
   - DEV-1372
   - DEV-1375
@@ -21,6 +23,7 @@ relationships:
   - DEV-1382
   - DEV-1391
   - DEV-1393
+  - DEV-1360
 comments:
 - date: 2026-12-12T19:23:09.540162+00:00
   author: claude
@@ -562,6 +565,33 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49351471858'
     next: The merge agent takes over in a new session
+- date: 2026-12-14T19:15:10.087775+00:00
+  author: claude
+  text: |-
+    Merged into `main` as `2cf6d271c`; not pushed because the main checkout has uncommitted work from another session.
+
+    - Rebase conflict in `crates/lotar-lib/tests/integration.rs`: two new `mod` lines in the same list (`dev1356_review_comment_verdict_test`, DEV-1360's `dev1360_jobs_trace_test`). Kept both, sorted.
+    - `main` moved four times during the checks, so I rebased and reran CI each time. On `766bc0f4b` one smoke failed: `perf.budgets.smoke.spec.ts`, board page 2158 ms against a 2000 ms limit. That test is already in the `wall-clock` group, and this branch doesn't touch the board. The same content passed in the runs before and after it.
+    - Final run on `455922d2e`, all green: https://github.com/localtaskrepo/lotar/actions/runs/49367344865. Fast-forwarded, then amended the pending `.tasks` files in (`2cf6d271c`).
+    - No rule or config files changed, so no `lotar trust` was needed.
+    - Not pushed: `view/App.vue`, `view/styles.css`, `docs/help/preferences.md` and 4 smoke/UI test files are uncommitted in the main checkout (another session's UI work). Step 6 pushes only a clean checkout.
+  report:
+    commits:
+    - hash: 2cf6d271c
+      what: DEV-1356 review comment counts as verdict (rebased onto e13205f08, pending .tasks amended in)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49367344865 on 455922d2e
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49367344865 on 455922d2e
+    - command: npm run -s smoke
+      result: passed
+      reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49367344865 on 455922d2e
+- date: 2026-12-14T19:16:37.752193+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1392 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
@@ -580,11 +610,7 @@ description: |-
   - [ ] Tests cover a job that commented passed without the tag (merges), one that commented blocking without the tag (rework), and an older pass comment from another job (does not count).
   - [ ] After release: standards `configs/lotar/automation.yml` and the review prompts use the new form (a standards ticket for the change).
 tags:
-- review-returned
-- review-returned-twice
-- review-returned-thrice
-- follow-ups-filed
-- retry-fix
+- live-pending
 history:
 - at: 2026-12-12T19:12:36.114685+00:00
   actor: claude
@@ -935,4 +961,20 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, retry-fix, review-passed
     new: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, retry-fix
+- at: 2026-12-14T19:15:10.522661+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1360"]}'
+- at: 2026-12-14T19:15:19.275155+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, retry-fix
+    new: live-pending
+- at: 2026-12-14T19:16:37.272304+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1392"]}'
 fix_provider: claude

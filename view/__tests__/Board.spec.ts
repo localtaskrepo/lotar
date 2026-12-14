@@ -711,6 +711,41 @@ describe('Board progressive disclosure', () => {
         wrapper.unmount()
     })
 
+    it('caps each swimlane cell and shows more on request (DEV-1400)', async () => {
+        sessionStorage.clear()
+        const tasks: TaskDTO[] = []
+        for (let i = 1; i <= 35; i++) {
+            tasks.push(
+                baseTask({
+                    id: `ACME-${i}`,
+                    status: 'Todo',
+                    priority: i <= 3 ? 'Low' : 'High',
+                    modified: `2026-01-02T${String(i).padStart(2, '0')}:00:00Z`,
+                }),
+            )
+        }
+        taskMap.value = new Map(tasks.map((t) => [t.id, t]))
+        taskVersion.value++
+
+        const wrapper = mount(Board)
+        await flushPromises()
+        await wrapper.find('[data-testid="board-groupby"]').setValue('priority')
+        await flushPromises()
+
+        const counts = wrapper.findAll('.swimlane-count').map((count) => count.text())
+        expect(counts).toEqual(['32', '3'])
+        // High: 32 tickets, 10 shown; Low: 3 shown, no button.
+        expect(wrapper.findAll('article.card.task')).toHaveLength(13)
+        const buttons = wrapper.findAll('.column-group-cell .show-more-btn')
+        expect(buttons.map((button) => button.text())).toEqual(['Show 22 more…'])
+
+        await buttons[0]!.trigger('click')
+        await flushPromises()
+        expect(wrapper.findAll('article.card.task')).toHaveLength(35)
+        expect(wrapper.find('.column-group-cell .show-more-btn').exists()).toBe(false)
+        wrapper.unmount()
+    })
+
     it('hides "show more" when all cards fit within page size', async () => {
         const tasks = [baseTask({ id: 'ACME-1', status: 'Todo' })]
         taskMap.value = new Map(tasks.map((t) => [t.id, t]))

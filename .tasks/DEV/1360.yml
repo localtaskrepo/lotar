@@ -4,11 +4,12 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-14T18:07:01.658766+00:00
+modified: 2026-12-14T19:15:10.523823+00:00
 relationships:
   related:
   - DEV-1378
   - DEV-1392
+  - DEV-1356
   parent: DEV-1358
 comments:
 - date: 2026-12-12T19:53:53.237525+00:00
@@ -1498,4 +1499,9 @@ history:
   - field: tags
     old: web-ui, ui, live-closing
     new: web-ui, ui
+- at: 2026-12-14T19:15:10.523823+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1356"]}'
 fix_provider: antigravity

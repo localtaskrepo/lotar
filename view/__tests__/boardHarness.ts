@@ -36,6 +36,7 @@ export function createBoardHandle(
         ids: computed(() => Array.from(taskMap.value.keys())),
         ranks: shallowRef(new Map<string, number>()),
         total: computed(() => taskMap.value.size),
+        progress: shallowRef<{ loaded: number; total: number } | null>(null),
         status,
         error,
         lastSyncAt: shallowRef(0),

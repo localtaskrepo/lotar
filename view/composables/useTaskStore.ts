@@ -116,6 +116,11 @@ export interface TaskQueryHandle {
     readonly ranks: ShallowRef<Map<string, number>>
     /** Total the server reported for this query. */
     readonly total: ShallowRef<number>
+    /**
+     * DEV-1400: while a refresh loads its pages, the rows it has received and the rows it will load; null when
+     * no refresh runs or its first page hasn't answered yet.
+     */
+    readonly progress: ShallowRef<QueryProgress | null>
     readonly status: ShallowRef<StoreStatus>
     readonly error: ShallowRef<string | null>
     readonly lastSyncAt: ShallowRef<number>
@@ -139,6 +144,11 @@ export interface TaskQueryHandle {
      */
     retain(): void
     release(): void
+}
+
+export interface QueryProgress {
+    loaded: number
+    total: number
 }
 
 export interface QueryRefreshOptions {
@@ -267,6 +277,7 @@ interface QueryEntry {
     ids: ShallowRef<readonly string[]>
     ranks: ShallowRef<Map<string, number>>
     total: ShallowRef<number>
+    progress: ShallowRef<QueryProgress | null>
     status: ShallowRef<StoreStatus>
     error: ShallowRef<string | null>
     lastSyncAt: ShallowRef<number>
@@ -446,9 +457,34 @@ function createTaskStore(client: ApiClient): TaskStoreState {
 
     // ---- helpers -----------------------------------------------------------
 
+    // Inside `batchWrites` the writes of one answer share one change notice (DEV-1400).
+    let batchDepth = 0
+    let batchChanged = false
+
     function bump() {
+        if (batchDepth > 0) {
+            batchChanged = true
+            return
+        }
         version.value += 1
         triggerRef(_map)
+    }
+
+    /**
+     * Run `write` with one change notice for all its writes: a page of 1,000 rows otherwise re-runs every
+     * synchronous watcher of the task list 1,000 times (DEV-1400).
+     */
+    function batchWrites(write: () => void): void {
+        batchDepth += 1
+        try {
+            write()
+        } finally {
+            batchDepth -= 1
+            if (batchDepth === 0 && batchChanged) {
+                batchChanged = false
+                bump()
+            }
+        }
     }
 
     /** Live entity write (SSE DTO, panel upsert, API mutation response). */
@@ -643,6 +679,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 ids: shallowRef<readonly string[]>([]),
                 ranks: shallowRef<Map<string, number>>(new Map()),
                 total: shallowRef(0),
+                progress: shallowRef<QueryProgress | null>(null),
                 status: shallowRef<StoreStatus>('idle'),
                 error: shallowRef<string | null>(null),
                 lastSyncAt: shallowRef(0),
@@ -858,10 +895,12 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         const rows = (Array.isArray(response.tasks) ? response.tasks : []).filter(
             (task) => task.id && settled.has(task.id.toUpperCase()),
         )
-        for (const task of rows) {
-            applyResponseEntity(task, requestClock)
-            answerAwaited(task.id, asOf)
-        }
+        batchWrites(() => {
+            for (const task of rows) {
+                applyResponseEntity(task, requestClock)
+                answerAwaited(task.id, asOf)
+            }
+        })
         const positions = response.positions ?? {}
         const order = entry.ids.value.filter((id) => !settled.has(id.toUpperCase()))
         const placed = rows
@@ -907,13 +946,15 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 })
             const applyBatch = (response: TaskListResponse) => {
                 const batch = Array.isArray(response.tasks) ? response.tasks : []
-                for (const task of batch) {
-                    if (!task.id) continue
-                    applyResponseEntity(task, requestClock)
-                    answerAwaited(task.id, asOf)
-                    ranks.set(task.id, ranks.size)
-                    ids.add(task.id)
-                }
+                batchWrites(() => {
+                    for (const task of batch) {
+                        if (!task.id) continue
+                        applyResponseEntity(task, requestClock)
+                        answerAwaited(task.id, asOf)
+                        ranks.set(task.id, ranks.size)
+                        ids.add(task.id)
+                    }
+                })
                 return batch.length
             }
 
@@ -922,6 +963,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             let expectedTotal = first.total
             let currentOffset = applyBatch(first)
             const wanted = () => Math.min(expectedTotal, rowLimit ?? Number.MAX_SAFE_INTEGER)
+            entry.progress.value = { loaded: ids.size, total: Math.max(wanted(), ids.size) }
             if (currentOffset > 0 && wanted() > currentOffset) {
                 // Remaining pages in parallel, applied in offset order so ranks
                 // (the server's order) stay stable.
@@ -936,6 +978,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                         expectedTotal = response.total
                         currentOffset += applyBatch(response)
                     }
+                    entry.progress.value = { loaded: ids.size, total: Math.max(wanted(), ids.size) }
                 }
             }
 
@@ -948,6 +991,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             entry.lastSyncAt.value = Date.now()
             entry.hasSnapshot.value = true
             entry.status.value = 'ready'
+            entry.progress.value = null
             bump()
             // Tasks that changed while this load ran (DEV-1365).
             if (entry.pendingIds.size) {
@@ -960,6 +1004,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
         } catch (err: unknown) {
             if (generation !== entry.generation) return
             entry.exact = false
+            entry.progress.value = null
             entry.status.value = 'error'
             entry.error.value = errorText(err)
             if (entry.pendingIds.size) {
@@ -1001,12 +1046,14 @@ function createTaskStore(client: ApiClient): TaskStoreState {
                 if (generation !== entry.generation) return
                 const order = [...entry.ids.value]
                 const seen = new Set(order)
-                for (const task of Array.isArray(response.tasks) ? response.tasks : []) {
-                    if (!task.id || seen.has(task.id)) continue
-                    applyResponseEntity(task, requestClock)
-                    seen.add(task.id)
-                    order.push(task.id)
-                }
+                batchWrites(() => {
+                    for (const task of Array.isArray(response.tasks) ? response.tasks : []) {
+                        if (!task.id || seen.has(task.id)) continue
+                        applyResponseEntity(task, requestClock)
+                        seen.add(task.id)
+                        order.push(task.id)
+                    }
+                })
                 entry.ids.value = order
                 entry.ranks.value = new Map(order.map((id, index) => [id, index]))
                 if (typeof response.total === 'number') entry.total.value = response.total
@@ -1043,6 +1090,7 @@ function createTaskStore(client: ApiClient): TaskStoreState {
             ids: entry.ids,
             ranks: entry.ranks,
             total: entry.total,
+            progress: entry.progress,
             status: entry.status,
             error: entry.error,
             lastSyncAt: entry.lastSyncAt,

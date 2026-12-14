@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
-import { withPage } from '../helpers/ui.js';
+import { loadedBoardCards, withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 function seed(unknownCount = 32): Record<string, string> {
@@ -83,15 +83,25 @@ describe.concurrent('Board Other across supported rendering modes', () => {
 
                     for (const dimension of ['assignee', 'priority', 'type']) {
                         await page.getByTestId('board-groupby').selectOption(dimension);
-                        const groupedOther = page.locator('.column-group-cell[data-column-kind="other"] article.task');
-                        await expect.poll(() => groupedOther.count()).toBe(32);
+                        const groupedOther = page.locator('.column-group-cell[data-column-kind="other"]');
+                        await expect.poll(() => loadedBoardCards(groupedOther)).toBe(32);
+                        if (dimension === 'assignee') {
+                            // DEV-1400: a cell shows 10 cards; its Show more reveals up to 30 more.
+                            const shownOther = () => groupedOther.locator('article.task').count();
+                            const before = await shownOther();
+                            const cellMore = groupedOther.getByTestId('board-cell-more').first();
+                            const hidden = Number(await cellMore.getAttribute('data-hidden'));
+                            expect(hidden).toBeGreaterThan(0);
+                            await cellMore.click();
+                            await expect.poll(shownOther).toBe(before + Math.min(30, hidden));
+                        }
                         expect(
                             await page
                                 .locator('.swimlane-count')
                                 .evaluateAll((nodes) => nodes.reduce((sum, node) => sum + Number(node.textContent), 0)),
                         ).toBe(34);
                         expect(await page.locator('.board-col-header[data-column-kind="other"]').count()).toBe(1);
-                        expect(await page.locator('article.task').count()).toBe(34);
+                        expect(await loadedBoardCards(page)).toBe(34);
                     }
                     // DEV-419: a phone shows one column at a time; Group by sits in the filter panel.
                     await page.setViewportSize({ width: 375, height: 812 });

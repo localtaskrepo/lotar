@@ -198,6 +198,32 @@ describe('Board overdue suppression for done tasks', () => {
         expect(wrapper.find('.empty').exists()).toBe(true)
         wrapper.unmount()
     })
+    it('shows how many tickets the first load has received (DEV-1400)', async () => {
+        const gammaHandle = boardHandleFor({ project: 'GAMMA', query: '-status=Done' })
+        let finish!: () => void
+        gammaHandle.refresh.mockImplementationOnce(() => {
+            gammaHandle.status.value = 'loading'
+            gammaHandle.progress.value = { loaded: 2000, total: 5950 }
+            return new Promise<void>((resolve) => {
+                finish = resolve
+            })
+        })
+        route.state.query = { project: 'GAMMA' }
+        const wrapper = mount(Board)
+        await flushPromises()
+
+        const progress = wrapper.get('[data-testid="board-load-progress"]')
+        expect(progress.text()).toContain('2,000 of 5,950 tickets')
+        expect(progress.get('progress').attributes()).toMatchObject({ value: '2000', max: '5950' })
+
+        gammaHandle.progress.value = null
+        gammaHandle.hasSnapshot.value = true
+        gammaHandle.status.value = 'ready'
+        finish()
+        await flushPromises()
+        expect(wrapper.find('[data-testid="board-load-progress"]').exists()).toBe(false)
+        wrapper.unmount()
+    })
     it('shows the first-load loader on a project switch until the new key publishes', async () => {
         const tasks = [baseTask({ id: 'ACME-1', title: 'Alpha' })]
         taskMap.value = new Map(tasks.map((t) => [t.id, t]))

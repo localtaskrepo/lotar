@@ -229,6 +229,27 @@ describe('perf budget on a standards-sized folder (DEV-1341)', () => {
                                 timed: false,
                                 detail: measured.repeated.join(', '),
                             });
+                            // DEV-1400: the page keeps the main thread free while it loads.
+                            if (budget.longestTaskMs !== undefined) {
+                                checks.push({
+                                    ...base,
+                                    what: 'longest task',
+                                    measured: measured.longestTask,
+                                    limit: budget.longestTaskMs * TIME_MARGIN,
+                                    unit: 'ms',
+                                    timed: true,
+                                });
+                            }
+                            if (budget.blockingMs !== undefined) {
+                                checks.push({
+                                    ...base,
+                                    what: 'blocking time',
+                                    measured: measured.blocking,
+                                    limit: budget.blockingMs * TIME_MARGIN,
+                                    unit: 'ms',
+                                    timed: true,
+                                });
+                            }
                             if (budget.donePerStatus !== undefined) {
                                 for (const [status, count] of measured.doneRows) {
                                     checks.push({

@@ -119,6 +119,27 @@ describe('TaskStore', () => {
             expect(query.lastSyncAt.value).toBeGreaterThan(0)
         })
 
+        it('reports its progress while pages arrive, with one change notice per page (DEV-1400)', async () => {
+            const page = (offset: number, count: number) =>
+                Array.from({ length: count }, (_, index) => makeTask(`P-${offset + index + 1}`))
+            let answerSecond: (value: unknown) => void = () => {}
+            mockClient.listTasks
+                .mockResolvedValueOnce({ total: 5, limit: 3, offset: 0, tasks: page(0, 3) })
+                .mockReturnValueOnce(new Promise((resolve) => (answerSecond = resolve)))
+
+            const query = store.getQuery()
+            expect(query.progress.value).toBeNull()
+            const before = store.version.value
+            const refreshing = query.refresh({ pageSize: 3 })
+            await vi.waitFor(() => expect(query.progress.value).toEqual({ loaded: 3, total: 5 }))
+            expect(store.version.value - before).toBe(1)
+
+            answerSecond({ total: 5, limit: 3, offset: 3, tasks: page(3, 2) })
+            await refreshing
+            expect(query.progress.value).toBeNull()
+            expect(query.tasks.value).toHaveLength(5)
+        })
+
         it('loads only the first rowLimit rows of a capped query and keeps the total (DEV-1355)', async () => {
             const page = (offset: number, count: number) =>
                 Array.from({ length: count }, (_, index) => makeTask(`P-${offset + index + 1}`, { status: 'Done' }))

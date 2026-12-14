@@ -29,6 +29,15 @@ export interface PageBudget {
      * one page of each done status, not all of them (DEV-1355).
      */
     readonly donePerStatus?: number;
+    /**
+     * The longest main-thread task while the page loads, in ms (DEV-1400): a page that blocks longer freezes
+     * scrolling, clicks and typing. Measured with the browser's `longtask` entries (tasks over 50 ms).
+     */
+    readonly longestTaskMs?: number;
+    /** Main-thread time over 50 ms per task, summed over the load (total blocking time), in ms (DEV-1400). */
+    readonly blockingMs?: number;
+    /** `localStorage` the page starts with, such as the board's swimlanes; a `null` value is removed. */
+    readonly storage?: Readonly<Record<string, string | null>>;
     readonly ticket: string;
     readonly pending?: string;
 }
@@ -36,6 +45,8 @@ export interface PageBudget {
 /** The fixture's done statuses; the board loads at most `DONE_PAGE` tickets of each (DEV-1355). */
 export const DONE_STATES = ['Done', 'WontDo'];
 const DONE_PAGE = 100;
+/** Where the board keeps its swimlane choice without a project (`view/pages/Board.vue`). */
+const GROUP_BY_KEY = 'lotar.boardGroupBy';
 
 /** Every page of the web UI (DEV-1359). `data` is what shows once the page has data, on the fixture. */
 export const PAGES: readonly PageBudget[] = [
@@ -77,7 +88,23 @@ export const PAGES: readonly PageBudget[] = [
         // The fixture's open tickets take five 1,000-row pages, plus one page per done status and one config per project.
         requests: 17,
         donePerStatus: DONE_PAGE,
+        longestTaskMs: 200,
+        blockingMs: 500,
+        storage: { [GROUP_BY_KEY]: null },
         ticket: 'DEV-1355',
+    },
+    {
+        label: 'board, all projects, swimlanes',
+        path: '/boards',
+        data: 'article.task',
+        dataRequest: '/api/tasks/list',
+        firstDataMs: 1_000,
+        requests: 17,
+        donePerStatus: DONE_PAGE,
+        longestTaskMs: 200,
+        blockingMs: 500,
+        storage: { [GROUP_BY_KEY]: 'priority' },
+        ticket: 'DEV-1400',
     },
     {
         label: 'sprints',
@@ -190,7 +217,25 @@ export async function measurePage(
     page: Page,
     url: string,
     budget: PageBudget,
-): Promise<{ firstData: number; requests: number; repeated: string[]; doneRows: Map<string, number> }> {
+): Promise<{
+    firstData: number;
+    requests: number;
+    repeated: string[];
+    doneRows: Map<string, number>;
+    longestTask: number;
+    blocking: number;
+}> {
+    await page.addInitScript((storage) => {
+        for (const [key, value] of Object.entries(storage)) {
+            if (value === null) localStorage.removeItem(key);
+            else localStorage.setItem(key, value);
+        }
+        const tasks: number[] = [];
+        (window as unknown as { __perfLongTasks: number[] }).__perfLongTasks = tasks;
+        new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) tasks.push(entry.duration);
+        }).observe({ type: 'longtask', buffered: true });
+    }, budget.storage ?? {});
     let requests = 0;
     const doneStatuses = new Set<string>(DONE_STATES);
     const statusRows = new Map<string, number>();
@@ -275,6 +320,11 @@ export async function measurePage(
     // The fixture has no running agents, so no SSE update asks for anything again while the page loads.
     const repeated = [...seen].filter(([, count]) => count > 1).map(([key, count]) => `${count}x ${key}`);
     await Promise.all(reading);
+    const longTasks = await page.evaluate(
+        () => (window as unknown as { __perfLongTasks?: number[] }).__perfLongTasks ?? [],
+    );
+    const longestTask = Math.max(0, ...longTasks);
+    const blocking = longTasks.reduce((sum, duration) => sum + Math.max(0, duration - 50), 0);
     const doneRows = new Map<string, number>([...doneStatuses].map((status) => [status, statusRows.get(status) ?? 0]));
-    return { firstData, requests, repeated, doneRows };
+    return { firstData, requests, repeated, doneRows, longestTask, blocking };
 }

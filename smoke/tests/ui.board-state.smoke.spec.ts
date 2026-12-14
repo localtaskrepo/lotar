@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import type { Page } from 'playwright';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
-import { withPage } from '../helpers/ui.js';
+import { loadedBoardCards, withPage } from '../helpers/ui.js';
 import { SmokeWorkspace } from '../helpers/workspace.js';
 
 // DEV-180 follow-up: board view state survives leaving the board and coming
@@ -79,7 +79,7 @@ describe.concurrent('Board view state (DEV-180)', () => {
                 await withPage(`${server.url}/boards?project=PRB`, async (page) => {
                     await page.setViewportSize({ width: 1280, height: 900 });
                     const search = page.getByTestId('filter-search');
-                    const cards = () => page.locator('article.task').count();
+                    const cards = () => loadedBoardCards(page);
                     const ids = () => page.locator('article.task .id').allTextContents();
                     await page.waitForSelector('article.task');
 

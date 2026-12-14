@@ -1,0 +1,76 @@
+title: Board blocks the main thread for seconds while it loads thousands of tickets; no load progress
+status: Done
+priority: High
+type: Bug
+reporter: claude
+assignee: claude
+created: 2026-12-14T19:33:37.670158+00:00
+modified: 2026-12-14T19:55:16.836230+00:00
+relationships:
+  related:
+  - DEV-1355
+  - DEV-1392
+  - DEV-1396
+comments:
+- date: 2026-12-14T19:38:53.101063+00:00
+  author: claude
+  text: 'Owner 2026-12-14 on swimlanes (fixture: 4,597 cards in one 483 ms task): "There is already a function to cap in the columns and there''s is I believe a show more button already there. We can review and extend the functionality, maybe set some defaults if that helps." Scope adds: the flat board''s per-column cap and Show more apply to swimlane cells. Baseline (debug server, prod web build, fixture): flat all-projects board longest task 183 ms; swimlanes by priority 474 ms (over the 400 ms CI limit). Flat board''s long task at 4x: useFilterOptions copies and re-sorts every task''s tags/fields (~500 of 811 ms), Board items dedupe ~90 ms.'
+- date: 2026-12-14T19:48:41.472782+00:00
+  author: claude
+  text: |-
+    Fix and verification (2026-12-14):
+    - Store: writes from one page, an ids= refresh or a load-more now raise one change notice instead of one per ticket (`batchWrites`); each query reports `progress` {loaded, total} while pages arrive. The per-ticket notices re-ran useFilterOptions' sync watcher thousands of times: most of the freeze.
+    - Board: "Loading board…" shows a progress bar and "1,000 of 4,399 tickets". Swimlane cells show 10 cards with "Show N more…" (+30, kept in session storage like column expansion).
+    - Perf smoke: long-task budgets (longest 200 ms, blocking 500 ms) on the all-projects board, flat and a new priority-swimlanes page. Before: longest 183 / 474 ms, blocking 133 / 424 ms. After: 0 / 0 on both.
+    - Fixture at 4x CPU slowdown, flat board: long tasks 1,129 ms total before, 273 ms after; ticket edits while open: no long tasks (1x and 4x, flat and grouped).
+    - Checks: npm run lint OK; UI vitest 1837 passed; perf smoke passed; new tests failed first (swimlane cap, store progress/one notice per page, board progress). Browser check of progress and Show more on the fixture. Docs: help/serve.md, developers/performance-budgets.md.
+- date: 2026-12-14T19:55:15.938352+00:00
+  author: claude
+  text: 'Final checks (2026-12-14): the first full smoke run failed 4 board specs (board-done-paging x2, board-other, board-state): they counted every card in grouped boards, which the swimlane cap now holds back. Each cell''s Show more button now carries data-testid="board-cell-more" and data-hidden; smoke helper loadedBoardCards() counts shown plus held-back cards; board-other also clicks a cell''s Show more. Rerun: npm run smoke 439/439 passed, npm run lint OK, UI vitest 1837 passed. Not committed yet.'
+description: |-
+  ## Found
+
+  2026-12-14, owner: the board often freezes for several seconds on open, mostly with no project selected. "It's fine if we need a few seconds to process a few thousand tasks … But when that happens, we should not freeze. Ideally there's a progress indicator somewhere."
+
+  Profiled in Chromium against the standards server (6,979 tickets):
+
+  - v0.16.17 loads every ticket (race fixed on main by DEV-1355/DEV-1396). With swimlanes by assignee it blocks the main thread 8.7 s, longest task 1.5 s, and 0.4–1.25 s again on each live update.
+  - main loads ~600 tickets. Grouped by project at 4× CPU throttle: 0.85 s blocked, longest task 310 ms.
+  - Fetch and JSON parse stay under 100 ms even for all pages; the cost is store writes (one `bump()` per task) and Vue re-renders. A worker would not help.
+  - The perf smoke checks first-data time and request counts only: no main-thread budget, no grouped board.
+
+  ## Plan (owner 2026-12-14: "Progressive load + progress", "Long-task budget in smoke", patch release after these land)
+
+  - Perf smoke: measure long tasks (PerformanceObserver `longtask`) while the board loads on the standards-sized fixture, flat and grouped, and budget the longest task and total blocking time.
+  - Store: apply each page in one batch with one `bump()`, yield to the browser between pages, coalesce SSE-driven writes to one per frame.
+  - Board: show "Loaded X of Y" while a query is still paging.
+
+  ## Done when
+
+  - [ ] The perf smoke fails on a main-thread long task over budget while the board loads (flat and grouped), and passes after the fix.
+  - [ ] Loading pages and live updates do not produce one long task per page or per event.
+  - [ ] The board shows load progress while tickets are still arriving.
+  - [ ] Patch release v0.16.18 ships it (DEV-1392).
+
+  Files: `view/composables/useTaskStore.ts`, `view/pages/Board.vue`, `smoke/helpers/perf-pages.ts`, `smoke/tests/perf.budgets.smoke.spec.ts`.
+tags:
+- web-ui
+- testing
+history:
+- at: 2026-12-14T19:33:38.252719+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1355","DEV-1392","DEV-1396"]}'
+- at: 2026-12-14T19:33:42.408898+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T19:55:16.836230+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done

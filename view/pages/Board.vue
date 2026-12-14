@@ -134,7 +134,13 @@
       >
     </div>
 
-    <div v-if="initialLoading" style="margin: 12px 0"><UiLoader>Loading board…</UiLoader></div>
+    <div v-if="initialLoading" style="margin: 12px 0">
+      <UiLoader>Loading board…</UiLoader>
+      <p v-if="loadProgress" class="muted board-load-progress" data-testid="board-load-progress">
+        <progress :value="loadProgress.loaded" :max="loadProgress.total" />
+        {{ loadProgress.loaded.toLocaleString() }} of {{ loadProgress.total.toLocaleString() }} tickets
+      </p>
+    </div>
 
     <div v-else-if="loadError && !items.length" style="margin: 12px 0">
       <UiEmptyState
@@ -218,7 +224,7 @@
                 <div v-if="activeLane.stacked" class="column-section__label muted">{{ col.label }}</div>
                 <div class="col-cards">
                   <BoardCard
-                    v-for="task in groupedColumnTasks(col, group)"
+                    v-for="task in visibleGroupedTasks(col, group)"
                     :key="task.id"
                     compact
                     :task="task"
@@ -231,6 +237,16 @@
                     @actions="openCardActions"
                   />
                 </div>
+                <button
+                  v-if="hiddenGroupedCount(col, group) > 0"
+                  type="button"
+                  class="show-more-btn"
+                  data-testid="board-cell-more"
+                  :data-hidden="hiddenGroupedCount(col, group)"
+                  @click="showMoreInGroup(col, group)"
+                >
+                  Show {{ hiddenGroupedCount(col, group) }} more…
+                </button>
               </div>
             </template>
           </section>
@@ -328,7 +344,7 @@
                 <div v-if="lane.stacked" class="column-section__label muted">{{ col.label }}</div>
                 <TransitionGroup name="task-list" tag="div" class="col-cards">
                   <BoardCard
-                    v-for="task in groupedColumnTasks(col, group)"
+                    v-for="task in visibleGroupedTasks(col, group)"
                     :key="task.id"
                     :task="task"
                     :selected="selectedTaskId === task.id"
@@ -349,6 +365,16 @@
                     —
                   </div>
                 </TransitionGroup>
+                <button
+                  v-if="hiddenGroupedCount(col, group) > 0"
+                  type="button"
+                  class="show-more-btn"
+                  data-testid="board-cell-more"
+                  :data-hidden="hiddenGroupedCount(col, group)"
+                  @click="showMoreInGroup(col, group)"
+                >
+                  Show {{ hiddenGroupedCount(col, group) }} more…
+                </button>
               </div>
             </div>
           </template>
@@ -720,6 +746,18 @@ const allQueries = computed(() =>
 )
 const loadingTasks = computed(() => allQueries.value.some((query) => query.status.value === 'loading'))
 const loadError = computed(() => allQueries.value.map((query) => query.error.value).find(Boolean) ?? null)
+/** DEV-1400: the tickets the running loads have received, of those they will load; null when nothing pages. */
+const loadProgress = computed(() => {
+  let loaded = 0
+  let total = 0
+  for (const query of allQueries.value) {
+    const progress = query.progress.value
+    if (!progress) continue
+    loaded += progress.loaded
+    total += progress.total
+  }
+  return total > loaded ? { loaded, total } : null
+})
 /** Each done status's loaded tickets and the server's total. */
 const doneColumns = computed(() => {
   const out = new Map<string, { rows: TaskDTO[]; total: number }>()
@@ -883,6 +921,19 @@ function showMore(st: string) {
   // Past the loaded tickets: load the column's next page.
   const col = boardColumns.value.find((column) => column.key === st)
   if (col && visibleLimit(st) > columnTasks(col).length) loadNextDonePage(col)
+}
+// DEV-1400: a swimlane cell starts smaller than a column, as lanes multiply the cards.
+const SWIMLANE_PAGE_SIZE = 10
+function cellExpansionKey(col: BoardColumnDescriptor, group: string): string {
+  return `${col.key}::${group}`
+}
+function visibleCellLimit(col: BoardColumnDescriptor, group: string): number {
+  return columnExpansion.value[cellExpansionKey(col, group)] || SWIMLANE_PAGE_SIZE
+}
+function showMoreInGroup(col: BoardColumnDescriptor, group: string) {
+  const key = cellExpansionKey(col, group)
+  columnExpansion.value = { ...columnExpansion.value, [key]: visibleCellLimit(col, group) + COLUMN_PAGE_SIZE }
+  sessionSetJson(expansionKey(), { filter: filterSignature(), columns: columnExpansion.value })
 }
 /** Re-read for the current project and filter (empty unless saved for it). */
 function resetExpansion() {
@@ -1360,12 +1411,30 @@ function groupKeysFor(task: TaskDTO): string[] {
   return ['']
 }
 
+/** Each swimlane's tasks by column key, in column order, sorted in one pass (DEV-1400). */
+const groupedCells = computed(() => {
+  const cells = new Map<string, Map<string, TaskDTO[]>>()
+  if (groupBy.value === 'none') return cells
+  for (const col of boardColumns.value) {
+    for (const task of columnTasks(col)) {
+      for (const group of groupKeysFor(task)) {
+        let row = cells.get(group)
+        if (!row) {
+          row = new Map()
+          cells.set(group, row)
+        }
+        const list = row.get(col.key)
+        if (list) list.push(task)
+        else row.set(col.key, [task])
+      }
+    }
+  }
+  return cells
+})
+
 const allGroupLabels = computed<string[]>(() => {
   if (groupBy.value === 'none') return []
-  const labels = new Set<string>()
-  for (const col of boardColumns.value) {
-    for (const t of columnTasks(col)) for (const key of groupKeysFor(t)) labels.add(key)
-  }
+  const labels = groupedCells.value.keys()
   const source = groupBy.value === 'priority' ? priorities.value : groupBy.value === 'type' ? types.value : []
   // Match the server's enum keys without folding distinct non-ASCII labels.
   const keyFor = (label: string) =>
@@ -1411,15 +1480,24 @@ watch(allGroupLabels, (labels) => {
   }
 })
 
+const NO_TASKS: TaskDTO[] = []
 function groupedColumnTasks(col: BoardColumnDescriptor, group: string): TaskDTO[] {
-  return columnTasks(col).filter((t) => groupKeysFor(t).includes(group))
+  return groupedCells.value.get(group)?.get(col.key) ?? NO_TASKS
+}
+
+function visibleGroupedTasks(col: BoardColumnDescriptor, group: string): TaskDTO[] {
+  const all = groupedColumnTasks(col, group)
+  const limit = visibleCellLimit(col, group)
+  return all.length <= limit ? all : all.slice(0, limit)
+}
+
+function hiddenGroupedCount(col: BoardColumnDescriptor, group: string): number {
+  return Math.max(0, groupedColumnTasks(col, group).length - visibleCellLimit(col, group))
 }
 
 function groupTotalCount(group: string): number {
   let count = 0
-  for (const col of boardColumns.value) {
-    count += groupedColumnTasks(col, group).length
-  }
+  for (const tasks of groupedCells.value.get(group)?.values() ?? []) count += tasks.length
   return count
 }
 
@@ -2015,6 +2093,19 @@ onUnmounted(() => {
 }
 .board-hidden-note__action {
   white-space: nowrap;
+}
+
+/* DEV-1400: how much of a long first load has arrived. */
+.board-load-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: var(--text-sm, 0.875rem);
+}
+.board-load-progress progress {
+  width: 160px;
+  accent-color: var(--color-accent, currentColor);
 }
 
 /* -- Refresh error banner ------------------------------------------------ */

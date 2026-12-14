@@ -1,14 +1,20 @@
 title: 'Sidebar: the logo folds and unfolds the sidebar; the bottom Collapse button goes'
-status: InProgress
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
 assignee: claude
 created: 2026-12-14T19:09:28.982163+00:00
-modified: 2026-12-14T19:09:49.355849+00:00
+modified: 2026-12-14T19:16:20.341501+00:00
 relationships:
   related:
   - DEV-1319
+comments:
+- date: 2026-12-14T19:16:20.033702+00:00
+  author: claude
+  text: |-
+    Done (uncommitted in the main checkout): in sidebar mode the logo is the fold button (button.brand, data-testid=sidebar-toggle, aria-expanded/aria-controls=main-nav, label and tooltip Collapse/Expand sidebar; full logo wide, app icon folded). The bottom Collapse button and its CSS are gone. Top bar and phones keep the logo as the home link (LoTaR home → /). Files: view/App.vue, view/styles.css, docs/help/preferences.md, view/__tests__/App.spec.ts, smoke ui.nav-layout / ui.branding / ui.theming specs.
+    Checks: npm run lint passed; npm run test:ui:agent 1834 passed; npm run smoke 439 passed; screenshots at 1100px (wide hover, folded, folded focus) look right. Not run: Rust tests (no Rust change). Guidance: no durable finding.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53b87af88fb4ae69a970c226ecc0078006fbc6e8820e18ed4d4d39e0b71cbd2
 description: 'Owner 2026-12-14: "We could just use the main icon since that only loads the first entry by default. Instead it would be the collapse/expand button that then saves that button at the bottom (which you also don''t see in most UIs nowadays)." Plan approved: in sidebar mode the brand logo toggles the sidebar (full logo wide, app icon collapsed); top bar and phones keep it as the home link. Follows DEV-1319.'
@@ -40,3 +46,9 @@ history:
   - field: assignee
     old: '@fix'
     new: claude
+- at: 2026-12-14T19:16:20.341501+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done

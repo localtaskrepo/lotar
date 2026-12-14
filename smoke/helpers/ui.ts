@@ -1,4 +1,4 @@
-import { Browser, BrowserContext, BrowserContextOptions, chromium, Page } from '@playwright/test';
+import { Browser, BrowserContext, BrowserContextOptions, chromium, Locator, Page } from '@playwright/test';
 import { oweCleanup } from './owed-cleanup.js';
 
 export interface BrowserSessionOptions {
@@ -148,4 +148,16 @@ export async function pickAssignee(
         [triggerSelector, expected] as const,
         { timeout: 10_000 },
     );
+}
+
+/**
+ * The board's loaded cards in `scope`: the cards shown plus those a swimlane cell's "Show N more…" holds back
+ * (DEV-1400 shows 10 per cell at first).
+ */
+export async function loadedBoardCards(scope: Page | Locator, cards = 'article.task'): Promise<number> {
+    const shown = await scope.locator(cards).count();
+    const hidden = await scope
+        .locator('[data-testid="board-cell-more"]')
+        .evaluateAll((nodes) => nodes.reduce((sum, node) => sum + Number(node.getAttribute('data-hidden')), 0));
+    return shown + hidden;
 }
