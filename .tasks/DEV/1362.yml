@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-14T17:34:18.438792+00:00
+modified: 2026-12-14T18:00:28.031774+00:00
 relationships:
   blocks:
   - DEV-1380
@@ -533,6 +533,38 @@ comments:
       result: not_run
       reason: the merge runs them
     next: 'Merge agent/DEV-1362 (squash 7fd47ab9a into 5559e5eb0: one commit per feature)'
+- date: 2026-12-14T18:00:26.796086+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1362` is in `main`.
+
+    - Rebased `agent/DEV-1362` onto `main` (`054a9f63e2fe`): `979db61a0b6e`
+    - Waited 12 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `979db61a0b6e`: https://github.com/localtaskrepo/lotar/actions/runs/49349892903
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1362` onto `main` (`3cb6a90553df`): `2dffb89fb8d0`
+    - The CI run passed on `979db61a0b6e`, and the rebase onto `main` was clean: `2dffb89fb8d0` landed without a new run
+    - Fast-forwarded `main` to `2dffb89fb8d0`
+    - Amended the pending `.tasks` changes into the merged commit: `45b03486a404`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 3cb6a9055
+      what: DEV-1357 Codex job whose model the API refuses ends completed, exit 0, with no work
+    - hash: 96b5ea7f4
+      what: DEV-1362 Show live agent work on a ticket everywhere a ticket appears
+    - hash: 45b03486a
+      what: DEV-1362 Show live agent work on a ticket everywhere a ticket appears
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49349892903, on `979db61a0b6e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49349892903, on `979db61a0b6e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49349892903, on `979db61a0b6e` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afafd7d4f272c1b06621210dbe1f1b3053aa075179c3aad5a419be1fd1b06eb43
 - attachment: dev1362-after-board-dark-1440.7de97552ead734b7b7fa1fab23e0c696.png
@@ -689,6 +721,7 @@ description: |-
 tags:
 - web-ui
 - ui
+- live-pending
 history:
 - at: 2026-12-12T19:32:28.891260+00:00
   actor: claude
@@ -1793,4 +1826,10 @@ history:
   - field: tags
     old: web-ui, ui, review-passed
     new: web-ui, ui
+- at: 2026-12-14T18:00:28.031774+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: web-ui, ui
+    new: web-ui, ui, live-pending
 fix_provider: antigravity

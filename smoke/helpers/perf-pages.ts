@@ -192,7 +192,8 @@ export async function measurePage(
     budget: PageBudget,
 ): Promise<{ firstData: number; requests: number; repeated: string[]; doneRows: Map<string, number> }> {
     let requests = 0;
-    const doneRows = new Map<string, number>(DONE_STATES.map((status) => [status, 0]));
+    const doneStatuses = new Set<string>(DONE_STATES);
+    const statusRows = new Map<string, number>();
     const reading: Promise<void>[] = [];
     const seen = new Map<string, number>();
     let lastRequest = performance.now();
@@ -206,7 +207,27 @@ export async function measurePage(
         }
     });
     page.on('response', (response) => {
-        if (budget.donePerStatus === undefined || new URL(response.url()).pathname !== '/api/tasks/list') {
+        if (budget.donePerStatus === undefined) {
+            return;
+        }
+        const pathname = new URL(response.url()).pathname;
+        if (pathname === '/api/config/show') {
+            reading.push(
+                response
+                    .json()
+                    .then((body: { data?: { effective_done_states?: unknown }; effective_done_states?: unknown }) => {
+                        const states = body.data?.effective_done_states ?? body.effective_done_states;
+                        if (Array.isArray(states)) {
+                            for (const state of states) {
+                                if (typeof state === 'string' && state) doneStatuses.add(state);
+                            }
+                        }
+                    })
+                    .catch(() => undefined),
+            );
+            return;
+        }
+        if (pathname !== '/api/tasks/list') {
             return;
         }
         reading.push(
@@ -214,9 +235,9 @@ export async function measurePage(
                 .json()
                 .then((body: { data?: { tasks?: Array<{ status?: string }> } }) => {
                     for (const task of body.data?.tasks ?? []) {
-                        const count = doneRows.get(task.status ?? '');
-                        if (count !== undefined) {
-                            doneRows.set(task.status ?? '', count + 1);
+                        const status = task.status ?? '';
+                        if (status) {
+                            statusRows.set(status, (statusRows.get(status) ?? 0) + 1);
                         }
                     }
                 })
@@ -254,5 +275,6 @@ export async function measurePage(
     // The fixture has no running agents, so no SSE update asks for anything again while the page loads.
     const repeated = [...seen].filter(([, count]) => count > 1).map(([key, count]) => `${count}x ${key}`);
     await Promise.all(reading);
+    const doneRows = new Map<string, number>([...doneStatuses].map((status) => [status, statusRows.get(status) ?? 0]));
     return { firstData, requests, repeated, doneRows };
 }

@@ -295,4 +295,21 @@ describe('All-projects board config requests (DEV-1355)', () => {
         expect(open?.[0].query).toBe('-status=Done -status=Closed')
         wrapper.unmount()
     })
+
+    it('drops a stale refreshBoardTasks result after unmount while configs are loading', async () => {
+        let resolveConfig: ((value: ReturnType<typeof policyConfig>) => void) | undefined
+        showConfigMock.mockImplementation(
+            () =>
+                new Promise<ReturnType<typeof policyConfig>>((resolve) => {
+                    resolveConfig = resolve
+                }),
+        )
+        const wrapper = mount(Board)
+        await Promise.resolve()
+        tasksStore.getQuery.mockClear()
+        wrapper.unmount()
+        resolveConfig?.(policyConfig())
+        await flushPromises()
+        expect(tasksStore.getQuery).not.toHaveBeenCalled()
+    })
 })

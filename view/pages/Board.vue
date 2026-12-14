@@ -995,11 +995,15 @@ function setDoneQueries(next: Map<string, TaskQueryHandle>, full: Map<string, Ta
   fullQueries.value = full
 }
 
+let boardTasksSeq = 0
+
 async function refreshBoardTasks(snapshot?: Record<string, string>) {
+  const seq = ++boardTasksSeq
   // Without a project the query spans every project (DEV-1291).
   const raw = snapshot ?? filter.value
   const { serverFilter } = buildServerFilter(raw, project.value)
   const plan = await boardDonePlan(serverFilter.project || undefined)
+  if (seq !== boardTasksSeq) return
   if (!plan.statuses.length) {
     setDoneQueries(new Map())
     // Refresh failures surface through the query's error state (loadError);
@@ -1715,6 +1719,7 @@ watch(
 )
 
 onUnmounted(() => {
+  boardTasksSeq += 1
   if (filterDebounce) {
     clearTimeout(filterDebounce)
     filterDebounce = null

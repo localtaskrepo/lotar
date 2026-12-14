@@ -1,4 +1,4 @@
-import type { Page } from 'playwright';
+import type { Page } from '@playwright/test';
 import { describe, it } from 'vitest';
 import { stringify } from 'yaml';
 import { startLotarServer } from '../helpers/server.js';
@@ -82,14 +82,33 @@ const CLOSED = 120;
 /** CL's and CX's Closed tickets plus PG-132. */
 const CLOSED_ALL = 2 * CLOSED + 1;
 
-/** Every task list request the page makes, with its response status. */
-function recordLists(page: Page): { url: URL; status: number }[] {
-    const lists: { url: URL; status: number }[] = [];
+/** Every task list request the page makes, with its response status and returned status counts. */
+function recordLists(page: Page): { url: URL; status: number; rows: Promise<Record<string, number>> }[] {
+    const lists: { url: URL; status: number; rows: Promise<Record<string, number>> }[] = [];
     page.on('response', (response) => {
         const url = new URL(response.url());
-        if (url.pathname === '/api/tasks/list') lists.push({ url, status: response.status() });
+        if (url.pathname !== '/api/tasks/list') return;
+        const rows = response
+            .json()
+            .then((body: { data?: { tasks?: Array<{ status?: string }> } }) => {
+                const counts: Record<string, number> = {};
+                for (const task of body.data?.tasks ?? []) {
+                    if (task.status) counts[task.status] = (counts[task.status] ?? 0) + 1;
+                }
+                return counts;
+            })
+            .catch(() => ({}));
+        lists.push({ url, status: response.status(), rows });
     });
     return lists;
+}
+
+async function totalRowsFor(
+    lists: ReadonlyArray<{ rows: Promise<Record<string, number>> }>,
+    status: string,
+): Promise<number> {
+    const counts = await Promise.all(lists.map((entry) => entry.rows));
+    return counts.reduce((sum, map) => sum + (map[status] ?? 0), 0);
 }
 
 /** Offsets and limits of every Done list request the page makes. */
@@ -192,6 +211,8 @@ describe.concurrent('Board Done paging (DEV-1355)', () => {
                     const closed = lists.filter(({ url }) => url.searchParams.get('status') === 'Closed');
                     expect(closed.map(({ url }) => url.searchParams.get('project'))).toEqual([null]);
                     expect(closed.map(({ url }) => url.searchParams.get('limit'))).toEqual(['100']);
+                    expect(await totalRowsFor(lists, 'Closed')).toBe(100);
+                    expect(await totalRowsFor(lists, 'Done')).toBe(100);
                     // PG-132's stored Closed, which PG's config no longer lists, stays on the board.
                     await expect.poll(() => column('Closed').getByText('Stored Closed card').count()).toBe(1);
 
