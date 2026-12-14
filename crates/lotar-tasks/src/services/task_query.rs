@@ -485,7 +485,7 @@ impl TaskSortFields for TaskDTO {
     }
 }
 
-impl TaskSortFields for crate::services::task_service::ListedTask {
+impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskSortFields for crate::services::task_service::TaskView<T, E> {
     fn title_str(&self) -> &str {
         self.title()
     }
@@ -537,7 +537,7 @@ impl TaskSortFields for crate::services::task_service::ListedTask {
 }
 
 /// Read-only view of a task for shared filtering and ordering (DEV-1391):
-/// implemented for both [`TaskDTO`] and [`crate::services::task_service::ListedTask`].
+/// implemented for both [`TaskDTO`] and [`crate::services::task_service::TaskView`].
 pub trait TaskQueryView: TaskSortFields + Searchable + crate::utils::custom_fields::TaskFilterSource {
     fn is_done(&self) -> bool;
     fn deleted_at(&self) -> Option<&str>;
@@ -584,7 +584,7 @@ impl TaskQueryView for TaskDTO {
     }
 }
 
-impl TaskQueryView for crate::services::task_service::ListedTask {
+impl<T: std::ops::Deref<Target = crate::storage::task::Task>, E> TaskQueryView for crate::services::task_service::TaskView<T, E> {
     fn is_done(&self) -> bool {
         self.task_state.is_done
     }

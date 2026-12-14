@@ -99,9 +99,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
                 let mut positions = std::collections::BTreeMap::new();
                 let mut selected = Vec::new();
                 for (index, (_, task)) in tasks.into_iter().enumerate() {
-                    if ids.iter().any(|id| id.eq_ignore_ascii_case(&task.id)) {
-                        positions.insert(task.id.clone(), index);
-                        let storage_root = std::sync::Arc::clone(&task.storage_root);
+                    if ids.iter().any(|id| id.eq_ignore_ascii_case(task.id())) {
+                        positions.insert(task.id().to_string(), index);
+                        let storage_root = std::sync::Arc::clone(task.storage_root());
                         let mut row = task.into_list_row(with_history);
                         if let Some(config) = &primary_config {
                             row.url = config.task_url(&row.id);
@@ -119,7 +119,7 @@ pub(super) fn register(api_server: &mut ApiServer) {
                     .skip(start)
                     .take(end - start)
                     .map(|(_, task)| {
-                        let storage_root = std::sync::Arc::clone(&task.storage_root);
+                        let storage_root = std::sync::Arc::clone(task.storage_root());
                         let mut row = task.into_list_row(with_history);
                         if let Some(config) = &primary_config {
                             row.url = config.task_url(&row.id);

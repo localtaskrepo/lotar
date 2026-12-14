@@ -1,11 +1,12 @@
 title: 'lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server'
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-14T17:28:06.245571+00:00
+modified: 2026-12-14T17:36:01.710884+00:00
+due_date: 2026-12-14
 relationships:
   depends_on:
   - DEV-1390
@@ -135,6 +136,14 @@ comments:
       - `lotar 0.16.17` installed at `2026-12-13T20:49Z` (`DEV-1390` #6); standards server pid `15298` has `01:38` uptime and `0` `<defunct>` children so far (`ps -o pid,ppid,lstart,etime,stat,command -A`).
       - Done when requires no `<defunct>` child after a day, so neither `live-verify` nor `live-retry` can pass yet.
       - Recheck after `2026-12-14 20:50Z`: `ps -o pid,ppid,stat -A` for `<defunct>` children of pid `15298`.
+- date: 2026-12-14T17:36:01.007454+00:00
+  author: triage
+  text: |-
+    Still waiting for a full day of uptime on `v0.16.17` before the after-install check; parked as `Blocked` (`waits`, due `2026-12-14`, assignee cleared) so the inbox sweep does not re-file it.
+
+    - Already answered `live-wait` in `#7` (`INBOX-3753`); re-filed in `INBOX-3760` because `DEV-1388` remained `HelpNeeded` assigned to `mallox`.
+    - `ps -o pid,ppid,lstart,etime,stat,command -A` at `2026-12-14 17:33Z`: standards server pid `15298` (`v0.16.17`, started `2026-12-13 20:49Z`) has `20:44` uptime and `0` `<defunct>` children so far.
+    - Recheck after `2026-12-14 20:50Z` (same parking pattern as `DEV-1340` in `DEV-1354` #1; `live-pending` kept).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
 releases:
@@ -160,6 +169,7 @@ tags:
 - backend
 - health
 - live-pending
+- waits
 custom_fields:
   finding: live:serve-zombies
 history:
@@ -270,3 +280,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1362"]}'
+- at: 2026-12-14T17:34:51.720325+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-14T17:35:06.784968+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-14T17:35:29.673029+00:00
+  actor: triage
+  changes:
+  - field: due_date
+    new: 2026-12-14
+  - field: tags
+    old: backend, health, live-pending
+    new: backend, health, live-pending, waits
+- at: 2026-12-14T17:36:01.710884+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'

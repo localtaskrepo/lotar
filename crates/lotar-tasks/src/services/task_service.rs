@@ -52,38 +52,21 @@ impl Drop for MentionLinkingPaused {
     }
 }
 
-/// A task ready for listing, filtering, sorting, CSV export or graph
-/// projection without deep-cloning the cached [`Task`] (DEV-1391).
-///
-/// Holds the parse cache's [`Arc<Task>`] plus only the small fields that
-/// config defaults, member normalization, sprints, or completion state add.
-#[derive(Clone)]
-pub struct ListedTask {
-    pub id: String,
-    pub task: Arc<Task>,
-    pub archived: bool,
-    pub status: Option<TaskStatus>,
-    pub priority: Option<Priority>,
-    pub task_type: Option<TaskType>,
-    pub assignee: Option<String>,
-    pub reporter: Option<String>,
-    pub task_state: crate::api_types::TaskStateDTO,
-    pub sprint_order: BTreeMap<u32, u32>,
-    pub sprints: Vec<u32>,
-    pub url: Option<String>,
-    pub storage_root: Arc<PathBuf>,
+/// Config defaults and normalized member values that differ from a stored
+/// [`Task`]'s fields, computed once without cloning the task (DEV-1394).
+#[derive(Clone, Default)]
+pub(crate) struct TaskDefaults {
+    pub(crate) status: Option<TaskStatus>,
+    pub(crate) priority: Option<Priority>,
+    pub(crate) task_type: Option<TaskType>,
+    pub(crate) assignee: Option<String>,
+    pub(crate) reporter: Option<String>,
 }
 
-impl ListedTask {
-    pub(crate) fn from_shared(
-        id: &str,
-        task: Arc<Task>,
-        archived: bool,
-        sprint_lookup: Option<&HashMap<String, BTreeMap<u32, u32>>>,
-        config: &ResolvedConfig,
-        now: Timestamp,
-        storage_root: Arc<PathBuf>,
-    ) -> Self {
+impl TaskDefaults {
+    /// Compute effective defaults and `@`-member normalization overrides for
+    /// `task` against `config` without cloning `task`.
+    pub(crate) fn compute(task: &Task, config: &ResolvedConfig) -> Self {
         let status = if task.status.is_empty() { config.effective_default_status() } else { None };
         let priority = if task.priority.is_empty() { config.effective_default_priority() } else { None };
         let task_type = if task.task_type.is_empty() {
@@ -94,6 +77,7 @@ impl ListedTask {
         } else {
             None
         };
+        // Normalize legacy @-prefixed member values for display consistency.
         let is_agent = |name: &str| config.agent_profiles.contains_key(name);
         let assignee = task.assignee.as_deref().and_then(|a| {
             let normalized = crate::utils::member::normalize_member_value(a, is_agent);
@@ -103,25 +87,49 @@ impl ListedTask {
             let normalized = crate::utils::member::normalize_member_value(r, is_agent);
             (normalized != r).then_some(normalized)
         });
-        let effective_status = status.as_ref().unwrap_or(&task.status);
+        Self { status, priority, task_type, assignee, reporter }
+    }
+}
+
+/// Shared read-only view of a [`Task`] for listing, filtering, sorting, CSV
+/// export, and relationship graph projection without deep-cloning the cached
+/// task (DEV-1391, DEV-1394).
+///
+/// `T` is typically [`Arc<Task>`] (for [`ListedTask`]) or `&Task` (for
+/// borrowed graph views). `E` carries caller-specific metadata (such as
+/// [`ListedTaskMeta`], or `()` for graph projections).
+#[derive(Clone)]
+pub struct TaskView<T, E = ()> {
+    pub task: T,
+    pub archived: bool,
+    pub(crate) defaults: TaskDefaults,
+    pub task_state: crate::api_types::TaskStateDTO,
+    pub sprints: Vec<u32>,
+    pub extra: E,
+}
+
+/// List-specific metadata attached to [`ListedTask`].
+#[derive(Clone)]
+pub struct ListedTaskMeta {
+    pub id: String,
+    pub sprint_order: BTreeMap<u32, u32>,
+    pub url: Option<String>,
+    pub storage_root: Arc<PathBuf>,
+}
+
+/// A task ready for listing, filtering, sorting, or CSV export without
+/// deep-cloning the cached [`Task`] (DEV-1391).
+///
+/// Holds the parse cache's [`Arc<Task>`] plus only the small fields that
+/// config defaults, member normalization, sprints, or completion state add.
+pub type ListedTask = TaskView<Arc<Task>, ListedTaskMeta>;
+
+impl<T: std::ops::Deref<Target = Task>, E> TaskView<T, E> {
+    pub(crate) fn new(task: T, archived: bool, sprints: Vec<u32>, config: &ResolvedConfig, now: Timestamp, extra: E) -> Self {
+        let defaults = TaskDefaults::compute(&task, config);
+        let effective_status = defaults.status.as_ref().unwrap_or(&task.status);
         let task_state = crate::services::completion::compute_task_state(effective_status, task.due_date.as_deref(), config, now);
-        let sprint_order = sprint_lookup.and_then(|lookup| lookup.get(id)).cloned().unwrap_or_default();
-        let sprints = sprint_order.keys().copied().collect();
-        Self {
-            id: id.to_string(),
-            url: config.task_url(id),
-            task,
-            archived,
-            status,
-            priority,
-            task_type,
-            assignee,
-            reporter,
-            task_state,
-            sprint_order,
-            sprints,
-            storage_root,
-        }
+        Self { task, archived, defaults, task_state, sprints, extra }
     }
 
     pub fn title(&self) -> &str {
@@ -129,23 +137,23 @@ impl ListedTask {
     }
 
     pub fn status(&self) -> &TaskStatus {
-        self.status.as_ref().unwrap_or(&self.task.status)
+        self.defaults.status.as_ref().unwrap_or(&self.task.status)
     }
 
     pub fn priority(&self) -> &Priority {
-        self.priority.as_ref().unwrap_or(&self.task.priority)
+        self.defaults.priority.as_ref().unwrap_or(&self.task.priority)
     }
 
     pub fn task_type(&self) -> &TaskType {
-        self.task_type.as_ref().unwrap_or(&self.task.task_type)
+        self.defaults.task_type.as_ref().unwrap_or(&self.task.task_type)
     }
 
     pub fn assignee(&self) -> Option<&str> {
-        self.assignee.as_deref().or(self.task.assignee.as_deref())
+        self.defaults.assignee.as_deref().or(self.task.assignee.as_deref())
     }
 
     pub fn reporter(&self) -> Option<&str> {
-        self.reporter.as_deref().or(self.task.reporter.as_deref())
+        self.defaults.reporter.as_deref().or(self.task.reporter.as_deref())
     }
 
     pub fn modified(&self) -> &str {
@@ -159,15 +167,47 @@ impl ListedTask {
     pub fn tags(&self) -> &[String] {
         &self.task.tags
     }
+}
+
+impl<'a> TaskView<&'a Task> {
+    pub(crate) fn borrowed(task: &'a Task, sprint_orders: Option<&BTreeMap<u32, u32>>, config: &ResolvedConfig, now: Timestamp) -> Self {
+        let sprints = sprint_orders.map(|orders| orders.keys().copied().collect()).unwrap_or_default();
+        Self::new(task, task.archived, sprints, config, now, ())
+    }
+}
+
+impl ListedTask {
+    pub(crate) fn from_shared(
+        id: &str,
+        task: Arc<Task>,
+        archived: bool,
+        sprint_lookup: Option<&HashMap<String, BTreeMap<u32, u32>>>,
+        config: &ResolvedConfig,
+        now: Timestamp,
+        storage_root: Arc<PathBuf>,
+    ) -> Self {
+        let sprint_order = sprint_lookup.and_then(|lookup| lookup.get(id)).cloned().unwrap_or_default();
+        let sprints = sprint_order.keys().copied().collect();
+        let meta = ListedTaskMeta { id: id.to_string(), sprint_order, url: config.task_url(id), storage_root };
+        Self::new(task, archived, sprints, config, now, meta)
+    }
+
+    pub fn id(&self) -> &str {
+        &self.extra.id
+    }
+
+    pub fn storage_root(&self) -> &Arc<PathBuf> {
+        &self.extra.storage_root
+    }
 
     /// Build a [`crate::api_types::TaskListRow`] directly from the shared task,
     /// skipping description and comments (and history unless `with_history`).
     pub fn into_list_row(self, with_history: bool) -> crate::api_types::TaskListRow {
-        let status = self.status.unwrap_or_else(|| self.task.status.clone());
-        let priority = self.priority.unwrap_or_else(|| self.task.priority.clone());
-        let task_type = self.task_type.unwrap_or_else(|| self.task.task_type.clone());
-        let assignee = self.assignee.or_else(|| self.task.assignee.clone());
-        let reporter = self.reporter.or_else(|| self.task.reporter.clone());
+        let status = self.defaults.status.unwrap_or_else(|| self.task.status.clone());
+        let priority = self.defaults.priority.unwrap_or_else(|| self.task.priority.clone());
+        let task_type = self.defaults.task_type.unwrap_or_else(|| self.task.task_type.clone());
+        let assignee = self.defaults.assignee.or_else(|| self.task.assignee.clone());
+        let reporter = self.defaults.reporter.or_else(|| self.task.reporter.clone());
         let modified = if self.task.modified.is_empty() { self.task.created.clone() } else { self.task.modified.clone() };
         let open_question = crate::api_types::TaskListRow::open_question_of(&self.task.comments).cloned();
         let status_since = crate::api_types::TaskListRow::status_since_of(status.as_str(), &self.task.created, &self.task.history);
@@ -181,8 +221,8 @@ impl ListedTask {
             open_question,
             status_since,
             history: with_history.then(|| self.task.history.clone()),
-            id: self.id,
-            url: self.url,
+            id: self.extra.id,
+            url: self.extra.url,
             title: self.task.title.clone(),
             status,
             priority,
@@ -203,7 +243,7 @@ impl ListedTask {
             references: self.task.references.clone(),
             acceptance_criteria: self.task.acceptance_criteria.clone(),
             sprints: self.sprints,
-            sprint_order: self.sprint_order,
+            sprint_order: self.extra.sprint_order,
             releases: self.task.releases.clone(),
             custom_fields: self.task.custom_fields.clone(),
             child_progress: None,
@@ -211,13 +251,13 @@ impl ListedTask {
     }
 }
 
-impl crate::utils::text_search::Searchable for ListedTask {
+impl<T: std::ops::Deref<Target = Task>, E> crate::utils::text_search::Searchable for TaskView<T, E> {
     fn search_document<'a>(&'a self, id: &'a str) -> crate::utils::text_search::SearchDocument<'a> {
         self.task.search_document(id)
     }
 }
 
-impl crate::utils::custom_fields::TaskFilterSource for ListedTask {
+impl<T: std::ops::Deref<Target = Task>, E> crate::utils::custom_fields::TaskFilterSource for TaskView<T, E> {
     fn reserved_field_values(&self, field: &str) -> Option<Vec<String>> {
         match field {
             "assignee" => Some(vec![self.assignee().unwrap_or_default().to_string()]),
@@ -2891,42 +2931,26 @@ impl TaskService {
     }
 
     pub(crate) fn ensure_task_defaults(task: &mut Task, config: &ResolvedConfig, apply_default_tags: bool) {
-        if task.status.is_empty()
-            && let Some(default_status) = config.effective_default_status()
-        {
-            task.status = default_status;
+        let defaults = TaskDefaults::compute(task, config);
+        if let Some(status) = defaults.status {
+            task.status = status;
         }
-
-        if task.priority.is_empty()
-            && let Some(default_priority) = config.effective_default_priority()
-        {
-            task.priority = default_priority;
+        if let Some(priority) = defaults.priority {
+            task.priority = priority;
         }
-
-        if task.task_type.is_empty()
-            && let Some(mut default_type) = config.effective_default_task_type()
-        {
-            default_type.ensure_leading_uppercase();
-            task.task_type = default_type;
+        if let Some(task_type) = defaults.task_type {
+            task.task_type = task_type;
         }
         // An explicit tags patch (including a clear) must not resurrect
         // configured default tags; only implicit emptiness does.
         if apply_default_tags && task.tags.is_empty() && !config.default_tags.is_empty() {
             task.tags = config.default_tags.clone();
         }
-        // Normalize legacy @-prefixed member values for display consistency.
-        let is_agent = |name: &str| config.agent_profiles.contains_key(name);
-        if let Some(ref a) = task.assignee {
-            let normalized = crate::utils::member::normalize_member_value(a, is_agent);
-            if normalized != *a {
-                task.assignee = Some(normalized);
-            }
+        if let Some(assignee) = defaults.assignee {
+            task.assignee = Some(assignee);
         }
-        if let Some(ref r) = task.reporter {
-            let normalized = crate::utils::member::normalize_member_value(r, is_agent);
-            if normalized != *r {
-                task.reporter = Some(normalized);
-            }
+        if let Some(reporter) = defaults.reporter {
+            task.reporter = Some(reporter);
         }
     }
 
@@ -3022,5 +3046,65 @@ mod ticket_alias_tests {
         assert!(!ticket_alias_matches("", "TP-1"));
         assert!(!ticket_alias_matches("TP-+1", "TP-1"));
         assert!(!ticket_alias_matches("TP-1-extra", "TP-1"));
+    }
+}
+
+#[cfg(test)]
+mod task_view_defaults_tests {
+    use super::{ListedTask, TaskService, TaskView};
+    use crate::config::types::{AgentProfileDetail, GlobalConfig, ResolvedConfig};
+    use crate::services::task_query::{TaskQueryView, TaskSortFields};
+    use crate::storage::task::Task;
+    use crate::types::{Priority, TaskStatus, TaskType};
+    use crate::utils::custom_fields::TaskFilterSource;
+    use jiff::Timestamp;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    #[test]
+    fn defaults_and_member_normalization_agree_across_ensure_list_and_graph_views() {
+        let mut config = ResolvedConfig::from_global(GlobalConfig::default());
+        config.default_status = Some(TaskStatus::from("Todo"));
+        config.default_priority = Priority::from("High");
+        config.issue_types.values = vec![TaskType::from("bug")];
+        config.agent_profiles.insert("bot".to_string(), AgentProfileDetail::default());
+
+        let mut raw = Task::new(PathBuf::from("DEV/1.yml"), "Example".to_string(), Priority::from(""));
+        raw.status = TaskStatus::from("");
+        raw.priority = Priority::from("");
+        raw.task_type = TaskType::from("");
+        raw.assignee = Some("@alice".to_string());
+        raw.reporter = Some("@bot".to_string());
+
+        let mut mutated = raw.clone();
+        TaskService::ensure_task_defaults(&mut mutated, &config, false);
+
+        let now = Timestamp::now();
+        let listed = ListedTask::from_shared("DEV-1", Arc::new(raw.clone()), false, None, &config, now, Arc::new(PathBuf::new()));
+        let graph = TaskView::borrowed(&raw, None, &config, now);
+
+        assert_eq!(mutated.status.as_str(), "Todo");
+        assert_eq!(mutated.priority.as_str(), "High");
+        assert_eq!(mutated.task_type.as_str(), "Bug");
+        assert_eq!(mutated.assignee.as_deref(), Some("alice"));
+        assert_eq!(mutated.reporter.as_deref(), Some("@bot"));
+
+        assert_eq!(listed.status(), &mutated.status);
+        assert_eq!(listed.priority(), &mutated.priority);
+        assert_eq!(listed.task_type(), &mutated.task_type);
+        assert_eq!(listed.assignee(), mutated.assignee.as_deref());
+        assert_eq!(listed.reporter(), mutated.reporter.as_deref());
+
+        assert_eq!(graph.status(), &mutated.status);
+        assert_eq!(graph.priority(), &mutated.priority);
+        assert_eq!(graph.task_type(), &mutated.task_type);
+        assert_eq!(graph.assignee(), mutated.assignee.as_deref());
+        assert_eq!(graph.reporter(), mutated.reporter.as_deref());
+
+        assert_eq!(listed.reserved_field_values("assignee"), graph.reserved_field_values("assignee"));
+        assert_eq!(listed.reserved_field_values("reporter"), graph.reserved_field_values("reporter"));
+        assert_eq!(listed.status_str(), graph.status_str());
+        assert_eq!(listed.status_ref(), graph.status_ref());
+        assert_eq!(listed.is_done(), graph.is_done());
     }
 }
