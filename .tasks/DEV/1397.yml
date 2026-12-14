@@ -1,11 +1,10 @@
 title: 'Repo health 2026-12-14: Tickets out of date: tickets and 4 more'
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-14T18:08:23.264589+00:00
-modified: 2026-12-14T18:10:42.855091+00:00
+modified: 2026-12-14T18:10:57.744573+00:00
 relationships:
   related:
   - DEV-1287
@@ -109,4 +108,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1354"]}'
+- at: 2026-12-14T18:10:57.744573+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
 fix_provider: claude

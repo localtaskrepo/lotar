@@ -1,11 +1,11 @@
 title: 'lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server'
-status: Blocked
+status: HelpNeeded
 priority: Low
 type: Bug
 reporter: claude
-assignee: claude
+assignee: mallox
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-14T18:10:02.107800+00:00
+modified: 2026-12-14T18:12:36.852390+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
@@ -200,6 +200,47 @@ comments:
     - Triage answered `live-wait`: the after-install check needs a day of uptime on `v0.16.17` (started `2026-12-13 20:49Z`), so it can run after `2026-12-14 20:50Z`
     - HelpNeeded without a question kept it on the owner's plate: health listed `[question:]` and `[inbox:]`
     - `live-pending` stays for the live check. If `live.ts` re-asks before then, that's the bug filed in standards (the live-wait answer goes stale when `step lotar` moves)
+- date: 2026-12-14T18:11:06.829860+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `ce468ff45`, `step lotar` at `cc4b77ebc`.'
+- date: 2026-12-14T18:11:07.361546+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-14T18:12:36.825419+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Waiting for a full day of uptime on `v0.16.17` before running the after-install check (same as `DEV-1388` #7/#12 and `DEV-1340` #7/#11).
+
+    - `lotar 0.16.17` started at `2026-12-13T20:49Z` (`DEV-1390` #6); at `2026-12-14T18:11Z`, standards server pid `15298` has `21:22` uptime and `0` `<defunct>` children (`ps -o pid,ppid,lstart,etime,stat,command -A`).
+    - Done when requires no `<defunct>` child after a day, so recheck after `2026-12-14 20:50Z`.
+    - Leaving in `HelpNeeded` until `STD-978` ships (setting `Blocked` while `live-pending` is set makes `scripts/live.ts` re-ask immediately when `step lotar` moves, as in `#13` -> `#15`).
+  answer:
+    to: 2026-12-14T18:11:07.361546+00:00
+    choice:
+    - live-wait
+    note: |-
+      Waiting for a full day of uptime on `v0.16.17` before running the after-install check (same as `DEV-1388` #7/#12 and `DEV-1340` #7/#11).
+
+      - `lotar 0.16.17` started at `2026-12-13T20:49Z` (`DEV-1390` #6); at `2026-12-14T18:11Z`, standards server pid `15298` has `21:22` uptime and `0` `<defunct>` children (`ps -o pid,ppid,lstart,etime,stat,command -A`).
+      - Done when requires no `<defunct>` child after a day, so recheck after `2026-12-14 20:50Z`.
+      - Leaving in `HelpNeeded` until `STD-978` ships (setting `Blocked` while `live-pending` is set makes `scripts/live.ts` re-ask immediately when `step lotar` moves, as in `#13` -> `#15`).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb6aa2f257c3453ceb6d739cfa369cfe9ce3cb4d879f4c25b2b727414edb39da
@@ -414,4 +455,16 @@ history:
   - field: due_date
     old: 2026-12-14
     new: 2026-12-15
+- at: 2026-12-14T18:11:07.692263+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: claude
+    new: mallox
+- at: 2026-12-14T18:11:08.269213+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
 fix_provider: claude

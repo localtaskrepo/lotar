@@ -996,12 +996,15 @@ function setDoneQueries(next: Map<string, TaskQueryHandle>, full: Map<string, Ta
 }
 
 let boardTasksSeq = 0
+// The server filter of the latest load, so a filter change that doesn't change it asks nothing (DEV-1396).
+let boardTasksKey = ''
 
 async function refreshBoardTasks(snapshot?: Record<string, string>) {
   const seq = ++boardTasksSeq
   // Without a project the query spans every project (DEV-1291).
   const raw = snapshot ?? filter.value
   const { serverFilter } = buildServerFilter(raw, project.value)
+  boardTasksKey = JSON.stringify(serverFilter)
   const plan = await boardDonePlan(serverFilter.project || undefined)
   if (seq !== boardTasksSeq) return
   if (!plan.statuses.length) {
@@ -1687,6 +1690,8 @@ watch(
     resetExpansion()
     const snapshot = { ...value }
     filterDebounce = setTimeout(() => {
+      // The filter bar's first value arrives as the board loads with it already.
+      if (JSON.stringify(buildServerFilter(snapshot, project.value).serverFilter) === boardTasksKey) return
       refreshBoardTasks(snapshot).catch((err) => {
         console.warn('Failed to refresh board after filter change', err)
       })

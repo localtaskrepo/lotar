@@ -84,6 +84,27 @@ describe('Board done statuses load capped (DEV-1355)', () => {
         wrapper.unmount()
     })
 
+    it('asks each query once when the filter bar hands over its first value as the board opens (DEV-1396)', async () => {
+        const wrapper = mount(Board)
+        // The filter bar emits its restored value while the board loads with it.
+        wrapper.findComponent({ name: 'FilterBar' }).vm.$emit('update:value', { project: 'ACME', order: 'desc' })
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(200)
+        await flushPromises()
+        const refreshed = [...boardQueryHandles.values()].filter((handle) => handle.refresh.mock.calls.length)
+        expect(refreshed.length).toBeGreaterThan(0)
+        expect(refreshed.map((handle) => [handle.key, handle.refresh.mock.calls.length])).toEqual(
+            refreshed.map((handle) => [handle.key, 1]),
+        )
+        // A filter that changes the server filter still asks again.
+        tasksStore.getQuery.mockClear()
+        wrapper.findComponent({ name: 'FilterBar' }).vm.$emit('update:value', { project: 'ACME', q: 'bug' })
+        await vi.advanceTimersByTimeAsync(200)
+        await flushPromises()
+        expect(calls().length).toBeGreaterThan(0)
+        wrapper.unmount()
+    })
+
     it('counts the done column by the server total and loads the next page on Show more', async () => {
         const wrapper = mount(Board)
         await flushPromises()

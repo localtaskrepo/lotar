@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-13T07:44:29.709676+00:00
-modified: 2026-12-14T18:04:27.302340+00:00
+modified: 2026-12-14T18:22:45.018460+00:00
 relationships:
   depends_on:
   - DEV-1362
@@ -49,9 +49,158 @@ comments:
       result: not_run
       reason: no Rust changed
     next: Merge runs the full suites
+- date: 2026-12-14T18:10:59.454639+00:00
+  author: antigravity
+  text: |-
+    Review: blocking. Reviewed `c1acea23d` on `agent/DEV-1380` against `main` (`19f178819`); the markdown rendering and unit test work, but two blocking UI issues prevent merge.
+
+    - **Blocking — scoped styles lost on wait text (`view/components/AgentActivityIndicator.vue:63-68`, `:433-440`):** putting `class="agent-activity-pop__muted agent-activity-pop__waits"` directly on `<MarkdownContent>` drops the parent's scoped CSS because `MarkdownContent` is a multi-root component with `inheritAttrs: false` (`view/components/MarkdownContent.vue:82`), so Vue does not attach `AgentActivityIndicator.vue`'s `data-v-*` scope attribute. In the browser (light and dark at 1920, 1440, 390 px), wait text renders at primary `--color-fg` and `0.85rem` instead of `--color-muted` / `0.75rem` and loses `overflow-wrap: anywhere`, breaking "plain wait texts (no markdown) look unchanged". Fix: wrap `<MarkdownContent>` in `<div v-if="activity.status !== 'running' && activity.waitsFor" class="agent-activity-pop__muted agent-activity-pop__waits">`, matching `view/pages/AgentJobs.vue:104-106`.
+    - **Blocking — missing UI screenshots (`ui-review`, STD-97):** `DEV-1380` is `web-ui` and changes `view/components/AgentActivityIndicator.vue`, but no before/after screenshots (light and dark at 1920, 1440, 390 px) are attached to the ticket. Fix: build the web UI and run `lotar serve` (with a Playwright `/api/jobs` route returning a queued entry whose `waits_for` includes `` `lotar agent worker` ``), attach before and after screenshots via `lotar task reference add upload DEV-1380 <file>`, and link them in the fix comment.
+    - **Checks rerun:** `node ~/Development/standards/scripts/worktree.ts create`, `vitest` on `AgentActivityIndicator.spec.ts` (16/16) and `AgentJobs.spec.ts` (58/58 on rerun after an unrelated parallel flake), `npm run lint:frontend`, `oxlint`, `eslint`, `prettier --check`, `npm run lint:gates:js`, plus a live browser screenshot check against the worktree build.
+  report:
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentActivityIndicator.spec.ts view/__tests__/AgentJobs.spec.ts
+      result: passed
+      reason: 16/16 indicator; AgentJobs.spec.ts passed 58/58 on rerun after an unrelated parallel getTask failure
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx oxlint view/components/AgentActivityIndicator.vue view/__tests__/AgentActivityIndicator.spec.ts
+      result: passed
+    - command: npx eslint view/components/AgentActivityIndicator.vue
+      result: passed
+    - command: npx prettier --check view/components/AgentActivityIndicator.vue view/__tests__/AgentActivityIndicator.spec.ts
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: browser check (light/dark at 1920, 1440, 390 px)
+      result: failed
+      reason: scoped muted/xs/wrap styles do not apply to MarkdownContent; before/after screenshots missing
+    next: Wrap MarkdownContent in a div inside AgentActivityIndicator.vue so scoped styles apply, and attach before/after light+dark screenshots at 1920, 1440 and 390 px
+- date: 2026-12-14T18:15:19.148302+00:00
+  author: claude
+  text: |-
+    Both review findings fixed: the wait text keeps its muted style, and before/after screenshots are attached.
+
+    - **Scoped styles:** `view/components/AgentActivityIndicator.vue` wraps `<MarkdownContent>` in `<div class="agent-activity-pop__muted agent-activity-pop__waits">`, as `view/pages/AgentJobs.vue` does. In the browser, after matches before: muted color (light `rgb(100,116,139)`, dark `rgb(161,165,173)`), `12px`. It adds `overflow-wrap: anywhere` and a `<code>`, with no backticks.
+    - **Spec:** `view/__tests__/AgentActivityIndicator.spec.ts` now checks that the wait text's wrapper is the popover's own element, around `.markdown-content`. This fails on `c1acea23d`.
+    - **Screenshots** (12, light and dark at 1920, 1440, 390 px; the `before` set is built from `main`): ![before light 1440](attachment:before-light-1440.8ef0f5010db01394d0ba559075634e53.png) ![after light 1440](attachment:after-light-1440.e46679b1ef055cd702bf50e7f20bce23.png) ![before dark 390](attachment:before-dark-390.da6fb77e4c547b139d3f249a4b47bd3b.png) ![after dark 390](attachment:after-dark-390.69bbb3be6eb49e55ae5dd80a63b9378c.png). The rest are in the ticket's references.
+    - **Flaky test:** `view/__tests__/AgentJobs.spec.ts` "shows each job in its section with its ticket…" saw a stray `api.getTask` call in parallel runs (once here, once in the review), never alone. Per AGENTS.md it joins the serial `wall-clock` group in `view/vitest.config.ts`.
+    - Amended to `29ed42788`. Diff: 54+/4-, so there is no `small-diff` tag to remove.
+  report:
+    commits:
+    - hash: 29ed42788
+      what: popover wraps the markdown wait text in its own muted div; AgentJobs.spec.ts runs serially
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentActivityIndicator.spec.ts view/__tests__/AgentJobs*
+      result: passed
+      reason: 82/82; one earlier parallel run failed AgentJobs 'shows each job in its section…' (stray getTask), 6 later runs and 2 alone passed
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx oxlint; npx eslint view/components/AgentActivityIndicator.vue; prettier --check (changed files)
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: 'browser: before/after, light and dark at 1920, 1440, 390 px (lotar serve + Playwright, mocked /api/jobs)'
+      result: passed
+    - command: cargo clippy / Rust tests
+      result: not_run
+      reason: no Rust changed
+    next: Review again
+- date: 2026-12-14T18:18:45.225495+00:00
+  author: codex
+  text: |-
+    Review: blocking. A plain wait message gains a blue link in the popover.
+
+    - `view/components/AgentActivityIndicator.vue:68` uses automatic ticket linking from `view/components/MarkdownContent.vue:98`. The queue emits plain text such as “Waiting for the machine's check lock: the merge of DEMO-1 starts before it” (`crates/lotar-agent/src/services/agent_queue_service.rs:1905`). At 390 px, the baseline shows a muted ID. `29ed42788` makes it a blue link to `/task/DEMO-1`. Disable automatic reference linking for the popover while retaining Markdown formatting, and cover a plain wait with a known ticket ID.
+    - Both prior findings are resolved. I read all 12 attached screenshots and took six new ones in light and dark at 1920, 1440 and 390 px. The queue hint renders a code element without backticks and retains its muted 12 px style. The indicator spec verifies capitalization and no wait text on running entries. Its regression test failed against the parent commit as expected.
+    - `worktree.ts create`, frontend lint, formatting and the combined 74-test run passed. A separate `wall-clock` run still hit the known stray `getTask('DEV-1')` at `view/__tests__/AgentJobs.spec.ts:1171`. The test passed by itself, so the serial grouping follows repo policy but the flake can still occur. The fix comment lacks the Predicts / Must not change / Check on lines for the test scheduling change.
+  report:
+    commits:
+    - hash: 29ed42788
+      what: reviewed against main cc4b77ebc
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentActivityIndicator.spec.ts view/__tests__/AgentJobs*
+      result: passed
+      reason: 74 tests
+    - command: npx vitest run --config view/vitest.config.ts --project wall-clock view/__tests__/AgentJobs.spec.ts
+      result: failed
+      reason: 57/58; one stray getTask call, affected test passed by itself
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx oxlint, npx eslint view/components/AgentActivityIndicator.vue, npx prettier --check on changed files
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: Vite build and Playwright via lotar serve
+      result: failed
+      reason: command renders correctly at all six settings; plain ticket ID gains a link
+    - command: full suites and Rust checks
+      result: not_run
+      reason: merge runs full suites; no Rust changed
+    next: Preserve plain wait text in the popover and add a test using a wait reason with a ticket ID
+- date: 2026-12-14T18:22:29.614452+00:00
+  author: claude
+  text: |-
+    Ticket IDs in a wait text stay plain muted text, and the `AgentJobs` flake is fixed at its cause.
+
+    - **Blue ticket link:** `view/components/AgentActivityIndicator.vue` now passes `:task-references="false" :file-references="false"` to `MarkdownContent`. It keeps markdown formatting with no automatic links, so `file-project` was dropped. In the browser, "…the merge of DEMO-1 starts before it" shows 0 links (it was 1 on `29ed42788`) in the muted 12px style. The `` `lotar agent worker` `` hint still renders as `<code>`.
+    - **Spec:** a new case in `view/__tests__/AgentActivityIndicator.spec.ts` covers a plain wait text that names `DEV-1`, with `DEV` mocked as a known project (`listProjects`). It fails on `29ed42788`.
+    - **Flake cause:** `view/pages/AgentJobs.vue` `refreshTicketSoon` set a 400 ms `getTask` timer that the page never cleared. A job event in one test fired `getTask('DEV-1')` inside the next test's `expect(api.getTask).not.toHaveBeenCalled()`. The page now keeps these timers and clears them on unmount, as it already does its other timers. New test: "drops the ticket read a job event scheduled when the page closes" (fails on the old page).
+    - **Test scheduling:** reverted. `AgentJobs.spec.ts` is out of the `wall-clock` group again, since the serial run still flaked; `view/vitest.config.ts` matches `main`.
+      - Predicts: the stray `getTask` in "shows each job in its section…" no longer happens, in parallel or serial runs.
+      - Must not change: the ticket row refreshes 400 ms after a job event while the page is open.
+      - Check on: the next full `test:ui` runs at merge.
+    - **Screenshots:** 12 more, `prev-ticketid-*` vs `after-ticketid-*`, light and dark at 1920, 1440, 390 px: ![prev 390](attachment:prev-ticketid-light-390.d4f2f6002d0348e997f03c32934582ac.png) ![after 390](attachment:after-ticketid-light-390.1481872555589c2a4509405179e57a17.png) ![prev dark 1440](attachment:prev-ticketid-dark-1440.6ba17edfa640ae38a119f6c6a31b7a99.png) ![after dark 1440](attachment:after-ticketid-dark-1440.7be05d79d5526ad2dc930c1af33661bb.png)
+    - Amended to `2f3000269`; diff 98+/3-. The ticket has no `small-diff` tag.
+  report:
+    commits:
+    - hash: 2f3000269
+      what: popover wait text as markdown without automatic links; Agents page clears its ticket-refresh timers on unmount
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentActivityIndicator.spec.ts view/__tests__/AgentJobs*
+      result: passed
+      reason: 84/84, 3 runs
+    - command: new tests fail without their fix (old component, old AgentJobs.vue)
+      result: passed
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx oxlint; npx eslint (changed .vue); prettier --check (changed files)
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: 'browser: ticket-ID wait text before/after and code-span text, light and dark at 1920, 1440, 390 px'
+      result: passed
+    - command: cargo clippy / Rust tests
+      result: not_run
+      reason: no Rust changed
+    next: Review again
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb31cc60c0878dba93389dbe0b2f5da51d38c6aae63bd62dccdd3532efcb8fc
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13172f73b0b0639785c55cb6e50dccef93b1f697f5c07c24f5017d1adc1ffa27
+- attachment: before-light-1440.8ef0f5010db01394d0ba559075634e53.png
+- attachment: after-light-1440.e46679b1ef055cd702bf50e7f20bce23.png
+- attachment: before-dark-1920.af361a1bf1a6af84eb5cf55fda5a7026.png
+- attachment: after-dark-1920.985559c81588503d109d75eac6215d69.png
+- attachment: before-light-390.ad3c6c2ac3cc5f8934cb0d3e06aabd7f.png
+- attachment: after-light-390.3cf607c43694bef7d5d5bb7cdd859760.png
+- attachment: before-dark-390.da6fb77e4c547b139d3f249a4b47bd3b.png
+- attachment: after-dark-390.69bbb3be6eb49e55ae5dd80a63b9378c.png
+- attachment: before-light-1920.2475767337acfd18ccf0c744683ac407.png
+- attachment: after-light-1920.14f56a2f561c904178e30e39912a7a84.png
+- attachment: before-dark-1440.2ba30a46f4fcd929c310df7e7ba8f526.png
+- attachment: after-dark-1440.0f2b98cbdcaad4aa240c691c76d67ca5.png
+- attachment: prev-ticketid-light-390.d4f2f6002d0348e997f03c32934582ac.png
+- attachment: after-ticketid-light-390.1481872555589c2a4509405179e57a17.png
+- attachment: prev-ticketid-dark-1440.6ba17edfa640ae38a119f6c6a31b7a99.png
+- attachment: after-ticketid-dark-1440.7be05d79d5526ad2dc930c1af33661bb.png
+- attachment: prev-ticketid-light-1920.735b2f5efc8df4980f6e549532482d49.png
+- attachment: after-ticketid-light-1920.876abf6457e5b05632501ca7d2fdd6ff.png
+- attachment: prev-ticketid-dark-390.15fd89e33b8f0e891885bcb169f6ede7.png
+- attachment: after-ticketid-dark-390.e4a762ae8ed2478decb979cf5efe984c.png
+- attachment: prev-ticketid-light-1440.db77377f3ba6246eb726ec2f7c9e1c05.png
+- attachment: after-ticketid-light-1440.667be5cab2c36970d243f890de67c0fb.png
+- attachment: prev-ticketid-dark-1920.2b0bf7505d0aa4e11bed9ebff63afb2a.png
+- attachment: after-ticketid-dark-1920.a47ab6d902c163ab09c4c45870676355.png
 description: |-
   Found reviewing DEV-1362: `view/components/AgentActivityIndicator.vue` prints `titleCase(activity.waitsFor)` as plain text, so a wait text with code spans (the queue-worker hint) shows its backticks. `view/pages/AgentJobs.vue:107` renders the same field with `MarkdownContent`. Check: a queue entry whose `waits_for` holds `\`lotar agent worker\`` shows code, not backticks, in the popover. Done: the popover renders it inline as the Agents page does, with a test.
 
@@ -62,6 +211,8 @@ description: |-
   - [ ] `view/__tests__/AgentActivityIndicator.spec.ts` covers a `waits_for` with a code span.
 tags:
 - web-ui
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-13T07:44:30.456232+00:00
   actor: claude
@@ -126,6 +277,186 @@ history:
   - field: relationships
     new: 'added: {"related":["DEV-1373"]}'
 - at: 2026-12-14T18:04:27.302340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-14T18:11:08.716392+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: web-ui
+    new: web-ui, review-blocked
+- at: 2026-12-14T18:11:19.114600+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, review-blocked
+    new: web-ui, review-returned
+- at: 2026-12-14T18:11:38.585929+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-14T18:15:01.252726+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-1440.8ef0f5010db01394d0ba559075634e53.png
+- at: 2026-12-14T18:15:01.401420+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1440.e46679b1ef055cd702bf50e7f20bce23.png
+- at: 2026-12-14T18:15:01.563935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-1920.af361a1bf1a6af84eb5cf55fda5a7026.png
+- at: 2026-12-14T18:15:01.697416+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1920.985559c81588503d109d75eac6215d69.png
+- at: 2026-12-14T18:15:01.835767+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-390.ad3c6c2ac3cc5f8934cb0d3e06aabd7f.png
+- at: 2026-12-14T18:15:01.993214+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-390.3cf607c43694bef7d5d5bb7cdd859760.png
+- at: 2026-12-14T18:15:02.130698+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-390.da6fb77e4c547b139d3f249a4b47bd3b.png
+- at: 2026-12-14T18:15:02.262194+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-390.69bbb3be6eb49e55ae5dd80a63b9378c.png
+- at: 2026-12-14T18:15:02.405144+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-light-1920.2475767337acfd18ccf0c744683ac407.png
+- at: 2026-12-14T18:15:02.541044+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-light-1920.14f56a2f561c904178e30e39912a7a84.png
+- at: 2026-12-14T18:15:02.675976+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-dark-1440.2ba30a46f4fcd929c310df7e7ba8f526.png
+- at: 2026-12-14T18:15:02.819547+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-dark-1440.0f2b98cbdcaad4aa240c691c76d67ca5.png
+- at: 2026-12-14T18:15:33.839125+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-14T18:18:49.001195+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: web-ui, review-returned
+    new: web-ui, review-returned, review-blocked
+- at: 2026-12-14T18:18:53.219258+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: web-ui, review-returned, review-blocked
+    new: web-ui, review-returned, review-returned-twice
+- at: 2026-12-14T18:18:58.500501+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-14T18:22:15.842351+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prev-ticketid-light-390.d4f2f6002d0348e997f03c32934582ac.png
+- at: 2026-12-14T18:22:15.966558+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-ticketid-light-390.1481872555589c2a4509405179e57a17.png
+- at: 2026-12-14T18:22:16.080920+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prev-ticketid-dark-1440.6ba17edfa640ae38a119f6c6a31b7a99.png
+- at: 2026-12-14T18:22:16.190482+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-ticketid-dark-1440.7be05d79d5526ad2dc930c1af33661bb.png
+- at: 2026-12-14T18:22:16.307188+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prev-ticketid-light-1920.735b2f5efc8df4980f6e549532482d49.png
+- at: 2026-12-14T18:22:16.408822+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-ticketid-light-1920.876abf6457e5b05632501ca7d2fdd6ff.png
+- at: 2026-12-14T18:22:16.502417+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prev-ticketid-dark-390.15fd89e33b8f0e891885bcb169f6ede7.png
+- at: 2026-12-14T18:22:16.609593+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-ticketid-dark-390.e4a762ae8ed2478decb979cf5efe984c.png
+- at: 2026-12-14T18:22:16.717473+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prev-ticketid-light-1440.db77377f3ba6246eb726ec2f7c9e1c05.png
+- at: 2026-12-14T18:22:16.834982+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-ticketid-light-1440.667be5cab2c36970d243f890de67c0fb.png
+- at: 2026-12-14T18:22:16.936759+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:prev-ticketid-dark-1920.2b0bf7505d0aa4e11bed9ebff63afb2a.png
+- at: 2026-12-14T18:22:17.038518+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-ticketid-dark-1920.a47ab6d902c163ab09c4c45870676355.png
+- at: 2026-12-14T18:22:45.018460+00:00
   actor: mallox
   changes:
   - field: status

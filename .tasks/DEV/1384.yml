@@ -1,16 +1,16 @@
 title: Work on main first refuses Done when a dropped deletion sits next to a kept edit
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T10:47:01.337975+00:00
-modified: 2026-12-14T18:10:43.122148+00:00
+modified: 2026-12-14T18:23:33.609424+00:00
 relationships:
   depends_on:
   - DEV-1353
   related:
   - DEV-1353
+  - DEV-1392
 comments:
 - date: 2026-12-13T10:47:29.570421+00:00
   author: claude
@@ -105,9 +105,45 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49354664638, on `91ad4b0d1280` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-14T18:11:13.370905+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `cc4b77ebc` on GitHub.
+
+    - LoTaR had already fast-forwarded `main` to `f030a38b0` and amended `.tasks` into it. It stopped only because two more ticket files had changed.
+    - Amended the pending `.tasks` changes (`1354`, `1384`, `1397`) into the merged commit. That gave `cc4b77ebc`, and `git push` sent `19f178819..cc4b77ebc` to `main`. The pre-push Rust fmt and clippy checks passed.
+    - Checks: LoTaR's CI run passed on `91ad4b0d1280`. The rebase to `f030a38b0` was clean, so I didn't run them again.
+    - No rules or config changed in the merge, so `lotar trust` wasn't needed.
+    - `.tasks/DEV/1397.yml` was edited again by another session after the amend. That edit is left uncommitted in the main checkout.
+  report:
+    commits:
+    - hash: cc4b77ebc
+      what: DEV-1384 resolve_revert tries the split rule before the overwrite shortcut
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/49354664638 on 91ad4b0d1280; clean rebase to f030a38b0, not rerun
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run
+- date: 2026-12-14T18:23:01.330121+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: cc4b77ebcac0618997eac575b87ec49735b18816
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0002b894958b501636c8c095413224c565cb30c3c054adbf7fbaeb1578002035
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead89e7343231fb9455eabcafe6390af8c8fe53b84990bd6060d18e9cce58cf8
+releases:
+- 32
 description: |-
   Found: reviewing DEV-1353 (2026-12-13). Base file `a b c`, dropped commit deletes `b`, kept commit changes `c` to `C`; main has `a b C` (all kept work). `lotar status <ID> Done` is refused.
   Cause: `git merge-file --diff3` gives the conflict now=[C], after=[c], before=[b,c]. `resolve_revert` (`crates/lotar-agent/src/services/agent_job_service/landing.rs`) first applies 'a kept change that replaced every line the dropped commit left wins' (no line of after is in now), so `b` is never restored. The split rule alone gives the single answer [b, C].
@@ -192,5 +228,44 @@ history:
     new: '@merge'
   - field: tags
     old: review-passed
+    new: ''
+- at: 2026-12-14T18:11:19.834334+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-14T18:23:00.870028+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T18:23:01.680887+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T18:23:02.392652+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-14T18:23:03.254889+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T18:23:33.228230+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T18:23:33.609424+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
     new: ''
 fix_provider: claude
