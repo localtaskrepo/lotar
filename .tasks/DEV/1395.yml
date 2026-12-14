@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-14T14:05:00.533818+00:00
-modified: 2026-12-14T18:51:17.512662+00:00
+modified: 2026-12-14T20:32:57.876123+00:00
 relationships:
   related:
   - DEV-1227
@@ -176,6 +176,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd1b6c6d8928166528e6cfc4a5ad4008d40db0fd59a32b7215f5d25dced587fb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98931b1b1b2036e1e91b8826ac7700577211b6d553106c2f2a1ea70407a4fb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e22938928ab11d2011df07e94bdb513f0c4b6f8700e5dc2762b7e110320769b
+releases:
+- 32
 description: |-
   **Found** (standards communication review, weekly people data pass, 2026-12-14): lotar is public, and DEV-1227, the fix for a family member's first name in DEV-997, repeats that first name in its own check command: the description's Check line and the fix comment's two check lines (lines 18, 25 and 78 of .tasks/DEV/1227.yml). The review that filed DEV-1227 wrote the name into its check; the fix agent copied it.
 
@@ -334,4 +336,9 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
+- at: 2026-12-14T20:32:57.876123+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#32'
 fix_provider: claude

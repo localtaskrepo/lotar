@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: claude
 created: 2026-12-14T19:33:37.670158+00:00
-modified: 2026-12-14T19:55:16.836230+00:00
+modified: 2026-12-14T20:32:58.040967+00:00
 relationships:
   related:
   - DEV-1355
@@ -27,6 +27,8 @@ comments:
 - date: 2026-12-14T19:55:15.938352+00:00
   author: claude
   text: 'Final checks (2026-12-14): the first full smoke run failed 4 board specs (board-done-paging x2, board-other, board-state): they counted every card in grouped boards, which the swimlane cap now holds back. Each cell''s Show more button now carries data-testid="board-cell-more" and data-hidden; smoke helper loadedBoardCards() counts shown plus held-back cards; board-other also clicks a cell''s Show more. Rerun: npm run smoke 439/439 passed, npm run lint OK, UI vitest 1837 passed. Not committed yet.'
+releases:
+- 32
 description: |-
   ## Found
 
@@ -74,3 +76,8 @@ history:
   - field: status
     old: InProgress
     new: Done
+- at: 2026-12-14T20:32:58.040967+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#32'

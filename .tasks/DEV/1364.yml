@@ -1,11 +1,11 @@
 title: 'Insights downloads 5.2 MB of ticket history per visit: aggregate it on the server'
-status: HelpNeeded
+status: InProgress
 priority: High
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-13T10:01:21.391410+00:00
+modified: 2026-12-14T20:33:22.552885+00:00
 relationships:
   related:
   - DEV-1359
@@ -321,6 +321,12 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-wait
+- date: 2026-12-14T20:32:57.096975+00:00
+  author: mallox
+  text: retry (answered in INBOX-3755)
+  answer:
+    to: 2026-12-13T10:01:20.269265+00:00
+    note: retry (answered in INBOX-3755)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b50b62c5db35a9efbe383a753e5ac1be6080adae78fd08d448ee6181edf3fa4
 - attachment: insights-overview-after-light-1440.68c20f4be421c53d6b13b835ca658d27.png
@@ -375,6 +381,7 @@ references:
 - attachment: insights-quality-before-after-sheet.98a14b260e737bde0c4836c24a95cc50.png
 - attachment: insights-team-before-after-sheet.e023216f413353121ef7c33ba167d89b.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8d8c01de4212727eab7bc9e3709c39ee84e9e9756354eac8fa7a55d34b34d09
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9b49451033834060087512c8d0841f13f4280e2943820080409dd62504b7036
 description: |-
   Found by DEV-1359 on standards: the Insights page asks `/api/tasks/list?include=history` for the whole project, 5.2 MB at 1280 and 390 px, and computes every chart in the browser. First data shows quickly (a loader, then 1.8-2.4 s to settle), but the transfer dominates on a phone.
 
@@ -856,3 +863,20 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-14T20:32:58.156977+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-14T20:33:20.991439+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T20:33:22.552885+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9b49451033834060087512c8d0841f13f4280e2943820080409dd62504b7036

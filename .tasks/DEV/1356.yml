@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-14T19:16:37.752193+00:00
+modified: 2026-12-14T20:32:57.534123+00:00
 relationships:
   depends_on:
   - DEV-1392
@@ -597,6 +597,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A27065865c7f54e10f951591c961e3ca883f506a4b1e7680ff2eb0fd0719dce63
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f6763f37aa2f6f4159200fe3588e96cd8d1b09d4344285bdbf81566828bde6e
+releases:
+- 32
 description: |-
   Found 2026-12-12 (standards STD-569, https://standards.pyxzl.net/task/STD-569, the week's check of STD-567): of about 850 reviews, 4 wrote "Review: passed" but forgot `lotar task edit --tag review-passed` (STD-603, STD-769, QIS-365, DEV-1088), and 1 wrote "Review: blocking" without `review-blocked` (G-47). Each miss cost a second review turn (about $0.40 to $0.50) or a question to the owner. The rules in standards `configs/lotar/automation.yml` merge only on the tag.
 
@@ -977,4 +979,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1392"]}'
+- at: 2026-12-14T20:32:57.534123+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#32'
 fix_provider: claude

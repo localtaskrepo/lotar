@@ -3,9 +3,9 @@ status: HelpNeeded
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-06T21:11:56.779595+00:00
-modified: 2026-12-13T18:14:06.316231+00:00
+modified: 2026-12-14T20:33:21.272472+00:00
 due_date: 2026-12-13
 relationships:
   depends_on:
@@ -46,6 +46,17 @@ comments:
     - key: watch
       label: Keep the ticket open and check again in a week
     recommended: lock
+- date: 2026-12-14T20:33:19.828543+00:00
+  author: mallox
+  text: |-
+    Answer: lock (standards' npm run check takes the lock itself, like lotar's scripts/check-lock.mjs (new STD ticket))
+
+    (answered in INBOX-3748)
+  answer:
+    to: 2026-12-13T18:13:52.373692+00:00
+    choice:
+    - lock
+    note: (answered in INBOX-3748)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae324c49cdfa28494a325ae0a9ac13840bea1f0731c035a8df606d0df9c1add4d
 description: 'DEV-1077 makes a merge agent hold the machine''s check lock only while a check runs (`lotar agent check-lock -- <check>`). Check once it ships in a release and is installed: lock waits whose holder is ''the merge agent of …'' stop (were 129 of 562); waits name ''the check `…`'' instead and are short. Merge agents'' comments show their checks ran through `lotar agent check-lock`; none ran its full suite outside the lock.'
@@ -83,3 +94,9 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-14T20:33:21.272472+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
