@@ -244,7 +244,7 @@
         :sort="tableSort"
         :selectable="bulk"
         :selected-ids="selectedIds"
-        :project-key="filter.project || projectOf(shownTasks[0]?.id)"
+        :project-key="filter.project || ALL_PROJECTS_LAYOUT"
         :touches="activityTouches"
         :sprint-lookup="sprintLookup"
         :release-lookup="releaseLookup"
@@ -569,6 +569,7 @@ import UiModal from '../components/UiModal.vue'
 import UiPagination from '../components/UiPagination.vue'
 import { useActivity } from '../composables/useActivity'
 import { BUILTIN_COLUMNS, useColumns, provideColumnStore, type BuiltinColKey } from '../composables/useColumns'
+import { ALL_PROJECTS_LAYOUT } from '../composables/useBoardLayout'
 import { useConfig } from '../composables/useConfig'
 import { useFilterOptions } from '../composables/useFilterOptions'
 import { buildServerFilter } from '../composables/useFilterBuilder'
@@ -721,9 +722,10 @@ watch(
 const filter = ref<Record<string, string>>({})
 const filterBarRef = ref<{ clear?: () => void } | null>(null)
 
-// The task list also offers a Releases column (DEV-393).
+// The task list also offers a Releases column (DEV-393), and a Project column on all projects (DEV-1404).
 const columnsStore = useColumns({
   builtinColumns: BUILTIN_COLUMNS.flatMap((key): BuiltinColKey[] => (key === 'sprints' ? [key, 'releases'] : [key])),
+  allProjectsColumns: ['project'],
 })
 provideColumnStore(columnsStore)
 const columnsMenuOpen = ref(false)

@@ -5,11 +5,12 @@ type: Chore
 reporter: antigravity
 assignee: mallox
 created: 2026-12-13T20:50:17.550271+00:00
-modified: 2026-12-14T21:36:35.843286+00:00
+modified: 2026-12-14T22:01:25.612565+00:00
 relationships:
   blocks:
   - DEV-1387
   - DEV-1356
+  - DEV-1386
   related:
   - DEV-1142
   - DEV-1152
@@ -155,3 +156,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1364"]}'
+- at: 2026-12-14T22:01:25.612565+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1386"]}'

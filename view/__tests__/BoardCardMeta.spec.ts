@@ -52,3 +52,34 @@ describe('BoardCardMeta relationships (DEV-418)', () => {
         expect(mountCard({}, { relationships: true }).find('.task-meta__relations').exists()).toBe(false)
     })
 })
+
+describe('BoardCardMeta project label (DEV-1404)', () => {
+    function mountWithProject(fields: Record<string, boolean>, projectName: string) {
+        const task = { id: 'QIS-4', status: 'Todo', tags: [], sprints: [], modified: '' } as any
+        return mount(BoardCardMeta, {
+            props: {
+                task,
+                fields,
+                projectName,
+                hasHeader: true,
+                dueInfo: { label: '', overdue: false },
+                modifiedInfo: '',
+                sprint,
+            },
+        })
+    }
+
+    it('shows the project name while the field is on', () => {
+        const label = mountWithProject({ project: true }, 'Quarter Inch Studio').find(
+            '[data-testid="board-card-project"]',
+        )
+        expect(label.text()).toBe('Quarter Inch Studio')
+    })
+
+    it('shows nothing when the field is off or the name is empty', () => {
+        expect(mountWithProject({ project: false }, 'Staff').find('[data-testid="board-card-project"]').exists()).toBe(
+            false,
+        )
+        expect(mountWithProject({ project: true }, '').find('[data-testid="board-card-project"]').exists()).toBe(false)
+    })
+})

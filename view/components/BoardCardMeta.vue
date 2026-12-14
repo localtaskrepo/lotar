@@ -29,6 +29,8 @@ const props = defineProps<{
   hasHeader: boolean
   dueInfo: { label: string; overdue: boolean }
   modifiedInfo: string
+  /** The project's name (the board of all projects, DEV-1404); empty hides it. */
+  projectName?: string
   sprint: {
     label: (id: number) => string
     stateClass: (id: number) => string
@@ -55,6 +57,7 @@ const hasPrimaryMeta = computed(() => {
   if (!visibleFields.value) return false
   const t = props.task
   return Boolean(
+    (visibleFields.value.isVisible('project') && props.projectName) ||
     (visibleFields.value.isVisible('status') && (t.status || '').trim()) ||
     (visibleFields.value.isVisible('task_type') && (t.task_type || '').trim()) ||
     (visibleFields.value.isVisible('effort') && (t.effort || '').trim()) ||
@@ -100,6 +103,13 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
 <template>
   <footer v-if="hasMeta" class="task-meta" :class="{ 'task-meta--no-header': !hasHeader }">
     <div v-if="hasPrimaryMeta" class="row task-meta__tags">
+      <span
+        v-if="visibleFields?.isVisible('project') && projectName"
+        class="task-meta__project"
+        :title="`Project: ${projectName}`"
+        data-testid="board-card-project"
+        >{{ projectName }}</span
+      >
       <span v-if="visibleFields?.isVisible('status') && (task.status || '').trim()" class="muted">{{
         task.status
       }}</span>
@@ -208,6 +218,15 @@ const hasMeta = computed(() => hasPrimaryMeta.value || showSprints.value || rela
 
 .relation-chip--blocks .relation-chip__label {
   font-weight: 600;
+}
+
+.task-meta__project {
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .task-meta__attachments {

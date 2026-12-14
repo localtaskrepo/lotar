@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
-import { useColumns } from '../composables/useColumns'
+import { BUILTIN_COLUMNS, useColumns } from '../composables/useColumns'
 
 function mountHarness() {
     const component = defineComponent({
@@ -139,5 +139,44 @@ describe('useColumns', () => {
         expect(wrapper.vm.store.isVisible('custom:sprint')).toBe(true)
         expect(wrapper.vm.store.isVisible('id')).toBe(true)
         expect(wrapper.vm.store.isVisible('tags')).toBe(false)
+    })
+})
+
+describe('useColumns all-projects columns (DEV-1404)', () => {
+    beforeEach(() => {
+        localStorage.clear()
+        useColumns().setCustomFieldKeys([])
+    })
+
+    function store() {
+        return useColumns({ storagePrefix: 'test.fields', allProjectsColumns: ['project'] })
+    }
+
+    it('offers Project after the ID and shows it by default on all projects only', () => {
+        const all = store()
+        expect(all.columnOrder.value.slice(0, 2)).toEqual(['id', 'project'])
+        expect(all.isVisible('project')).toBe(true)
+        expect(all.fieldOptions.value.find((option) => option.key === 'project')?.label).toBe('Project')
+
+        all.setProjectKey('@all')
+        expect(all.isVisible('project')).toBe(true)
+
+        all.setProjectKey('DEV')
+        expect(all.isVisible('project')).toBe(false)
+        expect(all.fieldOptions.value.some((option) => option.key === 'project')).toBe(false)
+    })
+
+    it('keeps Project hidden once turned off, and resets to shown', () => {
+        const first = store()
+        first.toggleColumn('project', { target: { checked: false } } as unknown as Event)
+        expect(store().isVisible('project')).toBe(false)
+        first.resetColumns()
+        expect(store().isVisible('project')).toBe(true)
+    })
+
+    it('turns Project on for a selection saved before the field existed', () => {
+        localStorage.setItem('test.fields.columns', JSON.stringify(['id', 'title']))
+        localStorage.setItem('test.fields.columnOrder', JSON.stringify(BUILTIN_COLUMNS))
+        expect(store().columns.value).toEqual(['id', 'title', 'project'])
     })
 })

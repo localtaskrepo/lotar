@@ -107,6 +107,7 @@ export function normalizeSortOrder(value: unknown): TaskSortOrder {
 
 const COL_KEY_TO_SORT_BY: Record<string, TaskSortBy> = {
     id: 'id',
+    project: 'project',
     title: 'title',
     status: 'status',
     priority: 'priority',

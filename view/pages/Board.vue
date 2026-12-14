@@ -232,6 +232,7 @@
                     :cover="cardCover(task)"
                     :due-info="taskDueInfo(task)"
                     :modified-info="taskModifiedInfo(task)"
+                    :project-name="cardProjectName(task)"
                     :sprint="boardSprintHelpers"
                     @open="openTask"
                     @actions="openCardActions"
@@ -279,6 +280,7 @@
                 :cover="cardCover(task)"
                 :due-info="taskDueInfo(task)"
                 :modified-info="taskModifiedInfo(task)"
+                :project-name="cardProjectName(task)"
                 :sprint="boardSprintHelpers"
                 @open="openTask"
                 @actions="openCardActions"
@@ -351,6 +353,7 @@
                     :cover="cardCover(task)"
                     :due-info="taskDueInfo(task)"
                     :modified-info="taskModifiedInfo(task)"
+                    :project-name="cardProjectName(task)"
                     :sprint="boardSprintHelpers"
                     @drag-start="onDragStart"
                     @open="openTask"
@@ -565,6 +568,7 @@
                 :cover="cardCover(task)"
                 :due-info="taskDueInfo(task)"
                 :modified-info="taskModifiedInfo(task)"
+                :project-name="cardProjectName(task)"
                 :sprint="boardSprintHelpers"
                 @drag-start="onDragStart"
                 @open="openTask"
@@ -1644,6 +1648,11 @@ const DEFAULT_BOARD_FIELDS: Record<string, boolean> = {
   relationships: false,
 }
 
+/** The card's project name, when the Project field is shown (the all-projects board, DEV-1404). */
+function cardProjectName(task: TaskDTO): string {
+  return boardFields.isVisible('project') ? projectName(projectOf(task.id)) : ''
+}
+
 /** First image attachment that loads, when the Attachments field is shown. */
 function cardCover(task: TaskDTO) {
   if (!boardFields.isVisible('attachments')) return null
@@ -1653,6 +1662,7 @@ function cardCover(task: TaskDTO) {
 const boardFields = useColumns({
   storagePrefix: 'lotar.boardFields',
   builtinColumns: [...BUILTIN_COLUMNS, 'relationships'],
+  allProjectsColumns: ['project'],
   defaultVisible: Object.entries(DEFAULT_BOARD_FIELDS)
     .filter(([, on]) => on)
     .map(([key]) => key),

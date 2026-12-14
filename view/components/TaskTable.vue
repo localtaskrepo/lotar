@@ -123,6 +123,9 @@
                     <span class="muted">{{ projectOf(t.id) }}</span>
                     <strong style="margin-left: 6px">{{ numericOf(t.id) }}</strong>
                   </template>
+                  <template v-else-if="col === 'project'">
+                    <span :title="projectOf(t.id)">{{ projectName(projectOf(t.id)) }}</span>
+                  </template>
                   <template v-else-if="col === 'title'">
                     <div class="task-table__title-wrapper">
                       <span
@@ -407,6 +410,7 @@ import { useCompactLayout } from '../composables/useCompactLayout'
 import { sprintLabelOf, sprintStateClassOf } from '../composables/useSprintFormatting'
 import type { ColKey } from '../composables/useColumns'
 import { statusKind } from '../utils/statusKind'
+import { useProjectNames } from '../composables/useProjectNames'
 
 const props = defineProps<TaskTableProps>()
 const emit = defineEmits<TaskTableEmit>()
@@ -440,6 +444,7 @@ const {
   touchBadge,
   isOverdue,
 } = useTaskTableState(props, emit)
+const { projectName } = useProjectNames()
 
 // -- Compact phone rows (DEV-419) -------------------------------------------
 const compactLayout = useCompactLayout()
@@ -468,6 +473,7 @@ function isEmptyCell(task: TaskDTO, col: ColKey): boolean {
 }
 
 const COMPACT_LABELS: Record<string, string> = {
+  project: 'Project',
   reporter: 'Reporter',
   assignee: 'Assignee',
   task_type: 'Type',
@@ -638,6 +644,10 @@ th.active .header-button__sort {
 
 .task-table__cell {
   position: relative;
+}
+
+.task-table__cell--project {
+  white-space: nowrap;
 }
 
 .task-table__cell--title {

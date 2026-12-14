@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-14T21:32:38.161484+00:00
-modified: 2026-12-14T21:45:15.064418+00:00
+modified: 2026-12-14T21:59:03.418243+00:00
 comments:
 - date: 2026-12-14T21:39:06.786320+00:00
   author: claude
@@ -64,6 +64,37 @@ comments:
       result: not_run
       reason: no UI change; merge runs full suites
     next: Merge agent/DEV-1403
+- date: 2026-12-14T21:59:02.100844+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1403` is in `main`.
+
+    - Rebase onto `main` changed nothing (`2e8fb2c69f3f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `2e8fb2c69f3f`: https://github.com/localtaskrepo/lotar/actions/runs/49400643551
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1403` onto `main` (`80fc1e823e1a`): `5de04cad80b3`
+    - The CI run passed on `2e8fb2c69f3f`, and the rebase onto `main` was clean: `5de04cad80b3` landed without a new run
+    - Fast-forwarded `main` to `5de04cad80b3`
+    - Amended the pending `.tasks` changes into the merged commit: `40fc4f432e12`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7bfbdef2f
+      what: 'DEV-1363 All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
+    - hash: 80fc1e823
+      what: 'DEV-1386 DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
+    - hash: 40fc4f432
+      what: 'DEV-1403 Provider gate: no reserve when the window resets soon'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49400643551, on `2e8fb2c69f3f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49400643551, on `2e8fb2c69f3f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49400643551, on `2e8fb2c69f3f` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed141502e2bdd8ff9057858d1cad40fa70e20244c3097f2ffffb919c3e20cf1
 description: |-
@@ -81,6 +112,8 @@ description: |-
   - [ ] A config that can't be read uses the defaults (0), as today.
   - [ ] docs/help/agent.md, docs/help/config-reference.md, `view/api/types.ts` (AgentProviderGateConfig) describe the setting.
   - [ ] Standards then sets it to 24 (STD ticket filed alongside, not part of this change).
+tags:
+- live-pending
 history:
 - at: 2026-12-14T21:32:38.841217+00:00
   actor: claude
@@ -130,4 +163,10 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-14T21:59:03.418243+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
 fix_provider: claude

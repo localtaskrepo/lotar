@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-14T21:56:12.232110+00:00
+modified: 2026-12-14T22:01:26.015549+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
   - DEV-1390
+  - DEV-1392
   blocks:
   - DEV-1335
   - DEV-1340
@@ -569,6 +570,9 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49400095121, on `eac920ad6218` before a clean rebase'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-14T22:01:26.015549+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1392 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A108d2a387aa6b207b80ac5b6ce4530c177827bb8fff9345893fc227171d3a59d
@@ -959,4 +963,9 @@ history:
   - field: tags
     old: health, backend, live-pending, review-passed
     new: health, backend, live-pending
+- at: 2026-12-14T22:01:25.611554+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1392"]}'
 fix_provider: claude

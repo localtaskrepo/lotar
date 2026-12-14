@@ -122,7 +122,8 @@ describe('column mapping', () => {
         expect(sortByToColKey('type')).toBe('task_type')
         expect(sortByToColKey('due')).toBe('due_date')
         expect(sortByToColKey('custom:Risk')).toBe('custom:Risk')
-        expect(sortByToColKey('project')).toBeNull()
+        expect(sortByToColKey('project')).toBe('project')
+        expect(sortByToColKey('relevance')).toBeNull()
     })
 })
 

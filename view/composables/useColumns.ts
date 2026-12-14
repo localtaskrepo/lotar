@@ -2,9 +2,11 @@ import { computed, inject, provide, ref, watch, type InjectionKey, type Ref } fr
 import { findCustomValue } from '../utils/customFields'
 import { storageGetJson, storageSetJson } from '../utils/storage'
 import { displayText } from '../utils/text'
+import { ALL_PROJECTS_LAYOUT } from './useBoardLayout'
 
 export type BuiltinColKey =
     | 'id'
+    | 'project'
     | 'title'
     | 'status'
     | 'priority'
@@ -57,6 +59,7 @@ const DEFAULT_VISIBLE: BuiltinColKey[] = [
 
 const BUILTIN_LABELS: Record<BuiltinColKey, string> = {
     id: 'ID',
+    project: 'Project',
     title: 'Title',
     status: 'Status',
     priority: 'Priority',
@@ -81,6 +84,11 @@ export interface UseColumnsOptions {
     builtinColumns?: BuiltinColKey[]
     /** Whether shared custom fields appear as columns; defaults to true. */
     includeCustomFields?: boolean
+    /**
+     * Builtin columns offered only on a view of all projects (project key ''
+     * or `@all`), shown there by default and placed after the ID (DEV-1404).
+     */
+    allProjectsColumns?: BuiltinColKey[]
 }
 
 function isCustomKey(key: string): key is `custom:${string}` {
@@ -157,7 +165,8 @@ export interface ColumnStore {
 export function useColumns(options: UseColumnsOptions = {}): ColumnStore {
     const storagePrefix = options.storagePrefix ?? 'lotar.taskTable'
     const defaultVisible: (ColKey | (string & {}))[] = options.defaultVisible ?? DEFAULT_VISIBLE
-    const builtinColumns: BuiltinColKey[] = options.builtinColumns ?? BUILTIN_COLUMNS
+    const baseBuiltinColumns: BuiltinColKey[] = options.builtinColumns ?? BUILTIN_COLUMNS
+    const allProjectsColumns: BuiltinColKey[] = options.allProjectsColumns ?? []
     const includeCustomFields = options.includeCustomFields ?? true
     const customFieldKeys = includeCustomFields ? sharedCustomFieldKeys : ref<string[]>([])
 
@@ -166,6 +175,17 @@ export function useColumns(options: UseColumnsOptions = {}): ColumnStore {
     const columns = ref<ColKey[]>([])
     const columnOrder = ref<ColKey[]>([])
     let loading = false
+
+    const isAllProjects = computed(() => !projectKey.value || projectKey.value === ALL_PROJECTS_LAYOUT)
+    const builtinColumns = computed<BuiltinColKey[]>(() => {
+        if (!isAllProjects.value || !allProjectsColumns.length) return baseBuiltinColumns
+        const at = baseBuiltinColumns.indexOf('id') + 1
+        return [...baseBuiltinColumns.slice(0, at), ...allProjectsColumns, ...baseBuiltinColumns.slice(at)]
+    })
+    function defaultsFor(): ColKey[] {
+        const base = defaultVisible as ColKey[]
+        return isAllProjects.value ? [...base, ...allProjectsColumns] : [...base]
+    }
 
     function storageKeyFor(pk: string) {
         return pk ? `${storagePrefix}.columns::${pk}` : `${storagePrefix}.columns`
@@ -179,11 +199,11 @@ export function useColumns(options: UseColumnsOptions = {}): ColumnStore {
 
     function allColumnsFor(): ColKey[] {
         const customs = customFieldKeys.value.filter(isCustomFieldName).map((k) => `custom:${k}` as ColKey)
-        return [...builtinColumns, ...customs]
+        return [...builtinColumns.value, ...customs]
     }
 
     function isAllowedKey(key: string): boolean {
-        if (!builtinColumns.includes(key as BuiltinColKey)) {
+        if (!builtinColumns.value.includes(key as BuiltinColKey)) {
             if (!isCustomKey(key)) return false
             return customFieldKeys.value.includes(key.slice('custom:'.length))
         }
@@ -191,7 +211,7 @@ export function useColumns(options: UseColumnsOptions = {}): ColumnStore {
     }
 
     function normalizeVisible(value: unknown): ColKey[] {
-        if (value === null || value === undefined) return [...defaultVisible] as ColKey[]
+        if (value === null || value === undefined) return defaultsFor()
         let entries: unknown[] = []
         if (Array.isArray(value)) {
             entries = value
@@ -243,8 +263,17 @@ export function useColumns(options: UseColumnsOptions = {}): ColumnStore {
                 // Migrate the legacy boolean-map format written by earlier versions.
                 stored = storageGetJson(storageKeyForLegacy(pk))
             }
-            columns.value = normalizeVisible(stored)
-            columnOrder.value = normalizeColumnOrder(storageGetJson(storageKeyForOrder(pk)))
+            const storedOrder = storageGetJson(storageKeyForOrder(pk))
+            const visible = normalizeVisible(stored)
+            // A column added after the selection was saved is not in its saved
+            // order yet: it starts with its default visibility (DEV-1404).
+            if (stored !== null && Array.isArray(storedOrder)) {
+                for (const key of defaultsFor()) {
+                    if (isAllowedKey(key) && !storedOrder.includes(key) && !visible.includes(key)) visible.push(key)
+                }
+            }
+            columns.value = visible
+            columnOrder.value = normalizeColumnOrder(storedOrder)
         } finally {
             loading = false
         }
@@ -285,7 +314,7 @@ export function useColumns(options: UseColumnsOptions = {}): ColumnStore {
     }
 
     function resetColumns() {
-        columns.value = [...defaultVisible] as ColKey[]
+        columns.value = defaultsFor()
         columnOrder.value = [...allColumnsFor()]
     }
 

@@ -44,6 +44,7 @@
       :has-header="hasHeader || compact"
       :due-info="dueInfo"
       :modified-info="modifiedInfo"
+      :project-name="projectName"
       :sprint="sprint"
     />
     <OpenQuestion :task="task" class="task-question" />
@@ -69,6 +70,8 @@ const props = defineProps<{
   cover: TaskAttachmentView | null
   dueInfo: { label: string; overdue: boolean }
   modifiedInfo: string
+  /** The project's name, shown on the board of all projects (DEV-1404); empty hides it. */
+  projectName?: string
   sprint: {
     label: (id: number) => string
     stateClass: (id: number) => string
