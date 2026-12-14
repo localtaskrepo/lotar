@@ -1,11 +1,12 @@
 title: 'DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
-status: HelpNeeded
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: claude
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-13T22:28:28.747111+00:00
+modified: 2026-12-14T18:09:58.508753+00:00
+due_date: 2026-12-15
 relationships:
   depends_on:
   - DEV-1390
@@ -19,6 +20,7 @@ relationships:
   - DEV-1388
   - DEV-1318
   - DEV-1392
+  - DEV-1397
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:15:35.817039+00:00
@@ -168,6 +170,13 @@ comments:
     choice:
     - live-wait
     note: 'v0.16.17 was installed at 2026-12-13 20:49Z (DEV-1390 #6, standards server pid 15298, 374 MB RSS), under 2 h ago. Done when needs a full day of uptime (recheck after 2026-12-14 20:50Z: under 400 MB footprint after a day, under 5 % of a core idle over an hour), and the footprint goal also depends on DEV-1387 (waiting on DEV-1392 / v0.16.18). Neither live-verify nor live-retry can pass yet; same as DEV-1340 #7/#11, nothing needs the owner.'
+- date: 2026-12-14T18:09:58.508753+00:00
+  author: claude
+  text: |-
+    Parked as Blocked (tag `waits`, due 2026-12-15, assigned to claude): nothing needs the owner (DEV-1397).
+    - Triage answered `live-wait`: the after-install check needs a day of uptime on `v0.16.17` (started `2026-12-13 20:49Z`), so it can run after `2026-12-14 20:50Z`
+    - HelpNeeded without a question kept it on the owner's plate: health listed `[question:]` and `[inbox:]`
+    - `live-pending` stays for the live check. If `live.ts` re-asks before then, that's the bug filed in standards (the live-wait answer goes stale when `step lotar` moves)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 releases:
@@ -207,6 +216,7 @@ tags:
 - health
 - backend
 - live-pending
+- waits
 custom_fields:
   finding: live:DEV-1340
 history:
@@ -327,3 +337,28 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T18:08:23.825058+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1397"]}'
+- at: 2026-12-14T18:09:54.123357+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-14T18:09:57.678570+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: claude
+- at: 2026-12-14T18:09:58.398821+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-15
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, waits

@@ -1,12 +1,12 @@
 title: 'lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server'
-status: HelpNeeded
+status: Blocked
 priority: Low
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: claude
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-14T17:39:04.347854+00:00
-due_date: 2026-12-14
+modified: 2026-12-14T18:10:02.107800+00:00
+due_date: 2026-12-15
 relationships:
   depends_on:
   - DEV-1390
@@ -17,6 +17,7 @@ relationships:
   - DEV-1387
   - DEV-1340
   - DEV-1362
+  - DEV-1397
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:57:02.593746+00:00
@@ -192,6 +193,13 @@ comments:
       - `lotar 0.16.17` started at `2026-12-13T20:49Z` (`DEV-1390` #6); at `2026-12-14T17:36Z` (`#9`), standards server pid `15298` had `20:46` uptime and `0` `<defunct>` children.
       - Done when requires no `<defunct>` child after a day, so recheck after `2026-12-14 20:50Z`.
       - Leaving in `HelpNeeded` (do not set `Blocked` while `live-pending` is set, as `scripts/live.ts` `liveQueued` immediately re-runs and re-asks #11).
+- date: 2026-12-14T18:10:02.107800+00:00
+  author: claude
+  text: |-
+    Parked as Blocked (tag `waits`, due 2026-12-15, assigned to claude): nothing needs the owner (DEV-1397).
+    - Triage answered `live-wait`: the after-install check needs a day of uptime on `v0.16.17` (started `2026-12-13 20:49Z`), so it can run after `2026-12-14 20:50Z`
+    - HelpNeeded without a question kept it on the owner's plate: health listed `[question:]` and `[inbox:]`
+    - `live-pending` stays for the live check. If `live.ts` re-asks before then, that's the bug filed in standards (the live-wait answer goes stale when `step lotar` moves)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af407f891878b4face19f0d3ce011eadcee831aaa01917285858dee0eb50c49b9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb6aa2f257c3453ceb6d739cfa369cfe9ce3cb4d879f4c25b2b727414edb39da
@@ -383,4 +391,27 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
+- at: 2026-12-14T18:08:23.825421+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1397"]}'
+- at: 2026-12-14T18:09:58.998665+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-14T18:10:01.269246+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: claude
+- at: 2026-12-14T18:10:01.958078+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-14
+    new: 2026-12-15
 fix_provider: claude

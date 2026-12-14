@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-14T17:44:07.580929+00:00
+modified: 2026-12-14T18:03:46.992718+00:00
 relationships:
   blocks:
   - DEV-1372
@@ -542,6 +542,26 @@ comments:
       result: not_run
       reason: full suite runs at merge
     next: Merge 9b61a4836; DEV-1372 and DEV-1375 unblock after merge, STD-950 after release
+- date: 2026-12-14T18:03:46.992718+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1356` onto `main` conflicts in `crates/lotar-lib/tests/integration.rs`; lotar aborted the rebase, `agent/DEV-1356` is unchanged.
+
+    - Rebased `agent/DEV-1356` onto `main` (`054a9f63e2fe`): `dd4c0064b8b9`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 20 min on `dd4c0064b8b9`: https://github.com/localtaskrepo/lotar/actions/runs/49351471858
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49351471858'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49351471858'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49351471858'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02

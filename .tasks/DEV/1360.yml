@@ -1,14 +1,14 @@
 title: 'Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-14T17:35:42.444+00:00
+modified: 2026-12-14T18:07:01.658766+00:00
 relationships:
   related:
   - DEV-1378
+  - DEV-1392
   parent: DEV-1358
 comments:
 - date: 2026-12-12T19:53:53.237525+00:00
@@ -515,6 +515,54 @@ comments:
     - **Own app check** (Atlas demo, stub profile, ticket → child → grandchild): `/api/jobs?ticket_id=ATLS-32&children=true&order=oldest_first` lists the grandchild's jobs too, oldest first; `since=yesterday` returns 400. Screenshots in light and dark at 1440 and 390 px: Running now, Queue, a one-line Why work waits (`Waits Idle 0/2 Provider 1` on a phone), History, Profiles. The trace says "Jobs on ATLS-32 and its sub-tickets", with a Job log link on each job. No visible problems.
     - **Attached screenshots** (`before-agents-*`, `rework-*`, `round4-*`): checked `round4-agents-held-dark-1440`. They match my own.
     - **Findings:** none blocking, no new minor ones (DEV-1378 already tracks the older flaky test).
+- date: 2026-12-14T18:01:21.078533+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1360` is in `main`.
+
+    - Rebased `agent/DEV-1360` onto `main` (`054a9f63e2fe`): `795b5351ffcf`
+    - Waited 11 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `795b5351ffcf`: https://github.com/localtaskrepo/lotar/actions/runs/49349926497
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1360` onto `main` (`167ed8bd1ab1`): `aef6272c265e`
+    - The CI run passed on `795b5351ffcf`, and the rebase onto `main` was clean: `aef6272c265e` landed without a new run
+    - Fast-forwarded `main` to `aef6272c265e`
+    - Amended the pending `.tasks` changes into the merged commit: `19f178819da6`
+    - Pushed 6 commits to `origin/main`
+  report:
+    commits:
+    - hash: 3cb6a9055
+      what: DEV-1357 Codex job whose model the API refuses ends completed, exit 0, with no work
+    - hash: 96b5ea7f4
+      what: DEV-1362 Show live agent work on a ticket everywhere a ticket appears
+    - hash: 45b03486a
+      what: DEV-1362 Show live agent work on a ticket everywhere a ticket appears
+    - hash: e89a1cc6c
+      what: 'DEV-1355 Board on a phone freezes: it loads every ticket of every project, Done included'
+    - hash: 167ed8bd1
+      what: 'DEV-1355 Board on a phone freezes: it loads every ticket of every project, Done included'
+    - hash: 19f178819
+      what: 'DEV-1360 Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49349926497, on `795b5351ffcf` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49349926497, on `795b5351ffcf` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49349926497, on `795b5351ffcf` before a clean rebase'
+- date: 2026-12-14T18:06:54.386329+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: 19f178819da668083c5a8e62b0a3868447475245
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1f96b2a7a9f9b93a894a56891a24e911c2de8ebd99482b37191a30a5150c5d9c
 - attachment: before-agents-dark-1440.86cc60f3010c0360d0a7d617c4636521.png
@@ -615,6 +663,8 @@ references:
 - attachment: round4-agents-six-light-390.7f490cb264b3f32dd85cbfa46e363637.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A42b0cba2f2738b11ed0ad73e359b7578b5d8b7a54d3ffef40a7090883714c82a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4e1bce17b35d6a0b5cc0b8a140ccc779311bc5b97c5c6cb2356d6a4f10d76011
+releases:
+- 32
 description: |-
   Part 2 of DEV-1358. The owner, 2026-12-12: "I want to be able to filter agents for a task id and see all the agents that worked on it and all the threads. That makes it easy to trace back. Other filters probably also make sense. Then the 'why work waits' section is huge and the first thing I see. I'm sure this can be done much smaller and more important is what's running rather than what's not."
 
@@ -638,7 +688,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-12T19:32:22.449074+00:00
   actor: claude
@@ -1416,4 +1465,37 @@ history:
   - field: tags
     old: web-ui, ui, live-pending, review-passed
     new: web-ui, ui, live-pending
+- at: 2026-12-14T18:06:53.797437+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T18:06:54.689854+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T18:06:55.544939+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-14T18:06:56.271479+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T18:07:01.216248+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T18:07:01.658766+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: antigravity

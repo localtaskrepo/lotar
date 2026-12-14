@@ -1,11 +1,10 @@
 title: Codex job whose model the API refuses ends completed, exit 0, with no work
-status: HelpNeeded
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-12-12T19:16:56.494058+00:00
-modified: 2026-12-14T17:59:53.136288+00:00
+modified: 2026-12-14T18:06:50.326241+00:00
 relationships:
   related:
   - DEV-1356
@@ -16,6 +15,7 @@ relationships:
   - DEV-1389
   - DEV-1311
   - DEV-1353
+  - DEV-1392
 comments:
 - date: 2026-12-12T19:22:21.198060+00:00
   author: claude
@@ -594,11 +594,43 @@ comments:
     - command: lotar agent logs job-20261212T191613.035Z-138
       result: not_run
       reason: a log of a past job; it can't change after the fix, so rerunning it shows nothing new
+- date: 2026-12-14T18:02:46.556316+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Retrying the live step: @merge landed DEV-1357 on main after the 17:32Z check ran.
+
+    - Commit `3cb6a9055` is on `main` and `origin/main` (`refs/lotar/landed/agent/DEV-1357/3f9b9de82...`, CI run `49351900478` passed)
+    - The 17:32Z live check ran while `@merge` was still in progress; its deferred `HelpNeeded` update applied right after `@merge` finished at 17:59Z and stripped `live-pending`
+    - Re-tagged `live-pending` and answered `live-retry` so the next 5-minute check verifies integration and queues delivery (`docs/decisions/2026-11-29-done-means-live.md`; STD-572)
+  answer:
+    to: 2026-12-14T17:32:36.804294+00:00
+    choice:
+    - live-retry
+    note: |-
+      Retrying the live step: @merge landed DEV-1357 on main after the 17:32Z check ran.
+
+      - Commit `3cb6a9055` is on `main` and `origin/main` (`refs/lotar/landed/agent/DEV-1357/3f9b9de82...`, CI run `49351900478` passed)
+      - The 17:32Z live check ran while `@merge` was still in progress; its deferred `HelpNeeded` update applied right after `@merge` finished at 17:59Z and stripped `live-pending`
+      - Re-tagged `live-pending` and answered `live-retry` so the next 5-minute check verifies integration and queues delivery (`docs/decisions/2026-11-29-done-means-live.md`; STD-572)
+- date: 2026-12-14T18:06:42.238241+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: 3cb6a90553df6869a6e1bd108b1f0e828827b63f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A330c2be7925e737b832712b296bcc41fef5948cb770d92f3a10bec7e9175987b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aef3282019e7107ecc6eded320697469b4f74a3a3aa8bb616f396c333de83ceb0
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac5e59f04acf7ba54e6bfe9a80922be5e10edc45152c8af6ac598589485699074
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A919b50bc6137408f32cbd694a3aec7b39365601e9be18221651ae9ae91443743
+releases:
+- 32
 description: |-
   ## Found
   Since 2026-12-12 18:57Z, Codex jobs started gpt-6.3-astra, and the API answered 'The 'gpt-6.3-astra' model is not supported when using Codex with a ChatGPT account.' lotar logged that as an agent_job_message, then agent_job_completed: job-20261212T185703.507Z-122 (INBOX-3677), job-20261212T191357.921Z-129 (INBOX-3678), job-20261212T191613.035Z-138 (INBOX-3680) in standards. The tickets stay Todo with @triage, so nothing retries them, and usage_fallback doesn't trigger. Found by STD-944.
@@ -978,5 +1010,50 @@ history:
   changes:
   - field: tags
     old: health, live-pending
+    new: health
+- at: 2026-12-14T18:02:06.738600+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-14T18:02:47.394382+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-14T18:06:41.492682+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T18:06:42.543018+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T18:06:43.348062+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-14T18:06:44.542923+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-14T18:06:49.262842+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-14T18:06:50.326241+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
     new: health
 fix_provider: antigravity

@@ -517,3 +517,25 @@ fn without_a_drop_each_hand_off_commit_counts_on_its_own() {
     write_commit(dir, &[("kept.txt", "final\n")], "Squashed work");
     refused(dir, &id, "isn't on main yet");
 }
+
+/// DEV-1384: a dropped deletion next to a kept edit: undoing the drop puts
+/// the deleted line back beside the kept edit, so main with both has the
+/// work, and main without the kept edit doesn't.
+#[test]
+fn a_dropped_deletion_next_to_a_kept_edit_does_not_hold_done_back() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let id = add(dir, "Feature");
+    let branch = format!("agent/{id}");
+    write_commit(dir, &[("settings.txt", "a\nb\nc\n")], "Add settings");
+    git(dir, &["checkout", "-q", "-b", &branch]);
+    let dropped = write_commit(dir, &[("settings.txt", "a\nc\n")], "Drop b");
+    write_commit(dir, &[("settings.txt", "a\nC\n")], "Keep C");
+    git(dir, &["checkout", "-q", "-"]);
+    run(dir, &["comment", &id, "--dropped", &dropped, "Dropped it"]);
+    refused(dir, &id, "isn't on main yet");
+
+    write_commit(dir, &[("settings.txt", "a\nb\nC\n")], "Keep C on main");
+    run(dir, &["status", &id, "Done"]);
+    assert_eq!(status(dir, &id), "Done");
+}

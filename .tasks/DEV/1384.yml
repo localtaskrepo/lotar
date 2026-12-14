@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-13T10:47:01.337975+00:00
-modified: 2026-12-14T17:50:33.843997+00:00
+modified: 2026-12-14T18:10:43.122148+00:00
 relationships:
   depends_on:
   - DEV-1353
@@ -64,6 +64,47 @@ comments:
     - command: npm run lint
       result: passed
       reason: lint:backend ran outside sandbox for sccache
+- date: 2026-12-14T18:10:43.122148+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1354.yml
+     M .tasks/DEV/1397.yml
+    ```.
+
+    - Rebased `agent/DEV-1384` onto `main` (`3cb6a90553df`): `91ad4b0d1280`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `91ad4b0d1280`: https://github.com/localtaskrepo/lotar/actions/runs/49354664638
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1384` onto `main` (`19f178819da6`): `f030a38b064a`
+    - The CI run passed on `91ad4b0d1280`, and the rebase onto `main` was clean: `f030a38b064a` landed without a new run
+    - Fast-forwarded `main` to `f030a38b064a`
+    - Amended the pending `.tasks` changes into the merged commit: `3d530dd19acc`
+  report:
+    commits:
+    - hash: 96b5ea7f4
+      what: DEV-1362 Show live agent work on a ticket everywhere a ticket appears
+    - hash: 45b03486a
+      what: DEV-1362 Show live agent work on a ticket everywhere a ticket appears
+    - hash: e89a1cc6c
+      what: 'DEV-1355 Board on a phone freezes: it loads every ticket of every project, Done included'
+    - hash: 167ed8bd1
+      what: 'DEV-1355 Board on a phone freezes: it loads every ticket of every project, Done included'
+    - hash: 19f178819
+      what: 'DEV-1360 Agents page: running work first, a one-line why-work-waits, a ticket trace and filters'
+    - hash: f030a38b0
+      what: DEV-1384 Work on main first refuses Done when a dropped deletion sits next to a kept edit
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49354664638, on `91ad4b0d1280` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49354664638, on `91ad4b0d1280` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49354664638, on `91ad4b0d1280` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0002b894958b501636c8c095413224c565cb30c3c054adbf7fbaeb1578002035
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aead89e7343231fb9455eabcafe6390af8c8fe53b84990bd6060d18e9cce58cf8

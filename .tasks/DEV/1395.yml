@@ -1,11 +1,10 @@
 title: Personal data in .tasks/DEV/1227.yml
-status: HelpNeeded
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2026-12-14T14:05:00.533818+00:00
-modified: 2026-12-14T18:00:44.997869+00:00
+modified: 2026-12-14T18:03:14.202990+00:00
 relationships:
   related:
   - DEV-1227
@@ -156,9 +155,24 @@ comments:
     - key: wait
       label: 'Wait: it goes out with lotar''s next push.'
     recommended: push
+- date: 2026-12-14T18:02:21.188556+00:00
+  author: triage
+  text: |-
+    Answer: push (Push it: I push a68b373dd to public lotar main now. It's the only unpushed commit.)
+
+    Commit a68b373dd is already pushed to origin/main (ancestor of 167ed8bd1); repos.json also sets push: true for localtaskrepo/lotar (docs/decisions/2026-11-12-push-finished-work.md, 2026-11-12). Done criteria verified: grep -n 'git grep -n -i -w' .tasks/DEV/1227.yml prints nothing.
+  answer:
+    to: 2026-12-14T18:00:43.166790+00:00
+    choice:
+    - push
+    note: 'Commit a68b373dd is already pushed to origin/main (ancestor of 167ed8bd1); repos.json also sets push: true for localtaskrepo/lotar (docs/decisions/2026-11-12-push-finished-work.md, 2026-11-12). Done criteria verified: grep -n ''git grep -n -i -w'' .tasks/DEV/1227.yml prints nothing.'
+- date: 2026-12-14T18:03:04.375486+00:00
+  author: claude
+  text: 'Done: `a68b373dd` is on `origin/main` and `grep -n ''git grep -n -i -w'' .tasks/DEV/1227.yml` prints nothing.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afd1b6c6d8928166528e6cfc4a5ad4008d40db0fd59a32b7215f5d25dced587fb
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af98931b1b1b2036e1e91b8826ac7700577211b6d553106c2f2a1ea70407a4fb0
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e22938928ab11d2011df07e94bdb513f0c4b6f8700e5dc2762b7e110320769b
 description: |-
   **Found** (standards communication review, weekly people data pass, 2026-12-14): lotar is public, and DEV-1227, the fix for a family member's first name in DEV-997, repeats that first name in its own check command: the description's Check line and the fix comment's two check lines (lines 18, 25 and 78 of .tasks/DEV/1227.yml). The review that filed DEV-1227 wrote the name into its check; the fix agent copied it.
 
@@ -292,4 +306,29 @@ history:
   changes:
   - field: assignee
     new: mallox
-fix_provider: antigravity
+- at: 2026-12-14T18:02:22.252036+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-14T18:02:56.642933+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T18:02:58.079604+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2e22938928ab11d2011df07e94bdb513f0c4b6f8700e5dc2762b7e110320769b
+- at: 2026-12-14T18:03:14.202990+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

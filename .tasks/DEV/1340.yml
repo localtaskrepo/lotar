@@ -5,8 +5,8 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T20:10:14.739499+00:00
-modified: 2026-12-13T22:28:28.981441+00:00
-due_date: 2026-12-13
+modified: 2026-12-14T18:09:53.411468+00:00
+due_date: 2026-12-16
 relationships:
   depends_on:
   - DEV-1321
@@ -20,6 +20,7 @@ relationships:
   - DEV-1385
   - DEV-1386
   - DEV-1388
+  - DEV-1397
   parent: DEV-1335
 comments:
 - date: 2026-12-11T21:05:02.586771+00:00
@@ -207,6 +208,12 @@ comments:
     - All Done-when boxes are checked; automation refused Done because the live step still holds the ticket (`Live step first`)
     - No job was queued or running, so the live check flagged it `stalled:DEV-1340`
     - It continues, or closes, when DEV-1386 is done
+- date: 2026-12-14T18:09:53.411468+00:00
+  author: claude
+  text: |-
+    New due date 2026-12-16: it still waits on DEV-1386 (DEV-1397).
+    - DEV-1386's after-install check can run after `2026-12-14 20:50Z` (a day of uptime on `v0.16.17`); this ticket closes once DEV-1386 is done
+    - The 2026-12-13 due date had passed while Blocked, so health listed it `[stale:tickets]`
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A183349011a4c735c0e74af05dab5f2a6db8346d4738ad06d66d82289215b7998
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A200441d76f9a09d2809411b2c92b2a91081bae669bfff7eb0dda2b12b778c1b6
@@ -457,3 +464,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1388"]}'
+- at: 2026-12-14T18:08:23.824569+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1397"]}'
+- at: 2026-12-14T18:09:53.282433+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-13
+    new: 2026-12-16

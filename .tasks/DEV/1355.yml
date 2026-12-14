@@ -1,11 +1,10 @@
 title: 'Board on a phone freezes: it loads every ticket of every project, Done included'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T19:09:35.361270+00:00
-modified: 2026-12-14T18:00:54.668514+00:00
+modified: 2026-12-14T18:01:48.775451+00:00
 relationships:
   blocks:
   - DEV-1335
@@ -21,6 +20,7 @@ relationships:
   - DEV-1385
   - DEV-1396
   - DEV-1391
+  - DEV-1392
   parent: DEV-1335
 comments:
 - date: 2026-12-12T19:33:12.956171+00:00
@@ -633,6 +633,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49350366047, on `e3d754d76f81` before a clean rebase'
+- date: 2026-12-14T18:01:38.752142+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: 167ed8bd1ab1ca35c588d2b1ee78a960a8c36387
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc66dd5168d4674e3629c9bce638ac13f2b3eadd19f219ccf98985382a51e8e5
 - attachment: DEV-1355-board-all-dark-1440-after.f89a4549f72b75c6dfbe982140ee58da.jpg
@@ -686,6 +696,8 @@ references:
 - attachment: DEV-1355-board-one-project-after-light-1920.56056879a3cf492c8b06d1b83014203e.png
 - attachment: DEV-1355-board-one-project-after-light-390.f14b56b84259de32054ea189bf202068.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afed3cac472293c87ac750c3b061313f90266a2043699957571184c5b5470b0f0
+releases:
+- 32
 description: |-
   The owner, 2026-12-12: "The inbox Web UI gets stuck when I open the UI to the board", on his phone's browser.
 
@@ -712,7 +724,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-12T19:09:36.336185+00:00
   actor: claude
@@ -1282,4 +1293,37 @@ history:
   - field: tags
     old: web-ui, ui, review-returned, review-returned-twice, review-returned-thrice
     new: web-ui, ui, live-pending
+- at: 2026-12-14T18:01:38.255984+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T18:01:39.022752+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T18:01:39.602894+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-14T18:01:41.133699+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T18:01:48.433314+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T18:01:48.775451+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: antigravity

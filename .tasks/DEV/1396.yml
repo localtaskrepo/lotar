@@ -1,11 +1,11 @@
 title: Board without a project in a one-project workspace asks its task queries twice
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-14T17:37:54.514778+00:00
-modified: 2026-12-14T17:39:11.980142+00:00
+modified: 2026-12-14T18:08:31.433177+00:00
 relationships:
   depends_on:
   - DEV-1355
@@ -19,13 +19,42 @@ comments:
 
     - `boardDonePlan` and the awaited plan in `refreshBoardTasks` are on `agent/DEV-1355` (`2c8712bf0`), not on main (`054a9f63e`); main's `view/pages/Board.vue` still refreshes once.
     - DEV-1355 is in Merging. Once it is on main, fix here: share one in-flight refresh between `onMounted` and the `route.query.project` watcher, with a test counting `/api/tasks/list` calls.
+- date: 2026-12-14T18:08:18.019211+00:00
+  author: claude
+  text: |-
+    Fixed: one-project `/boards` now asks each `/api/tasks/list` URL once.
+
+    - Cause was not the route watcher: the filter bar's first value starts the debounced filter reload 150 ms after the mount load, with the same filter. Before DEV-1355 both refreshes overlapped and the store shared them; the awaited `boardDonePlan` split them.
+    - Seen with a temporary smoke spec (one project DEMO, open `/boards`): open and Done queries both twice before, once after.
+    - Fix in `view/pages/Board.vue`: `refreshBoardTasks` remembers its server filter; the filter watcher skips a reload whose server filter is unchanged. Real filter changes still reload (in the test).
+    - Test: `view/__tests__/Board.doneLoading.spec.ts`, "asks each query once when the filter bar hands over its first value".
+    - No overlap with main (`git merge-tree` clean). 26 lines, so no `small-diff`. No `ui` tag: the page file changed, but nothing visible, so no screenshots.
+  report:
+    commits:
+    - hash: 0fc08f438
+      what: skip a debounced filter reload whose server filter matches the latest load
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/Board
+      result: passed
+      reason: 104 tests; new test fails without the fix
+    - command: npm run lint
+      result: passed
+    - command: smoke one-project /boards request count (temporary spec, not kept)
+      result: passed
+      reason: each /api/tasks/list URL once
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afe20455b75650a1f36fe892a36e96f29b1d3c356c3300e7991d5a60b3e15274c
 description: 'Found reviewing DEV-1355 (2026-12-14). In a workspace with only project DEMO, opening `/boards` (no ?project) sends `/api/tasks/list?project=DEMO&status=Done&sort_by=modified&limit=100` twice, and in the embedded build the open query (`query=-status=Done&limit=1000`) twice too. Main''s board asks once. Likely cause: `refreshBoardTasks` now awaits `boardDonePlan` before `getQuery(...).refresh()`, so the onMounted call and the `route.query.project` watcher (`view/pages/Board.vue:1698-1712`) no longer share one in-flight refresh. Check: seed one project (`npm run seed:test-tasks`), open `/boards`, count `/api/tasks/list` URLs; perf budget''s one-project board opens `?project=` directly so it doesn''t see this. Done when each URL is asked once, with a test.'
 tags:
 - web-ui
 - health
-- waits
 custom_fields:
   finding: board-requests:one-project-duplicate
 history:
@@ -67,4 +96,22 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-14T18:01:46.845867+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: web-ui, health, waits
+    new: web-ui, health
+- at: 2026-12-14T18:08:31.433177+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
 fix_provider: claude

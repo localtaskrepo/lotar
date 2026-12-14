@@ -248,16 +248,14 @@ fn resolve_conflicts(merged: &str) -> Option<String> {
 
 /// One conflict of reverting a dropped commit (DEV-1353): `after` the lines
 /// as the dropped commit left them, `before` as they were before it, `now`
-/// as the kept commits since left them. A kept change that replaced every
-/// line the dropped commit left wins. Otherwise the two changes must touch
-/// either end of the lines: the kept change only a part the revert leaves
-/// alone, and both ways of splitting them must agree. Anything else has no
-/// single answer, such as a kept change on both sides of a dropped line,
-/// which can as well have moved that line as rewritten it: `None`.
+/// as the kept commits since left them. The two changes may touch either
+/// end of the lines: the kept change only a part the revert leaves alone, and
+/// all ways of splitting them must agree. Only when no split exists does a
+/// kept change that replaced every line the dropped commit left win; so a
+/// dropped deletion next to a kept edit comes back (DEV-1384). Anything else
+/// has no single answer, such as a kept change on both sides of a dropped
+/// line, which can as well have moved that line as rewritten it: `None`.
 fn resolve_revert<'a>(now: &[&'a str], after: &[&'a str], before: &[&'a str]) -> Option<Vec<&'a str>> {
-    if !after.iter().any(|line| now.contains(line)) {
-        return Some(now.to_vec());
-    }
     let mut results = Vec::new();
     for split in 0..=after.len() {
         let (head, tail) = after.split_at(split);
@@ -270,7 +268,9 @@ fn resolve_revert<'a>(now: &[&'a str], after: &[&'a str], before: &[&'a str]) ->
             results.push([&now[..now.len() - tail.len()], &before[head.len()..]].concat());
         }
     }
-    let first = results.first()?;
+    let Some(first) = results.first() else {
+        return (!after.iter().any(|line| now.contains(line))).then(|| now.to_vec());
+    };
     results.iter().all(|result| result == first).then(|| first.clone())
 }
 

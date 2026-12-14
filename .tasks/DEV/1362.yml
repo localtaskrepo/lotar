@@ -1,11 +1,10 @@
 title: Show live agent work on a ticket everywhere a ticket appears
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-14T18:00:28.031774+00:00
+modified: 2026-12-14T18:02:00.270628+00:00
 relationships:
   blocks:
   - DEV-1380
@@ -19,6 +18,7 @@ relationships:
   - DEV-1382
   - DEV-1388
   - DEV-1391
+  - DEV-1392
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:07:43.466231+00:00
@@ -565,6 +565,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49349892903, on `979db61a0b6e` before a clean rebase'
+- date: 2026-12-14T18:01:51.653173+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.18, whose release ticket DEV-1392 runs the live check.
+  report:
+    commits:
+    - hash: 45b03486a40466da15d493ccf891194c01f2967f
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.18 (DEV-1392)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afafd7d4f272c1b06621210dbe1f1b3053aa075179c3aad5a419be1fd1b06eb43
 - attachment: dev1362-after-board-dark-1440.7de97552ead734b7b7fa1fab23e0c696.png
@@ -699,6 +709,8 @@ references:
 - attachment: panel-pop-before-light-390.4490702c99dd41821628b3c6f653cbdf.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A62d9694f51aa3c1f53884133a43448568b1590a0825d298a1269cdac6b251083
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4841ec3fb954980ec4b445de1d94e2384106e06dc23a87eed82755257bfca6b3
+releases:
+- 32
 description: |-
   Part 4 of DEV-1358. The owner, 2026-12-12: "we should make sure that we show active information on tickets that are currently being worked on. I think we already show a little Android icon on tickets in some places, that was a great addition."
 
@@ -721,7 +733,6 @@ description: |-
 tags:
 - web-ui
 - ui
-- live-pending
 history:
 - at: 2026-12-12T19:32:28.891260+00:00
   actor: claude
@@ -1832,4 +1843,37 @@ history:
   - field: tags
     old: web-ui, ui
     new: web-ui, ui, live-pending
+- at: 2026-12-14T18:01:51.216015+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#32'
+- at: 2026-12-14T18:01:51.925097+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T18:01:52.612502+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-pending
+    new: web-ui, ui, live-closing
+- at: 2026-12-14T18:01:53.739366+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T18:01:59.969644+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T18:02:00.270628+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, ui, live-closing
+    new: web-ui, ui
 fix_provider: antigravity

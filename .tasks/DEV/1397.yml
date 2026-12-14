@@ -1,0 +1,112 @@
+title: 'Repo health 2026-12-14: Tickets out of date: tickets and 4 more'
+status: InProgress
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@fix'
+created: 2026-12-14T18:08:23.264589+00:00
+modified: 2026-12-14T18:10:42.855091+00:00
+relationships:
+  related:
+  - DEV-1287
+  - DEV-1340
+  - DEV-1386
+  - DEV-1388
+  - DEV-1390
+  - DEV-1354
+comments:
+- date: 2026-12-14T18:10:42.377861+00:00
+  author: claude
+  text: |-
+    All 5 findings fixed through ticket edits; nothing to commit. The reason it keeps coming back is filed as [STD-978](https://standards.pyxzl.net/task/STD-978).
+    - DEV-1340: due date moved to 2026-12-16; still Blocked on DEV-1386
+    - DEV-1386, DEV-1388: Blocked, tag `waits`, due 2026-12-15, assigned to claude. Triage answered `live-wait`, and nothing needs the owner. Their after-install check can run after `2026-12-14 20:50Z`
+    - Why DEV-1287 and DEV-1354 didn't hold: `live.ts` `earlierAnswers` compares the whole incomplete message, including the `step lotar` revision. Each lotar commit re-asks a parked live-wait ticket and puts it back in HelpNeeded on mallox (DEV-1388 #8 → #10/#11 a minute later)
+    - Not this ticket's: `[drift:configs/lotar/automation.yml]`
+    - No running session to ask: the tickets' last actors were triage runs and finished jobs
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: none of the 5 findings listed
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1eb2e9d5fb001b15522b46fd1ead404edf07fdc99ac5e174691535ded0b3524
+description: |-
+  5 findings of the daily repo-health run on 2026-12-14 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Tickets out of date: tickets
+
+  1 tickets whose status may be out of date: DEV-1340 (due 2026-12-13) (lotar show <id>)
+
+  Recurs after DEV-1287 (closed 2026-12-11, commit `7d2c9b2b30db98a2e7acaacb4cb7d4cad519e855`): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[stale:tickets]` while the problem is there.
+
+  Done when: Each listed ticket says what is true (skill lotar-workflow): Done with what was finished and the rest in tickets of their own, Todo when nobody works on it, HelpNeeded assigned to the owner with one question, a new due date, or tag recurring for work that comes back. Ask the session or agent named on a ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1388
+
+  DEV-1388 (lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) Waiting for a full day of uptime on `v0.16.17` before running the after-install check…" (lotar show DEV-1388)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1388]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner without a question: DEV-1386
+
+  DEV-1386 (DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)) is HelpNeeded, but its last comment asks no question: "Answer: live-wait (Leave it open) v0.16.17 was installed at 2026-12-13 20:49Z (DEV-1390 #6, standards server pid 15298,…" (lotar show DEV-1386)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[question:DEV-1386]` while the problem is there.
+
+  Done when: The ticket's last comment asks the owner one question he can answer in a line (skill lotar-workflow), or the ticket moved on: Done with a comment when its done criteria are met (he can reopen it), or back to an agent when nothing needs him (a failed job: lotar assignee <id> @fix). Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner, not in his inbox: DEV-1388
+
+  DEV-1388 (lotar serve leaves its children unreaped: 16 zombies in pairs on the standards server) waits for the owner (HelpNeeded, assigned to mallox) but has no open ticket in his inbox, so the briefing doesn't list it (lotar show DEV-1388)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[inbox:DEV-1388]` while the problem is there.
+
+  Done when: Each listed ticket is in the owner's inbox (an open INBOX ticket in standards with its ID as source: run `node ~/Development/standards/scripts/repos.ts --inbox <ID>` in its repo), or it moved on because nothing needs him: back to its agent with what his answer said, or Done. Ask the session or agent named on the ticket before you change it.
+
+  ## Waiting for the owner, not in his inbox: DEV-1386
+
+  DEV-1386 (DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)) waits for the owner (HelpNeeded, assigned to mallox) but has no open ticket in his inbox, so the briefing doesn't list it (lotar show DEV-1386)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[inbox:DEV-1386]` while the problem is there.
+
+  Done when: Each listed ticket is in the owner's inbox (an open INBOX ticket in standards with its ID as source: run `node ~/Development/standards/scripts/repos.ts --inbox <ID>` in its repo), or it moved on because nothing needs him: back to its agent with what his answer said, or Done. Ask the session or agent named on the ticket before you change it.
+tags:
+- health
+- recurring-fix
+custom_fields:
+  finding: health:2026-12-14
+history:
+- at: 2026-12-14T18:08:23.826211+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1287","DEV-1340","DEV-1386","DEV-1388","DEV-1390"]}'
+- at: 2026-12-14T18:08:24.200188+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-14T18:08:29.487098+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-14T18:08:30.745130+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac1eb2e9d5fb001b15522b46fd1ead404edf07fdc99ac5e174691535ded0b3524
+- at: 2026-12-14T18:10:42.855091+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1354"]}'
+fix_provider: claude

@@ -1,16 +1,17 @@
 title: Agent badge popover shows a queue entry's waits_for with raw backticks; the Agents page renders it as markdown
-status: Blocked
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-13T07:44:29.709676+00:00
-modified: 2026-12-13T07:46:21.441778+00:00
+modified: 2026-12-14T18:04:27.302340+00:00
 relationships:
   depends_on:
   - DEV-1362
   related:
   - DEV-1362
+  - DEV-1373
 comments:
 - date: 2026-12-13T07:46:12.499918+00:00
   author: claude
@@ -20,8 +21,37 @@ comments:
     - `titleCase(activity.waitsFor)` exists only on `agent/DEV-1362` (`7971834cc`, status Merging), not in `main`'s `view/components/AgentActivityIndicator.vue`.
     - Added depends-on DEV-1362, tag `waits`, and a "Done when" list.
     - Next: once DEV-1362 is on main, rebase and render `waitsFor` with `MarkdownContent` plus a spec case.
+- date: 2026-12-14T18:04:06.734176+00:00
+  author: claude
+  text: |-
+    Popover now renders a queue entry's wait text as markdown, like the Agents page.
+
+    - `view/components/AgentActivityIndicator.vue`: `waitsFor` goes through `MarkdownContent` (`titleCase` kept, `file-project` from the ticket ID, as `view/pages/AgentJobs.vue` does); running entries still show none.
+    - `view/__tests__/AgentActivityIndicator.spec.ts`: new case, a `waits_for` with `` `lotar agent worker` `` shows a `<code>`, no backticks; a running job beside a queued entry shows no wait text. Fails on the old component.
+    - Branch was moved to `main` (`19f178819`) first: its only commit `d7ceda7fe` (DEV-1373) is on main as `9a2d61b65`.
+  report:
+    commits:
+    - hash: c1acea23d
+      what: popover renders waits_for with MarkdownContent, spec case
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/AgentActivityIndicator.spec.ts view/__tests__/AgentJobs*
+      result: passed
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx oxlint; npx prettier --check (changed files)
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: browser check
+      result: not_run
+      reason: covered by the component spec rendering real MarkdownContent; no seeded queue entry with a code span
+    - command: cargo clippy / Rust tests
+      result: not_run
+      reason: no Rust changed
+    next: Merge runs the full suites
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afdb31cc60c0878dba93389dbe0b2f5da51d38c6aae63bd62dccdd3532efcb8fc
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13172f73b0b0639785c55cb6e50dccef93b1f697f5c07c24f5017d1adc1ffa27
 description: |-
   Found reviewing DEV-1362: `view/components/AgentActivityIndicator.vue` prints `titleCase(activity.waitsFor)` as plain text, so a wait text with code spans (the queue-worker hint) shows its backticks. `view/pages/AgentJobs.vue:107` renders the same field with `MarkdownContent`. Check: a queue entry whose `waits_for` holds `\`lotar agent worker\`` shows code, not backticks, in the popover. Done: the popover renders it inline as the Agents page does, with a test.
 
@@ -32,7 +62,6 @@ description: |-
   - [ ] `view/__tests__/AgentActivityIndicator.spec.ts` covers a `waits_for` with a code span.
 tags:
 - web-ui
-- waits
 history:
 - at: 2026-12-13T07:44:30.456232+00:00
   actor: claude
@@ -77,3 +106,32 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-14T18:01:58.454582+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: web-ui, waits
+    new: web-ui
+- at: 2026-12-14T18:02:04.508388+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13172f73b0b0639785c55cb6e50dccef93b1f697f5c07c24f5017d1adc1ffa27
+- at: 2026-12-14T18:04:07.293953+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1373"]}'
+- at: 2026-12-14T18:04:27.302340+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+fix_provider: claude
