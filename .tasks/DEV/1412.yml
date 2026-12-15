@@ -1,18 +1,209 @@
 title: 'Release channels: automatic next prereleases for this Mac, weekly stable for users'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-15T20:50:38.062956+00:00
+modified: 2026-12-16T02:50:14.782999+00:00
 relationships:
   blocks:
   - DEV-1410
+  - DEV-1414
+  - DEV-1415
   related:
   - DEV-1410
+  - DEV-1414
+comments:
+- date: 2026-12-15T20:51:08.746062+00:00
+  author: claude
+  text: |-
+    Next channel built: hourly `vX.Y.Z-next.N` prereleases, `lotar-next` formula, weekly stable by promotion.
+
+    - `.github/workflows/next.yml` (new): hourly, tags the newest main commit with green QA and no `v*` tag yet as `v<Cargo version>-next.N`, then `gh workflow run release.yml --ref <tag>` (a tag made with the workflow token starts no workflow). Fails on purpose while Cargo's version is already released.
+    - `release.yml`: `workflow_dispatch` added, only a tag ref publishes; `update-homebrew-tap` now writes `Formula/lotar-next.rb` (class `LotarNext`) for prereleases, `lotar.rb` for stable, each `conflicts_with` the other. crates.io and Scoop stay stable-only (already were); npm/Docker already used `next`.
+    - Release page's commit list: previous tag now picked by version (`previousReleaseTag` in `.github/scripts/release-ticket-links.cjs`): GitHub sorts tags by name, so next.10 would have compared against next.1. A stable lists everything since the last stable.
+    - `Cargo.toml`: 0.17.0 (plan step 1). The 0.16.20 record is merged into 0.17.0 (Single instance) and `DEV-1410` is now "Release v0.17.0", rewritten for promotion and depending on this ticket.
+    - `ci.yml`: QA also runs on `release/**`, for regression patch branches.
+    - Docs: release skill rewritten as weekly promotion + patch path; `docs/release-guide.md` gets "Release channels", updated Prereleases table, records, checklist, cutting steps; `docs/help/install.md` mentions `lotar-next`.
+    - Not in this repo: live.ts reading `-next.N` and an hourly `brew upgrade lotar-next` are [STD-1002](https://standards.pyxzl.net/task/STD-1002). Until then After-the-install tickets still wait for the release ticket.
+    - Before the switch: the lotar services run `/opt/homebrew/opt/lotar/bin/lotar` (local `lotar_services.py` config `binary`); point it at `/opt/homebrew/bin/lotar`, or uninstalling `lotar` stops them.
+
+    Predicts: within an hour of a green main, a `v0.17.0-next.N` prerelease with npm/Docker `next` and `lotar-next` formula, no person involved; `npm latest`, `brew install lotar` and install scripts stay on 0.16.19.
+    Must not change: stable tags still publish everything as before (crates, Scoop, `lotar` formula, Latest); release tickets still gate waiting tickets.
+    Check on: [DEV-1414](https://lotar.pyxzl.net/task/DEV-1414), due 2026-12-17 (Blocked, waits on this ticket).
+  report:
+    commits:
+    - hash: a495d5404
+      what: next.yml, release.yml next channel and lotar-next formula, 0.17.0 on main, release skill and guide
+    checks:
+    - command: npm run test:release
+      result: passed
+      reason: 62/62, incl. new previousReleaseTag and next.yml tests
+    - command: cargo nextest run -p lotar-lib --test integration dev291
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: actionlint .github/workflows/*.yml
+      result: passed
+    - command: next.yml tag logic dry run on a main checkout
+      result: passed
+      reason: refuses released 0.16.19, skips tagged commits, next.10 -> next.11
+    - command: lotar-next formula generator, ruby -c
+      result: passed
+    - command: real hourly run and prerelease
+      result: not_run
+      reason: needs the merge; DEV-1414 checks it on 2026-12-17
+    next: Merge; DEV-1414 checks the first next build; then the After-the-install switch to lotar-next; STD-1002 makes live.ts wait for next builds
+  job: job-20261215T202411.480Z-12
+- date: 2026-12-15T23:06:14.235623+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `.github/workflows/next.yml:45–62` reads the version at HEAD but can tag an older green commit. In a scratch run with 0.17.0 at HEAD and 0.16.19 at the last green commit, it created `v0.17.0-next.1` on the 0.16.19 commit. `release.yml:54–67` rejects it. Require the selected commit to carry the tag's base version before creating the tag.
+    - `.github/workflows/next.yml:55–56,70–71` treats a tag as proof that publishing started. With dispatch forced to fail after tag creation, the next run exited successfully without retrying. Reconcile tagged builds with their Release runs and retry an unstarted dispatch automatically.
+    - `src/main.rs:54–57` prints only `CARGO_PKG_VERSION`, and `release.yml:203–209,227–249` builds with the unsuffixed manifest. Every 0.17.0 next build therefore reports `lotar 0.17.0`. Embed the release tag in the artifact and verify its installed identity. STD-1002 is still open for hourly upgrades and next-aware live checks, and this Mac still has `lotar 0.16.19`. Coordinate that rollout and verify a ticket's After-the-install check without a stable release.
+    - `.github/skills/release/SKILL.md:16–20` uses tag and commit dates to find candidates, which provide no evidence that the Mac ran that particular build for a day. Use the installed-build history to verify the required soak before promotion.
+    - `.tasks/DEV/automation.yml:1275–1286` still tells the resumed agent the stable tag is missing and to start at step 3. The revised skill tags at step 3 and merges the next version bump at step 6, so the handoff can restart publication and skip selection. Resume the merged bump at step 7 and verify the prior stable tag and release.
+    - Reviewed `main..HEAD`, touched-file history, the owner decision, and DEV-1410, DEV-1414 and STD-1002. Release tests (62), Rust workflow tests (3), lint, actionlint and both formula syntax checks passed. Hosted publishing and promotion remain unverified.
+  report:
+    commits:
+    - hash: a495d5404
+      what: reviewed release-channel implementation
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run test:release
+      result: passed
+      reason: 62 tests
+    - command: cargo nextest run -p lotar-lib --test integration dev291
+      result: passed
+      reason: 3 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: actionlint .github/workflows/*.yml
+      result: passed
+    - command: generate both Homebrew formulas and ruby -c
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: next.yml version transition and dispatch retry dry run
+      result: failed
+      reason: wrong-version tag and stranded release
+    - command: hosted release, Homebrew switch and live promotion
+      result: not_run
+      reason: require published builds and the Mac rollout
+    next: Rework prerelease selection, dispatch recovery, build identity and promotion handoff, then re-review.
+  job: job-20261215T205130.491Z-17
+- date: 2026-12-16T00:40:28.702297+00:00
+  author: claude
+  text: 'harnessmux follows lotar''s stable train (owner 2026-12-15): between releases lotar uses harnessmux from git, released before each stable. See the HARN ticket filed today.'
+- date: 2026-12-16T01:35:03.887631+00:00
+  author: claude
+  text: |-
+    Review findings fixed in `73cf86400`; the hosted rollout still needs the merge.
+
+    - **Wrong-version tag**: the tagger is now `.github/scripts/next-prerelease.mjs` (tested), run by `next.yml`. It reads each commit's own `Cargo.toml` and stops at the first commit with another version, so `v0.17.0-next.1` never lands on a 0.16.19 commit. The review's case is a test now.
+    - **Stranded tag**: each hourly run checks that the newest `vX.Y.Z-next.N` commit has a Release run (`gh run list --workflow release.yml`, by head SHA). If it has none, the run dispatches it again. A scratch run with a fake `gh` confirmed it.
+    - **Build identity**: `lotar_core::VERSION` comes from `LOTAR_BUILD_VERSION` (falls back to the Cargo version). `lotar --version`, MCP `serverInfo`, help doc links and the task index use it. `release.yml` sets it from the tag, `Cross.toml` passes it through, and a new build step fails if the binary lacks it. **Verify Homebrew Install** gets a `formula` input (`lotar-next`) and checks for the exact `lotar <version>`. Local check: `LOTAR_BUILD_VERSION=0.17.0-next.3 cargo build` prints `lotar 0.17.0-next.3`.
+    - **Soak evidence**: `lotar serve` now logs `Starting LoTaR web server (lotar <version>, <UTC start>)`. Release skill step 1 reads `~/Library/Logs/lotar-services/lotar.log` for the candidate's first start (at least 24 h old) and the starts after it. It quotes those lines, not tag dates.
+    - **Post-merge handoff**: the "Release merged" prompt in `.tasks/DEV/automation.yml` now says the tag went out at step 3 and the bump merged at step 6. It checks the tag on origin, its Release run and the step 5 live comment, never tags, and resumes at step 7.
+    - **Rollout / STD-1002**: this can only happen after the merge. The Mac switches to `lotar-next` under this ticket's After-the-install checks, and hourly upgrades with next-aware live checks are STD-1002 in standards. `lotar --version` now reports the `-next.N` tag that check needs.
+  report:
+    commits:
+    - hash: 73cf86400
+      what: release channels, with the review's five findings fixed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:release
+      result: passed
+      reason: 69 tests, 7 new in scripts/tests/next-prerelease.test.mjs
+    - command: cargo nextest run --workspace (dev1412, dev291, dev892, task_index, mcp, help, version, serve)
+      result: passed
+      reason: 504 tests
+    - command: actionlint next.yml release.yml homebrew-verify.yml
+      result: passed
+    - command: next-prerelease.mjs scratch run with fake gh (old-version green commit, bump green, stranded tag, started run, released version)
+      result: passed
+    - command: hosted next build, lotar-next install and live After-the-install check
+      result: not_run
+      reason: needs the merge, a published next build and STD-1002
+    next: Review again
+  job: job-20261215T230622.445Z-20
+- date: 2026-12-16T02:42:55.190927+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `.github/scripts/next-prerelease.mjs:70–87,129–139` dispatches the next release while the previous one is still running. The tagger's concurrency group only covers the tagger. An older run that finishes last can move npm/Docker `next` or `Formula/lotar-next.rb` backwards (`.github/workflows/release.yml:713–726,991–1002,1128–1138`). The v0.16.19 Release run took 79 minutes. Serialize publication or ensure only the newest successful build can advance each pointer, including on reruns.
+    - `.github/skills/release/SKILL.md:16–23` counts time since the first startup line. `crates/lotar-lib/src/cli/handlers/serve_handler.rs:264–278` writes that line before binding. A scratch `lotar 0.17.0-next.3` on an occupied port printed the line and exited 1 without serving. A build replaced minutes after starting also qualifies a day later. Use versioned readiness and uptime evidence that proves the candidate actually served for the required day.
+    - `docs/release-guide.md:86–91` leaves hourly upgrades and next-aware live checks to STD-1002, still Todo. `standards/scripts/live.ts:122–127,1036–1039` rejects next versions and still waits on a stable release. This Mac still has `lotar 0.16.19`, and `local/mac/lotar-services/projects.json:2` points at the stable formula path removed by the switch. Coordinate the service path and STD-1002, then show an After-the-install ticket checking a next build without a stable release.
+    - Reviewed `73cf86400` against main, the owner decision, ticket comments and linked work. The initial fix comment records Predicts / Must not change / Check on. Setup, lint, 69 release tests, 504 targeted Rust tests and actionlint passed. Scratch checks confirmed the wrong-version skip, unstarted dispatch retry and exact prerelease identity. Hosted rollout and stable promotion were not run.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:release
+      result: passed
+      reason: 69 tests
+    - command: cargo nextest run --workspace (dev1412, dev291, dev892, task_index, mcp, help, version, serve)
+      result: passed
+      reason: 504 tests
+    - command: actionlint (next, release, homebrew-verify, ci)
+      result: passed
+    - command: scratch tagger with fake gh
+      result: passed
+      reason: version boundary and dispatch retry
+    - command: LOTAR_BUILD_VERSION=0.17.0-next.3 cargo build --bin lotar and lotar --version
+      result: passed
+    - command: scratch serve with occupied port
+      result: failed
+      reason: emits promotion evidence before bind fails
+    - command: hosted next release, Homebrew switch, live ticket and stable promotion
+      result: not_run
+      reason: require hosted rollout
+    next: Fix release channel ordering and soak evidence, and coordinate STD-1002 and the service path before switching the Mac.
+  job: job-20261216T013523.641Z-23
+- date: 2026-12-16T02:49:55.138809+00:00
+  author: claude
+  text: |-
+    Second review's findings fixed in `8d9a86756`; the rollout proof is the After-the-install list, since no next build can exist before the merge.
+
+    - **Older run moves `next` back**: new `.github/scripts/next-channel.mjs` (tested) reads the remote's tags. Only the newest `vX.Y.Z-next.N` moves a pointer. In `release.yml` it runs right before npm publish, the Docker `next` tag and the `lotar-next` formula update. An older run that finishes last or is rerun skips all three; stable and `-rc` tags move as before. Tests cover `next.9` vs `next.10`, a later version and reruns, and that each pointer step is gated.
+    - **Soak counted a failed start**: `lotar serve` now prints `   Build: lotar <version>, serving since <UTC>` after the bind, with the banner. A failed bind prints nothing (`cli_serve_port_resolution_test` asserts both). Release skill step 1 counts a build from its line to the next build's line, or to now while it still runs. It needs 24 h in one stretch, so a build replaced after minutes no longer counts. `docs/help/serve.md` documents the line.
+    - **Live check / service path**: `live.ts` lives in standards and `projects.json` in local. Neither can be shown working before a next build exists, and `next.yml` exists only on this branch. Done:
+      - Filed LOCA-1217 for the services' `binary` → `/opt/homebrew/bin/lotar`.
+      - Commented the `live.ts` lines on STD-1002; it can land before the switch.
+      - Rewrote this ticket's After-the-install list as the ordered rollout: LOCA-1217, STD-1002, the switch, then a merged ticket going Done on a next build. The guide names LOCA-1217.
+    - Risk: on a busy week hourly upgrades may leave no build that served 24 h; the skill then waits a day (noted on STD-1002).
+  report:
+    commits:
+    - hash: 8d9a86756
+      what: release channels, with the second review's findings fixed
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npm run test:release
+      result: passed
+      reason: 75 tests, 6 new (next-channel.test.mjs, release-page.test.mjs)
+    - command: cargo nextest run --workspace -E 'test(/cli_serve_port_resolution|dev1412|dev291|dev892|serve/)'
+      result: passed
+      reason: 374 tests
+    - command: actionlint release.yml next.yml
+      result: passed
+    - command: hosted next release, Homebrew switch, live ticket check, stable promotion
+      result: not_run
+      reason: need the merge and a published next build
+    next: Review again
+  job: job-20261216T024302.299Z-26
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1f07c533453e33033e934a1d5a8357ced1dc70ae9bb004c31243b625e590a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d0f06fb99603196806bdb99a1f71c682a535340dc8cc30e0678090e5c401ec
 releases:
 - 21
 description: |-
@@ -36,7 +227,14 @@ description: |-
   - Release skill and guide describe the weekly promotion; the next stable is cut that way.
 
   ## After the install
+  In this order, after the merge and the first published `-next.N` build:
+  - [ ] LOCA-1217: the lotar services run `/opt/homebrew/bin/lotar`, not the stable formula path.
+  - [ ] STD-1002: `live.ts` accepts `vX.Y.Z-next.N` and waits for the next build; `lotar-next` upgrades hourly.
   - [ ] Switch this Mac from `lotar` to `lotar-next` (owner OK given 2026-12-15 with the decision above).
+  - [ ] A merged ticket with After-the-install checks goes Done on a next build, with no stable release.
+tags:
+- review-returned
+- review-returned-twice
 history:
 - at: 2026-12-15T20:40:55.193798+00:00
   actor: mallox
@@ -64,3 +262,98 @@ history:
   changes:
   - field: releases
     new: '#21'
+- at: 2026-12-15T20:50:53.044415+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1414"],"related":["DEV-1414"]}'
+- at: 2026-12-15T20:51:30.320515+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-15T23:06:14.936505+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-15T23:06:22.261073+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-16T00:51:14.328779+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1415"]}'
+- at: 2026-12-16T01:26:22.774702+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-16T01:26:24.084966+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1f07c533453e33033e934a1d5a8357ced1dc70ae9bb004c31243b625e590a
+- at: 2026-12-16T01:35:23.459556+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T02:42:55.844373+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-blocked
+- at: 2026-12-16T02:43:02.113539+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-returned, review-blocked
+    new: review-returned, review-returned-twice
+- at: 2026-12-16T02:43:08.028777+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-16T02:43:09.495193+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d0f06fb99603196806bdb99a1f71c682a535340dc8cc30e0678090e5c401ec
+- at: 2026-12-16T02:49:36.112694+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -0 lines
+- at: 2026-12-16T02:50:14.782999+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+fix_provider: claude

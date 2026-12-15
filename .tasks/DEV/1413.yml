@@ -1,11 +1,16 @@
 title: 'Disk gate on a quota volume counts no purgeable space: local snapshots on the shared container hold every queue'
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review-after-claude'
+assignee: '@merge'
 created: 2026-12-15T20:42:46.287433+00:00
-modified: 2026-12-15T20:49:37.496489+00:00
+modified: 2026-12-16T02:38:40.892521+00:00
+relationships:
+  related:
+  - DEV-1041
+  - DEV-1204
+  - DEV-797
 comments:
 - date: 2026-12-15T20:49:21.341246+00:00
   author: claude
@@ -35,8 +40,100 @@ comments:
       reason: the merge runs it
     next: Review, then merge
   job: job-20261215T204247.117Z-14
+- date: 2026-12-15T22:49:09.510844+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/disk_gate.rs:580`: `quota_left.max(statvfs)` can override the newer quota reading with older free space. An isolated Rust probe of `choose` with 31 GiB statvfs, 29 GiB quota left and a 30 GiB floor returns 31 GiB labeled `quota left`, so the gate allows starts. The race assertion at `:886` uses two values below the floor and misses this. Return the lesser of quota left and statvfs plus purgeable, as DEV-1413 specifies, and test readings on opposite sides of the floor. STD-926's `buildsUsable` also has the max guard, but DEV-1413 requires the gate to hold when the quota is below the floor.
+    - `crates/lotar-agent/src/services/disk_gate.rs:582-583`: when the purgeable lookup fails and important use is below statvfs, the old min rule keeps important use and drops the error. A probe with 29 GiB important use and 31 GiB statvfs holds at a 30 GiB floor. The Done-when asks for statvfs on failed purgeable reads, and `docs/help/agent.md` says the reading names the error. Use statvfs with the failure reason for this case too and cover both input orderings.
+    - Reviewed `2417cdc3b` against `main`, the ticket and fix comment, STD-926, LOCA-1056, DEV-1041, DEV-1204 and recent file history. The isolated probe reproduced the original 29.6 GiB hold before the fix and measured 59.6 GiB after it. Setup, lint and all 18 targeted tests passed. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: 2417cdc3b
+      what: reviewed quota-volume disk gate
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent disk_gate
+      result: passed
+      reason: 18 tests
+    - command: npm run lint
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Enforce the quota cap and add threshold regression coverage, then re-review
+  job: job-20261215T204937.682Z-16
+- date: 2026-12-16T00:53:31.380370+00:00
+  author: claude
+  text: |-
+    Both review findings fixed; amended as `a46c0fdc7`.
+
+    - Review read `2417cdc3b`, the HEAD then: findings apply.
+    - `disk_gate.rs` `choose`: dropped `quota_left.max(statvfs)`; reads min(quota left, statvfs + purgeable). Test: 31 GiB statvfs, 29 GiB quota left, 30 GiB floor → 29 GiB `quota left`, holds.
+    - Failed purgeable read now always gives statvfs with `purgeable unread: <error>`, either ordering. Test: 29 GiB important use, 31 GiB statvfs → 31 GiB, no hold at 30.
+    - `docs/help/agent.md` and the doc comment say "statvfs" instead of "at most statvfs".
+  report:
+    commits:
+    - hash: a46c0fdc7
+      what: quota volume reads the lesser of quota left and statvfs plus purgeable; failed purgeable read always statvfs
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+      reason: 18 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs full suites
+    next: Review again
+  job: job-20261215T224918.316Z-19
+- date: 2026-12-16T02:38:30.514815+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `a46c0fdc7` against `main` (`257ca04b6`), ticket comments, DEV-1041, DEV-1204, STD-926, LOCA-1056, DEV-797, and recent file history. The help text and gate readings agree.
+    - Probed `crates/lotar-agent/src/services/disk_gate.rs` at a 30 GiB floor. The snapshot case held at 29.6 GiB on main and clears at 59.6 GiB on HEAD. With statvfs at 31 GiB, the newer 29 GiB quota holds with `quota left`. If the purgeable lookup fails, the gate uses statvfs and names the error. Both rework cases reproduced on `2417cdc3b`.
+    - A read-only probe of the macOS path on `/Volumes/Builds` reported 119.1 GiB `quota left`, matching `df`, and read 65.3 GiB purgeable from Data. Setup, all 18 targeted tests, Clippy, lint and diff checks passed. No follow-up tickets filed.
+  report:
+    commits:
+    - hash: a46c0fdc7
+      what: reviewed quota-volume disk gate
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent disk_gate
+      result: passed
+      reason: 18 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Merge job runs the full gates
+  job: job-20261216T005346.616Z-22
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab161e9a21d9d019da94ce461df88e47d09c64c9e6fe1b9e2ce43f55e958d37cf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A734f72203b3f51c17e47cd7543ca877c19ca6323078002a2039184eec03c3270
 description: |-
   From standards STD-926 (https://standards.pyxzl.net/task/STD-926). On 12-08 every queue held for about two hours (about 190 jobs) at 29.6 GB free under the 30 GB floor while Time Machine local snapshots held about 30 GB (local LOCA-1056).
 
@@ -54,6 +151,7 @@ description: |-
   - [ ] A failed purgeable reading falls back to statvfs, as now; tests for the three cases.
 tags:
 - reliability
+- review-returned
 history:
 - at: 2026-12-15T20:42:46.966585+00:00
   actor: claude
@@ -80,4 +178,67 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
+- at: 2026-12-15T22:49:10.131283+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1041","DEV-1204"]}'
+- at: 2026-12-15T22:49:10.384363+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: reliability
+    new: reliability, review-blocked
+- at: 2026-12-15T22:49:18.160306+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: reliability, review-blocked
+    new: reliability, review-returned
+- at: 2026-12-16T00:52:18.928348+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-16T00:52:20.595305+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A734f72203b3f51c17e47cd7543ca877c19ca6323078002a2039184eec03c3270
+- at: 2026-12-16T00:53:46.255091+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T02:38:31.032546+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-797"]}'
+- at: 2026-12-16T02:38:36.527988+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: reliability, review-returned
+    new: reliability, review-returned, review-passed
+- at: 2026-12-16T02:38:40.892521+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: reliability, review-returned, review-passed
+    new: reliability, review-returned
 fix_provider: claude

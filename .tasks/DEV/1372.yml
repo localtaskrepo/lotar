@@ -1,16 +1,16 @@
 title: 'A stalled review job loses its own ''Review: blocking'' comment and goes to the owner instead of rework'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T23:09:05.587351+00:00
-modified: 2026-12-15T20:03:24.641174+00:00
+modified: 2026-12-15T21:01:54.724243+00:00
 relationships:
   depends_on:
   - DEV-1356
   related:
   - DEV-1356
+  - DEV-1410
 comments:
 - date: 2026-12-12T23:11:09.472439+00:00
   author: claude
@@ -85,9 +85,51 @@ comments:
       reason: no UI change; full suite runs at merge
     next: Merge job lands agent/DEV-1372
   job: job-20261215T194747.985Z-7
+- date: 2026-12-15T20:50:55.392629+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1372` is in `main`.
+
+    - Rebased `agent/DEV-1372` onto `main` (`948d6ce2841c`): `8d5af2759579`
+    - Waited 4 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `8d5af2759579`: https://github.com/localtaskrepo/lotar/actions/runs/49641752084
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1372` onto `main` (`c879f1918725`): `038a308a3464`
+    - The CI run passed on `8d5af2759579`, and the rebase onto `main` was clean: `038a308a3464` landed without a new run
+    - Fast-forwarded `main` to `038a308a3464`
+    - Amended the pending `.tasks` changes into the merged commit: `257ca04b6344`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: c879f1918
+      what: DEV-1375 Replay a review's comment verdict when its ticket was unreadable at job end
+    - hash: 257ca04b6
+      what: 'DEV-1372 A stalled review job loses its own ''Review: blocking'' comment and goes to the owner instead of rework'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49641752084, on `8d5af2759579` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49641752084, on `8d5af2759579` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49641752084, on `8d5af2759579` before a clean rebase'
+- date: 2026-12-15T21:01:40.588483+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 257ca04b634453ee94b74a9cfc9822c4c38570eb
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59aa30a8ea00ae2919cea71885c8e58b9e8e7dae0eeaabf2dd2bb4c0e9191ea2
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7cb9f190f8fa29f2e4c7c27f98af790f6f85a54fd876cbcdcaa4c346b63fb91
+releases:
+- 21
 description: |-
   Found 2026-12-12 in the fourth review of DEV-1356 (comment #10, commit `9d81a5a3c`); owner chose "land" with this follow-up (DEV-1356 #12, decision `docs/decisions/2026-12-03-review-rounds.md`).
 
@@ -178,5 +220,44 @@ history:
     new: '@merge'
   - field: tags
     old: review-passed
+    new: ''
+- at: 2026-12-15T20:50:56.520976+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-15T21:01:37.482608+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-15T21:01:40.986463+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-15T21:01:44.342787+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-15T21:01:46.672475+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-15T21:01:54.107420+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-15T21:01:54.724243+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
     new: ''
 fix_provider: claude

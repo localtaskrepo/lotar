@@ -1,0 +1,27 @@
+title: 'Check the next channel: hourly v0.17.0-next.N prereleases reach npm, Docker and the lotar-next formula'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-15T20:50:52.719882+00:00
+due_date: 2026-12-17
+relationships:
+  depends_on:
+  - DEV-1412
+  related:
+  - DEV-1412
+description: |-
+  ## Found
+  DEV-1412 adds `.github/workflows/next.yml` (hourly tag `vX.Y.Z-next.N` + dispatch of release.yml) and the `lotar-next` formula. Nothing of it can run before the merge.
+
+  ## Check
+  - `gh run list --workflow next.yml --limit 5`: runs succeed; one tagged `v0.17.0-next.1` within the hour after the merge's QA went green.
+  - `gh run list --workflow release.yml --limit 3`: the run for that tag succeeded in every job, `publish-crates` and `update-scoop-bucket` skipped.
+  - `gh release view v0.17.0-next.1`: Pre-release, not Latest; its Changes list starts at `v0.16.19`.
+  - `npm view @localtaskrepo/lotar dist-tags`: `next` is the new build, `latest` still 0.16.19.
+  - `Formula/lotar-next.rb` in localtaskrepo/homebrew-lotar names the build; `Formula/lotar.rb` still 0.16.19.
+
+  ## Done when
+  All of the above hold; anything failing gets a `--finding` ticket.
+tags:
+- waits

@@ -1,0 +1,22 @@
+title: 'Release skill: release harnessmux before a stable, lotar uses it from git between (HARN-98)'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-16T00:51:14.047275+00:00
+relationships:
+  depends_on:
+  - DEV-1412
+description: |-
+  ## Why
+  Owner 2026-12-15 ("Rule + harnessmux ticket"; standards docs/decisions/2026-12-15-release-channels.md): harnessmux is released when a lotar stable release needs it, not per change. harnessmux AGENTS.md says so since HARN-98 (commit 13907ef on agent/HARN-98).
+
+  ## Plan
+  - Between stables, lotar's Cargo.toml may take harnessmux from git (`[patch.crates-io]` with a rev), for main and -next.N builds (they skip crates.io).
+  - `.github/skills/release/SKILL.md` (as rewritten by DEV-1412) gets a step before the tag: a `[patch.crates-io]` harnessmux entry means release harnessmux first (its AGENTS.md Release line; agents release it without asking), then set `harnessmux = "X.Y.Z"` and drop the patch, `cargo build`, commit.
+
+  ## Done when
+  - The release skill names that step.
+  - The next lotar stable goes out with a crates.io harnessmux and no git dependency.
+tags:
+- waits

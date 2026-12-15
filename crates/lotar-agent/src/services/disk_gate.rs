@@ -524,10 +524,12 @@ impl Free {
 /// space (local Time Machine snapshots, caches) that macOS frees by itself
 /// when space runs short (DEV-937); statvfs's available space elsewhere, or
 /// when macOS gives no such reading. On a volume with a quota, important use
-/// reports its APFS container's free space, so there the reading is at most
-/// statvfs's, which counts the quota (DEV-1041); a quota that can't be read
-/// counts as none, as most volumes have none (DEV-1204). `LOTAR_DISK_FREE_GB` replaces the
-/// reading, for tests: free GB, as `12.5`.
+/// reports its APFS container's free space without the purgeable space, so
+/// there the reading is what the quota leaves or statvfs plus the container's
+/// purgeable space, the lesser (DEV-1413); without a purgeable reading it is
+/// at most statvfs's, which counts the quota (DEV-1041). A quota that can't be
+/// read counts as none, as most volumes have none (DEV-1204).
+/// `LOTAR_DISK_FREE_GB` replaces the reading, for tests: free GB, as `12.5`.
 fn read_free(volume: &Path) -> Result<Free, String> {
     if let Ok(fake) = std::env::var("LOTAR_DISK_FREE_GB") {
         let gb = fake.trim().parse::<f64>().ok().filter(|gb| *gb >= 0.0).ok_or_else(|| format!("LOTAR_DISK_FREE_GB: bad value '{fake}'"))?;
@@ -542,25 +544,56 @@ fn read_volume(volume: &Path) -> Result<Free, String> {
     let statvfs = fs2::available_space(existing).map_err(|err| format!("free space of {}: {err}", existing.display()))?;
     #[cfg(target_os = "macos")]
     if let Some(important) = important_usage::available(existing) {
-        return Ok(choose(important, statvfs, important_usage::quota_size(existing)));
+        return Ok(choose(important, statvfs, important_usage::quota_size(existing), || important_usage::shared(existing)));
     }
     Ok(Free::new(statvfs, "statvfs"))
 }
 
 const IMPORTANT_USAGE: &str = "available for important use, purgeable included";
+const QUOTA_LEFT: &str = "quota left";
+const CONTAINER_IMPORTANT_USE: &str = "important use: statvfs plus the container's purgeable space";
 
-/// The important-use reading, but never more than statvfs's on a volume with
-/// a quota (`quota` over 0): there important use counts the container's free
-/// space, not what the quota leaves. A quota that can't be read (`Err`)
-/// counts as none and its error goes into the reading's text: capping at
-/// statvfs then dropped the purgeable space, about 148 GB (DEV-1204).
+/// What a quota volume's APFS container adds to statvfs's reading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Shared {
+    /// The quota minus the space the volume uses.
+    quota_left: u64,
+    /// The container's purgeable space: important use minus statvfs on a
+    /// volume of the container without a quota.
+    purgeable: u64,
+}
+
+/// The important-use reading, except on a volume with a quota (`quota` over
+/// 0): there important use counts the container's free space without its
+/// purgeable space (DEV-1413), so the reading is the quota's rest or statvfs
+/// plus the container's purgeable space (`shared`), the lesser: a quota
+/// under the floor holds even when an earlier statvfs reading was over it.
+/// Without that reading (`shared` fails) it is statvfs's, which the quota
+/// limits (DEV-1041), and names the error. A quota that can't be
+/// read (`Err`) counts as none and its error goes into the reading's text:
+/// capping at statvfs then dropped the purgeable space, about 148 GB (DEV-1204).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS reads the important-use figure"))]
-fn choose(important: u64, statvfs: u64, quota: Result<i64, String>) -> Free {
+fn choose(important: u64, statvfs: u64, quota: Result<i64, String>, shared: impl FnOnce() -> Result<Shared, String>) -> Free {
     match quota {
-        Ok(size) if size > 0 && statvfs < important => Free::new(statvfs, "statvfs, the volume's quota"),
+        Ok(size) if size > 0 => match shared() {
+            Ok(Shared { quota_left, purgeable }) => {
+                let usable = statvfs.saturating_add(purgeable);
+                if quota_left <= usable { Free::new(quota_left, QUOTA_LEFT) } else { Free::new(usable, CONTAINER_IMPORTANT_USE) }
+            }
+            Err(err) => Free::new(statvfs, format!("statvfs, the volume's quota; purgeable unread: {err}")),
+        },
         Ok(_) => Free::new(important, IMPORTANT_USAGE),
         Err(err) => Free::new(important, format!("{IMPORTANT_USAGE}; quota unread: {err}")),
     }
+}
+
+/// The APFS container of a device as `statfs` names it: `disk3` for
+/// `/dev/disk3s7` and `/dev/disk3s1s1`; `None` for another name.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only macOS reads APFS containers"))]
+fn container_of(device: &str) -> Option<&str> {
+    let name = device.strip_prefix("/dev/")?;
+    let digits = name.strip_prefix("disk")?.bytes().take_while(u8::is_ascii_digit).count();
+    (digits > 0).then(|| &name[..4 + digits])
 }
 
 /// `NSURLVolumeAvailableCapacityForImportantUsageKey`, through CoreFoundation.
@@ -610,42 +643,84 @@ mod important_usage {
         }
     }
 
-    /// The quota of the APFS volume holding `dir` (`ATTR_VOL_QUOTA_SIZE`),
-    /// 0 without one, also when the volume doesn't report the attribute;
-    /// the error when `statfs` or `getattrlist` fails.
-    pub(super) fn quota_size(dir: &Path) -> Result<i64, String> {
-        #[repr(C, packed(4))]
-        struct Reply {
-            length: u32,
-            quota: libc::off_t,
+    /// The volume without a quota whose purgeable space the gate counts on a
+    /// quota volume of the same container: the boot disk's Data volume.
+    const DATA_VOLUME: &str = "/System/Volumes/Data";
+
+    /// What the quota leaves on `dir`'s volume and the purgeable space of its
+    /// container, read on the Data volume when it shares the container.
+    pub(super) fn shared(dir: &Path) -> Result<super::Shared, String> {
+        let (device, _) = mount(dir)?;
+        let data = Path::new(DATA_VOLUME);
+        let (data_device, _) = mount(data)?;
+        let container = super::container_of(&device).ok_or_else(|| format!("no APFS container for {device}"))?;
+        if super::container_of(&data_device) != Some(container) {
+            return Err(format!("{DATA_VOLUME} is not in {container}"));
         }
+        if quota_size(data)? > 0 {
+            return Err(format!("{DATA_VOLUME} has a quota"));
+        }
+        let important = available(data).ok_or_else(|| format!("no important-use reading for {DATA_VOLUME}"))?;
+        let statvfs = fs2::available_space(data).map_err(|err| format!("free space of {DATA_VOLUME}: {err}"))?;
+        let quota = quota_size(dir)?;
+        let used = volume_attr(dir, libc::ATTR_VOL_SPACEUSED)?.ok_or("no space used reading")?;
+        let quota_left = u64::try_from(quota.saturating_sub(used)).unwrap_or(0);
+        Ok(super::Shared { quota_left, purgeable: important.saturating_sub(statvfs) })
+    }
+
+    /// The device and mount point of the volume holding `dir`.
+    fn mount(dir: &Path) -> Result<(String, std::ffi::CString), String> {
         let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).map_err(|err| err.to_string())?;
-        // SAFETY: `fs` and `reply` are written by the kernel within the sizes
-        // passed; the mount point is NUL-terminated by statfs.
+        // SAFETY: `fs` is written by the kernel within its size; the names
+        // are NUL-terminated by statfs.
         unsafe {
             let mut fs: libc::statfs = std::mem::zeroed();
             if libc::statfs(path.as_ptr(), &raw mut fs) != 0 {
                 return Err(format!("statfs: {}", std::io::Error::last_os_error()));
             }
+            let device = std::ffi::CStr::from_ptr(fs.f_mntfromname.as_ptr()).to_string_lossy().into_owned();
+            Ok((device, std::ffi::CStr::from_ptr(fs.f_mntonname.as_ptr()).to_owned()))
+        }
+    }
+
+    /// The quota of the APFS volume holding `dir` (`ATTR_VOL_QUOTA_SIZE`),
+    /// 0 without one, also when the volume doesn't report the attribute;
+    /// the error when `statfs` or `getattrlist` fails.
+    pub(super) fn quota_size(dir: &Path) -> Result<i64, String> {
+        Ok(volume_attr(dir, libc::ATTR_VOL_QUOTA_SIZE)?.unwrap_or(0))
+    }
+
+    /// One `off_t` volume attribute of the volume holding `dir`; `None` when
+    /// the volume doesn't report it.
+    fn volume_attr(dir: &Path, attr: libc::attrgroup_t) -> Result<Option<i64>, String> {
+        #[repr(C, packed(4))]
+        struct Reply {
+            length: u32,
+            value: libc::off_t,
+        }
+        let (_, mount_point) = mount(dir)?;
+        // SAFETY: `reply` is written by the kernel within the size passed;
+        // the mount point is NUL-terminated.
+        unsafe {
             let mut request = libc::attrlist {
                 bitmapcount: libc::ATTR_BIT_MAP_COUNT,
                 reserved: 0,
                 commonattr: 0,
-                volattr: libc::ATTR_VOL_INFO | libc::ATTR_VOL_QUOTA_SIZE,
+                volattr: libc::ATTR_VOL_INFO | attr,
                 dirattr: 0,
                 fileattr: 0,
                 forkattr: 0,
             };
             let mut reply: Reply = std::mem::zeroed();
-            let read = libc::getattrlist(fs.f_mntonname.as_ptr(), (&raw mut request).cast(), (&raw mut reply).cast(), std::mem::size_of::<Reply>(), 0);
+            let read = libc::getattrlist(mount_point.as_ptr(), (&raw mut request).cast(), (&raw mut reply).cast(), std::mem::size_of::<Reply>(), 0);
             if read != 0 {
                 return Err(format!("getattrlist: {}", std::io::Error::last_os_error()));
             }
             // A volume without the attribute leaves it out of the reply.
             if (reply.length as usize) < std::mem::size_of::<Reply>() {
-                return Ok(0);
+                return Ok(None);
             }
-            Ok(reply.quota)
+            Ok(Some(reply.value))
         }
     }
 }
@@ -766,17 +841,68 @@ mod tests {
         assert_eq!(read_free(dir.path()).unwrap().reading, "LOTAR_DISK_FREE_GB");
     }
 
-    /// A full quota volume holds jobs; purgeable space on one without a quota
+    fn unread() -> Result<Shared, String> {
+        Err("no important-use reading for /System/Volumes/Data".to_string())
+    }
+
+    /// Without a purgeable reading a quota volume reads statvfs, whichever
+    /// side of it important use is; purgeable space on one without a quota
     /// still counts (DEV-937).
     #[test]
-    fn on_a_quota_volume_the_reading_is_at_most_statvfs() {
+    fn on_a_quota_volume_without_a_purgeable_reading_the_reading_is_at_most_statvfs() {
         let gib = 1u64 << 30;
-        let quota = choose(182 * gib, 2 * gib, Ok(100 << 30));
-        assert_eq!((quota.bytes, quota.reading.as_str()), (2 * gib, "statvfs, the volume's quota"));
-        let snapshots = choose(182 * gib, 2 * gib, Ok(0));
+        let quota = choose(182 * gib, 2 * gib, Ok(100 << 30), unread);
+        assert_eq!(
+            (quota.bytes, quota.reading.as_str()),
+            (2 * gib, "statvfs, the volume's quota; purgeable unread: no important-use reading for /System/Volumes/Data")
+        );
+        let snapshots = choose(182 * gib, 2 * gib, Ok(0), || panic!("read without a quota"));
         assert_eq!((snapshots.bytes, snapshots.reading.as_str()), (182 * gib, IMPORTANT_USAGE));
-        let tighter = choose(20 * gib, 25 * gib, Ok(100 << 30));
-        assert_eq!((tighter.bytes, tighter.reading.as_str()), (20 * gib, IMPORTANT_USAGE));
+        let tighter = choose(29 * gib, 31 * gib, Ok(100 << 30), unread);
+        assert_eq!(
+            (tighter.bytes, tighter.reading.as_str()),
+            (31 * gib, "statvfs, the volume's quota; purgeable unread: no important-use reading for /System/Volumes/Data")
+        );
+        let config = AgentDiskGateConfig { min_free_gb: 30, ..Default::default() };
+        assert!(hold_of(&decide(&GateState::default(), Some(tighter), at(0), &config)).is_none());
+    }
+
+    /// DEV-1413, 12-08: the container had 29.6 GB free and local snapshots
+    /// held about 30 GB; the quota left more. Purgeable space counts.
+    #[test]
+    fn a_quota_volume_short_only_by_purgeable_space_reads_over_the_floor() {
+        let gib = 1u64 << 30;
+        let statvfs = (29.6 * GIB) as u64;
+        let free = choose(statvfs, statvfs, Ok(250 << 30), || Ok(Shared { quota_left: 100 * gib, purgeable: 30 * gib }));
+        assert_eq!((free.bytes, free.reading.as_str()), (statvfs + 30 * gib, CONTAINER_IMPORTANT_USE));
+        let config = AgentDiskGateConfig { min_free_gb: 30, ..Default::default() };
+        assert!(hold_of(&decide(&GateState::default(), Some(free), at(0), &config)).is_none());
+    }
+
+    /// The quota is the tighter limit: purgeable space in the container
+    /// doesn't lift it, and the hold names the quota.
+    #[test]
+    fn a_nearly_used_quota_still_holds_at_the_floor() {
+        let gib = 1u64 << 30;
+        let free = choose(215 * gib, 20 * gib, Ok(250 << 30), || Ok(Shared { quota_left: 20 * gib, purgeable: 69 * gib }));
+        assert_eq!((free.bytes, free.reading.as_str()), (20 * gib, QUOTA_LEFT));
+        let config = AgentDiskGateConfig { min_free_gb: 30, ..Default::default() };
+        let hold = hold_of(&decide(&GateState::default(), Some(free), at(0), &config)).unwrap();
+        assert_eq!(hold.reason, "20.0 GB free on the job worktrees' disk (quota left), under the floor of 30 GB");
+        // The quota read under the floor after statvfs read over it (other
+        // writers between the two): the newer quota reading holds.
+        let raced = choose(215 * gib, 31 * gib, Ok(250 << 30), || Ok(Shared { quota_left: 29 * gib, purgeable: 0 }));
+        assert_eq!((raced.bytes, raced.reading.as_str()), (29 * gib, QUOTA_LEFT));
+        assert!(hold_of(&decide(&GateState::default(), Some(raced), at(0), &config)).is_some());
+    }
+
+    #[test]
+    fn the_container_is_the_disk_before_the_slice() {
+        assert_eq!(container_of("/dev/disk3s7"), Some("disk3"));
+        assert_eq!(container_of("/dev/disk3s1s1"), Some("disk3"));
+        assert_eq!(container_of("/dev/disk12s2"), Some("disk12"));
+        assert_eq!(container_of("map auto_home"), None);
+        assert_eq!(container_of("/dev/diskX"), None);
     }
 
     /// DEV-1204: a quota that can't be read keeps the purgeable space and
@@ -784,10 +910,19 @@ mod tests {
     #[test]
     fn an_unreadable_quota_counts_as_none_and_names_its_error() {
         let gib = 1u64 << 30;
-        let free = choose(231 * gib, 84 * gib, Err("getattrlist: Operation not permitted (os error 1)".to_string()));
+        let free = choose(231 * gib, 84 * gib, Err("getattrlist: Operation not permitted (os error 1)".to_string()), || panic!("read without a quota"));
         assert_eq!(free.bytes, 231 * gib);
         assert_eq!(free.reading, format!("{IMPORTANT_USAGE}; quota unread: getattrlist: Operation not permitted (os error 1)"));
         assert!(hold_of(&decide(&GateState::default(), Some(free), at(0), &AgentDiskGateConfig::default())).is_none());
+    }
+
+    /// The macOS calls behind the reading work; on the Data volume, which
+    /// has no quota, the quota leaves nothing.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_shared_reading_reads_the_data_volume() {
+        let shared = important_usage::shared(Path::new("/System/Volumes/Data")).unwrap();
+        assert_eq!(shared.quota_left, 0);
     }
 
     #[cfg(target_os = "macos")]

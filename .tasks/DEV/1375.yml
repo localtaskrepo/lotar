@@ -1,17 +1,17 @@
 title: Replay a review's comment verdict when its ticket was unreadable at job end
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-13T06:42:36.349583+00:00
-modified: 2026-12-15T20:50:41.651723+00:00
+modified: 2026-12-15T21:02:10.935542+00:00
 relationships:
   depends_on:
   - DEV-1356
   related:
   - DEV-1201
   - DEV-1356
+  - DEV-1410
 comments:
 - date: 2026-12-15T19:48:47.431197+00:00
   author: claude
@@ -100,8 +100,20 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49641961674'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-15T21:02:02.251615+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: c879f191872560660da486b6dc885bf4e44e8e60
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17d8ffd54f45c3f85876b601513958e288e74d3efc6c8d3a8fa74c552bed545b
+releases:
+- 21
 description: |-
   DEV-1356 infers verdict tags once, in `finalize.rs`, before automation reads the ticket. If another writer has temporarily left the task YAML unreadable, `verdict.rs` exits before reading the comment. DEV-1201 preserves the job end, but `AutomationService::replay_kept_job_ends` matches the end rules directly once the ticket is readable. A completed reviewer that only commented can therefore take the no-verdict path after recovery.
 
@@ -109,8 +121,6 @@ description: |-
   - [ ] A completed review with a job-stamped verdict comment gets the corresponding tag when its kept job end is replayed, before matching end rules.
   - [ ] A regression saves a review end while the ticket is unreadable, restores the ticket with its own verdict comment, and verifies that replay takes the verdict path.
   - [ ] Failed jobs cannot gain a pass from replay, and reassigned tickets still skip end rules.
-tags:
-- live-pending
 custom_fields:
   finding: agent:review-verdict-kept-job-end
 history:
@@ -176,4 +186,37 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-15T21:02:01.365849+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-15T21:02:02.425669+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-15T21:02:03.079934+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-15T21:02:04.530004+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-15T21:02:10.454+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-15T21:02:10.935542+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''
 fix_provider: claude
