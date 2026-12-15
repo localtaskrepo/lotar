@@ -23,33 +23,36 @@
 // selection/profile/flags).
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const ENV_FLAG = 'LOTAR_TEST_PERF_BUDGETS';
 const JUNIT_PATH = 'target/nextest/perf/perf-junit.xml';
 const RUN_LOG_PATH = 'target/nextest/perf-run.log';
 
-// Canonical budgets emitted by crates/lotar-lib/tests/performance_test.rs (label -> budget ms).
-// The runner treats a run that does not report each of these exactly once as
-// incomplete, so budget lines and this list cannot drift apart silently.
-const EXPECTED_BUDGETS = new Map([
-    ['cli_help', 1_000],
-    ['cli_config_show', 2_000],
-    ['cli_task_create_x10', 10_000],
-    ['cli_task_list', 2_000],
-    ['scan_medium_project', 5_000],
-    ['many_small_tasks_create_x50', 20_000],
-    ['many_small_tasks_list', 3_000],
-    ['large_project_list_x2000', 3_000],
-    ['complex_tasks_create_x20', 15_000],
-    ['complex_tasks_list', 3_000],
-    ['large_file_scan', 8_000],
-    ['rapid_operation_sequence', 10_000],
-    ['error_recovery', 5_000],
-    ['full_workflow', 30_000],
-    ['automation_run_x600', 3_000],
-]);
+// Canonical budgets come from the perf_budget::check calls in the test source
+// (label -> budget ms), so a new budget test needs no second list here (DEV-1411:
+// a hand-kept list drifted twice, DEV-1151). The runner treats a run that does
+// not report each of these exactly once as incomplete.
+const TEST_SOURCE = 'crates/lotar-lib/tests/performance_test.rs';
+const UNIT_MS = { from_millis: 1, from_secs: 1_000 };
+function expectedBudgets() {
+    const source = readFileSync(TEST_SOURCE, 'utf8');
+    const calls = source.match(/perf_budget::check\(/g) ?? [];
+    const budgets = new Map();
+    for (const m of source.matchAll(
+        /perf_budget::check\(\s*"([a-z0-9_]+)",\s*&\w+,\s*Duration::(from_millis|from_secs)\((\d+)\)\s*\)/g,
+    )) {
+        if (budgets.has(m[1])) fail(`${TEST_SOURCE}: budget label ${m[1]} is used twice`);
+        budgets.set(m[1], Number(m[3]) * UNIT_MS[m[2]]);
+    }
+    if (budgets.size === 0 || budgets.size !== calls.length) {
+        fail(
+            `${TEST_SOURCE}: parsed ${budgets.size} of ${calls.length} perf_budget::check calls; write them as perf_budget::check("label", &start, Duration::from_secs(n)) or from_millis`,
+        );
+    }
+    return budgets;
+}
 
 const CONTROL_PREFIX = 'control_';
 
@@ -65,6 +68,7 @@ if (args.some((a) => !['--dry-run'].includes(a))) {
     );
 }
 const dryRun = args.includes('--dry-run');
+const EXPECTED_BUDGETS = expectedBudgets();
 
 // The dedicated perf command is the opt-in. A pre-existing flag value that
 // is not an explicit opt-in signals a conflicting environment: reject it

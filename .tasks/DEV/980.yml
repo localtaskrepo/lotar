@@ -1,16 +1,17 @@
 title: 'Check DEV-979: agent jobs file findings in the repo they run lotar add in'
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-01T20:35:59.313382+00:00
-modified: 2026-12-01T20:36:39.847404+00:00
+modified: 2026-12-15T18:19:41.052917+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
   - DEV-979
   related:
   - DEV-979
+  - DEV-1085
 comments:
 - date: 2026-12-01T20:36:32.111336+00:00
   author: claude
@@ -27,11 +28,30 @@ comments:
     - Installed lotar is `0.16.5`, released before DEV-979
     - Check after DEV-979 is merged, released and installed: no other repo's finding lands in the job's repo until 2026-12-15; a job's worktree still updates the main checkout's tickets
     - No file changes in this job
+- date: 2026-12-15T18:19:26.201020+00:00
+  author: claude
+  text: |-
+    Check passed: DEV-979 holds. No misfiled findings between its release and 2026-12-15.
+
+    - DEV-979 (`ee2fa144e`) shipped in v0.16.9 (`b44b52e92`, 2026-12-06 18:39 UTC). The installed version is `lotar 0.16.19`.
+    - Live repro in the scratchpad with `LOTAR_TASKS_DIR`/`LOTAR_WORKSPACE_ROOT` set to repo `std`:
+      - `lotar add` in repo `staf` created `STAF-1` in `staf/.tasks`.
+      - `lotar add` in a real `git worktree` of `std` created `STD-1` in `std/.tasks` (the main checkout).
+    - Field scan: I searched every `~/Development/**/.tasks` for tickets created 2026-12-06..15 that mention `LOTAR_TASKS_DIR`, a wrong repo or misfiling.
+      - The only misfiled ticket is DEV-1093: a STD finding, soft-deleted per DEV-1085. It was created `2026-12-06T04:16Z`, before v0.16.9, so it is not a recurrence.
+    - In the same window, findings landed in their own repos, such as `staff` (65 new tickets) and `local` (301).
+    - No file changes.
+  report:
+    checks:
+    - command: live repro with installed lotar 0.16.19 (job env in repo A, lotar add in repo B and in A's git worktree)
+      result: passed
+    - command: scan of all ~/Development .tasks for misfiled findings 2026-12-06..15
+      result: passed
+  job: job-20261215T181744.472Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4fc9a8ffb771be809eec6c2f770bcd32b8b645069b0c97673d67750c4e2308e1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2934355e0c200766130d354326769133a28dfca70f5c47c68e600f4d059f1a5d
 description: 'DEV-979 made a job''s `lotar add` in another repo''s checkout file into that repo''s `.tasks` (once released and installed). Check: no ticket of another repo''s finding lands in the job''s repo (as STD-479 did) between the release and 2026-12-15; a job''s own worktree still updates the main checkout''s tickets. Done: seen working, or a new finding filed.'
-tags:
-- waits
 history:
 - at: 2026-12-01T20:36:01.413702+00:00
   actor: claude
@@ -89,3 +109,36 @@ history:
   actor: claude
   changes:
   - field: comment_added
+- at: 2026-12-15T18:15:28.526979+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-15T18:15:28.962887+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-15T18:18:28.799499+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2934355e0c200766130d354326769133a28dfca70f5c47c68e600f4d059f1a5d
+- at: 2026-12-15T18:19:26.469325+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1085"]}'
+- at: 2026-12-15T18:19:41.052917+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

@@ -1,14 +1,14 @@
 title: 'Test task_lock_contention_is_a_retryable_client_error fails on main: job registry waited for under a task lock'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-15T16:15:53.325981+00:00
-modified: 2026-12-15T16:34:30.106562+00:00
+modified: 2026-12-15T18:08:40.698941+00:00
 relationships:
   related:
   - DEV-1407
+  - DEV-1410
 comments:
 - date: 2026-12-15T16:28:37.549791+00:00
   author: claude
@@ -61,8 +61,47 @@ comments:
     - command: rustfmt --check --edition 2024 crates/lotar-lib/tests/dev58_typed_error_mapping_test.rs
       result: passed
   job: job-20261215T162851.525Z-8
+- date: 2026-12-15T16:47:06.843945+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1409` is in `main`.
+
+    - Rebased `agent/DEV-1409` onto `main` (`e579411e71fb`): `03e53e97f381`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `03e53e97f381`: https://github.com/localtaskrepo/lotar/actions/runs/49591024423
+    - Fast-forwarded `main` to `03e53e97f381`
+    - Amended the pending `.tasks` changes into the merged commit: `afd0a741c3bc`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[fresh-credits:test-lock-contention]`
+  report:
+    commits:
+    - hash: afd0a741c
+      what: 'DEV-1409 Test task_lock_contention_is_a_retryable_client_error fails on main: job registry waited for under a task lock'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49591024423'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49591024423'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49591024423'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-15T18:08:04.603739+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.20, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: afd0a741c3bcb332534295a56bec696c7bf636aa
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.20 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac71b9a237b5d63004c7968b497621400dc6feeb72e3445a86cc24ee6735d36af
+releases:
+- 34
 description: |-
   Found by the fresh-credits session (STD-404) running the merge checks in the main checkout at 610247341 (DEV-1407, 2026-12-15).
 
@@ -134,5 +173,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, small-diff, review-passed
+    new: health, small-diff
+- at: 2026-12-15T16:47:08.472795+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-15T18:07:53.523585+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-15T18:08:04.947720+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-15T18:08:14.674837+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-closing
+- at: 2026-12-15T18:08:18.823569+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-15T18:08:38.708185+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-15T18:08:40.698941+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-closing
     new: health, small-diff
 fix_provider: claude

@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-11T20:09:22.277206+00:00
-modified: 2026-12-12T18:18:55.644443+00:00
+modified: 2026-12-15T18:19:11.201652+00:00
 relationships:
   depends_on:
   - DEV-1321
@@ -16,6 +16,7 @@ relationships:
   - DEV-1337
   - DEV-1340
   - DEV-1354
+  - DEV-1411
   parent: DEV-1335
 comments:
 - date: 2026-12-11T20:52:13.073069+00:00
@@ -313,3 +314,8 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-15T18:19:11.201652+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1411"]}'

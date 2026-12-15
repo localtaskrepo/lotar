@@ -1,0 +1,83 @@
+title: Release v0.16.20
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: mallox
+created: 2026-12-15T18:03:29.610618+00:00
+modified: 2026-12-15T18:08:04.947941+00:00
+relationships:
+  related:
+  - DEV-1406
+  - DEV-1142
+  - DEV-1152
+  - DEV-1409
+comments:
+- date: 2026-12-15T18:04:03.131009+00:00
+  author: claude
+  text: |-
+    Opened by the v0.16.19 release (DEV-1406); waits for its first fix.
+
+    - A fix job started when this ticket was filed with `@fix`; cancelled it (`job-20261215T180330.719Z-1`, 8 s, no changes): nothing ships yet
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
+releases:
+- 34
+description: |-
+  Ship the next LoTaR patch release with `.github/skills/release/SKILL.md`, with `docs/release-guide.md` as the reference. Comment each step's result here.
+
+  - The fixes are on `main`: the tickets waiting for this one and the ones in the 0.16.20 record (`lotar release show 0.16.20`); add the tickets merged since `v0.16.19` that are in no release.
+  - Bump the workspace version, the five `=X.Y.Z` pins and Cargo.lock, with the local checks the skill names (owner 2026-12-07, "CI only (Recommended)", DEV-1152: QA in CI, smoke included, replaces the local lint, test and smoke). Commit and push to `main`.
+  - Wait for the Quality Assurance run on that commit to succeed, then push the signed tag `v0.16.20` and `lotar release release 0.16.20`. Every Release workflow job must succeed.
+  - `brew upgrade lotar`; check `lotar --version` and the Developer ID signature. Live-check each shipped ticket (DEV-1142): commit in the tag, its "Done when" works in the installed lotar, one comment line each; a failure gets a `--finding live:<ID>` ticket.
+  - Close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
+
+  Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
+history:
+- at: 2026-12-15T18:03:30.325642+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1142","DEV-1152"]}'
+- at: 2026-12-15T18:03:30.566015+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-15T18:03:38.757679+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-15T18:03:40.305311+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
+- at: 2026-12-15T18:04:01.895081+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-15T18:04:02.117667+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Todo
+- at: 2026-12-15T18:04:02.467762+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-15T18:04:30.156865+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-15T18:08:04.947941+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1409"]}'

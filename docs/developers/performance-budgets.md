@@ -39,8 +39,8 @@ cfg-compiled-out performance tests. Run without `LOTAR_TEST_PERF_BUDGETS`
 ## Baselines and thresholds
 
 The budget values are the pre-existing thresholds of the suite, carried over
-unchanged as the baseline (1–30s per label; 15 budgets across 11 tests, see
-`EXPECTED_BUDGETS` in `scripts/perf-runner.mjs`). Treat any measurement —
+unchanged as the baseline (100ms–30s per label; the runner reads the labels
+and thresholds from the `perf_budget::check` calls in the test file). Treat any measurement —
 local or CI — as a baseline comparison, not a strict SLA: local machines are
 uncontrolled runners. Do **not** raise a threshold to make a run pass;
 justify any change with measurement evidence first.

@@ -5,10 +5,11 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-14T21:46:59.848138+00:00
-modified: 2026-12-15T14:10:31.083074+00:00
+modified: 2026-12-15T18:02:48.618150+00:00
 relationships:
   related:
   - DEV-1407
+  - DEV-1406
 comments:
 - date: 2026-12-14T21:48:53.143695+00:00
   author: automation
@@ -117,4 +118,9 @@ history:
   - field: assignee
     old: claude
     new: mallox
+- at: 2026-12-15T18:02:48.618150+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1406"]}'
 fix_provider: claude

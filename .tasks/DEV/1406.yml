@@ -1,11 +1,10 @@
 title: Release v0.16.19
-status: InProgress
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
 created: 2026-12-14T22:38:26.131382+00:00
-modified: 2026-12-15T16:41:40.159468+00:00
+modified: 2026-12-15T18:04:52.912010+00:00
 relationships:
   blocks:
   - DEV-1386
@@ -20,6 +19,8 @@ relationships:
   - DEV-1340
   - DEV-1364
   - DEV-1399
+  - DEV-1405
+  - DEV-1410
 comments:
 - date: 2026-12-15T16:15:09.854853+00:00
   author: claude
@@ -68,6 +69,70 @@ comments:
 
     - QA run `49589581277` on `e579411e7`: success (Rust checks, smoke, builds)
     - `lotar release release 0.16.19` done; Release run `49592476719` started
+  job: job-20261215T161645.092Z-7
+- date: 2026-12-15T16:58:03.609628+00:00
+  author: claude
+  text: |-
+    Step 5: Release run `49592476719` failed on its first attempt: both macOS builds were cancelled. Re-running the failed jobs.
+
+    - `Build (macos-latest …)` arm64 and x64: cancelled after 15 min with no step run (no runner picked them up); every other build succeeded
+    - Publishing jobs were skipped, so nothing went out half-done; `gh run rerun 49592476719 --failed`
+  job: job-20261215T161645.092Z-7
+- date: 2026-12-15T17:33:46.340480+00:00
+  author: claude
+  text: |-
+    Step 5: macOS arm64 build passed on the re-run; the macOS x64 build was cancelled again (twice now). GitHub runner capacity, not the code: trying once more.
+
+    - GitHub's annotation on job `152726351913`: "The job was not acquired by Runner of type hosted even after multiple attempts" and "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times"
+    - It ran 0 steps; all other builds are green, nothing was published yet
+  job: job-20261215T161645.092Z-7
+- date: 2026-12-15T18:02:48.193449+00:00
+  author: claude
+  text: |-
+    Steps 5–6: Release run `49592476719` green (all 20 jobs, after 3 macOS runner re-runs); `lotar 0.16.19` installed, notarized Developer ID; all 7 commits are in `v0.16.19`.
+
+    - DEV-1364 ✅ `GET /api/insights?project=DEV&period=30d` 200, 164 KB (< 200 KB); `period=13d` 400
+    - DEV-1363 ✅ `/` loads one `tasks/list?limit=50&offset=0`; `limit=25&offset=25` answers 25 rows, `total` 1403
+    - DEV-1399 ✅ at 1440 px the logo (`brand`, "Collapse sidebar") folds and unfolds the sidebar (`aria-expanded` true→false→true)
+    - DEV-1404 ✅ board of all projects (standards server): 123 cards show `board-card-project` ("Quarter Inch Studio" …)
+    - DEV-1403 ✅ installed lotar accepts `agent.provider_gate.reserve_window_hours: 24` (`config validate`, `config show`); hold rule is unit-tested
+    - DEV-1407 ✅ DEV-1405 moved: HelpNeeded on mallox with one open question linking its thread
+    - DEV-1386 ⏳ its live check (under 400 MB after a day, under 5 % CPU idle) runs after this ticket closes: both servers restarted on 0.16.19 at 10:01
+  job: job-20261215T161645.092Z-7
+- date: 2026-12-15T18:04:18.557167+00:00
+  author: claude
+  text: |-
+    v0.16.19 shipped, installed and live-checked; ticket closes Done at job end. Next release DEV-1410 (record 0.16.20) opened.
+
+    - DEV-1399 was merged after `v0.16.18` with no release: added to 0.16.19
+    - DEV-1386 (Merging, `live-pending`) gets handed back for its 24 h check when this closes: not seen inside this job
+    - Filing DEV-1410 with the default `@fix` assignee started a release job at once; cancelled it after 8 s, set Todo, unassigned
+    - No instruction finding
+  report:
+    commits:
+    - hash: e579411e7
+      what: bump to 0.16.19, pushed to main
+    checks:
+    - command: cargo build
+      result: passed
+    - command: Quality Assurance 49589581277
+      result: passed
+    - command: Release 49592476719
+      result: passed
+      reason: after 3 re-runs of macOS builds GitHub never gave a runner
+    - command: live checks of 6 shipped tickets
+      result: passed
+    - command: DEV-1386 live check
+      result: not_run
+      reason: needs a day on 0.16.19; runs once this ticket closes
+    next: 'DEV-1386: its 24 h memory and CPU check on the standards server; DEV-1410 opens the v0.16.20 release'
+  job: job-20261215T161645.092Z-7
+- date: 2026-12-15T18:04:37.422829+00:00
+  author: claude
+  text: |-
+    Correction: DEV-1410 is assigned to mallox, as `docs/release-guide.md` step 1 says (`lotar add "Release vX.Y.Z" --type Chore --assignee mallox`); I first filed it without `--assignee`, which started the cancelled `@fix` job.
+
+    - Instruction finding: none; the guide was right, I missed it
   job: job-20261215T161645.092Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A169380f0bbcdaab146eadfa33cf0e506c7886318bb0c4c8c1b23b3365579ab0a
@@ -160,3 +225,22 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1364","DEV-1399"]}'
+- at: 2026-12-15T18:02:48.618312+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1405"]}'
+- at: 2026-12-15T18:03:29.947442+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-15T18:04:52.912010+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude
