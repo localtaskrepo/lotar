@@ -1430,9 +1430,9 @@ automation:
             status: Blocked
           add:
             tags: [live-carry]
-    # A release ticket's merge lands only the version bump; the tag comes after it (lotar's release skill, step 4).
-    # Done here would fire unblocked and start the tickets waiting for a release that isn't out (lotar DEV-725 went
-    # Done untagged, STD-371). So the merged ticket goes to @fix, which finishes the release in a fresh session and
+    # A release ticket's merge lands only the bump to the next version, after the tag (lotar's release skill, step 6).
+    # Done here would fire unblocked and start the tickets waiting for a release that isn't checked live yet (lotar
+    # DEV-725 went Done untagged, STD-371). So the merged ticket goes to @fix, which finishes the release in a fresh session and
     # sets Done itself (step 7). Tag fix-retried: a crashed release job goes to mallox, not to a retry with the work
     # prompt.
     - name: "Release merged: finish the release"
@@ -1455,21 +1455,24 @@ automation:
             provider: "${{ticket.field:provider}}"
             session: fresh
             prompt: |
-              Finish the release of ticket ${{ticket.id}} ("${{ticket.title}}"): its version bump is merged on main,
-              the tag is not pushed yet.
+              Finish the release of ticket ${{ticket.id}} ("${{ticket.title}}"): its stable tag went out at the
+              release skill's step 3, and this merge put the bump to the next version on main (step 6).
               Comments in short markdown, for the owner reading on his phone: a one-line outcome, then bullets for
               findings or evidence, with paths, commands and hashes in backticks.
               1. Work in the main checkout (<root>, the first entry of git worktree list), not in your worktree:
                  the bump commit is on its branch, and the merge pushed it. git -C <root> log @{u}.. still lists
                  it: the merge held it back (its outcome comment says why). Push nothing; comment that, set the
                  status to HelpNeeded, assign the ticket to mallox and stop.
-              2. Follow this repo's release skill (.github/skills/release/SKILL.md) from step 3 (QA green for the
-                 bump commit) to step 8, commenting each step's result on ${{ticket.id}}. Step 7 sets it Done, which
-                 starts the tickets waiting for this release.
+              2. Check that the stable tag the ticket's title names is on origin (git ls-remote --tags origin), that
+                 its Release run succeeded and that ${{ticket.id}} has the step 5 live-check comment. One is missing:
+                 comment which, set the status to HelpNeeded, assign the ticket to mallox and stop; never tag or
+                 publish here. Then follow this repo's release skill (.github/skills/release/SKILL.md) from step 7
+                 to step 8, commenting each step's result on ${{ticket.id}}. Step 7 sets it Done, which starts the
+                 tickets waiting for this release.
               3. When step 8 is done: lotar assignee ${{ticket.id}} --clear, so no review starts, and stop.
               A step that fails, or one the skill says needs the owner: comment what you ran and what failed or what
               you need, set the status to HelpNeeded, assign the ticket to mallox and stop. Never set Done before the
-              release is installed (step 6). Never delete work that isn't saved elsewhere.
+              release is out and checked live (steps 4 and 5). Never delete work that isn't saved elsewhere.
     # A merged write-up is on main: the research agent's question goes to mallox (STD-305). Its question comment stays
     # open after the check's and the merge's comments, so it asks him. A rule's own change fires no other rule:
     # this one starts the triage itself. A question he answered already (the merge of his answer's follow-up work)

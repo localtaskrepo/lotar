@@ -345,22 +345,71 @@ test('prerelease tags are GitHub prereleases that never become the latest releas
     }
 });
 
-test('the Homebrew tap and the Scoop bucket only get stable releases', () => {
-    for (const job of ['update-homebrew-tap', 'update-scoop-bucket']) {
+test('the Scoop bucket and crates.io only get stable releases, a prerelease the lotar-next formula', () => {
+    for (const job of ['update-scoop-bucket', 'publish-crates']) {
         assert.equal(workflow.jobs[job].if, "${{ !contains(github.ref_name, '-') }}", job);
     }
-    for (const job of ['publish-docker-image', 'publish-npm', 'package-linux', 'update-release-page']) {
+    for (const job of [
+        'publish-docker-image',
+        'publish-npm',
+        'package-linux',
+        'update-release-page',
+        'update-homebrew-tap',
+    ]) {
         assert.equal(workflow.jobs[job].if, undefined, job);
     }
+    const meta = workflow.jobs['update-homebrew-tap'].steps.find((step) => step.run?.includes('formula='));
+    assert.match(meta.run, /\*-\*\) formula=lotar-next ;;/);
+    assert.match(meta.run, /\*\) formula=lotar ;;/);
 });
 
-test('Docker pushes the version plus the channel npm uses for its dist-tag', () => {
-    const job = workflow.jobs['publish-docker-image'];
-    const push = job.steps.find((step) => step.uses?.startsWith('docker/build-push-action@'));
-    assert.deepEqual(push.with.tags.trim().split('\n'), [
-        'mallox/lotar:${{ steps.release_meta.outputs.channel }}',
-        'mallox/lotar:${{ steps.release_meta.outputs.version }}',
-    ]);
+test('next.yml dispatches the release on its tag, which only a tag ref publishes', () => {
+    const next = parse(readFileSync(new URL('../../.github/workflows/next.yml', import.meta.url), 'utf8'));
+    const run = next.jobs['tag-next'].steps.map((step) => step.run ?? '').join('\n');
+    // The workflow token's tag starts no workflow by itself (DEV-1412).
+    assert.match(run, /node \.github\/scripts\/next-prerelease\.mjs/);
+    const script = readFileSync(new URL('../../.github/scripts/next-prerelease.mjs', import.meta.url), 'utf8');
+    assert.match(script, /gh\('workflow', 'run', 'release\.yml', '--repo', repo, '--ref', plan\.tag\)/);
+    assert.ok('workflow_dispatch' in workflow.on);
+    assert.equal(workflow.jobs['require-qa-green'].if, "${{ github.ref_type == 'tag' }}");
+});
+
+test('Docker pushes the version, then moves the channel npm uses for its dist-tag', () => {
+    const push = workflow.jobs['publish-docker-image'].steps.find((step) =>
+        step.uses?.startsWith('docker/build-push-action@'),
+    );
+    assert.equal(push.with.tags, 'mallox/lotar:${{ steps.release_meta.outputs.version }}');
+    const move = workflow.jobs['move-docker-channel'];
+    assert.equal(move.needs, 'publish-docker-image');
+    const tag = move.steps.find((step) => step.name === 'Move channel tag');
+    assert.match(tag.run, /imagetools create --tag "mallox\/lotar:\$\{CHANNEL\}" "mallox\/lotar:\$\{VERSION\}"/);
+});
+
+test('only a next build newer than the published one moves npm, Docker and Homebrew `next` (DEV-1412)', () => {
+    const gated = "${{ steps.channel.outputs.move == 'true' }}";
+    const check = (job, reads) => {
+        const { concurrency, steps: jobSteps } = workflow.jobs[job];
+        // Check and write in one job, one next run at a time; stable tags are not queued.
+        assert.equal(
+            concurrency.group,
+            `\${{ contains(github.ref_name, '-next.') && 'next-channel-${job.split('-')[1]}' || format('release-${job.split('-')[1]}-{0}', github.ref_name) }}`,
+        );
+        assert.equal(concurrency['cancel-in-progress'], false, job);
+        const at = jobSteps.findIndex((step) => step.id === 'channel');
+        assert.ok(at >= 0, job);
+        assert.match(jobSteps[at].run, reads, job);
+        assert.match(jobSteps[at].run, /node \.github\/scripts\/next-channel\.mjs "\$TAG" "\$published"/);
+        return jobSteps.slice(at + 1);
+    };
+    const npm = check('publish-npm', /npm view @localtaskrepo\/lotar@next version/);
+    assert.equal(npm.find((step) => step.name === 'Publish packages').if, gated);
+    assert.equal(npm.at(-1).name, 'Wait until the registry shows the dist-tag');
+    for (const step of check('move-docker-channel', /org\.opencontainers\.image\.version/)) {
+        assert.equal(step.if, gated, step.name);
+    }
+    for (const step of check('update-homebrew-tap', /tap\/Formula\/lotar-next\.rb/)) {
+        assert.equal(step.if, gated, step.name);
+    }
 });
 
 test(

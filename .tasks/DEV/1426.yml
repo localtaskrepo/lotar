@@ -1,9 +1,10 @@
 title: 'Hub: a project-scoped relationship repair with an unused ?folder= returns HTTP 400'
-status: Blocked
+status: Todo
 priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-17T14:58:51.393031+00:00
+modified: 2026-12-18T17:48:00.514988+00:00
 relationships:
   depends_on:
   - DEV-1425
@@ -24,3 +25,10 @@ tags:
 - health
 custom_fields:
   finding: review:DEV-1425-scoped-folder
+history:
+- at: 2026-12-18T17:48:00.514988+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo

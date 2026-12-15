@@ -18,6 +18,15 @@ pub mod types;
 pub mod utils;
 pub mod workspace;
 
+/// The version this build reports: the release tag without its `v`
+/// (`0.17.0-next.3`) when the release workflow sets `LOTAR_BUILD_VERSION`,
+/// else the Cargo version. A next build and the stable release of the same
+/// Cargo version then tell themselves apart (DEV-1412).
+pub const VERSION: &str = match option_env!("LOTAR_BUILD_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 #[cfg(test)]
 #[path = "../tests/common/env_mutex.rs"]
 pub(crate) mod test_env;

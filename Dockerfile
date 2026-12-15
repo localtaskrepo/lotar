@@ -31,7 +31,10 @@ RUN set -euxo pipefail \
 # worktrees run the git executable, and automation `run:` actions need /bin/sh
 # (DEV-289). The base image already ships the CA bundle.
 FROM alpine:3.25 AS runtime
+ARG LOTAR_VERSION
+# release.yml reads the version to move the `next` tag only forward (DEV-1412).
 LABEL org.opencontainers.image.source="https://github.com/localtaskrepo/lotar" \
+      org.opencontainers.image.version="${LOTAR_VERSION}" \
       org.opencontainers.image.description="LoTaR CLI packaged in a minimal image" \
       org.opencontainers.image.licenses="MIT"
 

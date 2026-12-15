@@ -1,8 +1,8 @@
 //! DEV-892: with lotar's own `.tasks/DEV/automation.yml`, a merge job that
 //! completes leaves an ordinary ticket Merging and tagged `live-pending` for the
 //! delivery check, which sets Done (DEV-950), but hands a "Release vX.Y.Z"
-//! ticket to @fix to tag and finish the release (STD-371): Done comes with
-//! step 7, once the tag is on origin.
+//! ticket to @fix to finish the release (STD-371): the tag went out before
+//! the merge (DEV-1412), and Done comes with step 7.
 
 use lotar::services::automation_service::{AutomationEvent, AutomationService};
 

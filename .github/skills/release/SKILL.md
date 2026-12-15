@@ -1,60 +1,74 @@
 ---
 name: release
-description: Ship the next lotar release from its "Release vX.Y.Z" ticket, from the version bump to closing the ticket, which starts the checks of the tickets waiting for it.
+description: Ship the weekly stable lotar release from its "Release vX.Y.Z" ticket by promoting a next build, from picking the build to closing the ticket and opening the next one; also a patch release for a regression in stable.
 ---
 
 Work from the open `Release vX.Y.Z` ticket (`lotar list 'title:"Release v" -status:done'`).
 [docs/release-guide.md](../../../docs/release-guide.md) is the reference for every step;
 this is the order and the gates. Comment each step's result on the release ticket.
 
-1. **The fixes are on main.** `lotar task relationships <release> --kind blocks` lists the
-   tickets waiting for it; `lotar release show X.Y.Z` the merged ones it ships. For each,
-   find its commit (its comments name it, or `git log main --grep <ID>`) and check
-   `git branch --contains <commit>` lists `main`. A fix not on main: comment it on the
-   release ticket and ask the owner whether to wait.
-   `lotar list 'release:X.Y.Z -status:Done'` lists what is still open in its
-   [release record](../../../docs/release-guide.md#release-records); add the tickets merged
-   since the last tag that are in no release.
-2. **Version bump**: a patch unless the owner asks for a minor or major one, as the guide's
-   [Pre-Release Checklist](../../../docs/release-guide.md#pre-release-checklist) says,
-   committed on main. Locally only `cargo build` (updates `Cargo.lock`); no `npm run lint`,
-   `npm test` or `npm run smoke`: CI's Quality Assurance run, smoke included, is the gate
-   (owner 2026-12-07, DEV-1152).
-3. **QA green** for that commit: the Quality Assurance run has succeeded, not just started:
-   `gh run list --workflow "Quality Assurance" --commit <sha>`.
-4. **Signed tag, pushed.** Pushing a tag publishes the release. A patch release (only Z
-   changes) goes out without asking ("Only minor changes need my okay. Patch level updates
-   can always be done", owner 2026-11-22). A minor or major release needs his OK: his request
-   for it is that OK (v0.14.0: "create a release now with a minor bump"). Ask him only when you
-   picked the minor or major bump yourself (a HelpNeeded question on the release ticket when
-   you can't ask directly). Then
-   `git tag -s vX.Y.Z -m vX.Y.Z` and `git push origin vX.Y.Z`, then
-   `lotar release release X.Y.Z`.
-5. **Release workflow green**: every job of the Release run for the tag succeeded
+A stable release promotes a next build, weekly (owner 2026-12-15, "Yes, weekly stable", DEV-1412):
+main's `Cargo.toml` already carries X.Y.Z, and `next.yml` has tagged green main commits
+`vX.Y.Z-next.N` every hour ([Release channels](../../../docs/release-guide.md#release-channels)).
+That decision is the OK for the minor bump each stable makes; nothing is built for the
+promotion that did not already run as a next build.
+
+1. **Pick the build**: the `vX.Y.Z-next.N` serving on this Mac now, if it has served for 24 hours
+   without a break and without a new finding. Only the running process proves an unbroken
+   stretch: a log line shows when a build started, not when it stopped, so a build no longer
+   running never qualifies. Each start of the lotar service logs its build once the socket is
+   bound (a start that fails logs nothing): the newest line of
+   `grep 'serving since' ~/Library/Logs/lotar-services/lotar.log`
+   (`Build: lotar X.Y.Z-next.N, serving since <UTC>`) names the build, and
+   `ps -o etime=,command= -p "$(pgrep -d, -f 'lotar serve')"` shows how long each `lotar serve`
+   process has run. Every one must show 24 hours or more (`1-00:00:00`); any restart, also of
+   the same build, starts the count again. Quote the line and the `ps` output in the comment.
+   `lotar list --tag health` shows the findings filed since it started; one against the build
+   rules it out. None qualifies (a new next build replaces it every few hours on busy days):
+   `brew pin lotar-next` keeps the running build, comment why and wait a day;
+   `brew unpin lotar-next` once the tag is pushed (step 3) or the build is ruled out.
+2. **What it ships**: `lotar release show X.Y.Z` lists the record; add the tickets merged since
+   the last stable tag that are in no release
+   ([Release records](../../../docs/release-guide.md#release-records)). Each one's commit is
+   in the build: `git merge-base --is-ancestor <commit> vX.Y.Z-next.N`. One that isn't moves on:
+   `lotar release move X.(Y+1).0 DEV-N`.
+3. **Signed tag on the build's commit, pushed.** No version bump and no local build: the next
+   build's QA run is the gate. `git tag -s vX.Y.Z -m vX.Y.Z <commit of vX.Y.Z-next.N>`,
+   `git push origin vX.Y.Z`, then `lotar release release X.Y.Z`.
+4. **Release workflow green**: every job of the Release run for the tag succeeded
    ([Cutting a Release](../../../docs/release-guide.md#cutting-a-release)). Re-run a failed
-   job; report one that fails again.
-6. **Installed here and checked live**: `brew upgrade lotar`, then `lotar --version` prints
-   the new version. The upgrade restarts `lotar serve`; a release run as an agent job goes on,
-   as the restarted server takes the job over (DEV-1318). Then run the live check for every ticket the release ships
-   (`lotar release show X.Y.Z`): a merged ticket goes Done once its checks pass on main and
-   joins this record, so this check is its live check (owner 2026-12-07, DEV-1142). For each,
-   its commit is in the tag (`git merge-base --is-ancestor <commit> vX.Y.Z`) and what its
-   "Done when" describes works in the installed lotar. Comment one line per ticket on the
-   release ticket. One that fails live: file a finding,
+   job; report one that fails again. Check that the Homebrew formula went out:
+   start **Verify Homebrew Install** with `formula: lotar` and `lotar_version: X.Y.Z` (it
+   checks that `lotar --version` prints exactly `lotar X.Y.Z`).
+5. **Live check**: this Mac runs `lotar-next`, which already held these commits
+   (`lotar --version` prints `X.Y.Z-next.M` with M ≥ N, or a later version). Run the live
+   check for every ticket the release ships (`lotar release show X.Y.Z`): what its
+   "Done when" describes works in the installed lotar (owner 2026-12-07, DEV-1142). Comment one
+   line per ticket on the release ticket. One that fails live: file a finding,
    `lotar add "<ID> fails live in vX.Y.Z: <what>" --finding live:<ID> --tag health -D "<found, check, done>"`,
    relate it to the ticket, and name it in that comment; the release still closes.
-7. **Close the release ticket**: `lotar status <release> Done`. Merged tickets waiting for it
-   (Merging, tagged `live-pending`) are closed by the live check once the install covers their
-   commit: check that they went Done. Only a Blocked ticket without `live-pending` goes to @fix
-   to run its check; check that it was assigned
-   ([Tickets waiting for a release](../../../docs/release-guide.md#tickets-waiting-for-a-release)).
-   A `live-pending` ticket that did not go Done within the live check's next run has
-   After-the-install checks beyond install, deploy, release or upgrade. Run them against the
-   installed lotar and comment each result on it; mallox answers `live-verify` (tag
-   `live-confirmed`) and the next run closes it. A failing one gets a finding as in step 6.
-8. **Open the next release ticket**, `Release vX.Y.(Z+1)`, as the guide says, so the next
-   waiting ticket has one to depend on, and its record: `lotar release create X.Y.(Z+1)`,
-   `lotar release add X.Y.(Z+1) <ticket>`.
+6. **Bump main to the next version**, X.(Y+1).0, as the guide's
+   [Pre-Release Checklist](../../../docs/release-guide.md#pre-release-checklist) says: commit it
+   on the release ticket's branch; its merge lands it on main, and the next hourly run tags
+   `vX.(Y+1).0-next.1`. Until then `next.yml` makes no build and logs a notice (X.Y.Z is released).
+7. **Close the release ticket**: `lotar status <release> Done`. Tickets waiting for it go on as
+   [Tickets waiting for a release](../../../docs/release-guide.md#tickets-waiting-for-a-release)
+   says: check that the merged `live-pending` ones went Done and that the Blocked ones without
+   `live-pending` went to @fix. A `live-pending` ticket that did not go Done within the live
+   check's next run has After-the-install checks beyond install, deploy, release or upgrade. Run
+   them against the installed lotar and comment each result on it; mallox answers `live-verify`
+   (tag `live-confirmed`) and the next run closes it. A failing one gets a finding as in step 5.
+8. **Open the next release ticket**, `Release vX.(Y+1).0`, as the guide says, so the next
+   waiting ticket has one to depend on, and its record: `lotar release create X.(Y+1).0`,
+   `lotar release add X.(Y+1).0 <ticket>`.
 
-Done when the release is installed, what it ships is checked live, its ticket is Done, the
-merged waiting tickets are Done, the Blocked ones with @fix, and the next release ticket and record exist.
+Done when the stable release is out on every channel, what it ships is checked live, its ticket
+is Done, main carries the next version, the merged waiting tickets are Done, the Blocked ones with
+@fix, and the next release ticket and record exist.
+
+**Patch release** (only for a regression in stable, `vX.Y.(Z+1)`): branch `release/X.Y` from
+`vX.Y.Z` (or its last patch tag), cherry-pick the fix from main, bump `Cargo.toml` to X.Y.(Z+1),
+push the branch, start Quality Assurance on it (`gh workflow run ci.yml --ref release/X.Y`), and
+tag its head once that run succeeded. A patch goes out
+without asking ("Patch level updates can always be done", owner 2026-11-22). Steps 4, 5 and 7
+apply; main keeps its version.

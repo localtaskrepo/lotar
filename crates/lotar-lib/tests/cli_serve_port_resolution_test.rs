@@ -140,7 +140,10 @@ impl ServeChild {
                         let port: u16 = port.trim().parse().unwrap_or_else(|_| panic!("non-numeric port in readiness banner: {line}"));
                         self.host = host.to_string();
                         self.port = port;
-                        stdout_ready = true;
+                    } else if line.starts_with("   Build: lotar ") {
+                        // The Build line follows the URL line on stdout: waiting
+                        // for it lets assertions on the whole banner read it.
+                        stdout_ready = self.port != 0;
                     }
                 }
                 Ok(OutputLine::Stderr(line)) => {
@@ -228,6 +231,7 @@ fn reserve_ephemeral_port() -> u16 {
 fn stdout_banner_alone_is_not_complete_startup_output() {
     let (tx, rx) = mpsc::channel();
     tx.send(OutputLine::Stdout("   URL: http://127.0.0.1:12345".to_string())).unwrap();
+    tx.send(OutputLine::Stdout(BUILD_LINE.to_string())).unwrap();
     drop(tx);
     let mut serve = ServeChild {
         child: None,
@@ -241,13 +245,34 @@ fn stdout_banner_alone_is_not_complete_startup_output() {
     assert!(serve.wait_for_banner().is_err(), "stdout readiness must not expose an unread stderr snapshot");
 }
 
+const BUILD_LINE: &str = "   Build: lotar 0.0.0, serving since 2026-12-16T00:00:00Z";
+
+#[test]
+fn url_line_without_build_line_is_not_complete_startup_output() {
+    let (tx, rx) = mpsc::channel();
+    tx.send(OutputLine::Stdout("   URL: http://127.0.0.1:12345".to_string())).unwrap();
+    tx.send(OutputLine::Stderr("Press Ctrl+C to stop the server".to_string())).unwrap();
+    drop(tx);
+    let mut serve = ServeChild {
+        child: None,
+        host: String::new(),
+        port: 0,
+        lines: rx,
+        stdout_dump: Default::default(),
+        stderr_dump: Default::default(),
+        readers: Vec::new(),
+    };
+    assert!(serve.wait_for_banner().is_err(), "the banner's Build line follows the URL and must be read before assertions");
+}
+
 #[test]
 fn startup_capture_accepts_either_stream_order() {
     for stderr_first in [false, true] {
         let (tx, rx) = mpsc::channel();
         let stdout = OutputLine::Stdout("   URL: http://127.0.0.1:12345".to_string());
+        let build = OutputLine::Stdout(BUILD_LINE.to_string());
         let stderr = OutputLine::Stderr("Press Ctrl+C to stop the server".to_string());
-        let events = if stderr_first { [stderr, stdout] } else { [stdout, stderr] };
+        let events = if stderr_first { [stderr, stdout, build] } else { [stdout, build, stderr] };
         for event in events {
             tx.send(event).unwrap();
         }
@@ -291,6 +316,8 @@ fn write_global_config(fixtures: &TestFixtures, content: &str) {
 fn assert_strict_failure(status: &std::process::ExitStatus, stdout: &str, stderr: &str, port: u16) {
     assert!(!status.success(), "configured port must fail, not move");
     assert!(!stdout.contains("URL: http"), "no readiness banner may precede a failed bind: {stdout}");
+    // The release skill counts a build's service time from this line (DEV-1412).
+    assert!(!stdout.contains("serving since"), "a failed start must not log that it serves: {stdout}");
     assert!(stderr.contains("Failed to bind"), "bind failure must be reported: {stderr}");
     assert!(stderr.contains(&port.to_string()), "error must name the configured port: {stderr}");
     assert!(!stderr.contains("serving on port"), "no fallback notice for a configured port: {stderr}");
@@ -305,6 +332,7 @@ fn env_port_selects_free_port_exactly() {
     assert_eq!(serve.port, port, "env-configured port must be used exactly");
     let stdout = serve.stdout_snapshot();
     assert!(stdout.contains(&format!("   URL: http://127.0.0.1:{port}")), "banner must advertise the env port: {stdout}");
+    assert!(stdout.contains(&format!("   Build: lotar {}, serving since ", lotar_core::VERSION)), "banner must name the build it serves: {stdout}");
     assert!(!serve.stderr_snapshot().contains("serving on port"), "free env port must not warn");
     assert!(serve.stop().success());
 }

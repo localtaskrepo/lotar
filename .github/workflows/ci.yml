@@ -7,6 +7,11 @@ on:
     branches: [ main, develop, 'merge/**' ]
   pull_request:
     branches: [ main ]
+  # A patch release's release/X.Y branch starts its run by hand (DEV-1412):
+  # a release/** push trigger makes zizmor count this workflow as publishing,
+  # and its caches as cache poisoning. A dispatch finds no earlier push run
+  # to diff from, so it runs every job.
+  workflow_dispatch:
 
 # Read-only token: these jobs only check out and test (DEV-291).
 permissions:

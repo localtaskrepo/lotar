@@ -1,11 +1,11 @@
 title: 'Release channels: automatic next prereleases for this Mac, weekly stable for users'
-status: HelpNeeded
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-18T17:24:36.799773+00:00
+modified: 2026-12-18T19:04:37.925255+00:00
 relationships:
   depends_on:
   - standards:STD-1007
@@ -31,6 +31,7 @@ relationships:
   - DEV-1435
   - DEV-1433
   - DEV-1436
+  - DEV-1425
 comments:
 - date: 2026-12-15T20:51:08.746062+00:00
   author: claude
@@ -816,6 +817,96 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix-fable
+- date: 2026-12-18T18:21:45.554566+00:00
+  author: automation
+  text: 'The queued @triage job did not start after 4 tries and left the queue: Validation error: Skipped agent profile ''triage'': this repository''s automation rules and agent profiles have changed since you last trusted them. Review them with `lotar trust --status`, then run `lotar trust` (or set LOTAR_TRUST_ALL=1 in CI).'
+- date: 2026-12-18T18:53:17.445330+00:00
+  author: triage
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    Same stall as comment #23/#24 (owner 2026-12-17 chose fix-fable): the loop guard (tag automation-limit-reached, 10 jobs in 24h) refused the review at 20:11Z and 21:16Z; the tag was cleared 2026-12-18 17:24Z, so a job can start. Branch unchanged since the passed review (#31); retry rule, docs/decisions/2026-11-15-inbox-triage.md.
+  answer:
+    to: 2026-12-17T21:16:16.403753+00:00
+    choice:
+    - fix-fable
+    note: 'Same stall as comment #23/#24 (owner 2026-12-17 chose fix-fable): the loop guard (tag automation-limit-reached, 10 jobs in 24h) refused the review at 20:11Z and 21:16Z; the tag was cleared 2026-12-18 17:24Z, so a job can start. Branch unchanged since the passed review (#31); retry rule, docs/decisions/2026-11-15-inbox-triage.md.'
+- date: 2026-12-18T18:57:53.760445+00:00
+  author: claude
+  text: |-
+    Retry done: the branch is rebased onto today's main, one conflict resolved; ready for the review.
+
+    - Stall cause as in comment #38: the loop guard, not the branch. But main moved 10 commits since the passed review (#31) and `git merge-tree` now conflicted.
+    - Conflict: `crates/lotar-lib/tests/integration.rs`, the test module list. DEV-1425 (`5ed543496`) added its `mod` line where this branch adds `mod dev1412_release_channels_test;`. Both lines kept, in order.
+    - Auto-merged without conflict, read through: `.tasks/DEV/automation.yml` (the standards copy merge `252d11f15` touches other rules; the "Release merged: finish the release" rule keeps this branch's text) and `docs/help/serve.md` (DEV-1425 changed another paragraph).
+    - No content change otherwise: `5399cc416` became `1a118b37a`, signed. `git merge-tree --write-tree main HEAD` is clean now.
+    - Predicts: a green main gets a `vX.Y.Z-next.N` prerelease within the hour; tickets with After-the-install checks go Done on it, with no stable release.
+    - Must not change: `brew install lotar`, the install scripts and npm `latest` get stable versions only; a release ticket still goes Done only after its live check.
+    - Check on: the first published `-next.N` build after the merge, through this ticket's After-the-install list and DEV-1414.
+  report:
+    commits:
+    - hash: 1a118b37a
+      what: release channels, rebased onto main 252d11f15
+    dropped:
+    - hash: 5399cc416
+      what: rebased into 1a118b37a (conflict with DEV-1425 in integration.rs)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:release
+      result: passed
+      reason: 77 tests
+    - command: cargo nextest run --cargo-profile dev --retries 0 -E 'test(/dev1412|dev1425|dev892|dev291|serve_port|workflow/)'
+      result: passed
+      reason: 50 tests
+    - command: zizmor, actionlint
+      result: not_run
+      reason: 'no workflow file changed since comment #34'
+    - command: npm run -s test:agent, npm run -s smoke
+      result: not_run
+      reason: merge gates
+    next: Review on another model, then the merge
+  job: job-20261218T185351.222Z-2
+- date: 2026-12-18T19:04:27.204796+00:00
+  author: claude
+  text: |-
+    Review: passed. `1a118b37a` is the branch that passed review in comment #31, plus the zizmor fix (comment #34) and today's rebase. Both are correct.
+
+    - **zizmor fix:** `.github/workflows/ci.yml:10-14` drops the `release/**` push trigger and adds `workflow_dispatch`. A dispatch on `release/X.Y` finds no green push run to diff from (`ci.yml:74`), so it runs every job. `release.yml:32` accepts a green `ci.yml` run started by any event. `docs/release-guide.md:90-92` and the release skill step say the same.
+    - **Rebase:** `integration.rs` keeps both `mod` lines. The "Release merged" rule in `.tasks/DEV/automation.yml` keeps this branch's text after the standards copy merge `252d11f15`. The standards source still has the old text, but `repos.ts` merges it three ways (`git merge-file`), so the local change survives the next merge.
+    - **Unchanged since #31:** `brew install lotar`, the install scripts and npm `latest` stay stable-only. `next.yml` tags only a QA-green main commit that carries the Cargo version.
+    - **Fix comment:** #39 has Predicts / Must not change / Check on lines, and the diff keeps what they name.
+    - **Already filed:** DEV-1435 (soak check) and DEV-1436 (npm rerun) stay Blocked until this merge. I found nothing new and filed no tickets.
+  report:
+    commits:
+    - hash: 1a118b37a
+      what: reviewed against main 252d11f15
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:release
+      result: passed
+      reason: 77 tests
+    - command: cargo nextest run --cargo-profile dev --retries 0 (dev1412, dev291, dev892, serve port, task index, workflow)
+      result: passed
+      reason: 54 tests
+    - command: actionlint (ci, next, release, homebrew-verify)
+      result: passed
+    - command: uvx zizmor@1.33.1 --offline .github/workflows
+      result: passed
+      reason: no findings, no new suppression
+    - command: git diff --check, git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run -s test:agent, npm run -s smoke
+      result: not_run
+      reason: merge gates
+    - command: Hosted next build, Homebrew switch, live ticket, stable promotion
+      result: not_run
+      reason: need the merge and a published build
+    next: Merge; then the After-the-install list and DEV-1414 on the first -next.N build; DEV-1435 before the DEV-1410 promotion
+  job: job-20261218T185810.726Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1f07c533453e33033e934a1d5a8357ced1dc70ae9bb004c31243b625e590a
@@ -825,6 +916,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41de4cfc29ad571ee001f9dc453ec634efb23589da5aa7f8a3fa3fd8f17eca2d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40cf8cccbfce4732f4fd22c9cf0ddc8df454551f747a1cfc212d3ff33c5a06c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1cc50fe1a92ab846c253f72550e0736c09d0de1283b4909ed9c035a9d898ee82
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5518bc50e058e9bc1610339a983297aac8c43aa3fccb0cefae5c225202f9697
 releases:
 - 21
 description: |-
@@ -855,7 +947,7 @@ description: |-
   - [ ] A merged ticket with After-the-install checks goes Done on a next build, with no stable release.
 tags:
 - live-pending
-- triage-start
+- retry-fable
 history:
 - at: 2026-12-15T20:40:55.193798+00:00
   actor: mallox
@@ -1378,4 +1470,99 @@ history:
   - field: tags
     old: automation-limit-reached, live-pending, triage-start
     new: live-pending, triage-start
+- at: 2026-12-18T18:17:54.566306+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: live-pending, triage-start
+    new: live-pending
+- at: 2026-12-18T18:52:06.329147+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-18T18:52:06.854462+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, triage-start
+- at: 2026-12-18T18:52:10.025901+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@triage'
+  - field: tags
+    old: live-pending, triage-start
+    new: live-pending
+- at: 2026-12-18T18:52:48.459751+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, triaged
+- at: 2026-12-18T18:53:18.190221+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: live-pending, triaged
+    new: live-pending, triaged, retry-fable
+- at: 2026-12-18T18:53:22.931573+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: '@fix-fable'
+- at: 2026-12-18T18:54:02.387930+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-18T18:54:04.920562+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, triaged, retry-fable
+    new: live-pending, retry-fable
+- at: 2026-12-18T18:54:10.369430+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5518bc50e058e9bc1610339a983297aac8c43aa3fccb0cefae5c225202f9697
+- at: 2026-12-18T18:57:54.104610+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1425"]}'
+- at: 2026-12-18T18:58:08.202366+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review'
+- at: 2026-12-18T19:04:36.096420+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, retry-fable
+    new: live-pending, retry-fable, review-passed
+- at: 2026-12-18T19:04:37.925255+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: live-pending, retry-fable, review-passed
+    new: live-pending, retry-fable
 fix_provider: claude

@@ -6,3 +6,7 @@ image = "ghcr.io/cross-rs/aarch64-unknown-linux-musl@sha256:702154f52b2d8091671a
 [target.armv7-unknown-linux-musleabihf]
 # The image cross v0.2.5 uses by default (tag 0.2.5), pinned by digest (DEV-309).
 image = "ghcr.io/cross-rs/armv7-unknown-linux-musleabihf@sha256:b4f481f30ceca34730a5723f717396d762d94f6eddd7e1cf7c7862d1377ff98c"
+
+[build.env]
+# The release tag a release build reports as its version (DEV-1412).
+passthrough = ["LOTAR_BUILD_VERSION"]

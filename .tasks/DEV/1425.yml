@@ -1,11 +1,10 @@
 title: 'Relationship repair without --project: its preview revision is always refused by --apply'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T14:31:43.637337+00:00
-modified: 2026-12-18T17:31:39.508090+00:00
+modified: 2026-12-18T18:57:54.106507+00:00
 relationships:
   blocks:
   - DEV-1426
@@ -13,6 +12,9 @@ relationships:
   - DEV-1424
   - DEV-1171
   - DEV-1427
+  - DEV-1448
+  - DEV-1410
+  - DEV-1412
 comments:
 - date: 2026-12-17T14:36:10.617694+00:00
   author: claude
@@ -476,10 +478,51 @@ comments:
     - `lotar assignee DEV-1425 --clear`, then `lotar automation run "Stalled: merge after a passed review" --select 'id:DEV-1425'`
     - Job `job-20261218T173130.958Z-1` (claude) runs; status Merging, assignee `@merge`
     - Note: `agent/DEV-1425` (`5c424fa91`) now conflicts with main (`git merge-tree`), the merge agent resolves or hands back
+- date: 2026-12-18T17:44:56.708358+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` at `5ed543496`. The live check in `staff` waits for a release.
+
+    - Rebase conflict in `crates/lotar-lib/tests/cli_serve_features_test.rs`: DEV-1448 and this branch each added new tests at the same spot. I kept both.
+    - `worktree.ts create` passed. The CI run on `3c8e4f4ef` passed lint, Rust tests and smoke: https://github.com/localtaskrepo/lotar/actions/runs/50350360310. I deleted `merge/DEV-1425` afterwards.
+    - Fast-forwarded the main checkout and amended the pending `.tasks` changes into that commit. Pushed `f2a78e28b..5ed543496`.
+    - No rule or config files changed, so `lotar trust` was not needed.
+    - The ticket's Check still fails in `~/Development/staff`, both with the installed 0.16.19 and with a debug build of this commit. The repair preview shows 0 changes. The CLI sends `--apply` to the standards hub (`lotar serve`, pid 41041), and that hub runs 0.16.19, which ignores the new `?folder=` routing. The hub restarts with `--exit-on-upgrade`, so the Check should pass after the next release.
+  report:
+    commits:
+    - hash: 5ed543496
+      what: unscoped relationship-repair revision applies unscoped, also through a hub (rebased 3c8e4f4ef plus pending .tasks)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50350360310 on 3c8e4f4ef
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50350360310 on 3c8e4f4ef
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50350360310 on 3c8e4f4ef
+    - command: staff live repair check
+      result: not_run
+      reason: needs the release; the standards hub (0.16.19) that serves staff predates the fix
+    next: After the next release restarts the standards hub, rerun the ticket's Check in ~/Development/staff
+  job: job-20261218T173130.958Z-1
+- date: 2026-12-18T17:47:49.015201+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 5ed543496f5d4cc2af08f7b7c598ce83a573b741
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95aba340adb8926899690706c3558f748f5cb97e672d213e58bcac184301ec50
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8adbb61e6cba72d7c702b6deeb6e8a251f6521b9e435ff96332fbbbc6680896
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbdea12c534e5ae92879563fac8ecf2dcff9b1598b2a3a237b0b9dd98c7899ac
+releases:
+- 21
 description: |-
   ## Found
   In a repo with a lotar `.tasks` (seen in staff with lotar 0.16.19, 2026-12-17, DEV-1424), `lotar task relationships repair` prints a revision, but `lotar task relationships repair --apply --expected-revision <that revision>` always fails with "Relationship repair preview is stale or has a different scope; preview again", also when the preview shows 0 changes and nothing changed in between. With `--project <P>` on both commands the token is accepted. Repos with several projects (standards: STD, INBOX) need one preview and apply per project.
@@ -492,10 +535,6 @@ description: |-
   - [ ] docs/help/task.md says which scope the token binds.
 tags:
 - health
-- review-returned
-- review-returned-twice
-- review-returned-thrice
-- follow-ups-filed
 - automation-limit-reached
 custom_fields:
   finding: repair:unscoped-revision
@@ -765,4 +804,53 @@ history:
     new: Merging
   - field: assignee
     new: '@merge'
+- at: 2026-12-18T17:44:57.405092+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1448"]}'
+- at: 2026-12-18T17:45:06.160876+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, automation-limit-reached
+    new: health, automation-limit-reached, live-pending
+- at: 2026-12-18T17:47:47.245179+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-18T17:47:49.492225+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-18T17:47:50.617748+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, automation-limit-reached, live-pending
+    new: health, automation-limit-reached, live-closing
+- at: 2026-12-18T17:47:52.752426+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-18T17:48:11.289721+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-18T17:48:13.967809+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, automation-limit-reached, live-closing
+    new: health, automation-limit-reached
+- at: 2026-12-18T18:57:54.106507+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412"]}'
 fix_provider: claude

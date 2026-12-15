@@ -431,7 +431,7 @@ fn initialize_response(id: Value) -> JsonRpcResponse {
             },
             "serverInfo": {
                 "name": "lotar-mcp",
-                "version": env!("CARGO_PKG_VERSION")
+                "version": lotar_core::VERSION
             },
             "instructions": "Lotar MCP server exposes task, project, config, and agent tools."
         }),

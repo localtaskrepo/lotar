@@ -59,7 +59,7 @@ fn help_paths() -> Vec<String> {
 }
 const ROOT_DIR: &str = env!("REPO_ROOT");
 // Default to version-pinned docs on GitHub (e.g., v0.3.0); override with LOTAR_DOCS_BASE_URL
-static DEFAULT_DOCS_BASE_URL: LazyLock<String> = LazyLock::new(|| format!("https://github.com/localtaskrepo/lotar/blob/v{}/", env!("CARGO_PKG_VERSION")));
+static DEFAULT_DOCS_BASE_URL: LazyLock<String> = LazyLock::new(|| format!("https://github.com/localtaskrepo/lotar/blob/v{}/", lotar_core::VERSION));
 static HELP_ALIASES: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
     HashMap::from([
         ("sprint", "sprints"),

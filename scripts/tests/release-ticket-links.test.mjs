@@ -9,6 +9,7 @@ const {
     loadTicketSnapshot,
     linkTicketReferences,
     parseTicketYaml,
+    previousReleaseTag,
     releaseCommitSubjects,
     ticketIdsIn,
 } = require('../../.github/scripts/release-ticket-links.cjs');
@@ -371,4 +372,25 @@ test('reads image sizes from PNG, GIF, WebP and JPEG headers', () => {
     assert.deepEqual(imageSize(jpeg), { width: 320, height: 48 });
 
     assert.equal(imageSize(Buffer.from('not an image')), null);
+});
+
+test('previous release tag orders by version: next builds after each other, stable after stable', () => {
+    const names = [
+        'v0.16.19',
+        'v0.17.0-next.1',
+        'v0.17.0-next.10',
+        'v0.17.0-next.2',
+        'v0.17.0-next.9',
+        'v0.16.18',
+        'latest',
+        'v0.17.0',
+    ];
+    assert.equal(previousReleaseTag(names, 'v0.17.0-next.10'), 'v0.17.0-next.9');
+    assert.equal(previousReleaseTag(names, 'v0.17.0-next.2'), 'v0.17.0-next.1');
+    assert.equal(previousReleaseTag(names, 'v0.17.0-next.1'), 'v0.16.19');
+    assert.equal(previousReleaseTag(names, 'v0.17.0'), 'v0.16.19');
+    assert.equal(previousReleaseTag(names, 'v0.17.1'), 'v0.17.0');
+    assert.equal(previousReleaseTag(['v0.18.0-next.1', ...names], 'v0.18.0-next.1'), 'v0.17.0');
+    assert.equal(previousReleaseTag(['v0.16.19'], 'v0.16.19'), undefined);
+    assert.equal(previousReleaseTag(names, 'main'), undefined);
 });

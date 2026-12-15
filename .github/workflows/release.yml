@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  # next.yml tags vX.Y.Z-next.N with the workflow token, which starts no
+  # workflow, and dispatches this one on the tag (DEV-1412).
+  workflow_dispatch:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -11,6 +14,8 @@ env:
 jobs:
   require-qa-green:
     name: Ensure QA succeeded
+    # A dispatch on a branch publishes nothing; every job below needs this one.
+    if: ${{ github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -64,7 +69,7 @@ jobs:
 
       # A tag with a suffix (v1.0.0-rc.1) is a prerelease: never the repository's
       # latest release, which the install scripts install, and it skips the Docker
-      # `latest` tag, the Homebrew tap, and the Scoop bucket below. npm uses the
+      # `latest` tag, the lotar formula (it updates lotar-next) and the Scoop bucket below. npm uses the
       # same rule for its `next` dist-tag (scripts/npm-packages.mjs, DEV-290).
       - name: Create or update release (no assets yet)
         # Kept over `gh release`: it creates or updates the release in one step,
@@ -187,6 +192,13 @@ jobs:
             cargo install cross --git https://github.com/cross-rs/cross --rev 88f49ff79e777bef6d3564531636ee4d3cc2f8d2 --locked
           fi
 
+      # The binary reports the tag (0.17.0-next.3), not just the Cargo version,
+      # so a next build and the stable release of one version differ
+      # (lotar_core::VERSION, DEV-1412). Cross.toml passes it into the container.
+      - name: Set the version the binary reports
+        shell: bash
+        run: echo "LOTAR_BUILD_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
       - name: Build Web UI
         shell: bash
         run: |
@@ -242,6 +254,19 @@ jobs:
           flags="$flags --remap-path-prefix=$(native "${GITHUB_WORKSPACE:-$PWD}")=/lotar"
           export RUSTFLAGS="${RUSTFLAGS:-} $flags"
           cargo build --release --locked --all-features --target "$RUST_TARGET"
+
+      - name: Verify the version the binary reports
+        shell: bash
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: |
+          set -euo pipefail
+          ext=''
+          if [[ "$RUST_TARGET" == *windows* ]]; then ext=.exe; fi
+          if ! grep -aqF "$LOTAR_BUILD_VERSION" "target/$RUST_TARGET/release/lotar$ext"; then
+            echo "::error::lotar$ext does not carry $LOTAR_BUILD_VERSION"
+            exit 1
+          fi
 
       - name: Strip binaries (Unix)
         if: runner.os != 'Windows'
@@ -630,6 +655,11 @@ jobs:
     # trusted publishing (OIDC), which each package must have configured; see
     # "One-Time npm Setup" in docs/release-guide.md.
     needs: build-and-release
+    # A next build reads and moves its pointer in one job, one run at a time
+    # (DEV-1412). A third run queued behind cancels the waiting one, the older.
+    concurrency:
+      group: ${{ contains(github.ref_name, '-next.') && 'next-channel-npm' || format('release-npm-{0}', github.ref_name) }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -659,7 +689,20 @@ jobs:
             npm --version
           fi
 
+      # An older next build that finishes last or is rerun moves no `next`
+      # pointer (.github/scripts/next-channel.mjs, DEV-1412).
+      - name: Check this build may move its channel
+        id: channel
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          published="$(npm view @localtaskrepo/lotar@next version 2>/dev/null || true)"
+          node .github/scripts/next-channel.mjs "$TAG" "$published"
+
       - name: Download release archives
+        if: ${{ steps.channel.outputs.move == 'true' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -680,12 +723,14 @@ jobs:
           (cd downloads && sha256sum --check ./*.sha256)
 
       - name: Assemble packages
+        if: ${{ steps.channel.outputs.move == 'true' }}
         shell: bash
         env:
           TAG: ${{ github.ref_name }}
         run: node scripts/npm-packages.mjs --tag "$TAG" --archives downloads --out npm-dist
 
       - name: Publish packages
+        if: ${{ steps.channel.outputs.move == 'true' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -700,6 +745,24 @@ jobs:
               fi
               (cd "$dir" && npm publish --access public --provenance --tag "$dist_tag")
             done
+
+      # The registry's metadata lags a publish by up to minutes. The next run's
+      # check reads it, so this job keeps the channel's concurrency slot until
+      # `next` shows its own version (DEV-1412).
+      - name: Wait until the registry shows the dist-tag
+        if: ${{ steps.channel.outputs.move == 'true' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version npm-dist/publish-order.json)"
+          dist_tag="$(jq -r .distTag npm-dist/publish-order.json)"
+          for _ in $(seq 1 60); do
+            shown="$(npm view "@localtaskrepo/lotar@${dist_tag}" version --prefer-online 2>/dev/null || true)"
+            if [ "$shown" = "$version" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::npm ${dist_tag} still shows ${shown:-nothing}, not ${version}, after 10 minutes"
+          exit 1
 
   publish-crates:
     name: Publish crates
@@ -801,23 +864,17 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const { loadTicketDetails, loadTicketSnapshot, releaseCommitSubjects, renderReleaseChanges } = require('./.github/scripts/release-ticket-links.cjs');
+            const { loadTicketDetails, loadTicketSnapshot, previousReleaseTag, releaseCommitSubjects, renderReleaseChanges } = require('./.github/scripts/release-ticket-links.cjs');
             const { owner, repo } = context.repo;
             const tag = process.env.GITHUB_REF_NAME;
             const release = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
 
-            const versionTagRegex = /^v\d+\.\d+\.\d+(?:[-+].+)?$/;
             const tags = await github.paginate(github.rest.repos.listTags, {
               owner,
               repo,
               per_page: 100,
             });
-
-            const currentIndex = tags.findIndex((t) => t.name === tag);
-            const previousTag =
-              currentIndex >= 0
-                ? tags.slice(currentIndex + 1).map((t) => t.name).find((name) => versionTagRegex.test(name))
-                : tags.map((t) => t.name).find((name) => versionTagRegex.test(name) && name !== tag);
+            const previousTag = previousReleaseTag(tags.map((t) => t.name), tag);
 
             let commitsSectionBody = '_No previous tag found to compare against._';
             if (previousTag) {
@@ -978,19 +1035,82 @@ jobs:
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           build-args: |
             LOTAR_VERSION=${{ steps.release_meta.outputs.version }}
-          tags: |
-            mallox/lotar:${{ steps.release_meta.outputs.channel }}
-            mallox/lotar:${{ steps.release_meta.outputs.version }}
+          tags: mallox/lotar:${{ steps.release_meta.outputs.version }}
+    outputs:
+      version: ${{ steps.release_meta.outputs.version }}
+      channel: ${{ steps.release_meta.outputs.channel }}
+
+  move-docker-channel:
+    name: Move Docker Channel Tag
+    # The image build takes long, so the channel tag (`latest` or `next`) moves
+    # in this short job, after the version's image is pushed.
+    needs: publish-docker-image
+    # A next build reads and moves its pointer in one job, one run at a time
+    # (DEV-1412). A third run queued behind cancels the waiting one, the older.
+    concurrency:
+      group: ${{ contains(github.ref_name, '-next.') && 'next-channel-docker' || format('release-docker-{0}', github.ref_name) }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      # An older next build that finishes last or is rerun moves no `next`
+      # pointer (.github/scripts/next-channel.mjs, DEV-1412). The image's
+      # version label names the build `next` points at.
+      - name: Check this build may move its channel
+        id: channel
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          CHANNEL: ${{ needs.publish-docker-image.outputs.channel }}
+        run: |
+          set -euo pipefail
+          published="$(docker buildx imagetools inspect "mallox/lotar:${CHANNEL}" --format '{{json .Image}}' 2>/dev/null |
+            jq -r '[.. | objects | .config?.Labels?["org.opencontainers.image.version"]? // empty] | first // empty' || true)"
+          node .github/scripts/next-channel.mjs "$TAG" "$published"
+
+      - name: Move channel tag
+        if: ${{ steps.channel.outputs.move == 'true' }}
+        env:
+          VERSION: ${{ needs.publish-docker-image.outputs.version }}
+          CHANNEL: ${{ needs.publish-docker-image.outputs.channel }}
+        run: docker buildx imagetools create --tag "mallox/lotar:${CHANNEL}" "mallox/lotar:${VERSION}"
 
   update-homebrew-tap:
     name: Update Homebrew Tap
     needs: update-release-page
-    # The tap and the bucket carry stable releases only (DEV-290).
-    if: ${{ !contains(github.ref_name, '-') }}
+    # A stable release updates Formula/lotar.rb, a prerelease Formula/lotar-next.rb
+    # (DEV-1412); the Scoop bucket carries stable releases only (DEV-290).
+    # A next build reads and moves its pointer in one job, one run at a time
+    # (DEV-1412). A third run queued behind cancels the waiting one, the older.
+    concurrency:
+      group: ${{ contains(github.ref_name, '-next.') && 'next-channel-homebrew' || format('release-homebrew-{0}', github.ref_name) }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
       # The job pushes the updated formula with this token.
       - name: Checkout tap repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
@@ -999,19 +1119,38 @@ jobs:
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           path: tap
 
+      # An older next build that finishes last or is rerun moves no `next`
+      # pointer (.github/scripts/next-channel.mjs, DEV-1412).
+      - name: Check this build may move its channel
+        id: channel
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          published="$(sed -n 's/^ *version "\(.*\)"$/\1/p' tap/Formula/lotar-next.rb 2>/dev/null | head -n1 || true)"
+          node .github/scripts/next-channel.mjs "$TAG" "$published"
+
       - name: Collect release metadata
+        if: ${{ steps.channel.outputs.move == 'true' }}
         id: release_meta
         run: |
           tag="${GITHUB_REF_NAME}"
           version="${tag#v}"
           asset_base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}"
+          case "$version" in
+            *-*) formula=lotar-next ;;
+            *) formula=lotar ;;
+          esac
           {
             echo "tag=${tag}"
             echo "version=${version}"
             echo "asset_base=${asset_base}"
+            echo "formula=${formula}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Download macOS and Linux checksums
+        if: ${{ steps.channel.outputs.move == 'true' }}
         env:
           ASSET_BASE: ${{ steps.release_meta.outputs.asset_base }}
           TAG: ${{ steps.release_meta.outputs.tag }}
@@ -1025,9 +1164,11 @@ jobs:
           curl -sSfL "${ASSET_BASE}/lotar-${TAG}-linux-musl-x64.sha256" -o linux-x64.sha
 
       - name: Update formula
+        if: ${{ steps.channel.outputs.move == 'true' }}
         env:
           VERSION: ${{ steps.release_meta.outputs.version }}
           BASE_URL: ${{ steps.release_meta.outputs.asset_base }}
+          FORMULA: ${{ steps.release_meta.outputs.formula }}
         run: |
           cd tap
           ARM64_SHA=$(cut -d ' ' -f1 arm64.sha)
@@ -1041,6 +1182,10 @@ jobs:
 
           version = os.environ['VERSION']
           base = os.environ['BASE_URL']
+          # lotar-next is the prerelease channel; both install a lotar binary.
+          formula_name = os.environ['FORMULA']
+          other = 'lotar' if formula_name == 'lotar-next' else 'lotar-next'
+          klass = ''.join(part.capitalize() for part in formula_name.split('-'))
           arm_sha = os.environ['ARM64_SHA']
           x64_sha = os.environ['X64_SHA']
           linux_arm_sha = os.environ['LINUX_ARM64_SHA']
@@ -1050,7 +1195,7 @@ jobs:
               if len(value) != 64:
                   raise SystemExit(f"Bad checksum for {name}: {value!r}")
 
-          formula = f"""class Lotar < Formula
+          formula = f"""class {klass} < Formula
             desc "Local-first task and project management CLI"
             homepage "https://github.com/localtaskrepo/lotar"
             version "{version}"
@@ -1076,6 +1221,8 @@ jobs:
               end
             end
 
+            conflicts_with "{other}", because: "both install the lotar binary"
+
             def install
               # lotar looks for lotar-agent-wrapper in its own folder (DEV-1276).
               bin.install "lotar", "lotar-agent-wrapper"
@@ -1091,18 +1238,20 @@ jobs:
           # Ruby's #{...} must be written #{{...}} in this f-string (DEV-250).
           if "<built-in" in formula or "#{bin}" not in formula:
               raise SystemExit("Formula template interpolation is broken")
-          Path("Formula/lotar.rb").write_text(formula)
+          Path(f"Formula/{formula_name}.rb").write_text(formula)
           PY
 
       - name: Commit and push tap update
+        if: ${{ steps.channel.outputs.move == 'true' }}
         env:
           VERSION: ${{ steps.release_meta.outputs.version }}
+          FORMULA: ${{ steps.release_meta.outputs.formula }}
         run: |
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Formula/lotar.rb
-          git commit -m "Update lotar formula to v$VERSION" || echo "No changes"
+          git add "Formula/$FORMULA.rb"
+          git commit -m "Update $FORMULA formula to v$VERSION" || echo "No changes"
           git push
 
   update-scoop-bucket:

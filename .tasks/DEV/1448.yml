@@ -4,12 +4,13 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-18T07:46:04.246585+00:00
-modified: 2026-12-18T08:26:49.858448+00:00
+modified: 2026-12-18T17:44:57.406921+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1449
   - DEV-1410
+  - DEV-1425
 comments:
 - date: 2026-12-18T07:56:03.626424+00:00
   author: claude
@@ -403,4 +404,9 @@ history:
   - field: tags
     old: ui, live-closing
     new: ui
+- at: 2026-12-18T17:44:57.406921+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1425"]}'
 fix_provider: claude

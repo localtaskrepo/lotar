@@ -27,6 +27,10 @@ Apple Silicon or Intel build; on Linux (x64 or arm64) it installs the static mus
 binaries are linked into Homebrew's `bin`. Upgrade with
 `brew upgrade lotar`.
 
+The `lotar-next` formula installs the newest prerelease (`vX.Y.Z-next.N`, built from `main` once its
+checks pass) instead; it replaces `lotar`, as both install the `lotar` binary:
+`brew uninstall lotar && brew install lotar-next`.
+
 ## Linux and macOS: install script
 
 ```bash

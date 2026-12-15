@@ -8,6 +8,8 @@ automation and the manual checks to run after every tag.
 
 - **GitHub workflow**: `.github/workflows/release.yml` runs when a tag matching `v*.*.*` is
   pushed (for example `v0.6.3`); tag a commit on `main`, the workflow doesn't check the branch.
+  `.github/workflows/next.yml` tags the next builds hourly and starts it with a dispatch on the
+  tag ([Release channels](#release-channels)).
 - **Artifacts produced**:
   - Signed tarballs/zips for every supported target, attached to the GitHub Release page.
     Each holds `lotar` and `lotar-agent-wrapper` (DEV-1276).
@@ -20,8 +22,9 @@ automation and the manual checks to run after every tag.
   - Crates on crates.io: `lotar` (the binary, `cargo install lotar`), `lotar-lib`, `lotar-agent`, `lotar-tasks`, `lotar-core` and `lotar-web-assets`.
   - Docker image `mallox/lotar:<version>` built via Buildx, also tagged `latest` (or `next`
     for a prerelease).
-  - Homebrew tap update pushed to `localtaskrepo/homebrew-lotar`. The formula installs the
-    macOS builds on macOS and the static musl builds on Linux.
+  - Homebrew tap update pushed to `localtaskrepo/homebrew-lotar`: `Formula/lotar.rb` for a stable
+    release, `Formula/lotar-next.rb` for a prerelease. The formula installs the macOS builds on
+    macOS and the static musl builds on Linux.
   - Scoop manifest update pushed to `localtaskrepo/scoop-lotar`.
   - Prereleases get less; see [Prereleases](#prereleases).
 - **Install scripts**: `site/install.sh` (Linux, macOS) and `site/install.ps1` (Windows)
@@ -55,13 +58,54 @@ automation and the manual checks to run after every tag.
   Re-running a release job that already contains this renderer is idempotent;
   re-running an older workflow definition does not add the new linking code.
 
+## Release channels
+
+Two channels, so a fix reaches this Mac within the hour and users once a week (owner 2026-12-15,
+"Yes, weekly stable", DEV-1412):
+
+- **next**, for the owner and the agents: every hour `next.yml`
+  (`.github/scripts/next-prerelease.mjs`) takes the newest commit on `main` whose Quality
+  Assurance run succeeded, that carries main's `Cargo.toml` version X.Y.Z and that no `v*` tag
+  holds yet, tags it `vX.Y.Z-next.N` (N one more than the last), and dispatches `release.yml` on
+  the tag. The tag is created with the workflow token, which starts no workflow by itself. A next
+  tag whose Release run never started (a failed dispatch) is dispatched again by the next hourly
+  run. The build is a [prerelease](#prereleases): `brew install lotar-next`, npm and Docker
+  `next`. It reports its tag: `lotar --version` prints `lotar X.Y.Z-next.N` (the build sets
+  `LOTAR_BUILD_VERSION`), and each start of `lotar serve` logs it with the time it started
+  serving (`Build: lotar X.Y.Z-next.N, serving since <UTC>`, once the socket is bound), which
+  the release skill reads with the process's uptime (`ps -o etime`) to see that a build has
+  served a day without a restart. Release runs overlap (one takes
+  over an hour) and can be rerun, so a next build moves the `next` pointers (npm `next`, Docker
+  `next`, `Formula/lotar-next.rb`) only past an older next build: each pointer's job reads the
+  version it names now (`.github/scripts/next-channel.mjs`) and writes in the same job, one next
+  run at a time (a concurrency group per pointer; the npm job waits until the registry shows its
+  write). An older run that finishes last or is rerun skips them; a newer tag whose run failed
+  holds nothing back. To tag one at once:
+  `gh workflow run next.yml`.
+- **stable**, for users: once a week the [release skill](../.github/skills/release/SKILL.md)
+  promotes the next build that has been serving on this Mac for a day without a restart or a new finding: a signed
+  `vX.Y.Z` tag on that build's commit. Then main's `Cargo.toml` moves to X.(Y+1).0, so the next
+  builds after it are `vX.(Y+1).0-next.N`. Until that bump lands, `next.yml` makes no build and logs a
+  notice: X.Y.Z is released already.
+- **Patch releases**, `vX.Y.(Z+1)`, only fix a regression in stable: on a `release/X.Y` branch from
+  the stable tag, with the fix cherry-picked from main. Start Quality Assurance on it by hand,
+  `gh workflow run ci.yml --ref release/X.Y`, and tag the branch's head once that run is green.
+  Main keeps its version.
+
+This Mac runs `lotar-next`. It conflicts with `lotar` (both install the `lotar` binary), so
+switching is `brew uninstall lotar && brew install lotar-next`. The lotar services' `binary`
+(local `mac/lotar-services/projects.json`) names `/opt/homebrew/bin/lotar`, which follows whichever
+formula is installed, not `/opt/homebrew/opt/lotar/bin/lotar`, which the uninstall removes. The
+standards repo upgrades `lotar-next` within the hour, and its live check waits for the first next
+build that holds a ticket's commit ([STD-1002](https://standards.pyxzl.net/task/STD-1002)).
+
 ## Tickets waiting for a release
 
 A merged ticket does not wait for a release: once its checks pass on main, the five-minute
 live check (`scripts/live.ts` in the standards repo) adds it to the open release's record and
-sets it Done. The release ticket then runs the live check for every ticket it ships, after
-`brew upgrade lotar`, and files a finding for one that fails live (owner 2026-12-07, DEV-1142;
-[release skill](../.github/skills/release/SKILL.md), step 6). The upgrade restarts `lotar serve`
+sets it Done. The release ticket then runs the live check for every ticket it ships, against the
+installed `lotar-next`, and files a finding for one that fails live (owner 2026-12-07, DEV-1142;
+[release skill](../.github/skills/release/SKILL.md), step 5). An upgrade restarts `lotar serve`
 (`--exit-on-upgrade`); a release run as an agent job goes on through it, as the restarted server
 takes the job over and follows its T3 Code thread (DEV-1318).
 
@@ -75,14 +119,15 @@ the description keeps them waiting. The next release has a ticket,
    `Release v`.
 2. A ticket that waits sets its status to `Blocked` and depends on that ticket:
    `lotar task relationships add DEV-N DEV-R --kind depends-on`. Its comments say what to check.
-3. The last step of a release, after `brew upgrade lotar` on this Mac
-   ([Cutting a Release](#cutting-a-release), step 4), closes the release ticket with
+3. The last step of a release, after the checks of [Cutting a Release](#cutting-a-release), step 4,
+   closes the release ticket with
    `lotar status DEV-R Done`.
 
-A merged ticket with "After the install" checks waits at `Merging`, tagged `live-pending`: the live
-check adds the dependency on the release ticket and comments that it waits for it. Once `brew upgrade
-lotar` installs a release that holds its commit, the live check ticks the install items and, when no
-other item is open (below), closes it `Done` ("Verified on main and live for the applicable delivery
+A merged ticket with "After the install" checks waits at `Merging`, tagged `live-pending`. While this
+Mac runs `lotar-next`, the live check comments that it waits for the first next build that holds its
+commit and drops a dependency on a stable release ticket; on the stable formula it adds the dependency
+on the release ticket instead. Once the installed lotar holds its commit, the live check ticks the
+install items and, when no other item is open (below), closes it `Done` ("Verified on main and live for the applicable delivery
 steps."), so after closing the release ticket check that those tickets went `Done` (DEV-1156: DEV-1018
 and DEV-1131 in v0.16.11).
 
@@ -100,7 +145,7 @@ is tagged `live-confirmed`, so the live check answers "Run the remaining after-i
 ticket and confirm their results" and asks mallox, `HelpNeeded`, to verify, retry or wait. The release
 agent runs those checks against the installed lotar and comments each result on the ticket; confirming
 stays with mallox: his `live-verify` answer adds `live-confirmed`, and the next run sets the ticket `Done`.
-A check that fails gets a finding, as in [release skill](../.github/skills/release/SKILL.md) step 6.
+A check that fails gets a finding, as in [release skill](../.github/skills/release/SKILL.md) step 5.
 
 ## Release records
 
@@ -109,10 +154,10 @@ lotar's own [releases](help/releases.md) (`.tasks/@releases/`, tracked in git si
 release ticket is in its own release.
 
 - With the next release's ticket, create its record: `lotar release create X.Y.Z`, then
-  `lotar release add X.Y.Z DEV-R`.
+  `lotar release add X.Y.Z DEV-R`. Records are for stable releases: next builds have none.
 - A ticket planned for it, or merged on `main` for it: `lotar release add X.Y.Z DEV-N`. Before the
-  bump, add the tickets whose commits are on `main` since the last tag and are in no release:
-  `git log --format=%s vA.B.C..main | grep -oE '^DEV-[0-9]+' | sort -u`, then
+  tag, add the tickets whose commits are in the promoted build since the last stable tag and are
+  in no release: `git log --format=%s vA.B.C..vX.Y.Z-next.N | grep -oE '^DEV-[0-9]+' | sort -u`, then
   `lotar list 'release:none'` to cross-check.
 - `lotar list 'release:X.Y.Z -status:Done'` is what is still open. A ticket that won't make it
   moves on: `lotar release move X.Y.(Z+1) DEV-N`.
@@ -120,28 +165,31 @@ release ticket is in its own release.
 
 ## Pre-Release Checklist
 
+The version bump comes right after a stable release, not before it: main then carries the next
+version, which the next builds and the next stable tag use ([Release channels](#release-channels)).
+A patch release bumps its `release/X.Y` branch the same way.
+
 1. Update the version under `[workspace.package]` in the root `Cargo.toml`, which every
    workspace package inherits, and the exact versions of `lotar-core`, `lotar-tasks`, `lotar-agent`, `lotar-lib` and `lotar-web-assets`
    under `[workspace.dependencies]` (a mismatch fails the build), plus `Cargo.lock`, which the
    next `cargo build` updates, and any docs that mention the release number. The root `package.json` keeps its own workspace
-   version; the npm packages take theirs from the tag. The bump is a patch by
-   default ("stay on version 0.13.x until we add a major feature or something breaks
-   compatibility", owner 2026-11-11), and a patch release ships without asking him ("Only minor
-   changes need my okay. Patch level updates can always be done", 2026-11-22). A minor or major
-   bump only when he asks for or approves it (v0.14.0: "create a release now with a minor bump",
-   2026-11-12); his request is the approval, so ask him only about a minor or major bump you
-   picked yourself. The release notes are written by the workflow from the commit list
-   ([Automation Overview](#automation-overview)).
+   version; the npm packages take theirs from the tag. After a stable release main moves to the
+   next minor version, X.(Y+1).0: the weekly stable is approved with it (owner 2026-12-15, "Yes,
+   weekly stable"). A patch release ships without asking him ("Only minor changes need my okay.
+   Patch level updates can always be done", 2026-11-22). A major bump only when he asks for or
+   approves it. The release notes are written by the workflow from the commit list
+   ([Automation Overview](#automation-overview)); a stable release lists every commit since the
+   last stable tag, a next build those since the build before it.
 2. Build once locally, `cargo build`: it updates `Cargo.lock` and fails on a version mismatch. A
    failing build stops the release here. Don't run the full local suites (`npm run lint`, `npm test`,
    `npm run smoke`) for the bump: CI's Quality Assurance run is the gate (owner 2026-12-07, DEV-1152;
    v0.16.11 spent 90 minutes on them locally, CI takes about 7). A `Cargo.toml` change counts as a Rust
    change there, so it runs clippy, the full nextest suite (`rust_checks`) and the smoke suite
    (`smoke_tests`).
-3. Commit the changes on `main` and push.
-4. Push the tag only after the Quality Assurance run for that commit has succeeded: the release job checks it
-   ("Ensure QA succeeded") and fails, publishing nothing, while QA is still running (v0.13.0, 2026-11-11). Then
-   `git tag -s vX.Y.Z -m vX.Y.Z` and `git push origin vX.Y.Z`.
+3. Commit the changes on `main` (the release ticket's branch; its merge lands it) or the
+   `release/X.Y` branch, and push.
+4. A tag goes on a commit only after its Quality Assurance run has succeeded: the release job checks it
+   ("Ensure QA succeeded") and fails, publishing nothing, while QA is still running (v0.13.0, 2026-11-11).
 
 ## macOS Signing
 
@@ -287,9 +335,9 @@ publisher matching this repository and `release.yml`, or its configuration expir
 
 ## Cutting a Release
 
-1. Tag the commit on `main`, signed, once its Quality Assurance run has succeeded:
+1. Tag the commit of the promoted next build, signed (its Quality Assurance run has succeeded):
    ```bash
-   git tag -s vX.Y.Z -m vX.Y.Z
+   git tag -s vX.Y.Z -m vX.Y.Z "$(git rev-list -n1 vX.Y.Z-next.N)"
    git push origin vX.Y.Z
    ```
 2. Monitor the **Release** workflow in GitHub Actions. The important jobs are:
@@ -316,18 +364,22 @@ publisher matching this repository and `release.yml`, or its configuration expir
    - `update-release-page`: injects quick download links and snapshot-linked
      ticket references in the custom commit list.
    - `publish-docker-image`: builds/pushes the Docker image to Docker Hub as
-     `mallox/lotar:<version>` and `mallox/lotar:latest` (`next` for a prerelease).
+     `mallox/lotar:<version>`; `move-docker-channel` then points `mallox/lotar:latest` (`next` for
+     a prerelease) at it.
    - `update-homebrew-tap`: refreshes the tap formula checksums and pushes to
-     `homebrew-lotar` (uses `HOMEBREW_TAP_TOKEN`).
+     `homebrew-lotar` (uses `HOMEBREW_TAP_TOKEN`): `lotar.rb` for a stable release, `lotar-next.rb`
+     for a prerelease.
    - `update-scoop-bucket`: updates `scoop-lotar/bucket/lotar.json` with the new URLs and
      checksums (uses the same token).
 3. Once the workflow finishes, check that GitHub shows a stable release as **Latest** and a
    prerelease as **Pre-release**.
-4. On this Mac, `brew upgrade lotar` and check that `lotar --version` prints the new version,
-   and that `codesign -dvv /opt/homebrew/opt/lotar/bin/lotar` shows
+4. This Mac runs `lotar-next`, which ran the promoted build already: check that `lotar --version`
+   prints it or a later next build, and start **Verify Homebrew Install** with `formula: lotar`
+   and the new version. On a Mac with `lotar` (or after a next build, `lotar-next`) installed,
+   `brew upgrade` it and check that `codesign -dvv "$(brew --prefix)/bin/lotar"` shows
    `Authority=Developer ID Application: Ravi Gairola (3HKD37M482)`,
    `Identifier=net.pyxzl.lotar` and `TeamIdentifier=3HKD37M482`, and that
-   `codesign -dvv /opt/homebrew/opt/lotar/bin/lotar-agent-wrapper` shows
+   `codesign -dvv "$(brew --prefix)/bin/lotar-agent-wrapper"` shows
    `Identifier=net.pyxzl.lotar-agent-wrapper`.
    Then close the release ticket (`lotar status DEV-R Done`): that starts the checks of the
    [tickets waiting for it](#tickets-waiting-for-a-release). Create the next release's ticket.
@@ -344,7 +396,8 @@ rule everywhere (a `-` in the tag), so prerelease users opt in and nobody else g
 | Install scripts | Install it by default | Only with `--version v1.0.0-rc.1` (`$env:LOTAR_VERSION` on Windows); the release page shows that command |
 | npm | `latest` dist-tag | `next` dist-tag |
 | Docker | `1.0.0` and `latest` | `1.0.0-rc.1` and `next` |
-| Homebrew tap, Scoop bucket | Updated | Not updated (`update-homebrew-tap` and `update-scoop-bucket` are skipped) |
+| Homebrew tap | `lotar` formula | `lotar-next` formula (DEV-1412) |
+| Scoop bucket | Updated | Not updated (`update-scoop-bucket` is skipped) |
 | crates.io | Published | Not published (`publish-crates` is skipped: `Cargo.toml` has the version without the suffix) |
 | `.deb`/`.rpm` packages | Attached to the release | Attached to the release |
 
@@ -380,12 +433,14 @@ Workflow: **Verify Homebrew Install** (`.github/workflows/homebrew-verify.yml`).
 Inputs:
 - `tap_repo` (defaults to `localtaskrepo/homebrew-lotar`).
 - `tap_branch` (defaults to `main`).
-- `lotar_version` (optional) to assert a specific version string.
+- `formula` (defaults to `lotar`; `lotar-next` for a next build).
+- `lotar_version` (optional): `lotar --version` must print exactly `lotar <lotar_version>`,
+  e.g. `0.17.0-next.3`.
 
 What it does:
 1. Runs on `macos-15-intel` (Intel), `macos-15` (Apple Silicon), and `ubuntu-latest`
    (Homebrew on Linux) runners.
-2. Untaps and re-taps the requested repository/branch, installs LoTaR via Homebrew, runs
+2. Untaps and re-taps the requested repository/branch, installs the formula, runs
    the formula's `brew test`, then runs `lotar --version` to confirm the installation.
 3. Uses `file` to ensure the binary architecture matches the runner, and on macOS checks that
    the binary carries the Developer ID signature (`Identifier=net.pyxzl.lotar`,

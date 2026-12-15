@@ -247,7 +247,7 @@ fn load(path: &Path) -> IndexFile {
     std::fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<IndexFile>(&bytes).ok())
-        .filter(|index| index.version == INDEX_VERSION && index.lotar == env!("CARGO_PKG_VERSION"))
+        .filter(|index| index.version == INDEX_VERSION && index.lotar == crate::VERSION)
         .unwrap_or_default()
 }
 
@@ -363,7 +363,7 @@ pub(crate) fn keyed_summaries(project_dir: &Path, files: &[TaskFile]) -> KeyedSu
     }
     if changed && let (Some(dir), Some(path)) = (dir.as_deref(), path.as_deref()) {
         index.version = INDEX_VERSION;
-        index.lotar = env!("CARGO_PKG_VERSION").to_string();
+        index.lotar = crate::VERSION.to_string();
         store(dir, path, &index);
     }
     KeyedSummaries { read_at, summaries: found.into_iter().map(|(_, key, summary)| (key, summary)).collect() }
@@ -390,7 +390,7 @@ mod tests {
                 let (dir, path) = (dir.path(), path.as_path());
                 scope.spawn(move || {
                     for round in 0..50_usize {
-                        let mut index = IndexFile { version: INDEX_VERSION, lotar: env!("CARGO_PKG_VERSION").to_string(), ..IndexFile::default() };
+                        let mut index = IndexFile { version: INDEX_VERSION, lotar: crate::VERSION.to_string(), ..IndexFile::default() };
                         for n in 0..(1 + (thread * 50 + round) % 400) {
                             let key = FileKey { ino: n as u64, len: 1, mtime_ns: 0, ctime_ns: 0 };
                             let summary = TaskSummary { title: format!("thread {thread} round {round} task {n}"), ..TaskSummary::default() };

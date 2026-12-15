@@ -413,12 +413,47 @@ async function renderReleaseChanges({ github, owner, repo, subjects, remaining =
   return ['', ...lines, ...tail];
 }
 
+// Orders release tags by version: a prerelease (v1.2.0-next.3) comes before its stable
+// tag (v1.2.0), and its suffix's last number orders prereleases (next.10 after next.9).
+function versionKey(name) {
+  const match = /^v(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?$/.exec(name);
+  if (!match) return null;
+  const suffix = match[4];
+  const number = suffix ? Number(/(\d+)$/.exec(suffix)?.[1] ?? 0) : 0;
+  return [Number(match[1]), Number(match[2]), Number(match[3]), suffix ? 0 : 1, number];
+}
+
+function compareKeys(a, b) {
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+// The tag a release's commit list starts from: for a stable release the last stable
+// one, so its notes cover every next build since (DEV-1412); for a prerelease the
+// last release of either kind. GitHub lists tags by name, not by version.
+function previousReleaseTag(names, tag) {
+  const current = versionKey(tag);
+  if (!current) return undefined;
+  const stable = current[3] === 1;
+  let best;
+  for (const name of names) {
+    const key = versionKey(name);
+    if (!key || compareKeys(key, current) >= 0) continue;
+    if (stable && key[3] === 0) continue;
+    if (!best || compareKeys(key, best.key) > 0) best = { name, key };
+  }
+  return best?.name;
+}
+
 module.exports = {
   imageSize,
   linkTicketReferences,
   loadTicketDetails,
   loadTicketSnapshot,
   parseTicketYaml,
+  previousReleaseTag,
   releaseCommitSubjects,
   renderReleaseChanges,
   ticketIdsIn,

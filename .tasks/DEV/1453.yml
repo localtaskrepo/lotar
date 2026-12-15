@@ -1,0 +1,43 @@
+title: 'Tickets out of date: tickets'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-18T18:19:42.592047+00:00
+modified: 2026-12-18T18:24:05.470567+00:00
+effort: 1.38pt
+relationships:
+  related:
+  - DEV-1414
+  - DEV-1431
+description: |-
+  1 tickets whose status may be out of date: DEV-1414 (due 2026-12-17) (lotar show <id>)
+
+  Recurs after DEV-1431 (closed 2026-12-17, commit `ea32a4747`): read that fix first and why it didn't hold.
+
+  Filed by the daily repo-health run (`repos.ts --report`, finding `stale:tickets`).
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[stale:tickets]` while the problem is there.
+
+  ## Done when
+
+  Each listed ticket says what is true (skill lotar-workflow): Done with what was finished and the rest in tickets of their own, Todo when nobody works on it, HelpNeeded assigned to the owner with one question, a new due date, or tag recurring for work that comes back. Ask the session or agent named on a ticket before you change it.
+tags:
+- health
+- light
+- recurring-fix
+custom_fields:
+  finding: stale:tickets
+history:
+- at: 2026-12-18T18:19:43.207112+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1414","DEV-1431"]}'
+- at: 2026-12-18T18:24:05.470567+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.38pt

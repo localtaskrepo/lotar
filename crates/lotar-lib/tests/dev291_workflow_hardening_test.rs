@@ -60,6 +60,7 @@ fn run_scripts_take_expressions_through_env() {
         ("coverage.yml", include_str!("../../../.github/workflows/coverage.yml")),
         ("homebrew-verify.yml", include_str!("../../../.github/workflows/homebrew-verify.yml")),
         ("install-verify.yml", include_str!("../../../.github/workflows/install-verify.yml")),
+        ("next.yml", include_str!("../../../.github/workflows/next.yml")),
         ("pages.yml", include_str!("../../../.github/workflows/pages.yml")),
         ("performance.yml", include_str!("../../../.github/workflows/performance.yml")),
         ("release.yml", include_str!("../../../.github/workflows/release.yml")),

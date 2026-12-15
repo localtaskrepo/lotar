@@ -1,0 +1,52 @@
+name: Next Prerelease
+
+# Tags the newest main commit whose Quality Assurance run succeeded and that
+# carries main's Cargo version X.Y.Z as vX.Y.Z-next.N and starts the Release
+# workflow for it, hourly, without a person (DEV-1412). A tag whose Release run
+# never started is dispatched again. The prerelease reaches the `next`
+# channels only: npm and Docker `next`, the lotar-next Homebrew formula
+# (docs/release-guide.md, Prereleases).
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions: {}
+
+concurrency:
+  group: next-prerelease
+  cancel-in-progress: false
+
+jobs:
+  tag-next:
+    name: Tag the next build
+    runs-on: ubuntu-latest
+    permissions:
+      # contents: the tag; actions: start release.yml. A tag created with this
+      # token starts no workflow by itself, so the job dispatches the release.
+      contents: write
+      actions: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          package-manager-cache: false
+
+      # The newest commit with main's Cargo version gets the tag; a tag whose
+      # Release run never started is dispatched again (.github/scripts/next-prerelease.mjs).
+      - name: Tag the newest green commit and start its release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/next-prerelease.mjs
