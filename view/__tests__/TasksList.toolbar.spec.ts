@@ -341,4 +341,29 @@ describe('TasksList toolbar actions', () => {
 
         wrapper.unmount()
     })
+
+    it('keeps bulk Set field choices distinct and nonempty when field labels collide (DEV-1401)', async () => {
+        configStore.customFields.value = ['source_repo', 'source repo', 'source repo (source repo)', '__']
+        _tasksItems.value = [baseTask({ id: 'PRJ-1' })]
+        const wrapper = await mountSettled()
+        await wrapper.find('button[aria-label="Bulk select"]').trigger('click')
+        const vm = wrapper.vm as any
+        vm.setSelectedIds(['PRJ-1'])
+        vm.openFieldDialog()
+        await flushPromises()
+
+        const options = wrapper.findAll('[data-testid="bulk-field-name"] option')
+        const texts = options.map((o) => o.text())
+        expect(texts.every((text) => text.length > 0)).toBe(true)
+        expect(new Set(texts.map((text) => text.toLowerCase())).size).toBe(texts.length)
+        expect(options.map((o) => o.attributes('value'))).toEqual([
+            'source_repo',
+            'source repo',
+            'source repo (source repo)',
+            '__',
+        ])
+        expect(texts[3]).toBe('__')
+        configStore.customFields.value = []
+        wrapper.unmount()
+    })
 })

@@ -1,16 +1,18 @@
 title: Loop guard promises another start when max_iterations is zero
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-17T01:19:18.091419+00:00
-modified: 2026-12-17T01:42:05.839551+00:00
+modified: 2026-12-17T02:46:34.478301+00:00
 relationships:
   depends_on:
   - DEV-1421
   related:
   - DEV-1421
+  - DEV-1410
+  - DEV-1401
+  - DEV-1412
 comments:
 - date: 2026-12-17T01:19:48.424468+00:00
   author: claude
@@ -142,15 +144,54 @@ comments:
       reason: merge gate
     next: Merge through the normal checks
   job: job-20261217T014047.675Z-75
+- date: 2026-12-17T01:54:16.192633+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1422` is in `main`.
+
+    - Rebase onto `main` changed nothing (`6a2307e044ce`)
+    - Deleting `merge/DEV-1422` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `6a2307e044ce`: https://github.com/localtaskrepo/lotar/actions/runs/49952922686
+    - Fast-forwarded `main` to `6a2307e044ce`
+    - Amended the pending `.tasks` changes into the merged commit: `04a80e2a9932`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[automation:zero-limit-refusal]`
+  report:
+    commits:
+    - hash: 04a80e2a9
+      what: DEV-1422 Loop guard promises another start when max_iterations is zero
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49952922686'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49952922686'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49952922686'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-17T01:56:22.616153+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 04a80e2a9932c39669a40240384050872fe852d1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb60cc8afc9427e62501b746cca62c47f1ad554989d7ea317e1e75dc21b74800
+releases:
+- 21
 description: |-
   In a scratch workspace on DEV-1421 commit 06135c5d2, set max_iterations: 0 and run a manual rule that assigns @fix. The job is correctly refused, but automation_service.rs:3995–4003 tells the reader that fewer jobs or an answer will let it start. A count of zero still reaches a zero limit.
 
   Done when the refusal at zero explains that the effective limit must change before a guarded start can proceed, with a regression check for a zero count and a zero limit.
 tags:
 - health
-- review-returned
 custom_fields:
   finding: automation:zero-limit-refusal
 history:
@@ -253,4 +294,53 @@ history:
   - field: tags
     old: health, review-returned, review-passed
     new: health, review-returned
+- at: 2026-12-17T01:54:17.375488+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, live-pending
+- at: 2026-12-17T01:56:22.110173+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T01:56:22.747781+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T01:56:23.245779+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-17T01:56:24.537131+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T01:56:29.835983+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T01:56:30.164027+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
+- at: 2026-12-17T02:39:43.772182+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1401"]}'
+- at: 2026-12-17T02:46:34.478301+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412"]}'
 fix_provider: claude

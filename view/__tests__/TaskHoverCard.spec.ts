@@ -80,7 +80,7 @@ describe('TaskHoverCard', () => {
             props: { task, fields: { 'custom:sprint': true } as any },
             slots: { default: '<span>trigger</span>' },
         })
-        expect(shown.text()).toContain('sprint')
+        expect(shown.text()).toContain('Sprint')
         expect(shown.text()).toContain('Sprint-42')
     })
 

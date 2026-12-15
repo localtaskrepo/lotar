@@ -343,7 +343,7 @@
         <label class="col" style="gap: 4px">
           <span class="muted">Field</span>
           <select v-model="fieldDialogName" class="input" data-testid="bulk-field-name">
-            <option v-for="name in bulkFieldNames" :key="name" :value="name">{{ name }}</option>
+            <option v-for="name in bulkFieldNames" :key="name" :value="name">{{ bulkFieldLabels.get(name) }}</option>
           </select>
         </label>
         <label class="col" style="gap: 4px">
@@ -584,7 +584,7 @@ import type { ColKey } from '../composables/useColumns'
 import { useListKeyNavigation } from '../composables/useListKeyNavigation'
 import { colKeyToSortBy, normalizeSortBy, normalizeSortOrder, sortByToColKey } from '../utils/taskSort'
 import { onPreferencesChanged, readTasksPageSizePreference } from '../utils/preferences'
-import { isDeletedTask, projectOf, titleCase } from '../utils/text'
+import { fieldLabels, isDeletedTask, projectOf, titleCase } from '../utils/text'
 import { storageGet, storageGetJson, storageRemove, storageSet, storageSetJson } from '../utils/storage'
 import { toDateKey } from '../utils/date'
 import { withCustomField } from '../utils/customFields'
@@ -1349,6 +1349,7 @@ const bulkFieldNames = computed(() =>
     ? availableCustomFields.value
     : declaredCustomFields.value.filter((name) => name !== '*'),
 )
+const bulkFieldLabels = computed(() => fieldLabels(bulkFieldNames.value))
 const fieldDialogOpen = ref(false)
 const fieldDialogSubmitting = ref(false)
 const fieldDialogIds = ref<string[]>([])

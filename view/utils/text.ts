@@ -27,6 +27,47 @@ export function titleCase(value: string): string {
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : value
 }
 
+/** A custom field key as a label: `source_repo` reads `Source repo`; a key with no words (`__`) stays raw (DEV-1401). */
+export function fieldLabel(name: string): string {
+    return titleCase(name.replace(/[_-]+/g, ' ').trim()) || name
+}
+
+/**
+ * Labels for a set of custom field keys that stay distinct, also from the `reserved` built-in labels (case-insensitive).
+ * A label shared with another choice adds the raw key, so `source_repo` and `source repo` read
+ * `Source repo (source_repo)` and `Source repo (source repo)`; that repeats until no unsuffixed label collides, and a
+ * suffixed label that still collides gets a number.
+ */
+export function fieldLabels(names: Iterable<string>, reserved: Iterable<string> = []): Map<string, string> {
+    const keys = [...new Set(names)]
+    const taken = [...reserved].map((label) => label.toLowerCase())
+    const labels = new Map(keys.map((name) => [name, fieldLabel(name)]))
+    const suffixed = new Set<string>()
+    for (;;) {
+        const counts = new Map<string, number>()
+        for (const label of [...taken, ...[...labels.values()].map((label) => label.toLowerCase())]) {
+            counts.set(label, (counts.get(label) ?? 0) + 1)
+        }
+        const clashing = keys.filter(
+            (name) => !suffixed.has(name) && (counts.get((labels.get(name) ?? name).toLowerCase()) ?? 0) > 1,
+        )
+        if (clashing.length === 0) break
+        for (const name of clashing) {
+            labels.set(name, `${fieldLabel(name)} (${name})`)
+            suffixed.add(name)
+        }
+    }
+    const seen = new Set(taken)
+    for (const name of keys) {
+        const base = labels.get(name) ?? name
+        let label = base
+        for (let n = 2; seen.has(label.toLowerCase()); n++) label = `${base} ${n}`
+        seen.add(label.toLowerCase())
+        labels.set(name, label)
+    }
+    return labels
+}
+
 /** Longest project prefix accepted in a task ID, in bytes (backend grammar). */
 const MAX_TASK_ID_PREFIX_BYTES = 64
 

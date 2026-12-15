@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@review-after-claude'
 created: 2026-12-16T14:05:42.246629+00:00
-modified: 2026-12-17T01:21:36.650060+00:00
+modified: 2026-12-17T02:21:43.000606+00:00
 relationships:
   related:
   - DEV-1412
@@ -438,6 +438,9 @@ comments:
 - date: 2026-12-17T01:21:36.650060+00:00
   author: claude
   text: 'Stalled since 2026-12-17T00:29Z with no lotar job: the live check restarted the review (lotar rule "Answered in the thread: review after Claude"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-17T02:21:43.000606+00:00
+  author: claude
+  text: 'Stalled since 2026-12-17T01:21Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3539881920684bc05d5338c18b4766ce5f032d12cecebc22845317152eb6f25e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dcaca17c0dd4dc87ddc61713b96157d68dde27a4de3fd71e71ec0c718eee692
