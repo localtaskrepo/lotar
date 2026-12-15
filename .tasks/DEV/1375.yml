@@ -1,16 +1,80 @@
 title: Replay a review's comment verdict when its ticket was unreadable at job end
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: codex
+assignee: '@merge'
 created: 2026-12-13T06:42:36.349583+00:00
-modified: 2026-12-13T06:42:48.418769+00:00
+modified: 2026-12-15T20:18:25.000647+00:00
 relationships:
   depends_on:
   - DEV-1356
   related:
   - DEV-1201
   - DEV-1356
+comments:
+- date: 2026-12-15T19:48:47.431197+00:00
+  author: claude
+  text: |-
+    Replaying a kept job end now tags the review's verdict from its comment before the end rules run.
+
+    - `verdict.rs`: new `tag_kept_review_verdict`. It runs the DEV-1356 tagging with the profile saved in the kept end, because the job may no longer be in this process's registry. It only handles `job_completed` and `job_failed`.
+    - `automation_service.rs` `replay_kept_job_ends`: tags the verdict, then reads the ticket again before matching the end rules.
+    - A failed job still only gets a blocking verdict, never a pass. A ticket reassigned during the job gets no tag and no end rules (existing `reassigned_during_job` check).
+    - Regression `a_kept_review_end_takes_its_comment_verdict_once_replayed`: saves 3 review ends while the ticket YAML is broken, then restores each ticket with its own `Review: passed` comment. Results: the completed one gets `review-passed` and Done; the failed one gets no pass; the reassigned one is left unchanged. Without the fix it takes the no-verdict path.
+  report:
+    commits:
+    - hash: f4292b015
+      what: replay of a kept job end tags the review's comment verdict before its end rules
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(automation_service) | test(verdict)'
+      result: passed
+      reason: 56 tests
+    - command: cargo nextest run --workspace -E 'test(dev1356)'
+      result: passed
+    - command: new regression fails without the fix
+      result: passed
+      reason: took the no-verdict path
+    - command: npm run lint
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge agent lands agent/DEV-1375
+  job: job-20261215T194126.567Z-6
+- date: 2026-12-15T20:18:03.520310+00:00
+  author: antigravity
+  text: |-
+    Review: passed. `f4292b015` meets every "Done when" criterion cleanly, with no blocking or minor findings.
+
+    - Read `git show f4292b015`, `crates/lotar-agent/src/services/agent_job_service/verdict.rs`, `finalize.rs`, `profile.rs`, `saved.rs`, `crates/lotar-agent/src/services/automation_service.rs`, `AGENTS.md`, recent `main` commits on the touched files, and tickets `DEV-1375`, `DEV-1356`, and `DEV-1201`.
+    - `tag_kept_review_verdict` shares `tag_verdict` with `tag_verdict_from_comment`, handles only `JobCompleted` (`completed = true`) and `JobFailed` (`completed = false`), uses `kept.job.agent` for `is_review_job`, blocks passes on failed jobs, and skips reassigned tickets via `reassigned_during_job`.
+    - `AutomationService::replay_kept_job_ends` tags the kept review verdict and reloads `job_event_inputs` before `apply_job_event_with` matches end rules.
+    - Regression `a_kept_review_end_takes_its_comment_verdict_once_replayed` covers completed, failed, and reassigned review ends kept while ticket YAML is unreadable.
+    - Reran `worktree.ts create`, `cargo nextest run -p lotar-agent -E 'test(automation_service) | test(verdict)'`, `cargo nextest run --workspace -E 'test(dev1356)'`, and `npm run lint` (all passed; Cargo/lint rerun outside sandbox after `sccache` EPERM). No tickets filed.
+  report:
+    commits:
+    - hash: f4292b015
+      what: replay of a kept job end tags the review's comment verdict before its end rules
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(automation_service) | test(verdict)'
+      result: passed
+      reason: rerun outside sandbox after sccache EPERM
+    - command: cargo nextest run --workspace -E 'test(dev1356)'
+      result: passed
+      reason: rerun outside sandbox after sccache EPERM
+    - command: npm run lint
+      result: passed
+      reason: rerun outside sandbox
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Merge agent lands agent/DEV-1375
+  job: job-20261215T194902.858Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17d8ffd54f45c3f85876b601513958e288e74d3efc6c8d3a8fa74c552bed545b
 description: |-
   DEV-1356 infers verdict tags once, in `finalize.rs`, before automation reads the ticket. If another writer has temporarily left the task YAML unreadable, `verdict.rs` exits before reading the comment. DEV-1201 preserves the job end, but `AutomationService::replay_kept_job_ends` matches the end rules directly once the ticket is readable. A completed reviewer that only commented can therefore take the no-verdict path after recovery.
 
@@ -18,8 +82,6 @@ description: |-
   - [ ] A completed review with a job-stamped verdict comment gets the corresponding tag when its kept job end is replayed, before matching end rules.
   - [ ] A regression saves a review end while the ticket is unreadable, restores the ticket with its own verdict comment, and verifies that replay takes the verdict path.
   - [ ] Failed jobs cannot gain a pass from replay, and reassigned tickets still skip end rules.
-tags:
-- waits
 custom_fields:
   finding: agent:review-verdict-kept-job-end
 history:
@@ -33,3 +95,50 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1356"]}'
+- at: 2026-12-15T19:41:26.282046+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-15T19:41:26.401107+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-15T19:43:33.274808+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17d8ffd54f45c3f85876b601513958e288e74d3efc6c8d3a8fa74c552bed545b
+- at: 2026-12-15T19:49:02.219316+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-15T20:18:03.777144+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-15T20:18:25.000647+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+fix_provider: claude

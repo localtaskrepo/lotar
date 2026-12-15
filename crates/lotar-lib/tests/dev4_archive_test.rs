@@ -309,3 +309,110 @@ fn rest_and_mcp_archive_with_force() {
     assert_eq!(status, 200);
     assert!(ws.tasks.join("RS/2.yml").exists());
 }
+
+/// DEV-1405: RS-1 archived, its bytes before any link to it.
+fn archived_target(ws: &Workspace) -> Vec<u8> {
+    assert!(run(ws, &["task", "archive", "RS-1"]).status.success());
+    std::fs::read(ws.tasks.join("RS/@archive/1.yml")).unwrap()
+}
+
+fn relationships(ws: &Workspace, id: &str) -> Value {
+    json_ok(ws, &["show", id])["relationships"].clone()
+}
+
+fn relationship_issues(ws: &Workspace) -> Value {
+    json_ok(ws, &["task", "relationships", "check"])["issues"].clone()
+}
+
+#[test]
+fn links_to_an_archived_task_are_written_on_the_active_side_only() {
+    let ws = workspace();
+    let archived = archived_target(&ws);
+
+    for (flag, id) in [("--related", "RS-4"), ("--depends-on", "RS-5"), ("--blocks", "RS-6"), ("--parent", "RS-7")] {
+        assert_eq!(json_ok(&ws, &["add", "Linked", flag, "RS-1"])["task"]["id"], id);
+    }
+    assert_eq!(relationships(&ws, "RS-4")["related"], json!(["RS-1"]));
+    assert_eq!(relationships(&ws, "RS-5")["depends_on"], json!(["RS-1"]));
+    assert_eq!(relationships(&ws, "RS-6")["blocks"], json!(["RS-1"]));
+    assert_eq!(relationships(&ws, "RS-7")["parent"], json!("RS-1"));
+    assert!(json_ok(&ws, &["task", "relationships", "add", "RS-2", "RS-1", "--kind", "children"])["changed"].as_bool().unwrap());
+    assert_eq!(relationships(&ws, "RS-2")["children"], json!(["RS-1"]));
+
+    assert_eq!(std::fs::read(ws.tasks.join("RS/@archive/1.yml")).unwrap(), archived);
+    assert!(!ws.tasks.join("RS/1.yml").exists());
+    // The missing other side is expected, not an issue to repair.
+    assert_eq!(relationship_issues(&ws), json!([]));
+    // Nor does a whole-project repair write it into the archive.
+    let preview = json_ok(&ws, &["task", "relationships", "repair"]);
+    assert_eq!(preview["changed_tasks"], json!([]));
+    let revision = preview["revision"].as_str().unwrap();
+    let applied = json_ok(&ws, &["task", "relationships", "repair", "--apply", "--expected-revision", revision]);
+    assert_eq!(applied["changed_tasks"], json!([]));
+
+    // The archived task's own side is still read-only.
+    let out = run(&ws, &["task", "relationships", "add", "RS-1", "RS-3", "--kind", "related"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("archived and read-only"));
+    assert_eq!(std::fs::read(ws.tasks.join("RS/@archive/1.yml")).unwrap(), archived);
+}
+
+#[test]
+fn a_finding_whose_ticket_is_archived_files_again_only_when_done() {
+    let ws = workspace();
+    std::fs::write(ws.tasks.join("config.yml"), "default:\n  project: RS\nissue:\n  states: [Todo, InProgress, Done, WontDo]\n").unwrap();
+    for (key, status) in [("w:done", "Done"), ("w:wontdo", "WontDo")] {
+        let id = json_ok(&ws, &["add", "Leftover", "--finding", key])["task"]["id"].as_str().unwrap().to_string();
+        assert!(run(&ws, &["status", &id, status]).status.success());
+        assert!(run(&ws, &["task", "archive", &id]).status.success());
+    }
+    let done = std::fs::read(ws.tasks.join("RS/@archive/4.yml")).unwrap();
+
+    let again = json_ok(&ws, &["add", "Leftover", "--finding", "w:done"]);
+    let id = again["task"]["id"].as_str().unwrap();
+    assert_eq!(id, "RS-6", "{again}");
+    assert_eq!(relationships(&ws, id)["related"], json!(["RS-4"]));
+    assert_eq!(std::fs::read(ws.tasks.join("RS/@archive/4.yml")).unwrap(), done);
+
+    let out = run(&ws, &["add", "Leftover", "--finding", "w:wontdo"]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(!ws.tasks.join("RS/7.yml").exists());
+}
+
+#[test]
+fn rest_and_mcp_link_new_tasks_to_an_archived_one() {
+    let ws = workspace();
+    let archived = archived_target(&ws);
+    let _env = [
+        EnvVarGuard::set("LOTAR_TASKS_DIR", ws.tasks.to_str().unwrap()),
+        EnvVarGuard::set("LOTAR_IGNORE_HOME_CONFIG", "1"),
+        EnvVarGuard::clear("LOTAR_PROJECT"),
+    ];
+    let mut api = ApiServer::new();
+    lotar::routes::initialize(&mut api);
+
+    let (status, body) = request(&api, "POST", "/api/tasks/add", &[], json!({"title": "Via REST", "relationships": {"related": ["RS-1"]}}));
+    assert_eq!(status, 201, "{body}");
+    assert_eq!(body["data"]["relationships"]["related"], json!(["RS-1"]));
+    let (status, body) =
+        request(&api, "POST", "/api/relationships/mutate", &[], json!({"source": "RS-2", "target": "RS-1", "kind": "depends_on", "operation": "add"}));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(relationships(&ws, "RS-2")["depends_on"], json!(["RS-1"]));
+
+    let call = |name: &str, arguments: Value| -> Value {
+        let line = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}}).to_string();
+        serde_json::from_str(&lotar::mcp::server::handle_json_line(&line)).unwrap()
+    };
+    let is_error = |resp: &Value| resp.get("error").is_some() || resp["result"]["isError"].as_bool() == Some(true);
+    let resp = call("task_create", json!({"title": "Via MCP", "project": "RS", "relationships": {"parent": "RS-1"}}));
+    assert!(!is_error(&resp), "{resp}");
+    assert_eq!(relationships(&ws, "RS-5")["parent"], json!("RS-1"));
+    let resp = call("relationship_mutate", json!({"source": "RS-3", "target": "RS-1", "kind": "blocks", "operation": "add"}));
+    assert!(!is_error(&resp), "{resp}");
+    assert_eq!(relationships(&ws, "RS-3")["blocks"], json!(["RS-1"]));
+
+    assert_eq!(std::fs::read(ws.tasks.join("RS/@archive/1.yml")).unwrap(), archived);
+    let (status, body) = request(&api, "GET", "/api/relationships/check", &[], Value::Null);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["data"]["issues"], json!([]), "{body}");
+}

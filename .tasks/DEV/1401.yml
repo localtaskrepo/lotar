@@ -1,11 +1,11 @@
 title: Group by select drop down option shows placeholder text on board view
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Bug
 reporter: mallox
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-14T20:38:12.356325+00:00
-modified: 2026-12-15T16:15:13.634843+00:00
+modified: 2026-12-15T20:29:26.093968+00:00
 comments:
 - date: 2026-12-15T16:11:40.570092+00:00
   author: claude
@@ -40,8 +40,15 @@ comments:
       label: Something else (describe page, width, steps)
     recommended: none-label
   job: job-20261215T161141.959Z-5
+- date: 2026-12-15T19:52:48.061452+00:00
+  author: mallox
+  text: The filters group by drop down has source_repo and other properties look like they're not the proper string. Maybe look for user facing values with an underscore in them (answered in INBOX-3816)
+  answer:
+    to: 2026-12-15T16:15:01.357510+00:00
+    note: The filters group by drop down has source_repo and other properties look like they're not the proper string. Maybe look for user facing values with an underscore in them (answered in INBOX-3816)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d83b082700096b28d7a89deb005d38ee494517527fedf90cf09dfc40cb7567
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfcfb007b0e833b7cd5d7abcfe9a243318c542aa4243c9dcfc9709e4bda9bad4
 history:
 - at: 2026-12-15T16:11:41.695536+00:00
   actor: claude
@@ -68,4 +75,21 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
+- at: 2026-12-15T19:52:49.202852+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-15T20:29:22.171265+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-15T20:29:26.093968+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfcfb007b0e833b7cd5d7abcfe9a243318c542aa4243c9dcfc9709e4bda9bad4
 fix_provider: claude

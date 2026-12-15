@@ -206,7 +206,10 @@ Kinds are relative to the first, focused task. Adding Depends on maintains the
 target's Blocks assertion; changing Depends on to Blocks reverses dependency
 direction in one operation. Removing a relationship removes its reciprocal too.
 Set `auto.reciprocal_relationships: false` (globally or per project) to write
-only the focused task's side; removal still clears both sides.
+only the focused task's side; removal still clears both sides. A link to an
+archived task is written only on the focused task's side too: the archived task
+is read-only, so it doesn't list the link, and `check` doesn't report the
+missing side as an issue.
 
 Mentioning another ticket's ID in a description or comment (`see APP-9`) adds a
 Related link to it, unless the two are already linked in any way. Only newly
@@ -419,6 +422,7 @@ lotar task unarchive [TASK_ID...] [--select '<query>'] [--dry-run|-n]
 - Archiving moves the task file into its project's `@archive` folder, keeping the path below the project folder (`DEV/web/12.yml` becomes `DEV/@archive/web/12.yml`); unarchiving moves it back. Nothing else in the file changes except an `archived`/`unarchived` history entry; status, links and `modified` stay as they are.
 - Archived tasks are left out of lists, search, boards, task stats and tag suggestions unless a query asks for them with `archived=yes` (only archived) or `archived=all`. Looking a task up by ID still finds it, so links, the dependency graph and sprint history keep working, and a `Done` dependency stays done.
 - Archived tasks are read-only everywhere (web UI, CLI, REST, MCP, automations). To change one anyway, add the global `--force-archived` flag (`lotar --force-archived comment DEV-12 -m "..."`); REST takes `?force_archived=true` and MCP `force_archived: true`.
+- A link from an active task to an archived one (`lotar add --related DEV-12`, `task relationships add`, a finding that comes back after its done ticket was archived) is stored only on the active task: the archived task's file stays unchanged, so `show`, REST, MCP and the web UI list the link on the active task alone. `task relationships check` doesn't report the missing side; once the task is unarchived, it does, and `repair` adds it. Adding a link with the archived task as the focused task is refused; with `--force-archived` both sides are written.
 - `--select` takes the same query as `lotar list` and adds every match: `lotar task archive --select 'status:done -recent:30d'` archives finished tasks nobody changed for 30 days. For `unarchive` the query looks inside the archive. Run it from cron or CI to archive on a schedule, or use the automation action `archive: true` to archive right when something happens.
 - Soft-deleted tasks can be archived too. Unarchiving requires the stored status, priority and type to be valid under the current configuration, like `restore`.
 - Tasks can also be grouped in any subfolder of their project folder by hand (`DEV/backend/12.yml` is still `DEV-12`). Folders starting with `.` or `@` are not scanned, except `@archive`. Moving a file with `git mv` archives it just like the command does. A number stored twice in one project (for example after a merge that brought in a file in another folder) is listed once with a warning, and changes to that ID are refused until one copy is removed or given a new number with [`task renumber`](#renumber).

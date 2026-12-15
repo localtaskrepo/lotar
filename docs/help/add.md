@@ -64,7 +64,7 @@ Types and priorities are whatever your configuration defines, so there are no sh
 - `--fixes <ID>` - A task this one fixes (can be used multiple times)
 - `--duplicate-of <ID>` - The task this one duplicates
 
-IDs take the forms of [`lotar task relationships add`](./task.md#edit-categories): `AUTH-12`, `12` in the new task's project, or `lotar:DEV-374` for a task in another repo (`--depends-on` and `--related` only). The links are stored in the write that creates the task, together with the other side on the linked task (`AUTH-12` gets `blocks`, unless `auto.reciprocal_relationships` is off), so automation rules on `created` already see them, in their [conditions](./automation.md#relationship-conditions) too. A missing task or an invalid ID fails the command, also with `--dry-run`, and nothing is created. REST (`/api/tasks/add`) and MCP (`task_create`) take the same links as `relationships`.
+IDs take the forms of [`lotar task relationships add`](./task.md#edit-categories): `AUTH-12`, `12` in the new task's project, or `lotar:DEV-374` for a task in another repo (`--depends-on` and `--related` only). The links are stored in the write that creates the task, together with the other side on the linked task (`AUTH-12` gets `blocks`, unless `auto.reciprocal_relationships` is off or `AUTH-12` is archived), so automation rules on `created` already see them, in their [conditions](./automation.md#relationship-conditions) too. A missing task or an invalid ID fails the command, also with `--dry-run`, and nothing is created. REST (`/api/tasks/add`) and MCP (`task_create`) take the same links as `relationships`.
 
 ### Planning and diagnostics
 - `--dry-run` - Preview the task that would be created without writing
@@ -137,7 +137,7 @@ The newest ticket of the project with that key decides what happens. The command
 | none | a new ticket | `{"created": true, "state": "new", "id": "DEV-12"}` |
 | open (any status that isn't done) | no new ticket; the report is added to it as a comment with the reporter, date and description. A report with nothing new (no description, or the ticket's description, or the text of the last report comment) adds no comment; it sets the ticket's `finding_seen` field to today's date | `{"created": false, "state": "open", "id": "DEV-12"}` |
 | won't do (`WontDo`, `Won't fix`, `Cancelled`, `Rejected` or `Declined`) | nothing; the problem was accepted | `{"created": false, "state": "suppressed", "id": "DEV-12"}` |
-| done | a new ticket, related to the done one | `{"created": true, "state": "recurred", "id": "DEV-15"}` |
+| done | a new ticket, related to the done one (an archived one too; it stays unchanged, see [archive](./task.md#archive--unarchive)) | `{"created": true, "state": "recurred", "id": "DEV-15"}` |
 
 - The JSON also has the usual `status`, `message`, `task_id` and `task` (the new ticket, or the one that already reports the problem). Text output names the ticket in its first line.
 - The key is stored in the ticket's `finding` field (also in projects that limit custom fields), so `lotar list finding=worktrees:lotar` lists the tickets that reported it.

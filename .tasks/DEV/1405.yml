@@ -1,15 +1,16 @@
 title: 'A new ticket related to an archived one fails: lotar add --related and a recurring --finding write the reverse link into the read-only archive'
-status: HelpNeeded
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@merge'
 created: 2026-12-14T21:46:59.848138+00:00
-modified: 2026-12-15T18:02:48.618150+00:00
+modified: 2026-12-15T20:27:52.945884+00:00
 relationships:
   related:
   - DEV-1407
   - DEV-1406
+  - DEV-1403
 comments:
 - date: 2026-12-14T21:48:53.143695+00:00
   author: automation
@@ -42,8 +43,144 @@ comments:
       set:
         assignee: '@fix'
     recommended: approve
+- date: 2026-12-15T19:25:47.132694+00:00
+  author: claude
+  text: |-
+    Fixed: linking a new ticket to an archived one now works; the archived file is left unchanged.
+
+    - `relationships.rs` `apply_edge`: when a link is added, the other ticket's side is skipped if that ticket is archived. The edited ticket's side holds the link. This covers related, depends-on/blocks and parent/children over CLI `add`, `task relationships add`, REST `/api/tasks/add` and `/api/relationships/mutate`, MCP `task_create` and `relationship_mutate`, and a finding that comes back.
+    - An archived ticket that is the focused ticket is still refused. `--force-archived` writes both sides.
+    - `relationships check` no longer reports the missing side on an archived ticket. After `unarchive` it does report it, and `repair` adds it (tested by hand).
+    - An archived won't-do finding still suppresses the report (test `a_finding_whose_ticket_is_archived_files_again_only_when_done`).
+    - Reverse links are **one-sided**: `show`, REST, MCP and the web UI list the link only on the active ticket. This is documented in `docs/help/task.md` (archive section, edit categories), `add.md` and `config-reference.md`.
+    - Mentions are unchanged: a mention of an archived ticket still adds no link while reciprocal links are on. That rule is now in `config-reference.md`.
+    - Overlap: `git merge-tree` against main is clean. DEV-1403 `40fc4f432` also changed `config-reference.md`, in other lines.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: de8d33a08
+      what: links to an archived task are written on the active side only; check skips the missing side; tests and docs
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev4_archive
+      result: passed
+      reason: 3 new tests fail without the fix, pass with it
+    - command: cargo nextest run -p lotar-lib -p lotar-tasks (relationship, finding, mention, dev4/15/16/183/494/971/1061 filters)
+      result: passed
+      reason: 217 tests
+    - command: npm run lint
+      result: passed
+    - command: ticket repro in a scratch folder
+      result: passed
+      reason: both commands exit 0, archived file md5 unchanged, check 0 issues; after unarchive repair adds the side
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it; no UI change
+    next: Review, then merge
+- date: 2026-12-15T19:37:10.884701+00:00
+  author: claude
+  text: |-
+    Answer: approve (I approve it in the T3 thread)
+
+    Moot: the fix thread got past the prompt and finished (#5: commit de8d33a08, repro in a scratch folder passed, tests passed). Next is review, then merge; no restart needed.
+  answer:
+    to: 2026-12-15T14:10:30.604541+00:00
+    choice:
+    - approve
+    note: 'Moot: the fix thread got past the prompt and finished (#5: commit de8d33a08, repro in a scratch folder passed, tests passed). Next is review, then merge; no restart needed.'
+- date: 2026-12-15T19:50:22.493311+00:00
+  author: antigravity
+  text: |-
+    Review: blocking — `de8d33a08` fixes linking and `relationships check`, but `task relationships repair` still tries to write the missing mirror into the archived task and fails.
+
+    - **Blocking** (`crates/lotar-tasks/src/services/relationships.rs:2136-2143`): `inspect_actions` (`:1145`) skips `missing_mirror` when `read_only(inventory, &owner)` is true, so `task relationships check` reports `issues: []`. However, `repair_plan` (used by `lotar task relationships repair` when `issue_ids` is empty) only checks `one_sided(&one_sided_projects, e)` and never checks `read_only(inventory, &owner)`.
+    - **Reproduced** in a scratch repo with `TST-1` archived and `TST-2` added with `--related TST-1`: `task relationships check` returns `{"issues":[]}`, `task relationships repair` (preview) returns `{"applied":false,"changed_tasks":["TST-1"],"issues":[]}`, and `task relationships repair --apply --expected-revision <rev>` fails with `Validation error: Task 'TST-1' is archived and read-only; unarchive it first, or force the change (--force-archived, or force_archived: true over REST/MCP)`. Any repo with a link to an archived task can no longer run whole-project `relationships repair`.
+    - **Fix**: in `repair_plan` (`crates/lotar-tasks/src/services/relationships.rs:2137-2143`), skip `owner` when `read_only(inventory, &owner)` (matching `inspect_actions` and `compact_history:2203`), and add a test in `crates/lotar-lib/tests/dev4_archive_test.rs` asserting `task relationships repair` (preview and `--apply`) leaves the archived task untouched and succeeds.
+    - Everything else in `de8d33a08` meets the "Done when" criteria cleanly (`add`, `relationships add`, recurring/suppressed `--finding`, REST, MCP, docs in `docs/help/task.md`, `add.md`, `config-reference.md`; `git merge-tree` against `main` is clean).
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev4_archive
+      result: passed
+      reason: 9 tests, rerun outside sandbox for sccache
+    - command: cargo nextest run -p lotar-lib -p lotar-tasks (relationship|finding|mention|dev4_archive)
+      result: passed
+      reason: 193 tests, rerun outside sandbox for sccache
+    - command: npm run lint
+      result: passed
+      reason: rerun outside sandbox for sccache
+    - command: scratch repro of task relationships repair on archived link
+      result: failed
+      reason: reproduced blocking bug
+    next: Skip read_only owners in repair_plan and add a test covering task relationships repair preview and --apply with a link to an archived task
+  job: job-20261215T193941.011Z-1
+- date: 2026-12-15T19:52:57.318264+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: whole-project `relationships repair` no longer writes into an archived task.
+
+    - Review read `de8d33a08`, the HEAD then: finding valid.
+    - `repair_plan` in `crates/lotar-tasks/src/services/relationships.rs` now skips a read-only (archived) owner, like `inspect_actions` and `compact_history`.
+    - Test first: `links_to_an_archived_task_are_written_on_the_active_side_only` (`crates/lotar-lib/tests/dev4_archive_test.rs`) now runs `task relationships repair` preview and `--apply --expected-revision`; both report `changed_tasks: []`, and the archived file stays byte-identical. Failed before the fix (`changed_tasks: ["RS-1"]`), passes after.
+    - Amended, signed: `79a2ff3b6`. No small-diff tag to drop.
+    - No guidance correction.
+  report:
+    commits:
+    - hash: 79a2ff3b6
+      what: links to archived tasks one-sided; repair skips archived side
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev4_archive relationship finding repair
+      result: passed
+      reason: 80 tests
+    - command: cargo nextest run -p lotar-tasks relationship
+      result: passed
+      reason: 91 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review again, then merge
+  job: job-20261215T195034.069Z-2
+- date: 2026-12-15T19:57:05.936561+00:00
+  author: antigravity
+  text: |-
+    Review: passed — `79a2ff3b6` resolves the blocking `relationships repair` finding and meets all "Done when" criteria.
+
+    - **Verified fix** (`crates/lotar-tasks/src/services/relationships.rs:2139`): `repair_plan` now skips `owner` when `read_only(inventory, &owner)`, matching `inspect_actions` (`:1145`) and `compact_history`.
+    - **Verified tests** (`crates/lotar-lib/tests/dev4_archive_test.rs`): `links_to_an_archived_task_are_written_on_the_active_side_only` covers `add`, `relationships add`, `relationships check`, and `relationships repair` (preview + `--apply --expected-revision`) with `changed_tasks: []` and byte-identical archived file; `a_finding_whose_ticket_is_archived_files_again_only_when_done` and `rest_and_mcp_link_new_tasks_to_an_archived_one` cover recurring/suppressed `--finding`, REST, and MCP.
+    - **Docs & merge**: `docs/help/task.md`, `docs/help/add.md`, and `docs/help/config-reference.md` accurately describe one-sided links to archived tasks and `#archive--unarchive` resolves cleanly. `git merge-tree --write-tree main HEAD` is clean; no stray files or UI changes.
+    - **Checks**: `worktree.ts create`, targeted `lotar-lib` and `lotar-tasks` nextest runs, and `npm run lint` all passed (Cargo commands rerun outside sandbox due to `sccache`).
+    - No findings; no follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration dev4_archive relationship finding repair
+      result: passed
+      reason: rerun outside sandbox for sccache
+    - command: cargo nextest run -p lotar-tasks relationship
+      result: passed
+      reason: rerun outside sandbox for sccache
+    - command: npm run lint
+      result: passed
+      reason: rerun outside sandbox for sccache
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+  job: job-20261215T195310.383Z-3
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b57b183327ce2ceea1bffebeeec0b8e780481b903f3abc1962acc2af7336b7a
 description: |-
   Found in STD-988 (archive Done tickets after 30 days in every repo). lotar 0.16.17, reproduced in an empty folder:
 
@@ -60,6 +197,9 @@ description: |-
   - [ ] The archived ticket file stays unchanged in @archive (no write, no unarchive); the reverse link shows when the archived ticket is read (show, REST, MCP, web), or the docs say it is one-sided for archived tickets.
   - [ ] The same holds for the other relationship kinds that write a reverse entry (depends-on, blocks, parent and children), over the CLI, REST and MCP; a won't-do archived finding still suppresses (no new ticket).
   - [ ] A test per surface; docs/help/task.md and add.md say what happens.
+tags:
+- review-returned
+- job-paused
 history:
 - at: 2026-12-14T21:47:00.495543+00:00
   actor: claude
@@ -123,4 +263,77 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1406"]}'
+- at: 2026-12-15T19:25:47.546139+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1403"]}'
+- at: 2026-12-15T19:38:44.619569+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Reviewing
+  - field: assignee
+    old: mallox
+    new: '@review-after-claude'
+- at: 2026-12-15T19:50:13.732280+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-15T19:50:33.355394+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-15T19:50:35.906961+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-15T19:50:37.006791+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b57b183327ce2ceea1bffebeeec0b8e780481b903f3abc1962acc2af7336b7a
+- at: 2026-12-15T19:53:09.782050+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-15T19:57:06.260084+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-passed
+- at: 2026-12-15T19:57:17.605503+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-passed
+    new: review-returned
+- at: 2026-12-15T20:27:52.945884+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, job-paused
 fix_provider: claude

@@ -1,11 +1,11 @@
 title: 'A stalled review job loses its own ''Review: blocking'' comment and goes to the owner instead of rework'
-status: Blocked
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-12T23:09:05.587351+00:00
-modified: 2026-12-12T23:11:20.434354+00:00
+modified: 2026-12-15T20:03:24.641174+00:00
 relationships:
   depends_on:
   - DEV-1356
@@ -20,8 +20,74 @@ comments:
     - The verdict inference to move into the failed-job path is in `9d81a5a3c` on `agent/DEV-1356`, not on main (`git merge-base --is-ancestor agent/DEV-1356 main`: no). DEV-1356 is still Reviewing.
     - Building on that branch would land DEV-1356's commit through this ticket before its review ends, so no code change here yet.
     - Already set: depends-on DEV-1356, tag `waits`. Resume once DEV-1356 is merged: move the inference (blocking only, never pass) ahead of the `job_failed` rules in `end_unfinished_job` and the failed branch of `finalize_job` in `crates/lotar-agent/src/services/agent_job_service/finalize.rs`, plus a stalled-reviewer test.
+- date: 2026-12-15T19:47:31.176920+00:00
+  author: claude
+  text: |-
+    Fixed: a reviewer that stalls after its own `Review: blocking` comment now gets `review-blocked` and goes to rework.
+
+    - `end_unfinished_job` in `crates/lotar-agent/src/services/agent_job_service/finalize.rs` (the stall, ran-too-long and other failed-before-finalize paths) now runs `tag_verdict_from_comment(.., completed=false)` before its `job_failed` rules; paused jobs skip it. `finalize_job` already did this since DEV-1356.
+    - Blocking only: a stalled `Review: passed` gets no tag and stays Reviewing.
+    - Test: `crates/lotar-lib/tests/dev1356_review_comment_verdict_test.rs` adds two `command` reviewers with `stall_timeout_seconds: 1` that comment and `sleep 30`: blocking goes to InProgress/fixer with `review-blocked`, pass stays untagged. It failed before the fix (REV-12 stayed Reviewing, no assignee) and passes with it.
+    - `docs/help/agent.md`: the verdict line now names stalled and ran-too-long jobs.
+  report:
+    commits:
+    - hash: b58e6aebe
+      what: blocking verdict from the job's own comment in the failed/stalled path, regression test, help line
+    checks:
+    - command: cargo nextest run --test integration dev1356
+      result: passed
+    - command: cargo nextest run -p lotar-agent verdict dev1368
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: Merge job lands agent/DEV-1372
+  job: job-20261215T194124.969Z-5
+- date: 2026-12-15T20:03:03.835820+00:00
+  author: antigravity
+  text: |-
+    Review: passed. `b58e6aebe` meets every Done when item cleanly with no blocking or minor findings.
+
+    - Verified `end_unfinished_job` in `crates/lotar-agent/src/services/agent_job_service/finalize.rs:723-725` runs `tag_verdict_from_comment(..., false)` before `apply_job_end_rules` for non-paused failed jobs, covering stalls and max-runtime timeouts from both `process.rs` and `session.rs` while keeping paused and cancelled jobs excluded and never inferring `review-passed` when `completed=false`.
+    - Checked `crates/lotar-lib/tests/dev1356_review_comment_verdict_test.rs` (covers stalled blocking going to `InProgress`/`fixer` with `review-blocked`, and stalled pass staying untagged in `Reviewing`), `docs/help/agent.md`, related `DEV-1356` (#10), and touched-file history on `main`.
+    - Reran worktree setup, diff check, `dev1356` integration test (after rebuilding `target/debug/lotar`), `lotar-agent` `verdict`/`dev1368` tests, and full `npm run lint`; all passed and working tree is clean.
+  report:
+    commits:
+    - hash: b58e6aebe
+      what: reviewed
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main..HEAD
+      result: passed
+    - command: cargo build --bin lotar
+      result: passed
+      reason: retried outside sandbox (sccache blocked)
+    - command: cargo nextest run --test integration dev1356
+      result: passed
+      reason: retried outside sandbox (sccache blocked)
+    - command: cargo nextest run -p lotar-agent verdict dev1368
+      result: passed
+      reason: ran outside sandbox (sccache blocked)
+    - command: npm run lint
+      result: passed
+      reason: lint:backend retried outside sandbox (sccache blocked)
+    - command: npm test
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; full suite runs at merge
+    next: Merge job lands agent/DEV-1372
+  job: job-20261215T194747.985Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A59aa30a8ea00ae2919cea71885c8e58b9e8e7dae0eeaabf2dd2bb4c0e9191ea2
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7cb9f190f8fa29f2e4c7c27f98af790f6f85a54fd876cbcdcaa4c346b63fb91
 description: |-
   Found 2026-12-12 in the fourth review of DEV-1356 (comment #10, commit `9d81a5a3c`); owner chose "land" with this follow-up (DEV-1356 #12, decision `docs/decisions/2026-12-03-review-rounds.md`).
 
@@ -30,11 +96,9 @@ description: |-
   Check: isolated CLI run, a reviewer posts a job-stamped `Review: blocking`, then stalls past its timeout: ticket ends with no tag and goes to mallox.
 
   Done when:
-  - [ ] Blocking inference from the job's own comment runs in the common failed-job path, before the rules, for stalls too.
-  - [ ] A failed or stalled job still never gets `review-passed` from a comment.
-  - [ ] A regression test covers the stalled reviewer with a `Review: blocking` comment (goes to rework).
-tags:
-- waits
+  - [x] Blocking inference from the job's own comment runs in the common failed-job path, before the rules, for stalls too.
+  - [x] A failed or stalled job still never gets `review-passed` from a comment.
+  - [x] A regression test covers the stalled reviewer with a `Review: blocking` comment (goes to rework).
 history:
 - at: 2026-12-12T23:09:08.058928+00:00
   actor: claude
@@ -69,3 +133,50 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-15T19:41:24.740750+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-15T19:43:00.133278+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af7cb9f190f8fa29f2e4c7c27f98af790f6f85a54fd876cbcdcaa4c346b63fb91
+- at: 2026-12-15T19:47:31.052957+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-15T19:47:47.479151+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-15T20:03:12.849495+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-15T20:03:24.641174+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+fix_provider: claude

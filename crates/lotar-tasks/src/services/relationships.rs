@@ -1140,7 +1140,9 @@ fn inspect_actions(inventory: &Inventory, resolver: Option<Resolver<'_>>, in_sco
         let safe = valid && !conflict && local_pair && fully_known && !conflicted_tasks.contains(&e.0) && !conflicted_tasks.contains(&e.1);
         for (owner, field, target) in mirrors(e) {
             let found: Vec<_> = provenance.iter().filter(|p| p.task_id == owner && p.field == field).collect();
-            if found.is_empty() && !one_sided(&one_sided_projects, e) {
+            // Links to an archived task are written on the active side only
+            // (DEV-1405).
+            if found.is_empty() && !one_sided(&one_sided_projects, e) && !read_only(inventory, &owner) {
                 let diagnostic = finding("missing_mirror", safe, format!("Missing {owner}.{field} = {target}"));
                 if safe {
                     actions.insert(diagnostic.id.clone(), RepairAction::MissingMirror { owner: owner.clone(), field, target: target.clone() });
@@ -1682,16 +1684,30 @@ fn repair_assertion(rel: &mut TaskRelationships, field: &str, target: &str, inve
     }
 }
 
-fn apply_edge(inventory: &Inventory, root: &Path, tasks: &mut BTreeMap<String, Task>, e: &Edge, add: bool, only_owner: Option<&str>) -> LoTaRResult<()> {
+/// Whether `id` is archived and no force guard is open (DEV-4).
+fn read_only(inventory: &Inventory, id: &str) -> bool {
+    inventory.unique(id).is_some_and(|record| {
+        TaskId::parse(id).is_ok_and(|parsed| crate::storage::operations::ensure_writable(&record.root.join(&parsed.project), &record.path, id).is_err())
+    })
+}
+
+/// Write `e` to the tasks that list it: added when `focus` names the task
+/// being edited, removed when it is `None`.
+fn apply_edge(inventory: &Inventory, root: &Path, tasks: &mut BTreeMap<String, Task>, e: &Edge, focus: Option<&str>) -> LoTaRResult<()> {
+    let add = focus.is_some();
     let mut sides = mirrors(e);
-    // DEV-16: with reciprocal links off, an added link is written only to the
-    // task being edited. Removing still clears both sides, because a link
-    // stays in place while either task lists it.
-    if add
-        && let Some(owner) = only_owner
-        && sides.iter().any(|(side, _, _)| side == owner)
+    if let Some(focus) = focus
+        && sides.iter().any(|(side, _, _)| side == focus)
     {
-        sides.retain(|(side, _, _)| side == owner);
+        // DEV-16: with reciprocal links off, an added link is written only to
+        // the task being edited. Removing still clears both sides, because a
+        // link stays in place while either task lists it.
+        if !reciprocal_links(root, focus) {
+            sides.retain(|(side, _, _)| side == focus);
+        }
+        // DEV-1405: an archived task is read-only, so the other side of a
+        // link to it is not written; the edited task's side holds the link.
+        sides.retain(|(side, _, _)| side == focus || !read_only(inventory, side));
     }
     for (owner, field, target) in sides {
         // Missing/corrupt targets can be detached from the surviving task,
@@ -1754,11 +1770,10 @@ pub(crate) fn stage_task_change(
     let (inventory, old, new) = plan_task_change(storage, id, previous, candidate, external)?;
     let mut tasks = BTreeMap::new();
     for e in old.difference(&new) {
-        apply_edge(&inventory, &storage.root_path, &mut tasks, e, false, None)?;
+        apply_edge(&inventory, &storage.root_path, &mut tasks, e, None)?;
     }
-    let only_owner = (!reciprocal_links(&storage.root_path, id)).then_some(id);
     for e in new.difference(&old) {
-        apply_edge(&inventory, &storage.root_path, &mut tasks, e, true, only_owner)?;
+        apply_edge(&inventory, &storage.root_path, &mut tasks, e, Some(id))?;
     }
     tasks.remove(id);
     stage_tasks(txn, storage, &inventory, tasks)
@@ -1887,7 +1902,7 @@ fn mutate_cross_repo(storage: &Storage, request: &RelationshipMutationRequest, r
                 // A parent in this repo also loses the child from its
                 // `children`, as when one local parent replaces another.
                 if local {
-                    apply_edge(&inventory, &storage.root_path, &mut tasks, &field_edge(source.clone(), current_key, RelationshipField::Parent), false, None)?;
+                    apply_edge(&inventory, &storage.root_path, &mut tasks, &field_edge(source.clone(), current_key, RelationshipField::Parent), None)?;
                 }
             }
         }
@@ -2079,12 +2094,10 @@ pub fn mutate(storage: &Storage, request: &RelationshipMutationRequest) -> LoTaR
         validate_additions(&inventory, &storage.root_path, &before, &after)?;
         let mut tasks = BTreeMap::new();
         for old in removals {
-            apply_edge(&inventory, &storage.root_path, &mut tasks, &old, false, None)?;
+            apply_edge(&inventory, &storage.root_path, &mut tasks, &old, None)?;
         }
         if request.operation != RelationshipOperation::Remove && !before.contains(&e) {
-            let focused = request_source.as_str();
-            let only_owner = (!reciprocal_links(&storage.root_path, focused)).then_some(focused);
-            apply_edge(&inventory, &storage.root_path, &mut tasks, &e, true, only_owner)?;
+            apply_edge(&inventory, &storage.root_path, &mut tasks, &e, Some(request_source.as_str()))?;
         }
         let changed_tasks = stage_tasks(&mut txn, storage, &inventory, tasks)?;
         let changed = !changed_tasks.is_empty();
@@ -2122,7 +2135,8 @@ fn repair_plan(storage: &Storage, inventory: &Inventory, project: Option<&str>) 
         }
         let skip_missing = one_sided(&one_sided_projects, e);
         for (owner, field, target) in mirrors(e) {
-            if skip_missing && !assertions[e].iter().any(|p| p.task_id == owner && p.field == field) {
+            // DEV-1405: an archived task is read-only, so its side is never repaired.
+            if (skip_missing && !assertions[e].iter().any(|p| p.task_id == owner && p.field == field)) || read_only(inventory, &owner) {
                 continue;
             }
             let task = edited_task(&mut tasks, inventory, &owner)?;
@@ -2557,7 +2571,7 @@ pub(crate) fn link_mentions(storage: &Storage, id: &str, text: &str, previous: &
         validate_additions(&inventory, &storage.root_path, &before, &after)?;
         let mut tasks = BTreeMap::new();
         for e in &additions {
-            apply_edge(&inventory, &storage.root_path, &mut tasks, e, true, only_owner)?;
+            apply_edge(&inventory, &storage.root_path, &mut tasks, e, Some(source.as_str()))?;
         }
         let changed = stage_tasks(&mut txn, storage, &inventory, tasks)?;
         let locks = txn.commit_retaining_locks_checked(|| external.verify(storage))?;

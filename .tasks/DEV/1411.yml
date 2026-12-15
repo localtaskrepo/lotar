@@ -1,17 +1,17 @@
 title: 'Repo health 2026-12-15: CI failing on the default branch: .github/workflows/performance.yml and 2 more'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-15T18:14:12.179466+00:00
-modified: 2026-12-15T18:23:07.849900+00:00
+modified: 2026-12-15T18:40:01.391670+00:00
 relationships:
   related:
   - DEV-1151
   - DEV-1388
   - DEV-1397
   - DEV-1336
+  - DEV-1410
 comments:
 - date: 2026-12-15T18:19:10.858152+00:00
   author: claude
@@ -70,8 +70,47 @@ comments:
       reason: question and inbox findings for DEV-1388 gone; ci-red remains until merge and green run on main
     next: Merge c08a78e36 to main and dispatch .github/workflows/performance.yml to confirm green
   job: job-20261215T181929.018Z-3
+- date: 2026-12-15T18:35:15.962435+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1411` is in `main`.
+
+    - Rebase onto `main` changed nothing (`c08a78e36b55`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `c08a78e36b55`: https://github.com/localtaskrepo/lotar/actions/runs/49614447278
+    - Fast-forwarded `main` to `c08a78e36b55`
+    - Amended the pending `.tasks` changes into the merged commit: `68b3e1c87fa9`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[health:2026-12-15]`
+  report:
+    commits:
+    - hash: 68b3e1c87
+      what: 'DEV-1411 Repo health 2026-12-15: CI failing on the default branch: .github/workflows/performance.yml and 2 more'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49614447278'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49614447278'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49614447278'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-15T18:39:53.203463+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.20, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 68b3e1c87fa98b91803e35be072b7ee9683765df
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.20 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3850c06ac38ad595db5062225e7fd19a298f210b80397fbe87e67c233c782259
+releases:
+- 34
 description: |-
   3 findings of the daily repo-health run on 2026-12-15 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
 
@@ -164,5 +203,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, recurring-fix, review-passed
+    new: health, recurring-fix
+- at: 2026-12-15T18:35:17.904814+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, live-pending
+- at: 2026-12-15T18:39:51.681301+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#34'
+- at: 2026-12-15T18:39:53.359123+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-15T18:39:54.172234+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, live-pending
+    new: health, recurring-fix, live-closing
+- at: 2026-12-15T18:39:56.294360+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-15T18:40:00.461635+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-15T18:40:01.391670+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, live-closing
     new: health, recurring-fix
 fix_provider: claude

@@ -1,0 +1,29 @@
+title: 'Release channels: automatic next prereleases for this Mac, weekly stable for users'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@fix'
+created: 2026-12-15T20:24:10.407664+00:00
+description: |-
+  ## Why
+  v0.16.0 to v0.16.19 took 20 days (472 commits): every ticket with "After the install" checks needs a release so `brew upgrade lotar` puts it on the owner's Mac. So each fix that needs a live check reaches users too. Split delivery to this Mac from shipping to users.
+
+  Owner decision 2026-12-15: "Yes, weekly stable" (two channels: next for the owner and agents, stable for users, promoted weekly; patches only fix regressions).
+
+  ## Plan
+  1. **Version on main**: right after a stable release, main's `Cargo.toml` carries the next version (e.g. 0.17.0), so `-next.N` tags pass the tag check in release.yml.
+  2. **Auto prerelease**: a scheduled workflow (hourly) tags `vX.Y.Z-next.N` on main's head when its Quality Assurance run is green and the head has no tag yet. release.yml handles the rest as a prerelease (no "latest", npm/Docker `next`). Skip crates.io for prereleases (check what release.yml does today).
+  3. **Homebrew `lotar-next`** formula in localtaskrepo/homebrew-lotar, updated by release.yml for prerelease tags; conflicts with `lotar` (same binary name), so the owner's Mac switches: `brew uninstall lotar && brew install lotar-next`. Scoop: optional, same pattern.
+  4. **Live checks and waiting tickets** use the installed next build: "After the install" waits for the first `-next.N` containing the commit instead of a release ticket. Upgrade on this Mac automatically (e.g. `brew upgrade lotar-next` from the live check or a launchd job) so `lotar serve --exit-on-upgrade` picks it up.
+  5. **Stable = promotion, weekly**: tag `vX.Y.Z` on the commit of a next build that ran on this Mac for at least a day or two without a new finding. Patch releases (`vX.Y.Z+1`) between stables only for regressions in stable. Update `.github/skills/release/SKILL.md`, `docs/release-guide.md` (Prereleases, Tickets waiting for a release, Release records) and `.tasks/DEV/automation.yml` accordingly.
+
+  ## Done when
+  - A green main produces a `-next.N` prerelease within the hour, without a person.
+  - `brew install lotar-next` installs it; this Mac runs it and upgrades by itself.
+  - A ticket's After-the-install checks run against the next build, with no stable release needed.
+  - `brew install lotar`, the install scripts and npm `latest` still get only stable versions.
+  - Release skill and guide describe the weekly promotion; the next stable is cut that way.
+
+  ## After the install
+  - [ ] Switch this Mac from `lotar` to `lotar-next` (owner OK given 2026-12-15 with the decision above).

@@ -4,10 +4,11 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-14T21:32:38.161484+00:00
-modified: 2026-12-14T22:42:30.379824+00:00
+modified: 2026-12-15T19:25:47.545886+00:00
 relationships:
   related:
   - DEV-1406
+  - DEV-1405
 comments:
 - date: 2026-12-14T21:39:06.786320+00:00
   author: claude
@@ -214,4 +215,9 @@ history:
   - field: tags
     old: live-closing
     new: ''
+- at: 2026-12-15T19:25:47.545886+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1405"]}'
 fix_provider: claude

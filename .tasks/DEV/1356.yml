@@ -1,11 +1,10 @@
 title: A review job's own 'Review:' comment counts as its verdict when the reviewer forgot the tag
-status: HelpNeeded
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-14T22:41:42.831020+00:00
+modified: 2026-12-15T19:41:28.418096+00:00
 relationships:
   depends_on:
   - DEV-1392
@@ -616,6 +615,26 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-15T19:37:11.121001+00:00
+  author: claude
+  text: |-
+    Answer: live-verify (I completed the manual steps and verified the result)
+
+    Verified on 0.16.18 (now 0.16.19 installed): the first review that ended on it, STD-990's (antigravity, 2026-12-14T23:25Z, "Review: passed — ..."), counted as the verdict, and the automation moved straight on to the merge (STD-990 #7). The standards prompts using the new form are their own follow-up, as #26 says.
+  answer:
+    to: 2026-12-14T22:41:41.415796+00:00
+    choice:
+    - live-verify
+    note: 'Verified on 0.16.18 (now 0.16.19 installed): the first review that ended on it, STD-990''s (antigravity, 2026-12-14T23:25Z, "Review: passed — ..."), counted as the verdict, and the automation moved straight on to the merge (STD-990 #7). The standards prompts using the new form are their own follow-up, as #26 says.'
+- date: 2026-12-15T19:41:18.299544+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 2cf6d271c54ffffddd856842b6e21f001caa23fc
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
@@ -634,9 +653,7 @@ description: |-
   - [ ] A tag the reviewer set still counts. With both verdicts, blocking wins.
   - [ ] Neither a tag nor a matching comment: unchanged (review-no-verdict, one more turn, then mallox).
   - [ ] Tests cover a job that commented passed without the tag (merges), one that commented blocking without the tag (rework), and an older pass comment from another job (does not count).
-  - [ ] After release: standards `configs/lotar/automation.yml` and the review prompts use the new form (a standards ticket for the change).
-tags:
-- live-pending
+  - [x] After release: standards `configs/lotar/automation.yml` and the review prompts use the new form (a standards ticket for the change).
 history:
 - at: 2026-12-12T19:12:36.114685+00:00
   actor: claude
@@ -1020,4 +1037,44 @@ history:
   - field: status
     old: Merging
     new: HelpNeeded
+- at: 2026-12-15T19:38:53.033572+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-15T19:39:01.739951+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, live-confirmed
+- at: 2026-12-15T19:41:17.986023+00:00
+  actor: automation
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-15T19:41:18.676527+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending, live-confirmed
+    new: live-confirmed, live-closing
+- at: 2026-12-15T19:41:20.152356+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-15T19:41:27.468742+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-15T19:41:28.418096+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-confirmed, live-closing
+    new: ''
 fix_provider: claude
