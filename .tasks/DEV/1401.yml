@@ -1,11 +1,11 @@
 title: Group by select drop down option shows placeholder text on board view
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: mallox
 assignee: '@fix'
 created: 2026-12-14T20:38:12.356325+00:00
-modified: 2026-12-15T20:29:26.093968+00:00
+modified: 2026-12-15T20:47:06.239298+00:00
 comments:
 - date: 2026-12-15T16:11:40.570092+00:00
   author: claude
@@ -46,9 +46,68 @@ comments:
   answer:
     to: 2026-12-15T16:15:01.357510+00:00
     note: The filters group by drop down has source_repo and other properties look like they're not the proper string. Maybe look for user facing values with an underscore in them (answered in INBOX-3816)
+- date: 2026-12-15T20:31:48.288159+00:00
+  author: claude
+  text: |-
+    Group by now shows custom fields as words: `source_repo` → "Source repo", `finding_seen` → "Finding seen"
+
+    - Cause: `view/pages/Board.vue` printed the raw custom field key as the option text
+    - New `fieldLabel()` in `view/utils/text.ts` (underscores/dashes → spaces, first letter capitalized)
+    - Also used for the same keys in: Fields picker and table column headers (`useColumns.ts`), card and hover-card field labels, bulk "Set field" select (`TasksList.vue`)
+    - Option values, URLs and saved settings keep the raw key
+    - Left raw on purpose: the filter bar's custom-field menu, since its names are what you type in search (`field:source_repo=`)
+  report:
+    commits:
+    - hash: 67742495f
+      what: custom field keys shown as words (source_repo → Source repo)
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__
+      result: passed
+      reason: 1845 tests, incl. new Board group-by test that failed first
+    - command: npm run lint:frontend
+      result: passed
+    - command: npx oxlint && npx eslint view
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: cargo clippy / cargo fmt
+      result: not_run
+      reason: no Rust changed
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it; smoke selects group-by by value, unaffected
+    next: Merge
+  job: job-20261215T195249.379Z-9
+- date: 2026-12-15T20:46:54.448902+00:00
+  author: antigravity
+  text: |-
+    Review: blocking — missing before/after UI screenshots on ticket `DEV-1401` (STD-97)
+
+    - **Blocking:** `view/pages/Board.vue:83-85` and `view/pages/TasksList.vue:346` change UI pages, so `ui-review` requires before and after screenshots of every changed page in light and dark mode at `1920`, `1440`, and `390` px attached via `lotar task reference add upload DEV-1401 <file>` and linked in the fix comment. None are attached or linked on `DEV-1401`. Fix: capture and attach both sets (including viewport-height `390` px with Group by opened via the Filters panel under View options) and link them in the comment.
+    - **Code & tests reviewed (`67742495f`):** `fieldLabel()` in `view/utils/text.ts:31-33` and its use in `Board.vue`, `TasksList.vue`, and `useColumns.ts` match the owner's answer, keep raw keys in option values/URLs/storage, and intentionally leave `FilterBar.vue`'s custom-field menu raw for `field:key=` search syntax.
+    - **Claims & visual check:** Verified `smoke/tests/ui.offered-custom-fields.smoke.spec.ts`, `ui.version-fields.smoke.spec.ts`, and `ui.board-groups.smoke.spec.ts` select by value. Built the UI into scratch and took reviewer after screenshots of Board and TasksList (light/dark, `1920`/`1440`/`390` px; at `390` px reached Group by via the Filters toggle → View options): `Source repo` and `Finding seen` render cleanly with no visual issues.
+    - **Tickets filed:** none.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/Board.spec.ts view/__tests__/TaskHoverCard.spec.ts view/__tests__/useColumns.spec.ts view/__tests__/useConfig.offeredCustomFields.spec.ts
+      result: passed
+      reason: 4 files, 57 tests
+    - command: npm run lint:frontend && npx oxlint && npx eslint view && npm run lint:gates:js
+      result: passed
+    - command: npx prettier --check <8 changed files>
+      result: passed
+    - command: reviewer after screenshots (Board + TasksList, light/dark, 1920/1440/390 px)
+      result: passed
+      reason: no visual issues
+    next: Attach before/after screenshots for Board and TasksList (light/dark at 1920, 1440, 390 px) to DEV-1401 and link them in the fix comment
+  job: job-20261215T203213.721Z-13
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d83b082700096b28d7a89deb005d38ee494517527fedf90cf09dfc40cb7567
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfcfb007b0e833b7cd5d7abcfe9a243318c542aa4243c9dcfc9709e4bda9bad4
+tags:
+- review-returned
 history:
 - at: 2026-12-15T16:11:41.695536+00:00
   actor: claude
@@ -92,4 +151,28 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfcfb007b0e833b7cd5d7abcfe9a243318c542aa4243c9dcfc9709e4bda9bad4
+- at: 2026-12-15T20:32:12.323941+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-15T20:46:54.844184+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-15T20:47:06.239298+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
 fix_provider: claude

@@ -106,8 +106,39 @@ pub(super) fn tag_verdict_from_comment(job_id: &str, ticket_id: &str, tasks_dir:
     let Some(agent) = agent else {
         return;
     };
-    if !is_review_job(tasks_dir, ticket_id, agent.as_deref()) {
-        return;
+    if let Some(note) = tag_verdict(job_id, ticket_id, tasks_dir, agent.as_deref(), job, completed) {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+    }
+}
+
+/// [`tag_verdict_from_comment`] for a job end kept while its ticket couldn't
+/// be read (DEV-1201, DEV-1375): replayed, it gets the verdict its job's end
+/// would have given, before its end rules run. Its job may have left this
+/// process, so the kept end names its profile.
+pub(crate) fn tag_kept_review_verdict(tasks_dir: &std::path::Path, ticket_id: &str, event: AutomationEvent, job: &AutomationJobContext) {
+    let completed = match event {
+        AutomationEvent::JobCompleted => true,
+        AutomationEvent::JobFailed => false,
+        _ => return,
+    };
+    if let Some(note) = tag_verdict(&job.job_id, ticket_id, tasks_dir, job.agent.as_deref(), Some(job), completed) {
+        eprintln!("{note}");
+    }
+}
+
+/// Tag the verdict of review job `job_id`'s own comment; the note to log.
+fn tag_verdict(
+    job_id: &str,
+    ticket_id: &str,
+    tasks_dir: &std::path::Path,
+    agent: Option<&str>,
+    job: Option<&AutomationJobContext>,
+    completed: bool,
+) -> Option<String> {
+    if !is_review_job(tasks_dir, ticket_id, agent) {
+        return None;
     }
     let mut storage = Storage::new(tasks_dir);
     let mut note = None;
@@ -143,11 +174,7 @@ pub(super) fn tag_verdict_from_comment(job_id: &str, ticket_id: &str, tasks_dir:
             }
         }
     }
-    if let Some(note) = note {
-        update_job(job_id, |state| {
-            record_and_emit(state, "agent_job_progress", Some(note.clone()));
-        });
-    }
+    note
 }
 
 impl AgentJobService {

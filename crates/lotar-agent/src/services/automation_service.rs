@@ -1014,6 +1014,10 @@ impl AutomationService {
                 continue;
             }
             let _ = std::fs::remove_file(&path);
+            // The review's verdict its job's end couldn't read (DEV-1375):
+            // tagged first, the inputs read the ticket again.
+            crate::services::agent_job_service::tag_kept_review_verdict(tasks_dir, &kept.ticket_id, kept.event, &kept.job);
+            let inputs = job_event_inputs(tasks_dir, &kept.ticket_id, true).unwrap_or(inputs);
             if let Err(err) = Self::apply_job_event_with(tasks_dir, &kept.ticket_id, kept.event, Some(kept.job), inputs) {
                 eprintln!("End rules for {}: {err}", kept.ticket_id);
             }
@@ -5608,6 +5612,65 @@ mod pending_outcome_tests {
             !std::fs::read_dir(kept_job_ends_dir(&tasks_dir)).unwrap().any(|entry| entry.unwrap().path().extension().is_some_and(|ext| ext == "json")),
             "the kept end is gone"
         );
+    }
+
+    /// DEV-1375: a review's job end kept while its ticket couldn't be read
+    /// takes its own comment's verdict once replayed, before its end rules;
+    /// a failed review gains no pass, and a reassigned ticket skips both.
+    #[test]
+    fn a_kept_review_end_takes_its_comment_verdict_once_replayed() {
+        let _queue = tempfile::tempdir().unwrap();
+        // SAFETY: test-local override of the queue directory.
+        unsafe { std::env::set_var("LOTAR_AGENT_QUEUE_DIR", _queue.path()) };
+        let temp = tempfile::tempdir().unwrap();
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "issue:\n  states: [Todo, InProgress, Reviewing, Done]\n").unwrap();
+        std::fs::write(
+            tasks_dir.join("automation.yml"),
+            "automation:\n  rules:\n\
+             \x20   - name: Passed\n      when:\n        tags: { any: [review-passed] }\n      on:\n        job_completed:\n          set:\n            status: Done\n        job_failed:\n          set:\n            status: Done\n\
+             \x20   - name: No verdict\n      when:\n        not: { tags: { any: [review-passed, review-blocked] } }\n      on:\n        job_completed:\n          add:\n            tags: [review-no-verdict]\n        job_failed:\n          add:\n            tags: [review-no-verdict]\n",
+        )
+        .unwrap();
+        let job = |id: &str| AutomationJobContext {
+            job_id: id.into(),
+            runner: "t3".into(),
+            agent: Some("reviewer".into()),
+            worktree_path: None,
+            worktree_branch: None,
+            usage: None,
+            assignee_at_start: Some("reviewer".into()),
+            error: None,
+            provider: None,
+            pause: None,
+        };
+        let ticket_yaml = |assignee: &str, job: &str| {
+            format!(
+                "title: t\nstatus: Reviewing\npriority: medium\ntype: task\nassignee: {assignee}\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\ntags: []\ncomments:\n  - date: 2026-01-01T00:00:00Z\n    author: reviewer\n    text: 'Review: passed'\n    job: {job}\n"
+            )
+        };
+        // PX-1 completed, PX-2 failed, PX-3 was handed on while the job ran.
+        let ends = [
+            ("1", "passed", AutomationEvent::JobCompleted, "reviewer"),
+            ("2", "failed", AutomationEvent::JobFailed, "reviewer"),
+            ("3", "handed", AutomationEvent::JobCompleted, "next"),
+        ];
+        for (number, id, event, _) in ends {
+            std::fs::write(tasks_dir.join(format!("PX/{number}.yml")), "title: [half-writ").unwrap();
+            assert!(AutomationService::apply_job_event(&tasks_dir, &format!("PX-{number}"), event, Some(job(id))).is_err());
+        }
+        for (number, id, _, assignee) in ends {
+            std::fs::write(tasks_dir.join(format!("PX/{number}.yml")), ticket_yaml(assignee, id)).unwrap();
+        }
+        AutomationService::apply_pending_outcomes(&tasks_dir);
+        let ticket = |id: &str| {
+            let task = TaskService::get(&Storage::new(&tasks_dir), id, None).unwrap();
+            (task.status.as_str().to_string(), task.tags)
+        };
+        assert_eq!(ticket("PX-1"), ("Done".to_string(), vec!["review-passed".to_string()]), "the verdict path");
+        assert_eq!(ticket("PX-2"), ("Reviewing".to_string(), vec!["review-no-verdict".to_string()]), "a failed review gains no pass");
+        assert_eq!(ticket("PX-3"), ("Reviewing".to_string(), Vec::<String>::new()), "a reassigned ticket skips both");
     }
 
     /// DEV-1201: a job end whose ticket file doesn't parse waits; once the

@@ -1,0 +1,83 @@
+title: 'Disk gate on a quota volume counts no purgeable space: local snapshots on the shared container hold every queue'
+status: Reviewing
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-after-claude'
+created: 2026-12-15T20:42:46.287433+00:00
+modified: 2026-12-15T20:49:37.496489+00:00
+comments:
+- date: 2026-12-15T20:49:21.341246+00:00
+  author: claude
+  text: |-
+    Disk gate on a quota volume now counts the container's purgeable space, up to what the quota leaves.
+
+    - `crates/lotar-agent/src/services/disk_gate.rs` `choose`: on a quota volume reads min(quota left, statvfs + purgeable), at least statvfs, like standards' `buildsUsable`. Reading named `quota left` or `important use: statvfs plus the container's purgeable space`.
+    - Purgeable = important use minus statvfs on `/System/Volumes/Data`, only when it is in the same APFS container (`/dev/disk3s7` and `/dev/disk3s5` → `disk3`) and has no quota. Quota left = `ATTR_VOL_QUOTA_SIZE` minus `ATTR_VOL_SPACEUSED`.
+    - Any failed step there falls back to the old rule (at most statvfs), with `purgeable unread: <error>` in the hold text.
+    - Tests for the three cases: 12-08's case (29.6 GB statvfs + 30 GB purgeable) passes the 30 GB floor; a nearly used quota holds with `(quota left)`; no purgeable reading caps at statvfs.
+    - Live on this Mac: `/Volumes/Builds` reads 118 GiB `quota left` (matches `df -g`), container purgeable 71 GiB.
+    - Docs: `docs/help/agent.md` disk gate section updated. No overlap with main (`git merge-tree` clean).
+  report:
+    commits:
+    - hash: 2417cdc3b
+      what: quota volumes count the container's purgeable space, up to the quota's rest
+    checks:
+    - command: cargo nextest run -p lotar-agent disk_gate
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261215T204247.117Z-14
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab161e9a21d9d019da94ce461df88e47d09c64c9e6fe1b9e2ce43f55e958d37cf
+description: |-
+  From standards STD-926 (https://standards.pyxzl.net/task/STD-926). On 12-08 every queue held for about two hours (about 190 jobs) at 29.6 GB free under the 30 GB floor while Time Machine local snapshots held about 30 GB (local LOCA-1056).
+
+  ## Found
+  - `crates/lotar-agent/src/services/disk_gate.rs` `choose`: on a volume with a quota (/Volumes/Builds, 250 GB) the reading is statvfs's available space, the lesser of the quota's rest and the APFS container's free space. When the container is the tighter one, that drops the purgeable space macOS would free (local snapshots, caches).
+  - 2026-12-15 on this Mac: Data's important-use capacity 289 GiB, statvfs 220 GiB; Builds important use 215 GiB (container free, no purgeable), quota left 142 GiB (`diskutil info -plist /Volumes/Builds`: TotalSize minus CapacityInUse).
+
+  ## Do
+  - On a quota volume read min(quota left, statvfs available + the container's purgeable space), the purgeable space being important use minus statvfs on a volume of the same container without a quota (the Data volume), or use the quota's rest and the container's important use directly.
+  - standards' repos.ts does the same since STD-926 (`buildsUsable`).
+
+  ## Done when
+  - [ ] A quota volume whose container is short only by purgeable space reads over the floor; the hold text names the reading ("quota left" or "important use").
+  - [ ] A quota volume whose quota itself is nearly used still holds at the floor.
+  - [ ] A failed purgeable reading falls back to statvfs, as now; tests for the three cases.
+tags:
+- reliability
+history:
+- at: 2026-12-15T20:42:46.966585+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-15T20:45:06.154266+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-15T20:45:07.683673+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab161e9a21d9d019da94ce461df88e47d09c64c9e6fe1b9e2ce43f55e958d37cf
+- at: 2026-12-15T20:49:37.496489+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+fix_provider: claude

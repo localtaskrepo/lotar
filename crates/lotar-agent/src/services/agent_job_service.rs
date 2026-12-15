@@ -90,6 +90,7 @@ use run::*;
 pub use saved::*;
 use session::*;
 pub(crate) use t3::*;
+pub(crate) use verdict::tag_kept_review_verdict;
 use verdict::*;
 pub use worktree::*;
 

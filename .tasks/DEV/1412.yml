@@ -1,10 +1,13 @@
 title: 'Release channels: automatic next prereleases for this Mac, weekly stable for users'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-15T20:24:10.407664+00:00
+modified: 2026-12-15T20:40:56.831494+00:00
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
 description: |-
   ## Why
   v0.16.0 to v0.16.19 took 20 days (472 commits): every ticket with "After the install" checks needs a release so `brew upgrade lotar` puts it on the owner's Mac. So each fix that needs a live check reaches users too. Split delivery to this Mac from shipping to users.
@@ -27,3 +30,15 @@ description: |-
 
   ## After the install
   - [ ] Switch this Mac from `lotar` to `lotar-next` (owner OK given 2026-12-15 with the decision above).
+history:
+- at: 2026-12-15T20:40:55.193798+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-15T20:40:56.831494+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
