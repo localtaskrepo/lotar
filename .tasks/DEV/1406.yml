@@ -1,11 +1,11 @@
 title: Release v0.16.19
-status: Todo
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-14T22:38:26.131382+00:00
-modified: 2026-12-14T22:42:38.949443+00:00
+modified: 2026-12-15T16:41:40.159468+00:00
 relationships:
   blocks:
   - DEV-1386
@@ -16,6 +16,61 @@ relationships:
   - DEV-1404
   - DEV-1403
   - DEV-1363
+  - DEV-1407
+  - DEV-1340
+  - DEV-1364
+  - DEV-1399
+comments:
+- date: 2026-12-15T16:15:09.854853+00:00
+  author: claude
+  text: |-
+    Ship patch release v0.16.19 now? It carries DEV-1386's fix for lotar serve's memory, which DEV-1386 and DEV-1340 wait for (due 12-15/16). A fix agent runs the release skill.
+
+    Options:
+    - ship: Ship it now (queue @fix) (recommended)
+    - keep: Later, I start it (Todo)
+  question:
+    options:
+    - key: ship
+      label: Ship it now (queue @fix)
+      set:
+        status: Todo
+        assignee: '@fix'
+    - key: keep
+      label: Later, I start it (Todo)
+      set:
+        status: Todo
+    recommended: ship
+- date: 2026-12-15T16:16:44.608133+00:00
+  author: triage
+  text: |-
+    Answer: ship (Ship it now (queue @fix))
+
+    Patch releases go out without asking: owner 2026-11-22 (docs/decisions/2026-11-22-releases.md: 'Only minor changes need my okay. Patch level updates can always be done').
+  answer:
+    to: 2026-12-15T16:15:09.854853+00:00
+    choice:
+    - ship
+    note: 'Patch releases go out without asking: owner 2026-11-22 (docs/decisions/2026-11-22-releases.md: ''Only minor changes need my okay. Patch level updates can always be done'').'
+- date: 2026-12-15T16:28:09.219229+00:00
+  author: claude
+  text: |-
+    Steps 1–2: every fix is on `main`; version bumped to 0.16.19 and pushed as `e579411e7`.
+
+    - Shipped commits since `v0.16.18`: DEV-1364 `6f1664a2b`, DEV-1399 `d894846f4`, DEV-1363 `7bfbdef2f`, DEV-1386 `80fc1e823`, DEV-1403 `40fc4f432`, DEV-1404 `d55b6e186`, DEV-1407 `610247341`
+    - DEV-1399 was in no release: added to record 0.16.19
+    - `cargo build` passed (updates `Cargo.lock`); local main fast-forwarded to `origin/main`
+  job: job-20261215T161645.092Z-7
+- date: 2026-12-15T16:41:40.159468+00:00
+  author: claude
+  text: |-
+    Steps 3–4: QA green, signed tag `v0.16.19` pushed, record released.
+
+    - QA run `49589581277` on `e579411e7`: success (Rust checks, smoke, builds)
+    - `lotar release release 0.16.19` done; Release run `49592476719` started
+  job: job-20261215T161645.092Z-7
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A169380f0bbcdaab146eadfa33cf0e506c7886318bb0c4c8c1b23b3365579ab0a
 releases:
 - 33
 description: |-
@@ -64,3 +119,44 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1363"]}'
+- at: 2026-12-15T14:36:47.630877+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1407"]}'
+- at: 2026-12-15T16:15:10.190892+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340"]}'
+- at: 2026-12-15T16:15:10.524374+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: HelpNeeded
+- at: 2026-12-15T16:16:44.635548+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-15T16:26:48.040133+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-15T16:26:49.485465+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A169380f0bbcdaab146eadfa33cf0e506c7886318bb0c4c8c1b23b3365579ab0a
+- at: 2026-12-15T16:28:09.587361+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1364","DEV-1399"]}'

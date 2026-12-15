@@ -226,7 +226,10 @@ fn unreadable_sprint_file_is_internal() {
 fn task_lock_contention_is_a_retryable_client_error() {
     let fixture = populated_workspace();
     let project_dir = fixture.tasks_dir.join("TP");
-    let _held = lotar::storage::safety::acquire_storage_lock(&project_dir, "task").unwrap();
+    // Taken on another thread, as another writer holds it: this thread
+    // holds no lock, so the route may look up the job registry first
+    // (posting_job under T3CODE_THREAD_ID, DEV-1409).
+    let _held = std::thread::spawn(move || lotar::storage::safety::acquire_storage_lock(&project_dir, "task").unwrap()).join().unwrap();
 
     let api = server();
     let resp = api.handle_request(&req("POST", "/api/tasks/comment", json!({"id": "TP-1", "text": "blocked by lock"})));

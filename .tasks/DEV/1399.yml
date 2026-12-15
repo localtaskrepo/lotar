@@ -5,11 +5,12 @@ type: Feature
 reporter: claude
 assignee: claude
 created: 2026-12-14T19:09:28.982163+00:00
-modified: 2026-12-14T21:55:38.935201+00:00
+modified: 2026-12-15T16:28:09.587231+00:00
 relationships:
   related:
   - DEV-1319
   - DEV-1363
+  - DEV-1406
 comments:
 - date: 2026-12-14T19:16:20.033702+00:00
   author: claude
@@ -18,6 +19,8 @@ comments:
     Checks: npm run lint passed; npm run test:ui:agent 1834 passed; npm run smoke 439 passed; screenshots at 1100px (wide hover, folded, folded focus) look right. Not run: Rust tests (no Rust change). Guidance: no durable finding.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af53b87af88fb4ae69a970c226ecc0078006fbc6e8820e18ed4d4d39e0b71cbd2
+releases:
+- 33
 description: 'Owner 2026-12-14: "We could just use the main icon since that only loads the first entry by default. Instead it would be the collapse/expand button that then saves that button at the bottom (which you also don''t see in most UIs nowadays)." Plan approved: in sidebar mode the brand logo toggles the sidebar (full logo wide, app icon collapsed); top bar and phones keep it as the home link. Follows DEV-1319.'
 history:
 - at: 2026-12-14T19:09:29.473672+00:00
@@ -58,3 +61,13 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1363"]}'
+- at: 2026-12-15T16:27:13.254163+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#33'
+- at: 2026-12-15T16:28:09.587231+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1406"]}'

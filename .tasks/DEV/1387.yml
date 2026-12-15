@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-13T18:53:27.319632+00:00
-modified: 2026-12-14T22:44:42.584067+00:00
+modified: 2026-12-15T16:34:14.592042+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
@@ -168,6 +168,84 @@ comments:
       - `v0.16.18` went live on `2026-12-14 ~22:30Z` (`DEV-1387` #8): 425 MB at 2 min uptime, burst of 10 parallel `tasks/list` + 10 `export` peaked at 495 MB and fell back to 301 MB.
       - Remaining Done when criterion requires standards server footprint under 400 MB after a day, so recheck after `2026-12-15 22:30Z`.
       - Parked as `Blocked` with tag `waits` and due `2026-12-15` (assignee cleared) until the 24-hour check can run.
+- date: 2026-12-15T14:31:37.149705+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `98a710f85`, `step lotar` at `610247341`.'
+- date: 2026-12-15T14:31:37.330921+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-15T14:32:55.667822+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Still waiting for a full day of uptime on `v0.16.18` before the after-install check (re-asked by `STD-978` when `step lotar` moved from `d55b6e186` to `610247341`; see `DEV-1387` #8/#11, `INBOX-3791`, `docs/decisions/2026-11-29-done-means-live.md`).
+
+    - `v0.16.18` went live on `2026-12-14 ~22:30Z` (`DEV-1387` #8); current time is `2026-12-15 ~14:32Z` (~16 h uptime), so the 24-hour footprint check (< 400 MB after a day) cannot be verified until after `2026-12-15 22:30Z`.
+    - Re-parked as `Blocked` (`waits`, due `2026-12-15`, assignee cleared) until after `2026-12-15 22:30Z`.
+  answer:
+    to: 2026-12-15T14:31:37.330921+00:00
+    choice:
+    - live-wait
+    note: |-
+      Still waiting for a full day of uptime on `v0.16.18` before the after-install check (re-asked by `STD-978` when `step lotar` moved from `d55b6e186` to `610247341`; see `DEV-1387` #8/#11, `INBOX-3791`, `docs/decisions/2026-11-29-done-means-live.md`).
+
+      - `v0.16.18` went live on `2026-12-14 ~22:30Z` (`DEV-1387` #8); current time is `2026-12-15 ~14:32Z` (~16 h uptime), so the 24-hour footprint check (< 400 MB after a day) cannot be verified until after `2026-12-15 22:30Z`.
+      - Re-parked as `Blocked` (`waits`, due `2026-12-15`, assignee cleared) until after `2026-12-15 22:30Z`.
+- date: 2026-12-15T16:31:26.967436+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `98a710f85`, `step lotar` at `e579411e7`.'
+- date: 2026-12-15T16:31:27.534502+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-15T16:32:47.412424+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Still waiting for a full day of uptime on `v0.16.18` before the after-install check (re-asked due to `STD-978` when `step lotar` moved from `610247341` to `e579411e7`; see `DEV-1387` #8/#11/#14, `INBOX-3796`, `docs/decisions/2026-11-29-done-means-live.md`).
+
+    - `v0.16.18` went live on `2026-12-14 ~22:30Z` (`DEV-1387` #8); current time is `2026-12-15 ~16:32Z` (~18 h uptime), so the 24-hour footprint check (< 400 MB after a day) cannot be verified until after `2026-12-15 22:30Z`.
+    - Re-parked as `Blocked` (`waits`, due `2026-12-15`, assignee cleared) until after `2026-12-15 22:30Z`.
+  answer:
+    to: 2026-12-15T16:31:27.534502+00:00
+    choice:
+    - live-wait
+    note: |-
+      Still waiting for a full day of uptime on `v0.16.18` before the after-install check (re-asked due to `STD-978` when `step lotar` moved from `610247341` to `e579411e7`; see `DEV-1387` #8/#11/#14, `INBOX-3796`, `docs/decisions/2026-11-29-done-means-live.md`).
+
+      - `v0.16.18` went live on `2026-12-14 ~22:30Z` (`DEV-1387` #8); current time is `2026-12-15 ~16:32Z` (~18 h uptime), so the 24-hour footprint check (< 400 MB after a day) cannot be verified until after `2026-12-15 22:30Z`.
+      - Re-parked as `Blocked` (`waits`, due `2026-12-15`, assignee cleared) until after `2026-12-15 22:30Z`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23f07ad2d95c7b19cd7bbb491d109e9f60421b29bbfe034d5f49712d1181c1d4
 releases:
@@ -326,4 +404,48 @@ history:
   - field: tags
     old: backend, health, live-pending
     new: backend, health, live-pending, waits
+- at: 2026-12-15T14:31:37.884202+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-15T14:31:38.179539+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-15T14:33:46.310687+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-15T14:34:03.331629+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-15T16:31:27.924848+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-15T16:31:28.693421+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-15T16:33:43.751518+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-15T16:34:14.592042+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
 fix_provider: claude

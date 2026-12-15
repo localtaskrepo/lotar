@@ -1,0 +1,138 @@
+title: 'Test task_lock_contention_is_a_retryable_client_error fails on main: job registry waited for under a task lock'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-15T16:15:53.325981+00:00
+modified: 2026-12-15T16:34:30.106562+00:00
+relationships:
+  related:
+  - DEV-1407
+comments:
+- date: 2026-12-15T16:28:37.549791+00:00
+  author: claude
+  text: |-
+    Fixed: the test held the task lock on its own thread, so it failed only inside a T3 thread. No production code waits for the registry under a lock.
+
+    - Cause: with `T3CODE_THREAD_ID` set, `posting_job` (`crates/lotar-tasks/src/services/task_service.rs:3036`) reads the job registry. It runs before `mutate_task`, outside the lock. The test took the lock on the same thread to fake a second writer, so `check_no_storage_lock` fired.
+    - Not from today's commits: `env -u T3CODE_THREAD_ID` passes on unchanged main. CI and harnessmux jobs don't set it.
+    - Fix: `crates/lotar-lib/tests/dev58_typed_error_mapping_test.rs` takes the lock on a spawned thread, the way another writer would hold it. It still returns 400 "still busy after 2 seconds".
+    - No overlap with main (`git merge-tree` clean).
+  report:
+    commits:
+    - hash: a1a7c0aa9
+      what: test takes the task lock on another thread
+    checks:
+    - command: cargo nextest run -E 'test(task_lock_contention_is_a_retryable_client_error)'
+      result: passed
+      reason: with and without T3CODE_THREAD_ID
+    - command: cargo nextest run -E 'binary(integration) and test(dev58_)'
+      result: passed
+    - command: cargo clippy -p lotar-lib --tests -- -D warnings
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: one test file changed; rustfmt and clippy ran
+    - command: merge check (lint:agent, test:agent, smoke)
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261215T161554.346Z-6
+- date: 2026-12-15T16:34:21.657353+00:00
+  author: antigravity
+  text: |-
+    Review: passed — `a1a7c0aa9` fixes the test-only lock ownership bug without weakening the lock assertion.
+
+    - Verified `crates/lotar-tasks/src/services/task_service.rs` (`posting_job` at lines 1109, 1189; `running_job_id` at line 1502): all job-registry lookups run outside `mutate_task` / `MultiFileTransaction`, before any task or sprint lock is acquired.
+    - Verified `crates/lotar-core/src/storage/safety.rs` (`StorageLock::drop`, lines 96-109): moving the `StorageLock` from the spawned thread back to the test thread keeps the OS lock held while leaving the test thread's `HELD_LOCKS` empty, matching `crates/lotar-agent/src/services/automation_service.rs:5246`.
+    - Worktree setup (`node ~/Development/standards/scripts/worktree.ts create`) succeeded; reran the targeted nextest, clippy (retried outside sandbox due to `sccache`), and `rustfmt --check` checks — all passed.
+    - No findings and no follow-up tickets filed.
+  report:
+    checks:
+    - command: T3CODE_THREAD_ID=test-thread cargo nextest run -E 'test(task_lock_contention_is_a_retryable_client_error)'
+      result: passed
+    - command: env -u T3CODE_THREAD_ID cargo nextest run -E 'test(task_lock_contention_is_a_retryable_client_error)'
+      result: passed
+    - command: T3CODE_THREAD_ID=test-thread cargo nextest run --no-tests=fail -E 'binary(integration) and test(dev58_)'
+      result: passed
+    - command: cargo clippy -p lotar-lib --tests -- -D warnings
+      result: passed
+    - command: rustfmt --check --edition 2024 crates/lotar-lib/tests/dev58_typed_error_mapping_test.rs
+      result: passed
+  job: job-20261215T162851.525Z-8
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac71b9a237b5d63004c7968b497621400dc6feeb72e3445a86cc24ee6735d36af
+description: |-
+  Found by the fresh-credits session (STD-404) running the merge checks in the main checkout at 610247341 (DEV-1407, 2026-12-15).
+
+  ## Found
+  - `cargo nextest run -E 'test(task_lock_contention_is_a_retryable_client_error)'` fails 3 of 3 runs: panic at crates/lotar-core/src/storage/safety.rs:128, "waiting for the job registry runs while this thread holds .../.tasks/TP/.task.lock" (check_no_storage_lock, called from crates/lotar-agent/src/services/agent_job_service/registry.rs:29).
+  - The full merge check (npm run -s lint:agent && npm run -s test:agent && npm run -s smoke) stops there, so every lotar merge fails until this is fixed. Likely from one of today's commits (610247341 DEV-1407, d55b6e186, 40fc4f432); bisect them.
+
+  ## Check
+  cargo nextest run -E 'test(task_lock_contention_is_a_retryable_client_error)', then the merge check.
+
+  ## Done when
+  - [ ] The test passes and no code path waits for the job registry while it holds a task or sprint lock (fix the caller, not the assertion).
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: fresh-credits:test-lock-contention
+history:
+- at: 2026-12-15T16:15:53.933657+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1407"]}'
+- at: 2026-12-15T16:15:54.163106+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-15T16:26:46.184057+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-15T16:26:47.506872+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac71b9a237b5d63004c7968b497621400dc6feeb72e3445a86cc24ee6735d36af
+- at: 2026-12-15T16:28:37.388243+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-15T16:28:51.323679+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-15T16:34:21.970742+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-15T16:34:30.106562+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff
+fix_provider: claude

@@ -1,15 +1,16 @@
 title: A t3 job that waits for an answer hands an agent-filed ticket to its agent reporter, where nobody sees it
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-15T14:06:21.428346+00:00
-modified: 2026-12-15T14:19:41.810511+00:00
+modified: 2026-12-15T16:15:53.933377+00:00
 relationships:
   related:
   - DEV-1405
   - DEV-1408
+  - DEV-1406
+  - DEV-1409
 comments:
 - date: 2026-12-15T14:11:40.986896+00:00
   author: claude
@@ -64,8 +65,47 @@ comments:
       reason: left to merge
     next: Merge agent/DEV-1407
   job: job-20261215T141158.284Z-3
+- date: 2026-12-15T14:31:58.911481+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1407` is in `main`.
+
+    - Rebase onto `main` changed nothing (`682d748019f9`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `682d748019f9`: https://github.com/localtaskrepo/lotar/actions/runs/49561661084
+    - Fast-forwarded `main` to `682d748019f9`
+    - Amended the pending `.tasks` changes into the merged commit: `610247341a82`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[comms:waiting-thread-handback]`
+  report:
+    commits:
+    - hash: '610247341'
+      what: DEV-1407 A t3 job that waits for an answer hands an agent-filed ticket to its agent reporter, where nobody sees it
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49561661084'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49561661084'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49561661084'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-15T14:36:47.495185+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.19, whose release ticket DEV-1406 runs the live check.
+  report:
+    commits:
+    - hash: 610247341a82396f3dbb2407597e7b2caeaaf8ba
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.19 (DEV-1406)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2401c70fbfffd59e4bd6b021e874615045d679fea636ec86b828c033aba4fedd
+releases:
+- 33
 description: |-
   Found by the daily communication review (standards STD-17, 2026-12-15).
 
@@ -136,4 +176,48 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-15T14:32:00.499161+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-15T14:36:46.857441+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#33'
+- at: 2026-12-15T14:36:47.630970+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1406"]}'
+- at: 2026-12-15T14:36:48.102803+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-15T14:36:49.926966+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-15T14:36:56.040616+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-15T14:36:56.528966+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
+- at: 2026-12-15T16:15:53.933377+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1409"]}'
 fix_provider: claude

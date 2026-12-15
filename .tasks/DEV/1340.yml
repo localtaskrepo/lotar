@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-11T20:10:14.739499+00:00
-modified: 2026-12-14T18:09:53.411468+00:00
+modified: 2026-12-15T16:15:10.190332+00:00
 due_date: 2026-12-16
 relationships:
   depends_on:
@@ -21,6 +21,7 @@ relationships:
   - DEV-1386
   - DEV-1388
   - DEV-1397
+  - DEV-1406
   parent: DEV-1335
 comments:
 - date: 2026-12-11T21:05:02.586771+00:00
@@ -475,3 +476,8 @@ history:
   - field: due_date
     old: 2026-12-13
     new: 2026-12-16
+- at: 2026-12-15T16:15:10.190332+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1406"]}'

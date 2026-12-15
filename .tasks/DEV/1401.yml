@@ -1,6 +1,71 @@
 title: Group by select drop down option shows placeholder text on board view
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: mallox
+assignee: mallox
 created: 2026-12-14T20:38:12.356325+00:00
+modified: 2026-12-15T16:15:13.634843+00:00
+comments:
+- date: 2026-12-15T16:11:40.570092+00:00
+  author: claude
+  text: 'Queued for @fix by the fresh-credits session (STD-404): agent work nobody ran; the pipeline test for this repo (fix, review, merge).'
+- date: 2026-12-15T16:15:00.013435+00:00
+  author: claude
+  text: |-
+    Could not reproduce: the Group by select shows its real options everywhere I looked
+
+    - Ticket has no description; its T3 thread `d834978d…` is no longer available
+    - Live board (`lotar.pyxzl.net/boards?project=DEV`, synthwave dark, 1440 px): value `none`, options `None, Assignee, Priority, Type, Parent, finding, finding_seen`; text color matches the other controls
+    - Seeded demo board on v0.16.18, desktop 1280 px and phone 390 px (Group by in the filter panel's View options): same, no placeholder text
+    - Code (`view/pages/Board.vue:74-84`, `view/styles.css:489`): no placeholder option or placeholder styling on this select
+    - Need: which page/width/theme/browser, and what text shows
+  job: job-20261215T161141.959Z-5
+- date: 2026-12-15T16:15:01.357510+00:00
+  author: claude
+  text: |-
+    Group by shows placeholder text: I can't reproduce it. What do you see?
+
+    Options:
+    - none-label: The selected 'None' reads like a placeholder; rename it (e.g. 'No grouping') (recommended)
+    - open-list: The open dropdown list shows faint/placeholder-like text (say which browser and theme)
+    - other: Something else (describe page, width, steps)
+  question:
+    options:
+    - key: none-label
+      label: The selected 'None' reads like a placeholder; rename it (e.g. 'No grouping')
+    - key: open-list
+      label: The open dropdown list shows faint/placeholder-like text (say which browser and theme)
+    - key: other
+      label: Something else (describe page, width, steps)
+    recommended: none-label
+  job: job-20261215T161141.959Z-5
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d83b082700096b28d7a89deb005d38ee494517527fedf90cf09dfc40cb7567
+history:
+- at: 2026-12-15T16:11:41.695536+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-15T16:12:53.184601+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-15T16:12:54.645771+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d83b082700096b28d7a89deb005d38ee494517527fedf90cf09dfc40cb7567
+- at: 2026-12-15T16:15:13.634843+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+fix_provider: claude
