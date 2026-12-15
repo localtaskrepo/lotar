@@ -2,7 +2,8 @@
 //! still passes or blocks. Only the job's own comments count: not a pass
 //! from before the job nor one another process posts under the same name
 //! while it runs, nor a job's comment someone else edited, and a verdict
-//! word running on into a sentence is none. A failed review only blocks.
+//! word running on into a sentence is none. A failed review only blocks,
+//! also one that stalls past its timeout after its comment (DEV-1372).
 #![cfg(unix)]
 
 use crate::common;
@@ -21,6 +22,8 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
             lotar.display()
         )
     };
+    // A reviewer that comments, then goes silent past its stall timeout.
+    let staller = |name: &str, text: &str| format!("{}    stall_timeout_seconds: 1\n", reviewer(name, "", text, "; sleep 30"));
     // A rule the reviewer runs hands the ticket on while the job runs.
     let hand_on = format!("; \"{}\" automation run \"Hand on\" --select \"id:$LOTAR_TICKET_ID\"", lotar.display());
     // Another process turns the reviewer's progress note into a pass.
@@ -28,7 +31,7 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
     std::fs::write(
         fixtures.tasks_root.join("config.yml"),
         format!(
-            "default:\n  project: REV\nissue:\n  states: [Todo, InProgress, Reviewing, Done]\nagents:\n{}{}{}{}{}{}{}{}{}{}{}",
+            "default:\n  project: REV\nissue:\n  states: [Todo, InProgress, Reviewing, Done]\nagents:\n{}{}{}{}{}{}{}{}{}{}{}{}{}",
             reviewer("review-pass", "", "**Review: passed**", ""),
             reviewer("review-block", "", "Review: blocking, the test is missing", ""),
             reviewer("review-quiet", "", "Looked at the branch", ""),
@@ -42,6 +45,8 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
             // Failed reviews: a blocking comment sends the work back, a pass doesn't merge.
             reviewer("review-block-fail", "", "Review: blocking", "; exit 1"),
             reviewer("review-pass-fail", "", "Review: passed", "; exit 1"),
+            staller("review-block-stall", "Review: blocking"),
+            staller("review-pass-stall", "Review: passed"),
         ),
     )
     .unwrap();
@@ -67,9 +72,21 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
         cmd
     };
     let ok = |out: std::process::Output| assert!(out.status.success(), "{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-    for title in
-        ["passed", "blocking", "older pass", "pass by another process", "checker", "vague", "hyphen", "handed on", "edited", "block, failed", "pass, failed"]
-    {
+    for title in [
+        "passed",
+        "blocking",
+        "older pass",
+        "pass by another process",
+        "checker",
+        "vague",
+        "hyphen",
+        "handed on",
+        "edited",
+        "block, failed",
+        "pass, failed",
+        "block, stalled",
+        "pass, stalled",
+    ] {
         ok(cmd().args(["add", title, "--status", "Reviewing"]).output().unwrap());
     }
     // An earlier job's pass, by the same reviewer.
@@ -87,10 +104,12 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
         ("REV-9", "review-edited"),
         ("REV-10", "review-block-fail"),
         ("REV-11", "review-pass-fail"),
+        ("REV-12", "review-block-stall"),
+        ("REV-13", "review-pass-stall"),
     ] {
         // A failed job's `--wait` exits non-zero: its end rules ran all the same.
         let out = cmd().args(["agent", "run", ticket, "review", "--agent", agent, "--wait"]).output().unwrap();
-        if !agent.ends_with("-fail") {
+        if !agent.ends_with("-fail") && !agent.ends_with("-stall") {
             ok(out);
         }
     }
@@ -126,4 +145,11 @@ fn a_review_jobs_own_verdict_comment_counts_as_its_tag() {
     let pass_failed = show("REV-11");
     assert_eq!(pass_failed["status"], "Reviewing", "{pass_failed}");
     assert!(tags(&pass_failed).is_empty(), "{pass_failed}");
+    // Stalled after its comment (DEV-1372): blocking sends the work back, a pass doesn't merge.
+    let block_stalled = show("REV-12");
+    assert_eq!((block_stalled["status"].as_str(), block_stalled["assignee"].as_str()), (Some("InProgress"), Some("fixer")), "{block_stalled}");
+    assert_eq!(tags(&block_stalled), vec!["review-blocked".to_string()], "{block_stalled}");
+    let pass_stalled = show("REV-13");
+    assert_eq!(pass_stalled["status"], "Reviewing", "{pass_stalled}");
+    assert!(tags(&pass_stalled).is_empty(), "{pass_stalled}");
 }

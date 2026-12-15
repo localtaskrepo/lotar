@@ -1,12 +1,14 @@
-title: Release v0.16.20
+title: Release v0.17.0
 status: Todo
 priority: Medium
 type: Chore
 reporter: claude
 assignee: mallox
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-15T20:34:45.799872+00:00
+modified: 2026-12-15T20:50:32.473407+00:00
 relationships:
+  depends_on:
+  - DEV-1412
   related:
   - DEV-1406
   - DEV-1142
@@ -14,6 +16,7 @@ relationships:
   - DEV-1409
   - DEV-1411
   - DEV-1405
+  - DEV-1412
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -24,15 +27,15 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
 releases:
-- 34
+- 21
 description: |-
-  Ship the next LoTaR patch release with `.github/skills/release/SKILL.md`, with `docs/release-guide.md` as the reference. Comment each step's result here.
+  Ship the first weekly stable LoTaR release, 0.17.0, by promoting a next build, with `.github/skills/release/SKILL.md` (DEV-1412: weekly stable, owner 2026-12-15), with `docs/release-guide.md` as the reference. Comment each step's result here.
 
-  - The fixes are on `main`: the tickets waiting for this one and the ones in the 0.16.20 record (`lotar release show 0.16.20`); add the tickets merged since `v0.16.19` that are in no release.
-  - Bump the workspace version, the five `=X.Y.Z` pins and Cargo.lock, with the local checks the skill names (owner 2026-12-07, "CI only (Recommended)", DEV-1152: QA in CI, smoke included, replaces the local lint, test and smoke). Commit and push to `main`.
-  - Wait for the Quality Assurance run on that commit to succeed, then push the signed tag `v0.16.20` and `lotar release release 0.16.20`. Every Release workflow job must succeed.
-  - `brew upgrade lotar`; check `lotar --version` and the Developer ID signature. Live-check each shipped ticket (DEV-1142): commit in the tag, its "Done when" works in the installed lotar, one comment line each; a failure gets a `--finding live:<ID>` ticket.
-  - Close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
+  - Pick the build: the newest `v0.17.0-next.N` that ran on this Mac a day without a new finding. Until DEV-1412 is merged and this Mac runs `lotar-next`, there is none: wait.
+  - What it ships: `lotar release show 0.17.0`; add the tickets merged since `v0.16.19` that are in no release. Each one's commit is in the build.
+  - Push the signed tag `v0.17.0` on that build's commit, then `lotar release release 0.17.0`. Every Release workflow job must succeed; Verify Homebrew Install for 0.17.0.
+  - Live-check each shipped ticket (DEV-1142) in the installed lotar-next: one comment line each; a failure gets a `--finding live:<ID>` ticket.
+  - Bump main to 0.18.0 on this ticket's branch (its merge lands it), close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
 
   Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
 history:
@@ -93,3 +96,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1405"]}'
+- at: 2026-12-15T20:50:31.343110+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#34'
+    new: '#21'
+- at: 2026-12-15T20:50:31.799708+00:00
+  actor: claude
+  changes:
+  - field: title
+    old: Release v0.16.20
+    new: Release v0.17.0
+  - field: description
+    new: +6 -6 lines
+- at: 2026-12-15T20:50:32.134837+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412"]}'
+- at: 2026-12-15T20:50:32.473407+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1412"]}'

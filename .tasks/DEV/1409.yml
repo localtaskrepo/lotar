@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-15T16:15:53.325981+00:00
-modified: 2026-12-15T18:08:40.698941+00:00
+modified: 2026-12-15T20:50:31.214547+00:00
 relationships:
   related:
   - DEV-1407
@@ -101,7 +101,7 @@ comments:
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac71b9a237b5d63004c7968b497621400dc6feeb72e3445a86cc24ee6735d36af
 releases:
-- 34
+- 21
 description: |-
   Found by the fresh-credits session (STD-404) running the merge checks in the main checkout at 610247341 (DEV-1407, 2026-12-15).
 
@@ -213,4 +213,10 @@ history:
   - field: tags
     old: health, small-diff, live-closing
     new: health, small-diff
+- at: 2026-12-15T20:50:31.214547+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#34'
+    new: '#21'
 fix_provider: claude

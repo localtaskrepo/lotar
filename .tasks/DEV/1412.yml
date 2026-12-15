@@ -5,9 +5,16 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-15T20:40:56.831494+00:00
+modified: 2026-12-15T20:50:38.062956+00:00
+relationships:
+  blocks:
+  - DEV-1410
+  related:
+  - DEV-1410
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
+releases:
+- 21
 description: |-
   ## Why
   v0.16.0 to v0.16.19 took 20 days (472 commits): every ticket with "After the install" checks needs a release so `brew upgrade lotar` puts it on the owner's Mac. So each fix that needs a live check reaches users too. Split delivery to this Mac from shipping to users.
@@ -42,3 +49,18 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
+- at: 2026-12-15T20:50:32.134996+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-15T20:50:32.473589+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1410"]}'
+- at: 2026-12-15T20:50:38.062956+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#21'

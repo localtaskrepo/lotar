@@ -5,7 +5,7 @@ type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-13T06:42:36.349583+00:00
-modified: 2026-12-15T20:18:25.000647+00:00
+modified: 2026-12-15T20:50:41.651723+00:00
 relationships:
   depends_on:
   - DEV-1356
@@ -73,6 +73,33 @@ comments:
       reason: merge runs the full suites
     next: Merge agent lands agent/DEV-1375
   job: job-20261215T194902.858Z-8
+- date: 2026-12-15T20:50:40.024668+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1375` is in `main`.
+
+    - Rebased `agent/DEV-1375` onto `main` (`948d6ce2841c`): `aa9be4e5703c`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `aa9be4e5703c`: https://github.com/localtaskrepo/lotar/actions/runs/49641961674
+    - Fast-forwarded `main` to `aa9be4e5703c`
+    - Amended the pending `.tasks` changes into the merged commit: `c879f1918725`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[agent:review-verdict-kept-job-end]`
+  report:
+    commits:
+    - hash: c879f1918
+      what: DEV-1375 Replay a review's comment verdict when its ticket was unreadable at job end
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49641961674'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49641961674'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49641961674'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A17d8ffd54f45c3f85876b601513958e288e74d3efc6c8d3a8fa74c552bed545b
 description: |-
@@ -82,6 +109,8 @@ description: |-
   - [ ] A completed review with a job-stamped verdict comment gets the corresponding tag when its kept job end is replayed, before matching end rules.
   - [ ] A regression saves a review end while the ticket is unreadable, restores the ticket with its own verdict comment, and verifies that replay takes the verdict path.
   - [ ] Failed jobs cannot gain a pass from replay, and reassigned tickets still skip end rules.
+tags:
+- live-pending
 custom_fields:
   finding: agent:review-verdict-kept-job-end
 history:
@@ -141,4 +170,10 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-15T20:50:41.651723+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
 fix_provider: claude

@@ -718,6 +718,11 @@ pub(super) fn end_unfinished_job(job_id: &str, ticket_id: &str, message: &str, p
     drop(registry);
     let event = if paused { AutomationEvent::JobPaused } else { AutomationEvent::JobFailed };
     let job_context = job_context_for(job_id).map(|context| AutomationJobContext { pause: opened.map(|reason| reason.as_str().to_string()), ..context });
+    // A review that stalled after its blocking comment still sends the work
+    // back (DEV-1372); a failed one never passes from its comment.
+    if !paused {
+        tag_verdict_from_comment(job_id, ticket_id, tasks_dir, job_context.as_ref(), false);
+    }
     apply_job_end_rules(job_id, ticket_id, tasks_dir, event, job_context);
 }
 

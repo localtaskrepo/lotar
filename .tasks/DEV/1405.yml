@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-14T21:46:59.848138+00:00
-modified: 2026-12-15T20:34:51.988473+00:00
+modified: 2026-12-15T20:50:31.091691+00:00
 relationships:
   related:
   - DEV-1407
@@ -216,7 +216,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b57b183327ce2ceea1bffebeeec0b8e780481b903f3abc1962acc2af7336b7a
 releases:
-- 34
+- 21
 description: |-
   Found in STD-988 (archive Done tickets after 30 days in every repo). lotar 0.16.17, reproduced in an empty folder:
 
@@ -408,4 +408,10 @@ history:
   - field: tags
     old: live-closing
     new: ''
+- at: 2026-12-15T20:50:31.091691+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#34'
+    new: '#21'
 fix_provider: claude
