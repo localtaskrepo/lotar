@@ -1,11 +1,11 @@
 title: Snappier web UI and a clearer Agents page
-status: Todo
+status: Done
 priority: High
 type: Epic
 reporter: claude
 assignee: '@fix'
 created: 2026-12-12T19:31:49.730858+00:00
-modified: 2026-12-13T00:04:50.991543+00:00
+modified: 2026-12-14T22:42:48.850272+00:00
 relationships:
   related:
   - DEV-1208
@@ -26,6 +26,9 @@ comments:
 - date: 2026-12-12T19:31:50.789521+00:00
   author: automation
   text: 'No @fix job: DEV-1358 is an Epic: it groups child tickets, and lotar starts no agent job for it.'
+- date: 2026-12-14T22:42:48.850272+00:00
+  author: automation
+  text: 'All children are finished, so this epic is Done: DEV-1359 (Done), DEV-1360 (Done), DEV-1361 (Done), DEV-1362 (Done), DEV-1363 (Done), DEV-1364 (Done), DEV-1365 (Done), DEV-1366 (Done), DEV-1367 (Done), DEV-1373 (Done).'
 description: |-
   The owner, 2026-12-12: "today we should anyway do a general performance review of the UI and see if we can't make it also feel snappier and more responsive", starting with the agents page. He chose "File all four" for the plan below (2026-12-12).
 
@@ -102,3 +105,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"children":["DEV-1373"]}'
+- at: 2026-12-14T22:42:48.057335+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Todo
+    new: Done

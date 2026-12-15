@@ -1,0 +1,16 @@
+title: Waiting T3 thread hand-back asks in prose without options, tripping repos.ts ask check
+status: Todo
+priority: Low
+type: Bug
+reporter: antigravity
+created: 2026-12-15T14:19:14.295972+00:00
+relationships:
+  related:
+  - DEV-1407
+description: |-
+  Found during review of DEV-1407.
+
+  In `crates/lotar-agent/src/services/agent_job_service/run.rs:889-896`, `hand_back_waiting_job` hands a waiting T3 thread on an agent-filed ticket to the current user (status `HelpNeeded`) and appends a plain prose comment ending in `?`. That satisfies `repos.ts`'s `question` check, but `repos.ts`'s `ask` check (standards `scripts/repos.ts:1834-1853`) flags any `HelpNeeded` ticket assigned to the owner whose last comment asks in prose without a structured question comment (options to click).
+
+  Done when:
+  - `hand_back_waiting_job` posts a structured question comment (with clickable options, e.g. answered in T3 vs restart) when handing a waiting ticket to the owner, or `repos.ts`'s `ask` check explicitly allows the T3 waiting-thread hand-back comment; with a test.

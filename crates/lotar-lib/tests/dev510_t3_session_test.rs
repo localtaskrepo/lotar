@@ -199,6 +199,22 @@ fn a_thread_that_waits_for_an_answer_hands_the_ticket_back_with_its_link() {
     assert!(harness.linked());
 }
 
+/// DEV-1407: DEV-1405, filed by `claude`, waited on `claude` for 15 hours, where no queue and no person saw it. A
+/// reporter that is an agent hands the waiting ticket to the person whose lotar runs the job, with a question.
+#[test]
+fn a_waiting_thread_on_an_agent_filed_ticket_goes_to_the_person_running_lotar() {
+    let harness = harness();
+    let update = lotar::api_types::TaskUpdate { reporter: Some("claude".into()), ..Default::default() };
+    TaskService::update(&mut harness.fixtures.create_storage(), "TEST-1", update).unwrap();
+    harness.show("running", "\"r1\"", 1, "Which one?");
+    harness.command().env("LOTAR_DEFAULT_REPORTER", "person").assert().failure();
+    let task = harness.task();
+    assert_eq!(task.status.as_str(), "HelpNeeded");
+    assert_eq!(task.assignee.as_deref(), Some("person"));
+    let last = task.comments.last().map(|comment| comment.text.as_str()).unwrap_or_default();
+    assert!(last.starts_with(&format!("The t3 session waits for an answer: {LINK}")) && last.ends_with('?'), "{last}");
+}
+
 #[test]
 fn a_taken_over_t3_job_ends_with_the_threads_run_without_a_second_turn() {
     let (harness, job) = take_over(false, false, false);

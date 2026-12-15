@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-14T21:55:38.933835+00:00
+modified: 2026-12-14T22:38:36.767339+00:00
 relationships:
   related:
   - DEV-1359
@@ -518,7 +518,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8d8c01de4212727eab7bc9e3709c39ee84e9e9756354eac8fa7a55d34b34d09
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab9b49451033834060087512c8d0841f13f4280e2943820080409dd62504b7036
 releases:
-- 32
+- 33
 description: |-
   Found by DEV-1359 on standards: the Insights page asks `/api/tasks/list?include=history` for the whole project, 5.2 MB at 1280 and 390 px, and computes every chart in the browser. First data shows quickly (a loader, then 1.8-2.4 s to settle), but the transfer dominates on a phone.
 
@@ -1096,4 +1096,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1363"]}'
+- at: 2026-12-14T22:38:36.581335+00:00
+  actor: claude
+  changes:
+  - field: releases
+    old: '#32'
+- at: 2026-12-14T22:38:36.767339+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#33'
 fix_provider: claude

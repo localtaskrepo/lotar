@@ -1,11 +1,11 @@
 title: A review job's own 'Review:' comment counts as its verdict when the reviewer forgot the tag
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-12T19:12:35.306924+00:00
-modified: 2026-12-14T20:32:57.534123+00:00
+modified: 2026-12-14T22:41:42.831020+00:00
 relationships:
   depends_on:
   - DEV-1392
@@ -592,6 +592,30 @@ comments:
 - date: 2026-12-14T19:16:37.752193+00:00
   author: automation
   text: Merged. Waiting for DEV-1392 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-14T22:38:49.898867+00:00
+  author: claude
+  text: 'Live on v0.16.18 (2026-12-14): the verdict code is in the installed binary, but no review job has ended on 0.16.18 yet, so the first real review''s verdict is still to check. Also pending: standards configs/lotar/automation.yml and review prompts using the new form (a standards ticket).'
+- date: 2026-12-14T22:41:40.741346+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `2cf6d271c`, `step lotar` at `d55b6e186`.'
+- date: 2026-12-14T22:41:41.415796+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A864534ecf9712ded46b158494368abc133624d18b9148f99568d84a57a1afa3c
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A355bdb30f1d896baeb68d060de063cf306d4188a7901f67fd17ee893e28edb02
@@ -984,4 +1008,16 @@ history:
   changes:
   - field: releases
     new: '#32'
+- at: 2026-12-14T22:41:42.027391+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-14T22:41:42.831020+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
 fix_provider: claude

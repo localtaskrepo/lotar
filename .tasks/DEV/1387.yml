@@ -1,11 +1,11 @@
 title: lotar serve keeps ~320 MB of freed malloc memory after a 1.2 GB peak (standards server)
-status: Merging
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T18:53:27.319632+00:00
-modified: 2026-12-14T20:32:57.715517+00:00
+modified: 2026-12-14T22:44:42.584067+00:00
+due_date: 2026-12-15
 relationships:
   depends_on:
   - DEV-1390
@@ -124,6 +124,50 @@ comments:
 - date: 2026-12-13T22:26:44.933021+00:00
   author: automation
   text: Merged. Waiting for DEV-1392 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-14T22:38:49.499357+00:00
+  author: claude
+  text: 'Live on v0.16.18 (2026-12-14 ~22:30Z): standards server 425 MB footprint at 2 min uptime; a burst of 10 parallel tasks/list + 10 export requests peaked at 495 MB and fell back to 301 MB. Still pending: under 400 MB after a day (check ~2026-12-15 22:30Z).'
+- date: 2026-12-14T22:41:53.901699+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `98a710f85`, `step lotar` at `d55b6e186`.'
+- date: 2026-12-14T22:41:54.143804+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-14T22:43:40.631407+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Waiting for a full day of uptime on `v0.16.18` before the after-install check (same as `DEV-1388` #7/#12/#16 and `DEV-1386` #9-#28; `docs/decisions/2026-11-29-done-means-live.md`).
+
+    - `v0.16.18` went live on `2026-12-14 ~22:30Z` (`DEV-1387` #8): 425 MB at 2 min uptime, burst of 10 parallel `tasks/list` + 10 `export` peaked at 495 MB and fell back to 301 MB.
+    - Remaining Done when criterion requires standards server footprint under 400 MB after a day, so recheck after `2026-12-15 22:30Z`.
+    - Parked as `Blocked` with tag `waits` and due `2026-12-15` (assignee cleared) until the 24-hour check can run.
+  answer:
+    to: 2026-12-14T22:41:54.143804+00:00
+    choice:
+    - live-wait
+    note: |-
+      Waiting for a full day of uptime on `v0.16.18` before the after-install check (same as `DEV-1388` #7/#12/#16 and `DEV-1386` #9-#28; `docs/decisions/2026-11-29-done-means-live.md`).
+
+      - `v0.16.18` went live on `2026-12-14 ~22:30Z` (`DEV-1387` #8): 425 MB at 2 min uptime, burst of 10 parallel `tasks/list` + 10 `export` peaked at 495 MB and fell back to 301 MB.
+      - Remaining Done when criterion requires standards server footprint under 400 MB after a day, so recheck after `2026-12-15 22:30Z`.
+      - Parked as `Blocked` with tag `waits` and due `2026-12-15` (assignee cleared) until the 24-hour check can run.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23f07ad2d95c7b19cd7bbb491d109e9f60421b29bbfe034d5f49712d1181c1d4
 releases:
@@ -148,6 +192,7 @@ tags:
 - backend
 - health
 - live-pending
+- waits
 custom_fields:
   finding: live:DEV-1386-memory
 history:
@@ -250,4 +295,35 @@ history:
   changes:
   - field: releases
     new: '#32'
+- at: 2026-12-14T22:41:54.486717+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-14T22:41:54.914512+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-14T22:44:08.932099+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-14T22:44:25.156202+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-14T22:44:42.584067+00:00
+  actor: triage
+  changes:
+  - field: due_date
+    new: 2026-12-15
+  - field: tags
+    old: backend, health, live-pending
+    new: backend, health, live-pending, waits
 fix_provider: claude

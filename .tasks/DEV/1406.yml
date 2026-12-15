@@ -1,0 +1,66 @@
+title: Release v0.16.19
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+assignee: mallox
+created: 2026-12-14T22:38:26.131382+00:00
+modified: 2026-12-14T22:42:38.949443+00:00
+relationships:
+  blocks:
+  - DEV-1386
+  related:
+  - DEV-1142
+  - DEV-1152
+  - DEV-1392
+  - DEV-1404
+  - DEV-1403
+  - DEV-1363
+releases:
+- 33
+description: |-
+  Ship the next LoTaR patch release with `.github/skills/release/SKILL.md`, with `docs/release-guide.md` as the reference. Comment each step's result here.
+
+  - The fixes are on `main`: the tickets waiting for this one and the ones in the 0.16.19 record (`lotar release show 0.16.19`); add the tickets merged since `v0.16.18` that are in no release.
+  - Bump the workspace version, the five `=X.Y.Z` pins and Cargo.lock, with the local checks the skill names (owner 2026-12-07, "CI only (Recommended)", DEV-1152: QA in CI, smoke included, replaces the local lint, test and smoke). Commit and push to `main`.
+  - Wait for the Quality Assurance run on that commit to succeed, then push the signed tag `v0.16.19` and `lotar release release 0.16.19`. Every Release workflow job must succeed.
+  - `brew upgrade lotar`; check `lotar --version` and the Developer ID signature. Live-check each shipped ticket (DEV-1142): commit in the tag, its "Done when" works in the installed lotar, one comment line each; a failure gets a `--finding live:<ID>` ticket.
+  - Close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
+
+  Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
+history:
+- at: 2026-12-14T22:38:26.575767+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1142","DEV-1152"]}'
+- at: 2026-12-14T22:38:35.726168+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1386"]}'
+- at: 2026-12-14T22:38:36.912577+00:00
+  actor: claude
+  changes:
+  - field: releases
+    new: '#33'
+- at: 2026-12-14T22:38:42.393250+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T22:42:04.321209+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1404"]}'
+- at: 2026-12-14T22:42:16.858172+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1403"]}'
+- at: 2026-12-14T22:42:38.949443+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1363"]}'

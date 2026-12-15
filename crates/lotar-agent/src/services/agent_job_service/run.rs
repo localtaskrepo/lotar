@@ -868,7 +868,9 @@ pub(super) const WAITS_FOR_ANSWER: i32 = 2;
 /// The agent waits for an answer (a T3 Code thread's question): hand the
 /// ticket back to its reporter (status HelpNeeded where the project has it)
 /// with where to answer, and let the job fail, so `job_completed` rules
-/// don't treat it as done.
+/// don't treat it as done. A reporter that is an agent (`claude`,
+/// `automation`, a profile) picks nothing up: the ticket goes to the person
+/// whose lotar runs the job instead, with a question (DEV-1407).
 pub(super) fn hand_back_waiting_job(job_id: &str, ticket_id: &str, message: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) {
     let mut storage = Storage::new(tasks_dir);
     if let Ok(task) = TaskService::get(&storage, ticket_id, None) {
@@ -876,14 +878,38 @@ pub(super) fn hand_back_waiting_job(job_id: &str, ticket_id: &str, message: &str
         if let Ok(status) = crate::types::TaskStatus::parse_with_config("HelpNeeded", config) {
             patch.status = Some(status.to_string());
         }
-        patch.assignee = task.reporter.clone();
+        let reporter = task.reporter.clone().filter(|reporter| !reporter.trim().is_empty());
+        let person = match reporter {
+            Some(reporter) if is_agent_identity(&reporter, config) => {
+                crate::utils::identity::resolve_current_user(Some(tasks_dir)).filter(|user| !is_agent_identity(user, config)).map(|user| (reporter, user))
+            }
+            _ => None,
+        };
+        patch.assignee = person.as_ref().map(|(_, user)| user.clone()).or_else(|| task.reporter.clone());
+        let comment = match &person {
+            Some((reporter, _)) => {
+                format!("{message}\n\nIts reporter {reporter} is an agent, so the ticket comes to you: will you answer the thread in T3 Code?")
+            }
+            None => message.to_string(),
+        };
         let _ = TaskService::update_with_context(&mut storage, ticket_id, patch, crate::services::task_service::TaskUpdateContext::automation_disabled());
-        let _ = TaskService::add_comment_with_context(&mut storage, ticket_id, message, crate::services::task_service::CommentContext::automation());
+        let _ = TaskService::add_comment_with_context(&mut storage, ticket_id, &comment, crate::services::task_service::CommentContext::automation());
     }
     update_job(job_id, |state| {
         state.record.last_message = Some(message.to_string());
         record_and_emit(state, "agent_job_progress", Some(message.to_string()));
     });
+}
+
+/// An agent's name, not a person's: a runner (`claude`, `codex`), lotar's
+/// own `automation`, or an agent profile (`@fix`, `triage`).
+fn is_agent_identity(name: &str, config: &ResolvedConfig) -> bool {
+    let name = name.trim();
+    let bare = name.trim_start_matches('@');
+    name.starts_with('@')
+        || bare.eq_ignore_ascii_case("automation")
+        || crate::config::operations::AGENT_RUNNERS.iter().any(|runner| runner.eq_ignore_ascii_case(bare))
+        || config.agent_profiles.keys().any(|profile| profile.eq_ignore_ascii_case(bare))
 }
 
 /// Link the agent's session (a T3 Code thread) on the ticket, so the owner

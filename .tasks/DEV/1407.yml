@@ -1,0 +1,139 @@
+title: A t3 job that waits for an answer hands an agent-filed ticket to its agent reporter, where nobody sees it
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-15T14:06:21.428346+00:00
+modified: 2026-12-15T14:19:41.810511+00:00
+relationships:
+  related:
+  - DEV-1405
+  - DEV-1408
+comments:
+- date: 2026-12-15T14:11:40.986896+00:00
+  author: claude
+  text: |-
+    A waiting T3 thread on an agent-filed ticket now goes to the person running lotar, with a question.
+
+    - `crates/lotar-agent/src/services/agent_job_service/run.rs`: `hand_back_waiting_job` assigns the reporter only when it is a person; a reporter that is a runner (`claude`, `codex`), `automation` or an agent profile hands to the current user instead, and the comment ends with a question (keeps repos.ts' question check quiet).
+    - Test: `a_waiting_thread_on_an_agent_filed_ticket_goes_to_the_person_running_lotar` in `crates/lotar-lib/tests/dev510_t3_session_test.rs`; `docs/help/agent.md` says so.
+    - Approval cause: not the harness. The standards hook `global/hooks/approval.ts` asks for every `lotar task archive`, also in a scratch repro (`rm -rf $D; git init; ... task archive TST-1`). Filed STD-993 to let scratch workspaces through; a job prompt can't avoid it while repros need `archive`.
+    - DEV-1405: HelpNeeded on mallox with one question (approve in the thread, or restart @fix); STD-988 follows once it moves.
+    - No overlap with main (`git merge-tree` clean); 46 changed lines, so no small-diff.
+  report:
+    commits:
+    - hash: 682d74801
+      what: a waiting thread's ticket goes to the person running lotar when its reporter is an agent
+    checks:
+    - command: cargo nextest run --test integration -E test(/dev510_t3_session_test::/)
+      result: passed
+      reason: 13 of 13
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge; the owner answers DEV-1405's question (approve in the thread or restart @fix)
+  job: job-20261215T140622.451Z-2
+- date: 2026-12-15T14:19:25.275962+00:00
+  author: antigravity
+  text: |-
+    Review: passed — `682d74801` meets all "Done when" criteria cleanly; one minor follow-up filed as DEV-1408.
+
+    - Read commit `682d74801` (`crates/lotar-agent/src/services/agent_job_service/run.rs`, `crates/lotar-lib/tests/dev510_t3_session_test.rs`, `docs/help/agent.md`), `DEV-1405`, `AGENT_RUNNERS`, `identity.rs`, and standards `global/hooks/approval.ts` + `scripts/repos.ts`.
+    - Verified `is_agent_identity` covers runners (`claude`, `codex`, `antigravity`, ...), `automation`, `@`-prefixed profiles, and configured profile names (`triage` is in DEV config), and filters out agent identities from `resolve_current_user`.
+    - Verified `DEV-1405` is now `HelpNeeded` on `mallox` with an open question and thread link, and confirmed `global/hooks/approval.ts` gates every `lotar task archive` (STD-993).
+    - Reran `worktree.ts create`, `cargo build --bin lotar`, `dev510_t3_session_test` (13/13), and `npm run lint` (rerun outside sandbox due to `sccache` EPERM): all passed; worktree clean.
+    - Minor finding filed as DEV-1408: `hand_back_waiting_job` posts a prose question (`?`), which keeps `repos.ts`'s `question` check quiet but still trips its `ask` check (`scripts/repos.ts:1834-1853`) because there are no clickable options.
+  report:
+    checks:
+    - command: node /Users/mallox/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo build --bin lotar
+      result: passed
+      reason: rebuilt outside sandbox after sccache EPERM
+    - command: cargo nextest run --test integration -E 'test(/dev510_t3_session_test::/)'
+      result: passed
+      reason: 13 of 13, outside sandbox after sccache EPERM
+    - command: npm run lint
+      result: passed
+      reason: outside sandbox after sccache EPERM
+    - command: npm test
+      result: not_run
+      reason: left to merge
+    next: Merge agent/DEV-1407
+  job: job-20261215T141158.284Z-3
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2401c70fbfffd59e4bd6b021e874615045d679fea636ec86b828c033aba4fedd
+description: |-
+  Found by the daily communication review (standards STD-17, 2026-12-15).
+
+  - DEV-1405's fix job (job-20261214T214700.833Z-64) stopped at 22:49 UTC on 2026-12-14 at an approval request in its T3 thread (`t3_thread_read` mcp:launch:c4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638, activity view: an `approval_request` for a scratchpad repro command that starts with `rm -rf $D`), although the thread runs `full-access`.
+  - lotar did what docs/help/agent.md says ("hands the ticket back to its reporter ... HelpNeeded"): DEV-1405's reporter is `claude`, so it sits HelpNeeded on `claude`. No queue starts that, the owner's queue (`status:HelpNeeded assignee:mallox`, `repos.ts --owner`) doesn't show it, and the live check filed no stall finding in 15 hours. STD-988 (archive Done tickets, the owner's ask of 2026-12-14) waits on DEV-1405.
+
+  How to check: `lotar show DEV-1405 --brief` (status, assignee) and `t3_thread_read` of the thread above (`pendingRequestCount`).
+
+  Done when:
+  - DEV-1405 moves again (its pending request answered or its job restarted), and STD-988 follows.
+  - A waiting thread on a ticket whose reporter is an agent identity (claude, codex, antigravity, automation, triage) reaches someone who acts: the owner's queue with one question and a link to the thread, or a step that answers what a job may answer itself; with a test.
+  - If the approval came from the harness despite `full-access`, the cause is named in a comment (which command pattern asks, and whether the job prompt or profile can avoid it).
+tags:
+- health
+custom_fields:
+  finding: comms:waiting-thread-handback
+history:
+- at: 2026-12-15T14:06:22.129087+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1405"]}'
+- at: 2026-12-15T14:06:22.312410+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-15T14:06:28.049994+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-15T14:06:29.218905+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2401c70fbfffd59e4bd6b021e874615045d679fea636ec86b828c033aba4fedd
+- at: 2026-12-15T14:11:58.135664+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-15T14:19:14.486410+00:00
+  actor: antigravity
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1408"]}'
+- at: 2026-12-15T14:19:31.675659+00:00
+  actor: antigravity
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-15T14:19:41.810511+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude

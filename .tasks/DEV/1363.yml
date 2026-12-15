@@ -1,11 +1,10 @@
 title: 'All-projects task list loads 6.3 MB in 7 pages: first data 1.8 s on desktop, 2.3-4.8 s on a phone'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-14T21:55:45.496179+00:00
+modified: 2026-12-14T22:42:49.910299+00:00
 relationships:
   related:
   - DEV-1359
@@ -14,6 +13,7 @@ relationships:
   - DEV-1373
   - DEV-1364
   - DEV-1399
+  - DEV-1406
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:26:00.330079+00:00
@@ -557,6 +557,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: CI run https://github.com/localtaskrepo/lotar/actions/runs/49399904822 on c6fbb3b03 (lotar's merge)
+- date: 2026-12-14T22:42:38.810756+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.19, whose release ticket DEV-1406 runs the live check.
+  report:
+    commits:
+    - hash: 7bfbdef2f48409837dba9900d62e7e7819f28017
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.19 (DEV-1406)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ce0b1d824898cabe4d11e767b778e92919c4a436697ac595e94362ce0288925
 - attachment: DEV-1363-tasks-all-dark-1440-after.6ad0b8bd655d9a1a7cd77f8fde053965.png
@@ -569,6 +579,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abd7517a9683e9e292c96f0f2dfee1f2bda3902db22d99b1964be27396586dec9
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Affe9810146ef80cefebe39dce3131d376c2aa257fd89e130b7a6bc85aea7d481
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A5fec0bd35ce86ab9f474ef2fd9eef1a986fa0340701c907305366664be644260
+releases:
+- 33
 description: |-
   Found by DEV-1359 on standards (7,500 tickets, 8 projects): `/` without a project asks `/api/tasks/list` for every ticket, 1000 per page, 7 pages, 6.3-7.4 MB. First rows show after 1.8 s at 1280 px and 2.3-4.8 s at 390 px; the first page alone is 1.1 MB.
 
@@ -590,7 +602,6 @@ tags:
 - perf
 - ui
 - automation-limit-reached
-- live-pending
 history:
 - at: 2026-12-12T20:10:50.889781+00:00
   actor: claude
@@ -969,4 +980,37 @@ history:
   - field: tags
     old: web-ui, perf, ui, automation-limit-reached
     new: web-ui, perf, ui, automation-limit-reached, live-pending
+- at: 2026-12-14T22:42:38.270059+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#33'
+- at: 2026-12-14T22:42:38.948242+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1406"]}'
+- at: 2026-12-14T22:42:39.549023+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, automation-limit-reached, live-pending
+    new: web-ui, perf, ui, automation-limit-reached, live-closing
+- at: 2026-12-14T22:42:42.324424+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T22:42:49.568457+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T22:42:49.910299+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: web-ui, perf, ui, automation-limit-reached, live-closing
+    new: web-ui, perf, ui, automation-limit-reached
 fix_provider: claude

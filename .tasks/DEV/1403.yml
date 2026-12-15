@@ -1,11 +1,13 @@
 title: 'Provider gate: no reserve when the window resets soon'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-14T21:32:38.161484+00:00
-modified: 2026-12-14T21:59:03.418243+00:00
+modified: 2026-12-14T22:42:30.379824+00:00
+relationships:
+  related:
+  - DEV-1406
 comments:
 - date: 2026-12-14T21:39:06.786320+00:00
   author: claude
@@ -95,8 +97,20 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49400643551, on `2e8fb2c69f3f` before a clean rebase'
+- date: 2026-12-14T22:42:16.703660+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.19, whose release ticket DEV-1406 runs the live check.
+  report:
+    commits:
+    - hash: 40fc4f432e122e352ff3261e9d91b14734301029
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.19 (DEV-1406)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0ed141502e2bdd8ff9057858d1cad40fa70e20244c3097f2ffffb919c3e20cf1
+releases:
+- 33
 description: |-
   Owner 2026-12-14 (staff session, picker answer "Rule: near reset"): "We're about to hit the 5% limit of Claude, but I think we're so close to reset ... that we can start using up the last 5% as well. We don't have to keep it as an emergency reserve." Chosen rule: a provider keeps its reserve (agent.provider_gate.max_used_percent, 95 in standards) only while that window's reset is more than ~24h away; closer to the reset, only a rejected reading or 100% holds it.
 
@@ -112,8 +126,6 @@ description: |-
   - [ ] A config that can't be read uses the defaults (0), as today.
   - [ ] docs/help/agent.md, docs/help/config-reference.md, `view/api/types.ts` (AgentProviderGateConfig) describe the setting.
   - [ ] Standards then sets it to 24 (STD ticket filed alongside, not part of this change).
-tags:
-- live-pending
 history:
 - at: 2026-12-14T21:32:38.841217+00:00
   actor: claude
@@ -169,4 +181,37 @@ history:
   - field: tags
     old: ''
     new: live-pending
+- at: 2026-12-14T22:42:16.210651+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#33'
+- at: 2026-12-14T22:42:16.857942+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1406"]}'
+- at: 2026-12-14T22:42:17.395335+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-14T22:42:18.881554+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T22:42:27.585202+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T22:42:30.379824+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''
 fix_provider: claude

@@ -3,13 +3,44 @@ status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: claude
+assignee: mallox
 created: 2026-12-14T21:46:59.848138+00:00
-modified: 2026-12-14T21:48:53.143695+00:00
+modified: 2026-12-15T14:10:31.083074+00:00
+relationships:
+  related:
+  - DEV-1407
 comments:
 - date: 2026-12-14T21:48:53.143695+00:00
   author: automation
   text: 'The t3 session waits for an answer: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638'
+- date: 2026-12-14T22:48:05.402376+00:00
+  author: automation
+  text: 'T3 Code runs the thread https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638 of the job job-20261214T214700.833Z-64 again, with no lotar job (it resumed a turn a restart or a usage limit cut off, or someone wrote in the thread). lotar takes it over as the job job-20261214T224805.386Z-1: DEV-1405 goes back to @fix, and the job''s end rules run when the thread''s run ends.'
+- date: 2026-12-15T14:10:29.763693+00:00
+  author: claude
+  text: |-
+    Its fix job waits on an approval only you can give; it sat on `claude` for 15 h (DEV-1407).
+
+    - Thread: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638
+    - It asks to run the ticket's repro in its scratchpad (`rm -rf` of its own scratch dir, `git init`, `lotar task archive TST-1` there): no real ticket is archived.
+    - The ask comes from the standards hook `global/hooks/approval.ts` (any `lotar task archive`), not from T3; filed as STD-993.
+- date: 2026-12-15T14:10:30.604541+00:00
+  author: claude
+  text: |-
+    DEV-1405's fix thread asks to run lotar task archive in a scratch repo for its repro. Approve it in the thread, or restart the job?
+
+    Options:
+    - approve: I approve it in the T3 thread (recommended)
+    - restart: Restart with @fix
+  question:
+    options:
+    - key: approve
+      label: I approve it in the T3 thread
+    - key: restart
+      label: Restart with @fix
+      set:
+        assignee: '@fix'
+    recommended: approve
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac4a49620dde8be3ce49960f58174fae352cf59398b8454cc7e9e7c6d5963a638
 description: |-
@@ -54,4 +85,36 @@ history:
   - field: assignee
     old: '@fix'
     new: claude
+- at: 2026-12-14T22:48:05.330547+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: claude
+    new: '@fix'
+- at: 2026-12-14T22:48:06.747398+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-14T22:48:24.530305+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: claude
+- at: 2026-12-15T14:06:22.128964+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1407"]}'
+- at: 2026-12-15T14:10:31.083074+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: claude
+    new: mallox
 fix_provider: claude

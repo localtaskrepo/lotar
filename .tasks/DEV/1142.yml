@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-07T09:53:33.850472+00:00
-modified: 2026-12-13T20:50:18.114180+00:00
+modified: 2026-12-14T22:38:26.574992+00:00
 relationships:
   blocks:
   - DEV-1144
@@ -27,6 +27,7 @@ relationships:
   - DEV-1347
   - DEV-1390
   - DEV-1392
+  - DEV-1406
 comments:
 - date: 2026-12-07T10:27:40.045841+00:00
   author: claude
@@ -288,3 +289,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1392"]}'
+- at: 2026-12-14T22:38:26.574992+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1406"]}'

@@ -1,11 +1,13 @@
 title: 'Board of all projects: cards show their project'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-14T21:42:35.906811+00:00
-modified: 2026-12-14T21:57:16.850916+00:00
+modified: 2026-12-14T22:42:13.201501+00:00
+relationships:
+  related:
+  - DEV-1406
 comments:
 - date: 2026-12-14T21:44:18.236745+00:00
   author: claude
@@ -63,6 +65,45 @@ comments:
       result: passed
     - command: live UI review (Playwright, light/dark, 1920/1440/390)
       result: passed
+- date: 2026-12-14T22:11:07.403339+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1404` is in `main`.
+
+    - Rebased `agent/DEV-1404` onto `main` (`80fc1e823e1a`): `fcbd71bc8b9e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `fcbd71bc8b9e`: https://github.com/localtaskrepo/lotar/actions/runs/49402971393
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1404` onto `main` (`40fc4f432e12`): `27b31b349fc6`
+    - The CI run passed on `fcbd71bc8b9e`, and the rebase onto `main` was clean: `27b31b349fc6` landed without a new run
+    - Fast-forwarded `main` to `27b31b349fc6`
+    - Amended the pending `.tasks` changes into the merged commit: `d55b6e1865ad`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 40fc4f432
+      what: 'DEV-1403 Provider gate: no reserve when the window resets soon'
+    - hash: d55b6e186
+      what: 'DEV-1404 Board of all projects: cards show their project'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49402971393, on `fcbd71bc8b9e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49402971393, on `fcbd71bc8b9e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49402971393, on `fcbd71bc8b9e` before a clean rebase'
+- date: 2026-12-14T22:42:04.178417+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.16.19, whose release ticket DEV-1406 runs the live check.
+  report:
+    commits:
+    - hash: d55b6e1865ad542710e9a3265020ca81224169a4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.16.19 (DEV-1406)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A722e58ab67feefa30d4c0e27cf7039cff4950a787491390d80237a883ff386ef
 - attachment: board-after-dark-1440.e3beb965ab1ace4be19df98f55bdbe09.png
@@ -95,6 +136,8 @@ references:
 - attachment: list-before-light-1440.fdf4b08be5fe846c9caae08077b5d997.png
 - attachment: list-before-light-1920.e9d8c5f393eed62b783d5d4e236394df.png
 - attachment: list-before-light-390.b8fd4b4e26b5a3d3ea884ae9e2418133.png
+releases:
+- 33
 description: |-
   Owner 2026-12-14, on the board with no project selected filtered to status:HelpNeeded: "the board view without a project selected doesn't indicate which project it belongs to. I can deduct from the ticket prefix which project it belongs to, but there should probably be a better way to show that info."
 
@@ -312,5 +355,44 @@ history:
     new: '@merge'
   - field: tags
     old: ui, review-passed
+    new: ui
+- at: 2026-12-14T22:11:08.939310+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-14T22:42:03.843320+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#33'
+- at: 2026-12-14T22:42:04.320768+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1406"]}'
+- at: 2026-12-14T22:42:04.636742+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-closing
+- at: 2026-12-14T22:42:06.093010+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-14T22:42:12.572890+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-14T22:42:13.201501+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-closing
     new: ui
 fix_provider: claude
