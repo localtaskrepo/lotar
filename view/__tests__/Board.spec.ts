@@ -376,17 +376,67 @@ describe('Board field visibility', () => {
         await flushPromises()
 
         const labels = wrapper.findAll('label.column-option')
-        const sprintCheck = labels.find((l) => l.text().trim() === 'sprint')?.find('input[type="checkbox"]')
+        const sprintCheck = labels.find((l) => l.text().trim() === 'Sprint')?.find('input[type="checkbox"]')
         expect(sprintCheck).toBeTruthy()
         await sprintCheck!.setValue(true)
         await flushPromises()
 
-        expect(cards[0]!.text()).toContain('sprint:')
+        expect(cards[0]!.text()).toContain('Sprint:')
         expect(cards[0]!.text()).toContain('Sprint-42')
-        expect(cards[1]!.text()).not.toContain('sprint:')
+        expect(cards[1]!.text()).not.toContain('Sprint:')
 
         const saved = JSON.parse(localStorage.getItem('lotar.boardFields.columns::ACME') || '[]')
         expect(saved).toContain('custom:sprint')
+    })
+
+    it('labels custom fields in Group by as words, not raw keys (DEV-1401)', async () => {
+        configStore.customFields.value = ['source_repo', 'finding_seen']
+        const wrapper = mount(Board)
+        await flushPromises()
+
+        const option = wrapper.find('[data-testid="board-groupby"] option[value="field:source_repo"]')
+        expect(option.text()).toBe('Source repo')
+        expect(wrapper.find('[data-testid="board-groupby"] option[value="field:finding_seen"]').text()).toBe(
+            'Finding seen',
+        )
+        wrapper.unmount()
+    })
+
+    it('keeps Group by choices distinct when field labels collide (DEV-1401)', async () => {
+        configStore.customFields.value = ['source_repo', 'source repo', 'type']
+        const wrapper = mount(Board)
+        await flushPromises()
+
+        const options = wrapper.findAll('[data-testid="board-groupby"] option')
+        const texts = options.map((o) => o.text())
+        expect(new Set(texts).size).toBe(texts.length)
+        const fieldOption = (name: string) => options.find((o) => o.attributes('value') === `field:${name}`)?.text()
+        expect(fieldOption('source_repo')).toBe('Source repo (source_repo)')
+        expect(fieldOption('source repo')).toBe('Source repo (source repo)')
+        expect(fieldOption('type')).toBe('Type (type)')
+        wrapper.unmount()
+    })
+
+    it('keeps Group by choices distinct after suffixing and never blank (DEV-1401)', async () => {
+        configStore.customFields.value = [
+            'source_repo',
+            'source repo',
+            'source repo (source repo)',
+            'type',
+            'type (type)',
+            '__',
+        ]
+        const wrapper = mount(Board)
+        await flushPromises()
+
+        const options = wrapper.findAll('[data-testid="board-groupby"] option')
+        const texts = options.map((o) => o.text())
+        expect(texts.every((text) => text.length > 0)).toBe(true)
+        expect(new Set(texts.map((text) => text.toLowerCase())).size).toBe(texts.length)
+        const values = options.map((o) => o.attributes('value')).filter((value) => value?.startsWith('field:'))
+        expect(values).toEqual(configStore.customFields.value.map((name) => `field:${name}`))
+        expect(options.find((o) => o.attributes('value') === 'field:__')?.text()).toBe('__')
+        wrapper.unmount()
     })
 })
 

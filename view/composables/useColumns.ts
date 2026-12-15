@@ -1,7 +1,7 @@
 import { computed, inject, provide, ref, watch, type InjectionKey, type Ref } from 'vue'
 import { findCustomValue } from '../utils/customFields'
 import { storageGetJson, storageSetJson } from '../utils/storage'
-import { displayText } from '../utils/text'
+import { displayText, fieldLabel, fieldLabels } from '../utils/text'
 import { ALL_PROJECTS_LAYOUT } from './useBoardLayout'
 
 export type BuiltinColKey =
@@ -102,8 +102,14 @@ function isCustomFieldName(name: string): boolean {
 /** The built-in labels for lookups by any column key (custom keys have none). */
 const BUILTIN_LABEL_LOOKUP: Partial<Record<string, string>> = BUILTIN_LABELS
 
-function headerLabelFor(key: string): string {
-    if (isCustomKey(key)) return key.slice('custom:'.length)
+const BUILTIN_LABEL_VALUES = Object.values(BUILTIN_LABELS)
+
+/** `labels` maps custom field names to labels that stay distinct (see `fieldLabels`). */
+function headerLabelFor(key: string, labels: Map<string, string>): string {
+    if (isCustomKey(key)) {
+        const name = key.slice('custom:'.length)
+        return labels.get(name) ?? fieldLabel(name)
+    }
     return BUILTIN_LABEL_LOOKUP[key] ?? key
 }
 
@@ -118,12 +124,14 @@ export function customFieldEntriesFromTask(
 ): { key: string; label: string; value: string }[] {
     const custom = task.custom_fields ?? {}
     const out: { key: string; label: string; value: string }[] = []
-    for (const enabled of enabledKeys) {
-        const name = isCustomKey(enabled) ? enabled.slice('custom:'.length) : enabled
-        if (!name || name === '*') continue
+    const names = [...enabledKeys]
+        .map((enabled) => (isCustomKey(enabled) ? enabled.slice('custom:'.length) : enabled))
+        .filter((name) => name && name !== '*')
+    const labels = fieldLabels(names)
+    for (const name of names) {
         const raw = findCustomValue(custom, name)
         if (raw === undefined || raw === null || raw === '') continue
-        out.push({ key: name, label: name, value: displayText(raw) })
+        out.push({ key: name, label: labels.get(name) ?? fieldLabel(name), value: displayText(raw) })
     }
     return out
 }
@@ -297,8 +305,9 @@ export function useColumns(options: UseColumnsOptions = {}): ColumnStore {
 
     const columnsSet = computed(() => new Set(columns.value))
     const visibleColumns = computed(() => columnOrder.value.filter((c) => columnsSet.value.has(c)))
+    const customLabels = computed(() => fieldLabels(customFieldKeys.value, BUILTIN_LABEL_VALUES))
     const fieldOptions = computed<FieldOption[]>(() =>
-        allColumnsFor().map((col) => ({ key: col, label: headerLabelFor(col) })),
+        allColumnsFor().map((col) => ({ key: col, label: headerLabelFor(col, customLabels.value) })),
     )
 
     function toggleColumn(col: ColKey | (string & {}), event: Event) {
@@ -319,7 +328,7 @@ export function useColumns(options: UseColumnsOptions = {}): ColumnStore {
     }
 
     function headerLabel(key: ColKey | (string & {})): string {
-        return headerLabelFor(key)
+        return headerLabelFor(key, customLabels.value)
     }
 
     function customFieldKey(col: ColKey | (string & {})): string | null {

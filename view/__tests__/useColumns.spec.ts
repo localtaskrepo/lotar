@@ -55,13 +55,23 @@ describe('useColumns', () => {
         expect(wrapper.vm.columns).not.toContain('custom:sprint')
     })
 
-    it('renders header labels for custom fields using the bare name', async () => {
+    it('renders header labels for custom fields as words (DEV-1401)', async () => {
         const { wrapper } = mountHarness()
         await nextTick()
         wrapper.vm.setCustomFieldKeys(['sprint'])
         await nextTick()
-        expect(wrapper.vm.headerLabel('custom:sprint')).toBe('sprint')
+        expect(wrapper.vm.headerLabel('custom:sprint')).toBe('Sprint')
         expect(wrapper.vm.headerLabel('id')).toBe('ID')
+    })
+
+    it('keeps custom field headers distinct when labels collide (DEV-1401)', async () => {
+        const { wrapper } = mountHarness()
+        await nextTick()
+        wrapper.vm.setCustomFieldKeys(['source_repo', 'source repo', 'status'])
+        await nextTick()
+        expect(wrapper.vm.headerLabel('custom:source_repo')).toBe('Source repo (source_repo)')
+        expect(wrapper.vm.headerLabel('custom:source repo')).toBe('Source repo (source repo)')
+        expect(wrapper.vm.headerLabel('custom:status')).toBe('Status (status)')
     })
 
     it('relabels the project key when changed', async () => {

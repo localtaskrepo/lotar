@@ -80,7 +80,9 @@
               <option value="priority">Priority</option>
               <option value="type">Type</option>
               <option value="parent">Parent</option>
-              <option v-for="name in groupByFieldNames" :key="name" :value="`field:${name}`">{{ name }}</option>
+              <option v-for="name in groupByFieldNames" :key="name" :value="`field:${name}`">
+                {{ groupByFieldLabels.get(name) }}
+              </option>
             </select>
           </label>
           <div class="board-chips-row__sort">
@@ -701,7 +703,7 @@ import { memberColor, memberInitials } from '../utils/member'
 import { statusEnteredAt } from '../utils/taskHistory'
 import { customFieldValues } from '../utils/customFields'
 import { compareVersionText } from '../utils/versions'
-import { projectOf } from '../utils/text'
+import { fieldLabels, projectOf } from '../utils/text'
 import { useListKeyNavigation } from '../composables/useListKeyNavigation'
 
 const { projectName, projectLabel } = useProjectNames()
@@ -848,6 +850,9 @@ const groupByFieldNames = computed(() => {
   const current = groupByField.value
   return current && !names.some((name) => name.toLowerCase() === current.toLowerCase()) ? [...names, current] : names
 })
+// Built-in Group by choices count as taken labels, so a field `type` reads `Type (type)`.
+const GROUP_BY_BUILTIN_LABELS = ['None', 'Project', 'Assignee', 'Priority', 'Type', 'Parent']
+const groupByFieldLabels = computed(() => fieldLabels(groupByFieldNames.value, GROUP_BY_BUILTIN_LABELS))
 const groupByVersionField = computed(() =>
   versionFields.value.some((name) => name.toLowerCase() === groupByField.value.toLowerCase()),
 )

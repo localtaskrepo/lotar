@@ -32,7 +32,7 @@ describe('offered custom fields (DEV-485)', () => {
     it('shows a merged field whatever case the task wrote it in', () => {
         const task = { custom_fields: { Source_Repo: 'lotar' } }
         expect(customFieldEntriesFromTask(task, ['source_repo'])).toEqual([
-            { key: 'source_repo', label: 'source_repo', value: 'lotar' },
+            { key: 'source_repo', label: 'Source repo', value: 'lotar' },
         ])
     })
 })
