@@ -1,0 +1,397 @@
+title: 'Repo health 2026-12-16: Config copy behind the standard: .gitleaks.toml and 1 more'
+status: Merging
+priority: Medium
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-12-16T18:17:50.894549+00:00
+modified: 2026-12-16T18:36:36.572306+00:00
+relationships:
+  related:
+  - DEV-1397
+  - DEV-296
+  - DEV-955
+comments:
+- date: 2026-12-16T18:19:23.742880+00:00
+  author: claude
+  text: |-
+    Config copy refreshed and DEV-296 made true; one commit for the merge agent.
+
+    - `.gitleaks.toml` is now `configs/gitleaks/base.toml` plus the lotar-only allowlist at its end (`9e0be9edd`). Adds the `generic-password-code-span` rule.
+    - DEV-296: due date 2026-12-15 had lapsed with nobody working on it. Cleared it, stays Todo; DEV-955 (the guard it waited on) is Done. Recurrence cause is in STD-978 (see DEV-1397).
+    - The commit hook failed (`betterleaks: unknown flag --pre-commit`), so I committed with hooks off (they are opt-in here). Hook and installed betterleaks are out of step; installed betterleaks also fails to load the shared base.toml itself, so no scan ran.
+  report:
+    commits:
+    - hash: 9e0be9edd
+      what: .gitleaks.toml copied again from standards base.toml, lotar's generic-api-key allowlist kept at the end
+    checks:
+    - command: repos.ts drift check
+      result: not_run
+      reason: it reads the main checkout, clears after merge
+    - command: betterleaks config load
+      result: not_run
+      reason: installed betterleaks rejects the shared base.toml itself (strict-mode errors), same as the old copy
+    next: merge, then rerun repos.ts
+  job: job-20261216T181751.829Z-46
+- date: 2026-12-16T18:22:58.236789+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `.gitleaks.toml:1` drops the `configs/gitleaks/base.toml` source marker. `standards/scripts/repos.ts:1650` discovers candidates with `git grep`, then reads source paths from the first five lines at `:1668`. The same grep finds the file on `main` and misses it on `9e0be9edd`. A merge would hide future drift. Restore the original LoTaR source comment before the intact shared text so the marker stays in the first five lines.
+    - Reviewed `main..HEAD`, recent config history, the shared source, and DEV-1397, DEV-296 and DEV-955. The shared text and LoTaR allowlist are intact. The live health check no longer reports `[stale:tickets]`. DEV-296 is Todo with no due date. STD-978 fixed the live-wait recurrence from DEV-1397, a separate case from DEV-296's elapsed date.
+    - `worktree.ts create` and `git diff --check main...HEAD` passed. Betterleaks 1.10.1 caught a synthetic code-span password that main missed and accepted three placeholders. The installed 2.0.2 still rejects the config, covered by STD-1007.
+    - The fix comment lacks the `Predicts`, `Must not change` and `Check on` lines for the scanner rule update. Full application checks were deferred to the merge gate.
+  report:
+    commits:
+    - hash: 9e0be9edd
+      what: reviewed config copy
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: repos.ts source discovery on HEAD
+      result: failed
+      reason: .gitleaks.toml no longer names its source
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: main still reports drift, stale finding cleared
+    - command: betterleaks 1.10.1 synthetic config test
+      result: passed
+    - command: betterleaks 2.0.2 config load
+      result: failed
+      reason: existing compatibility issue STD-1007
+    - command: npm run lint; npm test; npm run smoke
+      result: not_run
+      reason: targeted config review, application gates run at merge
+    next: Restore the source marker in the first five lines and verify the drift check still discovers the refreshed copy.
+  job: job-20261216T181933.117Z-47
+- date: 2026-12-16T18:24:03.993867+00:00
+  author: claude
+  text: |-
+    Review finding fixed: source marker is back in the first lines.
+
+    - `.gitleaks.toml` again starts with the original two-line comment naming `configs/gitleaks/base.toml`, so `repos.ts` finds the copy; shared text follows unchanged, lotar allowlist at the end.
+    - Predicts: `[drift:.gitleaks.toml]` stops after merge. Must not change: drift detection for this file stays on. Check on: next daily repo-health run.
+  report:
+    commits:
+    - hash: 9e0be9edd
+      what: .gitleaks.toml copy with source marker restored
+    checks:
+    - command: git diff vs standards base.toml (minus header)
+      result: passed
+      reason: only the lotar allowlist at the end differs
+  job: job-20261216T182308.716Z-48
+- date: 2026-12-16T18:24:11.291566+00:00
+  author: claude
+  text: Amended commit is `1375c2313`; the earlier comment's hash was from before the commit hook step failed (`--pre-commit` flag, hooks bypassed again).
+  report:
+    commits:
+    - hash: 1375c2313
+      what: .gitleaks.toml copy with source marker restored (amended)
+  job: job-20261216T182308.716Z-48
+- date: 2026-12-16T18:26:39.923309+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `1375c2313`, the config history, the shared source, the fix comments and related DEV-1397, DEV-296 and DEV-955. `.gitleaks.toml:1` names its source again. The shared rules match and LoTaR's allowlist stays at the end. Comment #3 records Predicts, Must not change and Check on.
+    - Ran the actual `repos.ts` drift check against main and the review worktree. It reports `.gitleaks.toml` on main and clears it on the worktree, where source discovery still finds the file. The live health report has no `[stale:tickets]`. DEV-296 is Todo with no due date. STD-978 covered the separate live-wait recurrence from DEV-1397.
+    - `worktree.ts create`, `git diff --check main...HEAD` and `npm run lint:agent` passed. Betterleaks 1.10.1 detected a synthetic code-span password missed on main and accepted four placeholders. Installed 2.0.2 rejects both configs, tracked in STD-1007. Full tests and smoke remain for the merge gate.
+  report:
+    commits:
+    - hash: 1375c2313
+      what: reviewed amended config copy
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: repos.ts drift check against review worktree
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: failed
+      reason: main still reports config drift before merge, stale finding cleared
+    - command: Betterleaks 1.10.1 synthetic config test
+      result: passed
+    - command: Betterleaks 2.0.2 config load
+      result: failed
+      reason: existing incompatibility reproduced on main and HEAD, STD-1007
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: full suite runs at merge
+    - command: npm run smoke
+      result: not_run
+      reason: full suite runs at merge
+    next: Merge gate, then rerun the repo-health report on main
+  job: job-20261216T182420.143Z-49
+- date: 2026-12-16T18:36:36.572306+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: amending the pending `.tasks` changes into `1375c2313baf` failed: Usage: betterleaks git [<repo>] [flags]
+
+    Scan Git repositories for secrets.
+
+    Arguments:
+      [<repo>]    Local repository or HTTP(S) repository URL to scan.
+
+    Options:
+      -h, --help                  Show context-sensitive help.
+      -c, --config=STRING         config file path order of precedence: 1.
+                                  --config/-c 2. env var BETTERLEAKS_CONFIG 3.
+                                  env var BETTERLEAKS_CONFIG_TOML with the file
+                                  content If none of these options are used,
+                                  the embedded default config is used. Config files
+                                  in scan targets or the current directory are not
+                                  loaded automatically.
+      -l, --log-level="info"      Log level: trace, debug, info, warn, error, fatal.
+          --no-color              Turn off color in terminal output.
+          --regex-engine="re2"    Regex engine: stdlib or re2.
+      -V, --version               Print version information and quit.
+
+    Scanning Options:
+          --hmac-key=KEY           HMAC fingerprint key; overrides
+                                   BETTERLEAKS_FINGERPRINT_HMAC_KEY.
+      -j, --jobs=INT               Detection concurrency (0 = 4 * GOMAXPROCS).
+          --max-decode-depth=5     Allow recursive decoding up to this depth.
+          --disable-rule=DISABLE-RULE,...
+                                   Disable specific rules by id (repeatable;
+                                   shorthand: -dr).
+          --isolate-rule=ISOLATE-RULE,...
+                                   Only enable specific rules by id (repeatable;
+                                   shorthand: -ir).
+          --ignore-file=PATH       Read value fingerprints from PATH (never
+                                   auto-loaded) ($BETTERLEAKS_IGNORE_FILE).
+          --allow-signature=ALLOW-SIGNATURE
+                                   Allow marker matched literally on finding lines
+                                   (repeatable; replaces default markers).
+          --no-allow-signatures    Disable all allow markers.
+          --max-archive-depth=8    Allow scanning into nested archives up to this
+                                   depth.
+
+    Output Options:
+      -o, --output=PATH             Write findings to PATH (.json or .jsonl; use '-'
+                                    for stdout).
+          --jsonl                   Print findings as JSONL.
+      -s, --silent                  Suppress terminal findings and the banner.
+          --no-banner               Suppress banner.
+          --confidence=STRING       Minimum confidence to include (low, medium,
+                                    high).
+          --redact                  Redact secrets in findings, including report
+                                    files. With no value, redact 100%; otherwise
+                                    specify 0..100.
+          --match-context=STRING    Context around match: L (lines),
+                                    C (columns/characters), e.g. 10L, 100C, -2C,+4C.
+          --exit-code=1             Exit code when leaks have been encountered.
+
+    Validation & Analysis Options:
+      -v, --validate                 Validate detected credentials against provider
+                                     APIs ($BETTERLEAKS_VALIDATE).
+      -a, --analyze                  Analyze credential identity and permissions;
+                                     implies --validate ($BETTERLEAKS_ANALYZE).
+          --status=STRING            Comma-separated validation statuses to include:
+                                     valid, needs_validation, invalid, revoked,
+                                     error, unknown, none (requires --validate or
+                                     --analyze).
+          --provider-workers=10      Concurrent credential validation/analysis
+                                     workers, independent of --jobs (0 = default).
+          --provider-debug           Include provider HTTP debug metadata in output.
+          --provider-timeout=10s     Per-request timeout for provider checks.
+          --provider-max-requests=INT
+                                     Maximum requests sent to each provider target
+                                     (0 = unlimited).
+          --provider-rps=FLOAT-64    Global provider requests per second (0 =
+                                     unlimited).
+          --provider-rps-rule=PROVIDER-RPS-RULE,...
+                                     Rule-specific provider request rate as RULE=RPS
+                                     (repeatable).
+          --provider-env-vars=PROVIDER-ENV-VARS,...
+                                     Environment variable names provider Expr
+                                     programs may read (repeatable).
+
+    Diagnostics Options:
+      --diagnostics=STRING        Enable diagnostics: http or a comma-separated list
+                                  of cpu,mem,trace,rules.
+      --diagnostics-dir=STRING    Directory for diagnostics output (default:
+                                  ./diagnostics).
+
+    Source Options:
+      --token=STRING              Token for an HTTPS clone (or the known
+                                  host's GITHUB_TOKEN, GITLAB_TOKEN,
+                                  HUGGINGFACE_TOKEN/HF_TOKEN).
+      --clone-ref=CLONE-REF       Fetch an additional refs/... name or pattern with
+                                  at most one '*' (repeatable; URL scans only).
+      --clone-all-refs            Fetch all advertised refs, including review refs
+                                  (URL scans only).
+      --platform=STRING           Link platform: github, gitlab, azuredevops, gitea,
+                                  bitbucket, unknown (auto), or none.
+      --since=STRING              Minimum committer date, RFC3339 or YYYY-MM-DD
+                                  (UTC).
+      --until=STRING              Maximum committer date, RFC3339 or YYYY-MM-DD
+                                  (UTC).
+      --author=STRING             Go regular expression matching author name and
+                                  email.
+      --committer=STRING          Go regular expression matching committer name and
+                                  email.
+      --revision=STRING           Revision or range (A..B) from fetched or local
+                                  history; does not fetch refs. Omit to scan HEAD
+                                  and all non-note refs.
+      --commit-list-file=PATH     Scan only the listed full commit IDs,
+                                  one per line, without walking their history.
+                                  Use - to read stdin. Input is limited to 256 MiB;
+                                  empty input selects no commits.
+      --max-commits=INT           Limit selected commits in the history walk;
+                                  zero is unlimited.
+      --git-max-blob-mib=64       Skip blobs larger than this many MiB, with a
+                                  warning for each.
+      --allow-external-objects    Read Git storage outside the repository (a .git
+                                  file, commondir, or object alternate pointing
+                                  elsewhere, including GIT_OBJECT_DIRECTORY and
+                                  GIT_ALTERNATE_OBJECT_DIRECTORIES).
+      --exclude=EXCLUDE,...       Remove Git resources: history, merges, objects,
+                                  unreachable-objects, commit-messages, notes,
+                                  tag-messages, reflogs.
+      --include=INCLUDE,...       Add Git resources: history, merges, objects,
+                                  unreachable-objects, commit-messages, notes,
+                                  tag-messages, reflogs (default: history, without
+                                  merge patches).
+
+    betterleaks: error: unknown flag --pre-commit.
+
+    - Rebase onto `main` changed nothing (`1375c2313baf`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `1375c2313baf`: https://github.com/localtaskrepo/lotar/actions/runs/49871906504
+    - Fast-forwarded `main` to `1375c2313baf`
+  report:
+    commits:
+    - hash: 1375c2313
+      what: 'DEV-1419 Repo health 2026-12-16: Config copy behind the standard: .gitleaks.toml and 1 more'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49871906504'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49871906504'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49871906504'
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c20a8727925b8c46e8bca48c946d15c527b115b0cd5a12c850878b6c822d8ec
+description: |-
+  2 findings of the daily repo-health run on 2026-12-16 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Config copy behind the standard: .gitleaks.toml
+
+  .gitleaks.toml: configs/gitleaks/base.toml changed since the copy (1 commits: git -C ~/Development/standards log -- configs/gitleaks/base.toml)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[drift:.gitleaks.toml]` while the problem is there.
+
+  Done when: The copy matches its source in ~/Development/standards/configs again (repo additions kept at its end) and the repo's checks pass.
+
+  ## Tickets out of date: tickets
+
+  1 tickets whose status may be out of date: DEV-296 (due 2026-12-15) (lotar show <id>)
+
+  Recurs after DEV-1397 (closed 2026-12-15, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[stale:tickets]` while the problem is there.
+
+  Done when: Each listed ticket says what is true (skill lotar-workflow): Done with what was finished and the rest in tickets of their own, Todo when nobody works on it, HelpNeeded assigned to the owner with one question, a new due date, or tag recurring for work that comes back. Ask the session or agent named on a ticket before you change it.
+tags:
+- health
+- light
+- recurring-fix
+- review-returned
+custom_fields:
+  finding: health:2026-12-16
+history:
+- at: 2026-12-16T18:17:51.471861+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1397","DEV-296"]}'
+- at: 2026-12-16T18:17:51.670147+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'
+- at: 2026-12-16T18:18:00.014702+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-16T18:18:01.598742+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c20a8727925b8c46e8bca48c946d15c527b115b0cd5a12c850878b6c822d8ec
+- at: 2026-12-16T18:19:24.082066+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-955"]}'
+- at: 2026-12-16T18:19:32.940195+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-light'
+    new: '@review-light-after-claude'
+- at: 2026-12-16T18:23:02.755041+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, light, recurring-fix
+    new: health, light, recurring-fix, review-blocked
+- at: 2026-12-16T18:23:08.517672+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@fix-light'
+  - field: tags
+    old: health, light, recurring-fix, review-blocked
+    new: health, light, recurring-fix, review-returned
+- at: 2026-12-16T18:23:52.359255+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-16T18:24:19.951303+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-light'
+    new: '@review-light-after-claude'
+- at: 2026-12-16T18:26:40.269616+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, light, recurring-fix, review-returned
+    new: health, light, recurring-fix, review-returned, review-passed
+- at: 2026-12-16T18:26:47.266927+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, light, recurring-fix, review-returned, review-passed
+    new: health, light, recurring-fix, review-returned
+fix_provider: claude

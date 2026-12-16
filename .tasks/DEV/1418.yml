@@ -1,0 +1,602 @@
+title: Headless codex and claude job summaries glue every agent message together, so the outcome comes last
+status: HelpNeeded
+priority: Medium
+type: Feature
+reporter: claude
+assignee: mallox
+created: 2026-12-16T14:05:42.246629+00:00
+modified: 2026-12-16T16:21:57.479226+00:00
+relationships:
+  related:
+  - DEV-1412
+  - DEV-1413
+  - DEV-1416
+  - DEV-1417
+  - DEV-511
+comments:
+- date: 2026-12-16T14:08:38.733107+00:00
+  author: claude
+  text: |-
+    Headless claude and codex job summaries are now the turn's last agent message, not every message glued together.
+
+    - Cause: harnessmux's `Message` event is the whole turn's reply joined with no separator (`acp.rs` `turn.reply`); `drive_turns` stored it as `last_message`, which becomes the summary.
+    - Fix: `session.rs` keeps the reply text streamed after the last tool call, plan or thinking, and stores that; the log and the agent's context still get every part.
+    - Tests: `a_headless_claude_jobs_summary_is_its_final_message`, `a_headless_codex_jobs_summary_is_its_final_message` (failed before the fix with `I'll review GLIT-170.All 35 tests passed.`).
+    - Doc: `docs/help/agent.md` Sessions section.
+    - No overlap with main (`git merge-tree` clean); 71 lines, so no small-diff tag.
+  report:
+    commits:
+    - hash: 5f0b18538
+      what: job summary is the turn's last agent message
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_job_service/)'
+      result: passed
+      reason: 294 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check, prettier --check on changed files
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: targeted checks only, merge runs full suites
+    next: Review, then merge
+  job: job-20261216T140543.489Z-36
+- date: 2026-12-16T14:11:20.275553+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/agent_job_service/session.rs:774` replaces T3's already-final `Message` with streamed activity too. When T3 submits no summary, lines 932–946 then restore that activity as the job summary. In the recorded GLIT-155 fix turn, deltas 23–30 contain several progress updates, there is no submitted summary, and `Message` 31 contains only the final result. Applying this branch's selection makes that summary start “The machine is heavily loaded” instead of “I reran the run-mode bot.” Limit the streamed selection to headless ACP runners and cover the T3 fallback with differing streamed and final text.
+    - Reviewed `5f0b18538` against `main` at `2e58e84a4`, the ticket and related tickets, recent file history, the help text and the harnessmux event producers. The recorded GLIT-170 Claude and DEV-1417 Codex streams both select the verdict with this change. The installed `agent list-jobs` check was baseline only.
+    - Worktree setup succeeded. All 294 targeted agent-job tests passed, including both headless regressions. Targeted Clippy, Rust and Markdown formatting, and the diff check passed. No follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_job_service/)'
+      result: passed
+      reason: 294 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check and prettier --check on touched files
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: live list-jobs with patched runner
+      result: not_run
+      reason: installed binary predates the fix
+    - command: full lint, test and smoke suites
+      result: not_run
+      reason: merge gates
+    next: Keep T3's final Message authoritative, add a regression for the missing-summary fallback, then rerun targeted checks.
+  job: job-20261216T140853.263Z-37
+- date: 2026-12-16T14:12:49.768783+00:00
+  author: claude
+  text: |-
+    Review finding fixed: T3 jobs keep T3 Code's final reply; only headless runners take the last streamed message.
+
+    - Review read `5f0b18538`, which was HEAD.
+    - `session.rs`: the streamed-part selection now skips `agent_name == "t3"`, whose `Message` is the final reply already, so the no-summary fallback keeps it.
+    - New test `a_t3_turn_without_a_summary_keeps_its_final_reply_over_what_streamed`: streamed text differs from the final `Message`; it failed without the guard (`All 35 tests passed.`) and passes now.
+    - `docs/help/agent.md`: the line notes T3's fallback.
+    - Amended as `e7857dea0`; no conflict with main; 84 lines, no small-diff tag.
+  report:
+    commits:
+    - hash: e7857dea0
+      what: job summary is the turn's last agent message; T3's final reply unchanged
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_job_service/)'
+      result: passed
+      reason: 295 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check, prettier --check on changed files
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: targeted checks only, merge runs full suites
+    next: Review again, then merge
+  job: job-20261216T141131.552Z-38
+- date: 2026-12-16T14:15:19.203706+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/agent_job_service/session.rs:776` still overrides the final result for Amp. In harnessmux 0.6.3, `backend/amp.rs:153` emits assistant text as deltas and line 185 emits the separate `result` field as `Message`. Replaying the documented Amp stream with “All tests passed.” appended only to the result drops that sentence on this branch. Main keeps the full result, which `finalize.rs:457` persists as the job summary. Limit streamed selection to ACP and cover an Amp result that differs from streamed text.
+    - Reviewed `e7857dea0` against `main` at `2e58e84a4`, the ticket and related tickets, recent file history, help and harnessmux producers. Recorded GLIT-170 Claude and DEV-1417 Codex streams select the verdict. The GLIT-155 T3 replay keeps its final reply, and the new T3 test passes.
+    - Worktree setup, all 295 targeted tests, Clippy, Rust and Markdown formatting, and the diff check passed. The installed `agent list-jobs` check used the pre-fix binary. No follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(/agent_job_service/)'
+      result: passed
+      reason: 295 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt, Prettier and git diff --check
+      result: passed
+    - command: live list-jobs with patched runner
+      result: not_run
+      reason: installed binary predates the fix
+    - command: full lint, test and smoke suites
+      result: not_run
+      reason: merge gates
+    next: Restrict streamed summary selection to ACP runners and add an Amp result regression.
+  job: job-20261216T141304.140Z-39
+- date: 2026-12-16T14:16:54.479046+00:00
+  author: claude
+  text: |-
+    Review finding fixed: Amp's final result stays the summary; only a reply that joins every streamed part is cut to its last part.
+
+    - Review read `e7857dea0`, which was HEAD.
+    - `session.rs`: instead of matching the runner name, the last part is used only when the `Message` equals all text streamed this turn, which is how ACP builds it (`acp.rs` `current.reply.push_str`). Amp's `result` and T3's final reply differ from the stream, so they stay.
+    - New test `an_amp_turns_result_stays_its_last_message_over_what_streamed`; it and the T3 test fail without the check and pass with it. The claude and codex tests still pass.
+    - `docs/help/agent.md` line 97 names ACP, Amp and T3.
+    - Amended as `08dfd41f4`; no conflict with main; 96 lines, no small-diff tag.
+  report:
+    commits:
+    - hash: 08dfd41f4
+      what: job summary is the turn's last agent message when the reply joins every streamed part
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_job_service/)'
+      result: passed
+      reason: 296 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt --check, prettier --check on changed files
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: targeted checks only, merge runs full suites
+    next: Review again, then merge
+  job: job-20261216T141525.776Z-40
+- date: 2026-12-16T14:19:24.879824+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/agent_job_service/session.rs:778` uses text equality to infer that a result came from ACP. Amp sends its separate `result` as `Message` (`harnessmux 0.6.3/backend/amp.rs:185`), and that result can match the joined deltas. Replaying the selection code with a variation of `amp-docs.jsonl` dropped “Checked the implementation.” from the full result. `finalize.rs:457` persists the shortened text. The Amp test at `dev520_session_events_tests.rs:629` covers only unequal text. Gate selection on the ACP runner and test Amp with equal text.
+    - Reviewed `08dfd41f4` against `main` at `2e58e84a4`, the ticket and related tickets, recent file history, the help and runner event sources. Recorded GLIT-170 Claude and DEV-1417 Codex streams select the verdict. The recorded GLIT-155 T3 fix reply stays whole.
+    - Setup, all 296 targeted tests, lint, targeted Clippy, formatting and diff check passed. No follow-up tickets filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(/agent_job_service/)'
+      result: passed
+      reason: 296 tests
+    - command: npm run lint
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: rustfmt and prettier checks on changed files and git diff --check
+      result: passed
+    - command: Amp fixture replay with session.rs selection
+      result: failed
+      reason: summary dropped the first sentence of Amp's result
+    - command: live list-jobs using the patched runner
+      result: not_run
+      reason: installed 0.16.19 was used for baseline only
+    - command: full tests and smoke
+      result: not_run
+      reason: merge gates
+    next: Restrict streamed selection to ACP runners and add an Amp regression where the final result equals the concatenated deltas.
+  job: job-20261216T141708.675Z-41
+- date: 2026-12-16T14:19:34.455640+00:00
+  author: automation
+  text: |-
+    The review found blocking problems a third time, after two reworks (the comments above). Rework, your decision on the findings, or WontDo?
+
+    Options:
+    - fix: An agent reworks it once more (recommended)
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix
+- date: 2026-12-16T14:20:29.381224+00:00
+  author: triage
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    Rework once more under the 2026-12-03 decision (STD-534 #2, `docs/decisions/2026-12-03-review-rounds.md`).
+
+    - Round 1: `e7857dea0` restored T3’s final reply when no summary was submitted.
+    - Round 2: `08dfd41f4` preserved Amp’s result when it differed from the streamed text.
+    - Round 3: the remaining case is Amp’s result matching the joined stream. Restrict the selection to ACP runners and test Amp with matching text.
+
+    The findings narrowed from overriding whole runner results to one Amp case. The recorded Codex and Claude replays select the verdict, and the remaining fix needs no product decision.
+  answer:
+    to: 2026-12-16T14:19:34.455640+00:00
+    choice:
+    - fix
+    note: |-
+      Rework once more under the 2026-12-03 decision (STD-534 #2, `docs/decisions/2026-12-03-review-rounds.md`).
+
+      - Round 1: `e7857dea0` restored T3’s final reply when no summary was submitted.
+      - Round 2: `08dfd41f4` preserved Amp’s result when it differed from the streamed text.
+      - Round 3: the remaining case is Amp’s result matching the joined stream. Restrict the selection to ACP runners and test Amp with matching text.
+
+      The findings narrowed from overriding whole runner results to one Amp case. The recorded Codex and Claude replays select the verdict, and the remaining fix needs no product decision.
+- date: 2026-12-16T14:23:03.559270+00:00
+  author: claude
+  text: |-
+    Round 3 fixed: only ACP runners cut the reply to its last part; Amp and T3 keep their result even when it matches the stream.
+
+    - `agent_runner.rs`: new `is_acp(kind)` (not Amp, T3, command); `takes_mcp_servers` uses it.
+    - `session.rs`: `TurnSettings.acp` from the profile's runner; the last part is used only when `acp` and the `Message` equals the joined stream.
+    - New test `an_amp_result_equal_to_what_streamed_stays_whole` fails without the `acp` check, passes with it; claude, codex, T3 and the earlier Amp tests still pass.
+    - `docs/help/agent.md` already says this; unchanged.
+    - Amended `08dfd41f4` to `707f528a7`; `git merge-tree` with main: no conflict. 119 lines, no small-diff tag.
+  report:
+    commits:
+    - hash: 707f528a7
+      what: summary is the last streamed part for ACP runners only
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent dev520 agent_runner
+      result: passed
+      reason: 40 tests
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review on another model, then merge
+  job: job-20261216T142029.783Z-42
+- date: 2026-12-16T14:23:22.104724+00:00
+  author: claude
+  text: |-
+    Triage's answer (#8) is done already: the round-3 rework is in `707f528a7` (comment #9).
+
+    - Selection limited to ACP runners; Amp with matching text tested (`an_amp_result_equal_to_what_streamed_stays_whole`).
+    - No other open question; nothing further changed. Ready for review.
+  job: job-20261216T142029.783Z-42
+- date: 2026-12-16T14:25:57.857188+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `707f528a7` against `main` at `2e58e84a4`, the ticket and related tickets, STD-534, touched-file history, agent help and harnessmux 0.6.3 event producers.
+    - `session.rs` selects the last streamed reply for ACP. Replays of GLIT-170 (Claude) and DEV-1417 (Codex) start with the verdict. The GLIT-155 T3 replay keeps its final reply, and the new Amp regression keeps the whole result when it matches the stream.
+    - Worktree setup, 316 targeted tests, lint, Markdown formatting and the diff check passed. The installed `list-jobs` was checked as a baseline. No findings or follow-up tickets.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent dev520 agent_runner
+      result: passed
+      reason: 40 tests
+    - command: cargo nextest agent_job_service and agent_runner filter
+      result: passed
+      reason: 316 tests
+    - command: npm run lint
+      result: passed
+    - command: Prettier docs/help/agent.md and git diff --check
+      result: passed
+    - command: recorded Claude, Codex and T3 event replay
+      result: passed
+    - command: live list-jobs with patched runner
+      result: not_run
+      reason: installed binary is 0.16.19
+    - command: full test and smoke suites
+      result: not_run
+      reason: merge gates
+    next: Merge checks
+  job: job-20261216T142329.360Z-43
+- date: 2026-12-16T14:47:07.835103+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/49819535592 failed on `707f528a7def`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 49819535592 --log-failed`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6449337Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6449656Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1953 filtered out; finished in 0.31s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6450092Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6450871Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6451064Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6451868Z     ^[[0m^[[31;1mthread 'dev503_harness_jobs_test::a_reply_streams_into_the_job_log_as_the_agent_writes_it' (58325) panicked at crates/lotar-lib/tests/dev503_harness_jobs_test.rs:942:5:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6452683Z     ^[[31;1massertion `left == right` failed: the whole reply^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6453007Z       left: Some(\"Done 1\")\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6453260Z      right: Some(\"Looking at it.Done 1\")\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6453534Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6453780Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6454565Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6455049Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6455521Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6455992Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6456482Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6457287Z        3: core::panicking::assert_failed::<core::option::Option<&str>, core::option::Option<&str>>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6458091Z        4: <integration::dev503_harness_jobs_test::a_reply_streams_into_the_job_log_as_the_agent_writes_it::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6458911Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6459563Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6460246Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6460610Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:44:28.6460813Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3338278Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3339225Z ^[[31;1m     Summary^[[0m [ 233.260s] ^[[1m2284^[[0m/^[[1m3389^[[0m tests run: ^[[1m2283^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3340807Z ^[[31;1m        FAIL^[[0m [   0.318s] (2281/3389) ^[[35;1mlotar-lib::integration^[[0m ^[[36mdev503_harness_jobs_test^[[0m^[[36m::^[[0m^[[34;1ma_reply_streams_into_the_job_log_as_the_agent_writes_it^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3341289Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3341420Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3341508Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3341789Z     test dev503_harness_jobs_test::a_reply_streams_into_the_job_log_as_the_agent_writes_it ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3342002Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3342063Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3342141Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3342198Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3342430Z         dev503_harness_jobs_test::a_reply_streams_into_the_job_log_as_the_agent_writes_it\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3342622Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3342818Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1953 filtered out; finished in 0.31s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3343084Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3343268Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3343388Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3343848Z     ^[[0m^[[31;1mthread 'dev503_harness_jobs_test::a_reply_streams_into_the_job_log_as_the_agent_writes_it' (58325) panicked at crates/lotar-lib/tests/dev503_harness_jobs_test.rs:942:5:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3344348Z     ^[[31;1massertion `left == right` failed: the whole reply^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3344558Z       left: Some(\"Done 1\")\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3344736Z      right: Some(\"Looking at it.Done 1\")\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3344905Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3345074Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3345381Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3345668Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3345966Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3346275Z        2: core::panicking::assert_failed_inner\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3346576Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:447:23\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3346956Z        3: core::panicking::assert_failed::<core::option::Option<&str>, core::option::Option<&str>>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3347450Z        4: <integration::dev503_harness_jobs_test::a_reply_streams_into_the_job_log_as_the_agent_writes_it::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3348207Z        5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3348600Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3349030Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3349352Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3349792Z ^[[33;1mwarning^[[0m: ^[[1m1105^[[0m/^[[1m3389^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3483967Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-16T14:46:24.3516650Z ##[error]Process completed with exit code 100.\n```.\n\n- Rebase onto `main` changed nothing (`707f528a7def`)\n- Deleting `merge/DEV-1418` on `origin` could not run: did not finish within 30s"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49819535592'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49819535592'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49819535592'
+    next: The merge agent takes over in a new session
+- date: 2026-12-16T14:47:30.814801+00:00
+  author: claude
+  text: |-
+    Merge stopped: CI fails on the branch's own change. Back to fix.
+
+    - Run https://github.com/localtaskrepo/lotar/actions/runs/49819535592 on `707f528a7` (rebase onto `main` changed nothing): `dev503_harness_jobs_test::a_reply_streams_into_the_job_log_as_the_agent_writes_it` fails at `crates/lotar-lib/tests/dev503_harness_jobs_test.rs:942`.
+    - It asserts `last_message == "Looking at it.Done 1"` ("the whole reply"); the branch now gives `"Done 1"` for ACP runners. That is the behavior this ticket asks for, so the older DEV-511 assertion is out of date, not flaky. It passes on `main`.
+    - Fix: update that assertion to the new summary (keep the streamed-messages check `["Looking at it.", "Done 1"]`), then run `cargo nextest run -p lotar-lib --test integration dev503_harness_jobs_test dev520_session_events` and look for other tests asserting a joined `last_message`.
+    - Lint, test:agent and smoke were not rerun: CI stopped at this failure (1105 tests not run).
+    - Deleted `merge/DEV-1418` on `origin`.
+  job: job-20261216T142612.534Z-44
+- date: 2026-12-16T14:50:17.434338+00:00
+  author: claude
+  text: |-
+    CI failure fixed: the old DEV-511 test still expected the glued summary.
+
+    - `a_reply_streams_into_the_job_log_as_the_agent_writes_it` (`crates/lotar-lib/tests/dev503_harness_jobs_test.rs:942`) now expects `"Done 1"`, the final message, instead of `"Looking at it.Done 1"`.
+    - No other test asserts a joined summary (grepped `last_message` across `crates/*/tests`).
+    - Amended into the unpushed commit: `707f528a7` → `8e9be6648`. No overlap with main (`git merge-tree` clean, nothing new on main).
+  report:
+    commits:
+    - hash: 8e9be6648
+      what: summary is the final ACP message; DEV-511 test now expects it
+    checks:
+    - command: cargo nextest run -E 'test(/dev503|dev510|dev592|dev511|harness|session|agent_job/)'
+      result: passed
+      reason: 458 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261216T144737.457Z-45
+- date: 2026-12-16T15:21:35.909131+00:00
+  author: claude
+  text: 'Stalled since 2026-12-16T14:50Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-16T16:21:51.254798+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review") at 2026-12-16T15:21Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3539881920684bc05d5338c18b4766ce5f032d12cecebc22845317152eb6f25e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dcaca17c0dd4dc87ddc61713b96157d68dde27a4de3fd71e71ec0c718eee692
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36f9be5dd2e240f0d12f0f2c7a83ed792421ec2499bcb92b1a2a674ee1e8932b
+description: |-
+  Found by the communication review (STD-17, 2026-12-16). In `lotar agent list-jobs`, the summary of a headless codex or claude job is all of the agent's messages joined with no separator: it starts with the plan ("I'll use the LoTaR workflow skill to review ...") and the verdict comes last, often mid-word-joined ("...on GLIT-170.All 35 simulation tests passed"). t3 jobs give only the final message. The summary is what the Agents page, failure notices and the chief of staff's briefing show, so readers get the plan instead of the outcome.
+
+  Evidence: 22 of 196 completed headless jobs between 2026-12-15 12:00Z and 2026-12-16 11:00Z, in lotar (DEV-1412 x3, DEV-1413 x2, DEV-1416, DEV-1417), opgate (OPGA-9, OPGA-10, OPGA-23), gairola (G-74, G-132 x2), glitchling (GLIT-170, GLIT-175), standards (STD-926 x2, STD-989, INBOX-3828, 3839, 3848, 3849). Seen every day since at least 2026-12-03 (140 on 12-10).
+
+  Check: `lotar --format json agent list-jobs -n 200` and look at runner codex or claude jobs: the summary should start with the outcome.
+
+  Done when: the summary of a headless job is its final message (or the messages joined with paragraph breaks, the final one first), with a test for each runner.
+tags:
+- health
+- live-pending
+- automation-limit-reached
+custom_fields:
+  finding: comms:job-summary-glued
+history:
+- at: 2026-12-16T14:05:43.130507+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412","DEV-1413","DEV-1416","DEV-1417"]}'
+- at: 2026-12-16T14:05:43.344768+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-16T14:05:51.189329+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-16T14:05:52.783837+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3539881920684bc05d5338c18b4766ce5f032d12cecebc22845317152eb6f25e
+- at: 2026-12-16T14:08:52.858608+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T14:11:24.858641+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-16T14:11:31.387898+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-16T14:11:38.119741+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-16T14:13:03.951282+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T14:15:19.729855+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-12-16T14:15:25.629273+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-16T14:15:32.132320+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-16T14:17:08.523929+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T14:19:29.481668+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice, review-blocked
+- at: 2026-12-16T14:19:34.311254+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-blocked
+    new: health, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-16T14:20:29.403757+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-16T14:20:35.371546+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-16T14:20:36.837336+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dcaca17c0dd4dc87ddc61713b96157d68dde27a4de3fd71e71ec0c718eee692
+- at: 2026-12-16T14:23:29.207347+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T14:26:04.286303+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-returned-thrice
+    new: health, review-returned, review-returned-twice, review-returned-thrice, review-passed
+- at: 2026-12-16T14:26:12.359029+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-returned-thrice, review-passed
+    new: health, review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-16T14:47:31.083753+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-511"]}'
+- at: 2026-12-16T14:47:37.218226+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-returned-thrice
+    new: health, live-pending
+- at: 2026-12-16T14:47:37.315539+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-16T14:47:45.388932+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36f9be5dd2e240f0d12f0f2c7a83ed792421ec2499bcb92b1a2a674ee1e8932b
+- at: 2026-12-16T14:50:30.084200+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T14:50:30.196340+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, automation-limit-reached
+- at: 2026-12-16T16:21:51.827324+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+- at: 2026-12-16T16:21:57.479226+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+fix_provider: claude

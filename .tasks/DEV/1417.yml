@@ -3,14 +3,14 @@ status: Done
 priority: Medium
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-16T10:40:07.088557+00:00
-modified: 2026-12-16T10:56:45.955586+00:00
+modified: 2026-12-16T14:05:43.130287+00:00
 relationships:
   related:
   - DEV-1416
   - DEV-623
   - DEV-1410
+  - DEV-1418
 comments:
 - date: 2026-12-16T10:43:14.675028+00:00
   author: claude
@@ -115,7 +115,6 @@ description: |-
   - [ ] The four existing tests pass in repeated normal parallel runs with the cleanup guard enabled.
 tags:
 - health
-- live-closing
 custom_fields:
   finding: tests:dev623-scratch-cleanup
 history:
@@ -195,4 +194,20 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-16T10:56:52.213491+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-16T10:56:52.522416+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
+- at: 2026-12-16T14:05:43.130287+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1418"]}'
 fix_provider: claude

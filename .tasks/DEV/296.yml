@@ -4,15 +4,22 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-11-03T21:12:54.095410+00:00
-modified: 2026-12-01T16:15:33.000149+00:00
-due_date: 2026-12-15
+modified: 2026-12-16T18:18:52.259660+00:00
 relationships:
   related:
   - DEV-955
+  - DEV-1419
 comments:
 - date: 2026-12-01T16:15:32.680388+00:00
   author: claude
   text: 'Backlog triage (STD-404): due 2026-12-15. DEV-955 (refuse Done before the commit is on main) builds a status guard now. Check whether these per-project required fields can use the same mechanism once it lands.'
+- date: 2026-12-16T18:18:52.259660+00:00
+  author: claude
+  text: |-
+    Due date 2026-12-15 passed with nobody working on it; cleared (DEV-1419).
+
+    - DEV-955 (status guard) is Done, so the follow-up check this ticket waited on can start: whether per-project required fields can reuse that mechanism.
+    - Stays Todo, no owner, no date, until someone picks it up.
 description: |-
   Use case (home-network repo, change tickets): a ticket of type Change must not reach Done while its rollback and validation custom fields are empty, so the change-recording habit becomes a rule agents can't skip.
 
@@ -40,3 +47,13 @@ history:
   - field: relationships
     old: '{}'
     new: '{"related":["DEV-955"]}'
+- at: 2026-12-16T18:17:51.471920+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1419"]}'
+- at: 2026-12-16T18:18:52.158706+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-15

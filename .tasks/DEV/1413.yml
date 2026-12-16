@@ -4,13 +4,14 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-15T20:42:46.287433+00:00
-modified: 2026-12-16T02:58:04.841343+00:00
+modified: 2026-12-16T14:05:43.129616+00:00
 relationships:
   related:
   - DEV-1041
   - DEV-1204
   - DEV-797
   - DEV-1410
+  - DEV-1418
 comments:
 - date: 2026-12-15T20:49:21.341246+00:00
   author: claude
@@ -315,4 +316,9 @@ history:
   - field: tags
     old: reliability, live-closing
     new: reliability
+- at: 2026-12-16T14:05:43.129616+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1418"]}'
 fix_provider: claude

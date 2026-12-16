@@ -1,15 +1,16 @@
 title: 'Memory gate: pressure warn holds only under 30% free memory'
-status: Merging
+status: Done
 priority: High
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-16T10:32:36.460435+00:00
-modified: 2026-12-16T10:43:56.604679+00:00
+modified: 2026-12-16T14:05:43.129954+00:00
 relationships:
   related:
   - DEV-623
   - DEV-1417
+  - DEV-1410
+  - DEV-1418
 comments:
 - date: 2026-12-16T10:36:55.340224+00:00
   author: claude
@@ -138,8 +139,49 @@ comments:
       reason: post-release verification
     next: Merge via CI, release, then verify lotar agent queue on the Mac during warn with more than 30% free memory.
   job: job-20261216T104225.047Z-32
+- date: 2026-12-16T10:57:11.462343+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1416` is in `main`.
+
+    - Rebase onto `main` changed nothing (`f4114a4dda45`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `f4114a4dda45`: https://github.com/localtaskrepo/lotar/actions/runs/49778230768
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1416` onto `main` (`729c39ec83c2`): `608bdb6c781c`
+    - The CI run passed on `f4114a4dda45`, and the rebase onto `main` was clean: `608bdb6c781c` landed without a new run
+    - Fast-forwarded `main` to `608bdb6c781c`
+    - Amended the pending `.tasks` changes into the merged commit: `2e58e84a44fa`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 729c39ec8
+      what: DEV-1417 Parallel DEV-623 tests leave a temporary scratch directory
+    - hash: 2e58e84a4
+      what: 'DEV-1416 Memory gate: pressure warn holds only under 30% free memory'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49778230768, on `f4114a4dda45` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49778230768, on `f4114a4dda45` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49778230768, on `f4114a4dda45` before a clean rebase'
+- date: 2026-12-16T11:01:47.666177+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 2e58e84a44fafc99c0ac9892f23600305ed23430
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74e3c0b6ca717c847da74c58d58de923dd9a863efbfd5c6a276e26056ed41f9e
+releases:
+- 21
 description: |-
   The memory gate holds every queue while macOS reports pressure "warn", even with half the RAM free. On 2026-12-15/16 that held the queues about 5.5 h (21:00 to 02:32 UTC), with 43 to 47% free, while the owner's 8 GB UTM VM for computer use (STD-845) ran. On 2026-11-30 a warn hold with 51% free lasted over 6 h, cause unknown. Critical pressure and full swap with low free memory still mean a real shortage; warn alone often doesn't.
 
@@ -159,8 +201,6 @@ description: |-
   - [ ] A test with `LOTAR_MEMORY_READING=pressure=warn,free=47`: the job starts; `pressure=warn,free=24`: it is held; `pressure=critical,free=47`: it is held.
   - [ ] docs/help/agent.md (Memory gate) and config-reference.md describe the rule and the setting.
   - [ ] Released, and the Mac runs it (`lotar agent queue` shows no memory_hold at warn with over 30% free).
-tags:
-- review-returned
 history:
 - at: 2026-12-16T10:32:36.878498+00:00
   actor: claude
@@ -245,4 +285,48 @@ history:
   - field: tags
     old: review-returned, review-passed
     new: review-returned
+- at: 2026-12-16T10:57:12.601685+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned
+    new: live-pending
+- at: 2026-12-16T11:01:46.844119+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-16T11:01:47.816758+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-16T11:01:48.881023+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-16T11:01:50.119360+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-16T11:01:52.978708+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-16T11:01:53.473091+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''
+- at: 2026-12-16T14:05:43.129954+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1418"]}'
 fix_provider: claude

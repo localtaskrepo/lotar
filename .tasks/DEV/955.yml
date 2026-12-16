@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: codex
 created: 2026-11-30T01:11:39.931735+00:00
-modified: 2026-12-07T06:44:32.115229+00:00
+modified: 2026-12-16T18:19:24.082205+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -22,6 +22,7 @@ relationships:
   - DEV-1112
   - DEV-1035
   - DEV-1038
+  - DEV-1419
 comments:
 - date: 2026-11-30T01:25:32.420423+00:00
   author: codex
@@ -702,3 +703,8 @@ history:
   - field: tags
     old: live-pending
     new: ''
+- at: 2026-12-16T18:19:24.082205+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1419"]}'
