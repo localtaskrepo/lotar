@@ -1,0 +1,248 @@
+title: 'Memory gate: pressure warn holds only under 30% free memory'
+status: Merging
+priority: High
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-16T10:32:36.460435+00:00
+modified: 2026-12-16T10:43:56.604679+00:00
+relationships:
+  related:
+  - DEV-623
+  - DEV-1417
+comments:
+- date: 2026-12-16T10:36:55.340224+00:00
+  author: claude
+  text: |-
+    Pressure warn now holds new jobs only while free memory is under 30% (`8b259182d`).
+
+    - New `agent.memory_gate.warn_min_free_percent` (default 30) in `crates/lotar-core/src/config/types.rs`, `view/api/types.ts`. Old configs keep working (serde default).
+    - `crates/lotar-agent/src/services/memory_gate.rs`: warn with free ≥ 30% holds nothing; warn under it reads `macOS reports memory pressure warn with 24% of memory free (holds under 30%)`; free unreadable: warn alone holds as before. Critical, swap rule and load gate unchanged.
+    - Tests: unit `pressure_warn_holds_only_while_little_memory_is_free`; end to end `pressure_warn_holds_only_under_30_percent_free_memory` (`warn,free=47` starts, `warn,free=24` and `critical,free=47` hold).
+    - Docs: `docs/help/agent.md` (Memory gate), `docs/help/config-reference.md`.
+    - No overlap with main (`git merge-tree` clean). 76 changed lines: no small-diff tag. Done-when's "Released, Mac runs it" waits for the merge and release.
+    - Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 8b259182d
+      what: warn holds only under agent.memory_gate.warn_min_free_percent (30) free; docs, test
+    checks:
+    - command: cargo nextest run -p lotar-agent memory_gate
+      result: passed
+    - command: cargo nextest run --workspace -E 'binary(integration) & (test(dev623)|test(dev771)|test(dev881)|test(config))'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, merge, release; then on the Mac lotar agent queue shows no memory_hold at warn with over 30% free
+  job: job-20261216T103237.185Z-28
+- date: 2026-12-16T10:40:28.260394+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/memory_gate.rs:772`, `:811`, `:435`: the macOS reader returns an error for the whole sample if the free-memory sysctl fails or its value is missing or malformed. That discards a valid warn or critical reading and opens the gate. Preserve readable pressure and swap when the free-memory probe fails, pass `free_percent: None` to the gate, and add regression coverage for missing and malformed free-memory readings. The fake readings bypass this path.
+    - Reviewed `8b259182d` against `main` (`5efb05e90`), touched-file history, DEV-623, the owner's STD-845 decision, and both help pages. The queue test passes for all three requested readings. Lint passed.
+    - The guarded parallel run failed on scratch cleanup even when the new test was excluded. The new test passed alone and all 344 tests passed with the guard and one test thread. Filed DEV-1417.
+  report:
+    commits:
+    - hash: 8b259182d
+      what: reviewed memory-gate warn threshold
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(memory_gate) | (binary(integration) & (test(dev771) | test(dev881) | test(config)))'
+      result: passed
+      reason: 344 tests
+    - command: scripts/rust-test-runner.mjs targeted parallel run
+      result: failed
+      reason: assertions passed, scratch cleanup failed with or without the new test (DEV-1417)
+    - command: scripts/rust-test-runner.mjs targeted retry --test-threads 1
+      result: passed
+      reason: 344 tests and cleanup
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    - command: Released Mac queue at warn with over 30% free
+      result: not_run
+      reason: post-release check
+    next: Preserve readable pressure when the macOS free-memory probe fails and cover it through the production reading path.
+  job: job-20261216T103709.476Z-29
+- date: 2026-12-16T10:42:11.444270+00:00
+  author: claude
+  text: |-
+    Fixed the review's finding: a failed free-memory reading no longer drops warn or critical (`f4114a4dd`).
+
+    - The review read HEAD `8b259182d`; finding confirmed.
+    - `crates/lotar-agent/src/services/memory_gate.rs`: macOS reads pressure and swap in one `sysctl` call and `kern.memorystatus_level` in a second one. When the second fails, or its value is missing or malformed, free memory is `None`: warn alone holds, as the docs say.
+    - Regression: `parses_sysctl_output` now checks that missing and malformed free-memory output keeps `pressure=warn` with `free_percent: None`, and that this holds as `macOS reports memory pressure warn`.
+    - The parallel scratch-cleanup failure is DEV-1417, not this change.
+    - No overlap with main (`git merge-tree` clean). 112 changed lines: full review, no small-diff tag.
+  report:
+    commits:
+    - hash: f4114a4dd
+      what: warn holds only under warn_min_free_percent; a failed free-memory reading keeps pressure and swap (amends 8b259182d)
+    checks:
+    - command: cargo nextest run -p lotar-agent memory_gate
+      result: passed
+    - command: cargo nextest run --workspace -E 'binary(integration) & test(dev623)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again, then merge and release; then check lotar agent queue on the Mac
+  job: job-20261216T104034.326Z-31
+- date: 2026-12-16T10:43:48.371525+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `f4114a4dd` against `main` (`5efb05e90`), the touched-file history, DEV-623, DEV-1417, the owner’s STD-845 decision, and both help pages. The merge simulation was clean.
+    - `crates/lotar-agent/src/services/memory_gate.rs` keeps readable pressure and swap if the free-memory probe fails. Missing and malformed readings still hold at warn. Both macOS probes returned the expected output format on this host.
+    - The queue test starts a job at warn with 47% free and holds it at warn with 24% free and critical with 47% free. All 31 targeted tests passed with the scratch guard and one test thread. The previously reported parallel cleanup issue is tracked in DEV-1417.
+    - Lint passed. Full suites run at merge. The released Mac check remains pending.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:rust:agent -- -E test(memory_gate) --test-threads 1
+      result: passed
+      reason: 31 tests and scratch cleanup
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: merge CI
+    - command: npm run smoke
+      result: not_run
+      reason: merge CI
+    - command: Released Mac queue at warn with more than 30% free
+      result: not_run
+      reason: post-release verification
+    next: Merge via CI, release, then verify lotar agent queue on the Mac during warn with more than 30% free memory.
+  job: job-20261216T104225.047Z-32
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74e3c0b6ca717c847da74c58d58de923dd9a863efbfd5c6a276e26056ed41f9e
+description: |-
+  The memory gate holds every queue while macOS reports pressure "warn", even with half the RAM free. On 2026-12-15/16 that held the queues about 5.5 h (21:00 to 02:32 UTC), with 43 to 47% free, while the owner's 8 GB UTM VM for computer use (STD-845) ran. On 2026-11-30 a warn hold with 51% free lasted over 6 h, cause unknown. Critical pressure and full swap with low free memory still mean a real shortage; warn alone often doesn't.
+
+  Owner 2026-12-16, asked whether the gate should account for the cua VM and offered "Size the VM", "Loosen the gate" (warn holds only when free memory is also under about 30%) or both: "Both". The VM is now 4 GB and runs only while a task uses it (STD-845).
+
+  ## Evidence
+  - standards docs/evidence/reliability.md, postmortem "2026-11-30 lotar queues held for hours by the memory gate at pressure warn" and its 2026-12-15/16 repeats: pressure level 2, 43 to 47% free (`kern.memorystatus_level`), swap 3.6 to 4.8 of 6 GB.
+  - lotar server logs: the hold restarted after gaps of 1 to 3 minutes at 00:01, 00:35, 00:50 and 01:25 UTC.
+  - The gate exists because of the 2026-11-15/16 crash (DEV-623): about 150 MB free and swap 9.9 of 10 GB at the time, far below 30%.
+
+  ## Change
+  - Pressure warn holds new jobs only while free memory (`kern.memorystatus_level`) is under a new `agent.memory_gate.warn_min_free_percent` (default 30). Critical holds as it does now. The swap rule and the load gate stay as they are.
+  - Where free memory can't be read, warn alone holds (as now).
+  - The hold reason names both, for example `macOS reports memory pressure warn with 24% of memory free (holds under 30%)`.
+
+  ## Done when
+  - [ ] A test with `LOTAR_MEMORY_READING=pressure=warn,free=47`: the job starts; `pressure=warn,free=24`: it is held; `pressure=critical,free=47`: it is held.
+  - [ ] docs/help/agent.md (Memory gate) and config-reference.md describe the rule and the setting.
+  - [ ] Released, and the Mac runs it (`lotar agent queue` shows no memory_hold at warn with over 30% free).
+tags:
+- review-returned
+history:
+- at: 2026-12-16T10:32:36.878498+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-623"]}'
+- at: 2026-12-16T10:32:37.050468+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-16T10:32:46.163742+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-16T10:32:47.417533+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A74e3c0b6ca717c847da74c58d58de923dd9a863efbfd5c6a276e26056ed41f9e
+- at: 2026-12-16T10:37:09.315571+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T10:40:07.273417+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1417"]}'
+- at: 2026-12-16T10:40:28.736382+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ''
+    new: review-blocked
+- at: 2026-12-16T10:40:34.153458+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: review-blocked
+    new: review-returned
+- at: 2026-12-16T10:40:38.809039+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-16T10:42:24.867373+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T10:43:52.727375+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned
+    new: review-returned, review-passed
+- at: 2026-12-16T10:43:56.604679+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-passed
+    new: review-returned
+fix_provider: claude

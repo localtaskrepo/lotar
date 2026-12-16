@@ -70,11 +70,7 @@ fn a_queued_job_waits_while_memory_is_short() {
 
     // Flushed, the held worker has nothing left and exits.
     assert_eq!(json(&root, &["agent", "queue", "flush"])["flushed"], 1);
-    let deadline = Instant::now() + Duration::from_secs(15);
-    while json(&root, &["agent", "queue"])["worker_state"] != "idle" {
-        assert!(Instant::now() < deadline, "the worker did not exit");
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    wait_for_worker_exit(&root);
 }
 
 /// A workspace whose only agent touches `ran` in it, with the gate on.
@@ -91,6 +87,15 @@ fn gated_workspace() -> (TestFixtures, std::path::PathBuf) {
     .unwrap();
     assert!(lotar(&root, "normal").args(["add", "first"]).status().unwrap().success());
     (fixtures, root)
+}
+
+/// Wait until the fixture's queue worker has exited, with its jobs' ends written.
+fn wait_for_worker_exit(root: &Path) {
+    let deadline = Instant::now() + Duration::from_secs(15);
+    while json(root, &["agent", "queue"])["worker_state"] != "idle" {
+        assert!(Instant::now() < deadline, "the worker did not exit");
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 fn run_quick(root: &Path, reading: &str) {
@@ -125,6 +130,9 @@ fn full_swap_with_free_memory_starts_the_job() {
     };
     let (queued_at, created_at) = (jobs["jobs"][0]["queued_at"].as_str().unwrap(), jobs["jobs"][0]["created_at"].as_str().unwrap());
     assert!(queued_at <= created_at, "{jobs}");
+    // The job still writes its end into the fixture after it ran: a test that
+    // returns first has the removed fixture made again (DEV-1417).
+    wait_for_worker_exit(&root);
 }
 
 /// DEV-819: the same full swap with little free memory still holds.
@@ -150,11 +158,7 @@ fn full_swap_with_little_free_memory_holds_the_job() {
     assert!(holds["holds"][0]["until"].is_null(), "{holds}");
 
     assert_eq!(json(&root, &["agent", "queue", "flush"])["flushed"], 1);
-    let deadline = Instant::now() + Duration::from_secs(15);
-    while json(&root, &["agent", "queue"])["worker_state"] != "idle" {
-        assert!(Instant::now() < deadline, "the worker did not exit");
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    wait_for_worker_exit(&root);
 }
 
 /// DEV-1266: a CPU load over the limit holds a fix job, but a `light`
@@ -196,9 +200,5 @@ fn a_light_profile_starts_under_the_cpu_hold_and_a_fix_job_waits() {
     assert!(!root.join("fixed").exists(), "the fix job stays held");
 
     assert_eq!(json(&root, &["agent", "queue", "flush"])["flushed"], 1);
-    let deadline = Instant::now() + Duration::from_secs(15);
-    while json(&root, &["agent", "queue"])["worker_state"] != "idle" {
-        assert!(Instant::now() < deadline, "the worker did not exit");
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    wait_for_worker_exit(&root);
 }

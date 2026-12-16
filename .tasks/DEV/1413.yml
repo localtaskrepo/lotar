@@ -1,16 +1,16 @@
 title: 'Disk gate on a quota volume counts no purgeable space: local snapshots on the shared container hold every queue'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-15T20:42:46.287433+00:00
-modified: 2026-12-16T02:38:40.892521+00:00
+modified: 2026-12-16T02:58:04.841343+00:00
 relationships:
   related:
   - DEV-1041
   - DEV-1204
   - DEV-797
+  - DEV-1410
 comments:
 - date: 2026-12-15T20:49:21.341246+00:00
   author: claude
@@ -131,9 +131,45 @@ comments:
       reason: merge gate
     next: Merge job runs the full gates
   job: job-20261216T005346.616Z-22
+- date: 2026-12-16T02:53:51.822985+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1413` is in `main`.
+
+    - Rebased `agent/DEV-1413` onto `main` (`257ca04b6344`): `56f3f882e8c4`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `56f3f882e8c4`: https://github.com/localtaskrepo/lotar/actions/runs/49703673918
+    - Fast-forwarded `main` to `56f3f882e8c4`
+    - Amended the pending `.tasks` changes into the merged commit: `5efb05e9021e`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 5efb05e90
+      what: 'DEV-1413 Disk gate on a quota volume counts no purgeable space: local snapshots on the shared container hold every queue'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49703673918'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49703673918'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49703673918'
+- date: 2026-12-16T02:57:57.524440+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 5efb05e9021e4dd75bf3c78ac3ea4944bfd64cf7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab161e9a21d9d019da94ce461df88e47d09c64c9e6fe1b9e2ce43f55e958d37cf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A734f72203b3f51c17e47cd7543ca877c19ca6323078002a2039184eec03c3270
+releases:
+- 21
 description: |-
   From standards STD-926 (https://standards.pyxzl.net/task/STD-926). On 12-08 every queue held for about two hours (about 190 jobs) at 29.6 GB free under the 30 GB floor while Time Machine local snapshots held about 30 GB (local LOCA-1056).
 
@@ -151,7 +187,6 @@ description: |-
   - [ ] A failed purgeable reading falls back to statvfs, as now; tests for the three cases.
 tags:
 - reliability
-- review-returned
 history:
 - at: 2026-12-15T20:42:46.966585+00:00
   actor: claude
@@ -241,4 +276,43 @@ history:
   - field: tags
     old: reliability, review-returned, review-passed
     new: reliability, review-returned
+- at: 2026-12-16T02:53:53.225870+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: reliability, review-returned
+    new: reliability, live-pending
+- at: 2026-12-16T02:57:57.135497+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-16T02:57:57.682788+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-16T02:57:58.092881+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: reliability, live-pending
+    new: reliability, live-closing
+- at: 2026-12-16T02:57:58.970998+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-16T02:58:04.485873+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-16T02:58:04.841343+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: reliability, live-closing
+    new: reliability
 fix_provider: claude

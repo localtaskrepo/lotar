@@ -4,8 +4,8 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-13T18:53:27.319632+00:00
-modified: 2026-12-15T16:34:14.592042+00:00
-due_date: 2026-12-15
+modified: 2026-12-16T08:02:47.636649+00:00
+due_date: 2026-12-16
 relationships:
   depends_on:
   - DEV-1390
@@ -246,6 +246,47 @@ comments:
 
       - `v0.16.18` went live on `2026-12-14 ~22:30Z` (`DEV-1387` #8); current time is `2026-12-15 ~16:32Z` (~18 h uptime), so the 24-hour footprint check (< 400 MB after a day) cannot be verified until after `2026-12-15 22:30Z`.
       - Re-parked as `Blocked` (`waits`, due `2026-12-15`, assignee cleared) until after `2026-12-15 22:30Z`.
+- date: 2026-12-16T08:01:38.419619+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `98a710f85`, `step lotar` at `5efb05e90`.'
+- date: 2026-12-16T08:01:38.710765+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-16T08:02:24.778516+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    The standards server restarted, so the one-day footprint check is due at 18:01:21 UTC on December 16.
+
+    - `lsof -a -p 41041 -d txt -Fn` identifies the running `0.16.19` binary. `ps -ww -p 41041 -o lstart,etime,command` shows 14 hours of uptime at 08:02 UTC.
+    - `/usr/bin/footprint 41041` measured 430 MB, with a 619 MB peak. Recheck the current standards server after a full day of uninterrupted uptime against the under-400 MB criterion.
+    - This carries forward the waiting decision in #17 and the live evidence requirement in `docs/decisions/2026-11-29-done-means-live.md` (standards).
+  answer:
+    to: 2026-12-16T08:01:38.710765+00:00
+    choice:
+    - live-wait
+    note: |-
+      The standards server restarted, so the one-day footprint check is due at 18:01:21 UTC on December 16.
+
+      - `lsof -a -p 41041 -d txt -Fn` identifies the running `0.16.19` binary. `ps -ww -p 41041 -o lstart,etime,command` shows 14 hours of uptime at 08:02 UTC.
+      - `/usr/bin/footprint 41041` measured 430 MB, with a 619 MB peak. Recheck the current standards server after a full day of uninterrupted uptime against the under-400 MB criterion.
+      - This carries forward the waiting decision in #17 and the live evidence requirement in `docs/decisions/2026-11-29-done-means-live.md` (standards).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23f07ad2d95c7b19cd7bbb491d109e9f60421b29bbfe034d5f49712d1181c1d4
 releases:
@@ -444,6 +485,34 @@ history:
     old: HelpNeeded
     new: Blocked
 - at: 2026-12-15T16:34:14.592042+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-16T08:01:39.161655+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-16T08:01:39.642599+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-16T08:02:24.637421+00:00
+  actor: triage
+  changes:
+  - field: due_date
+    old: 2026-12-15
+    new: 2026-12-16
+- at: 2026-12-16T08:02:36.776+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-16T08:02:47.636649+00:00
   actor: triage
   changes:
   - field: assignee

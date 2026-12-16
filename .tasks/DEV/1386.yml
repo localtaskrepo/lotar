@@ -1,12 +1,11 @@
 title: 'DEV-1340 fails live in v0.16.15: lotar serve still 570 MB footprint and 15 % of a core after 42 h (standards server)'
-status: Merging
+status: Blocked
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-14T22:38:36.355942+00:00
-due_date: 2026-12-15
+modified: 2026-12-16T08:03:18.150641+00:00
+due_date: 2026-12-16
 relationships:
   depends_on:
   - DEV-1390
@@ -576,6 +575,47 @@ comments:
 - date: 2026-12-14T22:38:35.957438+00:00
   author: claude
   text: 'Its fix commit 80fc1e823 landed after the v0.16.18 tag commit (a2bf8755a), so v0.16.18 doesn''t ship it: it now waits for v0.16.19 (DEV-1406) instead of DEV-1392.'
+- date: 2026-12-16T08:01:44.690263+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `80fc1e823`, `step lotar` at `5efb05e90`.'
+- date: 2026-12-16T08:01:44.969847+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-16T08:03:03.130077+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Wait for the full day of uptime on `v0.16.19`. No owner decision is needed.
+
+    - `DEV-1406` #7 records the restart. `lsof` and `ps` confirm port `19305` is served by PID `41041` from `0.16.19`, started at `2026-12-15 18:01:21 UTC`. The tag contains `80fc1e823`.
+    - At 14 h, `footprint 41041` measured `457 MB`. The lifetime CPU total does not establish idle CPU over an hour.
+    - Recheck after `2026-12-16 18:01:21 UTC` if the PID stays up. Verify footprint below 400 MB and use `ps -o time` across an hour without requests to verify idle CPU below 5%. Same wait as `DEV-1387` #20.
+  answer:
+    to: 2026-12-16T08:01:44.969847+00:00
+    choice:
+    - live-wait
+    note: |-
+      Wait for the full day of uptime on `v0.16.19`. No owner decision is needed.
+
+      - `DEV-1406` #7 records the restart. `lsof` and `ps` confirm port `19305` is served by PID `41041` from `0.16.19`, started at `2026-12-15 18:01:21 UTC`. The tag contains `80fc1e823`.
+      - At 14 h, `footprint 41041` measured `457 MB`. The lifetime CPU total does not establish idle CPU over an hour.
+      - Recheck after `2026-12-16 18:01:21 UTC` if the PID stays up. Verify footprint below 400 MB and use `ps -o time` across an hour without requests to verify idle CPU below 5%. Same wait as `DEV-1387` #20.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A108d2a387aa6b207b80ac5b6ce4530c177827bb8fff9345893fc227171d3a59d
@@ -617,6 +657,7 @@ tags:
 - health
 - backend
 - live-pending
+- waits
 custom_fields:
   finding: live:DEV-1340
 history:
@@ -988,4 +1029,36 @@ history:
   - field: releases
     old: '#31'
     new: '#31, #33'
+- at: 2026-12-16T08:01:45.515667+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-16T08:01:45.850012+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-16T08:03:02.966338+00:00
+  actor: triage
+  changes:
+  - field: due_date
+    old: 2026-12-15
+    new: 2026-12-16
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, waits
+- at: 2026-12-16T08:03:14.036233+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-16T08:03:18.150641+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
 fix_provider: claude
