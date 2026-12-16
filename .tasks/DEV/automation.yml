@@ -828,7 +828,10 @@ automation:
                  count (lotar task edit ${{ticket.id}} --untag review-returned-thrice when the ticket has it, else
                  --untag review-returned-twice when it has that, else --untag review-returned) and end your turn;
                  the review runs again. Otherwise fix each finding the way this repo's AGENTS.md says, with targeted
-                 tests and checks for what you change (the merge runs the full suites), or answer in a comment why it isn't a problem. Never delete or discard work that
+                 tests and checks for what you change (the merge runs the full suites), or answer in a comment why it isn't a problem.
+                 Screenshots you redo (skill ui-review): upload each with lotar task reference add upload ${{ticket.id}}
+                 <file> --replace <old stored name>, retire a shot with no successor with lotar task reference remove
+                 attachment ${{ticket.id}} <name>; no second set beside the old one. Never delete or discard work that
                  isn't saved elsewhere. A finding only the owner can decide: ask one question comment per decision,
                  with options: lotar comment ${{ticket.id}} --question "<under 300 characters>" --option
                  "<key>: <label>" per choice --recommend <key> (background in a comment before it, never prose
