@@ -1,14 +1,95 @@
 title: 'Relationship repair without --project: its preview revision is always refused by --apply'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-after-claude'
 created: 2026-12-17T14:31:43.637337+00:00
-modified: 2026-12-17T14:31:55.000815+00:00
+modified: 2026-12-17T14:40:43.167628+00:00
 relationships:
   related:
   - DEV-1424
+  - DEV-1171
+comments:
+- date: 2026-12-17T14:36:10.617694+00:00
+  author: claude
+  text: |-
+    Fixed: an unscoped repair preview's revision now applies unscoped in a folder a hub serves.
+
+    - Cause: `--apply` goes through the running instance (DEV-1171). A hub routes a write without a project to its **own** folder (`crates/lotar-lib/src/routes/hub.rs`), so the revision was computed over the hub's repo (standards), not staff. With `--project` it routed right.
+    - Fix: `crates/lotar-lib/src/cli/handlers/relationships.rs` applies an unscoped repair locally unless the instance's own folder is this one (same locks as the no-instance path).
+    - Test: `crates/lotar-lib/tests/dev1425_unscoped_repair_through_hub_test.rs` (hub serves `app`; preview+apply unscoped in both). Failed before with "preview is stale or has a different scope".
+    - Docs: `docs/help/task.md` says the token binds the `--project` scope, or all projects without one.
+    - No overlap with main (`git merge-tree` clean).
+  report:
+    commits:
+    - hash: 32b806bc3
+      what: unscoped repair apply runs in the previewed folder; regression test; docs
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev1425 dev1171_relationships dev15_relationships
+      result: passed
+      reason: 12 tests; new test failed before the fix with the ticket's error
+    - command: npm run lint
+      result: passed
+    - command: ticket check in ~/Development/staff
+      result: not_run
+      reason: needs the merged build in the running hub; merge agent reruns it
+    next: Review, merge, then rerun the ticket's check in ~/Development/staff
+  job: job-20261217T143144.445Z-91
+- date: 2026-12-17T14:38:06.104666+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/src/cli/handlers/relationships.rs:125` writes directly to disk for unscoped applies from a secondary hub folder. MCP shares that path via `crates/lotar-lib/src/mcp/server/handlers/relationships.rs:64`. This breaks the owner's “Through the instance” decision (`2026-12-03-retro-and-one-lotar.md`, DEV-1171) and the documented CLI/MCP behavior in `docs/help/serve.md:200`. A repair that changes tasks emits its full task update events in the client process. The hub only sees the filesystem changes and emits ID-only updates.
+    - Keep the apply on the running instance. Pass the previewed folder as a routing selector distinct from the repair's `project` scope (`crates/lotar-lib/src/routes/hub.rs:159`). Extend the hub regression to repair actual tasks across projects and verify instance forwarding.
+    - Reviewed `32b806bc3` against main `8f23dc406`, DEV-1424, DEV-1171, and the history of the touched files. `docs/help/task.md` explains the revision scope correctly. The fix agent's pre-fix log shows the stale-revision error on the new test.
+    - `git diff --check main...HEAD`, worktree setup and `npm run lint` passed. `cargo nextest run --workspace --cargo-profile dev -E 'binary(integration) & test(/dev1425|dev1171_relationships|dev15_relationships/)'` passed 12/12. No UI changes or follow-up tickets.
+  report:
+    commits:
+    - hash: 32b806bc3
+      what: reviewed relationship repair fix
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: targeted relationship nextest
+      result: passed
+      reason: 12 tests
+    - command: live staff apply
+      result: not_run
+      reason: review uses isolated fixtures
+    - command: full suites and smoke
+      result: not_run
+      reason: merge CI
+    next: Route unscoped apply through the hub to the previewed folder and test a repair that writes tasks.
+  job: job-20261217T143626.702Z-92
+- date: 2026-12-17T14:40:28.002865+00:00
+  author: claude
+  text: |-
+    Reworked: the unscoped apply now stays on the instance and the hub routes it to the folder that previewed.
+
+    - Finding 1 (direct write bypassed the instance): fixed. `crates/lotar-lib/src/cli/handlers/relationships.rs` always forwards; an unscoped apply adds `?project=<first project of this folder>` to the URL. The hub routes by it (`routes/hub.rs` reads `project` from body or query); the body keeps `project: null`, so the repair still covers every project. MCP shares the same function.
+    - Finding 2 (test): `dev1425_unscoped_repair_through_hub_test.rs` now breaks mirrors in APP and OPS of the served folder and in HUB, checks the preview lists all of them, applies unscoped with `--verbose`, asserts "Writing through the running instance" and the restored `blocks`.
+    - `with_project` in `services/instance_writes.rs` is now `pub(crate)` for this.
+    - Docs: `docs/help/serve.md` says how a change for all of a folder's projects reaches its folder; `docs/help/task.md` links it.
+    - Amended `32b806bc3` to `73fe82619`; `git merge-tree` with main is clean.
+  report:
+    commits:
+    - hash: 73fe82619
+      what: unscoped repair apply goes through the hub to the previewed folder; regression test; docs
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev1425 dev1171 dev15_relationships dev1030
+      result: passed
+      reason: 22 tests; dev1425 fails on main's handler with the ticket's error
+    - command: npm run lint
+      result: passed
+    - command: ticket check in ~/Development/staff
+      result: not_run
+      reason: needs the merged build in the running hub; merge agent reruns it
+    next: Review again, merge, then rerun the ticket's check in ~/Development/staff
+  job: job-20261217T143814.626Z-93
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95aba340adb8926899690706c3558f748f5cb97e672d213e58bcac184301ec50
 description: |-
@@ -23,6 +104,7 @@ description: |-
   - [ ] docs/help/task.md says which scope the token binds.
 tags:
 - health
+- review-returned
 custom_fields:
   finding: repair:unscoped-revision
 history:
@@ -42,3 +124,48 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95aba340adb8926899690706c3558f748f5cb97e672d213e58bcac184301ec50
+- at: 2026-12-17T14:36:10.965918+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1171"]}'
+- at: 2026-12-17T14:36:26.529902+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T14:38:10.023612+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-17T14:38:14.464518+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-17T14:38:20.789113+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-17T14:40:43.167628+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+fix_provider: claude

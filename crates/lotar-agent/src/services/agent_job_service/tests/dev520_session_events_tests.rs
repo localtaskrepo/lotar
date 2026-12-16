@@ -72,6 +72,7 @@ fn drive(events: &mut SessionEvents, tasks_dir: &Path, job_id: &str) -> RunEnd {
         link: None,
         usage_source: &usage_source,
         asks_result: false,
+        acp: true,
     };
     drive_turns(job_id, tasks_dir, &Idle, events, settings, CostMeter::default(), &mut Vec::new())
 }
@@ -254,6 +255,7 @@ fn ends_idle_after(bodies: Vec<EventBody>, tasks_dir: &Path) -> RunEnd {
         link: None,
         usage_source: &usage_source,
         asks_result: false,
+        acp: true,
     };
     drive_turns("dev644-test", tasks_dir, &Busy, &mut events, settings, CostMeter::default(), &mut Vec::new())
 }
@@ -317,6 +319,7 @@ fn a_failed_turns_error_stays_the_last_message_when_no_cost_came() {
         link: None,
         usage_source: &usage_source,
         asks_result: false,
+        acp: true,
     };
     let end = drive_turns(job_id, dir.path(), &Busy, &mut events, settings, CostMeter::default(), &mut Vec::new());
     let state = super::JOB_REGISTRY.lock().unwrap().jobs.remove(job_id).unwrap();
@@ -356,6 +359,7 @@ fn t3_turn(job_id: &str, output: Option<serde_json::Value>) -> super::AgentJobSt
         link: None,
         usage_source: &usage_source,
         asks_result: true,
+        acp: true,
     };
     assert!(matches!(drive_turns(job_id, dir.path(), &Idle, &mut events, settings, CostMeter::default(), &mut Vec::new()), RunEnd::Exited(Some(0))));
     super::JOB_REGISTRY.lock().unwrap().jobs.remove(job_id).unwrap()
@@ -518,6 +522,7 @@ fn drive_codex_turn_without_tokens(job_id: &str, reply: &str) -> RunEnd {
         link: None,
         usage_source: &usage_source,
         asks_result: false,
+        acp: true,
     };
     let end = drive_turns(job_id, dir.path(), &Idle, &mut events, settings, CostMeter::default(), &mut Vec::new());
     super::JOB_REGISTRY.lock().unwrap().jobs.remove(job_id);
@@ -560,4 +565,83 @@ fn only_a_turn_without_tool_call_or_tokens_counts_as_refused() {
     assert!(model_never_ran("codex", StopReason::Cancelled, &none, false, None).is_none());
     // T3 Code and others report no tokens for any turn.
     assert!(model_never_ran("t3", StopReason::EndTurn, &none, false, Some("Done.")).is_none());
+}
+
+/// An `agent` turn that streams a plan, runs a tool, then streams its verdict, and ends with `message`: a headless
+/// agent's joins both with no separator (DEV-1418).
+fn turn_with_tool(job_id: &str, agent: &str, message: &str) -> super::AgentJobState {
+    let dir = tempfile::tempdir().unwrap();
+    super::JOB_REGISTRY.lock().unwrap().jobs.insert(job_id.to_string(), super::unit_job_state(job_id));
+    let (tx, rx) = tokio::sync::broadcast::channel(16);
+    let (mut events, _) = SessionEvents::open(Err("no log".into()), || rx);
+    let bodies = [
+        EventBody::MessageDelta { text: "I'll review ".into() },
+        EventBody::MessageDelta { text: "GLIT-170.".into() },
+        EventBody::ToolStarted { id: "t1".into(), title: "Terminal".into(), kind: Some("execute".into()), input: None, locations: Vec::new() },
+        EventBody::MessageDelta { text: "All 35 tests ".into() },
+        EventBody::MessageDelta { text: "passed.".into() },
+        EventBody::Message { text: message.into() },
+        EventBody::TurnFinished { stop_reason: StopReason::EndTurn, usage: Usage { output_tokens: Some(10), ..Usage::default() } },
+    ];
+    for (seq, body) in (1..).zip(bodies) {
+        tx.send(event(seq, 1, body)).unwrap();
+    }
+    let usage_source = crate::services::provider_usage::Source { provider: agent.into(), account: None };
+    let settings = TurnSettings {
+        first: 1,
+        prefixes: &[],
+        budget: None,
+        stall_timeout_seconds: None,
+        max_runtime_minutes: None,
+        agent,
+        agent_session: None,
+        link: None,
+        usage_source: &usage_source,
+        asks_result: agent == "t3",
+        acp: !matches!(agent, "t3" | "amp"),
+    };
+    let end = drive_turns(job_id, dir.path(), &Idle, &mut events, settings, CostMeter::default(), &mut Vec::new());
+    assert!(matches!(end, RunEnd::Exited(Some(0))));
+    super::JOB_REGISTRY.lock().unwrap().jobs.remove(job_id).unwrap()
+}
+
+/// The job's last message, its summary, is the verdict alone; the log keeps both (DEV-1418).
+fn assert_summary_is_the_final_message(state: &super::AgentJobState) {
+    assert_eq!(state.record.last_message.as_deref(), Some("All 35 tests passed."));
+    let replies = state.events.iter().filter(|entry| entry.kind == "agent_job_message").filter_map(|entry| entry.message.as_deref()).collect::<Vec<_>>();
+    assert_eq!(replies, ["I'll review GLIT-170.", "All 35 tests passed."]);
+}
+
+#[test]
+fn a_headless_claude_jobs_summary_is_its_final_message() {
+    assert_summary_is_the_final_message(&turn_with_tool("job-dev1418-claude", "claude", "I'll review GLIT-170.All 35 tests passed."));
+}
+
+#[test]
+fn a_headless_codex_jobs_summary_is_its_final_message() {
+    assert_summary_is_the_final_message(&turn_with_tool("job-dev1418-codex", "codex", "I'll review GLIT-170.All 35 tests passed."));
+}
+
+/// T3 Code's `Message` is the final reply already: without a submitted summary it stays the job's last message,
+/// not what streamed before it (DEV-1418 review).
+#[test]
+fn a_t3_turn_without_a_summary_keeps_its_final_reply_over_what_streamed() {
+    let state = turn_with_tool("job-dev1418-t3", "t3", "I reran the run-mode bot; it passes.");
+    assert_eq!(state.record.last_message.as_deref(), Some("I reran the run-mode bot; it passes."));
+}
+
+/// Amp's `Message` is its `result`, apart from the streamed text: it stays the job's last message (DEV-1418 review).
+#[test]
+fn an_amp_turns_result_stays_its_last_message_over_what_streamed() {
+    let result = "I'll review GLIT-170.All 35 tests passed. All tests passed.";
+    let state = turn_with_tool("job-dev1418-amp", "amp", result);
+    assert_eq!(state.record.last_message.as_deref(), Some(result));
+}
+
+/// Amp's `result` that matches what streamed is still its result, not cut to the last part (DEV-1418 review).
+#[test]
+fn an_amp_result_equal_to_what_streamed_stays_whole() {
+    let result = "I'll review GLIT-170.All 35 tests passed.";
+    let state = turn_with_tool("job-dev1418-amp-joined", "amp", result);
+    assert_eq!(state.record.last_message.as_deref(), Some(result));
 }

@@ -516,6 +516,7 @@ pub(super) fn drive_session(
         link,
         usage_source: &usage_source,
         asks_result: matches!(profile.runner.parse(), Ok(AgentRunnerKind::T3)),
+        acp: profile.runner.parse().is_ok_and(crate::services::agent_runner::is_acp),
     };
     let end = drive_turns(job_id, tasks_dir, session, &mut events, settings, meter, context_messages);
     let agy_readings = crate::services::provider_usage::record_antigravity(&usage_source, profile, job_id);
@@ -566,6 +567,9 @@ pub(super) struct TurnSettings<'a> {
     pub(super) usage_source: &'a crate::services::provider_usage::Source,
     /// The turns submit a `{summary}` result (t3, DEV-877) that becomes the job's last message.
     pub(super) asks_result: bool,
+    /// An ACP agent: its `Message` joins every part it streamed, and the last part becomes the job's last message
+    /// (DEV-1418). Amp's and T3 Code's `Message` is a final result of its own.
+    pub(super) acp: bool,
 }
 
 /// What the job loop asks of a session besides its events.
@@ -620,12 +624,17 @@ pub(super) fn drive_turns(
     context_messages: &mut Vec<crate::services::agent_context_service::AgentContextMessage>,
 ) -> RunEnd {
     use harnessmux::EventBody;
-    let TurnSettings { first, prefixes, budget, stall_timeout_seconds, max_runtime_minutes, agent, agent_session, link, usage_source, asks_result } = settings;
+    let TurnSettings { first, prefixes, budget, stall_timeout_seconds, max_runtime_minutes, agent, agent_session, link, usage_source, asks_result, acp } =
+        settings;
     // The turn's final reply and the summary its result holds (DEV-877).
     let mut final_reply: Option<String> = None;
     let mut summary: Option<String> = None;
     let mut completed = false;
     let mut reply = ReplyStream::default();
+    // The turn's last agent message: an ACP agent's `Message` is every streamed part joined, the plan first (DEV-1418).
+    let mut streamed = String::new();
+    let mut last_part = String::new();
+    let mut part_ended = false;
     // The agent's thinking, by paragraph like its reply (DEV-766).
     let mut thought = ReplyStream::default();
     let mut tools = tools::ToolCalls::default();
@@ -720,9 +729,11 @@ pub(super) fn drive_turns(
             thought_part(part);
         }
         if matches!(event.body, EventBody::ToolStarted { .. } | EventBody::Plan { .. } | EventBody::PermissionRequested { .. } | EventBody::ThoughtDelta { .. })
-            && let Some(part) = reply.flush()
         {
-            reply_part(part);
+            part_ended = true;
+            if let Some(part) = reply.flush() {
+                reply_part(part);
+            }
         }
         let at = event.ts.clone();
         match event.body {
@@ -752,6 +763,11 @@ pub(super) fn drive_turns(
                 }
             }
             EventBody::MessageDelta { text } => {
+                if !text.trim().is_empty() && std::mem::take(&mut part_ended) {
+                    last_part.clear();
+                }
+                last_part.push_str(&text);
+                streamed.push_str(&text);
                 if let Some(part) = reply.push(&text) {
                     reply_part(part);
                 }
@@ -759,9 +775,12 @@ pub(super) fn drive_turns(
             EventBody::Message { text } if !text.trim().is_empty() => {
                 let text = text.trim().to_string();
                 context_messages.push(build_assistant_message(&text));
-                // What streamed is in the log already; the whole reply is the job's last message.
+                // What streamed is in the log already; the last message of the reply is the job's last message.
                 let rest = if reply.streamed { reply.flush() } else { Some(text.clone()) };
                 reply = ReplyStream::default();
+                let last = std::mem::take(&mut last_part);
+                let joined = std::mem::take(&mut streamed).trim() == text && acp;
+                let text = Some(last.trim().to_string()).filter(|last| joined && !last.is_empty()).unwrap_or(text);
                 update_job(job_id, |state| {
                     if let Some(rest) = rest.clone() {
                         record_and_emit(state, "agent_job_message", Some(rest));
@@ -916,6 +935,9 @@ pub(super) fn drive_turns(
         }
         reply = ReplyStream::default();
         thought = ReplyStream::default();
+        last_part.clear();
+        streamed.clear();
+        part_ended = false;
         tool_called = false;
         if asks_result && std::mem::take(&mut completed) {
             let reply = final_reply.take();

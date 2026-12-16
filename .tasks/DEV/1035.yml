@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-04T14:24:34.014434+00:00
-modified: 2026-12-17T14:26:48.169422+00:00
+modified: 2026-12-17T14:33:41.752819+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -177,6 +177,23 @@ comments:
     checks:
     - command: live:lotar
       result: passed
+- date: 2026-12-17T14:33:35.083909+00:00
+  author: claude
+  text: |-
+    History repair applied on all live backlogs (DEV-1424, 2026-12-17): ticket files 9.6% smaller overall.
+
+    Ticket YAML bytes before → after (`lotar task relationships repair --apply`):
+    - DEV (lotar): 22.34 → 19.58 MB, 1,116 tasks, `8f23dc406`
+    - STD + INBOX (standards): 23.85 → 20.46 MB, 3,615 tasks, `6c4e4e6d` (INBOX is mostly untracked)
+    - LOCA (local): 6.99 → 6.53 MB, 873 tasks, `280e67e9`
+    - QIS: 6.42 → 6.01 MB, 301 tasks, `c238e9f1`
+    - STAF (staff): 1.81 → 1.62 MB, 82 tasks, `8179ff4`
+    - FND (foundera): 1.77 → 1.67 MB, 59 tasks, `e1007ec`
+    - G (gairola): 1.53 → 1.49 MB, 52 tasks, `8963199`
+    - GLIT (glitchling): 1.51 → 1.51 MB, 9 tasks, `e76abdf`
+- date: 2026-12-17T14:33:41.752819+00:00
+  author: claude
+  text: 'Correction: overall 66.2 → 58.9 MB, 11% smaller, not 9.6%.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4a4c0e7216776f90444a0b445e1a839b3dc7d4082d817b7749dbd8800df89623
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b603ad8c94896cc17c9a616050b7cc609535479bd366a93f5358920c4689166

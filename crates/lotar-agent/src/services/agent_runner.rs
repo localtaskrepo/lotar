@@ -588,9 +588,14 @@ async fn t3_thread_lookup(registry: &harnessmux::Registry, name: &str) -> Option
 /// reads of T3 Code's thread list, two seconds apart. A test that can't wait sets `LOTAR_TEST_T3_THREAD_LOOKUP_MS`.
 const T3_THREAD_LOOKUP: Duration = Duration::from_secs(30);
 
-/// Whether the agent takes MCP servers with its session (ACP agents; not Amp, T3 Code or a command).
-pub fn takes_mcp_servers(kind: AgentRunnerKind) -> bool {
+/// Whether the runner is an ACP agent: not Amp, T3 Code or a command.
+pub fn is_acp(kind: AgentRunnerKind) -> bool {
     !matches!(kind, AgentRunnerKind::Command | AgentRunnerKind::Amp | AgentRunnerKind::T3)
+}
+
+/// Whether the agent takes MCP servers with its session (ACP agents).
+pub fn takes_mcp_servers(kind: AgentRunnerKind) -> bool {
+    is_acp(kind)
 }
 
 /// How long a session stays open without a turn, also before its job's first prompt; then its agent stops and the

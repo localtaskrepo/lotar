@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-08T08:05:28.518188+00:00
-modified: 2026-12-09T01:55:24.674905+00:00
+modified: 2026-12-17T14:36:10.965408+00:00
 relationships:
   depends_on:
   - DEV-1030
@@ -20,6 +20,7 @@ relationships:
   - DEV-1243
   - DEV-1180
   - DEV-1234
+  - DEV-1425
 comments:
 - date: 2026-12-08T09:03:27.186851+00:00
   author: claude
@@ -481,3 +482,8 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-17T14:36:10.965408+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1425"]}'

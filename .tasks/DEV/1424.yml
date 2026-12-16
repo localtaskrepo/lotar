@@ -1,15 +1,37 @@
 title: DEV-1035's history repair never ran on the live backlogs
-status: InProgress
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
 created: 2026-12-17T14:26:47.634876+00:00
-modified: 2026-12-17T14:31:43.886192+00:00
+modified: 2026-12-17T14:33:58.582876+00:00
 relationships:
   related:
   - DEV-1035
   - DEV-1425
+comments:
+- date: 2026-12-17T14:33:35.910319+00:00
+  author: claude
+  text: |-
+    Repair applied, committed and pushed in all 8 repos; rerun preview shows `changed_tasks: 0` everywhere.
+
+    - Commits on each repo's `main`, `.tasks` only, pushed: standards `6c4e4e6d`, lotar `8f23dc406`, local `280e67e9`, quarter-inch-studio `c238e9f1`, foundera `e1007ec`, gairola `8963199`, glitchling `e76abdf`, staff `8179ff4`
+    - Sizes before and after are in DEV-1035's comment: 68.2 → 61.4 MB total
+    - Each commit includes the ticket edits pending in that checkout
+    - No code change, so this worktree's branch has no commits
+    - Bug found: an unscoped preview's revision is always refused by `--apply`; per-project (`--project P`) works. Filed as DEV-1425
+    - standards STD apply once failed with `Too many open connections; retry shortly`; the retry passed
+  report:
+    checks:
+    - command: lotar task relationships repair in all 8 repos
+      result: passed
+      reason: changed_tasks 0
+    next: 'None: all repos repaired, committed and pushed'
+  job: job-20261217T142648.503Z-90
+- date: 2026-12-17T14:33:41.041808+00:00
+  author: claude
+  text: 'Correction: the total is 66.2 → 58.9 MB (11% smaller), not 68.2 → 61.4 MB.'
+  job: job-20261217T142648.503Z-90
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A54eaffec64dda86b09516c4cd4d4810677299d5adccac5af64c98b386a1db11e
 description: |-
@@ -61,3 +83,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1425"]}'
+- at: 2026-12-17T14:33:58.582876+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix'
+fix_provider: claude

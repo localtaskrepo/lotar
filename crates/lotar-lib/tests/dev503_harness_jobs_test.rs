@@ -939,7 +939,7 @@ fn a_reply_streams_into_the_job_log_as_the_agent_writes_it() {
     let job = harness.start();
     wait_for("the job's end", || status(&job) == "completed");
     assert_eq!(messages(&job), ["Looking at it.", "Done 1"]);
-    assert_eq!(AgentJobService::get_job(&job).unwrap().last_message.as_deref(), Some("Looking at it.Done 1"), "the whole reply");
+    assert_eq!(AgentJobService::get_job(&job).unwrap().last_message.as_deref(), Some("Done 1"), "the final message, not the preface (DEV-1418)");
 }
 
 #[test]
