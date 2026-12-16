@@ -1514,6 +1514,8 @@ export interface AgentMemoryGateConfig {
     /** Unset: on on macOS, off elsewhere. */
     enabled?: boolean
     max_swap_percent: number
+    /** Free memory in percent under which macOS pressure warn holds (DEV-1416). */
+    warn_min_free_percent: number
     /** 5-minute load average per CPU core over which new jobs wait; 0: off. */
     max_load_per_core: number
     settle_seconds: number

@@ -161,6 +161,44 @@ fn full_swap_with_little_free_memory_holds_the_job() {
     wait_for_worker_exit(&root);
 }
 
+/// DEV-1416: pressure warn with 30% or more of memory free starts the job;
+/// warn under 30% free and critical at any free memory hold it.
+#[test]
+fn pressure_warn_holds_only_under_30_percent_free_memory() {
+    let (_fixtures, root) = gated_workspace();
+    run_quick(&root, "pressure=warn,free=47");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !root.join("ran").exists() {
+        assert!(Instant::now() < deadline, "the job did not start: {}", json(&root, &["agent", "queue"]));
+        std::thread::sleep(Duration::from_millis(100));
+    }
+
+    for (reading, reason) in [
+        ("pressure=warn,free=24", "macOS reports memory pressure warn with 24% of memory free (holds under 30%)"),
+        ("pressure=critical,free=47", "macOS reports memory pressure critical"),
+    ] {
+        let (_fixtures, root) = gated_workspace();
+        run_quick(&root, reading);
+        let deadline = Instant::now() + Duration::from_secs(15);
+        let queue = loop {
+            let queue = json(&root, &["agent", "queue"]);
+            if !queue["memory_hold"].is_null() {
+                break queue;
+            }
+            assert!(Instant::now() < deadline, "no memory hold for {reading}: {queue}");
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        assert_eq!(queue["memory_hold"]["reason"], reason, "{queue}");
+        assert!(!root.join("ran").exists(), "{reading}");
+        assert_eq!(json(&root, &["agent", "queue", "flush"])["flushed"], 1);
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while json(&root, &["agent", "queue"])["worker_state"] != "idle" {
+            assert!(Instant::now() < deadline, "the worker did not exit");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
 /// DEV-1266: a CPU load over the limit holds a fix job, but a `light`
 /// profile's job (inbox triage: an agent editing one ticket) starts, and
 /// `lotar agent queue` says the fix job waits for CPU.

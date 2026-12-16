@@ -1,15 +1,16 @@
 title: Parallel DEV-623 tests leave a temporary scratch directory
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: codex
 assignee: '@merge'
 created: 2026-12-16T10:40:07.088557+00:00
-modified: 2026-12-16T10:44:48.005006+00:00
+modified: 2026-12-16T10:56:45.955586+00:00
 relationships:
   related:
   - DEV-1416
   - DEV-623
+  - DEV-1410
 comments:
 - date: 2026-12-16T10:43:14.675028+00:00
   author: claude
@@ -65,8 +66,47 @@ comments:
       reason: merge gate
     next: Merge checks
   job: job-20261216T104328.457Z-33
+- date: 2026-12-16T10:55:10.131521+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1417` is in `main`.
+
+    - Rebase onto `main` changed nothing (`9dc94e8b2588`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 10 min on `9dc94e8b2588`: https://github.com/localtaskrepo/lotar/actions/runs/49778247911
+    - Fast-forwarded `main` to `9dc94e8b2588`
+    - Amended the pending `.tasks` changes into the merged commit: `729c39ec83c2`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[tests:dev623-scratch-cleanup]`
+  report:
+    commits:
+    - hash: 729c39ec8
+      what: DEV-1417 Parallel DEV-623 tests leave a temporary scratch directory
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49778247911'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49778247911'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49778247911'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-16T10:56:43.852918+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 729c39ec83c2300f559d9c486339b770e9ba70d9
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae1581079a1c76a5682a68bbdc6f3b55985b8a82f2fe6aec7666c0ec94fac8fe4
+releases:
+- 21
 description: |-
   During DEV-1416 review, `node scripts/rust-test-runner.mjs --agent -E "test(/^dev623_memory_gate_test::/) - test(pressure_warn_holds_only_under_30_percent_free_memory)"` passed all four existing assertions and then exited 1 because `.lotar-test-scratch` remained. Each of the four tests passed alone with the cleanup guard. The larger 344-test group also passed with `--test-threads 1`. The new DEV-1416 test passed repeatedly alone.
 
@@ -75,6 +115,7 @@ description: |-
   - [ ] The four existing tests pass in repeated normal parallel runs with the cleanup guard enabled.
 tags:
 - health
+- live-closing
 custom_fields:
   finding: tests:dev623-scratch-cleanup
 history:
@@ -126,4 +167,32 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-16T10:55:11.408239+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-16T10:56:42.847256+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-16T10:56:44.000299+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-16T10:56:44.582485+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-16T10:56:45.955586+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
 fix_provider: claude

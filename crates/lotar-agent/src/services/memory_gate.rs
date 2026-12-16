@@ -522,7 +522,15 @@ fn started_line(reason: &str, since: Timestamp) -> String {
 fn short_of_memory(reading: &MemoryReading, cpu: Option<CpuUse>, config: &AgentMemoryGateConfig) -> Option<(String, Gate)> {
     let mut reasons = Vec::new();
     match reading.pressure {
-        Some(Pressure::Warn) => reasons.push("macOS reports memory pressure warn".to_string()),
+        // Warn with plenty of memory free is no shortage (DEV-1416); free
+        // memory that can't be read: warn holds.
+        Some(Pressure::Warn) => match reading.free_percent {
+            Some(free) if free >= config.warn_min_free_percent => {}
+            Some(free) => {
+                reasons.push(format!("macOS reports memory pressure warn with {free}% of memory free (holds under {}%)", config.warn_min_free_percent))
+            }
+            None => reasons.push("macOS reports memory pressure warn".to_string()),
+        },
         Some(Pressure::Critical) => reasons.push("macOS reports memory pressure critical".to_string()),
         Some(Pressure::Normal) | None => {}
     }
@@ -761,14 +769,18 @@ fn parse_loadavg(raw: &str) -> Option<(f64, f64)> {
 
 #[cfg(target_os = "macos")]
 fn read_system() -> Result<MemoryReading, String> {
-    let output = std::process::Command::new("/usr/sbin/sysctl")
-        .args(["-n", "kern.memorystatus_vm_pressure_level", "vm.swapusage", "kern.memorystatus_level"])
-        .output()
-        .map_err(|err| format!("sysctl did not run: {err}"))?;
-    if !output.status.success() {
-        return Err(format!("sysctl failed: {}", String::from_utf8_lossy(&output.stderr).trim()));
-    }
-    parse_sysctl(&String::from_utf8_lossy(&output.stdout))
+    let sysctl = |names: &[&str]| -> Result<String, String> {
+        let output = std::process::Command::new("/usr/sbin/sysctl").arg("-n").args(names).output().map_err(|err| format!("sysctl did not run: {err}"))?;
+        if !output.status.success() {
+            return Err(format!("sysctl failed: {}", String::from_utf8_lossy(&output.stderr).trim()));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+    let pressure_and_swap = sysctl(&["kern.memorystatus_vm_pressure_level", "vm.swapusage"])?;
+    // Free memory is read on its own: a failed reading leaves it unknown
+    // and keeps the pressure, so warn still holds (DEV-1416).
+    let free = sysctl(&["kern.memorystatus_level"]).unwrap_or_default();
+    parse_sysctl(&format!("{pressure_and_swap}\n{free}"))
 }
 
 #[cfg(target_os = "linux")]
@@ -785,7 +797,7 @@ fn read_system() -> Result<MemoryReading, String> {
 /// `sysctl -n kern.memorystatus_vm_pressure_level vm.swapusage
 /// kern.memorystatus_level`: the level (1 normal, 2 warn, 4 critical), then
 /// `total = 9216.00M  used = 7894.81M  free = 1321.19M  (encrypted)`, then
-/// free memory in percent.
+/// free memory in percent; free memory missing or unreadable is unknown.
 #[cfg(any(target_os = "macos", test))]
 fn parse_sysctl(output: &str) -> Result<MemoryReading, String> {
     let mut lines = output.lines().map(str::trim).filter(|line| !line.is_empty());
@@ -800,8 +812,7 @@ fn parse_sysctl(output: &str) -> Result<MemoryReading, String> {
         let rest = swap.split_once(key).map(|(_, rest)| rest.trim_start()).ok_or_else(|| format!("vm.swapusage has no '{key}': {swap}"))?;
         parse_size(rest.split_whitespace().next().unwrap_or_default()).ok_or_else(|| format!("vm.swapusage: unreadable size after '{key}': {swap}"))
     };
-    let free = lines.next().ok_or("sysctl printed no kern.memorystatus_level")?;
-    let free_percent = Some(free.parse::<u8>().map_err(|_| format!("unknown kern.memorystatus_level '{free}'"))?.min(100));
+    let free_percent = lines.next().and_then(|free| free.parse::<u8>().ok()).map(|free| free.min(100));
     Ok(MemoryReading {
         pressure: Some(pressure),
         swap_used: size_after("used =")?,
@@ -919,6 +930,21 @@ mod tests {
             assert_eq!(hold.since, at(0));
             assert_eq!(hold.reason, format!("macOS reports memory pressure {word}"));
         }
+    }
+
+    #[test]
+    fn pressure_warn_holds_only_while_little_memory_is_free() {
+        // On 2026-12-15 warn with 43 to 47% free held the queues for 5.5 h (DEV-1416).
+        assert!(hold_of(&decide(&GateState::default(), reading("pressure=warn,free=47"), at(0), &config())).is_none());
+        assert!(hold_of(&decide(&GateState::default(), reading("pressure=warn,free=30"), at(0), &config())).is_none());
+        let low = decide(&GateState::default(), reading("pressure=warn,free=24"), at(0), &config());
+        assert_eq!(hold_of(&low).unwrap().reason, "macOS reports memory pressure warn with 24% of memory free (holds under 30%)");
+        // Critical holds at any free memory.
+        let critical = decide(&GateState::default(), reading("pressure=critical,free=47"), at(0), &config());
+        assert_eq!(hold_of(&critical).unwrap().reason, "macOS reports memory pressure critical");
+        // The configured share wins over the default.
+        let strict = AgentMemoryGateConfig { warn_min_free_percent: 50, ..config() };
+        assert!(hold_of(&decide(&GateState::default(), reading("pressure=warn,free=47"), at(0), &strict)).is_some());
     }
 
     #[test]
@@ -1197,8 +1223,13 @@ mod tests {
             MemoryReading { pressure: Some(Pressure::Normal), swap_used: 0, swap_total: 0, free_percent: Some(90), load: None, cpu: None, cpu_busy: None }
         );
         assert_eq!(parse_sysctl("4\ntotal = 1.00G  used = 1.00G  free = 0.00M\n5").unwrap().pressure, Some(Pressure::Critical));
-        assert!(parse_sysctl("1\ntotal = 1.00G  used = 1.00G  free = 0.00M").is_err());
-        assert!(parse_sysctl("1\ntotal = 1.00G  used = 1.00G  free = 0.00M\nlots").is_err());
+        // Free memory missing or malformed is unknown, and the pressure
+        // stays: warn still holds (DEV-1416).
+        for output in ["2\ntotal = 1.00G  used = 0.10G  free = 0.90G", "2\ntotal = 1.00G  used = 0.10G  free = 0.90G\nlots"] {
+            let reading = parse_sysctl(output).unwrap();
+            assert_eq!((reading.pressure, reading.free_percent), (Some(Pressure::Warn), None));
+            assert_eq!(hold_of(&decide(&GateState::default(), Ok(reading), at(0), &config())).unwrap().reason, "macOS reports memory pressure warn");
+        }
         assert!(parse_sysctl("").is_err());
         assert!(parse_sysctl("x\ntotal = 1M used = 1M").is_err());
         assert!(parse_sysctl("1\nsomething else").is_err());

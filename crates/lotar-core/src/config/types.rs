@@ -762,6 +762,10 @@ pub struct AgentMemoryGateConfig {
     /// little memory is free (DEV-819).
     #[serde(default = "default_memory_gate_max_swap_percent")]
     pub max_swap_percent: u8,
+    /// Free memory, in percent of RAM, under which macOS memory pressure
+    /// warn holds new jobs (DEV-1416); critical holds at any free memory.
+    #[serde(default = "default_memory_gate_warn_min_free_percent")]
+    pub warn_min_free_percent: u8,
     /// The 5-minute load average, per CPU core, over which new jobs wait
     /// (DEV-978); 0 turns the load reading off.
     #[serde(default = "default_memory_gate_max_load_per_core")]
@@ -776,6 +780,7 @@ impl Default for AgentMemoryGateConfig {
         Self {
             enabled: None,
             max_swap_percent: default_memory_gate_max_swap_percent(),
+            warn_min_free_percent: default_memory_gate_warn_min_free_percent(),
             max_load_per_core: default_memory_gate_max_load_per_core(),
             settle_seconds: default_memory_gate_settle_seconds(),
         }
@@ -791,6 +796,10 @@ impl AgentMemoryGateConfig {
 
 const fn default_memory_gate_max_swap_percent() -> u8 {
     85
+}
+
+const fn default_memory_gate_warn_min_free_percent() -> u8 {
+    30
 }
 
 const fn default_memory_gate_max_load_per_core() -> u8 {
