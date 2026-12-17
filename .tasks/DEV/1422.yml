@@ -1,11 +1,11 @@
 title: Loop guard promises another start when max_iterations is zero
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-17T01:19:18.091419+00:00
-modified: 2026-12-17T01:19:56.314053+00:00
+modified: 2026-12-17T01:42:05.839551+00:00
 relationships:
   depends_on:
   - DEV-1421
@@ -21,6 +21,127 @@ comments:
     - DEV-1421 is in Reviewing (review-passed); building on its unreviewed commit would land it here too.
     - Next: once DEV-1421 is merged, at `limit == 0` say the max_iterations limit must be raised before a guarded start can run (no "fewer jobs"/"answer" promise), and extend `the_loop_guard_counts_jobs_other_processes_logged` with a zero count at a zero limit.
   job: job-20261217T011918.754Z-70
+- date: 2026-12-17T01:37:52.776419+00:00
+  author: claude
+  text: |-
+    At `max_iterations: 0` the refusal now says to raise the limit, with no promise of a later start.
+
+    - Rebased on `main` after DEV-1421 landed (`b9949d825`); no overlap (`git merge-tree` clean).
+    - `crates/lotar-agent/src/services/automation_service.rs`: `limit == 0` gets its own reason: "the loop guard refuses every start. Raise max_iterations in the automation rules, then assign the agent again".
+    - New test `a_zero_loop_guard_limit_says_the_limit_must_change`: zero jobs ended, limit 0, `@fix` refused, no "fewer jobs"/"answer" text.
+    - `docs/help/automation.md`: notes the zero-limit case.
+  report:
+    commits:
+    - hash: a0114511f
+      what: zero-limit refusal says raise max_iterations; regression test
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(loop_guard)'
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review, then merge
+  job: job-20261217T013641.929Z-72
+- date: 2026-12-17T01:39:53.378548+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `docs/help/automation.md:728` says zero refuses “every start” and still promises that a start requested by an owner's answer gets through. The guard skips `@merge` by the DEV-1421 decision (INBOX-3887), and an answer can only reset the count to zero. Say zero refuses all guarded starts until the effective limit is raised, qualify the answer guidance, and keep the merge exemption explicit.
+    - Reviewed `a0114511f` against `main` at `b9949d825`, the recent history of both files and DEV-1421. The code preserves the merge exemption and the zero-count `@fix` refusal tells the reader to raise the limit.
+    - Both loop-guard tests pass. In scratch, the new test failed on `b9949d825` with the old “fewer jobs” and “after an answer” wording. Lint, targeted Clippy, help formatting and merge-tree passed.
+  report:
+    commits:
+    - hash: a0114511f
+      what: reviewed against main b9949d825
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(loop_guard)'
+      result: passed
+      reason: both tests
+    - command: zero-limit regression on main in scratch
+      result: failed
+      reason: expected failure with the old refusal wording
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npx --no-install prettier --check docs/help/automation.md
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: full tests and smoke
+      result: not_run
+      reason: merge gate
+    next: Correct the zero-limit help text and review again.
+  job: job-20261217T013806.710Z-73
+- date: 2026-12-17T01:40:35.150070+00:00
+  author: claude
+  text: |-
+    Review finding fixed: help text and refusal now say zero blocks guarded starts until the limit is raised.
+
+    - `docs/help/automation.md:728`: an answer lets a start through only while the limit is above 0; at `max_iterations: 0` the guard refuses all its starts, also after an answer, until the effective limit is raised; `merge` stays exempt, at 0 too.
+    - Refusal text: "refuses every guarded start, also after an answer. Raise max_iterations…"; test now rejects "at once after an answer" and "fewer jobs".
+    - Amended `a0114511f` → `6a2307e04`.
+  report:
+    commits:
+    - hash: 6a2307e04
+      what: zero-limit refusal and help text name guarded starts, answer and merge exemption
+    checks:
+    - command: cargo nextest run -p lotar-agent -E 'test(loop_guard)'
+      result: passed
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: npm test / npm run smoke
+      result: not_run
+      reason: merge runs the full suites
+    next: Review again
+  job: job-20261217T014000.777Z-74
+- date: 2026-12-17T01:41:58.117319+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `6a2307e04` against `main` at `b9949d825`, the recent history of both files, DEV-1421 and the owner's merge decision in INBOX-3887.
+    - `crates/lotar-agent/src/services/automation_service.rs:3999` and `docs/help/automation.md:728` agree that zero refuses guarded starts even after an answer and that the effective limit must be raised. The guard still exempts `@merge`.
+    - Both loop-guard tests passed, including zero completed jobs at a zero limit. The previous review recorded the regression failing on `b9949d825` with the old refusal text. Lint, targeted Clippy, formatting and the merge-tree check passed.
+  report:
+    commits:
+    - hash: 6a2307e04
+      what: reviewed against main b9949d825
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -p lotar-agent -E 'test(loop_guard)'
+      result: passed
+      reason: 2 tests
+    - command: cargo clippy -p lotar-agent --all-targets -- -D warnings
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npx --no-install prettier --check docs/help/automation.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Merge through the normal checks
+  job: job-20261217T014047.675Z-75
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb60cc8afc9427e62501b746cca62c47f1ad554989d7ea317e1e75dc21b74800
 description: |-
@@ -29,7 +150,7 @@ description: |-
   Done when the refusal at zero explains that the effective limit must change before a guarded start can proceed, with a regression check for a zero count and a zero limit.
 tags:
 - health
-- waits
+- review-returned
 custom_fields:
   finding: automation:zero-limit-refusal
 history:
@@ -66,4 +187,70 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-17T01:36:41.753950+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-17T01:38:06.535013+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T01:39:54.109267+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-17T01:40:00.626301+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-17T01:40:06.357798+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-17T01:40:47.262384+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T01:42:01.877603+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-passed
+- at: 2026-12-17T01:42:05.839551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-passed
+    new: health, review-returned
 fix_provider: claude

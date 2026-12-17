@@ -3992,14 +3992,23 @@ fn maybe_queue_agent_on_assignment(
             );
             // Said on the ticket on every path, the merge after a review too
             // (DEV-1421): status and assignee alone don't tell that no job runs.
-            let next = match frees_at {
-                Some(at) => format!("The next start is possible from {}", at.strftime("%Y-%m-%d %H:%M UTC")),
-                None => "The next start is possible once fewer jobs ended in the last 24 hours".to_string(),
+            // A zero limit refuses every start, also with no jobs and after
+            // an answer (DEV-1422): only a higher limit lets one through.
+            let reason = if limit == 0 {
+                format!(
+                    "No @{agent_name} job on {}: the limit (max_iterations) is 0, so the loop guard refuses every guarded start, also after an answer. Raise max_iterations in the automation rules, then assign the agent again. Tagged automation-limit-reached",
+                    task.id
+                )
+            } else {
+                let next = match frees_at {
+                    Some(at) => format!("The next start is possible from {}", at.strftime("%Y-%m-%d %H:%M UTC")),
+                    None => "The next start is possible once fewer jobs ended in the last 24 hours".to_string(),
+                };
+                format!(
+                    "No @{agent_name} job on {}: {terminal_count} agent jobs ended on it in the last 24 hours since the last answer to a question, the limit (max_iterations) is {limit}. {next}, or at once after an answer to a question on the ticket; then assign the agent again. Tagged automation-limit-reached",
+                    task.id
+                )
             };
-            let reason = format!(
-                "No @{agent_name} job on {}: {terminal_count} agent jobs ended on it in the last 24 hours since the last answer to a question, the limit (max_iterations) is {limit}. {next}, or at once after an answer to a question on the ticket; then assign the agent again. Tagged automation-limit-reached",
-                task.id
-            );
             let _ = append_automation_comment(&mut storage, &task.id, &reason);
             return Some(reason);
         }
@@ -5858,6 +5867,31 @@ mod pending_outcome_tests {
         assert_eq!(maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@merge"), &task, &config, AgentRunSettings::default()), None);
         let queued: Vec<_> = AgentQueueService::list_pending(&tasks_dir).unwrap().into_iter().map(|entry| entry.agent).collect();
         assert_eq!(queued, ["merge"]);
+    }
+
+    /// DEV-1422: at a zero limit the refusal names the limit as what must
+    /// change, not fewer jobs or an answer, also with no job ended.
+    #[test]
+    fn a_zero_loop_guard_limit_says_the_limit_must_change() {
+        let temp = tempfile::tempdir().unwrap();
+        let tasks_dir = temp.path().join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
+        std::fs::write(tasks_dir.join("config.yml"), "issue:\n  states: [Todo, Done]\nagents:\n  fix:\n    runner: command\n    command: /usr/bin/true\n")
+            .unwrap();
+        std::fs::write(
+            tasks_dir.join("PX/1.yml"),
+            "title: t1\nstatus: Todo\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+        )
+        .unwrap();
+        AutomationService::set(&tasks_dir, None, "automation:\n  max_iterations: 0\n  rules: []\n").unwrap();
+        let storage = Storage::new(&tasks_dir);
+        let task = TaskService::get(&storage, "PX-1", None).unwrap();
+        assert_eq!(loop_guard_count(&tasks_dir, &task, 0), (0, None));
+        let config = resolve_config_for_project(&tasks_dir, Some("PX")).unwrap();
+        let reason = maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@fix"), &task, &config, AgentRunSettings::default()).unwrap();
+        assert!(reason.starts_with("No @fix job on PX-1: the limit (max_iterations) is 0"), "{reason}");
+        assert!(reason.contains("Raise max_iterations"), "{reason}");
+        assert!(!reason.contains("fewer jobs") && !reason.contains("at once after an answer"), "{reason}");
     }
 
     /// DEV-528 on a kept outcome: a hand-back to an agent reporter that an

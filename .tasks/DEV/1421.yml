@@ -1,11 +1,10 @@
 title: 'Loop guard refuses the merge after a passed review and says nothing: the ticket sits in Merging until the live check asks the owner'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T00:28:57.949343+00:00
-modified: 2026-12-17T01:32:04.637996+00:00
+modified: 2026-12-17T01:36:45.958160+00:00
 relationships:
   blocks:
   - DEV-1422
@@ -14,6 +13,7 @@ relationships:
   - DEV-1412
   - DEV-1418
   - DEV-1422
+  - DEV-1410
 comments:
 - date: 2026-12-17T00:33:41.682722+00:00
   author: claude
@@ -238,8 +238,46 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49949776032'
     next: The merge agent takes over in a new session
+- date: 2026-12-17T01:32:42.542996+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `b9949d825` on origin.
+
+    - lotar had already fast-forwarded `main` and amended `.tasks` (`c936ec6bb`). I amended the newer `.tasks` changes into it, which made `b9949d825`.
+    - Pushed `0296053a4` too. It's the standards `automation.yml` config sync with no ticket, the same kind of commit as `634b4c54e` and `626013828`, which were already pushed. CI covered it in run 49949776032. The InProgress tickets DEV-1401 and DEV-1412 work in their own worktrees.
+    - Checks not run again: they passed on CI on `06135c5d2`, and the rebase changed nothing.
+    - Trust: `lotar trust --status` says Trusted (covers the `DEV/automation.yml` change).
+    - No health check commands are named in the ticket, so I ran none.
+  report:
+    commits:
+    - hash: b9949d825
+      what: DEV-1421 loop guard never refuses the @merge start, refusals comment on the ticket
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI on 06135c5d2 (rebase changed nothing), https://github.com/localtaskrepo/lotar/actions/runs/49949776032
+    - command: npm run -s test:agent
+      result: passed
+      reason: same CI run, https://github.com/localtaskrepo/lotar/actions/runs/49949776032
+    - command: npm run -s smoke
+      result: passed
+      reason: same CI run, https://github.com/localtaskrepo/lotar/actions/runs/49949776032
+    next: Completion rule runs delivery
+  job: job-20261217T011941.929Z-71
+- date: 2026-12-17T01:36:38.080799+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: b9949d825a8f0f43ff0d7c93c75b58993539b5e7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3915624cfa94a86fdcfcb678c4cc6ad63078a1959a4274c7b517fa371db881e
+releases:
+- 21
 description: |-
   ## Found
   DEV-1401 passed its review twice (2026-12-16T19:51Z, 21:32Z). Each time the rule "Review passed: merge" set Merging and @merge, and no merge started: no job, no `merge/DEV-1401` branch, no comment. The live check restarted it an hour later (22:31Z), again nothing, then asked the owner. He answered "retry with fix-fable" twice; each retry adds a fix and a review job and ends at the same place.
@@ -258,8 +296,6 @@ description: |-
   - A stalled-merge restart or an owner's retry no longer loops: decide whether owner-requested starts and the merge step are exempt, or whether the refused start runs by itself once the window frees.
 tags:
 - health
-- review-returned
-- review-returned-twice
 custom_fields:
   finding: automation:loop-guard-silent-merge
 history:
@@ -402,4 +438,43 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1422"]}'
+- at: 2026-12-17T01:32:48.744020+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, live-pending
+- at: 2026-12-17T01:36:37.731365+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T01:36:38.217305+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T01:36:38.677945+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-17T01:36:39.769303+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T01:36:45.579687+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T01:36:45.958160+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
 fix_provider: claude
