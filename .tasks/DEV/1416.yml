@@ -4,13 +4,14 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-16T10:32:36.460435+00:00
-modified: 2026-12-16T14:05:43.129954+00:00
+modified: 2026-12-16T21:29:17.598074+00:00
 relationships:
   related:
   - DEV-623
   - DEV-1417
   - DEV-1410
   - DEV-1418
+  - DEV-1401
 comments:
 - date: 2026-12-16T10:36:55.340224+00:00
   author: claude
@@ -329,4 +330,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1418"]}'
+- at: 2026-12-16T21:29:17.598074+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1401"]}'
 fix_provider: claude

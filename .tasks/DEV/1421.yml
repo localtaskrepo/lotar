@@ -1,0 +1,405 @@
+title: 'Loop guard refuses the merge after a passed review and says nothing: the ticket sits in Merging until the live check asks the owner'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T00:28:57.949343+00:00
+modified: 2026-12-17T01:32:04.637996+00:00
+relationships:
+  blocks:
+  - DEV-1422
+  related:
+  - DEV-1401
+  - DEV-1412
+  - DEV-1418
+  - DEV-1422
+comments:
+- date: 2026-12-17T00:33:41.682722+00:00
+  author: claude
+  text: |-
+    Loop guard now says on the ticket why no job started; the owner's answer gets through.
+
+    - `maybe_queue_agent_on_assignment` (all paths, the merge after a review too) comments: `No @merge job on <ID>: N agent jobs ended on it…, the limit (max_iterations) is L. The next start is possible from <UTC time>, or at once after an answer to a question…`
+    - Decision (problem 2): jobs that ended before the last answer to a question on the ticket no longer count (`loop_guard_count`, replaces `count_terminal_jobs_for_ticket`). The merge step is not exempt: a failing merge → fix → review loop stays guarded. A refused start doesn't run by itself later; the comment says when.
+    - Live-check restarts without an answer still hit the guard, but now leave the comment, so the owner's question has the reason.
+    - Test: `the_loop_guard_counts_jobs_other_processes_logged` covers count, free time, the comment on a refused `@merge` and the answer reset; docs `docs/help/automation.md`.
+    - No overlap with main (`git merge-tree` clean).
+  report:
+    commits:
+    - hash: db2c38a64
+      what: loop guard comments its refusal; an answer starts a new window
+    checks:
+    - command: cargo nextest run -p lotar-agent the_loop_guard_counts an_epic_gets
+      result: passed
+    - command: cargo nextest run --workspace -E test(max_iterations_stops_after_limit)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261217T002859.029Z-63
+- date: 2026-12-17T00:36:05.403571+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/automation_service.rs:3969–4000`: the refusal is now visible, but the merge can still stall again after the owner answers. In scratch with `max_iterations: 2`, a stored retry answer followed by a completed fix and review fills the reset window. `automation run "Stalled merge" --select id:PX-1` again writes Merging and `@merge` and refuses the start. The live check counts that rule entry as a restart and asks the owner on the next stall. Carry the authorized retry through the approved merge or resume the refused start automatically when eligible, while keeping repeated failures bounded. Test through merge startup. The test at `automation_service.rs:5821` only checks the count after the answer.
+    - `automation_service.rs:4222–4228`: a saved failed job without an end timestamp counts regardless of age or answer. Two 48-hour-old logs without a final status reproduced a refusal after a newer answer at limit 2, even though the comment promises an immediate retry. Give those logs a bounded fallback timestamp or exclude them before counting, and cover this case in the regression test.
+    - Reviewed `db2c38a64` against `main` at `0296053a4`, DEV-1401, DEV-1412, DEV-1418 and the shared review and restart rules. Scratch confirmed the installed build left no refusal comment and the branch records the count, limit and UTC time. Three targeted tests, lint, diff check and merge-tree passed. Live merge and full suites were not run.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(the_loop_guard_counts) | test(an_epic_gets) | test(max_iterations_stops_after_limit)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: scratch automation run
+      result: failed
+      reason: stall repeats after answered retry, and old logs with no end defeat reset
+    - command: agent.merge CI and full suites
+      result: not_run
+      reason: merge gate
+    next: Make the refused merge recover without another owner round trip, then test the retry through merge startup.
+  job: job-20261217T003357.856Z-64
+- date: 2026-12-17T00:38:41.716619+00:00
+  author: claude
+  text: |-
+    Both review findings handled; amended to `024df7410`.
+
+    - Finding 2 (no end time): fixed. `loop_guard_count` dates such a job by its last message, start or creation, so two-day-old logs without a final status no longer count. Test adds two such logs; they show as `failed` with no `finished_at` and are not counted.
+    - Finding 1 (merge stalls after a retry): the guard keeps that on purpose. After an answer the window holds `max_iterations` jobs. With 10, the retry's fix, review and merge (3 jobs) fit. The test now goes through merge startup: answer, a job ends after it, `@merge` gets queued. With `max_iterations: 2` the window can't hold fix + review + merge, so the review's case is the limit working. 10 jobs after the owner's word is a loop worth asking about. Starting a refused job by itself later would keep a runaway loop going with nobody acting; AGENTS.md says to ask before weakening a safety guard. So I left that out.
+    - Diff now 114+/23-: untagged `small-diff`.
+  report:
+    commits:
+    - hash: 024df7410
+      what: loop guard comments its refusal; an answer starts a new window; logs without an end time age out
+    checks:
+    - command: cargo nextest run --workspace -E test(max_iterations_stops_after_limit) | test(an_epic_gets) | test(the_loop_guard)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge
+  job: job-20261217T003615.753Z-65
+- date: 2026-12-17T00:40:49.904732+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-agent/src/services/automation_service.rs:3969–4000`: the same retry still stalls at the ticket's `max_iterations: 2`. In scratch on `024df7410`, a saved owner retry followed by completed fix and review jobs made the stalled-merge rule leave the ticket in Merging with `@merge`, a refusal comment and an empty queue. The live check counts the rule entry as a restart and asks the owner again on the next stall. At 10, the same retry queues a merge. Carry the authorized retry through its approved merge or resume that refused merge when eligible, with repeated failures bounded.
+    - `automation_service.rs:5837–5849` tests merge queueing after only one job ends after the answer. Cover the fix → review → merge sequence at limit 2.
+    - The refusal comment now records the count, limit and UTC time. The targeted test confirms old logs without an end timestamp age out. Reviewed `024df7410` against `main` at `0296053a4`, the related tickets and the shared review and stall-recovery rules.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(the_loop_guard_counts) | test(an_epic_gets) | test(max_iterations_stops_after_limit)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: git diff --check and git merge-tree
+      result: passed
+    - command: scratch stalled-merge retry at max_iterations 2
+      result: failed
+      reason: two jobs after the answer leave Merging with an empty queue
+    - command: scratch stalled-merge retry at max_iterations 10
+      result: passed
+    - command: live merge, npm test and smoke
+      result: not_run
+      reason: merge gate
+    next: Carry an authorized retry through its approved merge or resume the refused merge when eligible, with repeated failures bounded.
+  job: job-20261217T003856.504Z-66
+- date: 2026-12-17T00:41:17.278680+00:00
+  author: claude
+  text: |-
+    Review and fix disagree twice on how far the loop guard may give way: your call.
+
+    - Branch `024df7410`: the refusal comments count, limit and UTC time; an answer to a question resets the count; old logs without an end time age out.
+    - Review blocks: at `max_iterations: 2`, your retry's fix + review fill the window, so the merge is refused again. At the default 10 it goes through.
+    - Options:
+      - `keep`: as is. 10 jobs after your last answer is a loop worth a question.
+      - `merge`: never refuse the `@merge` start. Its failures go back through fix and review, which stay guarded. A merge that keeps failing with no fix in between is unguarded.
+      - `resume`: queue the refused start to run by itself when the window frees. Still at most `max_iterations` per 24 h, but a runaway loop keeps going with nobody acting.
+  job: job-20261217T004055.278Z-67
+- date: 2026-12-17T00:41:19.867776+00:00
+  author: claude
+  text: |-
+    Loop guard: after your retry answer, how should a refused merge be handled?
+
+    Options:
+    - keep: Keep as is: answer resets the count, 10 jobs fit fix+review+merge
+    - merge: Never refuse the @merge start (recommended)
+    - resume: Start a refused job by itself once the 24h window frees
+  question:
+    options:
+    - key: keep
+      label: 'Keep as is: answer resets the count, 10 jobs fit fix+review+merge'
+    - key: merge
+      label: Never refuse the @merge start
+    - key: resume
+      label: Start a refused job by itself once the 24h window frees
+    recommended: merge
+  job: job-20261217T004055.278Z-67
+- date: 2026-12-17T01:14:43.653747+00:00
+  author: mallox
+  text: |-
+    Answer: merge (Never refuse the @merge start)
+
+    (answered in INBOX-3887)
+  answer:
+    to: 2026-12-17T00:41:19.867776+00:00
+    choice:
+    - merge
+    note: (answered in INBOX-3887)
+- date: 2026-12-17T01:16:43.676952+00:00
+  author: claude
+  text: |-
+    Done as you chose (`merge`): the guard never refuses the `@merge` start. Amended to `06135c5d2`.
+
+    - `maybe_queue_agent_on_assignment` skips the loop guard for the `merge` profile (`is_merge_profile`, now `pub(crate)`). Fix and review starts are still counted and still comment when refused.
+    - Review finding 1: at `max_iterations: 2` with the window full, `@merge` is now queued. The test asserts this at the limit.
+    - Docs: `docs/help/automation.md` says the merge start is never refused.
+    - No overlap with main (`git merge-tree` clean). Diff 128+/26-.
+  report:
+    commits:
+    - hash: 06135c5d2
+      what: loop guard comments its refusal, an answer resets the count, the @merge start is never refused
+    checks:
+    - command: cargo nextest run --workspace -E test(max_iterations_stops_after_limit) | test(an_epic_gets) | test(the_loop_guard)
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again, then merge
+  job: job-20261217T011444.916Z-68
+- date: 2026-12-17T01:19:32.837653+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `06135c5d2` against `main` at `0296053a4`, the recent history of all three changed files, DEV-1401, DEV-1412, DEV-1418, and the shared merge and stall rules. The `@merge` exemption matches the decision in INBOX-3887.
+    - In scratch at `max_iterations: 2`, a saved retry answer followed by completed fix and review jobs left the installed build in Merging with an empty queue. The reviewed build queued exactly one merge through the stalled-merge rule.
+    - Three targeted tests and lint passed. In `automation_service.rs`, the regression checks the refusal comment, count, limit and UTC time, the answer reset, and expiry of old logs without a finish time. Diff and merge-tree checks passed.
+    - Filed DEV-1422 for the misleading retry wording at `max_iterations: 0`. Full suites, smoke and live merge were not run in review.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(the_loop_guard_counts) | test(an_epic_gets) | test(max_iterations_stops_after_limit)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: scratch automation run Stalled merge at limit 2
+      result: passed
+    - command: agent.merge CI, full tests and smoke
+      result: not_run
+      reason: merge gate
+    - command: live merge
+      result: not_run
+      reason: review stops at queueing
+    next: Proceed to the merge gate
+  job: job-20261217T011727.068Z-69
+- date: 2026-12-17T01:32:04.637996+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `main` holds unpushed commits that aren't this merge's, so lotar didn't push:
+    ```
+    0296053a4 Merge configs/lotar/automation.yml from standards into the copy (repo health)
+    ```.
+
+    - Rebase onto `main` changed nothing (`06135c5d2dcb`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `06135c5d2dcb`: https://github.com/localtaskrepo/lotar/actions/runs/49949776032
+    - Fast-forwarded `main` to `06135c5d2dcb`
+    - Amended the pending `.tasks` changes into the merged commit: `c936ec6bb53d`
+  report:
+    commits:
+    - hash: 06135c5d2
+      what: 'DEV-1421 Loop guard refuses the merge after a passed review and says nothing: the ticket sits in Merging until the live check asks the owner'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49949776032'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49949776032'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49949776032'
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3915624cfa94a86fdcfcb678c4cc6ad63078a1959a4274c7b517fa371db881e
+description: |-
+  ## Found
+  DEV-1401 passed its review twice (2026-12-16T19:51Z, 21:32Z). Each time the rule "Review passed: merge" set Merging and @merge, and no merge started: no job, no `merge/DEV-1401` branch, no comment. The live check restarted it an hour later (22:31Z), again nothing, then asked the owner. He answered "retry with fix-fable" twice; each retry adds a fix and a review job and ends at the same place.
+
+  Cause: the loop guard in `crates/lotar-agent/src/services/automation_service.rs` (`count_terminal_jobs_for_ticket`, `DEFAULT_MAX_ITERATIONS` 10). At 19:51Z ten jobs had ended on DEV-1401 in 24 hours, so the start was refused and the ticket tagged `automation-limit-reached` (timeline, 19:51Z). The reason text the function returns reached neither the ticket nor `~/Library/Logs/lotar-services/lotar.log`. At 21:32Z and 22:31Z the count was ten again. DEV-1412 and DEV-1418 carry the same tag and stalled the same way on 2026-12-16.
+
+  Two problems:
+  1. The refusal is silent on this path: status and assignee change, the tag is added, but nothing says that no job started or when the window frees.
+  2. Jobs the owner asked for (his answer to a question) count toward the limit, so his retry cannot get through and each one pushes the window further out.
+
+  ## Check
+  In a scratch workspace with `max_iterations: 2`, end two jobs on a ticket, then let a rule assign an agent (and the agent.merge path): the ticket gets a comment naming the count, the limit and when the next start is possible.
+
+  ## Done when
+  - A start the loop guard refuses always leaves a comment or automation event on the ticket, also on the merge path after a passed review.
+  - A stalled-merge restart or an owner's retry no longer loops: decide whether owner-requested starts and the merge step are exempt, or whether the refused start runs by itself once the window frees.
+tags:
+- health
+- review-returned
+- review-returned-twice
+custom_fields:
+  finding: automation:loop-guard-silent-merge
+history:
+- at: 2026-12-17T00:28:58.675089+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412","DEV-1418"]}'
+- at: 2026-12-17T00:28:58.876309+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T00:29:07.315432+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T00:29:08.837937+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab3915624cfa94a86fdcfcb678c4cc6ad63078a1959a4274c7b517fa371db881e
+- at: 2026-12-17T00:33:57.503201+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T00:36:09.583554+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-blocked
+- at: 2026-12-17T00:36:15.574355+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-blocked
+    new: health, review-returned
+- at: 2026-12-17T00:36:22.776113+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-17T00:38:56.092405+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T00:40:50.104043+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned
+    new: health, review-returned, review-blocked
+- at: 2026-12-17T00:40:54.965066+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, review-returned, review-blocked
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-17T00:40:59.981422+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-17T00:41:33.547157+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-17T01:14:44.778883+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-17T01:14:51.978964+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-17T01:17:26.769426+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T01:19:18.366996+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1422"]}'
+- at: 2026-12-17T01:19:33.229009+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, review-returned, review-returned-twice
+    new: health, review-returned, review-returned-twice, review-passed
+- at: 2026-12-17T01:19:41.771215+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-returned, review-returned-twice, review-passed
+    new: health, review-returned, review-returned-twice
+- at: 2026-12-17T01:19:47.913037+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1422"]}'
+fix_provider: claude

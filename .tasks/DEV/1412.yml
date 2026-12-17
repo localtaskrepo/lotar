@@ -1,12 +1,16 @@
 title: 'Release channels: automatic next prereleases for this Mac, weekly stable for users'
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@fix-fable'
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-16T14:05:43.129107+00:00
+modified: 2026-12-17T00:29:19.627149+00:00
 relationships:
+  depends_on:
+  - standards:STD-1007
+  - standards:STD-1002
+  - local:LOCA-1217
   blocks:
   - DEV-1410
   - DEV-1414
@@ -15,6 +19,8 @@ relationships:
   - DEV-1410
   - DEV-1414
   - DEV-1418
+  - DEV-1421
+  - DEV-1401
 comments:
 - date: 2026-12-15T20:51:08.746062+00:00
   author: claude
@@ -263,10 +269,279 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-16T19:26:00.911391+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    (answered in INBOX-3853)
+  answer:
+    to: 2026-12-16T02:58:56.688958+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-3853)
+- date: 2026-12-16T19:31:48.137360+00:00
+  author: claude
+  text: |-
+    Third review's findings reworked; staged in the worktree, not committed: the commit hook is broken by STD-1007. Waits for STD-1007, LOCA-1217 and STD-1002.
+
+    - **`next` moved back by an older run**: `.github/scripts/next-channel.mjs` now compares with the version the pointer names now (npm `next`, the Docker image's new `org.opencontainers.image.version` label, `version` in `Formula/lotar-next.rb`), not with tags. A newer tag whose run failed no longer holds an older build back.
+    - Each pointer's read and write run in one job with a concurrency group per pointer (`next-channel-npm`, `-docker`, `-homebrew`), one next run at a time; stable tags are not queued. Docker's channel tag moves in a new short job `move-docker-channel` (`imagetools create`), so the long image build isn't serialized. The npm job holds its slot until the registry shows its write.
+    - Tests in `scripts/tests/next-channel.test.mjs`: next.2 and next.1 overlapping (next.2 stays), a failed newer run, reruns, rc tags. `release-page.test.mjs` checks the groups, reads and gating.
+    - **Soak counted downtime**: release skill step 1 now takes only the build serving now, with every `lotar serve` process up 24 h (`ps -o etime`); any restart resets. A build no longer running never qualifies. On busy days `brew pin lotar-next` holds the running build for the day. Guide and `docs/help/serve.md` match.
+    - **Mac prerequisites**: DEV-1412 now depends on LOCA-1217 and STD-1002, so it waits until both are done. Neither needs this merge first.
+    - Predicts: no `next` pointer ever names an older build than before; a promoted build's comment quotes a `ps` uptime of 1 day or more.
+    - Must not change: stable tags move `latest`, the stable formula and npm `latest` as before; a hand-made `-rc` still moves `next`.
+    - Check on: the first two overlapping next runs after the merge; the first weekly promotion.
+  report:
+    checks:
+    - command: npm run test:release
+      result: passed
+      reason: 77 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: actionlint .github/workflows/release.yml
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no overlap
+    - command: git commit
+      result: failed
+      reason: pre-commit hook, betterleaks 2.0.2 has no --pre-commit (STD-1007)
+    - command: cargo nextest
+      result: not_run
+      reason: no Rust changed
+    - command: hosted release, Docker and Homebrew pointer moves
+      result: not_run
+      reason: need a published next build
+    next: 'When STD-1007 is fixed: commit the staged rework (amend), then wait for LOCA-1217 and STD-1002 before the review'
+  job: job-20261216T192601.319Z-51
+- date: 2026-12-16T19:32:17.510011+00:00
+  author: claude
+  text: |-
+    This "fix" answer (INBOX-3853) is the one the rework in comment #10 already acts on; nothing new to change. Still waits.
+
+    - Rework of all three findings is staged in the worktree, uncommitted: the pre-commit hook still fails (`betterleaks` is still `2.0.2`, STD-1007 still Todo).
+    - Depends on STD-1007 (to commit), LOCA-1217 and STD-1002 (Mac prerequisites); tag `waits` stays.
+    - Next: once STD-1007 is done, amend `8d9a86756` with the staged rework, then the review.
+  job: job-20261216T192601.319Z-51
+- date: 2026-12-16T19:32:26.882341+00:00
+  author: automation
+  text: The fix agent's job job-20261216T192601.319Z-51 failed (lotar agent logs job-20261216T192601.319Z-51); @fix-retry retries it on branch agent/DEV-1412.
+- date: 2026-12-16T20:38:52.491195+00:00
+  author: claude
+  text: |-
+    Third review's rework committed: STD-1007, LOCA-1217 and STD-1002 are all Done, so the ticket no longer waits.
+
+    - Amended `8d9a86756` into `36f0467af` with the staged rework (comment #10: `next` pointer compares with what each pointer names now, one job per pointer with concurrency groups, soak counts only the build serving now).
+    - Tag `waits` removed; no `small-diff` (881 changed lines).
+    - Predicts: a green main gets a `-next.N` prerelease within the hour; `next` never moves back to an older build.
+    - Must not change: `brew install lotar`, the install scripts and npm `latest` still get only stable versions.
+    - Check on: the first published `-next.N` build, via the ticket's After-the-install list.
+  report:
+    commits:
+    - hash: 36f0467af
+      what: release channels plus the third review's rework (amended 8d9a86756)
+    checks:
+    - command: node --test scripts/tests/next-channel.test.mjs scripts/tests/release-page.test.mjs
+      result: passed
+      reason: 28/28
+    - command: pre-commit hook (betterleaks 1.10.1)
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict, main's 7 new commits touch none of the changed files
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge; then the After-the-install checks on the first -next.N build
+- date: 2026-12-16T20:42:51.469688+00:00
+  author: claude
+  text: |-
+    Review: blocking. The new `Build:` banner assertion races, and the merge gate runs it with no retries.
+
+    - **Flaky test (blocking)**: `crates/lotar-lib/tests/cli_serve_port_resolution_test.rs:310` checks `stdout_snapshot()` for `   Build: lotar …, serving since`. But `wait_for_banner` (`:124–161`) returns once the `URL:` line and stderr's "Press Ctrl+C" have arrived. The stdout reader thread may not have read the `Build:` line yet, because it comes after `URL:` on stdout. In my run of 36 targeted tests it failed once: the snapshot ended at `URL: http://127.0.0.1:53779`. It passed in 8 of 8 runs alone and in the next 7 batched runs. `test:agent` forces `--retries 0`, so this can fail the merge. Fix: have `wait_for_banner` treat stdout as ready on the `   Build: lotar ` line, not on `URL:`. The `URL:` line still sets the host and port.
+    - **next.yml fails on purpose (fix in the same rework)**: `.github/scripts/next-prerelease.mjs:123–126` exits 1 every hour between the stable tag and the merged bump (release skill step 6). The standards `ci-red` health check (`scripts/repos.ts:1464`, priority High) files "CI failing on the default branch" for that and starts a fix agent. Instead, print a `::notice::` and exit 0.
+    - **Stale guide lines (fix in the same rework)**: `docs/release-guide.md:94–100` says the switch waits for LOCA-1217 and that tickets wait for the stable release "until STD-1002 is done". `:128` says "with STD-1002". Both tickets are Done, so these lines should describe the current state.
+    - **Checked and fine**: every "Done when" item is covered. `next.yml` dispatches `release.yml` on the tag; a dispatch made with the workflow token is allowed. Stable channels are unchanged: npm `distTag`, the install scripts' `releases/latest`, `lotar.rb` only for stable tags, crates and Scoop skipped for `-` tags. Pointer moves are monotonic per channel (`next-channel.mjs`, concurrency group per pointer). The minor bump to 0.17.0 matches the open DEV-1410 "Release v0.17.0" and record #21. The automation rule matches the new step order. Fix comment #13 has Predicts / Must not change / Check on, and the diff keeps its "Must not change".
+    - Reviewed `36f0467af` against main `0296053a4`. None of main's newer commits conflict with it.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run test:release
+      result: passed
+      reason: 77 tests
+    - command: actionlint next, release, homebrew-verify, ci
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict with main 0296053a4
+    - command: cargo nextest -E 'test(/dev1412|dev291|dev892|cli_serve_port_resolution|task_index/)'
+      result: failed
+      reason: 1 of 8 runs, env_port_selects_free_port_exactly; 8 of 8 alone passed
+    - command: hosted next release, Homebrew switch, stable promotion
+      result: not_run
+      reason: need the merge and a published build
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Make the serve banner test wait for the Build line, keep next.yml green between a stable tag and the bump, and update the stale STD-1002/LOCA-1217 lines
+  job: job-20261216T203908.150Z-57
+- date: 2026-12-16T20:43:02.421623+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again, after three or more reworks (the comments above). Land it with follow-up tickets for the rest, rework, your decision on the findings, or WontDo?
+
+    Options:
+    - land: Land it, an agent files the remaining findings as follow-up tickets (recommended)
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: land
+      label: Land it, an agent files the remaining findings as follow-up tickets
+      set:
+        assignee: '@fix'
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: land
+- date: 2026-12-16T20:43:19.473045+00:00
+  author: triage
+  text: |-
+    Answer: land (Land it, an agent files the remaining findings as follow-up tickets)
+
+    Fourth review, owner 2026-12-03 (docs/decisions/2026-12-03-review-rounds.md, INBOX-2650: follow-up tickets are allowed). Rounds: 1 wrong-version tag, stranded tag, build identity, soak evidence, handoff prompt. 2 older run moving next back, soak counting a failed start, Mac prerequisites. 3 pointer check-then-write race, soak counting downtime, prerequisites. 4 flaky Build: banner test, next.yml exit 1 hourly, stale guide lines. Findings converge: fewer and smaller each round, the last three are a test wait, an exit code and doc lines, none needs a design decision. The review checked every Done-when item as covered. Fix the three in the same pass if quick, else file follow-ups.
+  answer:
+    to: 2026-12-16T20:43:02.421623+00:00
+    choice:
+    - land
+    note: 'Fourth review, owner 2026-12-03 (docs/decisions/2026-12-03-review-rounds.md, INBOX-2650: follow-up tickets are allowed). Rounds: 1 wrong-version tag, stranded tag, build identity, soak evidence, handoff prompt. 2 older run moving next back, soak counting a failed start, Mac prerequisites. 3 pointer check-then-write race, soak counting downtime, prerequisites. 4 flaky Build: banner test, next.yml exit 1 hourly, stale guide lines. Findings converge: fewer and smaller each round, the last three are a test wait, an exit code and doc lines, none needs a design decision. The review checked every Done-when item as covered. Fix the three in the same pass if quick, else file follow-ups.'
+- date: 2026-12-16T20:47:27.745961+00:00
+  author: claude
+  text: |-
+    Fourth review's three findings fixed in the same pass, so no follow-up tickets were needed (owner's "land" answer, comment #16).
+
+    - **Flaky banner test**: `wait_for_banner` in `crates/lotar-lib/tests/cli_serve_port_resolution_test.rs` now waits for the `   Build: lotar ` line, which follows `URL:` on stdout. New unit test `url_line_without_build_line_is_not_complete_startup_output`.
+    - **next.yml red after a stable tag**: `.github/scripts/next-prerelease.mjs` logs a `::notice::` and exits 0 while `Cargo.toml` still carries a released version (`plan.waiting`, was `plan.error`). Release skill step 6 and the guide say so.
+    - **Stale guide lines**: `docs/release-guide.md` describes LOCA-1217 and STD-1002 as current state: services run `/opt/homebrew/bin/lotar`, the live check waits for the next build on `lotar-next` (checked against `live.ts`).
+    - Predicts: `next.yml` stays green between a stable tag and the version bump, so `ci-red` files no finding for it; the serve test no longer fails under load.
+    - Must not change: `brew install lotar`, the install scripts and npm `latest` still get only stable versions.
+    - Check on: the first stable promotion (DEV-1410): `next.yml` runs green until the bump lands.
+  report:
+    commits:
+    - hash: c42cf39cf
+      what: amended 36f0467af with the fourth review's three fixes
+    checks:
+    - command: cargo nextest run --retries 0 -E 'test(/cli_serve_port_resolution|dev1412|dev291|dev892|task_index/)'
+      result: passed
+      reason: 8 of 8 batched runs, 37 tests each
+    - command: npm run test:release
+      result: passed
+      reason: 77 tests
+    - command: npm run lint
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict, no newer main commits on the touched files
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    - command: hosted next release, lotar-next switch
+      result: not_run
+      reason: need the merge and a published build (After-the-install list)
+    next: Review, then merge; then the After-the-install list
+  job: job-20261216T204319.700Z-58
+- date: 2026-12-16T20:47:52.604526+00:00
+  author: claude
+  text: |-
+    "Land" answer (comment #16) already acted on: no follow-up tickets, because none of the review's findings is left.
+
+    - The three findings (flaky `Build:` banner wait, `next.yml` exit 1, stale guide lines) are fixed in `c42cf39cf`, as the answer allowed ("fix the three in the same pass if quick"); evidence in comment #17.
+    - Tagged `follow-ups-filed` (zero to file), so the next review blocks only on the main goal (STD-534).
+  job: job-20261216T204319.700Z-58
+- date: 2026-12-16T21:21:48.081227+00:00
+  author: claude
+  text: 'Stalled since 2026-12-16T20:48Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-16T21:26:21.727016+00:00
+  author: claude
+  text: |-
+    Review: passed. `c42cf39cf` covers every "Done when" item that can be checked before the merge. The fourth review's three findings are fixed, and I found nothing new that blocks.
+
+    - **Read**: the full diff of `main..c42cf39cf`: `next.yml`, `next-prerelease.mjs`, `next-channel.mjs`, `release.yml`, `homebrew-verify.yml`, `ci.yml`, `lotar_core::VERSION`, the serve `Build:` line, the release skill and guide, and `automation.yml`. Also the ticket, comments #1–#19, and DEV-1410, DEV-1414, DEV-1415 and DEV-1418.
+    - **Stable path unchanged** (the "Must not change" line holds): `publish-crates` and Scoop still skip any tag with a `-`. Only a stable tag writes `Formula/lotar.rb`, and the change only adds `conflicts_with "lotar-next"`. npm `latest`, Docker `latest` and the install scripts still go to stable tags only.
+    - **Next path**: an hourly tag goes only on a commit with a green QA run that carries main's Cargo version (0.17.0). It starts the release by `workflow_dispatch` on the tag, and `require-qa-green` runs only for tag refs. Each `next` pointer has its own concurrency group and moves only forward. After a stable tag, `next.yml` stays green and logs a notice instead of failing.
+    - **Fixes from the fourth review**: the banner wait now waits for the `Build:` line. `next.yml` no longer exits 1 between a stable tag and the bump. The guide describes LOCA-1217 and STD-1002 as they work today.
+    - **Reran**: `npm run test:release` passed (77 tests). `actionlint` on the 4 workflows: clean. `cargo nextest run -p lotar-lib --test integration -E 'test(/dev1412|dev291|dev892/)'` passed (5 tests). `-E 'test(/cli_serve_port_resolution/)'` passed 3 runs in a row, 27 tests each. `-p lotar-core task_index` passed (2 tests). `git merge-tree --write-tree main HEAD` merges cleanly with current main (`0296053a4`).
+    - **Not checked here**: the hosted next build, `brew install lotar-next` and the Mac switch need the merge and a published build. They are the ticket's After-the-install list and DEV-1414. The "next stable is cut that way" item is DEV-1410.
+    - **No tickets filed**: I found no minor findings.
+  job: job-20261216T212156.202Z-1
+- date: 2026-12-16T22:27:10.303692+00:00
+  author: claude
+  text: 'Stalled since 2026-12-16T21:26Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-16T23:31:32.619619+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review") at 2026-12-16T22:26Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-17T00:23:19.067954+00:00
+  author: mallox
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    (answered in INBOX-3884)
+  answer:
+    to: 2026-12-16T23:31:32.619619+00:00
+    choice:
+    - fix-fable
+    note: (answered in INBOX-3884)
+- date: 2026-12-17T00:27:05.433144+00:00
+  author: claude
+  text: |-
+    Why the merge stalled twice: lotar's loop guard refused the `@merge` job (10 agent jobs ended on this ticket in 24 hours, `max_iterations` 10). Nothing is wrong with the branch.
+
+    - At 21:26Z and 22:27Z the rules set Merging/`@merge`, but 10 jobs had ended since 21:26Z the day before (5 fix, 5 review), so no job started and nothing said so on the ticket. Known: STD-911.
+    - `c42cf39cf` is unchanged since the passed review (comment #20) and still merges cleanly into main `0296053a4` (`git merge-tree --write-tree main HEAD`).
+    - The window frees at 02:43Z (the 12-16 night jobs drop out). I hold this job until then, so the review and the merge that follow both start; ending now would hit the guard again.
+  job: job-20261217T002319.570Z-61
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1f07c533453e33033e934a1d5a8357ced1dc70ae9bb004c31243b625e590a
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac9d0f06fb99603196806bdb99a1f71c682a535340dc8cc30e0678090e5c401ec
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd8dbb01c4a81e5d61a1c6b2f87f10ce5f971b376caa57cbc043c020a73d8385
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8296740a79df94774911138adedd0c1aff6fa554b2cfa4e7bb97aaa732c0010
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41de4cfc29ad571ee001f9dc453ec634efb23589da5aa7f8a3fa3fd8f17eca2d
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40cf8cccbfce4732f4fd22c9cf0ddc8df454551f747a1cfc212d3ff33c5a06c8
 releases:
 - 21
 description: |-
@@ -299,6 +574,9 @@ tags:
 - review-returned
 - review-returned-twice
 - review-returned-thrice
+- fix-retried
+- follow-ups-filed
+- automation-limit-reached
 history:
 - at: 2026-12-15T20:40:55.193798+00:00
   actor: mallox
@@ -443,4 +721,218 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1418"]}'
+- at: 2026-12-16T19:26:00.937542+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-16T19:26:06.456031+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-16T19:26:08.023887+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acd8dbb01c4a81e5d61a1c6b2f87f10ce5f971b376caa57cbc043c020a73d8385
+- at: 2026-12-16T19:31:33.416152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-1007"]}'
+- at: 2026-12-16T19:31:33.782950+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-1002"]}'
+- at: 2026-12-16T19:31:34.160621+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["local:LOCA-1217"]}'
+- at: 2026-12-16T19:31:47.994306+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice
+    new: review-returned, review-returned-twice, review-returned-thrice, waits
+- at: 2026-12-16T19:32:23.262571+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@fix-retry'
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, waits
+    new: review-returned, review-returned-twice, review-returned-thrice, waits, fix-retried
+- at: 2026-12-16T19:32:23.513376+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-16T20:37:19.181032+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-16T20:38:03.034970+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, waits, fix-retried
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried
+- at: 2026-12-16T20:38:26.152615+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8296740a79df94774911138adedd0c1aff6fa554b2cfa4e7bb97aaa732c0010
+- at: 2026-12-16T20:39:07.971762+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-retry'
+    new: '@review-retry-after-claude'
+- at: 2026-12-16T20:42:52.492944+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried, review-blocked
+- at: 2026-12-16T20:43:02.204275+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-retry-after-claude'
+    new: mallox
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried, review-blocked
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried
+- at: 2026-12-16T20:43:19.496883+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-16T20:43:24.301793+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-16T20:43:25.500892+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41de4cfc29ad571ee001f9dc453ec634efb23589da5aa7f8a3fa3fd8f17eca2d
+- at: 2026-12-16T20:43:26.051898+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried, retry-fix
+- at: 2026-12-16T20:43:30.585432+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried, retry-fix
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried
+- at: 2026-12-16T20:47:52.472393+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed
+- at: 2026-12-16T20:48:02.456198+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T20:48:02.546243+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached
+- at: 2026-12-16T21:26:22.995120+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached, review-passed
+- at: 2026-12-16T21:26:31.364523+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached, review-passed
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached
+- at: 2026-12-16T22:27:03.421978+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-16T22:27:05.343936+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-12-16T23:31:33.089435+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-16T23:31:38.739015+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-17T00:23:19.096627+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-17T00:24:27.162655+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-17T00:24:28.896945+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40cf8cccbfce4732f4fd22c9cf0ddc8df454551f747a1cfc212d3ff33c5a06c8
+- at: 2026-12-17T00:28:58.673315+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1421"]}'
+- at: 2026-12-17T00:29:19.627149+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1401"]}'
 fix_provider: claude

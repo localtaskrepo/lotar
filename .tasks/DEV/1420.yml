@@ -1,0 +1,69 @@
+title: 'Field pickers: labels that differ only in repeated spaces look identical'
+status: Blocked
+priority: Low
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-16T19:48:23.068478+00:00
+modified: 2026-12-16T19:49:20.843731+00:00
+relationships:
+  depends_on:
+  - DEV-1401
+  related:
+  - DEV-1401
+comments:
+- date: 2026-12-16T19:49:13.315847+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1401 to land on main: the code this ticket fixes isn't there yet.
+
+    - `fieldLabels` (`view/utils/text.ts`) and the specs to extend (`fieldLabels.spec.ts`, the `Board.spec.ts` / `TasksList.toolbar.spec.ts` cases) exist only on `agent/DEV-1401` (`9cee916a1`), which is in Reviewing.
+    - Building on that branch would duplicate its commit here; once DEV-1401 merges, this continues on main.
+    - Added depends-on DEV-1401 and tag `waits`.
+  job: job-20261216T194823.740Z-55
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71129948c3eecf9060caa578fae86626ecdec1a37b6b2090f5d0f4ed85564709
+description: |-
+  Follow-up from DEV-1401's fourth review (comment #14), filed on the owner's "land" answer.
+
+  - Found: with custom fields `sample_key` and `sample- key`, Board's Group by and Tasks' bulk Set field both show "Sample key" in Chromium. `fieldLabels` in `view/utils/text.ts` yields one space for the first and two for the second, so its collision check sees them as distinct, but native `<option>` text collapses whitespace.
+  - Check: configure both fields, open Board → Group by and Tasks → Bulk select → Set field; the two options read the same.
+  - Done when: `fieldLabels` compares labels after whitespace normalization (or emits normalized labels) so every option's rendered text is distinct; raw option values unchanged; a regression covers rendered option text in both pickers (`Board.spec.ts`, `TasksList.toolbar.spec.ts`, `fieldLabels.spec.ts`).
+tags:
+- ui
+- waits
+history:
+- at: 2026-12-16T19:48:23.595195+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-16T19:48:55.555319+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-16T19:48:57.227209+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71129948c3eecf9060caa578fae86626ecdec1a37b6b2090f5d0f4ed85564709
+- at: 2026-12-16T19:49:12.895472+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1401"]}'
+- at: 2026-12-16T19:49:13.185506+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, waits
+- at: 2026-12-16T19:49:20.843731+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -1,11 +1,20 @@
 title: Group by select drop down option shows placeholder text on board view
-status: HelpNeeded
+status: InProgress
 priority: Medium
 type: Bug
 reporter: mallox
-assignee: mallox
+assignee: '@fix-fable'
 created: 2026-12-14T20:38:12.356325+00:00
-modified: 2026-12-16T02:44:21.408710+00:00
+modified: 2026-12-17T00:29:19.625641+00:00
+relationships:
+  blocks:
+  - DEV-1420
+  related:
+  - DEV-1420
+  - DEV-1416
+  - DEV-1421
+  - DEV-1412
+  - DEV-1418
 comments:
 - date: 2026-12-15T16:11:40.570092+00:00
   author: claude
@@ -271,6 +280,329 @@ comments:
         status: WontDo
         assignee: ''
     recommended: fix
+- date: 2026-12-16T19:31:07.243450+00:00
+  author: mallox
+  text: |-
+    Answer: fix (An agent reworks it once more)
+
+    (answered in INBOX-3838)
+  answer:
+    to: 2026-12-16T02:44:21.408710+00:00
+    choice:
+    - fix
+    note: (answered in INBOX-3838)
+- date: 2026-12-16T19:42:17.666755+00:00
+  author: claude
+  text: |-
+    Fixed the third review's findings: every Group by and Set field choice is now nonempty and distinct, also after suffixing
+
+    - `fieldLabels` in `view/utils/text.ts` now checks the final labels: a label that still collides after `(<key>)` is added gets the suffix too, repeated until none does; a suffixed label that still collides gets a number. Built-in labels stay reserved
+    - `fieldLabel` falls back to the raw key when the key has no words: `__` shows `__`, not a blank choice
+    - Chromium with fields `source_repo`, `source repo`, `source repo (source repo)`, `type`, `type (type)`, `__`. Group by before: `… Source repo (source repo), Source repo (source repo), Type (type), Type (type), ''`; after: `… Source repo (source repo), Source repo (source repo) (source repo (source repo)), Type (type), Type (type) (type (type)), __`. Set field likewise
+    - Regressions: `fieldLabels.spec.ts` (suffix collision, wordless key), `Board.spec.ts` Group by and `TasksList.toolbar.spec.ts` Set field (distinct, nonempty text, raw values kept). All 4 fail on the previous helper and pass now
+    - Amended `db47c5d72` → `9cee916a1`; no overlap with main (`git merge-tree` clean, no new main commits on these files)
+    - Screenshots, before = `db47c5d72`, after = `9cee916a1`, Set field shows the field picker:
+
+    ![Board after, light 1440](attachment:DEV-1401-after-board-light-1440.04d19eb97aa49c5f99fa847bc8a9ffba.png)
+    ![Set field after, dark 390](attachment:DEV-1401-after-tasks-setfield-dark-390.5ce97915d490ad0525b43ab56f8c9842.png)
+
+    - Board, light: 1920 [before](attachment:DEV-1401-before-board-light-1920.2679a317fcb4a1817b1451b261ff5f3f.png) / [after](attachment:DEV-1401-after-board-light-1920.3939941007d416a3c31c6b52ce776a4f.png) · 1440 [before](attachment:DEV-1401-before-board-light-1440.10bee29582d06e3d60d5a38432852039.png) / [after](attachment:DEV-1401-after-board-light-1440.04d19eb97aa49c5f99fa847bc8a9ffba.png) · 390 [before](attachment:DEV-1401-before-board-light-390.c512a6b61d723cbbbafd88c51882691a.png) / [after](attachment:DEV-1401-after-board-light-390.9dbb7989cc1e83867b8cdc8151e14814.png)
+    - Board, dark: 1920 [before](attachment:DEV-1401-before-board-dark-1920.c23214198da2bfe677279409c34823e0.png) / [after](attachment:DEV-1401-after-board-dark-1920.730060a4d887ed76e9c08584ac77cade.png) · 1440 [before](attachment:DEV-1401-before-board-dark-1440.c370edcbe133b3186657e66349f60f67.png) / [after](attachment:DEV-1401-after-board-dark-1440.4da1b865773525375061cf0b75301489.png) · 390 [before](attachment:DEV-1401-before-board-dark-390.f9a696af79c9a57a74982572108b237f.png) / [after](attachment:DEV-1401-after-board-dark-390.26fd64874aa7110594f88411de9fe2fb.png)
+    - Set field, light: 1920 [before](attachment:DEV-1401-before-tasks-setfield-light-1920.97ee300aece4b15977d0900ac5a54757.png) / [after](attachment:DEV-1401-after-tasks-setfield-light-1920.2965d810b338cbddc2c5dfa654f78e80.png) · 1440 [before](attachment:DEV-1401-before-tasks-setfield-light-1440.fc5a0e039ea105270817bf12697b72d5.png) / [after](attachment:DEV-1401-after-tasks-setfield-light-1440.3dcb4a3b1e94dd7b6a14af5dea56ccf3.png) · 390 [before](attachment:DEV-1401-before-tasks-setfield-light-390.104ea498a9e68eab33311a13acd555f3.png) / [after](attachment:DEV-1401-after-tasks-setfield-light-390.bb9bee77f2bbe6aaf1f1da7702b0ac57.png)
+    - Set field, dark: 1920 [before](attachment:DEV-1401-before-tasks-setfield-dark-1920.5dde6c1db878623413aed4b7801cf724.png) / [after](attachment:DEV-1401-after-tasks-setfield-dark-1920.03795bc7fc667914d03ae7059348af8f.png) · 1440 [before](attachment:DEV-1401-before-tasks-setfield-dark-1440.ebaf06b798b961e040234dd28581c865.png) / [after](attachment:DEV-1401-after-tasks-setfield-dark-1440.b45be8abbf063a20f6edc0d9ddb9b8d1.png) · 390 [before](attachment:DEV-1401-before-tasks-setfield-dark-390.46a476f205f79d13ecf02389cf38d7f5.png) / [after](attachment:DEV-1401-after-tasks-setfield-dark-390.5ce97915d490ad0525b43ab56f8c9842.png)
+  report:
+    commits:
+    - hash: 9cee916a1
+      what: field labels nonempty and distinct after suffixing, with picker regressions
+    checks:
+    - command: npm run test:ui:agent -- fieldLabels Board TasksList useColumns TaskHoverCard useConfig.offeredCustomFields
+      result: passed
+      reason: 195 tests in 19 files
+    - command: new regressions against previous text.ts
+      result: failed
+      reason: expected, 4 of 4 fail on db47c5d72
+    - command: npm run lint:agent
+      result: passed
+    - command: Chromium picker labels and screenshots (vite build + Playwright)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Review 9cee916a1, then merge
+  job: job-20261216T193107.496Z-52
+- date: 2026-12-16T19:45:01.833997+00:00
+  author: codex
+  text: |-
+    Review: blocking — two distinct fields still show the same label in both pickers.
+
+    - `view/utils/text.ts:32,48,64`: configure `sample_key` and `sample- key`. Chromium reports `Sample key` for both options in Board Group by and Tasks bulk Set field, with distinct raw values. The formatter produces one space for the first and two for the second. The collision checks treat those as distinct, but native options collapse the spaces. Compare labels using browser whitespace normalization in both collision checks, preserve the raw option values, and test the rendered option text.
+    - Reviewed `9cee916a1` against main `66ab309f8`, touched-file history, ticket regressions and owner answers in INBOX-3816 and INBOX-3838. Chromium confirmed the previous suffix-collision and blank-label cases are fixed.
+    - Read the ticket's before/after attachments and fresh Chromium captures of Board, Tasks and Set field in light and dark at 1920, 1440 and 390 px. On phone, use Filters → View options → Group by, or Bulk select → select a task → Bulk actions → Set field.
+  report:
+    commits:
+    - hash: 9cee916a1
+      what: reviewed field-label rework
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- fieldLabels Board TasksList useColumns TaskHoverCard useConfig.offeredCustomFields
+      result: passed
+      reason: 195 tests in 19 files
+    - command: Chromium field picker labels
+      result: failed
+      reason: two distinct keys show Sample key
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Compare labels after browser whitespace normalization and add a rendered-options regression for both pickers.
+  job: job-20261216T194235.794Z-53
+- date: 2026-12-16T19:45:15.179385+00:00
+  author: automation
+  text: |-
+    The review found blocking problems again, after three or more reworks (the comments above). Land it with follow-up tickets for the rest, rework, your decision on the findings, or WontDo?
+
+    Options:
+    - land: Land it, an agent files the remaining findings as follow-up tickets (recommended)
+    - fix: An agent reworks it once more
+    - decide: I decide the findings (say how)
+    - wontdo: WontDo
+  question:
+    options:
+    - key: land
+      label: Land it, an agent files the remaining findings as follow-up tickets
+      set:
+        assignee: '@fix'
+    - key: fix
+      label: An agent reworks it once more
+      set:
+        assignee: '@fix'
+    - key: decide
+      label: I decide the findings (say how)
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: land
+- date: 2026-12-16T19:47:30.291293+00:00
+  author: triage
+  text: |-
+    Answer: land (Land it, an agent files the remaining findings as follow-up tickets)
+
+    Apply the fourth-review rule (STD-534, INBOX-2650, owner 2026-12-03, docs/decisions/2026-12-03-review-rounds.md). The readable Group by labels requested in INBOX-3816 work on `9cee916a1`.
+
+    - Round 1: #7 supplied the missing screenshots for `67742495f`.
+    - Round 2: `db47c5d72` added raw-key suffixes for direct label collisions.
+    - Round 3: After INBOX-3838 approved rework, `9cee916a1` fixed generated suffix collisions and blank labels.
+    - Round 4: #14 confirmed those fixes and found one remaining collision when Chromium collapses whitespace in both pickers. File a follow-up for rendered-label normalization and a regression covering both pickers.
+    - Triage reran 195 focused UI tests on `9cee916a1`. All passed.
+  answer:
+    to: 2026-12-16T19:45:15.179385+00:00
+    choice:
+    - land
+    note: |-
+      Apply the fourth-review rule (STD-534, INBOX-2650, owner 2026-12-03, docs/decisions/2026-12-03-review-rounds.md). The readable Group by labels requested in INBOX-3816 work on `9cee916a1`.
+
+      - Round 1: #7 supplied the missing screenshots for `67742495f`.
+      - Round 2: `db47c5d72` added raw-key suffixes for direct label collisions.
+      - Round 3: After INBOX-3838 approved rework, `9cee916a1` fixed generated suffix collisions and blank labels.
+      - Round 4: #14 confirmed those fixes and found one remaining collision when Chromium collapses whitespace in both pickers. File a follow-up for rendered-label normalization and a regression covering both pickers.
+      - Triage reran 195 focused UI tests on `9cee916a1`. All passed.
+- date: 2026-12-16T19:48:31.059123+00:00
+  author: claude
+  text: |-
+    Land: no code change; the one remaining finding is filed as [DEV-1420](https://lotar.pyxzl.net/task/DEV-1420)
+
+    - Owner's answer `land` (fourth-review rule, `docs/decisions/2026-12-03-review-rounds.md`): the main goal works on `9cee916a1`
+    - DEV-1420: `sample_key` and `sample- key` both render "Sample key" in Board Group by and Tasks Set field (Chromium collapses whitespace after `fieldLabels` checks collisions); needs normalization plus a rendered-options regression for both pickers
+    - Tagged `follow-ups-filed`; `git merge-tree` against main is clean
+  report:
+    commits:
+    - hash: 9cee916a1
+      what: readable, distinct Group by and Set field labels (unchanged)
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no code change in this job; triage reran 195 focused UI tests on 9cee916a1
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Review, then merge 9cee916a1; DEV-1420 covers the remaining finding
+  job: job-20261216T194730.489Z-54
+- date: 2026-12-16T19:51:08.159333+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `9cee916a1` against `main` at `66ab309f8`, including touched-file history, picker regressions, INBOX-3816 and the recorded land decision in #16.
+    - Chromium showed readable Group by labels such as “Finding seen”, preserved raw option values and grouped tasks by the selected field. Also verified Set field labels, suffix collisions and the `__` fallback.
+    - Read the ticket’s before/after attachments and fresh Chromium captures of Board, Tasks and Set field in light and dark at 1920, 1440 and 390 px. On mobile, use Filters → View options → Group by or Bulk select → select a task → Bulk actions → Set field.
+    - Lint and all 195 focused tests passed. The existing repeated-space collision is tracked in [DEV-1420](https://lotar.pyxzl.net/task/DEV-1420) under the fourth-review decision. No new findings.
+  report:
+    commits:
+    - hash: 9cee916a1
+      what: reviewed readable custom-field labels
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:ui:agent -- fieldLabels Board TasksList useColumns TaskHoverCard useConfig.offeredCustomFields
+      result: passed
+      reason: 195 tests in 19 files
+    - command: Vite build and Chromium UI review
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Run the merge gate for 9cee916a1. DEV-1420 tracks the already filed follow-up.
+  job: job-20261216T194844.098Z-56
+- date: 2026-12-16T20:26:44.734619+00:00
+  author: claude
+  text: 'Stalled since 2026-12-16T19:51Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-16T21:27:05.916202+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review") at 2026-12-16T20:26Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-16T21:27:45.267283+00:00
+  author: triage
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review passed on 9cee916a1 (#18) and no merge job ever started (last job job-20261216T194844.098Z-56 is the review; codex is held for usage until 2026-12-17T00:08Z). No work error, so retry on Claude. DEV-1420 already covers the remaining finding.
+  answer:
+    to: 2026-12-16T21:27:05.916202+00:00
+    choice:
+    - fix-fable
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the review passed on 9cee916a1 (#18) and no merge job ever started (last job job-20261216T194844.098Z-56 is the review; codex is held for usage until 2026-12-17T00:08Z). No work error, so retry on Claude. DEV-1420 already covers the remaining finding.'
+- date: 2026-12-16T21:29:07.845299+00:00
+  author: claude
+  text: |-
+    Retry: no code change; `9cee916a1` is still ready to merge
+
+    - Answer `fix-fable` (#21): the review passed on `9cee916a1` (#18) and no merge job ever started, so there was nothing to fix
+    - Branch `agent/DEV-1401` holds that one commit, worktree clean; `git merge-tree --write-tree main HEAD` is clean against main at `0296053a4`
+    - Main gained only `0296053a4` (automation config copy) since the review; `git log HEAD..main -- view/` shows nothing touching the changed files
+    - Screenshots (#7, #13) and the `ui` tag stay as reviewed; the remaining finding is [DEV-1420](https://lotar.pyxzl.net/task/DEV-1420)
+  report:
+    commits:
+    - hash: 9cee916a1
+      what: Group by and Set field show custom fields as words, distinct and nonempty
+    checks:
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: no file changed since the passed review (#18)
+    - command: focused vitest specs
+      result: not_run
+      reason: no file changed since the passed review (#18)
+    next: merge 9cee916a1
+  job: job-20261216T212745.575Z-59
+- date: 2026-12-16T21:29:17.449224+00:00
+  author: claude
+  text: |-
+    Correction to #22: one main commit does touch `view/`, but none of this branch's files
+
+    - `2e58e84a4` (DEV-1416) adds 2 lines to `view/api/types.ts`; it was already in main at `66ab309f8`, which the passed review compared against
+    - `git log HEAD..main -- <the 10 changed files>` is empty, so nothing to adapt
+  job: job-20261216T212745.575Z-59
+- date: 2026-12-16T21:31:59.407514+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `9cee916a1` against `main` at `0296053a4`: the same commit #18 passed; no main commit since touches its 10 files. Code in `view/utils/text.ts` (`fieldLabel`, `fieldLabels`), `view/composables/useColumns.ts`, `view/pages/Board.vue`, `view/pages/TasksList.vue` matches the ticket and #4 (INBOX-3816): field keys read as words, raw option values kept.
+    - `node ~/Development/standards/scripts/worktree.ts create` ran fine. `npm run lint:agent` passed. `npm run test:ui:agent -- fieldLabels Board TasksList useColumns TaskHoverCard useConfig.offeredCustomFields` passed: 195 tests in 19 files.
+    - I ran the app myself (`lotar serve` on seeded scratch data, plus `vite`), with fields `source_repo` and `finding_seen`. Group by options: `field:source_repo=Source repo`, `field:finding_seen=Finding seen`. Picking it groups the cards by repo. I took Board screenshots in light and dark at 1920, 1440 and 390 px; nothing looked wrong.
+    - I read the fix agent's attachments for Board and Set field (after, 1440 light). They show the suffixed labels the collision case expects.
+    - No new findings. The repeated-space collision is still [DEV-1420](https://lotar.pyxzl.net/task/DEV-1420), under the land decision in #16.
+  job: job-20261216T212927.214Z-60
+- date: 2026-12-16T22:31:40.921235+00:00
+  author: claude
+  text: 'Stalled since 2026-12-16T21:32Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-16T23:36:26.984401+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review") at 2026-12-16T22:31Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-17T00:23:22.019047+00:00
+  author: mallox
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    (answered in INBOX-3885)
+  answer:
+    to: 2026-12-16T23:36:26.984401+00:00
+    choice:
+    - fix-fable
+    note: (answered in INBOX-3885)
+- date: 2026-12-17T00:29:19.468533+00:00
+  author: claude
+  text: |-
+    Why the merge stalled twice: lotar's loop guard refused it, silently. This job waits until 02:39Z so the next merge start gets through
+
+    - The guard allows 10 ended jobs per ticket in 24 hours (`max_iterations`, `crates/lotar-agent/src/services/automation_service.rs`). At 19:51Z, 21:32Z and 22:31Z exactly 10 had ended on this ticket (`.tasks/@agent-logs/usage-history.jsonl`), so "Review passed: merge" set Merging and @merge but started nothing. The only trace is the tag `automation-limit-reached`, added at 19:51Z.
+    - Each retry adds a fix and a review job, so it lands on the limit again. Ending now would do the same: 10 ended jobs when the review passes.
+    - At 02:38:57Z the job from 2026-12-16T02:38Z leaves the window. I hold this job until then; the review then ends with 8 or 9 in the window and the merge starts.
+    - Filed as [DEV-1421](https://lotar.pyxzl.net/task/DEV-1421) (silent refusal; the owner's retries count toward the limit). DEV-1412 and DEV-1418 carry the same tag.
+    - Branch: `9cee916a1` unchanged; `git merge-tree --write-tree main HEAD` clean against `main` at `0296053a4`; `git log HEAD..main -- <the 10 files>` empty.
+  job: job-20261217T002322.206Z-62
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d83b082700096b28d7a89deb005d38ee494517527fedf90cf09dfc40cb7567
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfcfb007b0e833b7cd5d7abcfe9a243318c542aa4243c9dcfc9709e4bda9bad4
@@ -331,10 +663,36 @@ references:
 - attachment: DEV-1401-before-board-light-390.c757f0aa813ece84a2b17c4614f5933f.png
 - attachment: DEV-1401-before-tasks-setfield-dark-1440.cc98e5a765a4ac45d6198f92314c77ea.png
 - attachment: DEV-1401-before-tasks-setfield-light-1920.c4a48cdfc8fe8e5130f4735c7d63de11.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f271e7223dde98e2082be56406698e2f98b2af265da854b190ffa55dc008861
+- attachment: DEV-1401-after-board-light-1920.3939941007d416a3c31c6b52ce776a4f.png
+- attachment: DEV-1401-before-board-light-1920.2679a317fcb4a1817b1451b261ff5f3f.png
+- attachment: DEV-1401-after-board-light-1440.04d19eb97aa49c5f99fa847bc8a9ffba.png
+- attachment: DEV-1401-after-board-light-390.9dbb7989cc1e83867b8cdc8151e14814.png
+- attachment: DEV-1401-before-board-light-390.c512a6b61d723cbbbafd88c51882691a.png
+- attachment: DEV-1401-after-board-dark-1920.730060a4d887ed76e9c08584ac77cade.png
+- attachment: DEV-1401-after-board-dark-1440.4da1b865773525375061cf0b75301489.png
+- attachment: DEV-1401-before-board-dark-1440.c370edcbe133b3186657e66349f60f67.png
+- attachment: DEV-1401-after-board-dark-390.26fd64874aa7110594f88411de9fe2fb.png
+- attachment: DEV-1401-before-board-dark-390.f9a696af79c9a57a74982572108b237f.png
+- attachment: DEV-1401-before-tasks-setfield-light-1920.97ee300aece4b15977d0900ac5a54757.png
+- attachment: DEV-1401-before-tasks-setfield-light-1440.fc5a0e039ea105270817bf12697b72d5.png
+- attachment: DEV-1401-after-tasks-setfield-light-390.bb9bee77f2bbe6aaf1f1da7702b0ac57.png
+- attachment: DEV-1401-before-tasks-setfield-light-390.104ea498a9e68eab33311a13acd555f3.png
+- attachment: DEV-1401-after-tasks-setfield-dark-1920.03795bc7fc667914d03ae7059348af8f.png
+- attachment: DEV-1401-after-tasks-setfield-dark-1440.b45be8abbf063a20f6edc0d9ddb9b8d1.png
+- attachment: DEV-1401-before-tasks-setfield-dark-1440.ebaf06b798b961e040234dd28581c865.png
+- attachment: DEV-1401-after-tasks-setfield-dark-390.5ce97915d490ad0525b43ab56f8c9842.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ea04d716544f1fb6df858a78b280490bec9f4b37a1457e9ad99f54d50c181e8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15e39b3a9f9ccd6328b688f3eaa9787e64e7b16f20eb89091357c5957f5fb108
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6054778934184eeec5ad9765a9f92bbe16046b8cd931e57d451011e5d2ee5986
 tags:
 - review-returned
 - review-returned-twice
 - review-returned-thrice
+- ui
+- follow-ups-filed
+- automation-limit-reached
+- retry-fix
 history:
 - at: 2026-12-15T16:11:41.695536+00:00
   actor: claude
@@ -750,4 +1108,336 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-blocked
     new: review-returned, review-returned-twice, review-returned-thrice
+- at: 2026-12-16T19:31:07.271743+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-16T19:38:29.047673+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-16T19:38:30.525003+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4f271e7223dde98e2082be56406698e2f98b2af265da854b190ffa55dc008861
+- at: 2026-12-16T19:41:47.357966+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-board-light-1920.3939941007d416a3c31c6b52ce776a4f.png
+- at: 2026-12-16T19:41:47.495850+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-before-board-light-1920.2679a317fcb4a1817b1451b261ff5f3f.png
+- at: 2026-12-16T19:41:47.616356+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-board-light-1440.04d19eb97aa49c5f99fa847bc8a9ffba.png
+- at: 2026-12-16T19:41:47.826446+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-board-light-390.9dbb7989cc1e83867b8cdc8151e14814.png
+- at: 2026-12-16T19:41:47.940962+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-before-board-light-390.c512a6b61d723cbbbafd88c51882691a.png
+- at: 2026-12-16T19:41:48.077022+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-board-dark-1920.730060a4d887ed76e9c08584ac77cade.png
+- at: 2026-12-16T19:41:48.316321+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-board-dark-1440.4da1b865773525375061cf0b75301489.png
+- at: 2026-12-16T19:41:48.471240+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-before-board-dark-1440.c370edcbe133b3186657e66349f60f67.png
+- at: 2026-12-16T19:41:48.837562+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-board-dark-390.26fd64874aa7110594f88411de9fe2fb.png
+- at: 2026-12-16T19:41:49.230411+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-before-board-dark-390.f9a696af79c9a57a74982572108b237f.png
+- at: 2026-12-16T19:41:49.553082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-before-tasks-setfield-light-1920.97ee300aece4b15977d0900ac5a54757.png
+- at: 2026-12-16T19:41:50.003165+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-before-tasks-setfield-light-1440.fc5a0e039ea105270817bf12697b72d5.png
+- at: 2026-12-16T19:41:50.350156+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-tasks-setfield-light-390.bb9bee77f2bbe6aaf1f1da7702b0ac57.png
+- at: 2026-12-16T19:41:50.497062+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-before-tasks-setfield-light-390.104ea498a9e68eab33311a13acd555f3.png
+- at: 2026-12-16T19:41:50.678660+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-tasks-setfield-dark-1920.03795bc7fc667914d03ae7059348af8f.png
+- at: 2026-12-16T19:41:50.964401+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-tasks-setfield-dark-1440.b45be8abbf063a20f6edc0d9ddb9b8d1.png
+- at: 2026-12-16T19:41:51.119441+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-before-tasks-setfield-dark-1440.ebaf06b798b961e040234dd28581c865.png
+- at: 2026-12-16T19:41:51.316620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1401-after-tasks-setfield-dark-390.5ce97915d490ad0525b43ab56f8c9842.png
+- at: 2026-12-16T19:42:17.489016+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice
+    new: review-returned, review-returned-twice, review-returned-thrice, ui
+- at: 2026-12-16T19:42:35.398453+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T19:45:07.022659+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui
+    new: review-returned, review-returned-twice, review-returned-thrice, ui, review-blocked
+- at: 2026-12-16T19:45:15.000782+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui, review-blocked
+    new: review-returned, review-returned-twice, review-returned-thrice, ui
+- at: 2026-12-16T19:47:30.306400+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-16T19:48:05.658803+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-16T19:48:06.804357+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ea04d716544f1fb6df858a78b280490bec9f4b37a1457e9ad99f54d50c181e8
+- at: 2026-12-16T19:48:23.320542+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1420"]}'
+- at: 2026-12-16T19:48:30.874668+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui
+    new: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed
+- at: 2026-12-16T19:48:43.740522+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-16T19:49:12.894076+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1420"]}'
+- at: 2026-12-16T19:51:13.389357+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed
+    new: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, review-passed
+- at: 2026-12-16T19:51:21.192187+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, review-passed
+    new: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed
+- at: 2026-12-16T19:51:21.447016+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed
+    new: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached
+- at: 2026-12-16T20:26:38.185415+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-16T20:26:39.921659+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-12-16T21:27:06.513188+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-16T21:27:11.398914+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-16T21:27:45.281673+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-16T21:27:53.503653+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached
+    new: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached, retry-fix
+- at: 2026-12-16T21:28:53.431189+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-16T21:28:54.984662+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15e39b3a9f9ccd6328b688f3eaa9787e64e7b16f20eb89091357c5957f5fb108
+- at: 2026-12-16T21:29:17.596698+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1416"]}'
+- at: 2026-12-16T21:29:27.061066+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-claude'
+- at: 2026-12-16T21:31:59.914187+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached, retry-fix
+    new: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached, retry-fix, review-passed
+- at: 2026-12-16T21:32:05.163904+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached, retry-fix, review-passed
+    new: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached, retry-fix
+- at: 2026-12-16T22:31:34.409976+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-16T22:31:35.976161+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
+- at: 2026-12-16T23:36:27.496101+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-16T23:36:32.500901+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-17T00:23:22.032569+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-17T00:26:18.103369+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-17T00:26:19.635347+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6054778934184eeec5ad9765a9f92bbe16046b8cd931e57d451011e5d2ee5986
+- at: 2026-12-17T00:28:58.242477+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1421"]}'
+- at: 2026-12-17T00:29:19.625641+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412","DEV-1418"]}'
 fix_provider: claude

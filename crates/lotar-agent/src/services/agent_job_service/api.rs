@@ -1093,7 +1093,7 @@ pub(crate) fn review_blocks_merge(task: &crate::api_types::TaskDTO, agent_profil
     blocked.then(|| format!("The {job} job didn't start: {} carries tag {REVIEW_BLOCKED_TAG}, and no rework has removed it.", task.id))
 }
 
-pub(super) fn is_merge_profile(agent_profile: Option<&str>) -> bool {
+pub(crate) fn is_merge_profile(agent_profile: Option<&str>) -> bool {
     agent_profile.is_some_and(|profile| profile.trim().eq_ignore_ascii_case("merge"))
 }
 

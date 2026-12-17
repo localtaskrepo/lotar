@@ -3961,12 +3961,16 @@ fn maybe_queue_agent_on_assignment(
         return Some(format!("{} already has a job; it reads the ticket when it starts", task.id));
     }
 
-    // Check max_iterations safety net
+    // Check max_iterations safety net. The merge job is never refused
+    // (owner 2026-12-17, DEV-1421): a failed merge goes back through fix and
+    // review, whose starts the guard still counts.
     let project_prefix = crate::storage::TaskId::parse(&task.id).ok().map(|parsed| parsed.project).unwrap_or_default();
-    if let Ok((automation, _)) = load_effective_automation(tasks_dir, Some(project_prefix.as_str()), Some(config)) {
+    if let Ok((automation, _)) = load_effective_automation(tasks_dir, Some(project_prefix.as_str()), Some(config))
+        && !crate::services::agent_job_service::is_merge_profile(Some(&agent_name))
+    {
         let limit = automation.automation.max_iterations().unwrap_or(DEFAULT_MAX_ITERATIONS);
         let watch = step(&task.id, "the job logs of the last day (loop guard)");
-        let terminal_count = count_terminal_jobs_for_ticket(tasks_dir, &task.id);
+        let (terminal_count, frees_at) = loop_guard_count(tasks_dir, task, limit as usize);
         drop(watch);
         if terminal_count >= limit as usize {
             let mut storage = Storage::new(tasks_dir);
@@ -3986,10 +3990,18 @@ fn maybe_queue_agent_on_assignment(
                 },
                 TaskUpdateContext::automation_disabled(),
             );
-            return Some(format!(
-                "{terminal_count} agent jobs ended on {} in the last 24 hours, the limit (max_iterations) is {limit}; tagged automation-limit-reached",
+            // Said on the ticket on every path, the merge after a review too
+            // (DEV-1421): status and assignee alone don't tell that no job runs.
+            let next = match frees_at {
+                Some(at) => format!("The next start is possible from {}", at.strftime("%Y-%m-%d %H:%M UTC")),
+                None => "The next start is possible once fewer jobs ended in the last 24 hours".to_string(),
+            };
+            let reason = format!(
+                "No @{agent_name} job on {}: {terminal_count} agent jobs ended on it in the last 24 hours since the last answer to a question, the limit (max_iterations) is {limit}. {next}, or at once after an answer to a question on the ticket; then assign the agent again. Tagged automation-limit-reached",
                 task.id
-            ));
+            );
+            let _ = append_automation_comment(&mut storage, &task.id, &reason);
+            return Some(reason);
         }
     }
 
@@ -4188,19 +4200,38 @@ fn ticket_agent(task: &TaskDTO, config: &ResolvedConfig, rule_agent: Option<&str
 
 /// Jobs on this ticket that ended (completed, failed or cancelled, which
 /// includes stall and timeout ends) in the last day, in any process of this
-/// tasks folder: their logs keep them (DEV-1201). A window keeps the loop
-/// guard from blocking a ticket forever in a long-running server (DEV-279);
-/// loops run within minutes.
-fn count_terminal_jobs_for_ticket(tasks_dir: &Path, ticket_id: &str) -> usize {
-    let since = Timestamp::now() - SignedDuration::from_hours(24);
-    AgentJobService::folder_jobs(tasks_dir)
+/// tasks folder: their logs keep them (DEV-1201), and when the count drops
+/// below `limit` by itself. A window keeps the loop guard from blocking a
+/// ticket forever in a long-running server (DEV-279); loops run within
+/// minutes. Jobs that ended before the last answer to a question on the
+/// ticket don't count: an answer is the owner's word, so the start it asks
+/// for gets through (DEV-1421). A job without an end time counts from its
+/// last message, start or creation, so an old log without a final status
+/// ages out too.
+fn loop_guard_count(tasks_dir: &Path, task: &TaskDTO, limit: usize) -> (usize, Option<Timestamp>) {
+    let day = SignedDuration::from_hours(24);
+    let last_answer = task
+        .comments
         .iter()
-        .filter(|j| {
-            crate::storage::identity::aliases_match(&j.ticket_id, ticket_id)
-                && matches!(j.status.as_str(), "completed" | "failed" | "cancelled")
-                && j.finished_at.as_deref().and_then(|at| time::parse_rfc3339(at).ok()).is_none_or(|at| at >= since)
+        .filter(|comment| comment.answer.is_some() && comment.deleted_at.is_none())
+        .filter_map(|comment| time::parse_rfc3339(&comment.date).ok())
+        .max();
+    let since = last_answer.into_iter().fold(Timestamp::now() - day, Timestamp::max);
+    let mut ended: Vec<Timestamp> = AgentJobService::folder_jobs(tasks_dir)
+        .iter()
+        .filter(|job| crate::storage::identity::aliases_match(&job.ticket_id, &task.id) && matches!(job.status.as_str(), "completed" | "failed" | "cancelled"))
+        .filter_map(|job| {
+            [job.finished_at.as_deref(), job.last_message_at.as_deref(), job.started_at.as_deref(), Some(job.created_at.as_str())]
+                .into_iter()
+                .flatten()
+                .find_map(|at| time::parse_rfc3339(at).ok())
         })
-        .count()
+        .filter(|at| *at >= since)
+        .collect();
+    let count = ended.len();
+    ended.sort();
+    let frees_at = count.checked_sub(limit).and_then(|over| ended.get(over)).map(|at| *at + day);
+    (count, frees_at)
 }
 
 /// Tries of the dependency check before it counts as failed (DEV-524): the
@@ -5713,18 +5744,37 @@ mod pending_outcome_tests {
     }
 
     /// DEV-1201: the loop guard counts the ended jobs other processes logged
-    /// for this tasks folder, cancelled ones too.
+    /// for this tasks folder, cancelled ones too. DEV-1421: a refused start
+    /// says on the ticket how many, the limit and when the next start is
+    /// possible; an answer to a question starts a new window; the merge
+    /// job is never refused.
     #[test]
     fn the_loop_guard_counts_jobs_other_processes_logged() {
         use crate::services::agent_log_service::{AgentLogService, JobLogHeader, JobStatusLine};
         let temp = tempfile::tempdir().unwrap();
         let tasks_dir = temp.path().join(".tasks");
         std::fs::create_dir_all(tasks_dir.join("PX")).unwrap();
-        std::fs::write(tasks_dir.join("config.yml"), "issue:\n  states: [Todo, Done]\n").unwrap();
+        std::fs::write(
+            tasks_dir.join("config.yml"),
+            "issue:\n  states: [Todo, Done]\nagents:\n  fix:\n    runner: command\n    command: /usr/bin/true\n  merge:\n    runner: command\n    command: /usr/bin/true\n",
+        )
+            .unwrap();
+        std::fs::write(
+            tasks_dir.join("PX/1.yml"),
+            "title: t1\nstatus: Todo\npriority: medium\ntype: task\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+        )
+        .unwrap();
+        AutomationService::set(&tasks_dir, None, "automation:\n  max_iterations: 2\n  rules: []\n").unwrap();
         let logs = crate::services::agent_log_service::effective_logs_dir(&tasks_dir, None).unwrap();
-        for (job_id, ticket, status) in
-            [("job-1", "PX-1", "completed"), ("job-2", "PX-1", "cancelled"), ("job-3", "PX-1", "running"), ("job-4", "PX-2", "failed")]
-        {
+        let now = Timestamp::now();
+        let hours_ago = |hours: i64| (now - SignedDuration::from_hours(hours)).to_string();
+        for (job_id, ticket, status, ended) in [
+            ("job-1", "PX-1", "completed", hours_ago(3)),
+            ("job-2", "PX-1", "cancelled", hours_ago(1)),
+            ("job-3", "PX-1", "running", hours_ago(1)),
+            ("job-4", "PX-2", "failed", hours_ago(1)),
+            ("job-5", "PX-1", "failed", hours_ago(25)),
+        ] {
             let header = JobLogHeader {
                 job_id: job_id.to_string(),
                 ticket_id: ticket.to_string(),
@@ -5741,7 +5791,7 @@ mod pending_outcome_tests {
             AgentLogService::init_log(temp.path(), Some(&logs), header).unwrap();
             let line = JobStatusLine {
                 status: status.to_string(),
-                at: time::now_rfc3339(),
+                at: ended,
                 exit_code: None,
                 summary: None,
                 usage: None,
@@ -5755,7 +5805,59 @@ mod pending_outcome_tests {
             };
             AgentLogService::write_status_with_usage(temp.path(), Some(&logs), job_id, line).unwrap();
         }
-        assert_eq!(count_terminal_jobs_for_ticket(&tasks_dir, "PX-1"), 2);
+        // Two-day-old logs without a final status age out too (DEV-1421).
+        for job_id in ["job-6", "job-7"] {
+            let header = JobLogHeader {
+                job_id: job_id.to_string(),
+                ticket_id: "PX-1".to_string(),
+                runner: "t3".to_string(),
+                created_at: hours_ago(48),
+                queued_at: None,
+                worktree_path: None,
+                worktree_branch: None,
+                model: None,
+                effort: None,
+                agent_profile: None,
+                host: None,
+            };
+            AgentLogService::init_log(temp.path(), Some(&logs), header).unwrap();
+        }
+        let unfinished: Vec<_> = AgentJobService::folder_jobs(&tasks_dir).into_iter().filter(|job| job.id.as_str() >= "job-6").collect();
+        assert!(unfinished.iter().all(|job| job.status == "failed" && job.finished_at.is_none()), "{unfinished:?}");
+        let storage = Storage::new(&tasks_dir);
+        let task = TaskService::get(&storage, "PX-1", None).unwrap();
+        let day = SignedDuration::from_hours(24);
+        let ended_at = |hours: i64| time::parse_rfc3339(&hours_ago(hours)).unwrap() + day;
+        assert_eq!(loop_guard_count(&tasks_dir, &task, 2), (2, Some(ended_at(3))));
+        assert_eq!(loop_guard_count(&tasks_dir, &task, 1), (2, Some(ended_at(1))));
+        assert_eq!(loop_guard_count(&tasks_dir, &task, 3), (2, None));
+
+        // A refused start says so on the ticket.
+        let config = resolve_config_for_project(&tasks_dir, Some("PX")).unwrap();
+        let reason = maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@fix"), &task, &config, AgentRunSettings::default()).unwrap();
+        let next = ended_at(3).strftime("%Y-%m-%d %H:%M UTC").to_string();
+        assert!(reason.starts_with("No @fix job on PX-1: 2 agent jobs ended on it"), "{reason}");
+        assert!(reason.contains("the limit (max_iterations) is 2") && reason.contains(&format!("possible from {next}")), "{reason}");
+        let task = TaskService::get(&storage, "PX-1", None).unwrap();
+        assert_eq!(task.comments.iter().map(|comment| comment.text.as_str()).collect::<Vec<_>>(), [reason.as_str()]);
+        assert!(task.tags.iter().any(|tag| tag == "automation-limit-reached"), "{:?}", task.tags);
+
+        // The owner's answer: only the jobs after it count.
+        let mut answered = task.clone();
+        let answer = format!("date: {}\nauthor: mallox\ntext: retry\nanswer:\n  to: 2026-01-01T00:00:00Z\n", hours_ago(2));
+        answered.comments.push(serde_yaml_ng::from_str(&answer).unwrap());
+        assert_eq!(loop_guard_count(&tasks_dir, &answered, 2).0, 1);
+
+        // The merge after a passed review starts at the limit too (owner
+        // 2026-12-17): its failures go back through fix and review.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", temp.path().join("queue"));
+            std::env::set_var("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1");
+        }
+        assert_eq!(loop_guard_count(&tasks_dir, &task, 2).0, 2);
+        assert_eq!(maybe_queue_agent_on_assignment(&tasks_dir, Some("@review"), Some("@merge"), &task, &config, AgentRunSettings::default()), None);
+        let queued: Vec<_> = AgentQueueService::list_pending(&tasks_dir).unwrap().into_iter().map(|entry| entry.agent).collect();
+        assert_eq!(queued, ["merge"]);
     }
 
     /// DEV-528 on a kept outcome: a hand-back to an agent reporter that an

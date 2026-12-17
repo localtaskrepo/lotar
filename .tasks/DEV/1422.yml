@@ -1,0 +1,69 @@
+title: Loop guard promises another start when max_iterations is zero
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+assignee: '@fix'
+created: 2026-12-17T01:19:18.091419+00:00
+modified: 2026-12-17T01:19:56.314053+00:00
+relationships:
+  depends_on:
+  - DEV-1421
+  related:
+  - DEV-1421
+comments:
+- date: 2026-12-17T01:19:48.424468+00:00
+  author: claude
+  text: |-
+    Waits for DEV-1421: the refusal text this ticket fixes exists only on its unmerged branch.
+
+    - `agent/DEV-1421` commit `06135c5d2` adds the "No @agent job … next start is possible" reason in `crates/lotar-agent/src/services/automation_service.rs`; `main` (`0296053a4`) still has the old one-line reason.
+    - DEV-1421 is in Reviewing (review-passed); building on its unreviewed commit would land it here too.
+    - Next: once DEV-1421 is merged, at `limit == 0` say the max_iterations limit must be raised before a guarded start can run (no "fewer jobs"/"answer" promise), and extend `the_loop_guard_counts_jobs_other_processes_logged` with a zero count at a zero limit.
+  job: job-20261217T011918.754Z-70
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb60cc8afc9427e62501b746cca62c47f1ad554989d7ea317e1e75dc21b74800
+description: |-
+  In a scratch workspace on DEV-1421 commit 06135c5d2, set max_iterations: 0 and run a manual rule that assigns @fix. The job is correctly refused, but automation_service.rs:3995–4003 tells the reader that fewer jobs or an answer will let it start. A count of zero still reaches a zero limit.
+
+  Done when the refusal at zero explains that the effective limit must change before a guarded start can proceed, with a regression check for a zero count and a zero limit.
+tags:
+- health
+- waits
+custom_fields:
+  finding: automation:zero-limit-refusal
+history:
+- at: 2026-12-17T01:19:18.621915+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T01:19:25.757572+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T01:19:27.218983+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb60cc8afc9427e62501b746cca62c47f1ad554989d7ea317e1e75dc21b74800
+- at: 2026-12-17T01:19:47.913444+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1421"]}'
+- at: 2026-12-17T01:19:48.244181+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, waits
+- at: 2026-12-17T01:19:56.314053+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude
