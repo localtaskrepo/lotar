@@ -654,6 +654,16 @@ automation:
 - Actions in one dispatch run sequentially but are not atomic: another writer editing the task between two actions can still interleave with the sequence.
 - When a rule's action fails (a `run` command exits non-zero without `ignore_failure`, a timeout, a missing program), the rules after it still run. The failure is printed to stderr (`Automation rule '<name>' failed on <ID>: ...`) and sent as an `automation_failed` SSE event; the change that triggered the rules is kept.
 
+## Rule and job-end gotchas
+
+Behaviour above that surprises people writing or testing rules:
+
+- **A rule's own change fires no other rule.** A rule that sets `status: NeedsReview` doesn't start the rule `when: { status: NeedsReview }`; only `unblocked` fires ([Execution and composition semantics](#execution-and-composition-semantics)). Put both actions in one rule, or let a person, an agent or `lotar automation run` make the change.
+- **A rule starts an agent only when the assignee changes.** A ticket already on `@fix` gets no new job from an event rule that assigns `@fix`: clear the assignee first (`lotar assignee <ID> --clear`), or give the rule a `manual` action, which starts the job anyway ([Running rules on a schedule](#running-rules-on-a-schedule)).
+- **Running a rule by hand still checks its conditions.** `lotar automation run "<rule>" --select id:<ID>` skips a ticket its `when` doesn't match, such as one without the tag the rule is gated on: add the tag first. `--dry-run` shows whether it matches.
+- **YAML anchors stay in their file.** An alias (`*work`) needs its anchor (`&work`) in the same file: a test or a repo's file that copies one rule out of the file fails to parse there. Copy the values the alias names instead.
+- **A job's status and assignee changes apply when it ends.** `lotar status` and `lotar assignee` on the job's own ticket during the job are recorded and applied, and fire their rules, when the job ends ([Status and assignee during a job](agent.md#status-and-assignee-during-a-job)).
+
 ## When prerequisites are done
 
 A ticket that waits for others (`depends_on`, or another ticket's `blocks`) gets the `unblocked` event when the last of them reaches a done state. Each prerequisite counts as done by its own project's [done states](config.md#done-states), the same way [agent assignment](#agent-job-queueing) checks dependencies. Every way of closing one fires it: the CLI, the web UI, REST, MCP, a rule's `set` (from `lotar automation run` too) and the status an agent job ends with. It fires once per close: closing a prerequisite that is already done, or one while others are still open, does nothing; a ticket that is done itself is skipped.
