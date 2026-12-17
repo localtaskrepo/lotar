@@ -108,6 +108,9 @@ lotar comment AUTH-1 --answer fix "Keep the old endpoint"
 # Answer in your own words instead of an option
 lotar comment AUTH-1 --answer -- "Ask me again next week"
 
+# Relay an answer given elsewhere, e.g. by the agent that read it in an inbox ticket
+lotar comment AUTH-1 --answer fix --via INBOX-12 --relayed-by staff
+
 # Tasks with an open question
 lotar list --has question
 ```
@@ -116,11 +119,12 @@ lotar list --has question
 - `--set "<key>:<field>=<value>"` sets a field when that option is chosen, as an automation `set:` does: `status`, `assignee`, `reporter`, `priority`, `type`, `due_date`, `effort` or `tags` (comma-separated; replaces the tags). Options only set fields; they never run commands or start anything else. Unknown fields and values the project does not allow are refused when you ask.
 - A question whose text and option keys equal those of a question still open on the ticket is not posted: a retried or parallel job asking again leaves one question. The command succeeds (exit 0), says `Not posted: AUTH-1 has this question open since <DATE>`, and its JSON result has `"status": "skipped"` and the open question's date in `open_question`. Labels, `--set` and `--recommend` don't count; a different question, or one asked again after it was answered or withdrawn (`--delete`), is posted, so several different questions can be open side by side. A rule's question, MCP `task_comment_add` and `POST /api/tasks/comment` do the same (MCP: `"status": "skipped"`, REST: `"skipped": true`, both with `open_question`).
 - `--answer <keys>` answers the newest open question, or the one asked at `--to <DATE>` (its comment date, or a unique start of it). Without keys, the comment text is a free-text answer. A question is answered once.
+- A relayed answer, one the answerer gave elsewhere and someone else posts, names where it came from with `--via <SOURCE>` (an inbox ticket, a thread) and who passed it on with `--relayed-by <NAME>`. The comment's author stays the answerer. Its text ends with `(Relayed by staff from INBOX-12)`, and the web UI's answer line reads `mallox · answered <date> · relayed by staff from INBOX-12`, so it doesn't read like the answerer's own click. An answer with neither was given here.
 - The answer applies the chosen options' fields as an update by the answerer, recorded in history under their name; `on.updated`/`on.assigned` rules fire as for any change, then `on.commented` rules see the answer (`comment: { answer: fix }`, `${{comment.choice}}`; see [Automation](./automation.md#comment-conditions)).
 - Ask several questions as separate question comments rather than one question that packs several decisions. A rule with `current: { questions: { open: 0 } }` fires only on the answer that closes the last open one ([Automation](./automation.md#comment-conditions)).
 - The answer and its option fields are saved together. A rejected field update leaves the question open so you can retry.
 - The comment's `text` keeps the question with its options, or the answer with its labels, in prose, so `lotar show`, older lotar versions and agents reading the YAML see everything. `lotar comment <ID>` and `lotar show` mark a question no answer points to as `[open question]`.
-- The stored comment adds `question: { options: [{key, label, set?}], recommended?, multiple?, other? }` or `answer: { to, choice?, note? }`; REST (`POST /api/tasks/comment`) and MCP (`task_comment_add`) take the same `question` and `answer` fields.
+- The stored comment adds `question: { options: [{key, label, set?}], recommended?, multiple?, other? }` or `answer: { to, choice?, note?, via?, relayed_by? }`; REST (`POST /api/tasks/comment`) and MCP (`task_comment_add`) take the same `question` and `answer` fields.
 
 ## Charts
 

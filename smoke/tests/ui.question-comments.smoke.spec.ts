@@ -216,6 +216,48 @@ describe('DEV-488 question comments (actual backend/browser)', () => {
             await workspace.dispose();
         }
     });
+    it('DEV-1444: a relayed answer names who relayed it and from where; an own answer does not', async ({ expect }) => {
+        const workspace = await SmokeWorkspace.create({ name: 'question-relay-ui-' });
+        try {
+            const task = await workspace.addTask('Example relayed answer', { args: ['--project=QST'] });
+            await ask(workspace, task.id);
+            await workspace.runLotar(
+                ['comment', task.id, '--answer', 'rework', '--via', 'INBOX-12', '--relayed-by', 'staff'],
+                { env: { LOTAR_DEFAULT_REPORTER: 'mallox' } },
+            );
+            await ask(workspace, task.id, 'Second question?');
+            await workspace.runLotar(['comment', task.id, '--answer', 'close'], {
+                env: { LOTAR_DEFAULT_REPORTER: 'mallox' },
+            });
+            const yaml = await workspace.readTaskYaml(task.id);
+            expect(yaml).toContain('via: INBOX-12');
+            expect(yaml).toContain('relayed_by: staff');
+            expect(yaml).toContain('(Relayed by staff from INBOX-12)');
+            const server = await startLotarServer(workspace);
+            try {
+                await withBrowser({}, async (context) => {
+                    const page = await context.newPage();
+                    try {
+                        await page.goto(`${server.url}/task/${task.id}`);
+                        await page.getByRole('tab', { name: 'Comments', exact: true }).click();
+                        const answers = page.locator('[data-testid="comment-answer"]');
+                        await expect.poll(() => answers.count()).toBe(2);
+                        const relay = page.locator('[data-testid="answer-relay"]');
+                        await expect.poll(() => relay.count()).toBe(1);
+                        expect(await relay.textContent()).toContain('relayed by staff from INBOX-12');
+                        expect(await answers.first().textContent()).toContain('relayed by staff from INBOX-12');
+                        expect(await answers.last().textContent()).not.toContain('relayed');
+                    } finally {
+                        await page.close();
+                    }
+                });
+            } finally {
+                await server.stop();
+            }
+        } finally {
+            await workspace.dispose();
+        }
+    });
     it('shows how many of several questions are answered (DEV-973)', async ({ expect }) => {
         const workspace = await SmokeWorkspace.create({ name: 'question-progress-ui-' });
         try {

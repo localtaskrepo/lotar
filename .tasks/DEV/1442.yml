@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-17T22:10:20.122070+00:00
-modified: 2026-12-17T22:28:04.759791+00:00
+modified: 2026-12-17T22:40:20.457617+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -70,6 +70,37 @@ comments:
     - **Not run:** `npm test`, `npm run smoke`, full `npm run lint` (the merge runs them).
     - No minor findings. No tickets filed.
   job: job-20261217T222009.309Z-136
+- date: 2026-12-17T22:40:19.229765+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1442` is in `main`.
+
+    - Rebase onto `main` changed nothing (`0585d84e1e15`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `0585d84e1e15`: https://github.com/localtaskrepo/lotar/actions/runs/50173062314
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1442` onto `main` (`dab3912b64b4`): `bb61638e97e2`
+    - The CI run passed on `0585d84e1e15`, and the rebase onto `main` was clean: `bb61638e97e2` landed without a new run
+    - Fast-forwarded `main` to `bb61638e97e2`
+    - Amended the pending `.tasks` changes into the merged commit: `8636575f4d51`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7730e7e31
+      what: 'DEV-1445 testing-strategy: how tests map to code, and the grep for tests that depend on a change through behaviour'
+    - hash: dab3912b6
+      what: 'DEV-1443 Help: one section of rule and job-end gotchas'
+    - hash: 8636575f4
+      what: 'DEV-1442 lotar comment: link an attachment by name'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50173062314, on `0585d84e1e15` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50173062314, on `0585d84e1e15` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50173062314, on `0585d84e1e15` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd7ea398ac5dd38a224b8beb5371164d7bcc41a0f71181709235ba6cfef737e
 - attachment: after-board-question-dark-1440.286fe4a50111c61c170c3894f0858b64.png
@@ -111,6 +142,7 @@ references:
 description: 'Retro STD-1048: DEV-1360 proposed; the chief of staff and STD-989 agreed. DEV-1360''s hand-off named uploaded screenshots in backticks (rework-agents-*), and the owner couldn''t open them (''the image links in this thread are not working''). Give lotar comment a way to write an attachment link by name, or document the link form in the lotar-workflow skill.'
 tags:
 - ui
+- live-pending
 history:
 - at: 2026-12-17T22:10:20.574331+00:00
   actor: claude
@@ -346,4 +378,10 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
+- at: 2026-12-17T22:40:20.457617+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
 fix_provider: claude

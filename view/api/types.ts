@@ -1383,6 +1383,10 @@ export interface CommentAnswer {
     /** Chosen option keys; absent for a free-text answer. */
     choice?: string[]
     note?: string
+    /** DEV-1444: a relayed answer's source, e.g. the inbox ticket or thread the answerer gave it in. */
+    via?: string
+    /** DEV-1444: who relayed the answer, e.g. an agent. Neither field: the answer was given here. */
+    relayed_by?: string
 }
 
 /** DEV-489: a review's result; `pass` lets the work go on, `block` sends it back. */
@@ -1415,6 +1419,8 @@ export interface CommentAnswerInput {
     to?: string
     choice?: string[]
     note?: string
+    via?: string
+    relayed_by?: string
 }
 
 /** A hand-off report: every part is optional. */

@@ -1107,7 +1107,9 @@ fn make_task_comment_add_tool(_enum_hints: Option<&EnumHints>) -> Value {
                     "properties": {
                         "to": {"type": ["string", "null"], "description": "The question comment's date (or a unique start of it); default: the last open question."},
                         "choice": {"type": ["string", "array", "null"], "items": {"type": "string"}, "description": "Chosen option key(s); omit for a free-text answer in `text`."},
-                        "note": {"type": ["string", "null"]}
+                        "note": {"type": ["string", "null"]},
+                        "via": {"type": ["string", "null"], "description": "A relayed answer: where the answerer gave it, e.g. an inbox ticket or thread."},
+                        "relayed_by": {"type": ["string", "null"], "description": "A relayed answer: who passed it on, e.g. the agent posting it."}
                     },
                     "additionalProperties": false
                 },

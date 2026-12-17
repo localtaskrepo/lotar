@@ -252,6 +252,12 @@ pub struct CommentAskArgs {
     /// The question to answer: its date (or a unique start of it); default: the last open question
     #[arg(long, value_name = "DATE", requires = "answer")]
     pub to: Option<String>,
+    /// The --answer is relayed: where the answerer gave it, e.g. an inbox ticket or thread (DEV-1444)
+    #[arg(long, value_name = "SOURCE", requires = "answer")]
+    pub via: Option<String>,
+    /// The --answer is relayed: who passed it on, e.g. the agent posting it (DEV-1444)
+    #[arg(long = "relayed-by", value_name = "NAME", requires = "answer")]
+    pub relayed_by: Option<String>,
     /// Report a review's verdict: pass or block (DEV-489). The comment text is the summary.
     #[arg(long, value_name = "VERDICT", value_parser = ["pass", "block"], conflicts_with_all = ["question", "answer"])]
     pub review: Option<String>,

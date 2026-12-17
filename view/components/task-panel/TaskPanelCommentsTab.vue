@@ -112,6 +112,9 @@
                   <span v-if="answerOf(comment)?.author" class="task-panel__comment-author"
                     >{{ answerOf(comment)?.author }} · </span
                   >answered {{ formatDate(answerOf(comment)?.date || '') }}
+                  <span v-if="relayLabel(answerOf(comment)?.answer)" data-testid="answer-relay"
+                    >· {{ relayLabel(answerOf(comment)?.answer) }}</span
+                  >
                 </div>
                 <UiButton
                   variant="ghost"
@@ -251,7 +254,7 @@ import { computed, ref, type ComponentPublicInstance } from 'vue'
 import { COMMENT_FILTER_KEY, useActivityFilter } from '../../composables/task-panel/useActivityFilter'
 import type { CommentReview, ReviewFinding, TaskComment } from '../../api/types'
 import { useBranding } from '../../composables/useBranding'
-import { answerLabels, answerTo, questionProgress, questionPrompt } from '../../utils/questions'
+import { answerLabels, answerTo, questionProgress, questionPrompt, relayLabel } from '../../utils/questions'
 import { reviewSummary } from '../../utils/reviews'
 import IconGlyph from '../IconGlyph.vue'
 import MarkdownContent from '../MarkdownContent.vue'

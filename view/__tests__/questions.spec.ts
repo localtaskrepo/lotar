@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { TaskComment } from '../api/types'
-import { answerLabels, lastOpenQuestion, openQuestions, questionProgress, questionPrompt } from '../utils/questions'
+import {
+    answerLabels,
+    lastOpenQuestion,
+    openQuestions,
+    questionProgress,
+    questionPrompt,
+    relayLabel,
+} from '../utils/questions'
 
 const question = (date: string): TaskComment => ({
     date,
@@ -72,5 +79,18 @@ describe('question progress (DEV-973)', () => {
             total: 3,
         })
         expect(questionProgress(null)).toEqual({ answered: 0, total: 0 })
+    })
+})
+
+describe('relayed answers (DEV-1444)', () => {
+    it('names who relayed an answer and where it came from', () => {
+        const to = '2026-12-17T10:00:00Z'
+        expect(relayLabel({ to, choice: ['a'], relayed_by: 'staff', via: 'INBOX-3696' })).toBe(
+            'relayed by staff from INBOX-3696',
+        )
+        expect(relayLabel({ to, via: 'INBOX-3696' })).toBe('relayed from INBOX-3696')
+        expect(relayLabel({ to, relayed_by: 'staff' })).toBe('relayed by staff')
+        expect(relayLabel({ to, choice: ['a'] })).toBe('')
+        expect(relayLabel(undefined)).toBe('')
     })
 })

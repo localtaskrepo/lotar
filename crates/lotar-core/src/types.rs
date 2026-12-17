@@ -473,8 +473,29 @@ pub struct CommentAnswer {
     /// The answerer's own words, if any.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub note: Option<String>,
+    /// Where a relayed answer came from, e.g. the inbox ticket or thread the
+    /// answerer gave it in (DEV-1444).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub via: Option<String>,
+    /// Who passed the answer on for the answerer, e.g. an agent (DEV-1444).
+    /// With `via`, it marks the answer as relayed, not given here.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub relayed_by: Option<String>,
     #[serde(flatten, default)]
     pub extra: std::collections::BTreeMap<String, serde_yaml_ng::Value>,
+}
+
+impl CommentAnswer {
+    /// "Relayed by <who> from <source>", or the part known; `None` for an
+    /// answer given here (DEV-1444).
+    pub fn relay_label(&self) -> Option<String> {
+        match (self.relayed_by.as_deref(), self.via.as_deref()) {
+            (Some(by), Some(via)) => Some(format!("Relayed by {by} from {via}")),
+            (Some(by), None) => Some(format!("Relayed by {by}")),
+            (None, Some(via)) => Some(format!("Relayed from {via}")),
+            (None, None) => None,
+        }
+    }
 }
 
 /// A review's verdicts: `pass` lets the work go on, `block` sends it back.

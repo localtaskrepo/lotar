@@ -45,3 +45,16 @@ export function answerLabels(question: TaskComment, answer: CommentAnswer): stri
     const options = question.question?.options ?? []
     return (answer.choice ?? []).map((key) => options.find((option) => option.key === key)?.label ?? key)
 }
+
+/**
+ * DEV-1444: "relayed by <who> from <source>" for an answer someone passed on
+ * for the answerer, or the part known; empty for an answer given here.
+ */
+export function relayLabel(answer: CommentAnswer | null | undefined): string {
+    const by = answer?.relayed_by?.trim()
+    const via = answer?.via?.trim()
+    if (by && via) return `relayed by ${by} from ${via}`
+    if (by) return `relayed by ${by}`
+    if (via) return `relayed from ${via}`
+    return ''
+}

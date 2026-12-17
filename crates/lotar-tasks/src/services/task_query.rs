@@ -1350,7 +1350,14 @@ mod tests {
         open.comments = vec![asked.clone()];
         let mut answered = dto("B-1", now.to_rfc3339().as_str());
         let mut answer = TaskComment::new("2026-11-13T11:00:00Z".into(), None, "Yes".into());
-        answer.answer = Some(crate::types::CommentAnswer { to: asked.date.clone(), choice: Vec::new(), note: Some("Yes".into()), extra: Default::default() });
+        answer.answer = Some(crate::types::CommentAnswer {
+            to: asked.date.clone(),
+            choice: Vec::new(),
+            note: Some("Yes".into()),
+            via: None,
+            relayed_by: None,
+            extra: Default::default(),
+        });
         answered.comments = vec![asked, answer];
         let mut tasks = vec![("A-1".to_string(), open), ("B-1".to_string(), answered)];
         let options = TaskQueryOptions { has, ..TaskQueryOptions::default() };

@@ -7379,6 +7379,14 @@
           },
           "note": {
             "type": "string"
+          },
+          "via": {
+            "type": "string",
+            "description": "A relayed answer: where the answerer gave it, e.g. an inbox ticket or thread (DEV-1444)."
+          },
+          "relayed_by": {
+            "type": "string",
+            "description": "A relayed answer: who passed it on, e.g. an agent (DEV-1444). Without `via` and `relayed_by` the answer was given here."
           }
         },
         "required": [
@@ -7487,6 +7495,14 @@
               },
               "note": {
                 "type": "string"
+              },
+              "via": {
+                "type": "string",
+                "description": "A relayed answer: where the answerer gave it, e.g. an inbox ticket or thread (DEV-1444)."
+              },
+              "relayed_by": {
+                "type": "string",
+                "description": "A relayed answer: who passed it on, e.g. the agent posting it (DEV-1444)."
               }
             }
           }

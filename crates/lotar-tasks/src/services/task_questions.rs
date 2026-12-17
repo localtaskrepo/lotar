@@ -29,6 +29,12 @@ pub struct AnswerInput {
     pub choice: Vec<String>,
     #[serde(default)]
     pub note: Option<String>,
+    /// Where a relayed answer came from (DEV-1444).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+    /// Who relayed the answer (DEV-1444).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relayed_by: Option<String>,
 }
 
 /// A comment as REST and MCP take it: `text`, plus `question` to ask,
@@ -329,7 +335,8 @@ fn resolve_answer(question: &TaskComment, spec: &CommentQuestion, input: &Answer
             return invalid(format!("this question takes one of its options ({})", keys.join(", ")));
         }
     }
-    Ok(CommentAnswer { to: question.date.clone(), choice, note, extra: Default::default() })
+    let trimmed = |value: &Option<String>| value.as_deref().map(str::trim).filter(|value| !value.is_empty()).map(str::to_string);
+    Ok(CommentAnswer { to: question.date.clone(), choice, note, via: trimmed(&input.via), relayed_by: trimmed(&input.relayed_by), extra: Default::default() })
 }
 
 /// The chosen options' `set:` blocks merged in the order of the question's
@@ -384,8 +391,8 @@ pub fn question_text(prompt: &str, question: &CommentQuestion) -> String {
     text
 }
 
-/// The answer in prose: the chosen options with their labels, then the
-/// answerer's note.
+/// The answer in prose: the chosen options with their labels, the
+/// answerer's note, then where a relayed answer came from (DEV-1444).
 pub fn answer_text(question: &CommentQuestion, answer: &CommentAnswer) -> String {
     let chosen: Vec<String> = answer
         .choice
@@ -395,10 +402,14 @@ pub fn answer_text(question: &CommentQuestion, answer: &CommentAnswer) -> String
             None => key.clone(),
         })
         .collect();
-    match (chosen.is_empty(), answer.note.as_deref()) {
+    let text = match (chosen.is_empty(), answer.note.as_deref()) {
         (false, Some(note)) => format!("Answer: {}\n\n{note}", chosen.join(", ")),
         (false, None) => format!("Answer: {}", chosen.join(", ")),
         (true, note) => note.unwrap_or_default().to_string(),
+    };
+    match answer.relay_label() {
+        Some(relay) => format!("{text}\n\n({relay})"),
+        None => text,
     }
 }
 
@@ -428,12 +439,42 @@ mod tests {
             CommentRequest::Plain { text: "done".into(), report: None },
             CommentRequest::Plain { text: "done".into(), report: Some(report) },
             CommentRequest::Question { prompt: "Which one?".into(), question: spec },
-            CommentRequest::Answer(AnswerInput { to: Some("2026-12-07T10:00:00Z".into()), choice: vec!["a".into()], note: Some("why".into()) }),
+            CommentRequest::Answer(AnswerInput {
+                to: Some("2026-12-07T10:00:00Z".into()),
+                choice: vec!["a".into()],
+                note: Some("why".into()),
+                ..Default::default()
+            }),
+            CommentRequest::Answer(AnswerInput {
+                choice: vec!["a".into()],
+                via: Some("INBOX-3696".into()),
+                relayed_by: Some("staff".into()),
+                ..Default::default()
+            }),
         ];
         for request in requests {
             let body = request.to_json();
             assert_eq!(CommentRequest::from_json(&body).expect("reads back").to_json(), body);
         }
+    }
+
+    #[test]
+    fn a_relayed_answer_names_its_source_and_relayer() {
+        let spec = question(vec![option("a", "Keep it"), option("b", "Drop it")]);
+        let comment = TaskComment::new("2026-12-17T10:00:00Z".into(), None, "q".into());
+        let input = AnswerInput { choice: vec!["a".into()], via: Some(" INBOX-3696 ".into()), relayed_by: Some("staff".into()), ..Default::default() };
+        let relayed = resolve_answer(&comment, &spec, &input).unwrap();
+        assert_eq!(relayed.via.as_deref(), Some("INBOX-3696"));
+        assert_eq!(answer_text(&spec, &relayed), "Answer: a (Keep it)\n\n(Relayed by staff from INBOX-3696)");
+
+        let from_only = AnswerInput { note: Some("Go".into()), via: Some("INBOX-1".into()), relayed_by: Some(" ".into()), ..Default::default() };
+        let from_only = resolve_answer(&comment, &spec, &from_only).unwrap();
+        assert_eq!(from_only.relayed_by, None);
+        assert_eq!(answer_text(&spec, &from_only), "Go\n\n(Relayed from INBOX-1)");
+
+        let own = resolve_answer(&comment, &spec, &AnswerInput { choice: vec!["b".into()], ..Default::default() }).unwrap();
+        assert_eq!(own.relay_label(), None);
+        assert_eq!(answer_text(&spec, &own), "Answer: b (Drop it)");
     }
 
     #[test]
@@ -472,6 +513,7 @@ mod tests {
             to: None,
             choice: choice.iter().map(|c| c.to_string()).collect(),
             note: note.map(str::to_string),
+            ..Default::default()
         };
 
         let yes = resolve_answer(&comment, &spec, &answer(&["YES"], None)).unwrap();
@@ -497,7 +539,8 @@ mod tests {
         let mut second = first.clone();
         second.date = "2026-11-13T11:00:00Z".into();
         let mut answer = TaskComment::new("2026-11-13T12:00:00Z".into(), None, "Answer: a".into());
-        answer.answer = Some(CommentAnswer { to: second.date.clone(), choice: vec!["a".into()], note: None, extra: Default::default() });
+        answer.answer =
+            Some(CommentAnswer { to: second.date.clone(), choice: vec!["a".into()], note: None, via: None, relayed_by: None, extra: Default::default() });
         let comments = vec![first, second, answer];
         assert_eq!(crate::types::open_questions(&comments), vec![0]);
         assert_eq!(find_question(&comments, None).unwrap().date, "2026-11-13T10:00:00Z");
@@ -518,7 +561,8 @@ mod tests {
         assert!(identical_open_question(&comments, "Retry or WontDo?", &question(vec![option("fix", "Retry")])).is_none());
 
         let mut answer = TaskComment::new("2026-11-29T11:00:00Z".into(), None, "Answer: fix".into());
-        answer.answer = Some(CommentAnswer { to: open.date.clone(), choice: vec!["fix".into()], note: None, extra: Default::default() });
+        answer.answer =
+            Some(CommentAnswer { to: open.date.clone(), choice: vec!["fix".into()], note: None, via: None, relayed_by: None, extra: Default::default() });
         assert!(identical_open_question(&[open.clone(), answer], "Retry or WontDo?", &spec).is_none());
         let mut withdrawn = open;
         withdrawn.deleted_at = Some("2026-11-29T12:00:00Z".into());

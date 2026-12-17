@@ -87,7 +87,7 @@ impl CommentKind {
         }
         if let Some(keys) = ask.answer {
             let choice = keys.split(',').map(str::trim).filter(|key| !key.is_empty()).map(str::to_string).collect();
-            return Ok(Some(Self::Answer(AnswerInput { to: ask.to, choice, note: text })));
+            return Ok(Some(Self::Answer(AnswerInput { to: ask.to, choice, note: text, via: ask.via, relayed_by: ask.relayed_by })));
         }
         Ok(text.map(Self::Plain))
     }
