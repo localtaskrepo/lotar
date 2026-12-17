@@ -1,0 +1,26 @@
+title: 'Hub: a project-scoped relationship repair with an unused ?folder= returns HTTP 400'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-17T14:58:51.393031+00:00
+relationships:
+  depends_on:
+  - DEV-1425
+  related:
+  - DEV-1424
+description: |-
+  ## Found
+  Review #11 on DEV-1425 (commit `5c424fa91`): `crates/lotar-lib/src/routes/hub.rs` resolves and validates `?folder=` on `POST /api/relationships/repair` also when the request names a project. In an isolated hub a valid APP-scoped apply returned HTTP 200; the same request and revision with `?folder=unused` returned HTTP 400. Before DEV-1425 the hub ignored that parameter. `docs/openapi.json` (repair operation) doesn't describe `folder`, while `docs/help/serve.md` does. Landed with this follow-up by the owner's answer on DEV-1425 (land, 2026-12-17).
+
+  ## Check
+  In a hub with a served folder, `POST /api/relationships/repair?project=<P>&folder=unused` with a valid scoped revision returns 200, as without `folder`.
+
+  ## Done when
+  - [ ] The hub reads `folder` only for an unscoped repair (no project selector); scoped repairs keep their routing and validation.
+  - [ ] A regression test sends a scoped repair with an unrelated `folder` value (fails before the fix).
+  - [ ] `docs/openapi.json` describes the `folder` selector on the repair operation, matching `docs/help/serve.md`.
+tags:
+- health
+custom_fields:
+  finding: review:DEV-1425-scoped-folder

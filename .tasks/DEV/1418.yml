@@ -1,11 +1,10 @@
 title: Headless codex and claude job summaries glue every agent message together, so the outcome comes last
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-16T14:05:42.246629+00:00
-modified: 2026-12-17T14:31:45.906789+00:00
+modified: 2026-12-17T14:46:22.114796+00:00
 relationships:
   depends_on:
   - DEV-1421
@@ -17,6 +16,7 @@ relationships:
   - DEV-511
   - DEV-1421
   - DEV-1401
+  - DEV-1410
 comments:
 - date: 2026-12-16T14:08:38.733107+00:00
   author: claude
@@ -625,12 +625,56 @@ comments:
       reason: merge gate
     next: Run merge checks, then verify live list-jobs summaries after delivery
   job: job-20261217T141804.724Z-2
+- date: 2026-12-17T14:45:04.954957+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1418` is in `main`.
+
+    - Rebased `agent/DEV-1418` onto `main` (`ae5883e1511e`): `f668519a9b5e`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `f668519a9b5e`: https://github.com/localtaskrepo/lotar/actions/runs/50076728228
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1418` onto `main` (`8f23dc406252`): `397837f13962`
+    - The CI run passed on `f668519a9b5e`, and the rebase onto `main` was clean: `397837f13962` landed without a new run
+    - Fast-forwarded `main` to `397837f13962`
+    - Amended the pending `.tasks` changes into the merged commit: `0079a297a545`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[comms:job-summary-glued]`
+  report:
+    commits:
+    - hash: 8f23dc406
+      what: DEV-1424 DEV-1035's history repair never ran on the live backlogs
+    - hash: 0079a297a
+      what: DEV-1418 Headless codex and claude job summaries glue every agent message together, so the outcome comes last
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50076728228, on `f668519a9b5e` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50076728228, on `f668519a9b5e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50076728228, on `f668519a9b5e` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-17T14:46:14.818398+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 0079a297a54582ee5b0ac2d984ddb90d2e3bbd77
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3539881920684bc05d5338c18b4766ce5f032d12cecebc22845317152eb6f25e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dcaca17c0dd4dc87ddc61713b96157d68dde27a4de3fd71e71ec0c718eee692
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36f9be5dd2e240f0d12f0f2c7a83ed792421ec2499bcb92b1a2a674ee1e8932b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f2d83db8396f87cc9233283255ccbe6718d30377973aa7be764b3dadfa657c1
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b07d44c8829e6263770667bb621c7f559435d2b46ac91a7001fd55e47145701
+releases:
+- 21
 description: |-
   Found by the communication review (STD-17, 2026-12-16). In `lotar agent list-jobs`, the summary of a headless codex or claude job is all of the agent's messages joined with no separator: it starts with the plan ("I'll use the LoTaR workflow skill to review ...") and the verdict comes last, often mid-word-joined ("...on GLIT-170.All 35 simulation tests passed"). t3 jobs give only the final message. The summary is what the Agents page, failure notices and the chief of staff's briefing show, so readers get the plan instead of the outcome.
 
@@ -1048,5 +1092,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, automation-limit-reached, review-passed
+    new: health, automation-limit-reached
+- at: 2026-12-17T14:45:09.445962+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, automation-limit-reached
+    new: health, automation-limit-reached, live-pending
+- at: 2026-12-17T14:46:14.373388+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T14:46:14.962210+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T14:46:15.492049+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, automation-limit-reached, live-pending
+    new: health, automation-limit-reached, live-closing
+- at: 2026-12-17T14:46:16.717930+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T14:46:21.739682+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T14:46:22.114796+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, automation-limit-reached, live-closing
     new: health, automation-limit-reached
 fix_provider: claude

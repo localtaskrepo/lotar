@@ -1,0 +1,136 @@
+title: Remove the stale aggregate Rust test count from the automation tracker
+status: Merging
+priority: Medium
+type: Chore
+reporter: codex
+assignee: '@merge'
+created: 2026-12-17T15:13:45.548327+00:00
+modified: 2026-12-17T15:26:18.266667+00:00
+relationships:
+  related:
+  - DEV-1427
+comments:
+- date: 2026-12-17T15:14:11.862035+00:00
+  author: claude
+  text: |-
+    Tracker no longer carries the stale 2134 aggregate Rust test count.
+
+    - `docs/developers/agent-automation-tracker.md:71` now names `crates/lotar-lib/src/` and `crates/lotar-lib/tests/` and gives the `git grep … | wc -l` count command instead of a number
+    - Ran the command in the worktree: `2271`
+    - No overlap with main (`git merge-tree` clean); 1 line changed, docs only: tagged `small-diff`, `docs-only`
+  report:
+    commits:
+    - hash: fdd9f6099
+      what: drop stale count, point at source paths and the count command
+    checks:
+    - command: npx prettier --check docs/developers/agent-automation-tracker.md
+      result: passed
+    - command: git grep test-attribute count
+      result: passed
+      reason: 2271, command in the doc works
+    next: Docs diff check, then merge
+  job: job-20261217T151346.135Z-103
+- date: 2026-12-17T15:14:27.221701+00:00
+  author: automation
+  text: |-
+    Review: passed by the docs-only check, no review agent (STD-707): the merge's checks are the gate
+
+    - `docs/developers/agent-automation-tracker.md`
+  job: job-20261217T151425.023Z-105
+- date: 2026-12-17T15:26:18.266667+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: `git push` was refused:
+    ```
+    sign_and_send_pubkey: signing failed for RSA "/Users/mallox/.ssh/id_rsa" from agent: agent refused operation
+    ssh_dispatch_run_fatal: Connection to 172.182.252.133 port 22: Can't assign requested address
+    fatal: Could not read from remote repository.
+
+    Please make sure you have the correct access rights
+    and the repository exists.
+    ```.
+
+    - Rebase onto `main` changed nothing (`fdd9f60997c9`)
+    - Deleting `merge/DEV-1429` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `fdd9f60997c9`: https://github.com/localtaskrepo/lotar/actions/runs/50085704922
+    - Fast-forwarded `main` to `fdd9f60997c9`
+    - Amended the pending `.tasks` changes into the merged commit: `f676b1fc65cc`
+  report:
+    commits:
+    - hash: fdd9f6099
+      what: DEV-1429 Remove the stale aggregate Rust test count from the automation tracker
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50085704922'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50085704922'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50085704922'
+    next: The merge agent takes over in a new session
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefca8ec7c15fb19f7f0162d943d5564359c199c12f788c526fea3de3606e593d
+description: |-
+  Found during review of DEV-1427. `docs/developers/agent-automation-tracker.md:71` says 2134 test functions across `crates/lotar-lib/src/` and `crates/lotar-lib/tests/`. The two paths contain 2271 test attributes on main at `0079a297a`, counting lines that begin with `#[test]` or `#[tokio::test]` (including parameterized attributes). The aggregate count predates DEV-1427 and is independent of the corrected 67-test integration file count.
+
+  Check with `git grep -hE '^[[:space:]]*#\[(tokio::)?test(\(|\])' main -- crates/lotar-lib/src/ crates/lotar-lib/tests/ | wc -l`.
+
+  Done when the tracker points readers at the source paths without carrying a stale aggregate count.
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: docs:agent-automation-tracker-aggregate-test-count
+history:
+- at: 2026-12-17T15:13:45.983965+00:00
+  actor: codex
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T15:13:53.543842+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T15:13:55.013796+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefca8ec7c15fb19f7f0162d943d5564359c199c12f788c526fea3de3606e593d
+- at: 2026-12-17T15:14:11.718776+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff, docs-only
+- at: 2026-12-17T15:14:24.710753+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-docs-after-claude'
+- at: 2026-12-17T15:14:27.575290+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, docs-only
+    new: health, small-diff, docs-only, review-passed
+- at: 2026-12-17T15:14:28.326607+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-docs-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, docs-only, review-passed
+    new: health, small-diff
+fix_provider: claude

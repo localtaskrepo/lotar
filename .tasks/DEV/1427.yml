@@ -1,0 +1,171 @@
+title: 'Docs out of date: lotar'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T15:11:14.865706+00:00
+modified: 2026-12-17T15:14:09.269859+00:00
+relationships:
+  blocks:
+  - DEV-1428
+  related:
+  - DEV-1312
+  - DEV-1353
+  - DEV-1370
+  - DEV-1428
+  - DEV-1429
+comments:
+- date: 2026-12-17T15:12:00.007967+00:00
+  author: claude
+  text: |-
+    Both drift findings fixed in `26950746a`.
+
+    - `docs/help/skills/lotar-workflow/SKILL.md`: Hand off row now shows `--dropped "<sha>: <why>"` between `--commit` and `--check`, as in `docs/help/comment.md` and `agent-instructions.md`
+    - `docs/developers/agent-automation-tracker.md`: 66 -> 67 agent automation integration tests (counted 67 `#[test]`)
+    - No overlap with main; 2 lines changed, tagged `small-diff` (SKILL.md, so not `docs-only`)
+    - MCP column unchanged: `task_comment_add` has no `dropped` yet (separate gap, as the ticket says)
+
+    Predicts: the doc drift check stops reporting `SKILL.md:51` and the tracker count; agents using only the skill can declare dropped commits, so "Work on main first" stops refusing their Done.
+    Must not change: other hand-off parts and the MCP row stay as they are; no runtime behavior changes.
+    Check on: next doc drift run after merge, filed as [DEV-1428](https://lotar.pyxzl.net/task/DEV-1428) (due 2026-12-19).
+  report:
+    commits:
+    - hash: 26950746a
+      what: skill hand-off line names --dropped; tracker count 66 -> 67
+    checks:
+    - command: npx prettier --check <2 changed files>
+      result: passed
+    - command: grep -cE '#[(tokio::)?test' agent_automation_integration_test.rs (67)
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no conflict
+    - command: npm run lint
+      result: not_run
+      reason: docs-only text, merge runs it
+    next: Light review, then merge
+  job: job-20261217T151115.870Z-101
+- date: 2026-12-17T15:14:02.090108+00:00
+  author: codex
+  text: |-
+    Review: passed. Both documentation corrections in `26950746a` meet the ticket criteria.
+
+    - `docs/help/skills/lotar-workflow/SKILL.md:51` matches the DEV-1353 decision, the CLI help, and the hand-off docs. I ran the example in a temporary workspace and confirmed the stored report included the dropped commit, kept commit, check and next step.
+    - `docs/developers/agent-automation-tracker.md:72` matches the 67 test attributes in `crates/lotar-lib/tests/agent_automation_integration_test.rs`. I filed the pre-existing aggregate count drift on the adjacent line as DEV-1429.
+    - Reviewed both file histories and the diff against `main` (`0079a297a`). The fix comment records the prediction, scope and post-merge check. The other hand-off arguments, MCP row and runtime code are unchanged.
+    - Worktree setup, targeted Prettier, diff whitespace and simulated merge passed. DEV-1428 tracks the next doc-drift run. DEV-1370 tracks live Done refusals.
+  report:
+    commits:
+    - hash: 26950746a
+      what: reviewed the two documentation corrections
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npx --no-install prettier --check <two changed Markdown files>
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: lotar comment hand-off example in a temporary workspace
+      result: passed
+    - command: agent_automation_integration_test.rs test attribute count
+      result: passed
+      reason: '67'
+    - command: npm run lint
+      result: not_run
+      reason: targeted Markdown and CLI example checks in review, full lint in merge CI
+    - command: full test and smoke suites
+      result: not_run
+      reason: merge CI
+    - command: weekly doc drift
+      result: not_run
+      reason: post-merge DEV-1428
+    next: Merge through CI, then verify the next weekly doc-drift run in DEV-1428.
+  job: job-20261217T151214.239Z-102
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c0a4f1f51206319a9786128b6d55ac22e6629813891abfecff7aa387ae2c8dd
+description: |-
+  Doc drift 2026-12-17 (STD-669).
+
+  1. docs/help/skills/lotar-workflow/SKILL.md:51 (Hand off) shows `comment "$TASK_ID" -m "Outcome" --commit ... --check ... --next ...` without `--dropped`. The owner chose the flag on DEV-1353 (2026-12-12, "flag (Hand-off flag --dropped <sha> on comment; landed ignores those)"); c89c21896 added it (crates/lotar-lib/src/cli/args/task.rs) and docs/help/comment.md:195 and docs/help/agent-instructions.md:19 document it. An agent following only the skill can't declare a commit dropped on purpose, so "Work on main first" keeps refusing its Done. Done when: the hand-off line names `--dropped "<sha>: <why>"` for commits dropped on purpose.
+  2. Small, ride along: docs/developers/agent-automation-tracker.md:72 says 66 tests; the file it counts now has 67 #[test] attributes.
+
+  Related code gap, not part of this ticket's Done (separate ticket if wanted): the MCP task_comment_add report has no `dropped` field (crates/lotar-lib/src/mcp/server/tools.rs:1142-1146, additionalProperties false), so MCP agents can't use the flag; docs/help/mcp-tools.md:52 matches the code as it is. DEV-1370 tracks checking --dropped on main.
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: docs:lotar
+history:
+- at: 2026-12-17T15:11:15.493470+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1353","DEV-1370"]}'
+- at: 2026-12-17T15:11:15.691029+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T15:11:22.405948+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T15:11:24.027247+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c0a4f1f51206319a9786128b6d55ac22e6629813891abfecff7aa387ae2c8dd
+- at: 2026-12-17T15:11:51.331097+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-17T15:11:52.438824+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1428"]}'
+- at: 2026-12-17T15:11:59.789627+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1428"]}'
+- at: 2026-12-17T15:12:14.034390+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-17T15:13:45.721725+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1429"]}'
+- at: 2026-12-17T15:14:02.363521+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-17T15:14:09.269859+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff
+fix_provider: claude

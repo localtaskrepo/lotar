@@ -1,0 +1,22 @@
+title: 'Check: doc drift no longer reports lotar-workflow hand-off without --dropped (DEV-1427)'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-17T15:11:51.597763+00:00
+modified: 2026-12-17T15:11:59.789746+00:00
+due_date: 2026-12-19
+relationships:
+  depends_on:
+  - DEV-1427
+  related:
+  - DEV-1427
+description: 'DEV-1427 added `--dropped` to the Hand off line in docs/help/skills/lotar-workflow/SKILL.md. Check: the next doc drift run after DEV-1427 lands (STD-669 style) no longer reports SKILL.md:51 or the 66-test count in docs/developers/agent-automation-tracker.md. Done when that run is clean on both.'
+tags:
+- waits
+history:
+- at: 2026-12-17T15:11:59.789746+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1427"]}'

@@ -4,13 +4,14 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-12T20:44:19.686967+00:00
-modified: 2026-12-12T20:44:39.785709+00:00
+modified: 2026-12-17T15:11:15.493421+00:00
 due_date: 2026-12-26
 relationships:
   depends_on:
   - DEV-1353
   related:
   - DEV-1353
+  - DEV-1427
 description: 'From DEV-1353 (STD-390). Check: the first tickets after 2026-12-12 whose comments use `lotar comment --dropped`: none got a ''Work on main first'' refusal comment for a dropped commit while main had the kept work. Done: checked; a false refusal gets a bug ticket.'
 tags:
 - waits
@@ -20,3 +21,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1353"]}'
+- at: 2026-12-17T15:11:15.493421+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1427"]}'
