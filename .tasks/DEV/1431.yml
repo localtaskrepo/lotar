@@ -1,11 +1,11 @@
 title: 'Repo health 2026-12-17: Agent tickets parked without a queue or a question: tickets and 2 more'
-status: Merging
+status: Done
 priority: High
 type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-17T18:10:17.476259+00:00
-modified: 2026-12-17T18:28:09.327897+00:00
+modified: 2026-12-17T18:31:21.650835+00:00
 relationships:
   related:
   - DEV-1340
@@ -103,6 +103,9 @@ comments:
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50124137521'
     - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
       result: passed
+- date: 2026-12-17T18:31:19.610628+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31f06ac348066791bfbbbae33affc584994d750d3980884d29f708110087cdc8
 description: |-
@@ -140,7 +143,7 @@ description: |-
 tags:
 - health
 - recurring-fix
-- live-pending
+- live-closing
 custom_fields:
   finding: health:2026-12-17
 history:
@@ -208,4 +211,16 @@ history:
   - field: tags
     old: health, recurring-fix
     new: health, recurring-fix, live-pending
+- at: 2026-12-17T18:31:19.917878+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, live-pending
+    new: health, recurring-fix, live-closing
+- at: 2026-12-17T18:31:21.650835+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
 fix_provider: claude

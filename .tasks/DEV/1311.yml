@@ -1,11 +1,10 @@
 title: Flaky tests
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: codex
-assignee: '@merge'
 created: 2026-12-10T11:49:53.911147+00:00
-modified: 2026-12-17T18:15:35.161498+00:00
+modified: 2026-12-17T18:31:18.749863+00:00
 relationships:
   related:
   - DEV-801
@@ -84,6 +83,41 @@ comments:
       reason: full suite reserved for merge
     next: Merge checks
   job: job-20261217T181254.000Z-112
+- date: 2026-12-17T18:29:18.887947+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1311` is in `main`.
+
+    - Rebase onto `main` changed nothing (`f8b16a4d023e`)
+    - The checks `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `f8b16a4d023e`: https://github.com/localtaskrepo/lotar/actions/runs/50123815105
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1311` onto `main` (`ea32a4747f6a`): `120588099079`
+    - The CI run passed on `f8b16a4d023e`, and the rebase onto `main` was clean: `120588099079` landed without a new run
+    - Fast-forwarded `main` to `120588099079`
+    - Amended the pending `.tasks` changes into the merged commit: `37224905e3d1`
+    - Pushed 2 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[flaky:tests]`
+  report:
+    commits:
+    - hash: ea32a4747
+      what: 'DEV-1431 Repo health 2026-12-17: Agent tickets parked without a queue or a question: tickets and 2 more'
+    - hash: 37224905e
+      what: DEV-1311 Flaky tests
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50123815105, on `f8b16a4d023e` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50123815105, on `f8b16a4d023e` before a clean rebase'
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: 'skipped: passed on `f8b16a4d023e`, which the rebase left unchanged'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-17T18:31:09.307798+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab4c5175f5e3965a80074a8ffe60eec209be47b609717ca1bb57c1cf52a7e9a74
 description: 'DEV-1303 review at db62553f4, Nextest run a55842d5-d194-4afa-ab49-a7fcfbad9e03: `dev605_merge_without_agent_test::without_github_the_checks_run_here_and_the_merge_says_why` hit its 60s job deadline (still running) during 1,133 selected tests and passed alone in 6.536s. `web_api_integration_test::watcher_reports_config_edits_and_ignores_internal_files` passed on retry and passed in the 91-test focused rerun. Check serial wall-clock grouping for both. The DEV-1303 review was read-only.'
@@ -161,5 +195,34 @@ history:
     new: '@merge'
   - field: tags
     old: flaky, small-diff, review-passed
+    new: flaky, small-diff
+- at: 2026-12-17T18:29:20.228731+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: flaky, small-diff
+    new: flaky, small-diff, live-pending
+- at: 2026-12-17T18:31:09.736462+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: flaky, small-diff, live-pending
+    new: flaky, small-diff, live-closing
+- at: 2026-12-17T18:31:11.000954+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T18:31:18.495982+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T18:31:18.749863+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: flaky, small-diff, live-closing
     new: flaky, small-diff
 fix_provider: claude

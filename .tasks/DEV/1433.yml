@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-17T18:18:00.204178+00:00
-modified: 2026-12-17T18:20:50.551343+00:00
+modified: 2026-12-17T18:31:09.838876+00:00
 relationships:
   blocks:
   - DEV-1434
@@ -56,6 +56,41 @@ comments:
 
     - `git log main..HEAD` shows `d3ac54887`. `git diff --name-only main...HEAD` lists only `.tasks/DEV/automation.yml`, so the review job's .tasks-only rule applies. Checks skipped under that rule.
   job: job-20261217T182018.789Z-117
+- date: 2026-12-17T18:31:09.838876+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: the main checkout has uncommitted changes, so lotar didn't push:
+    ```
+    M .tasks/DEV/1311.yml
+    ```.
+
+    - Rebase onto `main` changed nothing (`d3ac548870e2`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `d3ac548870e2`: https://github.com/localtaskrepo/lotar/actions/runs/50124891474
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1433` onto `main` (`37224905e3d1`): `c4bdf1c042ee`
+    - The CI run passed on `d3ac548870e2`, and the rebase onto `main` was clean: `c4bdf1c042ee` landed without a new run
+    - Fast-forwarded `main` to `c4bdf1c042ee`
+    - Amended the pending `.tasks` changes into the merged commit: `d37f4bbd2390`
+    - The merge changed rules, agent profiles or `agent.merge`: ran `lotar trust`
+  report:
+    commits:
+    - hash: ea32a4747
+      what: 'DEV-1431 Repo health 2026-12-17: Agent tickets parked without a queue or a question: tickets and 2 more'
+    - hash: 37224905e
+      what: DEV-1311 Flaky tests
+    - hash: c4bdf1c04
+      what: 'DEV-1433 DEV automation.yml lacks the shared rule ''Live tag stays'': agents removed live-pending by hand'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50124891474, on `d3ac548870e2` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50124891474, on `d3ac548870e2` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50124891474, on `d3ac548870e2` before a clean rebase'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25cf3bbc791db64344dfa3fdf6b0de637b6bac8acb1ebeb302df7f310d8ba2
 description: |-
