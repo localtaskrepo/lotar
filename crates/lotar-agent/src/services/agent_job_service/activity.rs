@@ -181,9 +181,7 @@ fn read_log(path: &Path, stamp: FileStamp, mut log: CachedLog) -> CachedLog {
             break;
         }
         log.read += read as u64;
-        log.tail.extend_from_slice(&line);
-        let keep = log.tail.len().saturating_sub(TAIL as usize);
-        log.tail.drain(..keep);
+        keep_tail(&mut log.tail, &line);
         match serde_json::from_slice::<LineType<'_>>(&line).ok().map(|line| line.kind) {
             Some("header") if log.job.is_none() => log.job = serde_json::from_slice::<JobLogHeader>(&line).ok().and_then(saved_job),
             Some("status") => {
@@ -199,6 +197,16 @@ fn read_log(path: &Path, stamp: FileStamp, mut log: CachedLog) -> CachedLog {
         line.clear();
     }
     log
+}
+
+/// Appends `line` to `tail`, keeping only its last [`TAIL`] bytes. Only those
+/// bytes are copied: a long line's capacity would otherwise stay in the cache,
+/// which holds a tail per saved log for as long as the server runs (DEV-1423).
+fn keep_tail(tail: &mut Vec<u8>, line: &[u8]) {
+    let limit = TAIL as usize;
+    tail.extend_from_slice(line.get(line.len().saturating_sub(limit)..).unwrap_or(line));
+    let keep = tail.len().saturating_sub(limit);
+    tail.drain(..keep);
 }
 
 fn saved_job(header: JobLogHeader) -> Option<SavedJob> {
@@ -252,5 +260,28 @@ impl Activity<'_> {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_log_line_leaves_only_the_tail_in_the_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("job.jsonl");
+        let long = format!("{{\"type\":\"event\",\"text\":\"{}\"}}\n", "x".repeat(200_000));
+        let last = "{\"type\":\"event\",\"text\":\"short\"}\n";
+        fs::write(&path, format!("{long}{last}")).unwrap();
+        let stamp = FileStamp::of(&fs::metadata(&path).unwrap()).unwrap();
+
+        let log = read_log(&path, stamp, CachedLog::default());
+
+        let content = fs::read(&path).unwrap();
+        assert_eq!(log.read, content.len() as u64);
+        assert_eq!(log.tail, content[content.len() - TAIL as usize..]);
+        assert!(log.tail.capacity() <= 2 * TAIL as usize, "the tail keeps {} bytes of capacity", log.tail.capacity());
+        assert!(ends_with(&path, log.read, &log.tail));
     }
 }

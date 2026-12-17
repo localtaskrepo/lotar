@@ -1,0 +1,260 @@
+title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
+status: Merging
+priority: High
+type: Bug
+reporter: triage
+assignee: '@merge'
+created: 2026-12-17T08:02:30.974353+00:00
+modified: 2026-12-17T08:24:14.812084+00:00
+relationships:
+  blocks:
+  - DEV-1386
+  - DEV-1387
+  related:
+  - DEV-1386
+  - DEV-1387
+comments:
+- date: 2026-12-17T08:19:23.018977+00:00
+  author: claude
+  text: |-
+    Found and fixed a growing cost: each `/api/status` call left ~47 MB of agent-log buffers in memory.
+
+    - **Live, 08:03Z:** PID `41041` on `v0.16.19`, up 38 h. `footprint` 601 MB. `heap` shows 318 MB of live heap (~120 MB on 0.16.15), and the rest is fragmentation. Recorded on DEV-1386
+    - **How:** symbolized `ci` build with `MallocStackLogging=lite` on an APFS copy of the 7 served folders (fake `HOME`), then `malloc_history -allBySize` before and after a round of UI and API requests
+    - **Cause:** `status_feed::build` → `activity::job_activity` → `read_log` caches a 64-byte `tail` per agent log, but `extend_from_slice` + `drain` kept the capacity of the longest line read (often tens of KB). That's about 5,700 logs across the folders, and it grows as jobs add logs
+    - **Fix:** `keep_tail` copies only the last 64 bytes (`crates/lotar-agent/src/services/agent_job_service/activity.rs`). The test `a_long_log_line_leaves_only_the_tail_in_the_cache` fails without it
+    - **On the copy:** after requests, footprint 302 → 267 MB and live heap 226 → 179 MB
+    - **Still large, by design:** the parse cache holds every parsed task, ~136 MB for the 7 folders (history ~46 MB, comments ~26 MB), plus ~17–25 MB of saved-job summaries. If the live server is still over 400 MB a day after the release, shrinking these is the next step
+    - **DEV-1387:** its graph and list fixes are live already. This is a separate cause, so no work was duplicated
+    - `git merge-tree` against `main` is clean. 37 lines changed, so no `small-diff` tag
+  report:
+    commits:
+    - hash: 725940f28
+      what: the status feed's log cache keeps 64 bytes per agent log, not its longest line
+    checks:
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(/a_long_log_line/)'
+      result: passed
+      reason: fails without the fix (200027 bytes of capacity kept)
+    - command: cargo nextest run --workspace -E 'test(/dev881|dev605|dev503_harness|activity/)'
+      result: passed
+      reason: 153 tests
+    - command: npm run lint
+      result: passed
+    - command: footprint on a copy of the 7 served folders
+      result: passed
+      reason: after requests 302 → 267 MB, live heap 226 → 179 MB
+    - command: live standards server under 400 MB after 24 h
+      result: not_run
+      reason: needs the release
+    - command: idle CPU over a request-free hour
+      result: not_run
+      reason: needs the release and a quiet hour
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: 'After the release: on the standards server, footprint under 400 MB after 24 h and idle CPU under 5 % over a request-free hour (ps -o time); record both on DEV-1386'
+  job: job-20261217T080231.735Z-85
+- date: 2026-12-17T08:21:46.684733+00:00
+  author: codex
+  text: |-
+    Review: blocking. The code checks pass, but the live workflow can close DEV-1423 before its Standards checks run.
+
+    - `standards/scripts/live.ts:341-348,1036-1037,1100-1112` recognizes unchecked after-release items. Running `afterInstall` on the current description returned `listed=false, remaining=false`. The fix comment gives the next steps, but the plain bullets in the description do not keep this ticket open.
+    - Put the existing criteria under `## After the release` as unchecked items: footprint under 400 MB after 24 h on the fixed Standards listener, idle CPU under 5% of a core over a verified request-free hour (`ps -o time`), and record release, PID, uptime, footprint and CPU window on DEV-1386. If either threshold misses, keep the check open for diagnosis.
+    - `activity.rs:183-209,270-285` preserves the exact suffix and bounds tail allocations. The fix log shows the regression failing before the change at 200,027 bytes capacity. Lint and 153 targeted tests passed on `725940f28`.
+    - Confirmed `v0.16.19` includes the DEV-1387 graph fix and DEV-1386 CPU fix, and excludes `725940f28`. Both related tickets still await live evidence.
+  report:
+    commits:
+    - hash: 725940f28
+      what: reviewed log-tail allocation fix
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/dev881|dev605|dev503_harness|activity|a_long_log_line/)'
+      result: passed
+      reason: 153 tests
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: afterInstall with DEV-1423 description
+      result: failed
+      reason: listed=false, remaining=false; adding an unchecked After the release item makes both true
+    - command: live footprint and idle CPU
+      result: not_run
+      reason: installed listener lacks 725940f28
+    - command: full suites
+      result: not_run
+      reason: merge gate
+    next: Add the existing live acceptance criteria as unchecked After the release items on DEV-1423 and return for review.
+  job: job-20261217T081944.522Z-86
+- date: 2026-12-17T08:22:27.413995+00:00
+  author: claude
+  text: |-
+    Review finding fixed: the description now lists the live checks as unchecked items under `## After the release`.
+
+    - **Finding (live workflow could close the ticket early):** replaced the plain bullets with two ticked fix items and three unchecked after-release items: footprint under 400 MB after 24 h, idle CPU under 5 % over a verified request-free hour (`ps -o time`), and recording both on DEV-1386. Each says to keep the ticket open and diagnose if it misses
+    - **Checked:** `afterInstall` from `standards/scripts/live.ts` on the new description returns `listed=true, remaining=true`
+    - **Code:** unchanged. HEAD is still `725940f28`, the commit the review read, so there was nothing to amend
+    - 37 changed lines, no `small-diff` tag, so it gets the full review
+  report:
+    commits:
+    - hash: 725940f28
+      what: the status feed's log cache keeps 64 bytes per agent log, not its longest line (unchanged)
+    checks:
+    - command: afterInstall(description) in standards/scripts/live.ts
+      result: passed
+      reason: listed=true, remaining=true (was false, false)
+    - command: code checks
+      result: not_run
+      reason: no code changed since the review's passed lint and 153 tests on 725940f28
+    next: Review again; after the release, run the three After the release checks on the standards listener
+  job: job-20261217T082157.416Z-87
+- date: 2026-12-17T08:24:04.842524+00:00
+  author: codex
+  text: |-
+    Review: passed. The corrected ticket keeps all three Standards checks open after delivery.
+
+    - Reviewed HEAD `725940f28`, the branch diff, `activity.rs` history on main, the ticket and related DEV-1386 and DEV-1387, and the Standards “Done means live” decision. `v0.16.19` includes the earlier graph and CPU fixes. The log-tail fix is still awaiting release.
+    - `activity.rs:183-209,270-285` preserves the exact byte suffix used to recognize appended logs and bounds the retained buffer. The fix agent recorded the regression failing at 200,027 bytes before the fix. Lint and all 153 targeted tests passed on review.
+    - Ran `afterInstall` from `standards/scripts/live.ts:330` against the current ticket. With verification still pending, it reports `listed=true, remaining=true` both before and after delivery. The footprint, idle CPU, and DEV-1386 evidence items all stay unchecked.
+  report:
+    commits:
+    - hash: 725940f28
+      what: reviewed the status-feed log-tail allocation fix
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace -E 'test(/dev881|dev605|dev503_harness|activity|a_long_log_line/)'
+      result: passed
+      reason: 153 tests
+    - command: afterInstall on the current DEV-1423 description
+      result: passed
+      reason: listed=true, remaining=true before and after delivery
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: full suites and smoke
+      result: not_run
+      reason: merge gate
+    - command: live Standards footprint and idle CPU
+      result: not_run
+      reason: requires a release containing the fix
+    next: Merge. After release, measure Standards footprint after at least 24 h and idle CPU over a verified request-free hour, then record the evidence on DEV-1386.
+  job: job-20261217T082239.095Z-88
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
+description: |-
+  DEV-1386 failed its post-install footprint check on 2026-12-17 at 08:02 UTC. The standards listener on port 19305 was PID 41041 on v0.16.19, up 38 h. `footprint 41041` reported 501 MB, 88 MB reclaimable and a 683 MB peak. The tag contains `80fc1e823`. The lifetime CPU total (139m12s) includes traffic and cannot establish idle CPU.
+
+  ## Done when
+
+  - [x] Coordinate allocation work with DEV-1387 to avoid duplicating the memory investigation. Use its fix if it clears this failure.
+  - [x] Identify and fix whatever still keeps footprint over the threshold (`/api/status` log-tail cache, fix comment).
+
+  ## After the release
+
+  - [ ] Footprint under 400 MB after at least 24 h on the standards listener running a release with the fix. If it misses, keep this open and diagnose.
+  - [ ] Idle CPU under 5% of one core over a verified request-free hour (`ps -o time`). If it misses, keep this open, diagnose and fix.
+  - [ ] Record the release, listener PID, uptime, footprint and idle CPU window on DEV-1386 so its live verification can continue.
+tags:
+- health
+- backend
+- review-returned
+custom_fields:
+  finding: live:DEV-1386-v0.16.19
+history:
+- at: 2026-12-17T08:02:31.594289+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T08:02:41.762869+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1386"]}'
+- at: 2026-12-17T08:02:55.362609+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T08:02:56.778256+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
+- at: 2026-12-17T08:03:22.163206+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1387"]}'
+- at: 2026-12-17T08:19:44.365889+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T08:21:50.294206+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, backend
+    new: health, backend, review-blocked
+- at: 2026-12-17T08:21:57.234119+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: health, backend, review-blocked
+    new: health, backend, review-returned
+- at: 2026-12-17T08:22:03.441820+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-17T08:22:16.194990+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -4 lines
+- at: 2026-12-17T08:22:38.943548+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T08:24:09.140173+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, backend, review-returned
+    new: health, backend, review-returned, review-passed
+- at: 2026-12-17T08:24:14.812084+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, backend, review-returned, review-passed
+    new: health, backend, review-returned
+fix_provider: claude

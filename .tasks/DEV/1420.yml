@@ -1,16 +1,16 @@
 title: 'Field pickers: labels that differ only in repeated spaces look identical'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-16T19:48:23.068478+00:00
-modified: 2026-12-17T03:09:33.219248+00:00
+modified: 2026-12-17T03:26:50.961908+00:00
 relationships:
   depends_on:
   - DEV-1401
   related:
   - DEV-1401
+  - DEV-1410
 comments:
 - date: 2026-12-16T19:49:13.315847+00:00
   author: claude
@@ -148,6 +148,41 @@ comments:
       reason: merge CI
     next: Merge CI runs the full gates
   job: job-20261217T030710.957Z-83
+- date: 2026-12-17T03:23:16.025439+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1420` is in `main`.
+
+    - Rebase onto `main` changed nothing (`c0e2f9576db3`)
+    - Deleting `merge/DEV-1420` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `c0e2f9576db3`: https://github.com/localtaskrepo/lotar/actions/runs/49965413613
+    - Fast-forwarded `main` to `c0e2f9576db3`
+    - Amended the pending `.tasks` changes into the merged commit: `a77e9e8d2cc7`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: a77e9e8d2
+      what: 'DEV-1420 Field pickers: labels that differ only in repeated spaces look identical'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49965413613'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49965413613'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49965413613'
+- date: 2026-12-17T03:26:44.626618+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: a77e9e8d2cc78662f65873fc85e74e556ce8718d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71129948c3eecf9060caa578fae86626ecdec1a37b6b2090f5d0f4ed85564709
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67e4aea905efce7996fb1ac3dca439cb5e3cd6eb1d6c018fb0d114924bb281c6
@@ -175,6 +210,8 @@ references:
 - attachment: DEV-1420-before-tasks-setfield-light-1440.85b0b0b456bdba1d1d6acfc6c6d52133.png
 - attachment: DEV-1420-before-tasks-setfield-light-1920.7e83e51b5ff4b027e728d7adca1a4e2e.png
 - attachment: DEV-1420-before-tasks-setfield-light-390.bb59d2a3ef5023298d0894897c103b05.png
+releases:
+- 21
 description: |-
   Follow-up from DEV-1401's fourth review (comment #14), filed on the owner's "land" answer.
 
@@ -183,7 +220,6 @@ description: |-
   - Done when: `fieldLabels` compares labels after whitespace normalization (or emits normalized labels) so every option's rendered text is distinct; raw option values unchanged; a regression covers rendered option text in both pickers (`Board.spec.ts`, `TasksList.toolbar.spec.ts`, `fieldLabels.spec.ts`).
 tags:
 - ui
-- review-returned
 history:
 - at: 2026-12-16T19:48:23.595195+00:00
   actor: claude
@@ -409,4 +445,43 @@ history:
   - field: tags
     old: ui, review-returned, review-passed
     new: ui, review-returned
+- at: 2026-12-17T03:23:17.337771+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, live-pending
+- at: 2026-12-17T03:26:44.149579+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T03:26:44.747073+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T03:26:45.185484+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-closing
+- at: 2026-12-17T03:26:46.488135+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T03:26:50.625920+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T03:26:50.961908+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-closing
+    new: ui
 fix_provider: claude

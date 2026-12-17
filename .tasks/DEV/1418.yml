@@ -1,12 +1,14 @@
 title: Headless codex and claude job summaries glue every agent message together, so the outcome comes last
-status: Reviewing
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review-after-claude'
 created: 2026-12-16T14:05:42.246629+00:00
-modified: 2026-12-17T02:21:43.000606+00:00
+modified: 2026-12-17T05:38:32.887438+00:00
+due_date: 2026-12-17T14:16:00+00:00
 relationships:
+  depends_on:
+  - DEV-1421
   related:
   - DEV-1412
   - DEV-1413
@@ -441,10 +443,124 @@ comments:
 - date: 2026-12-17T02:21:43.000606+00:00
   author: claude
   text: 'Stalled since 2026-12-17T01:21Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-17T03:26:44.064904+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review") at 2026-12-17T02:21Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-17T03:28:15.476706+00:00
+  author: triage
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    Reusing your 2026-12-16 answer in INBOX-3856 comment #3. The timeline records 10 terminal jobs in 24 hours and an automatic start refused by LoTaR 0.16.19. DEV-1421 fixed this on main; the installed build still has the old guard. Review the existing CI fix at 8e9be6648.
+  answer:
+    to: 2026-12-17T03:26:44.064904+00:00
+    choice:
+    - fix-fable
+    note: 'Reusing your 2026-12-16 answer in INBOX-3856 comment #3. The timeline records 10 terminal jobs in 24 hours and an automatic start refused by LoTaR 0.16.19. DEV-1421 fixed this on main; the installed build still has the old guard. Review the existing CI fix at 8e9be6648.'
+- date: 2026-12-17T03:29:52.566176+00:00
+  author: claude
+  text: |-
+    Retry done: `8e9be6648` is still the branch head and is ready for independent review. Nothing changed this round. The review can't start on its own before about 14:11:31 UTC today (2026-12-17).
+
+    - **Branch:** `agent/DEV-1418` is at `8e9be6648`, worktree clean, one commit ahead of `main` and 5 behind. It merges into `main` without conflicts (`git merge-tree main HEAD`).
+    - **Why the review keeps stalling:** the installed lotar 0.16.19 refuses automatic starts once 10 jobs ended on the ticket in 24 hours, also after the owner's answer. 10 ended between 14:08:50Z and 14:50Z on 2026-12-16; this retry job is the 11th.
+    - **Earliest automatic start on 0.16.19:** about `2026-12-17T14:11:31Z`. Two old jobs must age out: the first ended 14:08:50Z (leaves 10, still refused), the second (review `job-20261216T140853.263Z-37`) between 14:11:20Z and 14:11:31Z (leaves 9). Any job that ends on the ticket before then moves this later.
+    - **Sooner:** install a lotar build with DEV-1421 (`b9949d825`, on `main`, not released): jobs that ended before the last answer no longer count, so the review starts right away.
+    - **No other blocker:** the queue's codex hold ended at 00:08Z; `lotar agent queue` holds only antigravity.
+    - **Until then** a stall at Reviewing is this guard, not a new problem: the answer (#17, #22, #27) stays "retry", no new question needed.
+  report:
+    commits:
+    - hash: 8e9be6648
+      what: summary of a headless job is its last message; old DEV-511 test updated (unchanged this round)
+    checks:
+    - command: git rev-parse HEAD
+      result: passed
+      reason: 8e9be6648, worktree clean
+    - command: git merge-tree main HEAD
+      result: passed
+      reason: no conflicts, main is 5 commits ahead
+    - command: npm run lint
+      result: not_run
+      reason: no change this round; passed on 8e9be6648 in the last fix round
+    - command: targeted job, session and harness tests
+      result: not_run
+      reason: no change this round; 458 passed on 8e9be6648 in the last fix round
+    - command: npm test and smoke
+      result: not_run
+      reason: the merge runs them
+    next: Independent review of 8e9be6648, then merge. No automatic start before about 2026-12-17T14:11:31Z on lotar 0.16.19; don't ask the owner about this stall before then.
+  job: job-20261217T032835.120Z-1
+- date: 2026-12-17T04:31:34.346469+00:00
+  author: claude
+  text: 'Stalled since 2026-12-17T03:30Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-17T05:36:22.806967+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review") at 2026-12-17T04:31Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
+- date: 2026-12-17T05:38:23.722114+00:00
+  author: triage
+  text: |-
+    Answer: fix-fable (Retry with @fix-fable)
+
+    Your 2026-12-16 retry answer (INBOX-3856 #3, DEV-1418 #17) still applies. Resume after the job window clears.
+
+    - LoTaR 0.16.19 is installed. DEV-1421 fixed the guard on main at `b9949d825` and the fix is awaiting release.
+    - The earliest automatic review is about 2026-12-17 14:11:31 UTC. The 14:16 UTC hold also allows room for the resuming job, review and merge.
+    - Clear the temporary due date when work resumes and send `8e9be6648` for independent review. The summary fix is still on its branch, so the live summary check follows merge and delivery.
+  answer:
+    to: 2026-12-17T05:36:22.806967+00:00
+    choice:
+    - fix-fable
+    note: |-
+      Your 2026-12-16 retry answer (INBOX-3856 #3, DEV-1418 #17) still applies. Resume after the job window clears.
+
+      - LoTaR 0.16.19 is installed. DEV-1421 fixed the guard on main at `b9949d825` and the fix is awaiting release.
+      - The earliest automatic review is about 2026-12-17 14:11:31 UTC. The 14:16 UTC hold also allows room for the resuming job, review and merge.
+      - Clear the temporary due date when work resumes and send `8e9be6648` for independent review. The summary fix is still on its branch, so the live summary check follows merge and delivery.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3539881920684bc05d5338c18b4766ce5f032d12cecebc22845317152eb6f25e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dcaca17c0dd4dc87ddc61713b96157d68dde27a4de3fd71e71ec0c718eee692
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36f9be5dd2e240f0d12f0f2c7a83ed792421ec2499bcb92b1a2a674ee1e8932b
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f2d83db8396f87cc9233283255ccbe6718d30377973aa7be764b3dadfa657c1
 description: |-
   Found by the communication review (STD-17, 2026-12-16). In `lotar agent list-jobs`, the summary of a headless codex or claude job is all of the agent's messages joined with no separator: it starts with the plan ("I'll use the LoTaR workflow skill to review ...") and the verdict comes last, often mid-word-joined ("...on GLIT-170.All 35 simulation tests passed"). t3 jobs give only the final message. The summary is what the Agents page, failure notices and the chief of staff's briefing show, so readers get the plan instead of the outcome.
 
@@ -455,7 +571,6 @@ description: |-
   Done when: the summary of a headless job is its final message (or the messages joined with paragraph breaks, the final one first), with a test for each runner.
 tags:
 - health
-- live-pending
 - automation-limit-reached
 custom_fields:
   finding: comms:job-summary-glued
@@ -736,4 +851,84 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
+- at: 2026-12-17T03:26:44.550239+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+- at: 2026-12-17T03:26:47.979708+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+- at: 2026-12-17T03:28:15.500465+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-17T03:28:43.017964+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-17T03:28:44.563542+00:00
+  actor: triage
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f2d83db8396f87cc9233283255ccbe6718d30377973aa7be764b3dadfa657c1
+- at: 2026-12-17T03:30:08.582750+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix-fable'
+    new: '@review-after-claude'
+- at: 2026-12-17T05:36:23.232403+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: HelpNeeded
+- at: 2026-12-17T05:36:26.664115+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: mallox
+- at: 2026-12-17T05:38:23.125554+00:00
+  actor: triage
+  changes:
+  - field: due_date
+    new: 2026-12-17T14:16:00+00:00
+  - field: tags
+    old: health, live-pending, automation-limit-reached
+    new: health, automation-limit-reached
+- at: 2026-12-17T05:38:23.488791+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1421"]}'
+- at: 2026-12-17T05:38:23.734754+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix-fable'
+- at: 2026-12-17T05:38:29.929496+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-17T05:38:32.887438+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: '@fix-fable'
 fix_provider: claude

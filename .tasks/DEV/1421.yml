@@ -4,10 +4,11 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-17T00:28:57.949343+00:00
-modified: 2026-12-17T01:36:45.958160+00:00
+modified: 2026-12-17T05:38:23.489774+00:00
 relationships:
   blocks:
   - DEV-1422
+  - DEV-1418
   related:
   - DEV-1401
   - DEV-1412
@@ -477,4 +478,9 @@ history:
   - field: tags
     old: health, live-closing
     new: health
+- at: 2026-12-17T05:38:23.489774+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1418"]}'
 fix_provider: claude

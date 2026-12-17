@@ -4,12 +4,13 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-16T08:03:18.150641+00:00
+modified: 2026-12-17T08:19:22.320546+00:00
 due_date: 2026-12-16
 relationships:
   depends_on:
   - DEV-1390
   - DEV-1406
+  - DEV-1423
   blocks:
   - DEV-1335
   - DEV-1340
@@ -22,6 +23,7 @@ relationships:
   - DEV-1392
   - DEV-1397
   - DEV-646
+  - DEV-1423
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:15:35.817039+00:00
@@ -616,6 +618,55 @@ comments:
       - `DEV-1406` #7 records the restart. `lsof` and `ps` confirm port `19305` is served by PID `41041` from `0.16.19`, started at `2026-12-15 18:01:21 UTC`. The tag contains `80fc1e823`.
       - At 14 h, `footprint 41041` measured `457 MB`. The lifetime CPU total does not establish idle CPU over an hour.
       - Recheck after `2026-12-16 18:01:21 UTC` if the PID stays up. Verify footprint below 400 MB and use `ps -o time` across an hour without requests to verify idle CPU below 5%. Same wait as `DEV-1387` #20.
+- date: 2026-12-17T08:01:19.791268+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `80fc1e823`, `step lotar` at `a77e9e8d2`.'
+- date: 2026-12-17T08:01:20.127637+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-17T08:02:42.010174+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    Keep live verification open until DEV-1423 resolves the failed check.
+
+    - The wait in #39 expired. On port 19305, PID 41041 was up 38 h on v0.16.19 (contains `80fc1e823`). `footprint 41041` was 501 MB against the under-400 MB target.
+    - Idle CPU over a request-free hour remains unverified. DEV-1423 tracks the remaining work with DEV-1387. No owner action is needed.
+  answer:
+    to: 2026-12-17T08:01:20.127637+00:00
+    choice:
+    - live-wait
+    note: |-
+      Keep live verification open until DEV-1423 resolves the failed check.
+
+      - The wait in #39 expired. On port 19305, PID 41041 was up 38 h on v0.16.19 (contains `80fc1e823`). `footprint 41041` was 501 MB against the under-400 MB target.
+      - Idle CPU over a request-free hour remains unverified. DEV-1423 tracks the remaining work with DEV-1387. No owner action is needed.
+- date: 2026-12-17T08:19:22.320546+00:00
+  author: claude
+  text: |-
+    Live reading for DEV-1423, 2026-12-17 08:03Z: still over 400 MB on `v0.16.19`.
+
+    - Listener on port 19305: PID `41041`, `v0.16.19`, started 2026-12-15 18:01Z, up 38 h
+    - `footprint 41041`: **601 MB**, peak 683 MB; Malloc Small 514 MB dirty, almost nothing reclaimable
+    - `heap 41041`: 318 MB live heap (it was ~120 MB on 0.16.15), so the rest is fragmentation
+    - Idle CPU: not measured. The server had traffic and no request-free hour has been verified yet
+    - Cause found and fixed in DEV-1423 (`725940f28`): every `/api/status` call left ~47 MB of agent-log line buffers in its cache
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A108d2a387aa6b207b80ac5b6ce4530c177827bb8fff9345893fc227171d3a59d
@@ -1057,6 +1108,38 @@ history:
     old: HelpNeeded
     new: Blocked
 - at: 2026-12-16T08:03:18.150641+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-17T08:01:20.865248+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-17T08:01:21.353838+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-17T08:02:31.236172+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-17T08:02:41.761657+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1423"]}'
+- at: 2026-12-17T08:02:42.483683+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-17T08:02:47.086423+00:00
   actor: triage
   changes:
   - field: assignee

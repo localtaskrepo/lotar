@@ -4,18 +4,19 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-13T18:53:27.319632+00:00
-modified: 2026-12-16T08:02:47.636649+00:00
-due_date: 2026-12-16
+modified: 2026-12-17T08:03:25.226161+00:00
 relationships:
   depends_on:
   - DEV-1390
   - DEV-1392
+  - DEV-1423
   related:
   - DEV-1386
   - DEV-1391
   - DEV-1388
   - DEV-1389
   - DEV-1393
+  - DEV-1423
   parent: DEV-1335
 comments:
 - date: 2026-12-13T19:22:00.516341+00:00
@@ -287,6 +288,47 @@ comments:
       - `lsof -a -p 41041 -d txt -Fn` identifies the running `0.16.19` binary. `ps -ww -p 41041 -o lstart,etime,command` shows 14 hours of uptime at 08:02 UTC.
       - `/usr/bin/footprint 41041` measured 430 MB, with a 619 MB peak. Recheck the current standards server after a full day of uninterrupted uptime against the under-400 MB criterion.
       - This carries forward the waiting decision in #17 and the live evidence requirement in `docs/decisions/2026-11-29-done-means-live.md` (standards).
+- date: 2026-12-17T08:01:32.318698+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `98a710f85`, `step lotar` at `a77e9e8d2`.'
+- date: 2026-12-17T08:01:32.963555+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-17T08:03:22.447948+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    The one-day footprint check failed. DEV-1423 is already investigating the same live failure.
+
+    - `lsof -nP -iTCP -sTCP:LISTEN` identified standards on port `19305`, PID `41041`. `lsof -a -p 41041 -d txt -Fn` identified LoTaR `0.16.19`. `ps -ww -p 41041 -o pid,lstart,etime,command` showed 38 hours of uptime.
+    - `/usr/bin/footprint 41041` measured 501 MB, then 600 MB on repeat, against the under-400 MB requirement. Peak was 683 MB. The copy-based graph-burst check is recorded in #1 and #2.
+    - DEV-1423 is the prerequisite for live verification. Recheck after its fix has run for at least 24 hours on the standards listener.
+  answer:
+    to: 2026-12-17T08:01:32.963555+00:00
+    choice:
+    - live-wait
+    note: |-
+      The one-day footprint check failed. DEV-1423 is already investigating the same live failure.
+
+      - `lsof -nP -iTCP -sTCP:LISTEN` identified standards on port `19305`, PID `41041`. `lsof -a -p 41041 -d txt -Fn` identified LoTaR `0.16.19`. `ps -ww -p 41041 -o pid,lstart,etime,command` showed 38 hours of uptime.
+      - `/usr/bin/footprint 41041` measured 501 MB, then 600 MB on repeat, against the under-400 MB requirement. Peak was 683 MB. The copy-based graph-burst check is recorded in #1 and #2.
+      - DEV-1423 is the prerequisite for live verification. Recheck after its fix has run for at least 24 hours on the standards listener.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A23f07ad2d95c7b19cd7bbb491d109e9f60421b29bbfe034d5f49712d1181c1d4
 releases:
@@ -517,4 +559,41 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-17T08:01:33.638441+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-17T08:01:34.261611+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-17T08:02:31.237193+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423"]}'
+- at: 2026-12-17T08:03:22.162662+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1423"]}'
+- at: 2026-12-17T08:03:22.986752+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-17T08:03:24.453008+00:00
+  actor: triage
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-17T08:03:25.226161+00:00
+  actor: triage
+  changes:
+  - field: due_date
+    old: 2026-12-16
 fix_provider: claude
