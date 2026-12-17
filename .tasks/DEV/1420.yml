@@ -1,11 +1,11 @@
 title: 'Field pickers: labels that differ only in repeated spaces look identical'
-status: Blocked
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-16T19:48:23.068478+00:00
-modified: 2026-12-16T19:49:20.843731+00:00
+modified: 2026-12-17T03:09:33.219248+00:00
 relationships:
   depends_on:
   - DEV-1401
@@ -21,8 +21,160 @@ comments:
     - Building on that branch would duplicate its commit here; once DEV-1401 merges, this continues on main.
     - Added depends-on DEV-1401 and tag `waits`.
   job: job-20261216T194823.740Z-55
+- date: 2026-12-17T02:59:01.499291+00:00
+  author: claude
+  text: |-
+    Fixed: field picker labels now collapse whitespace the way an `<option>` shows them, so `sample_key` and `sample- key` read differently.
+
+    - Fast-forwarded `agent/DEV-1420` to main (`d34aef2ed`, DEV-1401 landed).
+    - `view/utils/text.ts`: `fieldLabel` and `fieldLabels` emit labels with runs of ASCII whitespace collapsed and trimmed, and compare them that way (reserved labels too). `sample_key` → `Sample key (sample_key)`, `sample- key` → `Sample key (sample- key)`; keys `a  b` / `a b` get a number. Option values stay the raw keys.
+    - Regressions read each option's rendered text (`HTMLOptionElement.text`): `fieldLabels.spec.ts`, Board Group by in `Board.spec.ts`, bulk Set field in `TasksList.toolbar.spec.ts`.
+  report:
+    commits:
+    - hash: 2b64ae4e1
+      what: field labels collapse whitespace like a native option
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/fieldLabels.spec.ts view/__tests__/Board.spec.ts view/__tests__/TasksList.toolbar.spec.ts
+      result: passed
+      reason: 53 tests; the 3 new ones fail without the fix
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/useColumns.spec.ts view/__tests__/TaskHoverCard.spec.ts
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: browser check in Chromium
+      result: not_run
+      reason: jsdom HTMLOptionElement.text covers the rendered text
+    next: Merge runs the full suites
+  job: job-20261217T025640.344Z-80
+- date: 2026-12-17T03:01:31.236244+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `view/utils/text.ts:37,50–54`: The raw fallback bypasses whitespace normalization. Configure `'- -'` and `'-  -'` as custom fields. Chromium shows both as `- -` in Board Group by and Tasks bulk Set field, with distinct raw values. Normalize the fallback before collision checking and add those keys to the three regression specs. The original `sample_key` / `sample- key` pair now passes in both pickers with raw values preserved.
+    - The DEV-1420 fix comment has no before/after screenshot links and the ticket has no screenshot attachments. Attach Board Group by and Tasks bulk Set field before and after, in light and dark at 1920, 1440 and 390 px. Fresh after captures were taken and read at all three widths. At 390 px, use Filters → View options → Group by, or Bulk select → select a task → Bulk actions → Set field.
+    - Read DEV-1420 and DEV-1401, the owner decisions, repo guidance, the diff, and touched-file history on main. All 71 focused tests and lint passed. All three new tests failed as expected with the main-branch helper.
+  report:
+    commits:
+    - hash: 2b64ae4e1
+      what: reviewed against main d34aef2ed
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: vitest fieldLabels Board TasksList.toolbar useColumns TaskHoverCard
+      result: passed
+      reason: 71 tests
+    - command: DEV-1420 regressions with main fieldLabels
+      result: passed
+      reason: all 3 failed as expected
+    - command: npx vite build
+      result: passed
+    - command: Chromium field picker labels
+      result: failed
+      reason: duplicate separator-only field labels in both pickers
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Normalize fallback labels, add regressions for both pickers, and attach before/after screenshots
+  job: job-20261217T025921.986Z-81
+- date: 2026-12-17T03:06:54.221312+00:00
+  author: claude
+  text: |-
+    Both review findings fixed: whitespace-only labels collapse too, and before/after screenshots are attached.
+
+    - **Fallback label** (`view/utils/text.ts:41`): a key with no words now falls back to its whitespace-collapsed text, so `- -` reads `- - (- -)` and `-  -` reads `- - (- -) 2`. Option values stay the raw keys.
+    - **Regressions**: `- -` and `-  -` added to `fieldLabels.spec.ts`, Board Group by in `Board.spec.ts` and bulk Set field in `TasksList.toolbar.spec.ts`. All 3 tests fail on the old helper and pass now.
+    - **Chromium** (built UI served by `lotar serve --web-ui-path`): before, both pickers read `Sample key` / `Sample key` and `- -` / `- -`. After, they read `Sample key (sample_key)`, `Sample key (sample- key)`, `- - (- -)` and `- - (- -) 2`.
+    - **Screenshots**: the second option (`sample- key`) is selected in each shot. At 390 px, Group by is under Filters → View options.
+    - Board Group by, light: 1920 [before](attachment:DEV-1420-before-board-light-1920.9ba1d8678353c19c968761626dee2ff0.png) / [after](attachment:DEV-1420-after-board-light-1920.416adc64899746ca44e46fcd19836e22.png) · 1440 [before](attachment:DEV-1420-before-board-light-1440.87b635c7c147b7a4783f14c89513f635.png) / [after](attachment:DEV-1420-after-board-light-1440.d06acc339a779853f6f448cd459830a4.png) · 390 [before](attachment:DEV-1420-before-board-light-390.5cd52593465dfbb91fe1e74966b97b4d.png) / [after](attachment:DEV-1420-after-board-light-390.d484dc1578a72b0f9ed59415b4271863.png)
+    - Board Group by, dark: 1920 [before](attachment:DEV-1420-before-board-dark-1920.6cda18c288619c94f475761cc043dc34.png) / [after](attachment:DEV-1420-after-board-dark-1920.2bb4eaff3280c2128f94f3c7a6fa77b8.png) · 1440 [before](attachment:DEV-1420-before-board-dark-1440.3f8b23d68ce6f155b832d1cee1f92479.png) / [after](attachment:DEV-1420-after-board-dark-1440.b2cd3f0ed052c39dffc9400165c2cc17.png) · 390 [before](attachment:DEV-1420-before-board-dark-390.cada3d884507bc322620620a39f06995.png) / [after](attachment:DEV-1420-after-board-dark-390.8af1f7bd06cca138ddbaead57a52c05a.png)
+    - Set field, light: 1920 [before](attachment:DEV-1420-before-tasks-setfield-light-1920.7e83e51b5ff4b027e728d7adca1a4e2e.png) / [after](attachment:DEV-1420-after-tasks-setfield-light-1920.c3a4adfa25b590979afea5282061ee13.png) · 1440 [before](attachment:DEV-1420-before-tasks-setfield-light-1440.85b0b0b456bdba1d1d6acfc6c6d52133.png) / [after](attachment:DEV-1420-after-tasks-setfield-light-1440.5fde2a4ddfc7554ffade0115ee9ef612.png) · 390 [before](attachment:DEV-1420-before-tasks-setfield-light-390.bb59d2a3ef5023298d0894897c103b05.png) / [after](attachment:DEV-1420-after-tasks-setfield-light-390.14dcf107216c4d9a786d5127dc5ce60f.png)
+    - Set field, dark: 1920 [before](attachment:DEV-1420-before-tasks-setfield-dark-1920.549e3d732239e214bb95ee5b98711f24.png) / [after](attachment:DEV-1420-after-tasks-setfield-dark-1920.95a74766e1d354b61593922cf6dcdd8d.png) · 1440 [before](attachment:DEV-1420-before-tasks-setfield-dark-1440.d286fabe6c0f4b56e9837d378cf976b2.png) / [after](attachment:DEV-1420-after-tasks-setfield-dark-1440.fb255bd33da71c6b9d385df4498ac3f8.png) · 390 [before](attachment:DEV-1420-before-tasks-setfield-dark-390.94f80dfdc9095038254b2295f18a4c6b.png) / [after](attachment:DEV-1420-after-tasks-setfield-dark-390.94ca84c9bc7e68e2b8c45d11eae046fd.png)
+  report:
+    commits:
+    - hash: c0e2f9576
+      what: field labels collapse whitespace like a native option, also for keys with no words
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/fieldLabels.spec.ts view/__tests__/Board.spec.ts view/__tests__/TasksList.toolbar.spec.ts view/__tests__/useColumns.spec.ts
+      result: passed
+      reason: 66 tests; the 3 DEV-1420 tests fail on the old helper
+    - command: npm run lint
+      result: passed
+    - command: Chromium option text in Board Group by and bulk Set field (Playwright, vite build + lotar serve)
+      result: passed
+    - command: before/after screenshots (light/dark, 1920/1440/390 px)
+      result: passed
+      reason: 24 attached
+    next: Review again; the merge runs the full suites
+  job: job-20261217T030139.378Z-82
+- date: 2026-12-17T03:09:22.076401+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `c0e2f9576` against `main` at `d34aef2ed`, DEV-1420 and DEV-1401, the owner decisions, and recent main history for all four files.
+    - `view/utils/text.ts` collapses spaces in base labels, fallback labels, and suffixes. Chromium showed four distinct choices for `sample_key`, `sample- key`, `- -`, and `-  -` in both pickers and preserved their raw keys.
+    - Read all 24 attached before/after screenshots and 12 fresh Chromium screenshots in light and dark at 1920, 1440, and 390 px. At 390 px, reached Group by via Filters → View options and Set field via Bulk select → select a task → Bulk actions.
+    - Lint and 66 focused tests passed. All three DEV-1420 tests failed as expected with main's helper in a scratch copy. No findings or follow-ups.
+  report:
+    commits:
+    - hash: c0e2f9576
+      what: reviewed against main d34aef2ed
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: vitest fieldLabels Board TasksList.toolbar useColumns
+      result: passed
+      reason: 66 tests
+    - command: DEV-1420 regressions with main fieldLabels
+      result: passed
+      reason: all three failed as expected in scratch
+    - command: npx vite build
+      result: passed
+    - command: Chromium field picker values and text
+      result: passed
+    - command: npm run test:agent
+      result: not_run
+      reason: merge CI
+    - command: npm run smoke
+      result: not_run
+      reason: merge CI
+    next: Merge CI runs the full gates
+  job: job-20261217T030710.957Z-83
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A71129948c3eecf9060caa578fae86626ecdec1a37b6b2090f5d0f4ed85564709
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67e4aea905efce7996fb1ac3dca439cb5e3cd6eb1d6c018fb0d114924bb281c6
+- attachment: DEV-1420-after-board-dark-1440.b2cd3f0ed052c39dffc9400165c2cc17.png
+- attachment: DEV-1420-after-board-dark-1920.2bb4eaff3280c2128f94f3c7a6fa77b8.png
+- attachment: DEV-1420-after-board-dark-390.8af1f7bd06cca138ddbaead57a52c05a.png
+- attachment: DEV-1420-after-board-light-1440.d06acc339a779853f6f448cd459830a4.png
+- attachment: DEV-1420-after-board-light-1920.416adc64899746ca44e46fcd19836e22.png
+- attachment: DEV-1420-after-board-light-390.d484dc1578a72b0f9ed59415b4271863.png
+- attachment: DEV-1420-after-tasks-setfield-dark-1440.fb255bd33da71c6b9d385df4498ac3f8.png
+- attachment: DEV-1420-after-tasks-setfield-dark-1920.95a74766e1d354b61593922cf6dcdd8d.png
+- attachment: DEV-1420-after-tasks-setfield-dark-390.94ca84c9bc7e68e2b8c45d11eae046fd.png
+- attachment: DEV-1420-after-tasks-setfield-light-1440.5fde2a4ddfc7554ffade0115ee9ef612.png
+- attachment: DEV-1420-after-tasks-setfield-light-1920.c3a4adfa25b590979afea5282061ee13.png
+- attachment: DEV-1420-after-tasks-setfield-light-390.14dcf107216c4d9a786d5127dc5ce60f.png
+- attachment: DEV-1420-before-board-dark-1440.3f8b23d68ce6f155b832d1cee1f92479.png
+- attachment: DEV-1420-before-board-dark-1920.6cda18c288619c94f475761cc043dc34.png
+- attachment: DEV-1420-before-board-dark-390.cada3d884507bc322620620a39f06995.png
+- attachment: DEV-1420-before-board-light-1440.87b635c7c147b7a4783f14c89513f635.png
+- attachment: DEV-1420-before-board-light-1920.9ba1d8678353c19c968761626dee2ff0.png
+- attachment: DEV-1420-before-board-light-390.5cd52593465dfbb91fe1e74966b97b4d.png
+- attachment: DEV-1420-before-tasks-setfield-dark-1440.d286fabe6c0f4b56e9837d378cf976b2.png
+- attachment: DEV-1420-before-tasks-setfield-dark-1920.549e3d732239e214bb95ee5b98711f24.png
+- attachment: DEV-1420-before-tasks-setfield-dark-390.94f80dfdc9095038254b2295f18a4c6b.png
+- attachment: DEV-1420-before-tasks-setfield-light-1440.85b0b0b456bdba1d1d6acfc6c6d52133.png
+- attachment: DEV-1420-before-tasks-setfield-light-1920.7e83e51b5ff4b027e728d7adca1a4e2e.png
+- attachment: DEV-1420-before-tasks-setfield-light-390.bb59d2a3ef5023298d0894897c103b05.png
 description: |-
   Follow-up from DEV-1401's fourth review (comment #14), filed on the owner's "land" answer.
 
@@ -31,7 +183,7 @@ description: |-
   - Done when: `fieldLabels` compares labels after whitespace normalization (or emits normalized labels) so every option's rendered text is distinct; raw option values unchanged; a regression covers rendered option text in both pickers (`Board.spec.ts`, `TasksList.toolbar.spec.ts`, `fieldLabels.spec.ts`).
 tags:
 - ui
-- waits
+- review-returned
 history:
 - at: 2026-12-16T19:48:23.595195+00:00
   actor: claude
@@ -66,4 +218,195 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-17T02:56:40.108235+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: ui, waits
+    new: ui
+- at: 2026-12-17T02:56:45.469519+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A67e4aea905efce7996fb1ac3dca439cb5e3cd6eb1d6c018fb0d114924bb281c6
+- at: 2026-12-17T02:59:21.834453+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T03:01:31.666597+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-blocked
+- at: 2026-12-17T03:01:39.224753+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, review-blocked
+    new: ui, review-returned
+- at: 2026-12-17T03:01:46.348120+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-17T03:06:40.075004+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-board-dark-1440.b2cd3f0ed052c39dffc9400165c2cc17.png
+- at: 2026-12-17T03:06:40.162416+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-board-dark-1920.2bb4eaff3280c2128f94f3c7a6fa77b8.png
+- at: 2026-12-17T03:06:40.245960+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-board-dark-390.8af1f7bd06cca138ddbaead57a52c05a.png
+- at: 2026-12-17T03:06:40.327975+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-board-light-1440.d06acc339a779853f6f448cd459830a4.png
+- at: 2026-12-17T03:06:40.411871+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-board-light-1920.416adc64899746ca44e46fcd19836e22.png
+- at: 2026-12-17T03:06:40.492376+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-board-light-390.d484dc1578a72b0f9ed59415b4271863.png
+- at: 2026-12-17T03:06:40.571612+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-tasks-setfield-dark-1440.fb255bd33da71c6b9d385df4498ac3f8.png
+- at: 2026-12-17T03:06:40.661682+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-tasks-setfield-dark-1920.95a74766e1d354b61593922cf6dcdd8d.png
+- at: 2026-12-17T03:06:40.742460+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-tasks-setfield-dark-390.94ca84c9bc7e68e2b8c45d11eae046fd.png
+- at: 2026-12-17T03:06:40.825598+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-tasks-setfield-light-1440.5fde2a4ddfc7554ffade0115ee9ef612.png
+- at: 2026-12-17T03:06:40.908076+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-tasks-setfield-light-1920.c3a4adfa25b590979afea5282061ee13.png
+- at: 2026-12-17T03:06:40.992370+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-after-tasks-setfield-light-390.14dcf107216c4d9a786d5127dc5ce60f.png
+- at: 2026-12-17T03:06:41.074393+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-board-dark-1440.3f8b23d68ce6f155b832d1cee1f92479.png
+- at: 2026-12-17T03:06:41.164768+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-board-dark-1920.6cda18c288619c94f475761cc043dc34.png
+- at: 2026-12-17T03:06:41.245436+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-board-dark-390.cada3d884507bc322620620a39f06995.png
+- at: 2026-12-17T03:06:41.328873+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-board-light-1440.87b635c7c147b7a4783f14c89513f635.png
+- at: 2026-12-17T03:06:41.409867+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-board-light-1920.9ba1d8678353c19c968761626dee2ff0.png
+- at: 2026-12-17T03:06:41.490323+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-board-light-390.5cd52593465dfbb91fe1e74966b97b4d.png
+- at: 2026-12-17T03:06:41.570173+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-tasks-setfield-dark-1440.d286fabe6c0f4b56e9837d378cf976b2.png
+- at: 2026-12-17T03:06:41.651811+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-tasks-setfield-dark-1920.549e3d732239e214bb95ee5b98711f24.png
+- at: 2026-12-17T03:06:41.732672+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-tasks-setfield-dark-390.94f80dfdc9095038254b2295f18a4c6b.png
+- at: 2026-12-17T03:06:41.812462+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-tasks-setfield-light-1440.85b0b0b456bdba1d1d6acfc6c6d52133.png
+- at: 2026-12-17T03:06:41.895593+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-tasks-setfield-light-1920.7e83e51b5ff4b027e728d7adca1a4e2e.png
+- at: 2026-12-17T03:06:41.980475+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:DEV-1420-before-tasks-setfield-light-390.bb59d2a3ef5023298d0894897c103b05.png
+- at: 2026-12-17T03:07:10.804377+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T03:09:26.280444+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, review-returned, review-passed
+- at: 2026-12-17T03:09:33.219248+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-returned, review-passed
+    new: ui, review-returned
 fix_provider: claude

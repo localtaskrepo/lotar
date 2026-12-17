@@ -1,11 +1,10 @@
 title: Group by select drop down option shows placeholder text on board view
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: mallox
-assignee: '@merge'
 created: 2026-12-14T20:38:12.356325+00:00
-modified: 2026-12-17T02:41:50.647330+00:00
+modified: 2026-12-17T02:56:42.611022+00:00
 relationships:
   blocks:
   - DEV-1420
@@ -16,6 +15,7 @@ relationships:
   - DEV-1412
   - DEV-1418
   - DEV-1422
+  - DEV-1410
 comments:
 - date: 2026-12-15T16:11:40.570092+00:00
   author: claude
@@ -665,6 +665,41 @@ comments:
       reason: merge gate
     next: Run the merge gate for 9cee916a1.
   job: job-20261217T023959.682Z-77
+- date: 2026-12-17T02:54:05.578651+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1401` is in `main`.
+
+    - Rebased `agent/DEV-1401` onto `main` (`04a80e2a9932`): `4e11db9bdbe7`
+    - Deleting `merge/DEV-1401` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `4e11db9bdbe7`: https://github.com/localtaskrepo/lotar/actions/runs/49961466038
+    - Fast-forwarded `main` to `4e11db9bdbe7`
+    - Amended the pending `.tasks` changes into the merged commit: `d34aef2ed1e7`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: d34aef2ed
+      what: DEV-1401 Group by select drop down option shows placeholder text on board view
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49961466038'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49961466038'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/49961466038'
+- date: 2026-12-17T02:56:32.416638+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: d34aef2ed1e78c681112dc362deceaf9121d1992
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac2d83b082700096b28d7a89deb005d38ee494517527fedf90cf09dfc40cb7567
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acfcfb007b0e833b7cd5d7abcfe9a243318c542aa4243c9dcfc9709e4bda9bad4
@@ -747,14 +782,11 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3ea04d716544f1fb6df858a78b280490bec9f4b37a1457e9ad99f54d50c181e8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15e39b3a9f9ccd6328b688f3eaa9787e64e7b16f20eb89091357c5957f5fb108
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6054778934184eeec5ad9765a9f92bbe16046b8cd931e57d451011e5d2ee5986
+releases:
+- 21
 tags:
-- review-returned
-- review-returned-twice
-- review-returned-thrice
 - ui
-- follow-ups-filed
 - automation-limit-reached
-- retry-fix
 history:
 - at: 2026-12-15T16:11:41.695536+00:00
   actor: claude
@@ -1534,4 +1566,43 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached, retry-fix, review-passed
     new: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached, retry-fix
+- at: 2026-12-17T02:54:07.332671+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, ui, follow-ups-filed, automation-limit-reached, retry-fix
+    new: ui, automation-limit-reached, live-pending
+- at: 2026-12-17T02:56:31.555765+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T02:56:32.560158+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T02:56:33.483364+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, automation-limit-reached, live-pending
+    new: ui, automation-limit-reached, live-closing
+- at: 2026-12-17T02:56:35.181316+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T02:56:42.257453+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T02:56:42.611022+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, automation-limit-reached, live-closing
+    new: ui, automation-limit-reached
 fix_provider: claude

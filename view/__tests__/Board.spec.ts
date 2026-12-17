@@ -417,6 +417,23 @@ describe('Board field visibility', () => {
         wrapper.unmount()
     })
 
+    it('keeps Group by choices distinct as rendered when keys differ only in spaces (DEV-1420)', async () => {
+        configStore.customFields.value = ['sample_key', 'sample- key', '- -', '-  -']
+        const wrapper = mount(Board)
+        await flushPromises()
+
+        const options = wrapper.findAll('[data-testid="board-groupby"] option')
+        const texts = options.map((o) => (o.element as HTMLOptionElement).text)
+        expect(new Set(texts.map((text) => text.toLowerCase())).size).toBe(texts.length)
+        const fieldOption = (name: string) =>
+            options.find((o) => o.attributes('value') === `field:${name}`)?.element as HTMLOptionElement | undefined
+        expect(fieldOption('sample_key')?.text).toBe('Sample key (sample_key)')
+        expect(fieldOption('sample- key')?.text).toBe('Sample key (sample- key)')
+        expect(fieldOption('- -')?.text).toBe('- - (- -)')
+        expect(fieldOption('-  -')?.text).toBe('- - (- -) 2')
+        wrapper.unmount()
+    })
+
     it('keeps Group by choices distinct after suffixing and never blank (DEV-1401)', async () => {
         configStore.customFields.value = [
             'source_repo',
