@@ -153,6 +153,30 @@ function drainStderr(child: McpChildProcess, maxChars = 16_000): DrainedStderr {
     return { tail: () => tail };
 }
 
+// How long stdout may still deliver bytes after the child's exit event.
+const EXIT_STDOUT_GRACE_MS = 1_000;
+
+// execa >= 10 returns a Promise; exit events come from the underlying Node child process. Pending reads must fail
+// promptly instead of waiting out their timeout when the process is gone, but Node may emit 'exit' before stdout has
+// delivered its last bytes (a reply written just before exiting, DEV-1431): stdout's end decides, the exit only after
+// a grace period, for a stdout a grandchild still holds open.
+function onExitWithoutEnd(
+    child: McpChildProcess,
+    ended: () => boolean,
+    fail: (code: number | null, signal: string | null) => void,
+): void {
+    child.nodeChildProcess.on('exit', (code, signal) => {
+        if (ended()) {
+            return;
+        }
+        setTimeout(() => {
+            if (!ended()) {
+                fail(code, signal);
+            }
+        }, EXIT_STDOUT_GRACE_MS).unref();
+    });
+}
+
 export interface McpClientLike {
     send(message: Record<string, unknown>): Promise<void>;
     awaitResponse(id: unknown, timeoutMs?: number): Promise<any>;
@@ -205,13 +229,11 @@ export class NdjsonMcpClient implements McpClientLike {
 
         child.stdout.on('error', (error: Error) => this.fail(error));
 
-        // execa >= 10 returns a Promise; exit events come from the underlying
-        // Node child process.
-        child.nodeChildProcess.on('exit', (code, signal) => {
-            if (!this.ended) {
-                this.fail(this.eofError(code, signal));
-            }
-        });
+        onExitWithoutEnd(
+            child,
+            () => this.ended,
+            (code, signal) => this.fail(this.eofError(code, signal)),
+        );
     }
 
     readonly maxLineBytes: number;
@@ -357,14 +379,11 @@ export class FramedMcpClient implements McpClientLike {
 
         child.stdout.on('error', (error: Error) => this.fail(error));
 
-        // execa >= 10 returns a Promise; exit events come from the underlying
-        // Node child process. Pending reads must fail promptly instead of
-        // waiting out their timeout when the process is gone.
-        child.nodeChildProcess.on('exit', (code, signal) => {
-            if (!this.ended) {
-                this.fail(this.eofError(code, signal));
-            }
-        });
+        onExitWithoutEnd(
+            child,
+            () => this.ended,
+            (code, signal) => this.fail(this.eofError(code, signal)),
+        );
     }
 
     get childProcess(): McpChildProcess {

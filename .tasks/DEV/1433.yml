@@ -1,0 +1,150 @@
+title: 'DEV automation.yml lacks the shared rule ''Live tag stays'': agents removed live-pending by hand'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T18:18:00.204178+00:00
+modified: 2026-12-17T18:20:50.551343+00:00
+relationships:
+  blocks:
+  - DEV-1434
+  related:
+  - lotar:DEV-1388
+  - DEV-1318
+  - DEV-1388
+  - DEV-1434
+  - DEV-530
+  - DEV-926
+comments:
+- date: 2026-12-17T18:20:01.098954+00:00
+  author: claude
+  text: |-
+    DEV's automation.yml now has all of standards' shared rules, "Live tag stays" included, DEV's own edits kept.
+
+    - Three-way merge (`git merge-file`) from standards `cd3f3729` (the copy's base) to `f8545b27`: brings in "Live tag stays", the start gate ("Gate: ..." rules, `&health-now`), "Sizes", "Fix done on a live step", "Prerequisites done: hold the gated ticket", and smaller text changes.
+    - One conflict, resolved: DEV-926's `set: status: InProgress` on "Prerequisites done: continue" stays, with `remove: *waits` (the anchor moved up to the new hold rule).
+    - Now differs from standards only by DEV-926's InProgress and the closing DEV-530 note.
+    - Scratch dir with DEV's config: `lotar task edit DEV-1 --untag live-pending` refused ("automation rule 'Live tag stays'"); after `--tag live-closing` allowed.
+    - No overlap with main (`git merge-tree` clean, no new main commits on the file).
+    - New `run` commands (`sizes.ts`, `cycle.ts`): `lotar trust` needed after merge.
+
+    Predicts: no DEV agent removes `live-pending` by hand any more; the `drift:configs/lotar/automation.yml` finding for lotar goes away.
+    Must not change: DEV-926's InProgress on unblock, owner's HelpNeeded untag, live.ts closing with `live-closing`.
+    Check on: 2026-12-24, [DEV-1434](https://lotar.pyxzl.net/task/DEV-1434).
+  report:
+    commits:
+    - hash: d3ac54887
+      what: merge standards' configs/lotar/automation.yml into .tasks/DEV/automation.yml
+    checks:
+    - command: 'scratch tasks dir: untag live-pending refused by ''Live tag stays'', allowed with live-closing'
+      result: passed
+    - command: grep -c 'Live tag stays' .tasks/DEV/automation.yml (1)
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: not_run
+      reason: reads the main checkout; the merge agent reruns it
+    - command: npm run lint
+      result: not_run
+      reason: only a .tasks rules file changed (prettier ignores .tasks)
+    next: 'Review, merge, then lotar trust in the main checkout (new run rules: sizes.ts, cycle.ts)'
+  job: job-20261217T181801.054Z-116
+- date: 2026-12-17T18:20:42.616542+00:00
+  author: codex
+  text: |-
+    Review: nothing to review
+
+    - `git log main..HEAD` shows `d3ac54887`. `git diff --name-only main...HEAD` lists only `.tasks/DEV/automation.yml`, so the review job's .tasks-only rule applies. Checks skipped under that rule.
+  job: job-20261217T182018.789Z-117
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25cf3bbc791db64344dfa3fdf6b0de637b6bac8acb1ebeb302df7f310d8ba2
+description: |-
+  ## Found
+  STD-867's check of STD-865 (2026-12-17). lotar is not in standards' `server.serve`, so DEV runs only its own `.tasks/DEV/automation.yml`, not the instance's shared rules. That copy has local edits, so `repos.ts --fix` merges standards' `configs/lotar/automation.yml` only partly: it has "Live step first" but no "Live tag stays" (STD-865), the rule that refuses removing `live-pending` unless live.ts sets `live-closing` or the ticket waits on the owner.
+  - DEV-1318 #14 (2026-12-13): the agent closed the ticket and "removed tags `waits` and `live-pending`" by hand.
+  - DEV-1388 #18 (2026-12-15): the agent removed `live-pending` by hand, then put it back.
+  - Proof: a scratch tasks dir with DEV's `config.yml` and `automation.yml` lets `lotar task edit DEV-1 --untag live-pending` through (lotar 0.16.19); the same with standards' config refuses it with "automation rule 'Live tag stays'".
+  - `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` still lists `[drift:configs/lotar/automation.yml] ... 6 commits behind`.
+
+  ## Check
+  `grep -c "Live tag stays" .tasks/DEV/automation.yml` is 1, and the drift finding is gone.
+
+  ## Done when
+  - [ ] `.tasks/DEV/automation.yml` has every rule of standards' `configs/lotar/automation.yml` it should share, "Live tag stays" included, keeping DEV's own edits.
+  - [ ] Untagging `live-pending` on a DEV ticket without `live-closing` is refused (checked in a scratch tasks dir).
+tags:
+- health
+- small-diff
+custom_fields:
+  finding: drift:configs/lotar/automation.yml
+history:
+- at: 2026-12-17T18:18:00.704735+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1318","DEV-1388"]}'
+- at: 2026-12-17T18:18:00.902052+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T18:18:49.962463+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T18:18:51.239296+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25cf3bbc791db64344dfa3fdf6b0de637b6bac8acb1ebeb302df7f310d8ba2
+- at: 2026-12-17T18:19:50.598022+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, small-diff
+- at: 2026-12-17T18:19:51.047243+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1434"]}'
+- at: 2026-12-17T18:20:00.813275+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1434"]}'
+- at: 2026-12-17T18:20:01.334378+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-530","DEV-926"]}'
+- at: 2026-12-17T18:20:18.624463+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-17T18:20:45.637640+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, review-passed
+- at: 2026-12-17T18:20:50.551343+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, small-diff, review-passed
+    new: health, small-diff
+fix_provider: claude

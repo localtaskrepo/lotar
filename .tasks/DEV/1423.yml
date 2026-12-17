@@ -5,7 +5,7 @@ type: Bug
 reporter: triage
 assignee: '@merge'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-17T08:41:33.207266+00:00
+modified: 2026-12-17T18:14:36.198421+00:00
 relationships:
   depends_on:
   - DEV-1410
@@ -15,6 +15,8 @@ relationships:
   related:
   - DEV-1386
   - DEV-1387
+  - DEV-1340
+  - DEV-1431
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -300,4 +302,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1410"]}'
+- at: 2026-12-17T18:13:50.576525+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340"]}'
+- at: 2026-12-17T18:14:36.198421+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1431"]}'
 fix_provider: claude

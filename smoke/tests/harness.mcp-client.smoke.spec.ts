@@ -1,9 +1,11 @@
+import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import process from 'node:process';
+import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { execa } from 'execa';
 import { fileURLToPath } from 'node:url';
-import { FramedMcpClient, NdjsonMcpClient } from '../helpers/mcp.js';
+import { FramedMcpClient, NdjsonMcpClient, type McpChildProcess } from '../helpers/mcp.js';
 
 const FIXTURE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'helpers', 'fake-mcp-child.mjs');
 
@@ -23,6 +25,20 @@ function spawnFakeFramedClient(flags: readonly string[] = []): FramedMcpClient {
         stderr: 'pipe',
     });
     return new FramedMcpClient(child);
+}
+
+// Node may emit a child's 'exit' before its last stdout bytes arrive (CI, 2026-12-17, DEV-1431): a stand-in child
+// whose events the test orders.
+function exitFirstChild(): { child: McpChildProcess; stdout: PassThrough; node: EventEmitter } {
+    const stdout = new PassThrough();
+    const node = new EventEmitter();
+    const child = Object.assign(Promise.resolve(), {
+        stdin: new PassThrough(),
+        stdout,
+        stderr: new PassThrough(),
+        nodeChildProcess: node,
+    });
+    return { child: child as unknown as McpChildProcess, stdout, node };
 }
 
 async function settledOutcome(client: NdjsonMcpClient): Promise<{ exitCode: number | null; signal: string | null }> {
@@ -196,5 +212,23 @@ describe('MCP framed smoke client (fake child processes)', () => {
         } finally {
             await client.dispose();
         }
+    });
+    it('reads NDJSON output that arrives after the exit event', async () => {
+        const { child, stdout, node } = exitFirstChild();
+        const client = new NdjsonMcpClient(child);
+        const pending = client.awaitResponse(1, 5_000);
+        node.emit('exit', 0, null);
+        stdout.end('{"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n');
+        await expect(pending).resolves.toMatchObject({ result: { ok: true } });
+    });
+
+    it('reads a framed reply that arrives after the exit event', async () => {
+        const { child, stdout, node } = exitFirstChild();
+        const client = new FramedMcpClient(child);
+        const pending = client.readFrame(5_000);
+        node.emit('exit', 0, null);
+        const body = '{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}';
+        stdout.end(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+        await expect(pending).resolves.toMatchObject({ message: { error: { code: -32700 } } });
     });
 });

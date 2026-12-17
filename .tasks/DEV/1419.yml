@@ -4,13 +4,14 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-16T18:17:50.894549+00:00
-modified: 2026-12-16T18:41:38.875950+00:00
+modified: 2026-12-17T18:10:17.933439+00:00
 relationships:
   related:
   - DEV-1397
   - DEV-296
   - DEV-955
   - DEV-1410
+  - DEV-1431
 comments:
 - date: 2026-12-16T18:19:23.742880+00:00
   author: claude
@@ -459,4 +460,9 @@ history:
   - field: tags
     old: health, light, recurring-fix, live-closing
     new: health, light, recurring-fix
+- at: 2026-12-17T18:10:17.933439+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1431"]}'
 fix_provider: claude

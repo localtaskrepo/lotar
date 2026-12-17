@@ -1,11 +1,10 @@
 title: Release v0.17.0
-status: Todo
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
-assignee: mallox
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-17T14:46:14.961983+00:00
+modified: 2026-12-17T18:13:58.584319+00:00
 relationships:
   depends_on:
   - DEV-1412
@@ -30,6 +29,11 @@ relationships:
   - DEV-1401
   - DEV-1420
   - DEV-1418
+  - DEV-1430
+  - DEV-1431
+  - DEV-1386
+  - DEV-1340
+  - DEV-1432
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -37,6 +41,13 @@ comments:
     Opened by the v0.16.19 release (DEV-1406); waits for its first fix.
 
     - A fix job started when this ticket was filed with `@fix`; cancelled it (`job-20261215T180330.719Z-1`, 8 s, no changes): nothing ships yet
+- date: 2026-12-17T18:13:49.042142+00:00
+  author: claude
+  text: |-
+    Blocked on DEV-1412 (tag `waits`), unassigned: nothing to release until DEV-1412 is merged and this Mac runs `lotar-next`.
+
+    - It sat in Todo on mallox with no question, so repo health listed it as parked (DEV-1431)
+    - DEV-1412 waits on the owner's answer to its review question; "Prerequisites done" continues this ticket on `@fix` once it is Done
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
 releases:
@@ -51,6 +62,8 @@ description: |-
   - Bump main to 0.18.0 on this ticket's branch (its merge lands it), close this ticket, check the waiting tickets moved on, then open the next release ticket and record.
 
   Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
+tags:
+- waits
 history:
 - at: 2026-12-15T18:03:30.325642+00:00
   actor: claude
@@ -193,3 +206,45 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1418"]}'
+- at: 2026-12-17T17:51:13.498796+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1430"]}'
+- at: 2026-12-17T18:10:17.933240+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1431"]}'
+- at: 2026-12-17T18:13:47.463636+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-17T18:13:48.085285+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-17T18:13:48.283438+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-17T18:13:50.102992+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1386"]}'
+- at: 2026-12-17T18:13:50.575059+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340"]}'
+- at: 2026-12-17T18:13:58.584319+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1432"]}'

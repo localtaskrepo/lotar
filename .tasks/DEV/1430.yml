@@ -1,17 +1,18 @@
 title: 'Refactor: one rule-firing helper in automation_service.rs'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T17:08:15.510459+00:00
-modified: 2026-12-17T17:35:46.419479+00:00
+modified: 2026-12-17T18:14:36.198773+00:00
 relationships:
   related:
   - DEV-1038
   - DEV-1193
   - DEV-1205
   - DEV-385
+  - DEV-1410
+  - DEV-1431
 comments:
 - date: 2026-12-17T17:25:00.786621+00:00
   author: claude
@@ -72,8 +73,48 @@ comments:
       reason: merge CI runs smoke
     next: Merge checks on CI
   job: job-20261217T172517.648Z-108
+- date: 2026-12-17T17:50:37.699860+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1430` is in `main`.
+
+    - Rebase onto `main` changed nothing (`303114e3bf68`)
+    - Deleting `merge/DEV-1430` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `303114e3bf68`: https://github.com/localtaskrepo/lotar/actions/runs/50115909311
+    - Fast-forwarded `main` to `303114e3bf68`
+    - Amended the pending `.tasks` changes into the merged commit: `8073c03cf61f`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[code-health:2026-W51]`
+  report:
+    commits:
+    - hash: 8073c03cf
+      what: 'DEV-1430 Refactor: one rule-firing helper in automation_service.rs'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50115909311'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50115909311'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50115909311'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-17T17:51:13.364408+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 8073c03cf61fedda16589eac1d5ec14970cd2a3e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A078ada9816d1f4340a05a25aa391bfc449d464556bbc122dd3e01cb2d1c93cf0
+releases:
+- 21
 description: |-
   Found: crates/lotar-agent/src/services/automation_service.rs is 6279 lines (code up to about line 2915, then tests) with 117 commits in 90 days. It has 7 loops over automation.rules().iter().enumerate(). Each one checks matches_rule and cooldown_allows, resolves the action, builds a 7-field AutomationActionContext, calls apply_action, collects rule_failure and calls cooldown_record.
   - Near copies: apply_comment_event (639-677), apply_unblocked_event (769-806) and apply_task_event (810-850).
@@ -144,4 +185,48 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-17T17:50:38.682100+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-17T17:51:12.630961+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T17:51:13.499005+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T17:51:14.029046+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-closing
+- at: 2026-12-17T17:51:15.414322+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T17:51:21.329072+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T17:51:21.746386+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
+- at: 2026-12-17T18:14:36.198773+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1431"]}'
 fix_provider: claude

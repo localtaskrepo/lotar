@@ -1,0 +1,29 @@
+title: 'Check on DEV-1433: Live tag stays holds on DEV, drift stays gone'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-17T18:19:50.837903+00:00
+modified: 2026-12-17T18:20:00.813400+00:00
+due_date: 2026-12-24
+relationships:
+  depends_on:
+  - DEV-1433
+  related:
+  - DEV-1433
+description: |-
+  ## Check
+  - `grep -c 'Live tag stays' .tasks/DEV/automation.yml` is 1 on main.
+  - `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists no `drift:configs/lotar/automation.yml`.
+  - No DEV ticket comment since 2026-12-17 says an agent removed `live-pending` by hand.
+  ## Done when
+  All three hold; else reopen DEV-1433 with the evidence.
+tags:
+- waits
+- health
+history:
+- at: 2026-12-17T18:20:00.813400+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1433"]}'

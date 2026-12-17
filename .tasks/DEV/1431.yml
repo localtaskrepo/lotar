@@ -1,0 +1,177 @@
+title: 'Repo health 2026-12-17: Agent tickets parked without a queue or a question: tickets and 2 more'
+status: Merging
+priority: High
+type: Chore
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T18:10:17.476259+00:00
+modified: 2026-12-17T18:17:08.662215+00:00
+relationships:
+  related:
+  - DEV-1340
+  - DEV-1385
+  - DEV-1386
+  - DEV-1410
+  - DEV-1419
+  - DEV-1432
+  - DEV-1412
+  - DEV-1423
+  - DEV-1430
+comments:
+- date: 2026-12-17T18:14:35.652909+00:00
+  author: claude
+  text: |-
+    All 3 findings fixed: two with ticket edits, CI red with one commit.
+
+    - `parked:tickets` DEV-1410 (Release v0.17.0): now Blocked, tag `waits`, unassigned. It depends on DEV-1412, where the owner's question is still open. Why DEV-1385's fix didn't hold: the release guide opens every next release ticket as Todo on mallox. DEV-1412's branch rewrites those lines, so the guide fix is DEV-1432 (Blocked on DEV-1412)
+    - `stale:tickets` DEV-1386 and DEV-1340: due dates removed. They wait on tickets, not a date: DEV-1423, then DEV-1410, then DEV-1412. Why DEV-1419's fix didn't hold: the 2026-12-16 date was a guess at the next release, and the move to weekly releases pushed the release back
+    - `ci-red` run `50118606674` (DEV-1430): the smoke test `mcp.protocol` "truncated by EOF" failed. The smoke MCP client failed reads on Node's `exit` event, which can fire before the child's last stdout bytes arrive. Fix in `smoke/helpers/mcp.ts`: wait for stdout to end, giving up 1 s after the exit. Tests in `smoke/tests/harness.mcp-client.smoke.spec.ts`
+    - Overlap: no conflict with main (`git merge-tree`)
+    - Not this ticket's: `branch:agent/DEV-1386`, `branch:agent/DEV-1410`, `drift:automation.yml`
+  report:
+    commits:
+    - hash: 16ab3e5c4
+      what: smoke MCP clients wait for stdout to end after the child's exit event, with harness tests
+    checks:
+    - command: npx vitest run --config smoke/vitest.config.ts smoke/tests/harness.mcp-client.smoke.spec.ts
+      result: passed
+      reason: both new tests failed before the fix with the CI error
+    - command: npx vitest run --config smoke/vitest.config.ts smoke/tests/mcp.protocol.smoke.spec.ts
+      result: passed
+      reason: debug binary from 2026-12-15
+    - command: tsc --project smoke/tsconfig.json, oxlint, prettier --check, npm run lint:gates:js
+      result: passed
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: parked and stale gone; ci-red stays until the merge pushes 16ab3e5c4
+    - command: npm run lint (Rust parts), full smoke
+      result: not_run
+      reason: no Rust change; the merge runs the full suites
+    next: 'Merge agent: land 16ab3e5c4; the push''s Quality Assurance run clears ci-red'
+  job: job-20261217T181018.368Z-110
+- date: 2026-12-17T18:16:58.227661+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `16ab3e5c4` against `main` at `8073c03cf`, including related tickets, prior fixes `DEV-1385` and `66ab309f8`, and the weekly release and CI decisions. Merge tree is clean.
+    - CI run `50118606674` failed in the framed client's exit handler. `smoke/helpers/mcp.ts` lets final stdout reach both clients before failing pending reads. Fix-job logs show both new exit-before-output tests failing on the old helper. All 18 tests in the two MCP smoke specs passed here.
+    - `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer reports parked or stale tickets. DEV-1410 waits on DEV-1412, DEV-1386 waits on DEV-1423, and DEV-1340 waits on DEV-1386. DEV-1432 already tracks the release-guide recurrence.
+    - Main CI is still red on `50118606674`. The merge gate and a green run on main remain. No new follow-ups filed.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: MCP harness and protocol smoke specs
+      result: passed
+      reason: 18 tests, existing Dec 15 debug binary
+    - command: npx tsc --project smoke/tsconfig.json --noEmit
+      result: passed
+    - command: targeted oxlint and Prettier
+      result: passed
+    - command: npm run lint:gates:js
+      result: passed
+    - command: full lint and smoke
+      result: not_run
+      reason: merge CI
+    next: Run merge CI, then confirm Quality Assurance is green on main
+  job: job-20261217T181453.362Z-113
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31f06ac348066791bfbbbae33affc584994d750d3980884d29f708110087cdc8
+description: |-
+  3 findings of the daily repo-health run on 2026-12-17 (`repos.ts --report`), in one ticket (owner 2026-11-22, STD-299). Fix each the way its section says; the ticket is done when no check command below lists its finding any more.
+
+  Check them all at once with `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar`: it covers every section, while a section's own command may check only its repo.
+
+  ## Agent tickets parked without a queue or a question: tickets
+
+  1 agent-filed tickets wait in Todo with a person or session, no due date, no question and no agent queue: DEV-1410 (mallox) (lotar show <id>)
+
+  Recurs after DEV-1385 (closed 2026-12-13, no commit reported): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[parked:tickets]` while the problem is there.
+
+  Done when: Each listed ticket is with an agent queue or asks: an agent's work goes back to the fix agent (`lotar assignee <id> @fix` starts the fix job; the rule "Agent tickets: start the fix agent" runs only on creation, so `automation run` refuses it); one only the owner can decide is HelpNeeded on mallox with one question (skill lotar-workflow); one only he does gets tag owner; one waiting for a date gets that due date; one no longer needed is Done or WontDo with a comment. Ask the session or agent named on a ticket before you change it.
+
+  ## CI failing on the default branch: .github/workflows/ci.yml
+
+  Quality Assurance failing on main (gh run list -R localtaskrepo/lotar -b main -w ci.yml)
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[ci-red:.github/workflows/ci.yml]` while the problem is there.
+
+  Done when: The workflow's latest run on the default branch is green.
+
+  ## Tickets out of date: tickets
+
+  2 tickets whose status may be out of date: DEV-1386 (due 2026-12-16); DEV-1340 (due 2026-12-16) (lotar show <id>)
+
+  Recurs after DEV-1419 (closed 2026-12-16, commit `66ab309f8`): read that fix first and why it didn't hold.
+
+  Check: `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists `[stale:tickets]` while the problem is there.
+
+  Done when: Each listed ticket says what is true (skill lotar-workflow): Done with what was finished and the rest in tickets of their own, Todo when nobody works on it, HelpNeeded assigned to the owner with one question, a new due date, or tag recurring for work that comes back. Ask the session or agent named on a ticket before you change it.
+tags:
+- health
+- recurring-fix
+custom_fields:
+  finding: health:2026-12-17
+history:
+- at: 2026-12-17T18:10:17.933852+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1340","DEV-1385","DEV-1386","DEV-1410","DEV-1419"]}'
+- at: 2026-12-17T18:10:18.201299+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T18:10:27.136513+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T18:10:28.706299+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31f06ac348066791bfbbbae33affc584994d750d3980884d29f708110087cdc8
+- at: 2026-12-17T18:13:58.585808+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1432"]}'
+- at: 2026-12-17T18:14:36.199029+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412","DEV-1423","DEV-1430"]}'
+- at: 2026-12-17T18:14:53.165474+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T18:17:02.204526+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, review-passed
+- at: 2026-12-17T18:17:08.662215+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, recurring-fix, review-passed
+    new: health, recurring-fix
+fix_provider: claude

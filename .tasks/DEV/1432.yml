@@ -1,0 +1,42 @@
+title: Release guide opens the next release ticket Todo on mallox, so repo health lists it as parked
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-17T18:13:58.404857+00:00
+modified: 2026-12-17T18:13:58.925232+00:00
+relationships:
+  depends_on:
+  - DEV-1412
+  related:
+  - DEV-1431
+  - DEV-1410
+  - DEV-1347
+  - DEV-1385
+description: |-
+  ## Found
+
+  `docs/release-guide.md` ("Tickets waiting for a release", step 1) and `.github/skills/release/SKILL.md` step 8 open the next release ticket with `--assignee mallox` in Todo. It then waits days with no question, due date or agent queue, and `repos.ts` lists it as `[parked:tickets]`: DEV-1347 (DEV-1385, 2026-12-13) and DEV-1410 (DEV-1431, 2026-12-17).
+
+  Waits for DEV-1412: its branch rewrites both places (weekly stable releases), so a change on main now would conflict.
+
+  ## Fix
+
+  The next release ticket is opened in a state that says what it waits for: with the weekly model, a due date on the planned release day (or Blocked on what it waits for), not Todo on mallox.
+
+  ## Check
+
+  `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` lists no `Release v` ticket under `[parked:tickets]` a day after the next release ticket is opened.
+
+  ## Done when
+
+  - [ ] The guide and the release skill open the next release ticket with a due date or Blocked, never Todo on mallox.
+tags:
+- health
+- waits
+history:
+- at: 2026-12-17T18:13:58.925232+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1347","DEV-1385"]}'

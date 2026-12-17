@@ -4,7 +4,7 @@ priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-13T18:53:38.960262+00:00
-modified: 2026-12-15T18:21:49.059150+00:00
+modified: 2026-12-17T18:18:00.704204+00:00
 due_date: 2026-12-15
 relationships:
   depends_on:
@@ -18,6 +18,7 @@ relationships:
   - DEV-1362
   - DEV-1397
   - DEV-1411
+  - DEV-1433
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:57:02.593746+00:00
@@ -553,4 +554,9 @@ history:
   - field: tags
     old: backend, health, waits, live-closing
     new: backend, health, waits
+- at: 2026-12-17T18:18:00.704204+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1433"]}'
 fix_provider: claude

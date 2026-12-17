@@ -4,8 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-13T18:14:20.140406+00:00
-modified: 2026-12-17T08:19:22.320546+00:00
-due_date: 2026-12-16
+modified: 2026-12-17T18:13:50.101880+00:00
 relationships:
   depends_on:
   - DEV-1390
@@ -24,6 +23,9 @@ relationships:
   - DEV-1397
   - DEV-646
   - DEV-1423
+  - DEV-1431
+  - DEV-1410
+  - DEV-1412
   parent: DEV-1335
 comments:
 - date: 2026-12-13T18:15:35.817039+00:00
@@ -667,6 +669,13 @@ comments:
     - `heap 41041`: 318 MB live heap (it was ~120 MB on 0.16.15), so the rest is fragmentation
     - Idle CPU: not measured. The server had traffic and no request-free hour has been verified yet
     - Cause found and fixed in DEV-1423 (`725940f28`): every `/api/status` call left ~47 MB of agent-log line buffers in its cache
+- date: 2026-12-17T18:13:49.825700+00:00
+  author: claude
+  text: |-
+    Due date 2026-12-16 removed: this waits on tickets, not a date (DEV-1431).
+
+    - Chain: DEV-1423 (fix merged, `725940f28`) waits for release DEV-1410, which waits for DEV-1412 (owner's question open)
+    - Blocked with tag `waits` and open prerequisites; "Prerequisites done" continues it when they close
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad797d6b33fae2cc429f491eeb512ae4ae358320051245e2c1e5e625081965df4
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A108d2a387aa6b207b80ac5b6ce4530c177827bb8fff9345893fc227171d3a59d
@@ -1144,4 +1153,19 @@ history:
   changes:
   - field: assignee
     old: mallox
+- at: 2026-12-17T18:10:17.932162+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1431"]}'
+- at: 2026-12-17T18:13:49.545118+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-16
+- at: 2026-12-17T18:13:50.101880+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410","DEV-1412"]}'
 fix_provider: claude
