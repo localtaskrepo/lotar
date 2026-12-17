@@ -270,10 +270,6 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-12-06T19:01:24.575893+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:01:35.944583+00:00
   actor: claude
   changes:
@@ -283,48 +279,16 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-12-06T19:01:36.579543+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:07:17.821545+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found (chief of staff, 2026-12-06): dyson (agent.hosts.dyson, max_jobs 3) sat idle 12-05 14:39 to 12-06 10:24 while the Mac filled agent.provider_gate.max_parallel_jobs 20 for claude, mostly merge jobs waiting for the check lock (DEV-1076). On 12-06 at 10:30 it ran 2 jobs, with 18 on the Mac.
-
-      Owner 2026-12-06 (chief of staff thread, picker on dyson's share): "We need a separate limit for Dyson".
-
-      Done when: a host's jobs count against that host's own limit (max_jobs, optionally its own per-provider cap) and not against the provider gate's machine-wide count, so the Mac filling the gate never keeps a host idle; documented in the agent docs; a test covers a full Mac gate with a free host slot starting a job on the host. The account-wide usage limits (credit holds) still apply to host jobs.
-    new: |-
-      Found (chief of staff, 2026-12-06): dyson (agent.hosts.dyson, max_jobs 3) sat idle 12-05 14:39 to 12-06 10:24 while the Mac filled agent.provider_gate.max_parallel_jobs 20 for claude, mostly merge jobs waiting for the check lock (DEV-1076). On 12-06 at 10:30 it ran 2 jobs, with 18 on the Mac.
-
-      Owner 2026-12-06 (chief of staff thread, picker on dyson's share): "We need a separate limit for Dyson".
-
-      ## Done when
-
-      - [ ] Jobs running on an agent host (and jobs back from their host that haven't claimed a Mac slot yet) don't count toward `agent.provider_gate.max_parallel_jobs`; they count against the host's `max_jobs`.
-      - [ ] Queue worker: a provider full on the Mac sends the entry to its profile's host when that has room (no Mac provider slot reserved for it); else it waits with the gate reason plus the host's reason (`...; dyson: 2 of max_jobs 2 running`).
-      - [ ] `lotar serve` starts and its in-process queue do the same; a job placed on a host holds no ledger reservation.
-      - [ ] A job back from its host claims a Mac slot only when its provider has a free gate slot here.
-      - [ ] Order when several apply: usage_fallback with a free slot first (unchanged, DEV-1085), then the host, then wait. Usage holds (readings or operator) still hold host jobs.
-      - [ ] Docs: `docs/help/agent.md` (provider gate, agent hosts placement) and `docs/help/config-reference.md`.
-      - [ ] Test: full Mac gate + free host slot starts the job on the host (`dev1101_a_full_provider_gate_starts_the_job_on_a_free_host_slot`).
-      - Not in scope: a per-provider cap per host ("optionally"); `max_jobs` is the host's limit.
+    new: +10 -1 lines
 - at: 2026-12-06T19:07:18.334356+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1085"]}'
-- at: 2026-12-06T19:08:35.028659+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:09:10.017860+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:09:10.255109+00:00
   actor: claude
   changes:
@@ -352,14 +316,6 @@ history:
   - field: tags
     old: fix-retried, review-no-verdict
     new: fix-retried
-- at: 2026-12-06T19:15:40.129970+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:45:58.305561+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:45:58.305584+00:00
   actor: mallox
   changes:
@@ -377,10 +333,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab2efcd2780a6e6cd0e3e4cd5bf9f3fefc7b1d986e6adb3304cae790652e3e49
-- at: 2026-12-06T20:02:22.423004+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:02:22.983124+00:00
   actor: claude
   changes:
@@ -400,10 +352,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1108"]}'
-- at: 2026-12-06T20:04:57.781148+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:04:58.270207+00:00
   actor: claude
   changes:
@@ -427,10 +375,6 @@ history:
   - field: tags
     old: fix-retried, review-passed
     new: fix-retried
-- at: 2026-12-06T20:13:12.067001+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:13:13.368255+00:00
   actor: mallox
   changes:
@@ -442,23 +386,11 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T20:21:57.372634+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:22:37.885982+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1021"]}'
-- at: 2026-12-06T20:47:42.177047+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T20:47:49.804539+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:57:02.212338+00:00
   actor: claude
   changes:

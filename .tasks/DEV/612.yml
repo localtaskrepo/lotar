@@ -229,48 +229,16 @@ history:
   - field: assignee
     old: '@fix'
     new: claude
-- at: 2026-11-16T05:29:25.407255+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T05:47:24.301837+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-602 review.
-
-      ## Found
-      - `unlanded_ticket_branch` in `crates/lotar-lib/src/services/agent_job_service.rs` counts every branch whose *name* a saved job of the ticket logged (`.tasks/@agent-logs`), with no check that the branch is still the one the job worked on.
-      - Done cleanup deletes `t3/<topic>` branches, and T3 Code can give the freed name to another ticket's thread. When the first ticket is reopened, `follow_ticket_work` can point `agent/<ID>` at the other ticket's work (when `agent/<ID>` has none of its own). And `ensure_branch_merged` can then fail a good merge, naming that branch.
-
-      ## Done when
-      - [ ] A logged branch counts only while it still descends from the commit the job logged, or holds a commit whose subject starts with the ticket ID. Otherwise it is skipped.
-      - [ ] A test: a logged `t3/x`, deleted and recreated with another ticket's commit, leaves `agent/<ID>` where it is, and the merge passes.
-    new: |-
-      Found in the DEV-602 review.
-
-      ## Found
-      - `unlanded_ticket_branch` in `crates/lotar-lib/src/services/agent_job_service.rs` (on `agent/DEV-602`, not yet on main) counts every branch whose *name* a saved job of the ticket logged (`.tasks/@agent-logs`), with no check that the branch is still the one the job worked on.
-      - Done cleanup deletes `t3/<topic>` branches, and T3 Code can give the freed name to another ticket's thread. When the first ticket is reopened, `follow_ticket_work` can point `agent/<ID>` at the other ticket's work (when `agent/<ID>` has none of its own). And `ensure_branch_merged` can then fail a good merge, naming that branch.
-      - Builds on DEV-602 (owner 2026-11-15, options picker: "Wait for DEV-602"): start only once DEV-602 is on main.
-
-      ## Done when
-      - [ ] A branch counted only because a saved job logged its name counts only while its tip descends from a `ticket_commit` a job of the ticket logged, or one of its commits missing from the main checkout's branch has a subject that starts with the ticket ID (`DEV-612` followed by a non-alphanumeric character or the end, so `DEV-6120` doesn't match). Otherwise it is skipped. A job that logged no `ticket_commit` relies on the subject check alone.
-      - [ ] `agent/<ID>` itself and branches traced to it (`BranchOwners`) count as before: the check covers logged names only.
-      - [ ] Both callers get it: `follow_ticket_work` leaves `agent/<ID>` where it is, and `ensure_branch_merged` doesn't fail a merge naming the skipped branch.
-      - [ ] A step fails: a git call that can't answer (missing ref, git error) skips the branch, as an unknown owner.
-      - [ ] A test: a logged `t3/x`, deleted and recreated with another ticket's commit, leaves `agent/<ID>` where it is, and the merge passes.
+    new: +6 -2 lines
 - at: 2026-11-16T05:47:24.771771+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-602"]}'
-    new: '{"depends_on":["DEV-602"],"related":["DEV-602"]}'
-- at: 2026-11-16T05:47:33.174499+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"depends_on":["DEV-602"]}'
 - at: 2026-11-16T05:47:34.769856+00:00
   actor: claude
   changes:
@@ -304,10 +272,6 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-16T06:18:08.743956+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T06:19:39.642062+00:00
   actor: claude
   changes:
@@ -322,62 +286,21 @@ history:
   - field: assignee
     old: '@fix-codex'
     new: mallox
-- at: 2026-11-16T06:19:45.364637+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-16T18:40:41.509173+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T22:21:37.644745+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-602 review.
-
-      ## Found
-      - `unlanded_ticket_branch` in `crates/lotar-lib/src/services/agent_job_service.rs` (on `agent/DEV-602`, not yet on main) counts every branch whose *name* a saved job of the ticket logged (`.tasks/@agent-logs`), with no check that the branch is still the one the job worked on.
-      - Done cleanup deletes `t3/<topic>` branches, and T3 Code can give the freed name to another ticket's thread. When the first ticket is reopened, `follow_ticket_work` can point `agent/<ID>` at the other ticket's work (when `agent/<ID>` has none of its own). And `ensure_branch_merged` can then fail a good merge, naming that branch.
-      - Builds on DEV-602 (owner 2026-11-15, options picker: "Wait for DEV-602"): start only once DEV-602 is on main.
-
-      ## Done when
-      - [ ] A branch counted only because a saved job logged its name counts only while its tip descends from a `ticket_commit` a job of the ticket logged, or one of its commits missing from the main checkout's branch has a subject that starts with the ticket ID (`DEV-612` followed by a non-alphanumeric character or the end, so `DEV-6120` doesn't match). Otherwise it is skipped. A job that logged no `ticket_commit` relies on the subject check alone.
-      - [ ] `agent/<ID>` itself and branches traced to it (`BranchOwners`) count as before: the check covers logged names only.
-      - [ ] Both callers get it: `follow_ticket_work` leaves `agent/<ID>` where it is, and `ensure_branch_merged` doesn't fail a merge naming the skipped branch.
-      - [ ] A step fails: a git call that can't answer (missing ref, git error) skips the branch, as an unknown owner.
-      - [ ] A test: a logged `t3/x`, deleted and recreated with another ticket's commit, leaves `agent/<ID>` where it is, and the merge passes.
-    new: |-
-      Found in the DEV-602 review.
-
-      ## Found
-      - `unlanded_ticket_branch` in `crates/lotar-lib/src/services/agent_job_service.rs` (on `agent/DEV-602`, not yet on main) counts every branch whose *name* a saved job of the ticket logged (`.tasks/@agent-logs`), with no check that the branch is still the one the job worked on.
-      - Done cleanup deletes `t3/<topic>` branches, and T3 Code can give the freed name to another ticket's thread. When the first ticket is reopened, `follow_ticket_work` can point `agent/<ID>` at the other ticket's work (when `agent/<ID>` has none of its own). And `ensure_branch_merged` can then fail a good merge, naming that branch.
-      - Builds on DEV-602 (owner 2026-11-15, options picker: "Wait for DEV-602"): start only once DEV-602 is on main.
-
-      ## Done when
-      - [ ] A branch counted only because a saved job logged its name counts only while its tip descends from a `ticket_commit` a job of the ticket logged that the main checkout's branch lacks (a logged commit on main doesn't count: every branch made from main descends from it), or one of its commits missing from the main checkout's branch has a subject that starts with the ticket ID (`DEV-612` followed by a non-alphanumeric character or the end, so `DEV-6120` doesn't match). Otherwise it is skipped. A job that logged no `ticket_commit` relies on the subject check alone.
-      - [ ] `agent/<ID>` itself and branches traced to it (`BranchOwners`) count as before: the check covers logged names only.
-      - [ ] Both callers get it: `follow_ticket_work` leaves `agent/<ID>` where it is, and `ensure_branch_merged` doesn't fail a merge naming the skipped branch.
-      - [ ] A step fails: a git call that can't answer (missing ref, git error) skips the branch, as an unknown owner.
-      - [ ] A test: a logged `t3/x`, deleted and recreated with another ticket's commit, leaves `agent/<ID>` where it is, and the merge passes.
+    new: +1 -1 lines
 - at: 2026-11-16T22:53:23.634860+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-602"],"related":["DEV-602"]}'
-    new: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626"]}'
-- at: 2026-11-16T23:31:03.991893+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-626"]}'
 - at: 2026-11-16T23:31:04.149182+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626"]}'
-    new: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613"]}'
+    new: 'added: {"related":["DEV-613"]}'
 - at: 2026-11-16T23:31:55.012148+00:00
   actor: claude
   changes:
@@ -387,10 +310,6 @@ history:
   - field: assignee
     old: mallox
     new: '@review'
-- at: 2026-11-16T23:32:03.077905+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T00:08:39.818527+00:00
   actor: claude
   changes:
@@ -405,10 +324,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-17T00:08:44.425583+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T00:50:16.083639+00:00
   actor: claude
   changes:
@@ -425,17 +340,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613"]}'
-    new: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631"]}'
+    new: 'added: {"related":["DEV-631"]}'
 - at: 2026-11-17T01:20:29.778726+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af49fe4f4-6b94-429c-9209-8a27127ba5bf
-- at: 2026-11-17T01:28:10.257598+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T01:28:26.542059+00:00
   actor: mallox
   changes:
@@ -455,20 +365,11 @@ history:
   changes:
   - field: assignee
     new: '@merge'
-- at: 2026-11-17T02:12:50.401569+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T02:29:03.484140+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T02:31:28.288197+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631"]}'
-    new: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631","DEV-637"]}'
+    new: 'added: {"related":["DEV-637"]}'
 - at: 2026-11-17T02:32:13.714221+00:00
   actor: mallox
   changes:
@@ -493,18 +394,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631","DEV-637"]}'
-    new: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631","DEV-637","DEV-627"]}'
-- at: 2026-11-17T02:56:18.630612+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-627"]}'
 - at: 2026-11-17T02:57:43.749047+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631","DEV-637","DEV-627"]}'
-    new: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631","DEV-637","DEV-627","DEV-577"]}'
+    new: 'added: {"related":["DEV-577"]}'
 - at: 2026-11-17T02:57:44.007578+00:00
   actor: mallox
   changes:
@@ -515,8 +410,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631","DEV-637","DEV-627","DEV-577"]}'
-    new: '{"depends_on":["DEV-602"],"related":["DEV-602","DEV-626","DEV-613","DEV-631","DEV-637","DEV-627","DEV-577","DEV-635"]}'
+    new: 'added: {"related":["DEV-635"]}'
 - at: 2026-11-17T06:37:37.165956+00:00
   actor: claude
   changes:

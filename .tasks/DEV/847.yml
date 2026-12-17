@@ -159,31 +159,11 @@ history:
   - field: tags
     old: health
     new: health, job-paused
-- at: 2026-11-24T19:42:49.025356+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:42:51.805209+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A52027990c744b9c68f5c0b55ade2e20531d05d0c3315fce63e0fa3c2212eaad8
-- at: 2026-11-24T21:03:07.397228+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:22:31.733140+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:26:21.336956+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:26:29.611761+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:26:39.182724+00:00
   actor: mallox
   changes:
@@ -193,20 +173,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-24T21:26:43.335709+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T08:19:54.296096+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-869"]}'
-- at: 2026-11-25T08:29:02.793265+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-869"]}'
 - at: 2026-11-25T08:44:26.818576+00:00
   actor: mallox
   changes:
@@ -216,10 +187,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-25T21:10:17.365487+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T21:10:17.557269+00:00
   actor: mallox
   changes:
@@ -233,8 +200,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-869"]}'
-    new: '{"related":["DEV-869","DEV-777"]}'
+    new: 'added: {"related":["DEV-777"]}'
 - at: 2026-11-26T17:48:49.656531+00:00
   actor: claude
   changes:

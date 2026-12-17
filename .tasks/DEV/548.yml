@@ -89,8 +89,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-545"]}'
+    new: 'added: {"related":["DEV-545"]}'
 - at: 2026-11-14T23:59:23.533191+00:00
   actor: claude
   changes:
@@ -118,10 +117,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev548-before.ac255f9ce70ed73711987a652ddcef13.png
-- at: 2026-11-15T00:13:52.937975+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:14:01.545204+00:00
   actor: mallox
   changes:
@@ -136,10 +131,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad0b59f77-255b-4f54-acc0-af142a07e13c
-- at: 2026-11-15T00:23:13.164774+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:23:15.157501+00:00
   actor: codex
   changes:
@@ -221,10 +212,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev548-before-light-390.8acaa4aa443e21754e6977a3c35b5200.png
-- at: 2026-11-15T00:32:52.694449+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:33:00.682976+00:00
   actor: mallox
   changes:
@@ -248,10 +235,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-15T01:33:15.355299+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T01:33:26.349688+00:00
   actor: mallox
   changes:
@@ -271,18 +254,12 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-545"]}'
-    new: '{"related":["DEV-545","DEV-555"]}'
-- at: 2026-11-15T05:26:20.012243+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-555"]}'
 - at: 2026-11-15T05:26:20.257498+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-545","DEV-555"]}'
-    new: '{"related":["DEV-545","DEV-555","DEV-549","DEV-556"]}'
+    new: 'added: {"related":["DEV-549","DEV-556"]}'
 - at: 2026-11-15T05:26:20.446456+00:00
   actor: claude
   changes:
@@ -293,8 +270,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-545","DEV-555","DEV-549","DEV-556"]}'
-    new: '{"related":["DEV-545","DEV-555","DEV-549","DEV-556","DEV-558"]}'
+    new: 'added: {"related":["DEV-558"]}'
 - at: 2026-11-15T07:59:21.266937+00:00
   actor: claude
   changes:

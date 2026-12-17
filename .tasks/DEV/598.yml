@@ -135,8 +135,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-593"]}'
+    new: 'added: {"related":["DEV-593"]}'
 - at: 2026-11-16T02:27:03.873575+00:00
   actor: claude
   changes:
@@ -157,30 +156,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found 2026-11-15 in the review of DEV-593.
-
-      DEV-593 saves a job's takeover record as the job starts (`mark_started` in `crates/lotar-lib/src/services/agent_job_service.rs`). Before that, `run_job` sets up the worktree (`prepare_worktree`, `continued_thread_worktree`, git calls that can take seconds) and only then writes the job log (`init_job_log`). A lotar process killed in that gap leaves neither a log nor a record: no worker or `lotar serve` can take the job over, `lotar agent status` doesn't know it, and the ticket keeps its agent assignee with no job, the same symptom as DEV-593.
-
-      ## Done when
-      - [ ] A job whose process is killed during its worktree setup is ended by the next worker or server in that tasks directory (failed, with a reason that names the setup), and its `job_failed` rules run once.
-      - [ ] Or, if that isn't possible: the owner decides how such a ticket is unstuck.
-    new: |-
-      Found 2026-11-15 in the review of DEV-593.
-
-      DEV-593 saves a job's takeover record as the job starts (`mark_started` in `crates/lotar-lib/src/services/agent_job_service.rs`). Before that, `run_job` sets up the worktree (`prepare_worktree`, `continued_thread_worktree`, git calls that can take seconds) and only then writes the job log (`init_job_log`). A lotar process killed in that gap leaves neither a log nor a record: no worker or `lotar serve` can take the job over, `lotar agent status` doesn't know it, and the ticket keeps its agent assignee with no job, the same symptom as DEV-593.
-
-      ## Done when
-      - [ ] A job whose process is killed during its worktree setup is ended by the next worker or server in that tasks directory (failed, with a reason that names the setup), and its `job_failed` rules run once, also when a second worker or server starts later.
-      - [ ] This holds for every runner (t3, other session runners, `command`): a record saved during the setup wins over the runner's own takeover reason, and the takeover starts or resumes no session.
-      - [ ] The taken-over job gets a job log (written then, with what the record knows), so `lotar agent status` and `list-jobs` show it as failed with that reason, not unknown or missing.
-      - [ ] A worktree setup that fails without a kill (agent worktrees on) is logged too: its job log shows the failure.
-      - [ ] A cancel during the setup still ends the job as cancelled; its record is dropped as before.
-      - [ ] Builds on DEV-593 (`d7d4c99a`), which isn't on main yet.
-- at: 2026-11-16T03:13:34.213619+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +6 -2 lines
 - at: 2026-11-16T03:14:01.792822+00:00
   actor: claude
   changes:
@@ -190,16 +166,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-16T03:51:43.583450+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T03:51:44.018426+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-593"]}'
-    new: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605"]}'
+    new: 'added: {"related":["DEV-592","DEV-594","DEV-595","DEV-605"]}'
 - at: 2026-11-16T04:26:31.750112+00:00
   actor: claude
   changes:
@@ -209,12 +180,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605"]}'
-    new: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610"]}'
-- at: 2026-11-16T04:41:02.680693+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-610"]}'
 - at: 2026-11-16T04:41:14.677633+00:00
   actor: claude
   changes:
@@ -224,16 +190,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-16T05:32:51.565446+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T05:32:51.969898+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610"]}'
-    new: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610","DEV-583","DEV-599"]}'
+    new: 'added: {"related":["DEV-583","DEV-599"]}'
 - at: 2026-11-16T05:32:59.400613+00:00
   actor: claude
   changes:
@@ -244,20 +205,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610","DEV-583","DEV-599"]}'
-    new: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610","DEV-583","DEV-599","DEV-611"]}'
+    new: 'added: {"related":["DEV-611"]}'
 - at: 2026-11-16T05:43:32.524131+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610","DEV-583","DEV-599","DEV-611"]}'
-    new: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610","DEV-583","DEV-599","DEV-611","DEV-563"]}'
+    new: 'added: {"related":["DEV-563"]}'
 - at: 2026-11-16T22:53:22.297964+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610","DEV-583","DEV-599","DEV-611","DEV-563"]}'
-    new: '{"related":["DEV-593","DEV-592","DEV-594","DEV-595","DEV-605","DEV-610","DEV-583","DEV-599","DEV-611","DEV-563","DEV-626"]}'
+    new: 'added: {"related":["DEV-626"]}'
 - at: 2026-11-16T23:30:37.742108+00:00
   actor: claude
   changes:

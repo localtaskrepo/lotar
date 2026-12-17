@@ -245,8 +245,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-967"]}'
+    new: 'added: {"related":["DEV-967"]}'
 - at: 2026-12-01T20:44:22.305244+00:00
   actor: codex
   changes:
@@ -256,8 +255,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-967"]}'
-    new: '{"related":["DEV-967","DEV-79"]}'
+    new: 'added: {"related":["DEV-79"]}'
 - at: 2026-12-02T00:01:16.512704+00:00
   actor: claude
   changes:
@@ -288,18 +286,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-967","DEV-79"]}'
-    new: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79"]}'
-- at: 2026-12-02T10:00:55.795912+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"depends_on":["DEV-967"]}'
 - at: 2026-12-02T10:00:56.610920+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79"]}'
-    new: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79","DEV-972"]}'
+    new: 'added: {"related":["DEV-972"]}'
 - at: 2026-12-02T10:01:05.281156+00:00
   actor: claude
   changes:
@@ -315,20 +307,12 @@ history:
   - field: status
     old: Merging
     new: Blocked
-- at: 2026-12-02T10:01:06.126906+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:56:32.193944+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: Merging
-- at: 2026-12-03T16:56:45.325378+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:56:46.519606+00:00
   actor: mallox
   changes:
@@ -338,10 +322,6 @@ history:
   - field: tags
     old: health, agents
     new: health, agents, merge-retried
-- at: 2026-12-03T16:56:46.962968+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:56:49.712466+00:00
   actor: mallox
   changes:
@@ -353,16 +333,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0bb29d5ba24cb4c5b72bde5f7046d2c506e8882231d06d7302a1e92de97ea740
-- at: 2026-12-03T16:59:16.116903+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:59:16.675789+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79","DEV-972"]}'
-    new: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-79","DEV-972","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-12-03T16:59:28.920863+00:00
   actor: mallox
   changes:
@@ -378,10 +353,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
-- at: 2026-12-06T17:57:40.405321+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:22:41.086733+00:00
   actor: claude
   changes:
@@ -400,14 +371,6 @@ history:
   - field: tags
     old: health, agents, merge-retried, review-no-verdict
     new: health, agents, merge-retried
-- at: 2026-12-06T18:53:25.813816+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:12:50.783428+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:12:50.783872+00:00
   actor: triage
   changes:
@@ -431,14 +394,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abb83634808b1f255f964e7319741726577dde06e54f31f611db3e1c7524c56dd
-- at: 2026-12-06T23:17:32.112499+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T23:18:47.924919+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:18:48.460346+00:00
   actor: claude
   changes:
@@ -453,10 +408,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T23:23:02.312392+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:23:03.400859+00:00
   actor: claude
   changes:
@@ -475,10 +426,6 @@ history:
   - field: tags
     old: health, agents, merge-retried, retry-fix, review-passed
     new: health, agents, merge-retried, retry-fix
-- at: 2026-12-06T23:34:21.343206+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:34:22.678946+00:00
   actor: mallox
   changes:
@@ -490,10 +437,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T23:39:57.276891+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:59.328202+00:00
   actor: claude
   changes:

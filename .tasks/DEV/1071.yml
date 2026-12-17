@@ -34,14 +34,6 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-12-05T16:20:30.957562+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-05T17:08:42.733786+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:08:42.791495+00:00
   actor: claude
   changes:

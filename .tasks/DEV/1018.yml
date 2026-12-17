@@ -193,10 +193,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab1ccd3f83a8083ed4b16ae2409e28392219e5f896d890c98ee1e88e52d32754a
-- at: 2026-12-03T16:16:36.520078+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:16:50.743288+00:00
   actor: mallox
   changes:
@@ -212,10 +208,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
-- at: 2026-12-05T18:22:14.294600+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:08:19.605437+00:00
   actor: claude
   changes:
@@ -234,10 +226,6 @@ history:
   - field: tags
     old: health, review-no-verdict
     new: health
-- at: 2026-12-06T18:50:26.273476+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:02:20.237768+00:00
   actor: triage
   changes:
@@ -249,24 +237,12 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-06T19:03:01.210440+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:03:07.313989+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-06T19:03:08.897359+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:03:16.147360+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:03:54.372960+00:00
   actor: triage
   changes:

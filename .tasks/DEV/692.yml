@@ -157,41 +157,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-11-17 in the cos thread, on lotar and T3 performance ("We now have over a thousand items on each of them and we're quickly creating more. I want to make sure we don't run into issues and slow downs"), picked "Slim ticket list API".
-
-      Measured 2026-11-17 against lotar serve 0.15.3 (load ~25): a full ticket list for lotar is 6.75 MB uncompressed (855 tasks, 3284 comments, 11403 history entries), standards 4.3 MB, local 2.3 MB; 0.26-0.32 s server time. In a 50-row page, comments are 472 KB and history 418 KB of ~1 MB: about 90 %. The web view fetches the whole list again after every ticket change. lotar passes 1000 tickets in about 3 days (a second page request); at current growth list time doubles in 1-2 weeks. Raw numbers: the chief of staff's measurement notes (perf/raw.md in its session scratchpad).
-
-      Change:
-      - List and search endpoints return list rows without comments and history (counts instead, where a view shows them); the single-ticket endpoint keeps everything.
-      - Compress API responses (gzip or br when the client accepts it).
-      - After a ticket change event, the web view updates that ticket instead of fetching the whole list.
-
-      Done when: the lotar list response is under 1 MB for all tickets, compressed on the wire, no view loses data it shows today (check list, board, search, timeline), the ticket-changed path refetches one ticket (test), and before/after sizes and times are in a comment.
-    new: |-
-      Owner 2026-11-17 in the cos thread, on lotar and T3 performance ("We now have over a thousand items on each of them and we're quickly creating more. I want to make sure we don't run into issues and slow downs"), picked "Slim ticket list API".
-
-      Measured 2026-11-17 against lotar serve 0.15.3 (load ~25): a full ticket list for lotar is 6.75 MB uncompressed (855 tasks, 3284 comments, 11403 history entries), standards 4.3 MB, local 2.3 MB; 0.26-0.32 s server time. In a 50-row page, comments are 472 KB and history 418 KB of ~1 MB: about 90 %. The web view fetches the whole list again after every ticket change. lotar passes 1000 tickets in about 3 days (a second page request); at current growth list time doubles in 1-2 weeks. Raw numbers: the chief of staff's measurement notes (perf/raw.md in its session scratchpad).
-
-      Change:
-      - List and search endpoints return list rows without comments and history (counts instead, where a view shows them); the single-ticket endpoint keeps everything.
-      - Compress API responses (gzip or br when the client accepts it).
-      - After a ticket change event, the web view updates that ticket instead of fetching the whole list.
-
-      Measured again 2026-11-17 (claude, 859 tasks): without comments and history the rows are still 1.45 MB, 0.8 MB of it descriptions, which no list view shows (only the task panel, which loads the ticket itself). So list rows leave out the description too.
-
-      ## Done when
-
-      - [ ] `GET /api/tasks/list` (list and search, `q=`) rows leave out `comments`, `history` and `description`, and carry `comment_count`, `history_count`, `open_question` (the newest unanswered question, when there is one) and `status_since` (when the task entered its current status: the latest change into it, else created when it never changed status, else the latest status change). `GET /api/tasks/get`, SSE payloads, mutation responses, MCP and CLI keep the full ticket.
-      - [ ] `include=history` on the list puts `history` back in each row (the Insights page uses it: activity, cycle times and trends need every entry). An unknown `include` value is a 400.
-      - [ ] `ids=A,B` on the list answers only those tickets: the ones that match the filter, with `positions` (their index in the full filtered order) and `total` of the full query. More than 100 IDs is a 400.
-      - [ ] The lotar list for all tickets is under 1 MB uncompressed.
-      - [ ] API JSON responses are gzip-compressed when the request's `Accept-Encoding` allows gzip (not `gzip;q=0`), with `Vary: Accept-Encoding`; small bodies (< 1 KB), 304s, HEAD and responses that set their own encoding (attachments) go out as before. br is not added (no new dependency; gzip comes from flate2, already used).
-      - [ ] Web view, after a task created/updated/deleted event (SSE or its own change): the ticket itself comes from the event's DTO or one `GET /api/tasks/get`, and each mounted list asks `list?ids=<that id>` instead of reloading the whole list; a burst of events shares one request per list. Falls back to the full reload when a full reload is running or due, the list was never loaded completely, more than 50 IDs are pending, or the `ids` request fails. Reconnects and the day roll still reload in full (test).
-      - [ ] A list row never wipes data a full ticket in the store holds: a row with the same `modified` keeps the ticket's comments, history and description; the open task panel ignores a row and fetches the full ticket instead of merging a row's missing description (test).
-      - [ ] No view loses data it shows today: task list (open question badge), board (open question, column age rules), search, insights (via `include=history`), calendar, the task panel and its timeline; checked in the browser and by the smoke suite.
-      - [ ] `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help` agree on the new list row.
-      - [ ] Before/after sizes and times for lotar are in a comment; `npm run lint`, `npm test`, `npm run smoke` pass.
+    new: +14 -1 lines
 - at: 2026-11-18T04:03:08.972412+00:00
   actor: claude
   changes:
@@ -313,10 +279,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:before-list-light-390.c2d5544f110bca6b25c2a8d11132609f.png
-- at: 2026-11-18T04:03:32.949630+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T04:03:57.186549+00:00
   actor: claude
   changes:
@@ -335,10 +297,6 @@ history:
   - field: status
     old: Done
     new: Reviewing
-- at: 2026-11-18T04:29:12.381216+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T04:29:20.883325+00:00
   actor: claude
   changes:
@@ -348,10 +306,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T05:09:13.117859+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T05:09:13.273647+00:00
   actor: claude
   changes:

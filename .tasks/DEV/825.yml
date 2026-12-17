@@ -382,8 +382,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-3","DEV-802"]}'
+    new: 'added: {"related":["DEV-3","DEV-802"]}'
 - at: 2026-11-23T04:27:45.661894+00:00
   actor: claude
   changes:
@@ -393,20 +392,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-3","DEV-802"]}'
-    new: '{"related":["DEV-3","DEV-802","DEV-818"]}'
+    new: 'added: {"related":["DEV-818"]}'
 - at: 2026-11-23T04:29:00.730900+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-3","DEV-802","DEV-818"]}'
-    new: '{"related":["DEV-802","DEV-818"]}'
+    old: 'removed: {"related":["DEV-3"]}'
 - at: 2026-11-23T04:30:47.812311+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-818"]}'
-    new: '{"related":["DEV-802"]}'
+    old: 'removed: {"related":["DEV-818"]}'
 - at: 2026-11-23T07:21:08.252866+00:00
   actor: claude
   changes:
@@ -422,45 +418,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found: reviewing DEV-802, `checkout_tops` (`crates/lotar-core/src/utils/git.rs`, new in b7256c744) reads each `.git/worktrees/<name>/gitdir` line as a path and canonicalizes it against the process''s cwd. Git 2.48+ writes it relative to that admin folder when a worktree is added with `--relative-paths` (or `worktree.useRelativePaths=true`), e.g. `../../../../wt/.git`, so that worktree is left out and its ticket IDs can be handed out again. Check: in a scratch repo, `git worktree add --relative-paths -b wt ../wt` and `git worktree add -b wt2 ../wt2`, then `lotar add` in wt and in wt2 (with LOTAR_TASKS_DIR unset): both got DEV-3. lotar''s own agent worktrees use absolute paths, so jobs are not hit today. Done: a relative gitdir line resolves against the admin folder (as `metadata_directory` already does), and the DEV-802 test covers a --relative-paths worktree.'
-    new: |-
-      Found: reviewing DEV-802, `checkout_tops` (`crates/lotar-core/src/utils/git.rs`, new in b7256c744) reads each `.git/worktrees/<name>/gitdir` line as a path and canonicalizes it against the process's cwd. Git 2.48+ writes it relative to that admin folder when a worktree is added with `--relative-paths` (or `worktree.useRelativePaths=true`), e.g. `../../../../wt/.git`, so that worktree is left out and its ticket IDs can be handed out again. Check: in a scratch repo, `git worktree add --relative-paths -b wt ../wt` and `git worktree add -b wt2 ../wt2`, then `lotar add` in wt and in wt2 (with LOTAR_TASKS_DIR unset): both got DEV-3. lotar's own agent worktrees use absolute paths, so jobs are not hit today. Done: a relative gitdir line resolves against the admin folder (as `metadata_directory` already does), and the DEV-802 test covers a --relative-paths worktree.
-
-      ## Done when
-
-      - [ ] `checkout_tops` resolves a relative `gitdir` line against its admin folder (`.git/worktrees/<name>/`), the way `metadata_directory` does; an absolute line works as before.
-      - [ ] The result does not depend on the process's cwd.
-      - [ ] A `gitdir` line that is empty, unreadable or points at a folder that no longer exists still leaves that worktree out (no error, no panic); the other checkouts still count.
-      - [ ] `checkouts_of_one_repository_get_distinct_ids` (`crates/lotar-lib/tests/dev270_task_numbers_test.rs`) adds a worktree made with `git worktree add --relative-paths`, and `lotar add` there and in an absolute-path worktree gets distinct IDs. Git older than 2.48 (no `--relative-paths`): the test writes the relative `gitdir` line itself, so it runs everywhere.
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
+    new: +8 -0 lines
 - at: 2026-11-23T07:24:35.758433+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found: reviewing DEV-802, `checkout_tops` (`crates/lotar-core/src/utils/git.rs`, new in b7256c744) reads each `.git/worktrees/<name>/gitdir` line as a path and canonicalizes it against the process's cwd. Git 2.48+ writes it relative to that admin folder when a worktree is added with `--relative-paths` (or `worktree.useRelativePaths=true`), e.g. `../../../../wt/.git`, so that worktree is left out and its ticket IDs can be handed out again. Check: in a scratch repo, `git worktree add --relative-paths -b wt ../wt` and `git worktree add -b wt2 ../wt2`, then `lotar add` in wt and in wt2 (with LOTAR_TASKS_DIR unset): both got DEV-3. lotar's own agent worktrees use absolute paths, so jobs are not hit today. Done: a relative gitdir line resolves against the admin folder (as `metadata_directory` already does), and the DEV-802 test covers a --relative-paths worktree.
-
-      ## Done when
-
-      - [ ] `checkout_tops` resolves a relative `gitdir` line against its admin folder (`.git/worktrees/<name>/`), the way `metadata_directory` does; an absolute line works as before.
-      - [ ] The result does not depend on the process's cwd.
-      - [ ] A `gitdir` line that is empty, unreadable or points at a folder that no longer exists still leaves that worktree out (no error, no panic); the other checkouts still count.
-      - [ ] `checkouts_of_one_repository_get_distinct_ids` (`crates/lotar-lib/tests/dev270_task_numbers_test.rs`) adds a worktree made with `git worktree add --relative-paths`, and `lotar add` there and in an absolute-path worktree gets distinct IDs. Git older than 2.48 (no `--relative-paths`): the test writes the relative `gitdir` line itself, so it runs everywhere.
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
-    new: |-
-      Found: reviewing DEV-802, `checkout_tops` (`crates/lotar-core/src/utils/git.rs`, new in b7256c744) reads each `.git/worktrees/<name>/gitdir` line as a path and canonicalizes it against the process's cwd. Git 2.48+ writes it relative to that admin folder when a worktree is added with `--relative-paths` (or `worktree.useRelativePaths=true`), e.g. `../../../../wt/.git`, so that worktree is left out and its ticket IDs can be handed out again. Check: in a scratch repo, `git worktree add --relative-paths -b wt ../wt` and `git worktree add -b wt2 ../wt2`, then `lotar add` in wt and in wt2 (with LOTAR_TASKS_DIR unset): both got DEV-3. lotar's own agent worktrees use absolute paths, so jobs are not hit today. Done: a relative gitdir line resolves against the admin folder (as `metadata_directory` already does), and the DEV-802 test covers a --relative-paths worktree.
-
-      ## Done when
-
-      - [ ] `checkout_tops` resolves a relative `gitdir` line against its admin folder (`.git/worktrees/<name>/`), the way `metadata_directory` does; an absolute line works as before.
-      - [ ] The result does not depend on the process's cwd.
-      - [ ] A `gitdir` line that is empty, unreadable or points at a folder that no longer exists still leaves that worktree out (no error, no panic); the other checkouts still count.
-      - [ ] `checkouts_of_one_repository_get_distinct_ids` (`crates/lotar-lib/tests/dev270_task_numbers_test.rs`) adds a worktree made with `git worktree add --relative-paths` (git 2.48+, as on the CI runners); `lotar add` there and then in the absolute-path worktree get distinct IDs. A unit test in `dev73_git_metadata_cases.rs` writes relative, absolute, empty and dangling `gitdir` lines by hand, so the parsing is covered without git.
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
-- at: 2026-11-23T07:49:27.544311+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +1 -1 lines
 - at: 2026-11-23T07:50:14.034309+00:00
   actor: claude
   changes:
@@ -476,32 +439,21 @@ history:
   - field: tags
     old: health
     new: health, job-paused
-- at: 2026-11-23T09:17:44.355413+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:09:50.290556+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802"]}'
-    new: '{"related":["DEV-802","DEV-833"]}'
+    new: 'added: {"related":["DEV-833"]}'
 - at: 2026-11-24T18:56:52.373766+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-833"]}'
-    new: '{"related":["DEV-802","DEV-833","DEV-845"]}'
-- at: 2026-11-24T18:57:03.402700+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-845"]}'
 - at: 2026-11-24T18:57:03.642248+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-833","DEV-845"]}'
-    new: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654"]}'
+    new: 'added: {"related":["DEV-5","DEV-654"]}'
 - at: 2026-11-24T18:57:13.904078+00:00
   actor: mallox
   changes:
@@ -511,30 +463,16 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-24T19:45:20.885822+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:52:40.453801+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:04:04.379675+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654"]}'
-    new: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801"]}'
-- at: 2026-11-24T22:39:03.992790+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-24T22:39:04.273200+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801"]}'
-    new: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768"]}'
+    new: 'added: {"related":["DEV-767","DEV-768"]}'
 - at: 2026-11-24T22:39:13.559084+00:00
   actor: mallox
   changes:
@@ -550,10 +488,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-25T05:36:11.415578+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-25T05:36:12.394630+00:00
   actor: mallox
   changes:
@@ -580,35 +514,21 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-11-25T17:06:56.323578+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T17:07:10.393156+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:07:11.043477+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768"]}'
-    new: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768","DEV-789"]}'
+    new: 'added: {"related":["DEV-789"]}'
 - at: 2026-11-26T01:01:23.613751+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A82adc9f2c69d8345b461a52f391213e96b97bf88d19728c98d78c39fe0aa27a5
-- at: 2026-11-26T01:03:36.228330+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:03:36.486561+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768","DEV-789"]}'
-    new: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768","DEV-789","DEV-812"]}'
+    new: 'added: {"related":["DEV-812"]}'
 - at: 2026-11-26T01:03:43.942369+00:00
   actor: mallox
   changes:
@@ -618,16 +538,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-claude'
-- at: 2026-11-26T05:07:31.727350+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T05:07:32.139706+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768","DEV-789","DEV-812"]}'
-    new: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768","DEV-789","DEV-812","DEV-6"]}'
+    new: 'added: {"related":["DEV-6"]}'
 - at: 2026-11-26T05:07:41.086705+00:00
   actor: mallox
   changes:
@@ -637,10 +552,6 @@ history:
   - field: assignee
     old: '@review-claude'
     new: '@merge'
-- at: 2026-11-26T16:01:32.114479+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T16:55:24.692401+00:00
   actor: claude
   changes:
@@ -653,14 +564,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-26T16:55:26.799566+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-26T16:55:45.403769+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-26T16:55:46.072927+00:00
   actor: triage
   changes:
@@ -678,25 +581,16 @@ history:
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-11-26T18:58:32.735505+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T18:58:33.781007+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A57b5b78fa0f5ca3535da35b47c472f5e28b7449f95244be1abb3506c857d71c3
-- at: 2026-11-26T18:59:28.651491+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T18:59:29.081516+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768","DEV-789","DEV-812","DEV-6"]}'
-    new: '{"related":["DEV-802","DEV-833","DEV-845","DEV-5","DEV-654","DEV-801","DEV-767","DEV-768","DEV-789","DEV-812","DEV-6","DEV-882","DEV-883"]}'
+    new: 'added: {"related":["DEV-882","DEV-883"]}'
 - at: 2026-11-26T18:59:36.745018+00:00
   actor: claude
   changes:

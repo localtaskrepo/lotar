@@ -33,19 +33,11 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-26T17:02:46.798342+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-26T17:38:26.782881+00:00
   actor: mallox
   changes:
   - field: description
-    new: Agent jobs failed or could not edit files with the current CLIs. Verified live with claude 2.1.308, codex-cli 0.163.0 and copilot 1.0.69; Gemini from its headless docs (not installed).
-- at: 2026-10-26T17:38:40.558217+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +1 -0 lines
 - at: 2026-10-26T17:38:40.588539+00:00
   actor: mallox
   changes:

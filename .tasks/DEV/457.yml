@@ -40,8 +40,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-378"]}'
+    new: 'added: {"related":["DEV-378"]}'
 - at: 2026-11-13T08:17:42.656419+00:00
   actor: claude
   changes:
@@ -58,10 +57,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab797b477-6db8-4bb4-b900-53508191d0f3
-- at: 2026-11-13T08:27:15.144528+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T08:46:35.071329+00:00
   actor: claude
   changes:
@@ -71,10 +66,6 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-11-13T08:46:58.100310+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-13T08:47:28.630016+00:00
   actor: claude
   changes:

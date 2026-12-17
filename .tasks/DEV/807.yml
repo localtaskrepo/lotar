@@ -276,8 +276,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-767"]}'
+    new: 'added: {"related":["DEV-767"]}'
 - at: 2026-11-22T20:45:59.734042+00:00
   actor: claude
   changes:
@@ -298,42 +297,18 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-767 review (f384ce022).
-
-      `view/components/AgentRunInputs.vue` sets `loaded = true` after a load that returns `inputs: null`, so `toggle()` never loads again. Open the button on a queued job, or a running job still in its worktree setup: it says "Not recorded for this job" until the page reloads, also after the first turn has written its `run_inputs` line.
-
-      Fix: count a `null` result as not loaded while the job hasn't ended (or reload on every open while it runs). Add a Vitest that opens it with `null`, then with a record.
-    new: |-
-      Found in the DEV-767 review (f384ce022).
-
-      `view/components/AgentRunInputs.vue` sets `loaded = true` after a load that returns `inputs: null`, so `toggle()` never loads again. Open the button on a queued job, or a running job still in its worktree setup: it says "Not recorded for this job" until the page reloads, also after the first turn has written its `run_inputs` line.
-
-      Fix: count a `null` result as not loaded while the job hasn't ended (or reload on every open while it runs). Add a Vitest that opens it with `null`, then with a record.
-
-      ## Done when
-
-      - [ ] Opening Instructions after a load that returned `inputs: null` fetches again; a returned record is cached and not fetched again on the next open.
-      - [ ] While a fetch runs, a second open doesn't start another one.
-      - [ ] A failed fetch shows its error and the next open retries (unchanged).
-      - [ ] `view/__tests__/AgentRunInputs.spec.ts`: open with `null` → "Not recorded for this job"; close, reopen with a record → the record shows; reopen → no third fetch.
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
+    new: +8 -0 lines
 - at: 2026-11-23T02:11:22.427897+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-767"]}'
-    new: '{"depends_on":["DEV-767"],"related":["DEV-767"]}'
+    new: 'added: {"depends_on":["DEV-767"]}'
 - at: 2026-11-23T02:11:22.881306+00:00
   actor: claude
   changes:
   - field: tags
     old: agent, ui
     new: agent, ui, waits
-- at: 2026-11-23T02:11:22.927857+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T02:11:32.849364+00:00
   actor: claude
   changes:
@@ -346,10 +321,6 @@ history:
   - field: tags
     old: agent, ui, waits
     new: agent, ui
-- at: 2026-11-24T19:37:17.332546+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:42:44.945894+00:00
   actor: mallox
   changes:
@@ -367,31 +338,11 @@ history:
   - field: tags
     old: agent, ui
     new: agent, ui, job-paused
-- at: 2026-11-24T19:42:48.564286+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:42:50.843331+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2539ee495d3758c2c4a5daf352bfd68a640cbedf86653ba173c8084f6ffe746
-- at: 2026-11-24T21:18:35.870839+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:18:42.086518+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:18:45.814251+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:20:27.810229+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:20:52.657314+00:00
   actor: mallox
   changes:
@@ -420,14 +371,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-24T21:57:49.523533+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T22:07:35.034111+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:07:35.551104+00:00
   actor: claude
   changes:
@@ -514,10 +457,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:DEV-807-after-light-390.1cfb0a58d0c6ce5279598c459e4ed39c.png
-- at: 2026-11-24T23:00:06.911431+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T23:00:13.623315+00:00
   actor: mallox
   changes:
@@ -527,10 +466,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T03:11:06.033643+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T03:11:12.638807+00:00
   actor: mallox
   changes:
@@ -540,20 +475,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-25T06:50:11.501966+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T07:57:31.573221+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T07:57:31.824211+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-767"],"related":["DEV-767"]}'
-    new: '{"depends_on":["DEV-767"],"related":["DEV-767","DEV-809"]}'
+    new: 'added: {"related":["DEV-809"]}'
 - at: 2026-11-25T07:57:40.412527+00:00
   actor: mallox
   changes:
@@ -563,16 +489,11 @@ history:
   - field: tags
     old: agent, ui, job-paused, review-returned
     new: agent, ui
-- at: 2026-11-25T12:25:29.396915+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T19:54:07.279881+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-767"],"related":["DEV-767","DEV-809"]}'
-    new: '{"depends_on":["DEV-767"],"related":["DEV-767","DEV-809","DEV-769"]}'
+    new: 'added: {"related":["DEV-769"]}'
 - at: 2026-11-26T17:48:48.275672+00:00
   actor: claude
   changes:

@@ -32,14 +32,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Let a run choose the model and reasoning effort, and apply the profile settings that are parsed but ignored today.
-
-      - Profile fields `model` and `effort`, mapped per runner: claude --model/--effort, codex -m / -c model_reasoning_effort=, copilot --model/--effort, gemini -m (no effort flag).
-      - Overrides from the places that start a job: `lotar agent run --model --effort`, the REST/MCP job request, queue entries, the Agents UI, and automation actions that hand a ticket to an agent (e.g. per-phase model in a pipeline).
-      - Wire `tools` (allowed/denied → claude --allowedTools/--disallowedTools, copilot --allow-tool/--deny-tool) and `mcp` (servers, including LoTaR's own MCP server) into the runner command.
-      - Consider max turns / budget limits and recording usage and cost from the result events (claude total_cost_usd, codex usage, copilot usage).
-      - REST shape changes need api_types.rs, view/api/types.ts, openapi.json and help docs to agree.
+    new: +7 -0 lines
 - at: 2026-10-26T17:40:28.389556+00:00
   actor: mallox
   changes:
@@ -48,14 +41,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-26T17:40:28.441271+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-26T18:16:17.634020+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-26T18:16:17.675904+00:00
   actor: mallox
   changes:
@@ -66,5 +51,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-576"]}'
+    new: 'added: {"related":["DEV-576"]}'

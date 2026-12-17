@@ -370,8 +370,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-729","DEV-732"]}'
+    new: 'added: {"related":["DEV-729","DEV-732"]}'
 - at: 2026-11-20T23:08:35.533226+00:00
   actor: claude
   changes:
@@ -392,71 +391,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      A T3 Code job thread that lotar leaves active is never settled later. On 2026-11-20 the owner saw 43 unsettled threads and asked whether they needed him. 33 of them were leftovers: 21 from failed or cancelled jobs, 2 from jobs that ended while the ticket was HelpNeeded, and the rest from jobs that ran before auto-settle existed. Most of those tickets are Done by now. The owner chose this fix on 2026-11-20 ("Settle + file lotar fix").
-
-      ## Context
-
-      - `settle_t3_thread` (crates/lotar-agent/src/services/agent_job_service.rs:5529) runs only when a job completes. Per docs/help/agent.md:179, the thread stays active when the job failed or was cancelled, or when the ticket waits for a person. That is right at the time, but nothing settles those threads afterwards.
-      - Examples:
-        - DEV-732: failed jobs job-20261120T134548.567Z-11 and job-20261120T142256.382Z-15 (DEV-729) left threads b70b2201… and f878a77d… active. Later DEV-732 jobs settled their own threads, and the ticket is Done.
-        - STD-262 (job-20261120T101421.894Z-1) and FND-24 (job-20261120T180657.811Z-1) were HelpNeeded at job end and are Done now.
-      - Agents can't clear these threads by hand. `t3_thread_organize settle` on a full-access `mcp:launch:` thread is refused with `runtime_mode_escalation_denied`, so only lotar (through `harnessmux::backend::t3::settle`) or the owner can settle them.
-
-      ## Plan
-
-      1. Record each t3 job's thread whether or not it was settled. The job's harnessmux session already holds it.
-      2. Settle every thread of a ticket that lotar kept active when either of these happens:
-         - a later job on the same ticket completes and settles its own thread;
-         - the ticket reaches a done state (Done, WontDo, or the project's done statuses), whichever way it got there (agent, owner, web UI, CLI).
-         In both cases skip a thread whose run is still going, and log `Settled the T3 Code thread <link>` in the job it belongs to, or in the ticket's history.
-      3. Catch-up: the same check runs once on `lotar serve` start, or on `lotar agent worktree cleanup`, so leftovers from before this change get cleared.
-      4. Tests: a failed job's thread is settled once a later job completes; a HelpNeeded thread is settled once the ticket is Done; a running thread is left alone.
-      5. Update docs/help/agent.md:179.
-
-      ## Done when
-
-      - [ ] Kept threads are settled after a later successful job or a done state, with tests
-      - [ ] The catch-up clears today's leftovers on the owner's machine (the T3 sidebar shows only threads that still need someone)
-      - [ ] docs/help/agent.md says so
-    new: |-
-      A T3 Code job thread that lotar leaves active is never settled later. On 2026-11-20 the owner saw 43 unsettled threads and asked whether they needed him. 33 of them were leftovers: 21 from failed or cancelled jobs, 2 from jobs that ended while the ticket was HelpNeeded, and the rest from jobs that ran before auto-settle existed. Most of those tickets are Done by now. The owner chose this fix on 2026-11-20 ("Settle + file lotar fix").
-
-      ## Context
-
-      - `settle_t3_thread` (crates/lotar-agent/src/services/agent_job_service.rs:5529) runs only when a job completes. Per docs/help/agent.md:179, the thread stays active when the job failed or was cancelled, or when the ticket waits for a person. That is right at the time, but nothing settles those threads afterwards.
-      - Examples:
-        - DEV-732: failed jobs job-20261120T134548.567Z-11 and job-20261120T142256.382Z-15 (DEV-729) left threads b70b2201… and f878a77d… active. Later DEV-732 jobs settled their own threads, and the ticket is Done.
-        - STD-262 (job-20261120T101421.894Z-1) and FND-24 (job-20261120T180657.811Z-1) were HelpNeeded at job end and are Done now.
-      - Agents can't clear these threads by hand. `t3_thread_organize settle` on a full-access `mcp:launch:` thread is refused with `runtime_mode_escalation_denied`, so only lotar (through `harnessmux::backend::t3::settle`) or the owner can settle them.
-
-      ## Plan
-
-      1. Record each t3 job's thread whether or not it was settled. The job's harnessmux session already holds it.
-      2. Settle every thread of a ticket that lotar kept active when either of these happens:
-         - a later job on the same ticket completes and settles its own thread;
-         - the ticket reaches a done state (Done, WontDo, or the project's done statuses), whichever way it got there (agent, owner, web UI, CLI).
-         In both cases skip a thread whose run is still going, and log `Settled the T3 Code thread <link>` in the job it belongs to, or in the ticket's history.
-      3. Catch-up: the same check runs once on `lotar serve` start, or on `lotar agent worktree cleanup`, so leftovers from before this change get cleared.
-      4. Tests: a failed job's thread is settled once a later job completes; a HelpNeeded thread is settled once the ticket is Done; a running thread is left alone.
-      5. Update docs/help/agent.md:179.
-
-      ## Done when
-
-      The rule (one check, three triggers): a kept thread is a ticket's T3 Code thread of an ended t3 job (any outcome, cancelled too) that `t3 thread list` shows unsettled with status `completed`. It is settled when its ticket is in a done state, or when the thread of a later-ended job on the same ticket is settled. A thread whose run still goes or waits (status `running`/`waiting`, or a live harnessmux session follows it) is left alone; so is one with another status (`failed`, `interrupted`): harnessmux refuses to settle those.
-
-      - [ ] Trigger: every job end (after the job settles its own thread), and the scan `lotar serve` and the queue worker already run every 30 seconds (DEV-626), which also runs once at `lotar serve` start: that is the catch-up. A done state reached any way (CLI, web UI, agent) is picked up by the next scan or job end; no hook on status changes.
-      - [ ] Each settle logs `Settled the T3 Code thread <link>` in the newest job that ran the thread. A settle that fails (no harnessmux session, T3 Code refuses) logs `The T3 Code thread <link> was not settled: <reason>` once per process, and the next thread goes on.
-      - [ ] T3 Code can't list its threads: nothing happens, the next scan tries again.
-      - [ ] Tests (fake T3 Code): a failed job's thread is settled once a later job completes; a HelpNeeded job's thread is settled once the ticket is Done; a running thread is left alone.
-      - [ ] docs/help/agent.md (T3 Code threads) says so.
-      - [ ] After the build with this is installed and `lotar serve` restarted, today's leftovers are settled (T3 sidebar shows only threads that still need someone). Checked by the owner or a later job: this job can't install the build.
+    new: +8 -3 lines
 - at: 2026-11-21T00:42:49.653465+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-729","DEV-732"]}'
-    new: '{"related":["DEV-729","DEV-732","DEV-626"]}'
+    new: 'added: {"related":["DEV-626"]}'
 - at: 2026-11-21T00:49:17.134233+00:00
   actor: claude
   changes:
@@ -466,14 +406,6 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-21T00:49:25.895065+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-21T00:53:43.741745+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T01:43:53.464758+00:00
   actor: claude
   changes:
@@ -488,14 +420,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-21T01:44:46.778135+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-21T01:45:15.482058+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-21T01:45:15.482158+00:00
   actor: triage
   changes:
@@ -508,10 +432,6 @@ history:
   - field: tags
     old: fix-retried
     new: fix-retried, retry-fix
-- at: 2026-11-21T01:48:38.236205+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T02:24:07.483575+00:00
   actor: claude
   changes:
@@ -531,24 +451,11 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-21T02:24:13.431939+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-21T03:21:52.867609+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T04:06:21.836321+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-729","DEV-732","DEV-626"]}'
-    new: '{"related":["DEV-729","DEV-732","DEV-626","DEV-754"]}'
-- at: 2026-11-21T04:06:41.817259+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-754"]}'
 - at: 2026-11-21T04:06:52.176625+00:00
   actor: claude
   changes:
@@ -562,18 +469,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-729","DEV-732","DEV-626","DEV-754"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754"]}'
-- at: 2026-11-21T07:24:48.341400+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-754"]}'
 - at: 2026-11-21T09:18:43.905863+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750"]}'
+    new: 'added: {"related":["DEV-750"]}'
 - at: 2026-11-21T09:24:37.955615+00:00
   actor: claude
   changes:
@@ -583,20 +484,12 @@ history:
   - field: tags
     old: fix-retried, retry-fix
     new: fix-retried, retry-fix, merge-retried
-- at: 2026-11-21T09:24:41.373692+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T10:59:24.226477+00:00
   actor: claude
   changes:
   - field: status
     old: Merging
     new: InProgress
-- at: 2026-11-21T14:08:39.722348+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T14:08:57.276309+00:00
   actor: claude
   changes:
@@ -611,14 +504,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-21T14:10:26.412842+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-21T14:10:50.917234+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-21T14:10:50.917289+00:00
   actor: triage
   changes:
@@ -631,10 +516,6 @@ history:
   - field: tags
     old: fix-retried, retry-fix, merge-retried
     new: fix-retried, retry-fix, merge-retried, retry-fable
-- at: 2026-11-21T14:17:47.455181+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T14:17:47.513370+00:00
   actor: claude
   changes:
@@ -656,14 +537,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-21T19:41:40.257811+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761"]}'
+    new: 'added: {"related":["DEV-761"]}'
 - at: 2026-11-21T21:12:05.522924+00:00
   actor: claude
   changes:
@@ -673,29 +552,24 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810"]}'
+    new: 'added: {"related":["DEV-810"]}'
 - at: 2026-11-24T18:56:52.842322+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810","DEV-845"]}'
+    new: 'added: {"related":["DEV-845"]}'
 - at: 2026-11-26T01:25:45.664856+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810","DEV-845"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810","DEV-845","DEV-876"]}'
+    new: 'added: {"related":["DEV-876"]}'
 - at: 2026-11-27T22:28:33.379464+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810","DEV-845","DEV-876"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810","DEV-845","DEV-876","DEV-941"]}'
+    new: 'added: {"related":["DEV-941"]}'
 - at: 2026-11-27T22:42:22.120718+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810","DEV-845","DEV-876","DEV-941"]}'
-    new: '{"blocks":["DEV-754"],"related":["DEV-729","DEV-732","DEV-626","DEV-754","DEV-750","DEV-725","DEV-761","DEV-810","DEV-845","DEV-876","DEV-941","DEV-943"]}'
+    new: 'added: {"related":["DEV-943"]}'

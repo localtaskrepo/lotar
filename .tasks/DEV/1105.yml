@@ -235,10 +235,6 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-12-06T19:35:01.394781+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:35:11.291430+00:00
   actor: claude
   changes:
@@ -248,22 +244,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-12-06T19:35:11.737694+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:37:39.866201+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:38:05.079589+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:46:46.212738+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:46:46.212759+00:00
   actor: mallox
   changes:
@@ -281,10 +261,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad7ce11dc5903ac8340adc83bfa6b158d07b8ebbd4eebf139a21ad4b4eb45f1ab
-- at: 2026-12-06T20:02:44.629740+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:02:57.779736+00:00
   actor: mallox
   changes:
@@ -294,10 +270,6 @@ history:
   - field: assignee
     old: '@fix-fable'
     new: '@review-after-claude'
-- at: 2026-12-06T20:08:10.625420+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:08:11.208892+00:00
   actor: claude
   changes:
@@ -321,10 +293,6 @@ history:
   - field: tags
     old: health, fix-retried, review-passed
     new: health, fix-retried
-- at: 2026-12-06T20:18:27.454846+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:18:28.924814+00:00
   actor: mallox
   changes:
@@ -336,10 +304,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T20:21:24.604650+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:57.244723+00:00
   actor: claude
   changes:

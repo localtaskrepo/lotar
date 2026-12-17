@@ -18,10 +18,6 @@ comments:
   text: 'Outcome: CLI add/task add uses locked coordinated prepared-create transaction, staging project creation/name and auto-members together with the new task, rechecking membership and allocating max-file-ID+1 under locks. Existing CLI validation/defaults/actors/branch inference/projectprefix/adoptedroot/output and single postcommit automation preserved. REST/MCP create untouched; dryrun returns before txn/no dirs/config/task writes; --field=sprint=N remainscustomdata and docs pointreal sprint add. Evidence: independent readonly source review SIGNOFF nointroducedfindings; doc/examples/link review passed. Native regression9 CLI+3 faultcases; adjacent228passed; final lint types/all-target/all-featureClippy-Dwarnings/fmtpassed. Full1275Rustpassed/45actualGitless exclusions,558UIpassed; final freshsmoke213passed/25actualGitskips/53files. First smoke failed with JiraStub get-port probe-and-bind EADDRINUSE; fixed live fixture to bind0 once and reportactualaddress, added8concurrent-owned-fixtures regression; no sleeps/retry/concurrency/budget changes and fullsmoke-green passed. Logs target/sequence-20261006/dev89/. Six directory-picker fixtures updated to ignore internal @sprints namespace (CLI now same txn layout asservice creation). Remaining: noDEV89 blocker, no Git/Windows/unpublishedCI claim. Separate existingCLI edit prerelease-member-write gap filedDEV99Todo, not implemented or foldedintospecifiedsequence. Guidance: no durableinstruction correction; existing port0 policy applied tofixture. No repository Git/indexcommands/commit/push/worktree; no integrationauthorized. Completewithoutwaitingcommit.'
 description: 'DEV-55 follow-up. The ''lotar add'' / ''lotar task add'' handler builds the Task and persists it via StorageOperations directly instead of TaskService::create, so it does not participate in the DEV-55 coordinated transaction. It never writes sprint files (no cross-file partial state), but its auto-populated project config write still precedes the task write and is not rollback-protected if the task write fails. Scope: src/cli/handlers/mod.rs AddHandler; consider converging on TaskService::create or staging its config write in MultiFileTransaction. Also verify whether documenting ''--field=sprint=N'' as the sprint example for ''task add'' is intentional (it stores a custom field, not sprint membership).'
 history:
-- at: 2026-09-11T06:04:13.326112+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-06T16:08:56.310175+00:00
   actor: mallox
   changes:
@@ -30,14 +26,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-06T16:08:56.350350+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-06T16:46:28.542065+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-06T16:46:28.564131+00:00
   actor: mallox
   changes:
@@ -48,5 +36,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-1025"]}'
+    new: 'added: {"related":["DEV-1025"]}'

@@ -21,10 +21,6 @@ description: |-
   Migrated checklist requirements:
   Verify project creation propagates to the intended already-mounted UI surfaces without browser reload. ConfigView refreshes locally, but that alone does not prove global selectors/task creation refresh. Keep NeedsReview and preserve the need for an exact failing-surface reproduction.
 history:
-- at: 2026-09-06T11:21:52.549652+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T11:21:52.567586+00:00
   actor: mallox
   changes:
@@ -37,27 +33,13 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Verify project creation propagates to the intended already-mounted UI surfaces without browser reload. ConfigView refreshes locally, but that alone does not prove global selectors/task creation refresh. Keep NeedsReview and preserve the need for an exact failing-surface reproduction.
-- at: 2026-09-06T13:12:54.221855+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-09-11T04:40:56.042538+00:00
   actor: mallox
   changes:
   - field: status
     old: NeedsReview
     new: InProgress
-- at: 2026-09-11T04:41:27.898966+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-11T04:44:53.152127+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-11T04:44:53.171857+00:00
   actor: mallox
   changes:

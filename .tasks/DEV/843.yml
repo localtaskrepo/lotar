@@ -288,8 +288,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-786","DEV-818"]}'
+    new: 'added: {"related":["DEV-786","DEV-818"]}'
 - at: 2026-11-24T17:22:39.562892+00:00
   actor: claude
   changes:
@@ -312,10 +311,6 @@ history:
   - field: tags
     old: agent
     new: agent, job-paused
-- at: 2026-11-24T19:18:18.982167+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:18:20.902227+00:00
   actor: mallox
   changes:
@@ -325,51 +320,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-818 review. On 2026-11-22 a review job's scratch lotar add created DEV-818 'Example ticket for the Agents page' (assignee @fix, 22:42Z) in the real backlog and hard-deleted it. At 22:45Z the finding ticket got the same ID DEV-818 and was also assigned @fix. The fix job that started 2026-11-23 04:32Z (job-20261123T043208.499Z-57) got the prompt 'Work ticket DEV-818 ("Example ticket for the Agents page")' and the order to commit as 'DEV-818 Example ticket for the Agents page'. So commit 4cf6a8cd7 carries the deleted ticket's title.
-
-      ## Check
-      - .tasks/DEV/DEV-818.context, first user message: the old title.
-      - .tasks/@agent-logs/job-20261122T220133.344Z-22.jsonl: the deleted ticket with that title.
-      - Likely cause: the queue entry from 22:42Z kept its rendered prompt (DEV-786: entries keep their prompt) when the ticket was deleted and the ID reused. Not confirmed in code.
-
-      ## Done when
-      - [ ] Hard-deleting a ticket drops its queued jobs (or a job checks that its ticket is the one it was queued for), with a test.
-      - [ ] A job's prompt shows the ticket's current title, not the one it had at enqueue, with a test.
-    new: |-
-      Found in the DEV-818 review. On 2026-11-22 a review job's scratch lotar add created DEV-818 'Example ticket for the Agents page' (assignee @fix, 22:42Z) in the real backlog and hard-deleted it. At 22:45Z the finding ticket got the same ID DEV-818 and was also assigned @fix. The fix job that started 2026-11-23 04:32Z (job-20261123T043208.499Z-57) got the prompt 'Work ticket DEV-818 ("Example ticket for the Agents page")' and the order to commit as 'DEV-818 Example ticket for the Agents page'. So commit 4cf6a8cd7 carries the deleted ticket's title.
-
-      ## Check
-      - .tasks/DEV/DEV-818.context, first user message: the old title.
-      - .tasks/@agent-logs/job-20261122T220133.344Z-22.jsonl: the deleted ticket with that title.
-      - Likely cause: the queue entry from 22:42Z kept its rendered prompt (DEV-786: entries keep their prompt) when the ticket was deleted and the ID reused. Not confirmed in code.
-
-      ## Done when
-      - [ ] A queue entry remembers when its ticket was created (`ticket_created`). Entries queued before this change have none and are not checked.
-      - [ ] Queueing a job for a ticket whose entry (same ID, same profile) belongs to an earlier, deleted ticket replaces that entry: the new ticket's job is queued, with the new rule's prompt and settings. Test.
-      - [ ] When the worker takes an entry whose ticket no longer exists, or exists with another created time, it drops the entry without starting a job and without spending retries; it says so on stderr and, when a ticket with that ID exists, in an automation comment on it. Test.
-      - [ ] A parked entry (waiting for prerequisites) keeps its `ticket_created` when it moves back to the queue.
-      - [ ] A rule's `agent.prompt` fills in event values (`comment.*`, `previous.*`, `unblocked.*`, `agent.*`) when the rule fires, but `${{ticket.*}}` values when the job starts, from the ticket as it is then. So a queued job's prompt shows the ticket's current title. Test: queue, rename the ticket, start: the prompt has the new title.
-      - [ ] A prompt with no `${{ticket.*}}` placeholders starts unchanged; a value filled in at the rule (e.g. a comment's text) is not expanded a second time except for `${{ticket.*}}` it contains.
-      - [ ] Docs on the rule's `prompt` say when ticket values are filled in.
-- at: 2026-11-24T21:18:26.092251+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +7 -2 lines
 - at: 2026-11-24T21:18:26.877339+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-786","DEV-818"]}'
-    new: '{"related":["DEV-786","DEV-818","DEV-833"]}'
-- at: 2026-11-24T21:22:11.194180+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:22:29.055632+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-833"]}'
 - at: 2026-11-24T21:22:47.884682+00:00
   actor: mallox
   changes:
@@ -379,26 +335,6 @@ history:
   - field: tags
     old: agent, job-paused
     new: agent, job-paused, fix-retried
-- at: 2026-11-24T21:23:02.773051+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:35:32.137108+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:42:01.171567+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:50:01.597365+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:50:19.669740+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:21:34.484759+00:00
   actor: claude
   changes:
@@ -412,10 +348,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-claude'
-- at: 2026-11-25T12:36:17.573665+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:36:27.120185+00:00
   actor: mallox
   changes:
@@ -425,20 +357,11 @@ history:
   - field: assignee
     old: '@review-claude'
     new: '@merge'
-- at: 2026-11-26T00:03:57.399835+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T00:04:41.360122+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T00:04:41.911659+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-786","DEV-818","DEV-833"]}'
-    new: '{"related":["DEV-786","DEV-818","DEV-833","DEV-845"]}'
+    new: 'added: {"related":["DEV-845"]}'
 - at: 2026-11-26T00:04:49.719890+00:00
   actor: mallox
   changes:
@@ -454,10 +377,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-26T06:59:11.701066+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-26T06:59:12.294681+00:00
   actor: mallox
   changes:
@@ -470,25 +389,16 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-26T16:57:48.665493+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:32:58.786081+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A35620d562edee7ad67d0a936a157ef093b4d1e4ccf1881314d2ec132cc560c8e
-- at: 2026-11-26T19:38:06.572783+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:38:06.847665+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-786","DEV-818","DEV-833","DEV-845"]}'
-    new: '{"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837"]}'
+    new: 'added: {"related":["DEV-837"]}'
 - at: 2026-11-26T19:38:17.158912+00:00
   actor: claude
   changes:
@@ -504,20 +414,11 @@ history:
   - field: tags
     old: agent
     new: agent, job-paused
-- at: 2026-11-26T21:07:48.008069+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:42:25.558022+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:42:25.833673+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837"]}'
-    new: '{"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905"]}'
+    new: 'added: {"related":["DEV-860","DEV-870","DEV-887","DEV-905"]}'
 - at: 2026-11-26T23:42:26.212661+00:00
   actor: claude
   changes:
@@ -544,10 +445,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A22fcbd3003e3ed02f21517996974047fdadfcec50f1b94121397bb5e48805f42
-- at: 2026-11-27T01:27:47.645620+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T01:27:56.279626+00:00
   actor: claude
   changes:
@@ -561,12 +458,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905"]}'
-    new: '{"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923"]}'
-- at: 2026-11-27T04:03:23.510709+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-923"]}'
 - at: 2026-11-27T04:03:33.455392+00:00
   actor: claude
   changes:
@@ -580,32 +472,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923"]}'
-    new: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923"]}'
+    new: 'added: {"blocks":["DEV-923"]}'
 - at: 2026-11-27T09:23:50.830031+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923"]}'
-    new: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909"]}'
-- at: 2026-11-27T09:23:51.061812+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-909"]}'
 - at: 2026-11-27T09:23:51.356164+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909"]}'
-    new: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909","DEV-913"]}'
-- at: 2026-11-27T09:41:45.892808+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T09:42:04.931198+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-913"]}'
 - at: 2026-11-27T09:42:11.441103+00:00
   actor: claude
   changes:
@@ -619,20 +496,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909","DEV-913"]}'
-    new: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909","DEV-913","DEV-902"]}'
+    new: 'added: {"related":["DEV-902"]}'
 - at: 2026-11-27T10:16:55.484198+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909","DEV-913","DEV-902"]}'
-    new: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909","DEV-913","DEV-902","DEV-901"]}'
+    new: 'added: {"related":["DEV-901"]}'
 - at: 2026-11-27T10:36:37.034826+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909","DEV-913","DEV-902","DEV-901"]}'
-    new: '{"blocks":["DEV-923"],"related":["DEV-786","DEV-818","DEV-833","DEV-845","DEV-837","DEV-860","DEV-870","DEV-887","DEV-905","DEV-923","DEV-909","DEV-913","DEV-902","DEV-901","DEV-915"]}'
+    new: 'added: {"related":["DEV-915"]}'
 - at: 2026-11-27T17:18:31.111160+00:00
   actor: claude
   changes:

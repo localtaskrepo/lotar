@@ -225,8 +225,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-776","DEV-818","TST-1"]}'
+    new: 'added: {"related":["DEV-776","DEV-818","TST-1"]}'
 - at: 2026-11-24T17:22:20.065691+00:00
   actor: claude
   changes:
@@ -236,8 +235,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-776","DEV-818","TST-1"]}'
-    new: '{"related":["DEV-776","DEV-818"]}'
+    old: 'removed: {"related":["TST-1"]}'
 - at: 2026-11-24T19:18:04.959348+00:00
   actor: mallox
   changes:
@@ -255,10 +253,6 @@ history:
   - field: tags
     old: agent
     new: agent, job-paused
-- at: 2026-11-24T19:18:09.426255+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:18:11.511717+00:00
   actor: mallox
   changes:
@@ -268,55 +262,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-818 review: the DEV-818 fix job's description edit at 2026-11-23 04:34Z replaced the ticket's whole Found / Done when text with '-'. DEV-776 fixed the same for lotar comment; task edit and add were left out. The job prompt itself tells agents to run lotar task edit <ID> -D ..., so the heredoc form is what they reach for.
-
-      ## Check
-      In a scratch folder: lotar --tasks-dir <dir>/.tasks add x --project TST -D orig, then printf 'new' | lotar --tasks-dir <dir>/.tasks task edit TST-1 -D -. The description becomes '-' (reproduced 2026-11-24).
-
-      ## Done when
-      - [ ] -D - (task add and task edit) reads the description from stdin, like comment -F -, or is refused with a hint, matching what DEV-776 chose for comment.
-      - [ ] A test covers both commands.
-    new: |-
-      Found in the DEV-818 review: the DEV-818 fix job's description edit at 2026-11-23 04:34Z replaced the ticket's whole Found / Done when text with '-'. DEV-776 fixed the same for lotar comment; task edit and add were left out. The job prompt itself tells agents to run lotar task edit <ID> -D ..., so the heredoc form is what they reach for.
-
-      ## Check
-      In a scratch folder: lotar --tasks-dir <dir>/.tasks add x --project TST -D orig, then printf 'new' | lotar --tasks-dir <dir>/.tasks task edit TST-1 -D -. The description becomes '-' (reproduced 2026-11-24).
-
-      ## Done when
-      DEV-776 chose to read stdin for comment, so -D - reads stdin here too.
-      - [ ] `lotar add`, `lotar task add` and `lotar task edit` (also `lotar edit`, `--select`) with `-D -` / `--description -` save stdin as the description, trailing newlines trimmed like `comment -F -`.
-      - [ ] `--select` edits every matching task with the same stdin text (stdin is read once).
-      - [ ] stdin can't be read: the command fails with an error and writes nothing.
-      - [ ] Any other value, including text that starts with `-`, is saved as given.
-      - [ ] `docs/help/add.md` and `docs/help/task.md` say so.
-      - [ ] A test covers add and edit.
-- at: 2026-11-24T21:21:59.920382+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:22:03.668666+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:22:18.304804+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:38:38.843513+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +7 -2 lines
 - at: 2026-11-24T21:38:39.362441+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-776","DEV-818"]}'
-    new: '{"related":["DEV-776","DEV-818","DEV-832"]}'
-- at: 2026-11-24T21:38:48.695445+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-832"]}'
 - at: 2026-11-24T21:39:12.789168+00:00
   actor: mallox
   changes:
@@ -326,16 +277,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T10:46:07.019987+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T10:46:07.372310+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-776","DEV-818","DEV-832"]}'
-    new: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809"]}'
+    new: 'added: {"related":["DEV-791","DEV-809"]}'
 - at: 2026-11-25T10:46:16.982737+00:00
   actor: mallox
   changes:
@@ -345,20 +291,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-25T22:40:09.944664+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T23:05:04.583929+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T23:05:05.217331+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809"]}'
-    new: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845"]}'
+    new: 'added: {"related":["DEV-845"]}'
 - at: 2026-11-25T23:05:14.260207+00:00
   actor: mallox
   changes:
@@ -372,26 +309,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845"]}'
-    new: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845","DEV-819"]}'
+    new: 'added: {"related":["DEV-819"]}'
 - at: 2026-11-26T00:03:42.464221+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845","DEV-819"]}'
-    new: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845","DEV-819","DEV-777"]}'
+    new: 'added: {"related":["DEV-777"]}'
 - at: 2026-11-26T01:25:45.666778+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845","DEV-819","DEV-777"]}'
-    new: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845","DEV-819","DEV-777","DEV-876"]}'
+    new: 'added: {"related":["DEV-876"]}'
 - at: 2026-11-26T01:30:37.593542+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845","DEV-819","DEV-777","DEV-876"]}'
-    new: '{"related":["DEV-776","DEV-818","DEV-832","DEV-791","DEV-809","DEV-845","DEV-819","DEV-777","DEV-876","DEV-808"]}'
+    new: 'added: {"related":["DEV-808"]}'
 - at: 2026-11-26T17:48:49.498800+00:00
   actor: claude
   changes:

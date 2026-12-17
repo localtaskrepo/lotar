@@ -200,22 +200,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-800"]}'
-- at: 2026-11-25T05:05:31.886292+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-800"]}'
 - at: 2026-11-25T05:05:44.437289+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-800"]}'
-    new: '{"related":["DEV-800","standards:STD-299"]}'
-- at: 2026-11-25T05:33:42.121870+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["standards:STD-299"]}'
 - at: 2026-11-25T05:33:42.893388+00:00
   actor: mallox
   changes:
@@ -242,77 +232,21 @@ history:
   - field: tags
     old: proposal
     new: proposal, fix-retried
-- at: 2026-11-25T17:06:45.008407+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:07:28.070495+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      `lotar add --finding <key> --bundle health` (DEV-800) puts a new finding into the day's open bundle only while no agent job holds it. With the shared rules, a health bundle starts its fix agent as soon as it is created, so a bundle will rarely collect more than one finding. STD-299's goal, one health ticket per repo per day, then isn't met for findings agents file.
-
-      ## Cause
-
-      - `.tasks/DEV/automation.yml` "Health: start the fix agent" runs `on: created` for tag `health`. "Health: fix agent lifecycle" sets `InProgress` on `job_started`.
-      - `FindingService::open_bundle` (`crates/lotar-lib/src/services/finding_service.rs`) skips a bundle in `InProgress`, `Reviewing` or `Merging`. The next report of the day starts a new bundle, and that one starts its own fix agent.
-      - Agents file their findings spread over the day (about 55 in 72 h, STD-299). So only reports that come in while the job waits in the queue are bundled.
-      - DEV-800's tests pass because they run without automation rules.
-
-      ## Options (owner decides)
-
-      - A bundle's fix agent starts later, like the flaky list (STD-301): for example the daily `repos.ts --report` run, or a set time after the bundle was created.
-      - A new finding reaches the running job: the job gets it as a message, and the merge's `finding_check` runs on every key.
-      - Keep one ticket per finding for agent-filed findings, and bundle only the daily run (that is how it works today).
-
-      ## Done when
-
-      - [ ] The owner picked one option, and it is recorded here in his words.
-      - [ ] Agent findings of one day give about one bundle per repo with the standards rules in place.
-    new: |-
-      `lotar add --finding <key> --bundle health` (DEV-800) puts a new finding into the day's open bundle only while no agent job holds it. With the shared rules, a health bundle starts its fix agent as soon as it is created, so a bundle will rarely collect more than one finding. STD-299's goal, one health ticket per repo per day, then isn't met for findings agents file.
-
-      ## Cause
-
-      - `.tasks/DEV/automation.yml` "Health: start the fix agent" runs `on: created` for tag `health`. "Health: fix agent lifecycle" sets `InProgress` on `job_started`.
-      - `FindingService::open_bundle` (`crates/lotar-lib/src/services/finding_service.rs`) skips a bundle in `InProgress`, `Reviewing` or `Merging`. The next report of the day starts a new bundle, and that one starts its own fix agent.
-      - Agents file their findings spread over the day (about 55 in 72 h, STD-299). So only reports that come in while the job waits in the queue are bundled.
-      - DEV-800's tests pass because they run without automation rules.
-
-      ## Options (owner decides)
-
-      - A bundle's fix agent starts later, like the flaky list (STD-301): for example the daily `repos.ts --report` run, or a set time after the bundle was created.
-      - A new finding reaches the running job: the job gets it as a message, and the merge's `finding_check` runs on every key.
-      - Keep one ticket per finding for agent-filed findings, and bundle only the daily run (that is how it works today).
-
-      ## Decision
-
-      - 2026-11-25, owner (via INBOX-715): "A new finding is sent to the running job; the merge check covers every key".
-
-      ## Done when
-
-      - [x] The owner picked one option, and it is recorded here in his words.
-      - [ ] Agent findings of one day give about one bundle per repo with the standards rules in place.
-- at: 2026-11-25T17:07:36.562079+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +5 -1 lines
 - at: 2026-11-25T17:07:36.884481+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-800","standards:STD-299"]}'
-    new: '{"related":["DEV-800","standards:STD-299","DEV-384"]}'
+    new: 'added: {"related":["DEV-384"]}'
 - at: 2026-11-26T01:00:55.595764+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8ddcd2dcc4c43f0e3b898aa2d3ff0ab186958018063caaf2bfdf445b3fae9f9c
-- at: 2026-11-26T01:01:53.839310+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:02:03.364844+00:00
   actor: mallox
   changes:
@@ -326,12 +260,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-800","standards:STD-299","DEV-384"]}'
-    new: '{"related":["DEV-800","standards:STD-299","DEV-384","DEV-891"]}'
-- at: 2026-11-26T04:56:24.777524+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-891"]}'
 - at: 2026-11-26T04:56:34.826779+00:00
   actor: mallox
   changes:
@@ -345,18 +274,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-800","standards:STD-299","DEV-384","DEV-891"]}'
-    new: '{"blocks":["DEV-891"],"related":["DEV-800","standards:STD-299","DEV-384","DEV-891"]}'
-- at: 2026-11-26T14:23:08.344608+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-891"]}'
 - at: 2026-11-26T14:23:08.766641+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-891"],"related":["DEV-800","standards:STD-299","DEV-384","DEV-891"]}'
-    new: '{"blocks":["DEV-891"],"related":["DEV-800","standards:STD-299","DEV-384","DEV-891","DEV-835","DEV-862","DEV-871"]}'
+    new: 'added: {"related":["DEV-835","DEV-862","DEV-871"]}'
 - at: 2026-11-26T15:09:54.396666+00:00
   actor: claude
   changes:
@@ -368,10 +291,6 @@ history:
   changes:
   - field: assignee
     old: '@merge'
-- at: 2026-11-26T15:09:56.677954+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:48:50.191282+00:00
   actor: claude
   changes:

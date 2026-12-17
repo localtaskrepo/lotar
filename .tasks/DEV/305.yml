@@ -25,26 +25,17 @@ history:
     new: InProgress
   - field: assignee
     new: claude
-- at: 2026-11-06T00:45:22.833547+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-06T00:45:22.856405+00:00
   actor: claude
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-11-06T00:48:30.834684+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T05:13:14.325082+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-361"]}'
+    new: 'added: {"related":["DEV-361"]}'
 - at: 2026-12-10T20:59:16.629740+00:00
   actor: claude
   changes:

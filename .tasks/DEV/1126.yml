@@ -147,10 +147,6 @@ history:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-12-07T00:39:04.362142+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:39:14.260776+00:00
   actor: mallox
   changes:

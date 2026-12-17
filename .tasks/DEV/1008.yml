@@ -424,8 +424,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-989"]}'
+    new: 'added: {"related":["DEV-989"]}'
 - at: 2026-12-02T22:15:28.743235+00:00
   actor: codex
   changes:
@@ -442,24 +441,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A80d7ec7e9391a0d5602bff2227513a8dec1b9cfedece59ed9c6766c7f73aa7ea
-- at: 2026-12-02T22:49:01.670906+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:50:13.827437+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-02T22:51:33.144900+00:00
   actor: codex
   changes:
   - field: tags
     old: health
     new: health, small-diff
-- at: 2026-12-02T22:51:33.196939+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-02T22:51:41.984172+00:00
   actor: mallox
   changes:
@@ -469,10 +456,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-codex'
-- at: 2026-12-03T02:43:47.125944+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:43:50.692478+00:00
   actor: mallox
   changes:
@@ -482,30 +465,16 @@ history:
   - field: assignee
     old: '@review-light-after-codex'
     new: '@merge'
-- at: 2026-12-03T03:03:45.233882+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T03:03:45.633449+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-989"]}'
-    new: '{"related":["DEV-989","DEV-1002"]}'
-- at: 2026-12-03T03:04:11.376483+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1002"]}'
 - at: 2026-12-03T03:04:11.760906+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-989","DEV-1002"]}'
-    new: '{"related":["DEV-989","DEV-1002","DEV-972"]}'
-- at: 2026-12-03T03:04:12.425246+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-972"]}'
 - at: 2026-12-03T03:04:19.002914+00:00
   actor: mallox
   changes:
@@ -525,8 +494,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-989","DEV-1002","DEV-972"]}'
-    new: '{"depends_on":["DEV-988"],"related":["DEV-989","DEV-1002","DEV-972"]}'
+    new: 'added: {"depends_on":["DEV-988"]}'
 - at: 2026-12-03T03:04:45.155111+00:00
   actor: triage
   changes:
@@ -539,38 +507,17 @@ history:
   - field: assignee
     old: mallox
     new: unassigned
-- at: 2026-12-03T03:04:50.100994+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T03:04:50.841316+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-988"],"related":["DEV-989","DEV-1002","DEV-972"]}'
-    new: '{"depends_on":["DEV-988"],"related":["DEV-989","DEV-1002","DEV-972","DEV-978","DEV-991"]}'
+    new: 'added: {"related":["DEV-978","DEV-991"]}'
 - at: 2026-12-03T03:04:52.448195+00:00
   actor: triage
   changes:
   - field: assignee
     old: unassigned
     new: '@fix'
-- at: 2026-12-03T03:04:53.179011+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T03:04:55.248908+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T03:05:26.070654+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T03:05:26.187721+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T03:05:26.415404+00:00
   actor: automation
   changes:
@@ -583,10 +530,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T03:05:48.664678+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T03:05:55.059907+00:00
   actor: triage
   changes:
@@ -615,19 +558,11 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-12-03T17:00:57.718875+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T17:01:15.795748+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0a8816c63dcbaacc47ab700a09fa1adc9dd2bdb247db594a1a2710adb1f9897e
-- at: 2026-12-03T17:02:19.390737+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T17:02:29.978809+00:00
   actor: mallox
   changes:
@@ -643,14 +578,6 @@ history:
   - field: assignee
     old: '@review-light-after-claude'
     new: '@review-light-after-codex'
-- at: 2026-12-05T06:47:39.753807+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T07:21:02.679955+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T07:21:06.386501+00:00
   actor: mallox
   changes:
@@ -660,32 +587,16 @@ history:
   - field: assignee
     old: '@review-light-after-codex'
     new: '@merge'
-- at: 2026-12-05T12:22:18.811799+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T13:50:37.039207+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T13:50:37.488096+00:00
   actor: mallox
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1057"]}'
-- at: 2026-12-05T14:04:15.615586+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T14:04:16.067891+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1017","DEV-1064","DEV-992"]}'
-- at: 2026-12-05T14:04:16.736444+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T14:04:23.900964+00:00
   actor: mallox
   changes:
@@ -717,20 +628,12 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-949"]}'
-- at: 2026-12-05T20:39:37.106338+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-05T20:39:38.645449+00:00
   actor: mallox
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-05T20:41:11.922743+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:47:01.971677+00:00
   actor: mallox
   changes:
@@ -742,10 +645,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af65c81e946b1d987c7bcc37026fe64eeaa6a73296503f89df48253ee72ddaf2e
-- at: 2026-12-06T20:47:17.168277+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:47:26.162112+00:00
   actor: mallox
   changes:
@@ -755,10 +654,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
-- at: 2026-12-06T20:48:11.353976+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:48:11.548869+00:00
   actor: claude
   changes:
@@ -777,10 +672,6 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
-- at: 2026-12-06T21:00:24.848523+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:00:26.142081+00:00
   actor: mallox
   changes:
@@ -792,10 +683,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T21:06:02.344408+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:53.404755+00:00
   actor: claude
   changes:

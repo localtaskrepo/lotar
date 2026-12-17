@@ -76,22 +76,6 @@ description: |-
 tags:
 - audit-pass-2
 history:
-- at: 2026-09-11T14:20:59.905749+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-11T15:17:43.510675+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-11T19:30:50.410076+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T17:32:39.632467+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-17T04:41:15.523186+00:00
   actor: mallox
   changes:
@@ -100,78 +84,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-09-17T04:41:21.738266+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-17T05:00:44.678678+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-17T05:22:07.191636+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-17T05:53:56.999426+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-17T06:14:14.854822+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-19T18:25:50.160695+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-19T18:40:29.403252+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-19T18:52:14.721927+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-19T19:00:33.821345+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-19T19:34:50.329932+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-20T03:41:08.244919+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-20T04:28:52.555774+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-20T05:19:40.386799+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-01T19:02:38.796396+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-01T19:19:59.324833+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-01T19:28:34.310936+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-01T19:45:45.706716+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-01T20:23:22.025495+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-01T20:23:22.050976+00:00
   actor: mallox
   changes:
@@ -182,5 +94,4 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-46","DEV-47"],"parent":"DEV-53"}'
-    new: '{"related":["DEV-46","DEV-47","DEV-981"],"parent":"DEV-53"}'
+    new: 'added: {"related":["DEV-981"]}'

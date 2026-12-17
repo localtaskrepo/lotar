@@ -14,10 +14,6 @@ comments:
     Remaining: references attached by hand before history recording existed and that are single-line still look like scan anchors; explicit provenance on ReferenceEntry would remove the heuristic if ever needed.
 description: 'Found in the DEV-133 feature run on the Atlas demo: scan anchors and code references attached on purpose (UI/CLI/REST/MCP ''add code reference'') are both stored as code: path#N, so ''lotar scan --reanchor'' (DEV-119) planned to delete ATLS-21 ''api/src/routes/notes.rs#3-7'' and ATLS-26 ''web/src/sync/queue.ts#20-33'' because those files do not mention the task ID, and the per-mention refresh during any scan rewrote a hand-attached single-line reference in a file that mentions the ID onto the mention line. Only scan-managed anchors should be maintained.'
 history:
-- at: 2026-10-22T18:30:45.066682+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-22T18:30:45.085709+00:00
   actor: mallox
   changes:

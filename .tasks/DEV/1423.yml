@@ -5,8 +5,10 @@ type: Bug
 reporter: triage
 assignee: '@merge'
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-17T08:24:14.812084+00:00
+modified: 2026-12-17T08:41:33.207266+00:00
 relationships:
+  depends_on:
+  - DEV-1410
   blocks:
   - DEV-1386
   - DEV-1387
@@ -147,6 +149,36 @@ comments:
       reason: requires a release containing the fix
     next: Merge. After release, measure Standards footprint after at least 24 h and idle CPU over a verified request-free hour, then record the evidence on DEV-1386.
   job: job-20261217T082239.095Z-88
+- date: 2026-12-17T08:38:06.040755+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1423` is in `main`.
+
+    - Rebase onto `main` changed nothing (`725940f28165`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `725940f28165`: https://github.com/localtaskrepo/lotar/actions/runs/50009895840
+    - Fast-forwarded `main` to `725940f28165`
+    - Amended the pending `.tasks` changes into the merged commit: `ae5883e1511e`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[live:DEV-1386-v0.16.19]`
+  report:
+    commits:
+    - hash: ae5883e15
+      what: DEV-1423 Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50009895840'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50009895840'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50009895840'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-17T08:41:33.207266+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1410 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 description: |-
@@ -165,7 +197,7 @@ description: |-
 tags:
 - health
 - backend
-- review-returned
+- live-pending
 custom_fields:
   finding: live:DEV-1386-v0.16.19
 history:
@@ -257,4 +289,15 @@ history:
   - field: tags
     old: health, backend, review-returned, review-passed
     new: health, backend, review-returned
+- at: 2026-12-17T08:38:07.279534+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, backend, review-returned
+    new: health, backend, live-pending
+- at: 2026-12-17T08:41:32.823232+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1410"]}'
 fix_provider: claude

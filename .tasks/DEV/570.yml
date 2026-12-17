@@ -43,8 +43,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-561"]}'
+    new: 'added: {"related":["DEV-561"]}'
 - at: 2026-11-15T18:41:46.674068+00:00
   actor: claude
   changes:
@@ -56,10 +55,6 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-15T18:46:30.254668+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T18:46:39.680207+00:00
   actor: claude
   changes:

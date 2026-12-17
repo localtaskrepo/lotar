@@ -24,8 +24,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-317"]}'
+    new: 'added: {"related":["DEV-317"]}'
 - at: 2026-11-11T18:43:07.230381+00:00
   actor: claude
   changes:
@@ -34,10 +33,6 @@ history:
     new: InProgress
   - field: assignee
     new: claude
-- at: 2026-11-11T19:10:36.644195+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-11T19:10:36.785931+00:00
   actor: claude
   changes:

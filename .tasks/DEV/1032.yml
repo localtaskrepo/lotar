@@ -194,104 +194,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-12-03T20:03:55.174491+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T20:06:43.693618+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T20:09:43.630658+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T20:10:55.493389+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@fix'
     new: claude
-- at: 2026-12-03T20:10:55.545672+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T20:21:23.321382+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T20:47:45.397857+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-03T20:47:46.358645+00:00
   actor: mallox
   changes:
   - field: assignee
     old: claude
     new: '@fix'
-- at: 2026-12-03T21:23:24.437620+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-12-03T21:24:25.793907+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T21:31:24.032639+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:07:33.230176+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:12:43.255856+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:16:13.470883+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:34:00.801911+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:57:19.000984+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:58:58.027127+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T23:59:58.350584+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-04T02:47:22.104233+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-12-04T02:48:48.448699+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-04T03:31:59.073434+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-04T03:44:14.907803+00:00
   actor: claude
   changes:
   - field: status
     old: Todo
     new: Done
-- at: 2026-12-04T03:44:15.249646+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-04T21:18:22.179064+00:00
   actor: mallox
   changes:
@@ -311,37 +231,31 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
-  - field: comment_added
 - at: 2026-12-04T23:26:52.603128+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-1036"]}'
+    new: 'added: {"related":["DEV-1036"]}'
 - at: 2026-12-05T00:25:47.818129+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1036"]}'
-    new: '{"related":["DEV-1036","DEV-998"]}'
+    new: 'added: {"related":["DEV-998"]}'
 - at: 2026-12-05T01:03:55.098457+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1036","DEV-998"]}'
-    new: '{"related":["DEV-1036","DEV-998","DEV-987"]}'
+    new: 'added: {"related":["DEV-987"]}'
 - at: 2026-12-05T01:08:12.429015+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1036","DEV-998","DEV-987"]}'
-    new: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969"]}'
+    new: 'added: {"related":["DEV-969"]}'
 - at: 2026-12-05T01:25:40.992417+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969"]}'
-    new: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969","DEV-962"]}'
+    new: 'added: {"related":["DEV-962"]}'
 - at: 2026-12-05T01:59:31.388939+00:00
   actor: claude
   changes:
@@ -351,8 +265,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969","DEV-962"]}'
-    new: '{"related":["DEV-1036","DEV-998","DEV-987","DEV-969","DEV-962","DEV-1026"]}'
+    new: 'added: {"related":["DEV-1026"]}'
 - at: 2026-12-05T09:31:33.453062+00:00
   actor: claude
   changes:

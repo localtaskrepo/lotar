@@ -144,26 +144,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-307 review: opening Columns right after /boards loads (before the board's statuses arrive) shows only 'New column', and the dialog stays empty after the board loads.
-
-      - Cause: `view/components/BoardColumnsDialog.vue:257` copies `props.layout.columns` into the draft only when `open` turns true; `view/pages/Board.vue:22` enables the Columns button before `layoutStatuses` (`Board.vue:922`) has loaded.
-      - Check: Playwright opens `/boards?project=<P>` and clicks `board-columns-button` at once: the dialog lists no columns. Applying then may save an empty layout (not checked).
-      - Done when: the dialog shows the statuses once they load (or the button waits for them), with a unit test that fails before the fix.
-    new: |-
-      Found in the DEV-307 review: opening Columns right after /boards loads (before the board's statuses arrive) shows only 'New column', and the dialog stays empty after the board loads.
-
-      - Cause: `view/components/BoardColumnsDialog.vue:257` copies `props.layout.columns` into the draft only when `open` turns true; `view/pages/Board.vue:22` enables the Columns button before `layoutStatuses` (`Board.vue:922`) has loaded.
-      - Check: Playwright opens `/boards?project=<P>` and clicks `board-columns-button` at once: the dialog lists no columns. Applying then may save an empty layout (not checked).
-
-      ## Done when
-      - [ ] Dialog opened before the statuses load shows one column per status once they arrive
-      - [ ] A draft that already has columns keeps the user's edits when the layout changes while open
-      - [ ] Unit test in `view/__tests__/BoardColumnsDialog.spec.ts` fails before the fix, passes after
-- at: 2026-12-07T00:19:30.676031+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +5 -1 lines
 - at: 2026-12-07T00:19:43.864734+00:00
   actor: mallox
   changes:
@@ -173,10 +154,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-07T00:29:15.863484+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:29:16.507853+00:00
   actor: claude
   changes:
@@ -195,10 +172,6 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
-- at: 2026-12-07T00:47:50.045666+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:47:51.252153+00:00
   actor: mallox
   changes:
@@ -210,10 +183,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-07T00:57:48.665085+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:58.251929+00:00
   actor: claude
   changes:

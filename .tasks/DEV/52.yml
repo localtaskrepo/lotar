@@ -5,7 +5,11 @@ type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-09-04T19:16:23.544759+00:00
-modified: 2026-09-06T11:21:53.025323+00:00
+modified: 2026-12-17T14:29:31.746709+00:00
+relationships:
+  related:
+  - DEV-53
+  - DEV-81
 comments:
 - date: 2026-09-04T19:26:11.459882+00:00
   text: 'T1.1+T3 done: single cached config engine (resolution.rs) with (mtime,len) fingerprint validation; ConfigManager delegates to it; new config_for_project() replaces hand-rolled project fallbacks (task_service, automation_service, agent_job_service, routes/agents, cli/agent, effort.rs per-task loops); prefix-based cache invalidation covers per-project entries. Dead code removed: TaskEditor.vue+spec, Inbox.vue, read_to_string_opt, ConfigManager::new/new_with_tasks_dir, storage backend trait.'
@@ -29,33 +33,14 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-09-04T19:26:11.459882+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-04T19:42:31.800634+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-05T04:07:32.007239+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-05T04:07:32.032867+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-09-05T04:37:33.686568+00:00
-  actor: mallox
+- at: 2026-12-17T14:29:31.746709+00:00
+  actor: claude
   changes:
-  - field: comment_added
-- at: 2026-09-05T05:17:07.595022+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:53.025323+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+  - field: relationships
+    new: 'added: {"related":["DEV-53","DEV-81"]}'

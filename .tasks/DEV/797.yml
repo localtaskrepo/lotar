@@ -341,8 +341,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"blocks":["DEV-801"]}'
+    new: 'added: {"blocks":["DEV-801"]}'
 - at: 2026-11-22T20:40:16.593737+00:00
   actor: claude
   changes:
@@ -358,46 +357,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner decision 2026-11-22 (chief of staff's options picker, after a 72 h pipeline measurement): picked "Full suites once, one at a time": fix and review jobs run only the tests for what changed; only the merge runs the full suites; one full suite runs on the machine at a time (a shared lock in lotar). Not picked: the lock alone, or 2 parallel jobs instead of 3.
-
-      Why (measured 2026-11-20..22, 657 jobs): load average 50-60 on 14 cores; 37 of 44 lotar merge check rounds failed (84%), about 24 of 43 analysed failures were load timeouts that passed alone; each DEV ticket ran the full suites 3-4 times (fix, review, merge, merge-agent reruns); one full round (lint + test:agent + smoke) took a median 34.7 min under load vs 4-12 min on a quiet machine; checks plus merge-agent cleanup after failed checks: 43.8 slot-h; flaky-test tickets another 35 slot-h.
-
-      Scope:
-      - A machine-wide lock (or queue) so only one full suite (lotar's test:agent, smoke; and the same for other repos' full checks run by lotar's merge) runs at a time; others wait for it instead of running side by side. Waiting must not count as a stall or a timeout.
-      - The fix and review prompts in .tasks/DEV/automation.yml (and the other repos' automation, standards' shared prompts if they hold the same text) ask for targeted tests only; the merge runs the full suites once.
-      - The git hooks (pre-commit, pre-push) of lotar must not run the full suites again in a job's worktree if that defeats this; say what they run and propose, don't widen or skip hooks.
-
-      Done when:
-      - [ ] Two jobs that reach a full suite at the same time run them one after the other (a test shows it).
-      - [ ] Fix and review prompts ask for targeted tests; only the merge runs full suites.
-      - [ ] docs/help/agent.md describes the lock and the check rule.
-      - [ ] Measured after release: merge check rounds that fail on load timeouts, against the 84% baseline.
-    new: |-
-      Owner decision 2026-11-22 (chief of staff's options picker, after a 72 h pipeline measurement): picked "Full suites once, one at a time": fix and review jobs run only the tests for what changed; only the merge runs the full suites; one full suite runs on the machine at a time (a shared lock in lotar). Not picked: the lock alone, or 2 parallel jobs instead of 3.
-
-      Why (measured 2026-11-20..22, 657 jobs): load average 50-60 on 14 cores; 37 of 44 lotar merge check rounds failed (84%), about 24 of 43 analysed failures were load timeouts that passed alone; each DEV ticket ran the full suites 3-4 times (fix, review, merge, merge-agent reruns); one full round (lint + test:agent + smoke) took a median 34.7 min under load vs 4-12 min on a quiet machine; checks plus merge-agent cleanup after failed checks: 43.8 slot-h; flaky-test tickets another 35 slot-h.
-
-      Scope:
-      - A machine-wide lock (or queue) so only one full suite (lotar's test:agent, smoke; and the same for other repos' full checks run by lotar's merge) runs at a time; others wait for it instead of running side by side. Waiting must not count as a stall or a timeout.
-      - The fix and review prompts in .tasks/DEV/automation.yml (and the other repos' automation, standards' shared prompts if they hold the same text) ask for targeted tests only; the merge runs the full suites once.
-      - The git hooks (pre-commit, pre-push) of lotar must not run the full suites again in a job's worktree if that defeats this; say what they run and propose, don't widen or skip hooks.
-
-
-      ## Done when
-
-      - [ ] The lock: every merge job (lotar's own merge with `agent.merge`, and the merge agent, in any repo lotar runs) takes one machine-wide lock before its checks and holds it until the job ends. A second merge job waits, then runs. lotar's own merge takes it only when it gets to the checks (not for "nothing to merge" or a hand-off before them); a hand-off keeps it held while the merge agent runs. Fix, review and rework jobs never take it.
-      - [ ] The lock is a file lock (`checks.lock` in lotar's queue folder, `LOTAR_AGENT_QUEUE_DIR` when set); the OS frees it when lotar exits or crashes, so a dead holder never blocks. The waiting job says in its progress whose checks it waits for (ticket, job, since when) and comments the wait time. A lock file lotar can't open or lock: the merge runs without it and says so (a fix of the lock must not stop merges).
-      - [ ] Waiting is no stall and no timeout: the job runs (live check sees it), no agent is started yet, so no `stall_timeout_seconds` applies; cancelling the job while it waits ends the wait.
-      - [ ] A test shows two merge jobs that reach their checks at the same time run them one after the other, and one says it waited.
-      - [ ] Fix, work, rework and review prompts in `.tasks/DEV/automation.yml` and standards' `configs/lotar/automation.yml` (the source of every repo's copy; repos.ts `--fix` copies it on) ask for targeted tests for what changed, not the full suites; the merge prompt says the merge runs them once, under the lock. lotar's AGENTS.md and skill testing-strategy say the same (owner 2026-11-22: "fix and review jobs run only the tests for what changed; only the merge runs the full suites").
-      - [ ] Git hooks: unchanged. pre-commit checks only staged files (format, oxlint, ESLint, secrets); pre-push runs fmt + clippy (lib, bins) and the frontend typecheck/lint for what the push changes; neither runs test or smoke suites, so neither defeats this.
-      - [ ] docs/help/agent.md describes the lock and the check rule.
-      - [ ] Measured after release: merge check rounds that fail on load timeouts, against the 84% baseline (a follow-up after the release, not this job).
-- at: 2026-11-22T21:30:02.840094+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +10 -4 lines
 - at: 2026-11-22T21:30:16.313374+00:00
   actor: claude
   changes:
@@ -411,24 +371,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801"]}'
-    new: '{"blocks":["DEV-801"],"related":["DEV-824"]}'
+    new: 'added: {"related":["DEV-824"]}'
 - at: 2026-11-23T03:31:24.730543+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801"],"related":["DEV-824"]}'
-    new: '{"blocks":["DEV-801"]}'
-- at: 2026-11-23T03:32:06.765553+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    old: 'removed: {"related":["DEV-824"]}'
 - at: 2026-11-23T03:32:08.563090+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801"]}'
-    new: '{"blocks":["DEV-801"],"related":["DEV-763","DEV-780","DEV-787","DEV-792"]}'
+    new: 'added: {"related":["DEV-763","DEV-780","DEV-787","DEV-792"]}'
 - at: 2026-11-23T03:32:10.459871+00:00
   actor: claude
   changes:
@@ -455,10 +408,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abbebea19908acedec9b979da44631b9668a7b16d048b62abbf9f92ab411f1264
-- at: 2026-11-23T07:00:49.043125+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T07:01:14.879755+00:00
   actor: claude
   changes:
@@ -474,26 +423,16 @@ history:
   - field: tags
     old: agent, review-returned
     new: agent, review-returned, job-paused
-- at: 2026-11-23T08:54:50.250175+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T07:45:41.456594+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801"],"related":["DEV-763","DEV-780","DEV-787","DEV-792"]}'
-    new: '{"blocks":["DEV-801"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867"]}'
+    new: 'added: {"related":["DEV-867"]}'
 - at: 2026-11-25T07:45:43.145522+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867"]}'
-    new: '{"blocks":["DEV-801"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868"]}'
-- at: 2026-11-25T07:46:00.303397+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-868"]}'
 - at: 2026-11-25T07:46:09.273545+00:00
   actor: mallox
   changes:
@@ -507,34 +446,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868"]}'
-    new: '{"blocks":["DEV-801"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832"]}'
-- at: 2026-11-25T18:00:54.970083+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-832"]}'
 - at: 2026-11-25T18:01:05.096242+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832"]}'
-    new: '{"blocks":["DEV-801","DEV-867"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832"]}'
+    new: 'added: {"blocks":["DEV-867"]}'
 - at: 2026-11-25T18:01:15.472717+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832"]}'
-- at: 2026-11-25T18:02:18.875527+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-868"]}'
 - at: 2026-11-25T18:02:19.124382+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784"]}'
+    new: 'added: {"related":["DEV-784"]}'
 - at: 2026-11-25T18:02:29.201019+00:00
   actor: mallox
   changes:
@@ -550,10 +477,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-25T20:38:49.983961+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-25T20:38:51.209954+00:00
   actor: mallox
   changes:
@@ -564,8 +487,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873"]}'
+    new: 'added: {"related":["DEV-873"]}'
 - at: 2026-11-26T01:41:22.081631+00:00
   actor: mallox
   changes:
@@ -577,10 +499,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa00fe7bc5eb2894b055779cd369595cb28dabc9e9c397115b41d9f6674492e0a
-- at: 2026-11-26T02:06:23.547836+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T02:06:36.906843+00:00
   actor: mallox
   changes:
@@ -594,24 +512,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884"]}'
+    new: 'added: {"related":["DEV-884"]}'
 - at: 2026-11-26T06:25:01.447814+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880"]}'
-- at: 2026-11-26T06:59:44.277210+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-880"]}'
 - at: 2026-11-26T06:59:44.543200+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853"]}'
+    new: 'added: {"related":["DEV-853"]}'
 - at: 2026-11-26T06:59:53.017698+00:00
   actor: mallox
   changes:
@@ -625,14 +536,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881"]}'
+    new: 'added: {"related":["DEV-881"]}'
 - at: 2026-11-26T07:08:46.785171+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882"]}'
+    new: 'added: {"related":["DEV-882"]}'
 - at: 2026-11-26T16:53:01.779031+00:00
   actor: claude
   changes:
@@ -643,20 +552,11 @@ history:
   changes:
   - field: assignee
     new: '@merge'
-- at: 2026-11-26T17:30:51.594168+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T17:48:14.818511+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:48:15.113336+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883"]}'
+    new: 'added: {"related":["DEV-883"]}'
 - at: 2026-11-26T17:48:24.250458+00:00
   actor: claude
   changes:
@@ -667,26 +567,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876"]}'
+    new: 'added: {"related":["DEV-876"]}'
 - at: 2026-11-26T18:40:40.318277+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888"]}'
+    new: 'added: {"related":["DEV-888"]}'
 - at: 2026-11-26T19:20:46.281770+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860"]}'
+    new: 'added: {"related":["DEV-860"]}'
 - at: 2026-11-26T19:37:09.010100+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793"]}'
+    new: 'added: {"related":["DEV-793"]}'
 - at: 2026-11-27T03:17:47.642331+00:00
   actor: claude
   changes:
@@ -696,158 +592,132 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909"]}'
+    new: 'added: {"related":["DEV-909"]}'
 - at: 2026-11-27T09:17:11.082348+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925"]}'
+    new: 'added: {"related":["DEV-925"]}'
 - at: 2026-11-27T11:38:11.995251+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929"]}'
+    new: 'added: {"related":["DEV-929"]}'
 - at: 2026-11-27T12:27:12.639513+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923"]}'
+    new: 'added: {"related":["DEV-923"]}'
 - at: 2026-11-30T23:43:51.234746+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899"]}'
+    new: 'added: {"related":["DEV-899"]}'
 - at: 2026-12-01T16:24:18.670349+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967"]}'
+    new: 'added: {"related":["DEV-967"]}'
 - at: 2026-12-01T19:27:39.746040+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972"]}'
+    new: 'added: {"related":["DEV-972"]}'
 - at: 2026-12-01T21:12:31.085758+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815"]}'
+    new: 'added: {"related":["DEV-815"]}'
 - at: 2026-12-02T21:09:48.937668+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986"]}'
+    new: 'added: {"related":["DEV-986"]}'
 - at: 2026-12-02T21:11:58.559822+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990"]}'
+    new: 'added: {"related":["DEV-990"]}'
 - at: 2026-12-02T21:19:19.110329+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978"]}'
+    new: 'added: {"related":["DEV-978"]}'
 - at: 2026-12-02T21:28:18.275961+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995"]}'
+    new: 'added: {"related":["DEV-995"]}'
 - at: 2026-12-02T21:59:17.661512+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998"]}'
+    new: 'added: {"related":["DEV-998"]}'
 - at: 2026-12-02T22:13:12.781383+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988"]}'
+    new: 'added: {"related":["DEV-988"]}'
 - at: 2026-12-02T22:16:59.089652+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991"]}'
+    new: 'added: {"related":["DEV-991"]}'
 - at: 2026-12-02T22:18:11.597136+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989"]}'
+    new: 'added: {"related":["DEV-989"]}'
 - at: 2026-12-02T22:22:14.393615+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992"]}'
+    new: 'added: {"related":["DEV-992"]}'
 - at: 2026-12-03T02:11:36.025307+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002"]}'
+    new: 'added: {"related":["DEV-1002"]}'
 - at: 2026-12-03T10:17:35.547383+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014"]}'
+    new: 'added: {"related":["DEV-1014"]}'
 - at: 2026-12-03T10:23:10.335316+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013"]}'
+    new: 'added: {"related":["DEV-1013"]}'
 - at: 2026-12-03T10:39:52.654618+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017"]}'
+    new: 'added: {"related":["DEV-1017"]}'
 - at: 2026-12-03T13:08:25.476805+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964"]}'
+    new: 'added: {"related":["DEV-964"]}'
 - at: 2026-12-03T13:18:30.781791+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964","DEV-1001"]}'
+    new: 'added: {"related":["DEV-1001"]}'
 - at: 2026-12-03T13:29:47.122178+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964","DEV-1001"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964","DEV-1001","DEV-1021"]}'
+    new: 'added: {"related":["DEV-1021"]}'
 - at: 2026-12-03T14:39:25.971090+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964","DEV-1001","DEV-1021"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964","DEV-1001","DEV-1021","DEV-1025"]}'
+    new: 'added: {"related":["DEV-1025"]}'
 - at: 2026-12-03T16:59:16.674366+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964","DEV-1001","DEV-1021","DEV-1025"]}'
-    new: '{"blocks":["DEV-801","DEV-867","DEV-868"],"related":["DEV-763","DEV-780","DEV-787","DEV-792","DEV-867","DEV-868","DEV-832","DEV-784","DEV-873","DEV-884","DEV-880","DEV-853","DEV-881","DEV-882","DEV-883","DEV-876","DEV-888","DEV-860","DEV-793","DEV-909","DEV-925","DEV-929","DEV-923","DEV-899","DEV-967","DEV-972","DEV-815","DEV-986","DEV-990","DEV-978","DEV-995","DEV-998","DEV-988","DEV-991","DEV-989","DEV-992","DEV-1002","DEV-1014","DEV-1013","DEV-1017","DEV-964","DEV-1001","DEV-1021","DEV-1025","DEV-981"]}'
+    new: 'added: {"related":["DEV-981"]}'
 - at: 2026-12-05T19:04:51.015380+00:00
   actor: claude
   changes:

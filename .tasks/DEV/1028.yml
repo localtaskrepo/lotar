@@ -194,8 +194,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-1001"]}'
+    new: 'added: {"related":["DEV-1001"]}'
 - at: 2026-12-03T19:26:18.363542+00:00
   actor: claude
   changes:
@@ -205,14 +204,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1001"]}'
-    new: '{"related":["DEV-1001","qis:QIS-280"]}'
+    new: 'added: {"related":["qis:QIS-280"]}'
 - at: 2026-12-04T14:24:34.937412+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1001","qis:QIS-280"]}'
-    new: '{"related":["DEV-1001","qis:QIS-280","DEV-1035"]}'
+    new: 'added: {"related":["DEV-1035"]}'
 - at: 2026-12-04T21:36:05.539125+00:00
   actor: mallox
   changes:
@@ -228,31 +225,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      **Found** by claude in QIS-280, 2026-12-03. In quarter-inch-studio's `.tasks/QIS`, 51 `description` history entries take 112 KB: each stores the whole old and new description, which git already keeps. Same growth pattern as DEV-1001 for relationships.
-
-      **Check:** edit a 4 KB description five times; the ticket file grows by little more than the new text.
-
-      **Done when:** a description history entry records who changed it and when (and at most a short summary or diff), not both full texts; `lotar task diff`/`at` still show the full versions from git; existing histories can be compacted the same way as DEV-1001's repair.
-    new: |-
-      **Found** by claude in QIS-280, 2026-12-03. In quarter-inch-studio's `.tasks/QIS`, 51 `description` history entries take 112 KB: each stores the whole old and new description, which git already keeps. Same growth pattern as DEV-1001 for relationships.
-
-      **Check:** edit a 4 KB description five times; the ticket file grows by little more than the new text.
-
-      ## Done when
-
-      - [ ] Every description edit (CLI `task edit -D`, REST, MCP, web, sync pull, automation `set`: all go through `TaskService::update`) records one history entry with its author and time and a `description` change of `old: null`, `new: "+<added> -<removed> lines"`; never the old or new text.
-      - [ ] Setting a description from empty, clearing it and editing it each record such an entry (clearing: `+0 -N lines`); an edit that leaves the text unchanged records none, as today.
-      - [ ] Test: five edits of a 4 KB description grow the ticket file by little more than the new text (under 1 KB of history).
-      - [ ] `lotar task diff` and `lotar task at` still show the full old and new description from git (unchanged code path; their tests pass).
-      - [ ] `lotar task relationships repair` (batch, CLI/REST/MCP), which already compacts legacy relationship history (DEV-1001), also previews and compacts legacy description entries into the summary form, keeping each entry's time and author and the task's `modified`; a second run changes nothing. Entries already in summary form stay as written.
-      - [ ] Compacting a ticket's history does not replay its old changes as new activity (audit feed signature, as DEV-1001).
-      - [ ] Web Timeline and Activity show the summary as the change value (no UI code change).
-      - [ ] `docs/help/task.md` and `docs/help/mcp-tools.md` say what description history stores and that repair compacts it.
-- at: 2026-12-04T23:38:32.326399+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +10 -1 lines
 - at: 2026-12-05T00:11:19.037718+00:00
   actor: claude
   changes:
@@ -284,14 +257,6 @@ history:
   - field: tags
     old: review-no-verdict
     new: ''
-- at: 2026-12-06T18:54:42.481467+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:18:17.034567+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:18:17.034664+00:00
   actor: triage
   changes:
@@ -315,10 +280,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A93b0fb27dbbac5265f64f1ef682336d79d24a15749cf8ad20a51e588711add38
-- at: 2026-12-06T23:24:41.241098+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:24:41.760024+00:00
   actor: claude
   changes:
@@ -338,10 +299,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1124"]}'
-- at: 2026-12-06T23:32:15.011389+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:32:15.752874+00:00
   actor: claude
   changes:
@@ -360,10 +317,6 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
-- at: 2026-12-06T23:49:40.344828+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:49:41.748783+00:00
   actor: mallox
   changes:
@@ -375,10 +328,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-07T00:14:45.957523+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:53.991955+00:00
   actor: claude
   changes:

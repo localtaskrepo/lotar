@@ -25,17 +25,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-801"]}'
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-27T03:39:44.784028+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-27T04:15:34.673052+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T04:15:35.045301+00:00
   actor: claude
   changes:
@@ -57,7 +52,3 @@ history:
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-11-27T10:04:54.489225+00:00
-  actor: claude
-  changes:
-  - field: comment_added

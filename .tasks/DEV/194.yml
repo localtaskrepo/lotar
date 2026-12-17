@@ -12,10 +12,6 @@ comments:
 - date: 2026-10-25T15:57:40.635267+00:00
   text: 'Fixed the DST bug found during the refactor: the sprint form added plan lengths as fixed milliseconds, so ''1w'' from 09:00 ended at 10:00 across a clock change, and a 4-week date span read as ''3w 6d 23h''. New addPlanLength/planLengthBetween in view/utils/sprintPlanning.ts count weeks/days on the local calendar and only hours/minutes as elapsed time (also handles 25-hour days). Tests cross the US and EU March changes; verified under America/Los_Angeles, Europe/Berlin, Australia/Sydney and UTC. Gates: lint, 1692 Rust + 1196 UI tests, 346 smoke. Not changed: the server computes an end from start + plan length (only when no end date is stored, e.g. CLI/MCP with --length) in fixed 24h days, since it has no user timezone.'
 history:
-- at: 2026-10-25T08:17:53.578927+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-25T08:17:53.610640+00:00
   actor: mallox
   changes:
@@ -24,7 +20,3 @@ history:
     new: Done
   - field: assignee
     new: mallox
-- at: 2026-10-25T15:57:40.635267+00:00
-  actor: mallox
-  changes:
-  - field: comment_added

@@ -178,8 +178,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-810","DEV-876"]}'
+    new: 'added: {"related":["DEV-810","DEV-876"]}'
 - at: 2026-11-27T00:16:22.223694+00:00
   actor: claude
   changes:
@@ -200,43 +199,18 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-810 review (2026-11-26).
-
-      - `kept::settle` (DEV-876, and DEV-810's threads found by title) picks a done ticket's threads whatever their run ended, but `settle_ticket` settles through `settle_session` → `harnessmux::backend::t3::settle` (harnessmux 0.3.0, `src/backend/t3.rs:1033`), which refuses when `t3 thread show` says anything but `completed`: `ended its last run with status 'failed'`.
-      - The tests miss it: the fake t3 changes only the list status (`listed-<id>`), `thread show` still says completed (`dev503_harness_jobs_test.rs` DEV-876 test, DEV-810 title test).
-      - So live, a failed/interrupted thread of a done ticket logs once `was not settled` and stays in the sidebar; `docs/help/agent.md` says it is settled.
-
-      Done when: a failing test where `thread show` also reports `failed`; then settle such threads (e.g. through `t3_thread_api::settle_thread`, as `settle_superseded` does) and the docs agree.
-    new: |-
-      Found in the DEV-810 review (2026-11-26).
-
-      - `kept::settle` (DEV-876, and DEV-810's threads found by title) picks a done ticket's threads whatever their run ended, but `settle_ticket` settles through `settle_session` → `harnessmux::backend::t3::settle` (harnessmux 0.3.0, `src/backend/t3.rs:1033`), which refuses when `t3 thread show` says anything but `completed`: `ended its last run with status 'failed'`.
-      - The tests miss it: the fake t3 changes only the list status (`listed-<id>`), `thread show` still says completed (`dev503_harness_jobs_test.rs` DEV-876 test, DEV-810 title test).
-      - So live, a failed/interrupted thread of a done ticket logs once `was not settled` and stays in the sidebar; `docs/help/agent.md` says it is settled.
-
-      ## Done when
-      - [ ] Failing test first: the fake t3's `thread show` reports the status `listed-<id>` sets, so the DEV-876 test (`failed`, `interrupted`, `cancelled`, `idle`) and DEV-810's title test fail before the fix with `ended its last run with status '<status>'`.
-      - [ ] The look (`kept::settle`) settles a done ticket's thread that `t3 thread list` shows unsettled with an ended status other than `completed` through T3 Code's internal API (`t3_thread_api::settle_thread`, `thread.settle`), as `settle_superseded` does: with or without a job log or harnessmux session (DEV-810's threads found by title). The job log (when there is one) and stderr say `Settled the T3 Code thread <link>`.
-      - [ ] Which wins: the list's status picks the route. `completed` keeps going through `harnessmux::backend::t3::settle` (its `thread show` check stays); any other ended status goes through the internal API. A thread that still runs or waits, or one a session follows, is left alone, as now.
-      - [ ] A settle that fails is noted once per process, `The T3 Code thread <link> was not settled: <reason>`, and the thread stays; the look tries again next time.
-      - [ ] `docs/help/agent.md` says which route each status takes.
+    new: +6 -1 lines
 - at: 2026-11-27T03:26:18.844619+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-810","DEV-876"]}'
-    new: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876"]}'
+    new: 'added: {"depends_on":["DEV-810"]}'
 - at: 2026-11-27T03:26:19.428277+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-27T03:26:19.476116+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T03:26:30.012568+00:00
   actor: claude
   changes:
@@ -255,10 +229,6 @@ history:
   - field: status
     old: Blocked
     new: InProgress
-- at: 2026-11-27T04:21:57.250758+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T04:22:08.310836+00:00
   actor: claude
   changes:
@@ -272,12 +242,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876"]}'
-    new: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876","DEV-928"]}'
-- at: 2026-11-27T09:56:02.189171+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-928"]}'
 - at: 2026-11-27T09:56:11.381878+00:00
   actor: claude
   changes:
@@ -287,20 +252,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T10:05:39.129583+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T10:05:39.673049+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876","DEV-928"]}'
-    new: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876","DEV-928","DEV-919"]}'
-- at: 2026-11-27T10:14:24.004579+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-919"]}'
 - at: 2026-11-27T10:14:30.819381+00:00
   actor: claude
   changes:
@@ -311,14 +267,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876","DEV-928","DEV-919"]}'
-    new: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876","DEV-928","DEV-919","DEV-841"]}'
+    new: 'added: {"related":["DEV-841"]}'
 - at: 2026-11-27T10:35:56.149391+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876","DEV-928","DEV-919","DEV-841"]}'
-    new: '{"depends_on":["DEV-810"],"related":["DEV-810","DEV-876","DEV-928","DEV-919","DEV-841","DEV-902"]}'
+    new: 'added: {"related":["DEV-902"]}'
 - at: 2026-11-27T17:18:31.780744+00:00
   actor: claude
   changes:

@@ -69,16 +69,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A9580a0f1-3171-44b1-ae40-b08351230335
-- at: 2026-11-12T18:39:56.180701+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T18:39:56.263601+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-339","DEV-340","DEV-343","DEV-344","DEV-346","DEV-348","DEV-354","DEV-361","DEV-362","DEV-363","DEV-365","DEV-367","DEV-370"]}'
+    new: 'added: {"related":["DEV-339","DEV-340","DEV-343","DEV-344","DEV-346","DEV-348","DEV-354","DEV-361","DEV-362","DEV-363","DEV-365","DEV-367","DEV-370"]}'
 - at: 2026-11-12T18:39:56.511012+00:00
   actor: claude
   changes:
@@ -95,18 +90,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-339","DEV-340","DEV-343","DEV-344","DEV-346","DEV-348","DEV-354","DEV-361","DEV-362","DEV-363","DEV-365","DEV-367","DEV-370"]}'
-    new: '{"related":["DEV-339","DEV-340","DEV-343","DEV-344","DEV-346","DEV-348","DEV-354","DEV-361","DEV-362","DEV-363","DEV-365","DEV-367","DEV-370","DEV-377"]}'
-- at: 2026-11-12T18:48:29.534782+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-377"]}'
 - at: 2026-11-12T18:48:29.608615+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-339","DEV-340","DEV-343","DEV-344","DEV-346","DEV-348","DEV-354","DEV-361","DEV-362","DEV-363","DEV-365","DEV-367","DEV-370","DEV-377"]}'
-    new: '{"related":["DEV-339","DEV-340","DEV-343","DEV-344","DEV-346","DEV-348","DEV-354","DEV-361","DEV-362","DEV-363","DEV-365","DEV-367","DEV-370","DEV-377","DEV-360","DEV-366"]}'
+    new: 'added: {"related":["DEV-360","DEV-366"]}'
 - at: 2026-11-12T18:48:29.741317+00:00
   actor: claude
   changes:
@@ -117,5 +106,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-339","DEV-340","DEV-343","DEV-344","DEV-346","DEV-348","DEV-354","DEV-361","DEV-362","DEV-363","DEV-365","DEV-367","DEV-370","DEV-377","DEV-360","DEV-366"]}'
-    new: '{"related":["DEV-339","DEV-340","DEV-343","DEV-344","DEV-346","DEV-348","DEV-354","DEV-361","DEV-362","DEV-363","DEV-365","DEV-367","DEV-370","DEV-377","DEV-360","DEV-366","DEV-473"]}'
+    new: 'added: {"related":["DEV-473"]}'

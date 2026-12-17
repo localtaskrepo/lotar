@@ -421,14 +421,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1128"]}'
-- at: 2026-12-07T01:41:26.019805+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-07T01:43:09.206321+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T02:25:28.802888+00:00
   actor: automation
   changes:
@@ -439,27 +431,11 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1130"]}'
-- at: 2026-12-07T02:27:28.008778+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-07T05:59:50.983482+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T05:59:51.498852+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1096"]}'
-- at: 2026-12-07T06:07:49.478640+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-07T06:08:14.580235+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T06:24:13.174138+00:00
   actor: claude
   changes:

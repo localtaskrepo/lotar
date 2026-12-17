@@ -194,16 +194,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab809bd17f71fdb9a60af78d057eb60c409ed84acdaf25dcc72a46a73dd80b0b4
-- at: 2026-12-03T16:20:45.599672+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:20:46.009016+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1013","DEV-789","DEV-1003"]}'
-    new: '{"related":["DEV-1013","DEV-789","DEV-1003","DEV-964"]}'
+    new: 'added: {"related":["DEV-964"]}'
 - at: 2026-12-03T16:20:56.800582+00:00
   actor: mallox
   changes:
@@ -219,10 +214,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
-- at: 2026-12-05T22:32:09.488936+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:11:48.567309+00:00
   actor: claude
   changes:
@@ -241,10 +232,6 @@ history:
   - field: tags
     old: backend, agent, review-no-verdict
     new: backend, agent
-- at: 2026-12-06T18:50:38.580152+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:03:15.430620+00:00
   actor: triage
   changes:
@@ -256,24 +243,12 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-06T19:03:49.207332+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:03:55.154887+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-06T19:03:58.176660+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:04:03.661237+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:04:23.880932+00:00
   actor: triage
   changes:
@@ -290,19 +265,11 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-12-06T20:11:55.862035+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:49:51.030140+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab006bf742d2cb87f58766fdb5e9eca2887e118b06aaea0993e87d9ab74e59579
-- at: 2026-12-06T23:51:06.668254+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:51:17.524883+00:00
   actor: mallox
   changes:
@@ -312,10 +279,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T23:55:20.563673+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:55:21.067374+00:00
   actor: claude
   changes:
@@ -339,10 +302,6 @@ history:
   - field: tags
     old: backend, agent, review-passed
     new: backend, agent
-- at: 2026-12-07T00:05:11.979797+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:05:13.872877+00:00
   actor: mallox
   changes:
@@ -354,10 +313,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-07T00:28:55.217333+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:53.688783+00:00
   actor: claude
   changes:

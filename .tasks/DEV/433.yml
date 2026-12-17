@@ -48,14 +48,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A7e8af7f5-51be-450d-94c7-6b85069476e5
-- at: 2026-11-13T08:25:00.874269+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-13T09:19:04.444601+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T09:19:04.572631+00:00
   actor: claude
   changes:

@@ -77,8 +77,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-373"]}'
+    new: 'added: {"related":["DEV-373"]}'
 - at: 2026-11-12T20:54:42.469468+00:00
   actor: claude
   changes:
@@ -94,26 +93,17 @@ history:
   changes:
   - field: reference_added
     new: file:view/components/task-panel/TaskPanelCustomFieldsSection.vue
-- at: 2026-11-12T21:18:06.959926+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T21:18:19.887356+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@fix'
     new: '@merge'
-- at: 2026-11-12T22:10:29.579944+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T22:10:29.736025+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373"]}'
-    new: '{"related":["DEV-373","DEV-385","DEV-390","DEV-391","DEV-392","DEV-393","DEV-394","DEV-397"]}'
+    new: 'added: {"related":["DEV-385","DEV-390","DEV-391","DEV-392","DEV-393","DEV-394","DEV-397"]}'
 - at: 2026-11-12T22:10:38.681122+00:00
   actor: claude
   changes:
@@ -129,5 +119,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-385","DEV-390","DEV-391","DEV-392","DEV-393","DEV-394","DEV-397"]}'
-    new: '{"related":["DEV-373","DEV-385","DEV-390","DEV-391","DEV-392","DEV-393","DEV-394","DEV-397","DEV-481"]}'
+    new: 'added: {"related":["DEV-481"]}'

@@ -28,25 +28,11 @@ description: |-
   Migrated checklist requirements:
   Preserve this as a design question: should setting A.depends_on=B automatically create or derive B.blocks=A? Decide persistence versus derivation and removal behavior, then cover reciprocal consistency and partial-write failures. Current manual reciprocal backlog links do not implement automatic application behavior.
 history:
-- at: 2026-09-06T11:21:52.685650+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:54.031038+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Preserve this as a design question: should setting A.depends_on=B automatically create or derive B.blocks=A? Decide persistence versus derivation and removal behavior, then cover reciprocal consistency and partial-write failures. Current manual reciprocal backlog links do not implement automatic application behavior.
-- at: 2026-09-06T13:12:54.042174+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-30T00:57:22.461136+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-30T00:57:27.440859+00:00
   actor: mallox
   changes:
@@ -55,24 +41,11 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-30T00:59:28.934468+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-30T01:30:25.280143+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-30T01:30:34.175925+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-7"]}'
-- at: 2026-10-30T01:51:28.701327+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-7"]}'
 - at: 2026-10-30T01:51:28.730288+00:00
   actor: mallox
   changes:

@@ -32,14 +32,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-263"]}'
+    new: 'added: {"related":["DEV-263"]}'
 - at: 2026-11-05T23:03:29.840776+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-263"]}'
-    new: '{"related":["DEV-263","DEV-300"]}'
+    new: 'added: {"related":["DEV-300"]}'
 - at: 2026-11-05T23:03:41.919069+00:00
   actor: claude
   changes:
@@ -48,26 +46,17 @@ history:
     new: InProgress
   - field: assignee
     new: claude
-- at: 2026-11-05T23:03:41.958274+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-05T23:03:42.026358+00:00
   actor: claude
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-11-05T23:19:27.052197+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-06T00:37:59.295170+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-263","DEV-300"]}'
-    new: '{"related":["DEV-263","DEV-300","DEV-304"]}'
+    new: 'added: {"related":["DEV-304"]}'
 - at: 2026-12-08T10:36:35.294452+00:00
   actor: claude
   changes:

@@ -152,18 +152,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-931"]}'
-    new: '{"depends_on":["DEV-931"],"related":["DEV-931"]}'
+    new: 'added: {"depends_on":["DEV-931"]}'
 - at: 2026-11-27T14:04:47.436641+00:00
   actor: claude
   changes:
   - field: tags
     old: agent
     new: agent, waits
-- at: 2026-11-27T14:04:47.494084+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T14:04:56.390739+00:00
   actor: claude
   changes:
@@ -187,10 +182,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2cbcb448b502c80965540ebeaf4189b636e63964d66597cb13424c0012d58d48
-- at: 2026-11-27T15:15:10.011329+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T15:15:21.658762+00:00
   actor: claude
   changes:
@@ -204,12 +195,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-931"],"related":["DEV-931"]}'
-    new: '{"depends_on":["DEV-931"],"related":["DEV-931","DEV-936"]}'
-- at: 2026-11-27T15:18:11.752956+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-936"]}'
 - at: 2026-11-27T15:18:18.173372+00:00
   actor: claude
   changes:
@@ -223,26 +209,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-931"],"related":["DEV-931","DEV-936"]}'
-    new: '{"depends_on":["DEV-931"],"blocks":["DEV-936"],"related":["DEV-931","DEV-936"]}'
+    new: 'added: {"blocks":["DEV-936"]}'
 - at: 2026-11-27T15:28:25.705294+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-931"],"blocks":["DEV-936"],"related":["DEV-931","DEV-936"]}'
-    new: '{"depends_on":["DEV-931"],"blocks":["DEV-936"],"related":["DEV-931","DEV-936","DEV-932"]}'
-- at: 2026-11-27T15:28:25.914888+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T15:43:06.313381+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T15:43:26.931044+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-932"]}'
 - at: 2026-11-27T15:43:34.185794+00:00
   actor: claude
   changes:
@@ -253,8 +225,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-931"],"blocks":["DEV-936"],"related":["DEV-931","DEV-936","DEV-932"]}'
-    new: '{"depends_on":["DEV-931"],"blocks":["DEV-936"],"related":["DEV-931","DEV-936","DEV-932","DEV-935"]}'
+    new: 'added: {"related":["DEV-935"]}'
 - at: 2026-11-27T17:18:32.395693+00:00
   actor: claude
   changes:

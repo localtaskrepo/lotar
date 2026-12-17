@@ -5,7 +5,10 @@ type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.853176+00:00
-modified: 2026-09-06T11:21:52.784353+00:00
+modified: 2026-12-17T14:29:31.692687+00:00
+relationships:
+  related:
+  - DEV-83
 comments:
 - date: 2026-08-07T22:48:23.019100+00:00
   text: 'In progress: rewrote AGENTS.md, added development-workflow + review-handoff + testing-strategy + lotar-dev-tracking skills, wired Kilo skill discovery, slimmed copilot/path-scoped instructions, un-ignored and seeded .tasks.'
@@ -59,7 +62,8 @@ history:
   changes:
   - field: comment
     new: 'Completed the agent-instruction single-source overhaul. Commits on main: 7e14f7e (Docs: single-source agent guidance + committed .tasks/ backlog + dev tooling; AGENTS.md canonical, copilot overlay trimmed, 8 focused skills) and 3314aad (Chore: gitignore non-DEV .tasks/ projects). Integrated via fast-forward, pushed to origin; pre-push gate green (fmt + clippy + build + 795/795 nextest tests).'
-- at: 2026-09-06T11:21:52.784353+00:00
-  actor: mallox
+- at: 2026-12-17T14:29:31.692687+00:00
+  actor: claude
   changes:
-  - field: comment_added
+  - field: relationships
+    new: 'added: {"related":["DEV-83"]}'

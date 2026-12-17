@@ -169,10 +169,6 @@ history:
   - field: tags
     old: ''
     new: merge-retried
-- at: 2026-12-06T19:57:11.894588+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:17.066275+00:00
   actor: mallox
   changes:
@@ -188,10 +184,6 @@ history:
   - field: tags
     old: merge-retried
     new: merge-retried, fix-retried
-- at: 2026-12-06T19:57:22.770336+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:58:09.554524+00:00
   actor: mallox
   changes:
@@ -206,27 +198,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-12-06T19:58:32.695483+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:59:34.216265+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T20:11:12.671782+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:15:19.242292+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-997"]}'
-- at: 2026-12-06T20:23:50.882641+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:24:16.282249+00:00
   actor: triage
   changes:
@@ -250,10 +226,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A11eab5f05067f5926f73901aef18c6f26aced6808c4782c9be2d83e43f9225b3
-- at: 2026-12-06T21:53:56.159896+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:54:03.983426+00:00
   actor: mallox
   changes:

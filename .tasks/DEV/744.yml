@@ -124,8 +124,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-726","DEV-739"]}'
+    new: 'added: {"related":["DEV-726","DEV-739"]}'
 - at: 2026-11-20T22:24:52.476846+00:00
   actor: claude
   changes:
@@ -146,30 +145,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in STD-276 (standards). Job job-20261120T222210.199Z-25 (DEV-739, fix) ran the rule 'Jobs: set up the worktree' (job_started, `run` of `node .../scripts/worktree.ts create`, timeout 20m, ignore_failure). It ran: node_modules and the stamp `standards-install` in the worktree's git dir appeared at 22:24, before the session started. The job log shows nothing between `agent_job_started` (22:22:31) and the next progress line (22:24:14), so a reader can't tell that the rule ran, how long it took, or whether it failed (ignore_failure hides a failure too). DEV-726 fixed the same gap for the end-of-job waiting cleanup.
-
-      ## Done when
-
-      - [ ] Each `run` action of a job_started rule writes one progress line to the job log: rule name, exit code, duration; with ignore_failure and a non-zero exit, the line says it failed and was ignored.
-      - [ ] A skipped run (untrusted repo) also leaves a line saying so.
-      - [ ] Test covers both lines; docs/help/agent.md names them.
-    new: |-
-      Found in STD-276 (standards). Job job-20261120T222210.199Z-25 (DEV-739, fix) ran the rule 'Jobs: set up the worktree' (job_started, `run` of `node .../scripts/worktree.ts create`, timeout 20m, ignore_failure). It ran: node_modules and the stamp `standards-install` in the worktree's git dir appeared at 22:24, before the session started. The job log shows nothing between `agent_job_started` (22:22:31) and the next progress line (22:24:14), so a reader can't tell that the rule ran, how long it took, or whether it failed (ignore_failure hides a failure too). DEV-726 fixed the same gap for the end-of-job waiting cleanup.
-
-      ## Done when
-
-      - [ ] Each `run` action of a job_started rule writes one progress line to the job log: rule name, exit code, duration; with ignore_failure and a non-zero exit, the line says it failed and was ignored.
-      - [ ] A skipped run (untrusted repo) also leaves a line saying so.
-      - [ ] Test covers both lines; docs/help/agent.md names them.
-      - [ ] The line is the DEV-726 run note (`Automation rule '<rule>' ran `<cmd>` on <ID>`), now with `exit <code>` and the duration; the job-end run notes get the same two fields. A run that fails without ignore_failure or times out says so with the error and the duration; the job still goes on as before (job_started rules' errors don't stop the job).
-      - [ ] A `wait: false` run logs that it started (no exit code, no duration).
-      - [ ] A failure of the job_started rules themselves (not a run) also leaves a line; before it was dropped.
-      - [ ] Runs outside a job (a person's `lotar status`) stay stderr only.
-- at: 2026-11-20T23:17:19.190992+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +4 -0 lines
 - at: 2026-11-20T23:17:28.663134+00:00
   actor: claude
   changes:
@@ -179,16 +155,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-21T01:02:43.499886+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T01:02:44.021079+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-726","DEV-739"]}'
-    new: '{"related":["DEV-726","DEV-739","DEV-730","DEV-731"]}'
+    new: 'added: {"related":["DEV-730","DEV-731"]}'
 - at: 2026-11-21T01:02:52.693277+00:00
   actor: claude
   changes:
@@ -198,10 +169,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-21T01:53:40.135785+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T02:15:20.931177+00:00
   actor: claude
   changes:
@@ -212,20 +179,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-726","DEV-739","DEV-730","DEV-731"]}'
-    new: '{"related":["DEV-726","DEV-739","DEV-730","DEV-731","DEV-745"]}'
+    new: 'added: {"related":["DEV-745"]}'
 - at: 2026-11-21T03:17:35.258341+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-726","DEV-739","DEV-730","DEV-731","DEV-745"]}'
-    new: '{"related":["DEV-726","DEV-739","DEV-730","DEV-731","DEV-745","DEV-741"]}'
+    new: 'added: {"related":["DEV-741"]}'
 - at: 2026-11-21T03:48:35.110282+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-726","DEV-739","DEV-730","DEV-731","DEV-745","DEV-741"]}'
-    new: '{"related":["DEV-726","DEV-739","DEV-730","DEV-731","DEV-745","DEV-741","DEV-734"]}'
+    new: 'added: {"related":["DEV-734"]}'
 - at: 2026-11-21T21:12:05.395397+00:00
   actor: claude
   changes:

@@ -135,8 +135,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-613"]}'
+    new: 'added: {"related":["DEV-613"]}'
 - at: 2026-11-16T21:08:53.417785+00:00
   actor: claude
   changes:
@@ -153,10 +152,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4b45555b-0137-4f6f-9e80-fa7bd7748e66
-- at: 2026-11-16T23:41:38.923229+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T23:41:47.445474+00:00
   actor: claude
   changes:
@@ -194,21 +189,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613"]}'
-    new: '{"related":["DEV-613","DEV-633"]}'
-- at: 2026-11-17T00:48:49.393709+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-633"]}'
 - at: 2026-11-17T01:07:19.771188+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab0c2dd98-94bd-48cb-8629-0001a77e3447
-- at: 2026-11-17T01:12:08.821901+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T01:12:57.498486+00:00
   actor: mallox
   changes:
@@ -222,18 +208,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-633"]}'
-    new: '{"related":["DEV-613","DEV-633","DEV-563"]}'
-- at: 2026-11-17T02:16:13.653663+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-563"]}'
 - at: 2026-11-17T02:16:13.864486+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-633","DEV-563"]}'
-    new: '{"related":["DEV-613","DEV-633","DEV-563","DEV-579","DEV-609"]}'
+    new: 'added: {"related":["DEV-579","DEV-609"]}'
 - at: 2026-11-17T02:16:45.167518+00:00
   actor: mallox
   changes:
@@ -249,5 +229,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-633","DEV-563","DEV-579","DEV-609"]}'
-    new: '{"related":["DEV-613","DEV-633","DEV-563","DEV-579","DEV-609","DEV-761"]}'
+    new: 'added: {"related":["DEV-761"]}'

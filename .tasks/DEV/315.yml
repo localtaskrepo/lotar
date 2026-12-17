@@ -29,20 +29,12 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-11-11T08:10:38.711357+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-11T08:10:48.470330+00:00
   actor: mallox
   changes:
   - field: assignee
     old: mallox
     new: claude
-- at: 2026-11-11T08:25:21.043651+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-11T08:25:21.088940+00:00
   actor: mallox
   changes:
@@ -53,11 +45,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-551"]}'
+    new: 'added: {"related":["DEV-551"]}'
 - at: 2026-11-15T01:05:09.262563+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-551"]}'
-    new: '{"related":["DEV-551","DEV-467"]}'
+    new: 'added: {"related":["DEV-467"]}'

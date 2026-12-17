@@ -693,32 +693,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-201"]}'
-- at: 2026-11-22T18:51:51.656944+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-201"]}'
 - at: 2026-11-22T18:51:52.076423+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-201"]}'
-    new: '{"related":["DEV-201","standards:STD-219"]}'
+    new: 'added: {"related":["standards:STD-219"]}'
 - at: 2026-11-22T19:00:43.585340+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-201","standards:STD-219"]}'
-    new: '{"related":["DEV-201","standards:STD-219","standards:STD-297"]}'
-- at: 2026-11-22T19:00:45.272142+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-23T07:49:53.399482+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["standards:STD-297"]}'
 - at: 2026-11-23T07:49:54.032651+00:00
   actor: mallox
   changes:
@@ -729,8 +714,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-201","standards:STD-219","standards:STD-297"]}'
-    new: '{"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830"]}'
+    new: 'added: {"related":["DEV-830"]}'
 - at: 2026-11-23T09:17:02.016868+00:00
   actor: claude
   changes:
@@ -748,10 +732,6 @@ history:
   - field: tags
     old: proposal
     new: proposal, job-paused
-- at: 2026-11-23T09:17:07.621120+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T10:17:13.770382+00:00
   actor: claude
   changes:
@@ -811,10 +791,6 @@ history:
   - field: tags
     old: proposal, job-paused
     new: proposal, job-paused, fix-retried
-- at: 2026-11-23T19:21:23.482804+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T19:21:41.187813+00:00
   actor: claude
   changes:
@@ -829,16 +805,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-23T19:21:43.469232+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T19:22:33.386779+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830"]}'
+    new: 'added: {"depends_on":["local:LOCA-601"]}'
 - at: 2026-11-23T19:22:33.858675+00:00
   actor: triage
   changes:
@@ -850,23 +821,11 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-11-23T19:22:38.741415+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-23T19:22:39.348786+00:00
   actor: triage
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-23T19:22:39.629979+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T19:22:42.801171+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T19:22:56.988999+00:00
   actor: triage
   changes:
@@ -876,21 +835,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832"]}'
+    new: 'added: {"related":["DEV-832"]}'
 - at: 2026-11-24T16:04:39.978972+00:00
   actor: claude
   changes:
   - field: reference_added
     new: attachment:DEV-796-agent-team-draft.1c75fae370345ecda74fbc29438b5e6e.yml
-- at: 2026-11-24T16:04:56.070840+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:05:04.277959+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:05:04.437486+00:00
   actor: claude
   changes:
@@ -904,14 +854,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:agent-team.62b50a5c4b3d30bc978cd67f599e1c4f.yml
-- at: 2026-11-24T16:05:20.731499+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:05:21.029961+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:05:24.332613+00:00
   actor: claude
   changes:
@@ -922,82 +864,24 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834"]}'
-- at: 2026-11-24T16:05:36.026771+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:05:36.318829+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-834"]}'
 - at: 2026-11-24T16:05:46.355644+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833"]}'
-- at: 2026-11-24T16:05:46.834423+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:06:09.676208+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:06:09.957953+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:14:32.230429+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-833"]}'
 - at: 2026-11-24T16:26:52.186211+00:00
   actor: mallox
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-24T16:26:52.847187+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:53.400452+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:53.825705+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:26:54.436129+00:00
   actor: mallox
   changes:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-24T16:26:55.009251+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:55.622884+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:56.217247+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:57.028019+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:57.437204+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:27:04.269687+00:00
   actor: mallox
   changes:
@@ -1007,14 +891,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-24T17:01:26.773268+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:01:27.265705+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T17:01:27.544749+00:00
   actor: claude
   changes:
@@ -1027,10 +903,6 @@ history:
   - field: assignee
     old: '@review'
     new: mallox
-- at: 2026-11-24T19:14:52.433604+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:14:53.356029+00:00
   actor: mallox
   changes:
@@ -1057,58 +929,44 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851"]}'
+    new: 'added: {"related":["DEV-851"]}'
 - at: 2026-11-24T21:03:43.361532+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852"]}'
+    new: 'added: {"related":["DEV-852"]}'
 - at: 2026-11-24T21:03:55.116793+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853"]}'
+    new: 'added: {"related":["DEV-853"]}'
 - at: 2026-11-24T21:03:58.248+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854"]}'
+    new: 'added: {"related":["DEV-854"]}'
 - at: 2026-11-24T21:05:00.742668+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854"]}'
+    new: 'added: {"depends_on":["DEV-852"]}'
 - at: 2026-11-24T21:05:07.848006+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854"]}'
+    new: 'added: {"depends_on":["DEV-853"]}'
 - at: 2026-11-24T21:05:14.284150+00:00
   actor: claude
   changes:
   - field: tags
     old: proposal, job-paused, fix-retried
     new: proposal, job-paused, fix-retried, waits
-- at: 2026-11-24T21:05:27.474654+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:01:32.528642+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-11-24T22:01:32.863028+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T02:07:56.563336+00:00
   actor: mallox
   changes:
@@ -1126,10 +984,6 @@ history:
   - field: tags
     old: proposal, job-paused, fix-retried, waits
     new: proposal, job-paused, fix-retried
-- at: 2026-11-26T07:09:42.544639+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T07:09:56.789651+00:00
   actor: mallox
   changes:
@@ -1161,10 +1015,6 @@ history:
   - field: assignee
     old: claude
     new: '@review'
-- at: 2026-11-26T17:27:15.892749+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:27:16.525931+00:00
   actor: claude
   changes:
@@ -1175,16 +1025,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902"]}'
-- at: 2026-11-26T17:27:34.188797+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-26T17:27:56.691326+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-902"]}'
 - at: 2026-11-26T17:28:07.661711+00:00
   actor: claude
   changes:
@@ -1198,8 +1039,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902"]}'
+    new: 'added: {"blocks":["DEV-902"]}'
 - at: 2026-11-26T20:15:41.243184+00:00
   actor: claude
   changes:
@@ -1211,14 +1051,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afb541fcd6e15ba778ed8405c010783d3268361f87afb7447799721c914886f23
-- at: 2026-11-26T20:39:19.760449+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-26T20:39:20.015668+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:39:30.974843+00:00
   actor: claude
   changes:
@@ -1228,10 +1060,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-26T20:42:05.545593+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:42:08.243381+00:00
   actor: mallox
   changes:
@@ -1249,14 +1077,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40ca7fcb4af355e63474a183d866ce2589b142cc19ed57fee0fe752758649bd8
-- at: 2026-11-26T23:11:04.327732+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:12:33.803388+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:12:42.246301+00:00
   actor: claude
   changes:
@@ -1266,16 +1086,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-26T23:53:56.065135+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:53:56.341396+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886"]}'
+    new: 'added: {"related":["DEV-886"]}'
 - at: 2026-11-26T23:54:05.144123+00:00
   actor: claude
   changes:
@@ -1289,18 +1104,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916"]}'
+    new: 'added: {"related":["DEV-916"]}'
 - at: 2026-11-27T00:08:19.085022+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861"]}'
-- at: 2026-11-27T01:59:50.554422+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-861"]}'
 - at: 2026-11-27T01:59:50.842376+00:00
   actor: claude
   changes:
@@ -1314,8 +1123,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888"]}'
+    new: 'added: {"related":["DEV-888"]}'
 - at: 2026-11-27T03:17:47.586062+00:00
   actor: claude
   changes:
@@ -1325,11 +1133,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888","DEV-949"]}'
+    new: 'added: {"related":["DEV-949"]}'
 - at: 2026-12-01T16:34:24.864309+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888","DEV-949"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-852","DEV-853"],"blocks":["DEV-902"],"related":["DEV-201","standards:STD-219","standards:STD-297","DEV-830","DEV-832","DEV-834","DEV-833","DEV-851","DEV-852","DEV-853","DEV-854","DEV-902","DEV-886","DEV-916","DEV-861","DEV-888","DEV-949","DEV-968"]}'
+    new: 'added: {"related":["DEV-968"]}'

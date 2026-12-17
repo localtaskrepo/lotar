@@ -45,8 +45,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-867","DEV-797"]}'
-    new: '{"related":["DEV-867","DEV-797","DEV-913"]}'
+    new: 'added: {"related":["DEV-913"]}'
 - at: 2026-11-27T09:17:12.051476+00:00
   actor: claude
   changes:
@@ -63,16 +62,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b93868ddae9a7d3fe0f2de616f91fb61fe88cd5dc4ead363fb89d0dee2cc64e
-- at: 2026-11-27T12:12:09.210091+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T12:12:09.508254+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-867","DEV-797","DEV-913"]}'
-    new: '{"related":["DEV-867","DEV-797","DEV-913","DEV-890","DEV-908"]}'
+    new: 'added: {"related":["DEV-890","DEV-908"]}'
 - at: 2026-11-27T12:12:18.481698+00:00
   actor: claude
   changes:

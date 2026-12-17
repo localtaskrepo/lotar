@@ -522,44 +522,18 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found while reviewing DEV-765.
-
-      - Live: the `agent_job_question` event the log follower sends makes the activity pill say **Asks** (`view/composables/useAgentActivity.ts`, `applyAgentJobEvent`).
-      - After a reload: `fromJob` takes the question from `GET /api/jobs`, and `saved_job_dto` (`crates/lotar-agent/src/services/agent_job_service.rs` ~:950) always sets `question: None` for logged jobs. So a queue-worker job that still waits shows **Working** until its next event.
-      - Possible fix: when a logged job's last event is `agent_job_question` and no later event or status follows, report the question (title only, no answer options) in the DTO, or let `fromJob` use the last event's kind.
-
-      ## Done when
-      - [ ] A reload while a job in another process waits on a question shows **Asks** on the pill, the same as the live view.
-      - [ ] A test covers it.
-    new: |-
-      Found while reviewing DEV-765.
-
-      - Live: the `agent_job_question` event the log follower sends makes the activity pill say **Asks** (`view/composables/useAgentActivity.ts`, `applyAgentJobEvent`).
-      - After a reload: `fromJob` takes the question from `GET /api/jobs`, and `saved_job_dto` (`crates/lotar-agent/src/services/agent_job_service.rs` ~:950) always sets `question: None` for logged jobs. So a queue-worker job that still waits shows **Working** until its next event.
-      - Fix: `saved_job_dto` reports the question when a logged job's last event is `agent_job_question` and its log has no end status. Title = that event's message (what the live pill shows), no answer options, empty request id (only the job's own process can answer).
-
-      ## Done when
-      - [ ] `GET /api/jobs` and `GET /api/jobs/<id>` for a logged job whose last event is `agent_job_question` and that has no end status carry `question.title` = that event's message, `options` empty.
-      - [ ] Any later event (the answer's progress note, a message, a tool) or an end status wins: `question` is null.
-      - [ ] A reload while such a job waits shows **Asks** on the pill, the same as the live view; the Agents page shows no answer buttons for it.
-      - [ ] A Rust test covers the DTO cases above; the UI test of `fromJob` covers the pill after a reload.
+    new: +5 -3 lines
 - at: 2026-11-22T06:37:21.067656+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-765"]}'
-    new: '{"depends_on":["DEV-765"],"related":["DEV-765"]}'
+    new: 'added: {"depends_on":["DEV-765"]}'
 - at: 2026-11-22T06:37:21.468905+00:00
   actor: claude
   changes:
   - field: tags
     old: ui, agent
     new: ui, agent, waits
-- at: 2026-11-22T06:37:21.509101+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T06:37:29.215014+00:00
   actor: claude
   changes:
@@ -592,14 +566,6 @@ history:
   - field: tags
     old: ui, agent
     new: ui, agent, fix-retried
-- at: 2026-11-22T13:45:42.918614+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-22T13:49:40.401168+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T19:11:03.571118+00:00
   actor: claude
   changes:
@@ -614,14 +580,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-22T19:11:53.741037+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-22T19:17:43.473257+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-22T19:17:43.473285+00:00
   actor: triage
   changes:
@@ -634,10 +592,6 @@ history:
   - field: tags
     old: ui, agent, fix-retried
     new: ui, agent, fix-retried, retry-fix
-- at: 2026-11-22T19:21:11.937475+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T21:30:59.591256+00:00
   actor: claude
   changes:
@@ -649,16 +603,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A65ef83e7116702c76bd3e4c058364b8f78158b576ce3b9e0b9b28a24a470b955
-- at: 2026-11-22T21:52:37.741185+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T21:52:38.074261+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765"],"related":["DEV-765"]}'
-    new: '{"depends_on":["DEV-765"],"related":["DEV-765","DEV-766"]}'
+    new: 'added: {"related":["DEV-766"]}'
 - at: 2026-11-22T21:52:51.036195+00:00
   actor: claude
   changes:
@@ -672,18 +621,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765"],"related":["DEV-765","DEV-766"]}'
-    new: '{"depends_on":["DEV-765"],"related":["DEV-765","DEV-766","DEV-826"]}'
+    new: 'added: {"related":["DEV-826"]}'
 - at: 2026-11-23T04:28:01.360807+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765"],"related":["DEV-765","DEV-766","DEV-826"]}'
-    new: '{"depends_on":["DEV-765"],"related":["DEV-765","DEV-766","DEV-826","DEV-801"]}'
-- at: 2026-11-23T04:28:29.882989+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-23T04:28:41.484672+00:00
   actor: claude
   changes:
@@ -703,8 +646,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765"],"related":["DEV-765","DEV-766","DEV-826","DEV-801"]}'
-    new: '{"depends_on":["DEV-765"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801"]}'
+    new: 'added: {"blocks":["DEV-826"]}'
 - at: 2026-11-23T07:52:19.614459+00:00
   actor: claude
   changes:
@@ -896,10 +838,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev782-before-list-light-390.002ddb72dd969a55b57065d266eefadf.webp
-- at: 2026-11-23T08:04:03.212987+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T08:04:15.135953+00:00
   actor: claude
   changes:
@@ -915,26 +853,16 @@ history:
   - field: tags
     old: ui, agent, fix-retried, retry-fix, review-returned
     new: ui, agent, fix-retried, retry-fix, review-returned, job-paused
-- at: 2026-11-23T09:20:03.388997+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:08:02.728557+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801"]}'
-    new: '{"depends_on":["DEV-765"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791"]}'
-- at: 2026-11-24T17:37:55.207492+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-791"]}'
 - at: 2026-11-24T17:37:55.618208+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791"]}'
-    new: '{"depends_on":["DEV-765"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774"]}'
+    new: 'added: {"related":["DEV-774"]}'
 - at: 2026-11-24T17:38:10.502704+00:00
   actor: mallox
   changes:
@@ -944,24 +872,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-24T19:41:12.790311+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T22:48:55.709472+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:57:07.723404+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774"]}'
-    new: '{"depends_on":["DEV-765"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840"]}'
-- at: 2026-11-24T22:57:08.165846+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-840"]}'
 - at: 2026-11-24T22:57:19.427135+00:00
   actor: mallox
   changes:
@@ -981,32 +896,19 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840"]}'
-    new: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840"]}'
+    new: 'added: {"depends_on":["DEV-840"]}'
 - at: 2026-11-24T22:58:31.383893+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-11-24T22:59:42.389359+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:59:46.741454+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-24T22:59:48.459686+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T22:59:58.611670+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T23:00:12.772290+00:00
   actor: triage
   changes:
@@ -1016,8 +918,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840"]}'
-    new: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778"]}'
+    new: 'added: {"related":["DEV-778"]}'
 - at: 2026-11-26T21:34:40.608304+00:00
   actor: claude
   changes:
@@ -1040,18 +941,6 @@ history:
   - field: tags
     old: ui, agent
     new: ui, agent, job-paused
-- at: 2026-11-26T21:47:06.169389+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:11:01.399588+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:12:30.646095+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:12:37.145843+00:00
   actor: claude
   changes:
@@ -1065,18 +954,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778"]}'
-    new: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909"]}'
-- at: 2026-11-26T23:51:54.426197+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-909"]}'
 - at: 2026-11-26T23:51:54.707550+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909"]}'
-    new: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909","DEV-789","DEV-853"]}'
+    new: 'added: {"related":["DEV-789","DEV-853"]}'
 - at: 2026-11-26T23:52:05.161591+00:00
   actor: claude
   changes:
@@ -1086,20 +969,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T01:36:37.317455+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T02:55:03.407679+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T02:55:03.736296+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909","DEV-789","DEV-853"]}'
-    new: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909","DEV-789","DEV-853","DEV-888","DEV-893"]}'
+    new: 'added: {"related":["DEV-888","DEV-893"]}'
 - at: 2026-11-27T02:55:10.906746+00:00
   actor: claude
   changes:
@@ -1113,8 +987,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909","DEV-789","DEV-853","DEV-888","DEV-893"]}'
-    new: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909","DEV-789","DEV-853","DEV-888","DEV-893","DEV-896"]}'
+    new: 'added: {"related":["DEV-896"]}'
 - at: 2026-11-27T03:17:47.402473+00:00
   actor: claude
   changes:
@@ -1124,5 +997,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909","DEV-789","DEV-853","DEV-888","DEV-893","DEV-896"]}'
-    new: '{"depends_on":["DEV-765","DEV-840"],"blocks":["DEV-826"],"related":["DEV-765","DEV-766","DEV-826","DEV-801","DEV-791","DEV-774","DEV-840","DEV-778","DEV-909","DEV-789","DEV-853","DEV-888","DEV-893","DEV-896","DEV-910"]}'
+    new: 'added: {"related":["DEV-910"]}'

@@ -170,18 +170,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-722"]}'
-    new: '{"depends_on":["DEV-722"],"related":["DEV-722"]}'
+    new: 'added: {"depends_on":["DEV-722"]}'
 - at: 2026-11-19T19:59:32.908043+00:00
   actor: claude
   changes:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-11-19T19:59:32.965621+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-19T19:59:42.555848+00:00
   actor: mallox
   changes:
@@ -200,10 +195,6 @@ history:
   - field: status
     old: Blocked
     new: InProgress
-- at: 2026-11-19T20:11:12.164084+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-19T20:11:24.640403+00:00
   actor: mallox
   changes:
@@ -213,16 +204,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-19T20:15:01.326244+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-19T20:15:01.513094+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-722"],"related":["DEV-722"]}'
-    new: '{"depends_on":["DEV-722"],"related":["DEV-722","DEV-721"]}'
+    new: 'added: {"related":["DEV-721"]}'
 - at: 2026-11-19T20:15:08.112125+00:00
   actor: mallox
   changes:
@@ -232,20 +218,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-19T20:19:01.731657+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-19T20:20:44.969812+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-722"],"related":["DEV-722","DEV-721"]}'
-    new: '{"depends_on":["DEV-722"],"related":["DEV-722","DEV-721","DEV-724"]}'
-- at: 2026-11-19T20:21:13.213961+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-724"]}'
 - at: 2026-11-19T20:21:19.655050+00:00
   actor: mallox
   changes:

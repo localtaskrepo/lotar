@@ -28,30 +28,6 @@ comments:
   text: 'Fixed (test-side): smoke/vitest.config.ts gives expect.poll a 15 s default budget (Vitest''s 1 s default also bounds the first Playwright round-trip, which under load fails polls whose condition already holds); ui.query-isolation attaches list tracking before navigation so settle() cannot miss the first request; ui.relationships and ui.filter-panel poll for values that hydrate after the URL changes. Verified: one loaded run of the affected specs at load average ~180 passed 48/48; full smoke 359/359 at 16:37. Limit: the planned repeated loaded runs were cut short (the helper agent''s loop stopped after one iteration), so a rare flake may remain; reopen with the failing spec if one shows up.'
 description: 'Observed 2026-10-24 on macOS full smoke runs (test:smoke:agent / test:smoke:quick:agent), all passing when rerun in isolation: ui.query-isolation ''surfaces failed calendar query switches without stale rows and recovers via retry'' (once), ui.query-isolation ''keeps a foreign-project task out of the active filtered view while it stays reachable via its own project'' (once) and ui.relationships ''ranks exact IDs first across lookup fields and restores searched content after leaving the view'' (once); about 1 failing run in 5. Same pattern as DEV-132/DEV-136: timing under full parallel load. Next: capture the assertion and timing evidence for each and make the waits condition-based.'
 history:
-- at: 2026-10-25T00:07:23.315288+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-25T01:48:03.384938+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-25T02:10:00.707792+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-25T03:26:21.261961+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-25T04:06:19.791330+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-26T22:36:18.038499+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-27T22:39:17.433452+00:00
   actor: mallox
   changes:
@@ -60,14 +36,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-27T23:11:30.236235+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-27T23:37:50.930811+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-27T23:37:51.094567+00:00
   actor: mallox
   changes:
@@ -78,5 +46,4 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-586"]}'
+    new: 'added: {"related":["DEV-586"]}'

@@ -48,10 +48,6 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-12-03T06:34:19.725357+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T15:54:04.806178+00:00
   actor: mallox
   changes:
@@ -63,16 +59,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8b7f3992e5ae81c96f47035428f840434fcba8813e3f0760d0f7d9df7a15350
-- at: 2026-12-03T15:56:56.646118+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T15:56:57.091175+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-1015"],"related":["DEV-1015"]}'
-    new: '{"depends_on":["DEV-1015"],"related":["DEV-1015","DEV-307","DEV-898","DEV-950","DEV-952","DEV-966","DEV-972","DEV-978","DEV-989"]}'
+    new: 'added: {"related":["DEV-307","DEV-898","DEV-950","DEV-952","DEV-966","DEV-972","DEV-978","DEV-989"]}'
 - at: 2026-12-03T15:57:09.917539+00:00
   actor: mallox
   changes:

@@ -108,8 +108,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["TEST-1"]}'
+    new: 'added: {"related":["TEST-1"]}'
 - at: 2026-11-18T02:06:41.577305+00:00
   actor: claude
   changes:
@@ -126,10 +125,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A28b94022-3fac-4287-852b-c370c499625b
-- at: 2026-11-18T02:17:42.835571+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:17:52.247356+00:00
   actor: claude
   changes:
@@ -143,24 +138,17 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["TEST-1"]}'
-    new: '{"related":["TEST-1","DEV-688"]}'
+    new: 'added: {"related":["DEV-688"]}'
 - at: 2026-11-18T02:27:09.165614+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["TEST-1","DEV-688"]}'
-    new: '{"related":["TEST-1","DEV-688","DEV-689"]}'
-- at: 2026-11-18T02:27:18.765325+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-689"]}'
 - at: 2026-11-18T02:27:18.958696+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["TEST-1","DEV-688","DEV-689"]}'
-    new: '{"related":["TEST-1","DEV-688","DEV-689","DEV-602","DEV-685"]}'
+    new: 'added: {"related":["DEV-602","DEV-685"]}'
 - at: 2026-11-18T02:27:28.867963+00:00
   actor: claude
   changes:
@@ -170,10 +158,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T02:56:09.070435+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:56:09.510246+00:00
   actor: claude
   changes:
@@ -184,11 +168,9 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["TEST-1","DEV-688","DEV-689","DEV-602","DEV-685"]}'
-    new: '{"related":["TEST-1","DEV-688","DEV-689","DEV-602","DEV-685","DEV-694"]}'
+    new: 'added: {"related":["DEV-694"]}'
 - at: 2026-11-18T03:24:26.555438+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["TEST-1","DEV-688","DEV-689","DEV-602","DEV-685","DEV-694"]}'
-    new: '{"related":["TEST-1","DEV-688","DEV-689","DEV-602","DEV-685","DEV-694","DEV-652"]}'
+    new: 'added: {"related":["DEV-652"]}'

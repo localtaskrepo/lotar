@@ -23,10 +23,6 @@ comments:
     Guidance: no durable finding.
 description: Deferred after DEV-112. Apply and simulate independently enumerate set fields/parse enums; simulate currently omits due/effort/custom values and does not fully resolve templates/assignee. First extract shared pure supported-field/parse plan preserving current mutation receipts/completion policy; then explicitly define preview parity and template/resolver behavior before changing output. Test every set field and alias against apply/preview, recursion and no-op guards. Keep implicit feature additions separate from move-only cleanup. No implementation in DEV-112.
 history:
-- at: 2026-10-21T20:36:59.823409+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-22T01:15:11.039820+00:00
   actor: mallox
   changes:
@@ -35,14 +31,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-22T01:15:11.085188+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-22T01:21:35.927654+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-22T01:21:35.965252+00:00
   actor: mallox
   changes:

@@ -108,8 +108,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-604","DEV-664"]}'
+    new: 'added: {"related":["DEV-604","DEV-664"]}'
 - at: 2026-11-18T02:02:16.583548+00:00
   actor: claude
   changes:
@@ -119,8 +118,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-604","DEV-664"]}'
-    new: '{"blocks":["DEV-664"],"related":["DEV-604","DEV-664"]}'
+    new: 'added: {"blocks":["DEV-664"]}'
 - at: 2026-11-18T02:05:06.747940+00:00
   actor: claude
   changes:
@@ -198,10 +196,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:DEV-604-agents-before-light-390.df4ff787375909961bbea34e7a338218.png
-- at: 2026-11-18T02:23:00.938271+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:23:15.283257+00:00
   actor: claude
   changes:
@@ -215,18 +209,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-664"],"related":["DEV-604","DEV-664"]}'
-    new: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664"]}'
-- at: 2026-11-18T02:32:47.184087+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-690"]}'
 - at: 2026-11-18T02:32:47.375921+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664"]}'
-    new: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664","DEV-685"]}'
+    new: 'added: {"related":["DEV-685"]}'
 - at: 2026-11-18T02:32:57.124824+00:00
   actor: claude
   changes:
@@ -236,10 +224,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T03:04:31.829544+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T03:04:32.004642+00:00
   actor: claude
   changes:
@@ -250,17 +234,14 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664","DEV-685"]}'
-    new: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664","DEV-685","DEV-584"]}'
+    new: 'added: {"related":["DEV-584"]}'
 - at: 2026-11-20T18:07:12.069843+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664","DEV-685","DEV-584"]}'
-    new: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664","DEV-685","DEV-584","DEV-737"]}'
+    new: 'added: {"related":["DEV-737"]}'
 - at: 2026-11-21T00:32:51.449121+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664","DEV-685","DEV-584","DEV-737"]}'
-    new: '{"blocks":["DEV-664","DEV-690"],"related":["DEV-604","DEV-664","DEV-685","DEV-584","DEV-737","DEV-731"]}'
+    new: 'added: {"related":["DEV-731"]}'

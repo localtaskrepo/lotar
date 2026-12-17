@@ -895,8 +895,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-769"]}'
+    new: 'added: {"related":["DEV-769"]}'
 - at: 2026-11-21T23:14:12.762422+00:00
   actor: claude
   changes:
@@ -912,77 +911,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      The task panel's assignee menu is hard to read and pick from now that there are many agent profile variants. It's a native `<select>` (`view/components/task-panel/TaskPanelOwnershipSection.vue` :36-63 via `UiSelect`) with people and every `@fix`, `@fix-light`, `@fix-fable`, `@fix-retry`, `@review-claude`, `@merge`… in one alphabetical list (`view/composables/useTaskPanelOwnership.ts` :71-87). It shows no runner, model or effort and has no search. "Custom…" swaps in a text field. The owner asked on 2026-11-21 for this select to "be rebuilt in a better way".
-
-      Related pickers that should use the same component:
-
-      - Run agent dialog: raw `<select>` showing `@name · runner` (`view/components/AgentRunDialog.vue` :38-45).
-      - Bulk Assign dialog: free text with a "Use @me" button (`view/pages/TasksList.vue` :290-331).
-      - Automation rule editor: `<datalist>` (`view/components/automation/AutomationRuleDialog.vue` :564-580).
-      - Reporter field: the same select as assignee.
-
-      ## Plan
-
-      - [ ] A combobox component (for example `view/components/AssigneePicker.vue`): a button showing the current value (avatar or agent glyph, name, short detail) that opens a popover with a search field and a grouped listbox. Build on ThemeSelect's popover listbox and `useSuggestList` / `useListKeyNavigation`, with full ARIA combobox semantics. On a phone it is a sheet.
-      - [ ] Groups:
-        - **You** (whoami).
-        - **People** (members, task values).
-        - **Agents** grouped by role, as the owner chose on 2026-11-21: "By role". Base profile first, variants under it: `fix`, then `fix-light`, `fix-fable`, `fix-retry`, `fix-codex`; then `review`, `review-claude`, `review-light`; then `merge`.
-        - Each agent row shows runner · model · effort (· provider) and the profile's description as a second line, from `AgentProfileInfo` (`view/api/types.ts` :1905). The composable keeps only the name today.
-      - [ ] Role = the profile name up to its first `-`, unless a profile config says otherwise. Find out whether a `role`/`group` key is worth adding; ask before adding config.
-      - [ ] Search matches name, runner, model and description. Recent picks first (per viewer, `localStorage`, guarded). Typing a name that isn't listed offers "Assign to '<typed>'", replacing Custom…. "Unassigned" stays first.
-      - [ ] Use it in the task panel (assignee and reporter), the Run agent dialog, bulk Assign and the automation rule editor.
-      - [ ] Tests: vitest for grouping, search and keyboard. Update the smoke specs that call `selectOption` on `#task-panel-assignee-select` (`ui.agent-jobs.smoke.spec.ts` :589, `ui.members.smoke.spec.ts` :88) and add one that picks an agent variant by search.
-      - [ ] Skill ui-review: light and dark, every theme skin, phone width, before and after screenshots attached.
-
-      ## Done when
-
-      - [ ] With all of this repo's profiles, the right variant can be found and picked by typing or by keyboard in a few keystrokes, and each row says what it runs.
-    new: |-
-      The task panel's assignee menu is hard to read and pick from now that there are many agent profile variants. It's a native `<select>` (`view/components/task-panel/TaskPanelOwnershipSection.vue` :36-63 via `UiSelect`) with people and every `@fix`, `@fix-light`, `@fix-fable`, `@fix-retry`, `@review-claude`, `@merge`… in one alphabetical list (`view/composables/useTaskPanelOwnership.ts` :71-87). It shows no runner, model or effort and has no search. "Custom…" swaps in a text field. The owner asked on 2026-11-21 for this select to "be rebuilt in a better way".
-
-      Related pickers that should use the same component:
-
-      - Run agent dialog: raw `<select>` showing `@name · runner` (`view/components/AgentRunDialog.vue` :38-45).
-      - Bulk Assign dialog: free text with a "Use @me" button (`view/pages/TasksList.vue` :290-331).
-      - Automation rule editor: `<datalist>` (`view/components/automation/AutomationRuleDialog.vue` :564-580).
-      - Reporter field: the same select as assignee.
-
-      ## Plan
-
-      - [ ] A combobox component (for example `view/components/AssigneePicker.vue`): a button showing the current value (avatar or agent glyph, name, short detail) that opens a popover with a search field and a grouped listbox. Build on ThemeSelect's popover listbox and `useSuggestList` / `useListKeyNavigation`, with full ARIA combobox semantics. On a phone it is a sheet.
-      - [ ] Groups:
-        - **You** (whoami).
-        - **People** (members, task values).
-        - **Agents** grouped by role, as the owner chose on 2026-11-21: "By role". Base profile first, variants under it: `fix`, then `fix-light`, `fix-fable`, `fix-retry`, `fix-codex`; then `review`, `review-claude`, `review-light`; then `merge`.
-        - Each agent row shows runner · model · effort (· provider) and the profile's description as a second line, from `AgentProfileInfo` (`view/api/types.ts` :1905). The composable keeps only the name today.
-      - [ ] Role = the profile name up to its first `-`, unless a profile config says otherwise. Find out whether a `role`/`group` key is worth adding; ask before adding config.
-      - [ ] Search matches name, runner, model and description. Recent picks first (per viewer, `localStorage`, guarded). Typing a name that isn't listed offers "Assign to '<typed>'", replacing Custom…. "Unassigned" stays first.
-      - [ ] Use it in the task panel (assignee and reporter), the Run agent dialog, bulk Assign and the automation rule editor.
-      - [ ] Tests: vitest for grouping, search and keyboard. Update the smoke specs that call `selectOption` on `#task-panel-assignee-select` (`ui.agent-jobs.smoke.spec.ts` :589, `ui.members.smoke.spec.ts` :88) and add one that picks an agent variant by search.
-      - [ ] Skill ui-review: light and dark, every theme skin, phone width, before and after screenshots attached.
-
-      ## Done when
-
-      - [ ] With all of this repo's profiles, the right variant can be found and picked by typing or by keyboard in a few keystrokes, and each row says what it runs.
-      - [ ] `AssigneePicker` (`view/components/AssigneePicker.vue`): a button shows the current value (avatar initial or agent glyph, name, short detail); click, Enter, Space or ArrowDown opens a popover with a search field (`role="combobox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`) over a grouped `role="listbox"`.
-      - [ ] Order: **Unassigned** first (where the field may be empty), then **Recent** (up to 4, only while the search is empty), **You**, **People**, **Agents** with one sub-heading per role. Base profile first, variants in config order: `fix`, `fix-light`, `fix-fable`, `fix-retry`, `fix-codex`; `review`, `review-claude`, `review-light`; `merge`. Roles in the order of their first profile.
-      - [ ] Role = profile name up to its first `-`. No `role`/`group` config key is added (the prefix groups every profile here; adding config waits for the owner).
-      - [ ] Each agent row: `@name`, then `runner · model · effort · provider` (only the parts set), the description as a second line.
-      - [ ] Search: every typed word must match the name, runner, model, effort, provider or description (any order, case-insensitive). The first match is active, so Enter picks it.
-      - [ ] A typed value that is no listed name offers "Assign to “<typed>”" (reporter: "Set reporter to “<typed>”") as the last row; this replaces Custom…. Where custom values aren't allowed (Run agent) it shows "No match".
-      - [ ] Which wins: a value that is both whoami and a member shows once, under You; `@name` of a known profile shows only under Agents; an unknown `@name` or a current value no list knows shows under People.
-      - [ ] Keyboard: ArrowUp/Down, Home/End move across groups; Enter picks; Escape closes the popover and is consumed (the task panel stays open); Tab closes it; focus goes back to the button after a pick or Escape.
-      - [ ] Recent picks are stored per viewer in `localStorage` (`lotar.assigneePicker.recent`). Storage missing, full or holding bad JSON: no Recent group, no error.
-      - [ ] Profiles fail to load: the Agents group is empty, people and typed values still work.
-      - [ ] Phone width (≤ 640 px): the popover is a bottom sheet over a backdrop; tapping the backdrop closes it.
-      - [ ] Task panel: assignee and reporter use it; a pick saves the field at once (edit mode) as before; the Custom… option and "Use list" button are gone.
-      - [ ] Run agent dialog: agents only (no Unassigned, no typed value); picking one sets the profile, its model and effort show as before.
-      - [ ] Bulk and single Assign dialog (tasks list): the picker with You, People, Agents and typed values; submit is disabled while empty; the last assignee is preselected as before.
-      - [ ] Automation rule editor: assignee/reporter values (condition `=`/`≠`, changes from/to, Set) use the picker with a **Special** group (`@assignee`, `@reporter`, `@me`, `@least_busy`… or `@agent`, `@user`, `@any` for conditions) with their descriptions; `in` and `matches` keep the text field.
-      - [ ] Tests: vitest for grouping, search, recent storage and keyboard; smoke specs that used `selectOption` on `#task-panel-assignee-select` pick through the picker; a new smoke picks `@fix-light` by typing "light".
-      - [ ] Skill ui-review: light and dark, every theme skin, phone width; before and after screenshots attached.
+    new: +17 -0 lines
 - at: 2026-11-21T23:36:09.787675+00:00
   actor: claude
   changes:
@@ -1102,20 +1031,11 @@ history:
   - field: tags
     old: ui, web-ui
     new: ui, web-ui, fix-retried
-- at: 2026-11-21T23:36:23.239354+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-21T23:38:35.065578+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T23:39:21.126331+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-769"]}'
-    new: '{"related":["DEV-769","DEV-776"]}'
+    new: 'added: {"related":["DEV-776"]}'
 - at: 2026-11-22T02:45:07.522037+00:00
   actor: claude
   changes:
@@ -1130,14 +1050,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-22T02:45:42.514372+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-22T02:46:49.705798+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-22T02:46:49.705890+00:00
   actor: triage
   changes:
@@ -1150,10 +1062,6 @@ history:
   - field: tags
     old: ui, web-ui, fix-retried
     new: ui, web-ui, fix-retried, retry-fix
-- at: 2026-11-22T02:49:38.931836+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T08:12:13.846358+00:00
   actor: claude
   changes:
@@ -1165,16 +1073,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8da63ddbf16a5a338e7f86bbedce3e9c648052fcecf38395ddaccf8aadcf1cb0
-- at: 2026-11-22T08:12:49.341559+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T08:12:49.530411+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-769","DEV-776"]}'
-    new: '{"related":["DEV-769","DEV-776","DEV-756","DEV-765"]}'
+    new: 'added: {"related":["DEV-756","DEV-765"]}'
 - at: 2026-11-22T08:12:59.663753+00:00
   actor: claude
   changes:
@@ -1184,10 +1087,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-22T15:41:01.500671+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T15:41:01.961515+00:00
   actor: claude
   changes:
@@ -1659,14 +1558,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:before-skin-terminal-light.9ea9ab346cfcbd5682378dc10103740c.png
-- at: 2026-11-22T19:54:19.950816+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-22T19:54:26.623129+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T19:54:52.141113+00:00
   actor: claude
   changes:
@@ -1680,22 +1571,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-769","DEV-776","DEV-756","DEV-765"]}'
-    new: '{"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806"]}'
-- at: 2026-11-22T21:42:31.959029+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-11-22T22:00:01.659749+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-806"]}'
 - at: 2026-11-22T22:00:01.997006+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806"]}'
-    new: '{"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812"]}'
+    new: 'added: {"related":["DEV-812"]}'
 - at: 2026-11-22T22:00:02.277845+00:00
   actor: claude
   changes:
@@ -1794,10 +1675,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev768-desc-before-light-phone.f76bd4f250355a41651a100a4a15285e.png
-- at: 2026-11-23T04:08:49.518371+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T04:09:16.557313+00:00
   actor: claude
   changes:
@@ -1811,12 +1688,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812"]}'
-    new: '{"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829"]}'
-- at: 2026-11-23T07:48:14.464444+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-829"]}'
 - at: 2026-11-23T07:48:27.797033+00:00
   actor: claude
   changes:
@@ -1826,50 +1698,17 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-23T09:26:43.221465+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T09:26:48.850068+00:00
   actor: claude
   changes:
   - field: tags
     old: ui, web-ui, fix-retried, retry-fix, review-returned
     new: ui, web-ui, fix-retried, retry-fix, review-returned, job-paused
-- at: 2026-11-23T09:26:48.942983+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T10:36:42.093320+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T11:46:09.742201+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T12:56:03.023504+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T14:21:09.164603+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T15:35:27.389355+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T17:02:02.478409+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:03:10.667177+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829"]}'
-    new: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829"]}'
+    new: 'added: {"blocks":["DEV-829"]}'
 - at: 2026-11-24T16:18:30.139248+00:00
   actor: mallox
   changes:
@@ -1879,20 +1718,12 @@ history:
   - field: tags
     old: ui, web-ui, fix-retried, retry-fix, review-returned, job-paused
     new: ui, web-ui, fix-retried, retry-fix, review-returned, job-paused, merge-retried
-- at: 2026-11-24T16:21:35.037758+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:55:58.569093+00:00
   actor: claude
   changes:
   - field: status
     old: Merging
     new: InProgress
-- at: 2026-11-24T19:13:18.116107+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:13:18.302172+00:00
   actor: mallox
   changes:
@@ -1903,45 +1734,16 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad64b090bb46fc0cfe7a94eeb43fd937b14109a063669492287b9189fbfcd86e5
-- at: 2026-11-24T21:00:09.248652+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:12:05.384582+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829"]}'
-    new: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840"]}'
-- at: 2026-11-24T21:13:06.940101+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:14:51.536849+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:20:23.008878+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:53:13.528202+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:53:16.640421+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-840"]}'
 - at: 2026-11-24T22:23:33.679165+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad858dbb6dd5cf86d99f84faf4a36a190e8db7973575ea71ec609a92a1f6648c8
-- at: 2026-11-24T22:23:44.939485+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:23:52.102547+00:00
   actor: mallox
   changes:
@@ -1960,26 +1762,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840"]}'
-    new: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840","DEV-825"]}'
+    new: 'added: {"related":["DEV-825"]}'
 - at: 2026-11-24T23:28:36.625768+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840","DEV-825"]}'
-    new: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840","DEV-825","DEV-805"]}'
+    new: 'added: {"related":["DEV-805"]}'
 - at: 2026-11-25T05:25:32.357045+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840","DEV-825","DEV-805"]}'
-    new: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840","DEV-825","DEV-805","DEV-811"]}'
+    new: 'added: {"related":["DEV-811"]}'
 - at: 2026-11-25T05:39:53.202619+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840","DEV-825","DEV-805","DEV-811"]}'
-    new: '{"blocks":["DEV-829"],"related":["DEV-769","DEV-776","DEV-756","DEV-765","DEV-806","DEV-812","DEV-829","DEV-840","DEV-825","DEV-805","DEV-811","DEV-838"]}'
+    new: 'added: {"related":["DEV-838"]}'
 - at: 2026-11-26T17:48:47.161095+00:00
   actor: claude
   changes:

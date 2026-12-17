@@ -37,18 +37,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"duplicate_of":"DEV-513"}'
-- at: 2026-11-14T04:23:35.404419+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"duplicate_of":"DEV-513"}'
 - at: 2026-11-14T04:23:35.865780+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"duplicate_of":"DEV-513"}'
-    new: '{"related":["DEV-417"],"duplicate_of":"DEV-513"}'
+    new: 'added: {"related":["DEV-417"]}'
 - at: 2026-11-14T04:23:36.299407+00:00
   actor: claude
   changes:

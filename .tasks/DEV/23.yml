@@ -5,7 +5,10 @@ type: Bug
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.815112+00:00
-modified: 2026-09-11T04:44:53.141246+00:00
+modified: 2026-12-17T14:29:31.680936+00:00
+relationships:
+  related:
+  - DEV-54
 comments:
 - date: 2026-09-06T11:21:52.521107+00:00
   text: 'Backlog reconciliation: creation already exposes a type selector and applies configured defaults; backend effective_default_task_type exists. DEV-53 also has reviewed/staged project-load/readiness protection. NeedsReview for scope/reproduction, not a claim that every default-type issue is fixed: verify a non-first configured type, project switching and pending/failed config, and clarify whether the original report concerned the creation selector or config editor. Remaining cross-transport mutation/default validation is DEV-54.'
@@ -21,10 +24,6 @@ description: |-
   Migrated checklist requirements:
   Clarified original symptom: newly created ticket files should persist explicit default values rather than rely on implicit configuration. This is not merely a missing UI selector. The original text calls ToDo a type although it resembles a status label; confirm which field(s) are affected. Acceptance: default-valued creation persists the intended explicit YAML fields and reload/API values agree. Keep NeedsReview until the serialized default case is verified; the presence of a type selector alone is insufficient. Coordinate DEV-54.
 history:
-- at: 2026-09-06T11:21:52.521107+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T11:21:52.538625+00:00
   actor: mallox
   changes:
@@ -37,24 +36,15 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Clarified original symptom: newly created ticket files should persist explicit default values rather than rely on implicit configuration. This is not merely a missing UI selector. The original text calls ToDo a type although it resembles a status label; confirm which field(s) are affected. Acceptance: default-valued creation persists the intended explicit YAML fields and reload/API values agree. Keep NeedsReview until the serialized default case is verified; the presence of a type selector alone is insufficient. Coordinate DEV-54.
-- at: 2026-09-06T13:12:54.177536+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-11T04:41:27.911335+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-11T04:44:53.117779+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-09-11T04:44:53.141246+00:00
   actor: mallox
   changes:
   - field: status
     old: NeedsReview
     new: Done
+- at: 2026-12-17T14:29:31.680936+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-54"]}'

@@ -129,18 +129,13 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-967"]}'
-    new: '{"depends_on":["DEV-967"],"related":["DEV-967"]}'
+    new: 'added: {"depends_on":["DEV-967"]}'
 - at: 2026-12-01T19:33:06.943556+00:00
   actor: claude
   changes:
   - field: status
     old: Todo
     new: Blocked
-- at: 2026-12-01T19:33:07.012829+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:56:30.817308+00:00
   actor: automation
   changes:
@@ -164,16 +159,11 @@ history:
   - field: tags
     old: health, agents
     new: health, agents, small-diff
-- at: 2026-12-03T16:57:08.224813+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:57:08.629401+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-967"],"related":["DEV-967"]}'
-    new: '{"depends_on":["DEV-967"],"related":["DEV-967","DEV-867"]}'
+    new: 'added: {"related":["DEV-867"]}'
 - at: 2026-12-03T16:57:18.205089+00:00
   actor: mallox
   changes:
@@ -194,10 +184,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1053"]}'
-- at: 2026-12-05T23:56:24.153243+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:17:09.171758+00:00
   actor: claude
   changes:
@@ -216,10 +202,6 @@ history:
   - field: tags
     old: health, agents, small-diff, review-no-verdict
     new: health, agents, small-diff
-- at: 2026-12-06T18:52:28.740321+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:04:44.643145+00:00
   actor: triage
   changes:
@@ -231,24 +213,12 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-06T19:05:32.016576+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:05:58.901459+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-06T19:06:05.086785+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:06:20.090119+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:07:07.905596+00:00
   actor: triage
   changes:
@@ -265,19 +235,11 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-12-06T20:10:12.236345+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:34:32.219379+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A76cbae27a959d330e25d1240f7c87d2d720ed2a4f92dbabe7c05571420f634f2
-- at: 2026-12-06T23:35:04.611934+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:35:05.158038+00:00
   actor: claude
   changes:
@@ -295,10 +257,6 @@ history:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-12-06T23:37:52.888566+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T19:21:25.215714+00:00
   actor: claude
   changes:

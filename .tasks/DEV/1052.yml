@@ -149,30 +149,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found reviewing DEV-964: `restore_taken` (`agent_queue_service.rs`) now leaves a taken entry alone while `process_alive(taken_by)` is true. Before DEV-964 a worker restored every taken entry when it started. After a crash or reboot, an unrelated process can reuse the old worker's pid. The entry then stays taken and shows as starting until that process exits, and no job runs it.
-
-      Check: a taken entry with `taken_by` set to a live pid that isn't a lotar worker is queued again by the next worker.
-
-      Done: `taken_by` also identifies the worker, such as its start time or the worker lock, and a test covers the reused pid.
-    new: |-
-      Found reviewing DEV-964: `restore_taken` (`agent_queue_service.rs`) now leaves a taken entry alone while `process_alive(taken_by)` is true. Before DEV-964 a worker restored every taken entry when it started. After a crash or reboot, an unrelated process can reuse the old worker's pid. The entry then stays taken and shows as starting until that process exits, and no job runs it.
-
-      Check: a taken entry with `taken_by` set to a live pid that isn't a lotar worker is queued again by the next worker.
-
-      Done: `taken_by` also identifies the worker, such as its start time or the worker lock, and a test covers the reused pid.
-
-      ## Done when
-      - [ ] A worker that takes an entry records its pid and its process start time (`taken_started`).
-      - [ ] `restore_taken` queues a taken entry again when its pid is gone, or alive with a different start time (pid reused).
-      - [ ] An entry whose pid is alive with the same start time stays taken (a live worker after an upgrade hand-off keeps its entries).
-      - [ ] A start time that can't be read (process list fails) counts as the same worker: a live job is never started twice.
-      - [ ] An entry from a queue file written before this change (no start time) keeps the old check: alive pid = still taken.
-      - [ ] A test covers the reused pid: a live process that isn't the taker gets its entry queued again.
-- at: 2026-12-06T22:41:21.345609+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +8 -0 lines
 - at: 2026-12-06T22:41:21.901995+00:00
   actor: claude
   changes:
@@ -192,10 +169,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1120"]}'
-- at: 2026-12-06T22:46:54.224112+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:46:54.942470+00:00
   actor: claude
   changes:
@@ -214,14 +187,6 @@ history:
   - field: tags
     old: review-passed
     new: ''
-- at: 2026-12-06T23:00:52.664275+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T23:10:21.463071+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:10:29.422053+00:00
   actor: mallox
   changes:
@@ -233,10 +198,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T23:30:49.980605+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:54.866505+00:00
   actor: claude
   changes:

@@ -68,36 +68,23 @@ history:
   - field: tags
     old: agent
     new: agent, fix-retried
-- at: 2026-11-25T18:00:41.004402+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T18:01:15.473505+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-797"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797"]}'
+    new: 'added: {"depends_on":["DEV-797"]}'
 - at: 2026-11-25T18:01:16.051074+00:00
   actor: claude
   changes:
   - field: tags
     old: agent, fix-retried
     new: agent, fix-retried, waits
-- at: 2026-11-25T18:01:16.100555+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:04:43.387059+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-11-26T01:04:43.419642+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:48:25.744990+00:00
   actor: claude
   changes:
@@ -109,10 +96,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa686c00dbec3b4b7f50617e3990994ab19c94a7b71c6407e6bf5b621656bdced
-- at: 2026-11-26T20:43:03.863651+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:43:11.486380+00:00
   actor: claude
   changes:

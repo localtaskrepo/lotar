@@ -299,8 +299,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579"]}'
+    new: 'added: {"related":["DEV-498","DEV-499","DEV-579"]}'
 - at: 2026-11-17T01:03:31.670746+00:00
   actor: claude
   changes:
@@ -317,10 +316,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abe9cf8d5-29d4-4949-9c63-1e8aed77afa5
-- at: 2026-11-17T01:29:07.217603+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T01:31:09.529209+00:00
   actor: mallox
   changes:
@@ -334,29 +329,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635"]}'
+    new: 'added: {"related":["DEV-635"]}'
 - at: 2026-11-17T07:01:45.372167+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner, 2026-11-17, on DEV-579 choosing option A: "Okay, A sounds good." Continues DEV-499's workspace split; STD-131: keep projects small and focused.
-
-      ## Why
-      - `lotar-lib` src is ~72k lines; agent jobs, runner, queue and automation are ~13.4k and get most of this month's changes, yet every change rebuilds all of lotar-lib and links the 59k-line integration test binary (DEV-579 measurements).
-
-      ## What
-      - New crate `crates/lotar-agent`: `services/agent_*`, `services/automation*`, `agent_runner`, with their own tests.
-      - lotar-lib depends on it; nothing in lotar-agent calls up into cli, routes or mcp (as DEV-498 did for core).
-
-      ## Done when
-      - [ ] `crates/lotar-agent` holds agent jobs, queue, runner and automation; `cargo tree` shows lotar-lib -> lotar-agent -> lotar-core, no cycle.
-      - [ ] The agent and automation tests live in the new crate and run with `cargo nextest run -p lotar-agent --cargo-profile dev`; testing-strategy says so.
-      - [ ] Measured, before and after: build and test time and `target/debug` size for a one-line change in `agent_job_service.rs`.
-      - [ ] No behaviour change: `npm run lint`, `npm test`, `npm run smoke` pass; REST and CLI output unchanged.
-      - [ ] MCP and sync as next candidates: noted in a comment with their size, not done here.
-    new: '-'
+    new: +1 -15 lines
 - at: 2026-11-17T07:01:45.464165+00:00
   actor: claude
   changes:
@@ -369,10 +347,6 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-17T07:01:58.899218+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T07:31:13.062280+00:00
   actor: mallox
   changes:
@@ -382,47 +356,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: '-'
-    new: |-
-      Owner, 2026-11-17, on DEV-579 choosing option A: "Okay, A sounds good." Continues DEV-499's workspace split; STD-131: keep projects small and focused.
-
-      Owner, 2026-11-17, on where the task services go (they and automation call each other): "B" — task services get their own crate `lotar-tasks`; their calls back into automation and agent jobs go through a hook lotar-agent installs at startup.
-
-      ## Why
-      - `lotar-lib` src is ~72k lines; agent jobs, runner, queue and automation are ~13.4k and get most of this month's changes, yet every change rebuilds all of lotar-lib and links the 59k-line integration test binary (DEV-579 measurements).
-
-      ## What
-      - New crate `crates/lotar-agent`: `services/agent_*`, `services/automation*`, `agent_runner`, with their own tests.
-      - New crate `crates/lotar-tasks`: the task services agent code calls (task, list, query, sprints, releases, relationships, references, attachments, ...).
-      - lotar-lib depends on lotar-agent; nothing in lotar-agent or lotar-tasks calls up into cli, routes or mcp (as DEV-498 did for core).
-
-      ## Done when
-      - [ ] `crates/lotar-agent` holds agent jobs, queue, runner and automation; `crates/lotar-tasks` the task services; `cargo tree` shows lotar-lib -> lotar-agent -> lotar-tasks -> lotar-core, no cycle.
-      - [ ] The task services call automation and agent jobs only through `lotar_tasks::hooks`; the CLI binary, `lotar serve` and MCP install the hooks, and a test fails when an entry point doesn't (without hooks automation would silently not run).
-      - [ ] The agent and automation tests live in the new crate and run with `cargo nextest run -p lotar-agent --cargo-profile dev`; testing-strategy says so.
-      - [ ] Measured, before and after: build and test time and `target/debug` size for a one-line change in `agent_job_service.rs`.
-      - [ ] No behaviour change: `npm run lint`, `npm test`, `npm run smoke` pass; REST and CLI output unchanged.
-      - [ ] MCP and sync as next candidates: noted in a comment with their size, not done here.
-- at: 2026-11-17T07:35:38.886934+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T07:39:06.928858+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T07:42:01.308285+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T07:46:51.926547+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T07:47:24.480043+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +19 -1 lines
 - at: 2026-11-17T07:47:33.868129+00:00
   actor: mallox
   changes:
@@ -432,19 +366,11 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-17T07:47:34.053410+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T07:47:44.431615+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A54281bbe-1d96-4b70-b27e-24a8badc65b2
-- at: 2026-11-17T07:55:24.708734+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T07:55:32.550432+00:00
   actor: mallox
   changes:
@@ -468,14 +394,6 @@ history:
   - field: assignee
     old: '@review-claude'
     new: mallox
-- at: 2026-11-17T08:03:20.311078+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-17T08:03:35.700287+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-17T08:03:35.701564+00:00
   actor: triage
   changes:
@@ -503,40 +421,21 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-17T08:03:38.560923+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T08:14:40.059163+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655"]}'
-- at: 2026-11-17T08:14:56.405246+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-655"]}'
 - at: 2026-11-17T08:14:57.067334+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654"]}'
+    new: 'added: {"related":["DEV-654"]}'
 - at: 2026-11-17T08:55:34.407361+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656"]}'
-- at: 2026-11-17T09:06:37.100368+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T09:15:50.884071+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-656"]}'
 - at: 2026-11-17T09:15:51.576823+00:00
   actor: claude
   changes:
@@ -558,32 +457,27 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628"]}'
+    new: 'added: {"related":["DEV-628"]}'
 - at: 2026-11-17T16:03:22.337355+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638"]}'
+    new: 'added: {"related":["DEV-638"]}'
 - at: 2026-11-17T20:05:00.488237+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623"]}'
+    new: 'added: {"related":["DEV-623"]}'
 - at: 2026-11-17T20:16:39.754699+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619"]}'
+    new: 'added: {"related":["DEV-619"]}'
 - at: 2026-11-17T20:17:05.719117+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673"]}'
+    new: 'added: {"related":["DEV-673"]}'
 - at: 2026-11-18T00:44:14.517257+00:00
   actor: claude
   changes:
@@ -593,23 +487,19 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673","DEV-644"]}'
+    new: 'added: {"related":["DEV-644"]}'
 - at: 2026-11-18T02:34:23.850608+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673","DEV-644"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673","DEV-644","DEV-652"]}'
+    new: 'added: {"related":["DEV-652"]}'
 - at: 2026-11-18T03:07:27.592952+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673","DEV-644","DEV-652"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673","DEV-644","DEV-652","DEV-617"]}'
+    new: 'added: {"related":["DEV-617"]}'
 - at: 2026-11-18T05:25:45.255501+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673","DEV-644","DEV-652","DEV-617"]}'
-    new: '{"related":["DEV-498","DEV-499","DEV-579","DEV-635","DEV-655","DEV-654","DEV-656","DEV-628","DEV-638","DEV-623","DEV-619","DEV-673","DEV-644","DEV-652","DEV-617","DEV-643"]}'
+    new: 'added: {"related":["DEV-643"]}'

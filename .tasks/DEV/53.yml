@@ -104,123 +104,19 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-09-06T09:14:44.462345+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T09:25:44.703777+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T10:07:54.736361+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T10:31:24.159838+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T10:41:53.683459+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T11:21:53.037253+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Second-pass audit umbrella and delivery log.
-
-      IMPLEMENTED: safety wave is reviewed/staged on main after committed DEV-52 (4f0ac4b), pending commit: config redaction/containment/typed normalization; fail-closed locks, task YAML preservation and safe atomic replacement; removed unsafe temp sweeps; scanner source/reference integrity; agent lifecycle/isolation/cancellation/output safety; selected UI scope/panel/selection guards; sync recovery and reports; noninteractive deletion confirmation; cooldown validation; selected assertions/docs. Prior comments retain the chronological worktree and transfer history.
-
-      REMAINING: DEV-54 through DEV-84 now hold scoped acceptance criteria and dependencies. Existing DEV-21 owns terminal-state configuration/analytics and DEV-17 owns README. This umbrella must not be interpreted as all audit findings fixed. Audit S/C/M/U/T/D ordinal coverage is recorded in comments below.
-
-      VERIFICATION: historical safety-wave gates passed (844 Rust with 6 explicit Git skips, 262 UI, 98 smoke with 23 Git skips, schema safety 192). DEV-79 owns excluded Git/Windows/platform coverage. Retry-assisted green runs do not prove determinism. Scanner remains conservative, with per-entry rollback and a non-locking-editor compare/rename gap. Ambiguous remote outcomes require manual reconciliation; Windows power-loss durability is not claimed. Crash-orphan temps are retained until DEV-84.
-
-      CLOSURE: retain InProgress until the safety delivery is committed and remaining obligations/verification are completed or explicitly transferred to their linked owners. Backlog reconciliation itself did not rerun application gates or modify implementation code.
-- at: 2026-09-06T11:21:53.049029+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:53.059463+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:53.070698+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:53.082877+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:53.093469+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:53.104468+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:53.115872+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:53.126594+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T13:17:04.564867+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T13:19:38.915521+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-11T04:41:37.418194+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +9 -0 lines
 - at: 2026-09-11T04:44:24.266772+00:00
   actor: mallox
   changes:
   - field: description
-    old: |-
-      Second-pass audit umbrella and delivery log.
-
-      IMPLEMENTED: safety wave is reviewed/staged on main after committed DEV-52 (4f0ac4b), pending commit: config redaction/containment/typed normalization; fail-closed locks, task YAML preservation and safe atomic replacement; removed unsafe temp sweeps; scanner source/reference integrity; agent lifecycle/isolation/cancellation/output safety; selected UI scope/panel/selection guards; sync recovery and reports; noninteractive deletion confirmation; cooldown validation; selected assertions/docs. Prior comments retain the chronological worktree and transfer history.
-
-      REMAINING: DEV-54 through DEV-84 now hold scoped acceptance criteria and dependencies. Existing DEV-21 owns terminal-state configuration/analytics and DEV-17 owns README. This umbrella must not be interpreted as all audit findings fixed. Audit S/C/M/U/T/D ordinal coverage is recorded in comments below.
-
-      VERIFICATION: historical safety-wave gates passed (844 Rust with 6 explicit Git skips, 262 UI, 98 smoke with 23 Git skips, schema safety 192). DEV-79 owns excluded Git/Windows/platform coverage. Retry-assisted green runs do not prove determinism. Scanner remains conservative, with per-entry rollback and a non-locking-editor compare/rename gap. Ambiguous remote outcomes require manual reconciliation; Windows power-loss durability is not claimed. Crash-orphan temps are retained until DEV-84.
-
-      CLOSURE: retain InProgress until the safety delivery is committed and remaining obligations/verification are completed or explicitly transferred to their linked owners. Backlog reconciliation itself did not rerun application gates or modify implementation code.
-    new: |-
-      Second-pass audit umbrella and delivery log.
-
-      IMPLEMENTED: safety wave is reviewed/staged on main after committed DEV-52 (4f0ac4b), pending commit: config redaction/containment/typed normalization; fail-closed locks, task YAML preservation and safe atomic replacement; removed unsafe temp sweeps; scanner source/reference integrity; agent lifecycle/isolation/cancellation/output safety; selected UI scope/panel/selection guards; sync recovery and reports; noninteractive deletion confirmation; cooldown validation; selected assertions/docs. Prior comments retain the chronological worktree and transfer history.
-
-      REMAINING: DEV-54 through DEV-84 now hold scoped acceptance criteria and dependencies. Existing DEV-21 owns terminal-state configuration/analytics and DEV-17 owns README. This umbrella must not be interpreted as all audit findings fixed. Audit S/C/M/U/T/D ordinal coverage is recorded in comments below.
-
-      VERIFICATION: historical safety-wave gates passed (844 Rust with 6 explicit Git skips, 262 UI, 98 smoke with 23 Git skips, schema safety 192). DEV-79 owns excluded Git/Windows/platform coverage. Retry-assisted green runs do not prove determinism. Scanner remains conservative, with per-entry rollback and a non-locking-editor compare/rename gap. Ambiguous remote outcomes require manual reconciliation; Windows power-loss durability is not claimed. Crash-orphan temps are retained until DEV-84.
-
-      CLOSURE: closed Done under the current self-verification lifecycle: the delivered safety wave was independently verified (see VERIFICATION) and ticket completion is independent of commit or integration timing; the earlier retain-InProgress-until-committed clause is obsolete and superseded. This closure covers only the delivered safety wave, not all audit findings: deferred obligations remain open in their linked tickets (transactions DEV-55, UI external-process/cross-tab refresh DEV-65, Git/platform coverage DEV-79, and the remaining DEV-54..DEV-84 follow-ups). Backlog reconciliation itself did not rerun application gates or modify implementation code.
-- at: 2026-09-11T04:45:04.515779+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +1 -1 lines
 - at: 2026-09-11T04:45:04.537670+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-13T20:12:08.756820+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-13T21:13:16.869949+00:00
-  actor: mallox
-  changes:
-  - field: comment_added

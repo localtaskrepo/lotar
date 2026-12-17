@@ -478,40 +478,12 @@ history:
   actor: codex
   changes:
   - field: description
-    old: |-
-      For the staff status page (staff STAF-37, owner 2026-12-02: "separate what's lotar functionality and what's specific to the swarm and make sure that one can support the other").
-
-      The staff connector polls each lotar instance every 15 s. It needs, per instance, without reading `GET /api/jobs` (about 3 MB on standards, every job since the server started, with summaries):
-
-      ## Done when
-      - [ ] `GET /api/status` (or a new light endpoint) gives the last 24 h of jobs per profile: finished, failed, cancelled, cost in USD, and runs per hour; and the failed jobs (ticket, profile, finished_at, job_url).
-      - [ ] The agent hosts (`agent.hosts`): name, `hours`, timezone, on or off now, and jobs running there, in `lotar --format json agent queue` or the status feed.
-      - [ ] Per ticket, how often the same question was asked in 24 h (a loop signal, the STD-494 kind), or the count of questions per ticket in 24 h.
-      - [ ] Docs (docs/help/serve.md status feed) say the new fields; STAF-37 can switch from `/api/jobs` to them.
-    new: |-
-      For the staff status page (STAF-37, owner 2026-12-02: "separate what's lotar functionality and what's specific to the swarm and make sure that one can support the other"). The staff connector polls each LoTaR instance every 15 s. The current fallback reads `GET /api/jobs` (about 3 MB on standards), including job summaries.
-
-      ## Done when
-
-      - [ ] `GET /api/status` keeps the existing fields and adds `jobs_24h`: per-profile completed (`finished`), failed and cancelled counts and the sum of recorded USD cost for jobs that ended in the last 24 h. Failed jobs include ticket ID, profile, recorded finish time and absolute job link, newest first.
-      - [ ] Per-profile `runs_per_hour` has 24 buckets, most recent hour first, measured from `generated_at` using each run's creation time. `runs_by_ticket` gives the corresponding total per ticket for the staff loop indicator. A live in-process record wins over a saved log for the same job ID. An unreadable or malformed record is skipped. An unrecorded finish contributes no finished count or cost. Saved history still counts after a process restarts.
-      - [ ] `hosts` lists each configured `agent.hosts` name, hours, effective timezone, whether its schedule is open now, and its running job IDs from actual placement. Recent observed reachability is separate from the schedule and unknown when no usable check exists. Polling does not contact or wake hosts.
-      - [ ] `questions_24h` counts structured, non-deleted question comments by ticket, including answered questions and tickets that no longer wait. Plain comments and answers do not add to the count. The window rolls even when nothing is edited.
-      - [ ] `docs/help/serve.md`, the Rust and TypeScript types, and OpenAPI document the additions so STAF-37 can replace its `/api/jobs` polling once the feed is installed. Existing clients can ignore new fields. The feed does not call the full job-list path or return job logs, summaries or question text.
-- at: 2026-12-02T22:35:46.444005+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: +6 -6 lines
 - at: 2026-12-02T22:35:47.018874+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-997","DEV-998"]}'
-- at: 2026-12-02T22:46:51.940624+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-997","DEV-998"]}'
 - at: 2026-12-02T22:47:18.792006+00:00
   actor: mallox
   changes:
@@ -521,16 +493,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-codex'
-- at: 2026-12-03T02:11:35.650900+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:11:36.024910+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-998"]}'
-    new: '{"related":["DEV-997","DEV-998","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-12-03T02:11:42.418737+00:00
   actor: mallox
   changes:
@@ -540,30 +507,16 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
-- at: 2026-12-03T02:45:02.819369+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:45:03.184530+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-998","DEV-797"]}'
-    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001"]}'
-- at: 2026-12-03T02:54:27.373025+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1001"]}'
 - at: 2026-12-03T02:54:27.729889+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001"]}'
-    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972"]}'
-- at: 2026-12-03T02:54:28.386283+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-972"]}'
 - at: 2026-12-03T02:54:36.001894+00:00
   actor: mallox
   changes:
@@ -583,18 +536,12 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972"]}'
-    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008"]}'
-- at: 2026-12-03T10:50:30.848112+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1008"]}'
 - at: 2026-12-03T10:50:31.465117+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008"]}'
-    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014"]}'
+    new: 'added: {"related":["DEV-1014"]}'
 - at: 2026-12-03T10:50:32.711055+00:00
   actor: mallox
   changes:
@@ -612,16 +559,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adcb079fb17736bb19a69c380318ec0298808bac302d7cef54e74b75de36256bb
-- at: 2026-12-03T13:10:47.511729+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T13:10:47.916306+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014"]}'
-    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014","DEV-950"]}'
+    new: 'added: {"related":["DEV-950"]}'
 - at: 2026-12-03T13:10:55.868866+00:00
   actor: mallox
   changes:
@@ -631,16 +573,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T13:13:56.108177+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T13:13:56.620150+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014","DEV-950"]}'
-    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014","DEV-950","DEV-1007"]}'
+    new: 'added: {"related":["DEV-1007"]}'
 - at: 2026-12-03T13:14:01.335625+00:00
   actor: codex
   changes:
@@ -667,10 +604,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf76bc181c1578c2aef067a8515ce708c12d672f8456b77788b471ae0da24e83
-- at: 2026-12-03T15:17:25.006744+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T15:17:37.662170+00:00
   actor: mallox
   changes:
@@ -680,10 +613,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T15:20:12.372935+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T15:20:16.048568+00:00
   actor: codex
   changes:
@@ -711,10 +640,6 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-12-03T16:04:48.225887+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:04:59.234050+00:00
   actor: mallox
   changes:
@@ -730,16 +655,11 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@review-after-codex'
-- at: 2026-12-05T01:38:40.591578+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T01:38:41.008462+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014","DEV-950","DEV-1007"]}'
-    new: '{"related":["DEV-997","DEV-998","DEV-797","DEV-1001","DEV-972","DEV-1008","DEV-1014","DEV-950","DEV-1007","DEV-977","DEV-978"]}'
+    new: 'added: {"related":["DEV-977","DEV-978"]}'
 - at: 2026-12-05T01:38:41.529581+00:00
   actor: claude
   changes:
@@ -758,24 +678,12 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-blocked
     new: review-returned, review-returned-twice
-- at: 2026-12-05T01:38:48.781474+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T01:39:07.048295+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-05T01:39:07.048333+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-05T06:47:34.222527+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:17:28.334443+00:00
   actor: claude
   changes:
@@ -796,10 +704,6 @@ history:
   - field: assignee
     old: '@fix'
     new: claude
-- at: 2026-12-05T19:26:54.547284+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T20:02:58.876538+00:00
   actor: claude
   changes:
@@ -809,10 +713,6 @@ history:
   - field: assignee
     old: claude
     new: '@review-after-claude'
-- at: 2026-12-05T20:03:05.036573+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T20:09:55.402126+00:00
   actor: claude
   changes:
@@ -822,14 +722,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-06T14:24:55.962757+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T14:35:59.521947+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T14:35:59.999092+00:00
   actor: claude
   changes:
@@ -846,10 +738,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-06T14:43:26.942152+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T15:11:29.814028+00:00
   actor: claude
   changes:
@@ -870,10 +758,6 @@ history:
   changes:
   - field: releases
     new: '#23'
-- at: 2026-12-06T19:41:24.314927+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:41:25.293916+00:00
   actor: automation
   changes:

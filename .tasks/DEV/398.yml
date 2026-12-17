@@ -38,54 +38,26 @@ releases:
 - 3
 description: 'Next release. The owner picks the bump; rename this ticket if it differs (the title must start with ''Release v''). Steps: .github/skills/release/SKILL.md and docs/release-guide.md. Done when the release is installed here. Tickets that wait for this release are Blocked and depend on it; closing this ticket hands them to @fix to run their checks. Waiting now: none.'
 history:
-- at: 2026-11-13T03:07:40.917461+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T03:07:40.991618+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-400","DEV-407"]}'
+    new: 'added: {"related":["DEV-400","DEV-407"]}'
 - at: 2026-11-13T03:07:41.164882+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-400","DEV-407"]}'
-    new: '{"depends_on":["DEV-407"],"related":["DEV-400","DEV-407"]}'
-- at: 2026-11-13T03:08:02.154025+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-13T03:11:51.665646+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"depends_on":["DEV-407"]}'
 - at: 2026-11-13T03:18:28.467975+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-407"],"related":["DEV-400","DEV-407"]}'
-    new: '{"depends_on":["DEV-407"],"related":["DEV-400","DEV-407","DEV-412"]}'
-- at: 2026-11-13T03:21:19.042765+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-13T06:21:28.077527+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-412"]}'
 - at: 2026-11-13T06:21:28.144558+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-407"],"related":["DEV-400","DEV-407","DEV-412"]}'
-    new: '{"depends_on":["DEV-407"],"related":["DEV-400","DEV-407","DEV-412","DEV-408","DEV-415"]}'
-- at: 2026-11-13T06:36:06.661267+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-408","DEV-415"]}'
 - at: 2026-11-13T06:36:06.760856+00:00
   actor: claude
   changes:

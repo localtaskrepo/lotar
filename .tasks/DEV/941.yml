@@ -150,8 +150,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876"]}'
+    new: 'added: {"related":["DEV-626","DEV-810","DEV-836","DEV-876"]}'
 - at: 2026-11-27T22:24:42.731191+00:00
   actor: claude
   changes:
@@ -183,84 +182,21 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7272a298d193cf07f46339460902a9eb559a0c5386d3f34db39e34e8a785eb8
-- at: 2026-11-27T22:26:42.443797+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T22:28:32.799855+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Every lotar server lists all of its project's T3 Code threads every 30 seconds, settled ones included, so the cost of each look grows with every job thread ever run. Measured on 2026-11-27 in a performance check from a standards thread. The owner picked "lotar perf ticket" on 2026-11-27, after reading the numbers below.
-
-      ## Measured (2026-11-27)
-
-      - `resumed::look` runs `t3 thread list --project <repo> --json` at most every `LOOK_EVERY` (30 s) per tasks dir. `kept::settle_now` (a job ends) and `kept::settle_superseded` (a job starts) call it again. With 6 `lotar serve` processes, the T3 server's trace shows about 14 CLI sessions a minute, 7,544 `t3_thread_list` calls in 88 minutes.
-      - Each call starts the T3 Code Electron binary as node: 0.4 to 0.6 s, 0.32 s CPU and 230 MB peak memory (`/usr/bin/time -l`). That happens about 14 times a minute on a Mac that is often short of memory (swap at 86% on 2026-11-25, see the reliability evidence in standards).
-      - The CLI pages through every unarchived thread of the project. For lotar that is 1,633 threads, 1.6 MB of JSON and up to 17 MCP pages per call, and all 1,633 are settled. standards has 832 (829 settled), local 657 (656 settled).
-      - `look_at_threads` uses only threads whose status is `running` or `waiting`. `kept` uses only threads that aren't settled yet. Nearly all of the data is thrown away.
-      - Each CLI call also mints a bearer session ("t3 thread cli") that T3 Code never deletes. There are 644k rows in `auth_sessions` now (230 MB). That part is T3 Code's own bug and is being reported upstream; fewer calls from lotar also shrink it.
-
-      ## Fix
-
-      - Ask T3 Code only for the threads lotar can act on. T3's MCP tool `t3_thread_list` already takes `settled: false` and `statuses: [...]`; the CLI's `thread list` has neither flag. Options, cheapest first:
-        - call the MCP endpoint (or the internal WebSocket API that `t3_thread_api.rs` already uses) with `settled: false`, through one session per look instead of a new CLI process per call;
-        - or, if that turns out fragile, keep the CLI and look less often when no `t3` job ended in the last hour.
-      - One list per look serves `resumed`, `kept::settle` and `unlogged` (it already does). `settle_now` and `settle_superseded` can use the same filtered list.
-      - Keep the behaviour of DEV-626, DEV-810, DEV-836 and DEV-876 (takeover, kept threads, superseded threads); their tests must still pass.
-
-      ## Done when
-
-      - [ ] A look's T3 request returns only unsettled threads (or only running and waiting ones, plus the kept ones), and doesn't page through settled ones.
-      - [ ] No new Electron process per look, or a measured reason why the CLI stays.
-      - [ ] Measured after release: `t3_thread_list` calls and new "t3 thread cli" rows in `auth_sessions` per hour, before and after, in a comment.
-    new: |-
-      Every lotar server lists all of its project's T3 Code threads every 30 seconds, settled ones included, so the cost of each look grows with every job thread ever run. Measured on 2026-11-27 in a performance check from a standards thread. The owner picked "lotar perf ticket" on 2026-11-27, after reading the numbers below.
-
-      ## Measured (2026-11-27)
-
-      - `resumed::look` runs `t3 thread list --project <repo> --json` at most every `LOOK_EVERY` (30 s) per tasks dir. `kept::settle_now` (a job ends) and `kept::settle_superseded` (a job starts) call it again. With 6 `lotar serve` processes, the T3 server's trace shows about 14 CLI sessions a minute, 7,544 `t3_thread_list` calls in 88 minutes.
-      - Each call starts the T3 Code Electron binary as node: 0.4 to 0.6 s, 0.32 s CPU and 230 MB peak memory (`/usr/bin/time -l`). That happens about 14 times a minute on a Mac that is often short of memory (swap at 86% on 2026-11-25, see the reliability evidence in standards).
-      - The CLI pages through every unarchived thread of the project. For lotar that is 1,633 threads, 1.6 MB of JSON and up to 17 MCP pages per call, and all 1,633 are settled. standards has 832 (829 settled), local 657 (656 settled).
-      - `look_at_threads` uses only threads whose status is `running` or `waiting`. `kept` uses only threads that aren't settled yet. Nearly all of the data is thrown away.
-      - Each CLI call also mints a bearer session ("t3 thread cli") that T3 Code never deletes. There are 644k rows in `auth_sessions` now (230 MB). That part is T3 Code's own bug and is being reported upstream; fewer calls from lotar also shrink it.
-
-      ## Fix
-
-      - Ask T3 Code only for the threads lotar can act on. T3's MCP tool `t3_thread_list` already takes `settled: false` and `statuses: [...]`; the CLI's `thread list` has neither flag. Options, cheapest first:
-        - call the MCP endpoint (or the internal WebSocket API that `t3_thread_api.rs` already uses) with `settled: false`, through one session per look instead of a new CLI process per call;
-        - or, if that turns out fragile, keep the CLI and look less often when no `t3` job ended in the last hour.
-      - One list per look serves `resumed`, `kept::settle` and `unlogged` (it already does). `settle_now` and `settle_superseded` can use the same filtered list.
-      - Keep the behaviour of DEV-626, DEV-810, DEV-836 and DEV-876 (takeover, kept threads, superseded threads); their tests must still pass.
-
-      ## Done when
-
-      Found 2026-11-27: `/mcp` takes only an MCP client credential, which T3 Code mints in-process for its own CLI; a bearer from `t3 auth session issue` gets 401 there. The internal WebSocket's `orchestration.subscribeShell` with `omitOlderSettled` takes that bearer and sends every unsettled thread of all projects plus the recently settled ones (38 threads, 116 KB on 2026-11-27, against 1.6 MB for lotar's 1,633 by CLI).
-
-      - [ ] `resumed::look`, `kept::settle_now` and `kept::settle_superseded` get the project's threads from `orchestration.subscribeShell` (`omitOlderSettled: true`): every unsettled thread, no settled ones paged through. Each listed thread has the same fields the CLI gave (status as T3 Code's MCP list derives it, `latestRunId`, hosted link, `settled` from `settledOverride`, title, `runtimeMode`).
-      - [ ] The bearer session (`orchestration:read`) is issued once per process and reused until shortly before its TTL (1 h) ends: at most one `t3` start and one new `auth_sessions` row per process an hour for looks, not one per look. A refused WebSocket drops the session, and the next look issues a new one.
-      - [ ] When the WebSocket route fails (server not running, refused, T3 Code changed the API), the look falls back to `t3 thread list` as before, and the process logs the reason once. A failed CLI too: no list, the next look tries again (as now).
-      - [ ] A kept thread the list doesn't show counts as settled or archived, as T3 Code left it out: the "later job's thread settled" rule (DEV-747) treats it as settled; nothing is settled or stopped that isn't listed unsettled.
-      - [ ] Host jobs' threads (DEV-901) are still listed by `t3 thread list` on the host over ssh (on the host, not this Mac).
-      - [ ] The tests of DEV-626, DEV-810, DEV-836, DEV-876 pass unchanged; unit tests cover the snapshot parsing (project match, status, settled, link) and the WebSocket round trip against a fake server.
-      - [ ] Measured after release: `t3_thread_list` calls and new "t3 thread cli" rows in `auth_sessions` per hour, before and after, in a comment.
+    new: +8 -2 lines
 - at: 2026-11-27T22:28:33.381618+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876"]}'
-    new: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901"]}'
-- at: 2026-11-27T22:38:09.630512+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-747","DEV-901"]}'
 - at: 2026-11-27T22:38:09.936641+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901"]}'
-    new: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934"]}'
+    new: 'added: {"related":["DEV-934"]}'
 - at: 2026-11-27T22:38:25.976970+00:00
   actor: claude
   changes:
@@ -274,18 +210,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934"]}'
-    new: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942"]}'
+    new: 'added: {"related":["DEV-942"]}'
 - at: 2026-11-27T22:42:21.516778+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942"]}'
-    new: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943"]}'
-- at: 2026-11-27T22:42:32.361172+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-943"]}'
 - at: 2026-11-27T22:42:40.709776+00:00
   actor: claude
   changes:
@@ -299,40 +229,28 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943"]}'
-    new: '{"blocks":["DEV-942"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943"]}'
+    new: 'added: {"blocks":["DEV-942"]}'
 - at: 2026-11-27T22:42:53.261299+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-942"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943"]}'
-    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943"]}'
-- at: 2026-11-27T22:48:48.456082+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-943"]}'
 - at: 2026-11-27T22:48:48.821107+00:00
   actor: claude
   changes:
   - field: status
     old: Merging
     new: Done
-- at: 2026-11-28T02:37:39.990059+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-28T18:07:21.656722+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943"]}'
-    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945"]}'
+    new: 'added: {"related":["DEV-945"]}'
 - at: 2026-11-28T18:08:50.737037+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945"]}'
-    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946"]}'
+    new: 'added: {"related":["DEV-946"]}'
 - at: 2026-11-29T22:18:22.980336+00:00
   actor: claude
   changes:
@@ -342,27 +260,19 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946"]}'
-    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940"]}'
+    new: 'added: {"related":["DEV-940"]}'
 - at: 2026-12-02T18:07:00.087084+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940"]}'
-    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940","DEV-994"]}'
-- at: 2026-12-02T20:35:23.049186+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-994"]}'
 - at: 2026-12-02T21:11:58.565883+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940","DEV-994"]}'
-    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940","DEV-994","DEV-990"]}'
+    new: 'added: {"related":["DEV-990"]}'
 - at: 2026-12-03T15:42:33.785094+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940","DEV-994","DEV-990"]}'
-    new: '{"blocks":["DEV-942","DEV-943"],"related":["DEV-626","DEV-810","DEV-836","DEV-876","DEV-747","DEV-901","DEV-934","DEV-942","DEV-943","DEV-945","DEV-946","DEV-940","DEV-994","DEV-990","DEV-1021"]}'
+    new: 'added: {"related":["DEV-1021"]}'

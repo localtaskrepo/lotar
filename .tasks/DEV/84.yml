@@ -32,10 +32,6 @@ description: |-
 tags:
 - audit-pass-2
 history:
-- at: 2026-10-13T20:03:19.759441+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-13T20:48:19.073699+00:00
   actor: mallox
   changes:
@@ -44,18 +40,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-13T20:48:19.109437+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-13T21:05:04.529148+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-13T21:11:10.088332+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-13T21:11:10.110875+00:00
   actor: mallox
   changes:
@@ -66,11 +50,9 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-32"],"parent":"DEV-53"}'
-    new: '{"related":["DEV-32","DEV-293"],"parent":"DEV-53"}'
+    new: 'added: {"related":["DEV-293"]}'
 - at: 2026-12-01T16:51:03.936931+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-32","DEV-293"],"parent":"DEV-53"}'
-    new: '{"related":["DEV-32","DEV-293","DEV-110"],"parent":"DEV-53"}'
+    new: 'added: {"related":["DEV-110"]}'

@@ -132,8 +132,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-864"]}'
+    new: 'added: {"related":["DEV-864"]}'
 - at: 2026-11-26T04:56:15.109519+00:00
   actor: claude
   changes:
@@ -148,28 +147,19 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-864"]}'
-    new: '{"depends_on":["DEV-864"],"related":["DEV-864"]}'
+    new: 'added: {"depends_on":["DEV-864"]}'
 - at: 2026-11-26T12:09:21.718952+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-26T12:09:21.800862+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T13:53:07.509757+00:00
   actor: claude
   changes:
   - field: status
     old: Todo
     new: Blocked
-- at: 2026-11-26T13:53:21.981114+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T16:56:56.737218+00:00
   actor: claude
   changes:
@@ -182,19 +172,11 @@ history:
   - field: tags
     old: waits
     new: ''
-- at: 2026-11-26T16:57:00.675771+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:40:55.879145+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A48897fb147121a4d50f75c87d9eebd57bd4ff8712056ffd9740ef7c8479deb94
-- at: 2026-11-26T19:44:15.109415+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:44:24.222530+00:00
   actor: claude
   changes:
@@ -210,20 +192,11 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-26T21:17:51.572445+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:40:31.552941+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:40:31.885816+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-864"],"related":["DEV-864"]}'
-    new: '{"depends_on":["DEV-864"],"related":["DEV-864","DEV-800"]}'
+    new: 'added: {"related":["DEV-800"]}'
 - at: 2026-11-26T23:40:38.759435+00:00
   actor: claude
   changes:
@@ -233,10 +206,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T01:36:27.192121+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T01:36:27.490788+00:00
   actor: claude
   changes:

@@ -28,10 +28,6 @@ releases:
 - 1
 description: 'From the standards ticket-process review (STD-27, 2026-11-11). A comment stores only date and text (docs/help/comment.md: ''Author attribution isn''t stored''); the author is only in the history''s actor, and lotar show doesn''t print it. Agents now start comments with ''claude:'' by hand, and the fix-agent prompt asks for that until this lands. Wanted: store the author on each comment from the same identity the history uses (LOTAR_DEFAULT_REPORTER, the agent job''s profile, a project''s default.reporter), show it in lotar show, the JSON, the web UI and MCP, and keep old comments without an author readable. Done: lotar comment X -m hi with LOTAR_DEFAULT_REPORTER=claude shows ''claude'' next to the comment in show and JSON; tests cover CLI, REST and MCP. Afterwards standards drops the ''start each comment with your agent name'' line (configs/lotar/automation.yml, skills/lotar-workflow).'
 history:
-- at: 2026-11-12T08:57:56.677477+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T08:57:56.825732+00:00
   actor: claude
   changes:
@@ -48,26 +44,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad2cd205d-125a-442b-b000-9717311be2b3
-- at: 2026-11-12T09:07:52.044905+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T09:08:02.553067+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@fix'
     new: '@merge'
-- at: 2026-11-12T09:12:37.298805+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T09:12:37.428803+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-298"]}'
+    new: 'added: {"related":["DEV-298"]}'
 - at: 2026-11-12T09:12:50.576922+00:00
   actor: claude
   changes:
@@ -78,38 +65,32 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-298"]}'
-    new: '{"related":["DEV-298","DEV-372"]}'
+    new: 'added: {"related":["DEV-372"]}'
 - at: 2026-11-12T20:19:09.324133+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-298","DEV-372"]}'
-    new: '{"related":["DEV-298","DEV-372","DEV-383"]}'
+    new: 'added: {"related":["DEV-383"]}'
 - at: 2026-11-12T20:19:09.579555+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-298","DEV-372","DEV-383"]}'
-    new: '{"related":["DEV-298","DEV-372","DEV-383","DEV-384"]}'
+    new: 'added: {"related":["DEV-384"]}'
 - at: 2026-11-13T08:17:49.661357+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-298","DEV-372","DEV-383","DEV-384"]}'
-    new: '{"related":["DEV-298","DEV-372","DEV-383","DEV-384","DEV-461"]}'
+    new: 'added: {"related":["DEV-461"]}'
 - at: 2026-11-13T10:33:48.516758+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-298","DEV-372","DEV-383","DEV-384","DEV-461"]}'
-    new: '{"related":["DEV-298","DEV-372","DEV-383","DEV-384","DEV-461","DEV-470"]}'
+    new: 'added: {"related":["DEV-470"]}'
 - at: 2026-11-13T21:05:37.751756+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-298","DEV-372","DEV-383","DEV-384","DEV-461","DEV-470"]}'
-    new: '{"related":["DEV-298","DEV-372","DEV-383","DEV-384","DEV-461","DEV-470","DEV-487"]}'
+    new: 'added: {"related":["DEV-487"]}'
 - at: 2026-11-14T00:20:35.282824+00:00
   actor: claude
   changes:

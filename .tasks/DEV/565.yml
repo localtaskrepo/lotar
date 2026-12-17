@@ -156,8 +156,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-368","DEV-503"]}'
+    new: 'added: {"related":["DEV-368","DEV-503"]}'
 - at: 2026-11-15T17:43:24.588006+00:00
   actor: claude
   changes:
@@ -169,16 +168,11 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-15T18:09:21.837112+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T18:09:22.231153+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-368","DEV-503"]}'
-    new: '{"related":["DEV-368","DEV-503","DEV-550"]}'
+    new: 'added: {"related":["DEV-550"]}'
 - at: 2026-11-15T18:09:34.810828+00:00
   actor: claude
   changes:
@@ -188,10 +182,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-15T18:10:51.831249+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T18:10:51.937869+00:00
   actor: codex
   changes:
@@ -213,16 +203,11 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-11-15T18:19:27.745448+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T18:19:28.003516+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-368","DEV-503","DEV-550"]}'
-    new: '{"related":["DEV-368","DEV-503","DEV-550","DEV-472"]}'
+    new: 'added: {"related":["DEV-472"]}'
 - at: 2026-11-15T18:19:38.392901+00:00
   actor: claude
   changes:
@@ -232,10 +217,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-15T18:20:54.281011+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T18:21:01.889966+00:00
   actor: claude
   changes:
@@ -245,10 +226,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-15T18:24:11.835952+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T18:24:22.229588+00:00
   actor: claude
   changes:

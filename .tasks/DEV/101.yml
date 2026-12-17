@@ -36,34 +36,6 @@ comments:
 - date: 2026-10-12T00:26:35.999473+00:00
   text: 'Native closure verified: published QA38186518559/head a59cb79 is SUCCESS in every job, https://github.com/localtaskrepo/lotar/actions/runs/38186518559. Linux full nextest1390/1390 passed with0skips and manifest coverage green; Windows33/33 native process/storage cases in2binaries and coverage green, portable42/42 green, both Node helper gates green including corrected packer suite; full smoke/UI/release/security also green. This confirms all previously reported failures, not just local/macOS proofs. Remaining: none in DEV101 CI correctness scope; performance measurements handledDEV107. No agent Git mutations/remote reruns/user-server changes. Guidance: no durable finding. ReadyDone on actual native verification.'
 history:
-- at: 2026-10-09T23:49:18.154597+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T00:08:47.454980+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T01:08:57.658418+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T02:18:31.191522+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T17:07:21.858496+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T17:18:47.501288+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T17:22:57.304213+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-10T17:23:02.392771+00:00
   actor: mallox
   changes:
@@ -78,40 +50,12 @@ history:
   - field: status
     old: Done
     new: InProgress
-- at: 2026-10-11T19:23:14.527680+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-11T20:12:21.811854+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-11T20:27:10.859345+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-11T22:01:45.456422+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-11T22:15:25.459395+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-11T22:16:34.299175+00:00
   actor: mallox
   changes:
   - field: status
     old: Done
     new: InProgress
-- at: 2026-10-12T00:04:09.692386+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T00:26:35.999473+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-12T00:26:36.026145+00:00
   actor: mallox
   changes:

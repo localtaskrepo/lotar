@@ -45,30 +45,23 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-386"]}'
+    new: 'added: {"related":["DEV-386"]}'
 - at: 2026-11-12T20:52:40.677152+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-386"]}'
-    new: '{"depends_on":["DEV-386"]}'
+    old: 'removed: {"related":["DEV-386"]}'
+    new: 'added: {"depends_on":["DEV-386"]}'
 - at: 2026-11-12T22:52:52.429454+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-386"]}'
-    new: '{"depends_on":["DEV-386"],"related":["DEV-388"]}'
-- at: 2026-11-12T22:52:52.548259+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-388"]}'
 - at: 2026-11-12T22:52:52.607422+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-386"],"related":["DEV-388"]}'
-    new: '{"depends_on":["DEV-386"],"related":["DEV-388","DEV-374"]}'
+    new: 'added: {"related":["DEV-374"]}'
 - at: 2026-11-12T22:52:52.907900+00:00
   actor: claude
   changes:
@@ -92,20 +85,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Add47aab2-5009-4849-a754-cffb5eb15e59
-- at: 2026-11-12T23:18:33.606596+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T23:18:44.121303+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@fix'
     new: '@merge'
-- at: 2026-11-12T23:23:49.982521+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T23:23:58.794643+00:00
   actor: claude
   changes:
@@ -116,8 +101,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-386"],"related":["DEV-388","DEV-374"]}'
-    new: '{"depends_on":["DEV-386"],"related":["DEV-388","DEV-374","DEV-399"]}'
+    new: 'added: {"related":["DEV-399"]}'
 - at: 2026-11-14T00:20:36.142173+00:00
   actor: claude
   changes:

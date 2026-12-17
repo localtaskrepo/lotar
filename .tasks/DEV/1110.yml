@@ -61,10 +61,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A18cbb9162cb92a9e307f8f0c24451a30445e48e371e31b181ec1646f16ab6a84
-- at: 2026-12-06T22:08:11.859395+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:08:22.310254+00:00
   actor: mallox
   changes:

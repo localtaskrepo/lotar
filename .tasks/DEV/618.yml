@@ -153,20 +153,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa69ef1ab-19d5-4a1d-9e83-87eed3e27274
-- at: 2026-11-16T19:14:25.198550+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-16T19:25:25.687063+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T19:25:28.082834+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-596"]}'
+    new: 'added: {"related":["DEV-596"]}'
 - at: 2026-11-16T20:00:02.205714+00:00
   actor: claude
   changes:
@@ -180,12 +171,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-596"]}'
-    new: '{"related":["DEV-596","DEV-620"]}'
-- at: 2026-11-17T19:27:57.681568+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-620"]}'
 - at: 2026-11-17T19:27:58.525085+00:00
   actor: mallox
   changes:
@@ -207,41 +193,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six; 1 and 4 only in job sessions" (answered in INBOX-351): unused tools and the claude.ai connectors go off in job sessions only, his own sessions keep them.
-
-      ## Found
-      - A Claude T3 job's first call is 50k to 60k tokens. The Artifact tool alone is 12.8k; Artifact, Workflow, ScheduleWakeup and ReportFindings were used in 1 of 735 job sessions; claude.ai connectors in 3.
-      - The claude and codex runners already pass a profile's tools.disallowed and env. The t3 runner can't: "T3's CLI has no effort, permissions, MCP servers or interrupt" (docs/help/agent.md).
-      - Measured: a Claude settings file `{"permissions":{"deny":["Artifact","Workflow","ScheduleWakeup","ReportFindings"]},"env":{"ENABLE_CLAUDEAI_MCP_SERVERS":"false"}}` takes a bare Opus session's first call from 40.2k to 20.9k tokens.
-
-      ## Done when
-      - [ ] A t3 job with provider claudeAgent whose profile sets tools.disallowed or env starts its thread in a worktree whose `.claude/settings.local.json` holds them (deny rules and env), written before the thread starts.
-      - [ ] A settings.local.json already there keeps its own keys; the profile's deny entries are added, its env keys win.
-      - [ ] The file never lands in a commit: not in LoTaR's commit of leftovers at the job's end, not in the agent's (git info/exclude or equivalent); the worktree's own .gitignore stays unchanged.
-      - [ ] Profiles without these keys, other providers and threads outside job worktrees are unchanged; writing the file fails: the job logs why and starts the thread without it.
-      - [ ] docs/help/agent.md says which profile keys reach a t3 thread.
-    new: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six; 1 and 4 only in job sessions" (answered in INBOX-351): unused tools and the claude.ai connectors go off in job sessions only, his own sessions keep them.
-
-      Owner 2026-11-17 (INBOX-445): "We already call npm ci or a different command in all repos. Maybe we just default to run npm in all projects if a package.json exists or recommend a better approach with a different default command to run on triggers." So: the file is written by the T3 project's worktree-create script (the one that runs `npm ci` today), which calls a new `lotar agent worktree setup` first.
-
-      ## Found
-      - A Claude T3 job's first call is 50k to 60k tokens. The Artifact tool alone is 12.8k; Artifact, Workflow, ScheduleWakeup and ReportFindings were used in 1 of 735 job sessions; claude.ai connectors in 3.
-      - The claude and codex runners already pass a profile's tools.disallowed and env. The t3 runner can't: "T3's CLI has no effort, permissions, MCP servers or interrupt" (docs/help/agent.md).
-      - Measured: a Claude settings file with `permissions.deny` takes a bare Opus session's first call from 40.2k to about 20k tokens. `env.ENABLE_CLAUDEAI_MCP_SERVERS` in the file does not turn connectors off; deny rules on `mcp__claude_ai_*` do.
-      - T3 Code makes a job's worktree (`t3 thread start --worktree`), runs the project's one `runOnWorktreeCreate` script in it (with `T3CODE_WORKTREE_PATH`; `async: false` holds the agent), also for threads started from the CLI. T3's Claude sessions load `user`, `project` and `local` settings.
-
-      ## Done when
-      - [ ] `lotar agent worktree setup`, run in a new T3 worktree, writes `.claude/settings.local.json` there with the job profile's `tools.disallowed` as `permissions.deny` and its `env` as `env`, when a t3 job of that repository that runs provider claudeAgent (or no provider) is starting a new thread on that worktree's branch or commit (lotar records that before `t3 thread start`).
-      - [ ] A settings.local.json already there keeps its own keys; the profile's deny entries are added (no duplicates), its env keys win.
-      - [ ] The file never lands in a commit: when git doesn't ignore it already, it goes into the repository's `info/exclude`; the worktree's own .gitignore stays unchanged.
-      - [ ] The command does nothing and exits 0 outside a job worktree (the owner's own threads, other repos, no git). It exits 0 when writing fails too, and says why; the job's log says whether the file was written, why not, or that the script never ran the command. Profiles without these keys, other providers and continued threads are unchanged.
-      - [ ] docs/help/agent.md says which profile keys reach a t3 thread and the script command to set in T3 Code (`lotar agent worktree setup; npm ci`).
-- at: 2026-11-17T19:48:30.271692+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +9 -6 lines
 - at: 2026-11-17T19:48:47.414577+00:00
   actor: claude
   changes:
@@ -251,19 +203,11 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-17T19:48:47.624192+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T19:57:13.150830+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A582a6ec4-2269-4595-9529-0b3a0947e77d
-- at: 2026-11-17T19:58:04.110436+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T19:58:10.002844+00:00
   actor: claude
   changes:
@@ -277,8 +221,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-596","DEV-620"]}'
-    new: '{"related":["DEV-596","DEV-620","DEV-674"]}'
+    new: 'added: {"related":["DEV-674"]}'
 - at: 2026-11-17T20:10:13.228856+00:00
   actor: claude
   changes:
@@ -288,14 +231,6 @@ history:
   - field: assignee
     old: '@review-claude'
     new: '@merge'
-- at: 2026-11-17T20:21:42.072856+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-17T20:32:51.312295+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:32:54.259991+00:00
   actor: claude
   changes:
@@ -314,17 +249,14 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-596","DEV-620","DEV-674"]}'
-    new: '{"related":["DEV-596","DEV-620","DEV-674","DEV-652"]}'
+    new: 'added: {"related":["DEV-652"]}'
 - at: 2026-11-18T04:31:30.923514+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-596","DEV-620","DEV-674","DEV-652"]}'
-    new: '{"related":["DEV-596","DEV-620","DEV-674","DEV-652","DEV-699"]}'
+    new: 'added: {"related":["DEV-699"]}'
 - at: 2026-12-01T16:34:24.860477+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-596","DEV-620","DEV-674","DEV-652","DEV-699"]}'
-    new: '{"related":["DEV-596","DEV-620","DEV-674","DEV-652","DEV-699","DEV-968"]}'
+    new: 'added: {"related":["DEV-968"]}'

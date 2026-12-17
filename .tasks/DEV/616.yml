@@ -92,8 +92,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-600"]}'
-    new: '{"related":["DEV-600","DEV-614"]}'
+    new: 'added: {"related":["DEV-614"]}'
 - at: 2026-11-16T06:18:31.347296+00:00
   actor: claude
   changes:
@@ -114,10 +113,6 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-11-16T06:18:40.991518+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T06:20:08.322262+00:00
   actor: claude
   changes:
@@ -132,18 +127,6 @@ history:
   - field: assignee
     old: '@fix-codex'
     new: mallox
-- at: 2026-11-16T06:20:14.676635+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-16T19:25:47.246047+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-16T20:50:33.455550+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T20:50:40.043088+00:00
   actor: claude
   changes:

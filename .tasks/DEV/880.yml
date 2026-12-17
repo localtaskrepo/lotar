@@ -164,8 +164,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-859"]}'
+    new: 'added: {"related":["DEV-859"]}'
 - at: 2026-11-25T20:09:18.781007+00:00
   actor: claude
   changes:
@@ -186,23 +185,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-859 review. A search opens the matching tool call and shows its whole output, but the log list scrolls internally. With a long output, for example 20 lines followed by 'npm notice' at 1440 px, the highlighted word sits below the visible part of the log, and the user has to scroll to find it.
-
-      ## Done when
-      - [ ] Searching scrolls the log to the first match, or Next and Previous buttons step through the matches.
-      - [ ] A Vitest and a smoke test cover it.
-    new: |-
-      Found in the DEV-859 review. A search opens the matching tool call and shows its whole output, but the log list scrolls internally. With a long output, for example 20 lines followed by 'npm notice' at 1440 px, the highlighted word sits below the visible part of the log, and the user has to scroll to find it.
-
-      Chosen of the two options: scroll to the first match (no Next/Previous buttons).
-
-      ## Done when
-      - [ ] Typing or changing the search, or switching the view (All, Conversation, Problems, Thinking) while a search is on, scrolls the log list so the first visible match (document order) shows, about a third from the list's top. A match already in view leaves the list where it is.
-      - [ ] Only the log list scrolls; the page doesn't move. With "Full height" the list doesn't scroll itself, so nothing moves.
-      - [ ] New entries arriving while a search is on don't move the list back to the match; "Jump to latest" and following the end work as before once the reader is at the bottom.
-      - [ ] No match, a cleared search, or a browser without layout (match has no box, e.g. inside a folded setup group): the list stays where it is.
-      - [ ] A Vitest and a smoke test cover it (smoke: 20 lines then 'npm notice' at 1440 px, the highlight inside the list's visible area).
+    new: +7 -2 lines
 - at: 2026-11-26T01:37:45.310045+00:00
   actor: claude
   changes:
@@ -267,32 +250,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-859 review. A search opens the matching tool call and shows its whole output, but the log list scrolls internally. With a long output, for example 20 lines followed by 'npm notice' at 1440 px, the highlighted word sits below the visible part of the log, and the user has to scroll to find it.
-
-      Chosen of the two options: scroll to the first match (no Next/Previous buttons).
-
-      ## Done when
-      - [ ] Typing or changing the search, or switching the view (All, Conversation, Problems, Thinking) while a search is on, scrolls the log list so the first visible match (document order) shows, about a third from the list's top. A match already in view leaves the list where it is.
-      - [ ] Only the log list scrolls; the page doesn't move. With "Full height" the list doesn't scroll itself, so nothing moves.
-      - [ ] New entries arriving while a search is on don't move the list back to the match; "Jump to latest" and following the end work as before once the reader is at the bottom.
-      - [ ] No match, a cleared search, or a browser without layout (match has no box, e.g. inside a folded setup group): the list stays where it is.
-      - [ ] A Vitest and a smoke test cover it (smoke: 20 lines then 'npm notice' at 1440 px, the highlight inside the list's visible area).
-    new: |-
-      Found in the DEV-859 review. A search opens the matching tool call and shows its whole output, but the log list scrolls internally. With a long output, for example 20 lines followed by 'npm notice' at 1440 px, the highlighted word sits below the visible part of the log, and the user has to scroll to find it.
-
-      Chosen of the two options: scroll to the first match (no Next/Previous buttons).
-
-      ## Done when
-      - [ ] Typing or changing the search, or switching the view (All, Conversation, Problems, Thinking) while a search is on, scrolls the log list so the first visible match (document order) shows, about a third from the list's top (or as far as the list scrolls). A match already in view leaves the list where it is.
-      - [ ] Only the log list scrolls; the page doesn't move. With "Full height" the list doesn't scroll itself, so nothing moves.
-      - [ ] New entries arriving while a search is on don't move the list back to the match; "Jump to latest" and following the end work as before once the reader is at the bottom.
-      - [ ] No match, a cleared search, or a browser without layout (match has no box, e.g. inside a folded setup group): the list stays where it is.
-      - [ ] A Vitest and a smoke test cover it (smoke: 40 lines then 'npm notice' at 1440 px, the highlight inside the list's visible area).
-- at: 2026-11-26T01:37:58.758699+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +2 -2 lines
 - at: 2026-11-26T01:38:10.116412+00:00
   actor: mallox
   changes:
@@ -302,16 +260,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-26T06:25:01.034556+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T06:25:01.448499+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-859"]}'
-    new: '{"related":["DEV-859","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-11-26T06:25:07.684745+00:00
   actor: mallox
   changes:
@@ -331,24 +284,11 @@ history:
   changes:
   - field: assignee
     new: '@merge'
-- at: 2026-11-26T18:08:27.241146+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T18:09:03.617780+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T18:09:03.888446+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-859","DEV-797"]}'
-    new: '{"related":["DEV-859","DEV-797","DEV-882","DEV-883"]}'
-- at: 2026-11-26T18:09:14.341196+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-882","DEV-883"]}'
 - at: 2026-11-26T18:09:20.622437+00:00
   actor: claude
   changes:
@@ -359,14 +299,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-859","DEV-797","DEV-882","DEV-883"]}'
-    new: '{"related":["DEV-859","DEV-797","DEV-882","DEV-883","DEV-876"]}'
+    new: 'added: {"related":["DEV-876"]}'
 - at: 2026-11-26T18:40:40.319880+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-859","DEV-797","DEV-882","DEV-883","DEV-876"]}'
-    new: '{"related":["DEV-859","DEV-797","DEV-882","DEV-883","DEV-876","DEV-888"]}'
+    new: 'added: {"related":["DEV-888"]}'
 - at: 2026-11-27T03:17:48.573088+00:00
   actor: claude
   changes:

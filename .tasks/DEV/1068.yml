@@ -153,22 +153,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the review of DEV-1061. `view/pages/Board.vue:1091` groups a card by its own `relationships.parent` only. With `auto.reciprocal_relationships: false`, a child that only its parent's `children` list names goes to `(none)`, but `parent:` and the epic close do find it. `groupLabel` (`view/pages/Board.vue:1131`) takes the title from the loaded tasks, so when a filter hides the parent, its lane heading is only `<ID>`. The ticket asks for `<ID> <title>`.
-
-      ## Done when
-      - [ ] A card that a loaded task's `children` list names goes into that parent's lane, even when the card has no `parent` of its own.
-      - [ ] A parent lane's heading is `<ID> <title>` even when the board's filter hides the parent (for example, read the title from the children's data or fetch it).
-      - [ ] `view/__tests__/Board.spec.ts` covers both cases.
-    new: |-
-      Found in the review of DEV-1061. `view/pages/Board.vue:1091` groups a card by its own `relationships.parent` only. With `auto.reciprocal_relationships: false`, a child that only its parent's `children` list names goes to `(none)`, but `parent:` and the epic close do find it. `groupLabel` (`view/pages/Board.vue:1131`) takes the title from the loaded tasks, so when a filter hides the parent, its lane heading is only `<ID>`. The ticket asks for `<ID> <title>`.
-
-      ## Done when
-      - [ ] A card that a loaded task's `children` list names goes into that parent's lane, even when the card has no `parent` of its own.
-      - [ ] When both apply, the card's own `parent` wins: it shows in that one lane only. Several loaded tasks naming a parent-less card in `children`: it shows in each of their lanes.
-      - [ ] A parent lane's heading is `<ID> <title>` even when the board's filter hides the parent (for example, read the title from the children's data or fetch it).
-      - [ ] A parent the board must fetch is fetched once per board; when the fetch fails or finds nothing, the heading stays `<ID>` and the board keeps working.
-      - [ ] `view/__tests__/Board.spec.ts` covers both cases.
+    new: +2 -0 lines
 - at: 2026-12-06T20:26:24.181913+00:00
   actor: claude
   changes:
@@ -229,10 +214,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:DEV-1068-before-light-390.597a74dc5ab4349132b53c0d71df3cf1.png
-- at: 2026-12-06T20:26:36.352409+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:26:49.426495+00:00
   actor: mallox
   changes:
@@ -247,10 +228,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1109"]}'
-- at: 2026-12-06T20:32:26.908912+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:32:28.148643+00:00
   actor: claude
   changes:
@@ -269,10 +246,6 @@ history:
   - field: tags
     old: ui, review-passed
     new: ui
-- at: 2026-12-06T21:00:55.338952+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:00:56.772835+00:00
   actor: mallox
   changes:
@@ -289,10 +262,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T21:05:38.756459+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:55.743543+00:00
   actor: claude
   changes:

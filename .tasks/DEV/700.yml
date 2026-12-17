@@ -175,38 +175,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-652"]}'
-    new: '{"depends_on":["DEV-702"],"related":["DEV-652"]}'
+    new: 'added: {"depends_on":["DEV-702"]}'
 - at: 2026-11-18T05:10:25.813479+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-702"],"related":["DEV-652"]}'
-    new: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652"]}'
+    new: 'added: {"depends_on":["DEV-652"]}'
 - at: 2026-11-18T05:10:37.588390+00:00
   actor: claude
   changes:
   - field: description
-    old: 'Found (review of DEV-652): ''Done when'' asks for checks on a real ticket, not assumed, and none ran: the installed lotar is 0.15.3 without `f16031633`. Tests cover them with a fake t3 (`crates/lotar-lib/tests/dev503_harness_jobs_test.rs`). Check on a ticket with fix, review and merge jobs on the t3 runner: one worktree under lotar''s worktree folder, nothing new in `~/.t3/worktrees` (`ls -t ~/.t3/worktrees/lotar | head`); the thread shows in T3 Code with its title and is linked on the ticket; `session: continue` continues it; a job that ends with the ticket moving on logs `Settled the T3 Code thread`, one that ends HelpNeeded or failed logs `stays active`. Done: each point seen on that ticket, with the job IDs in a comment.'
-    new: |-
-      Found (review of DEV-652): DEV-652's "Done when" asks for checks on a real ticket, not assumed, and none ran: the installed lotar is 0.15.3 without `f16031633`. Tests cover them with a fake t3 (`crates/lotar-lib/tests/dev503_harness_jobs_test.rs`).
-
-      Waits (Blocked) for DEV-652 to merge and for the release that ships it (DEV-702, Release v0.15.5) to be installed: `lotar --version` prints 0.15.5 or later. Closing DEV-702 hands this ticket to @fix.
-
-      ## Done when
-      Checked on one real ticket that gets fix, review and merge jobs on the t3 runner, run by the installed build, not assumed:
-      - [ ] All its jobs ran in one worktree under lotar's worktree folder on `agent/<ID>`; `ls -t ~/.t3/worktrees/lotar | head` shows nothing new for it.
-      - [ ] Its thread shows in T3 Code with its title and is linked on the ticket.
-      - [ ] A job with `session: continue` continued that same thread (same thread link).
-      - [ ] A job that ended with the ticket moving on logged `Settled the T3 Code thread` (`lotar agent logs <job>`).
-      - [ ] A job that ended HelpNeeded or failed logged `stays active`. If no job on that ticket ends this way, run one that hands back (HelpNeeded) on a scratch ticket made with `npm run seed:test-tasks`, never a fake DEV ticket.
-      - [ ] A comment lists the ticket and the job IDs for each point.
-
-      A point that fails: comment what ran and what failed, set HelpNeeded, assign mallox; don't fix it in this job.
-- at: 2026-11-18T05:10:37.853417+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +14 -1 lines
 - at: 2026-11-18T05:10:48.492610+00:00
   actor: claude
   changes:
@@ -219,20 +198,12 @@ history:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-11-18T05:10:48.739117+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T01:58:43.125312+00:00
   actor: claude
   changes:
   - field: status
     old: Blocked
     new: Reviewing
-- at: 2026-11-20T02:14:14.817686+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T02:14:21.810492+00:00
   actor: claude
   changes:
@@ -242,10 +213,6 @@ history:
   - field: assignee
     old: '@review'
     new: mallox
-- at: 2026-11-20T02:30:38.310357+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-20T02:30:38.715144+00:00
   actor: triage
   changes:
@@ -273,18 +240,12 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652"]}'
-    new: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652","DEV-714"]}'
-- at: 2026-11-20T03:14:54.543073+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-714"]}'
 - at: 2026-11-20T03:14:54.732180+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652","DEV-714"]}'
-    new: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652","DEV-714","DEV-658"]}'
+    new: 'added: {"related":["DEV-658"]}'
 - at: 2026-11-20T03:15:03.029526+00:00
   actor: triage
   changes:
@@ -294,10 +255,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-20T04:15:50.142687+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T04:15:50.350330+00:00
   actor: claude
   changes:
@@ -310,10 +267,6 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-11-20T04:15:50.582061+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T05:20:24.855863+00:00
   actor: triage
   changes:
@@ -325,16 +278,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6bea0b7842ecc05ba6b996fc062b13143e1da41d5e185c4ae1c8a71b2918105b
-- at: 2026-11-20T05:21:51.040156+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T05:21:51.222062+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652","DEV-714","DEV-658"]}'
-    new: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652","DEV-714","DEV-658","DEV-718"]}'
+    new: 'added: {"related":["DEV-718"]}'
 - at: 2026-11-20T05:21:59.493052+00:00
   actor: triage
   changes:
@@ -344,10 +292,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-20T17:55:06.101130+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T17:55:06.376136+00:00
   actor: claude
   changes:
@@ -371,16 +315,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2ef821034f0139667747e11920d392a3857ea83406ebed15fbb21008e77242b
-- at: 2026-11-20T18:03:37.513455+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T18:03:37.749236+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652","DEV-714","DEV-658","DEV-718"]}'
-    new: '{"depends_on":["DEV-702","DEV-652"],"related":["DEV-652","DEV-714","DEV-658","DEV-718","DEV-728"]}'
+    new: 'added: {"related":["DEV-728"]}'
 - at: 2026-11-20T18:03:45.717086+00:00
   actor: claude
   changes:

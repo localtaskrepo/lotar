@@ -540,30 +540,18 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["harnessmux:HARN-58"]}'
-- at: 2026-12-06T21:15:45.055837+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:15:55.486916+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-12-07T01:12:08.177174+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:31:18.320651+00:00
   actor: claude
   changes:
   - field: status
     old: Blocked
     new: Todo
-- at: 2026-12-07T01:31:18.463206+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:31:22.345396+00:00
   actor: claude
   changes:
@@ -593,10 +581,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa5b5d38550d57a54b33d1602f4d742bb8d5a788cfc9a23608e7574158936b039
-- at: 2026-12-07T02:39:10.328911+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T02:39:10.849129+00:00
   actor: claude
   changes:
@@ -611,10 +595,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-07T02:54:56.555469+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T02:54:57.481593+00:00
   actor: claude
   changes:
@@ -633,23 +613,11 @@ history:
   - field: tags
     old: review-passed
     new: ''
-- at: 2026-12-07T04:34:32.385357+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T05:59:51.498459+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1107"]}'
-- at: 2026-12-07T06:21:12.429850+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-07T06:22:00.816509+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T06:23:00.055199+00:00
   actor: claude
   changes:

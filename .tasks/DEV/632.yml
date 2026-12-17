@@ -99,8 +99,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-607","DEV-624"]}'
+    new: 'added: {"related":["DEV-607","DEV-624"]}'
 - at: 2026-11-17T00:25:42.477119+00:00
   actor: claude
   changes:
@@ -117,10 +116,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A82bcac53-197c-4c94-b020-71058f8b40d5
-- at: 2026-11-17T00:33:37.100368+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T00:33:46.060759+00:00
   actor: claude
   changes:
@@ -135,10 +130,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8edb2c46-63a0-4e46-91fc-377427ae544d
-- at: 2026-11-17T00:37:27.721035+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T00:37:34.779011+00:00
   actor: claude
   changes:
@@ -152,8 +143,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-607","DEV-624"]}'
-    new: '{"related":["DEV-607","DEV-624","DEV-620"]}'
+    new: 'added: {"related":["DEV-620"]}'
 - at: 2026-11-17T01:43:52.795594+00:00
   actor: claude
   changes:
@@ -164,25 +154,16 @@ history:
   changes:
   - field: assignee
     new: '@merge'
-- at: 2026-11-17T01:43:58.461662+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T02:23:05.035757+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A37135741-340a-4ee2-9150-b8471036eb2b
-- at: 2026-11-17T02:28:14.910816+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T02:28:57.264191+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-607","DEV-624","DEV-620"]}'
-    new: '{"related":["DEV-607","DEV-624","DEV-620","DEV-643"]}'
+    new: 'added: {"related":["DEV-643"]}'
 - at: 2026-11-17T02:52:10.130923+00:00
   actor: mallox
   changes:

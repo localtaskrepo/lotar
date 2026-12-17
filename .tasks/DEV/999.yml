@@ -196,18 +196,13 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-978"]}'
-    new: '{"depends_on":["DEV-978"],"related":["DEV-978"]}'
+    new: 'added: {"depends_on":["DEV-978"]}'
 - at: 2026-12-02T22:52:09.650399+00:00
   actor: codex
   changes:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-12-02T22:52:09.698977+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-02T22:52:20.079979+00:00
   actor: mallox
   changes:
@@ -255,10 +250,6 @@ history:
   - field: tags
     old: health, review-no-verdict
     new: health
-- at: 2026-12-06T18:55:01.480281+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:19:34.051395+00:00
   actor: triage
   changes:
@@ -270,24 +261,12 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-06T19:20:30.616612+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:20:59.567459+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-06T19:21:09.075332+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:21:24.527223+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:22:05.643275+00:00
   actor: triage
   changes:
@@ -304,19 +283,11 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-12-06T20:36:26.485353+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:51:28.397170+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ada57078aaad49b8712b6394686dd5397b6f8a88cbfb1f80ffa7d56ff76996a52
-- at: 2026-12-06T23:52:22.244823+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:52:32.300782+00:00
   actor: mallox
   changes:
@@ -326,10 +297,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T23:57:01.692376+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:57:02.215853+00:00
   actor: claude
   changes:
@@ -353,10 +320,6 @@ history:
   - field: tags
     old: health, review-passed
     new: health
-- at: 2026-12-07T00:09:40.047018+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:09:41.318895+00:00
   actor: mallox
   changes:
@@ -368,10 +331,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-07T00:27:28.689438+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:59.618024+00:00
   actor: claude
   changes:

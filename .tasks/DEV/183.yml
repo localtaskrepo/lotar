@@ -40,10 +40,6 @@ references:
 - attachment: task-move-dialog-2x.5eba3ea322ce4ff81a4615deecf50c1b.webp
 description: Once a ticket is created, there's no way to move it to another project. We want to support this on all interfaces.
 history:
-- at: 2026-10-28T02:08:54.209415+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T21:18:48.283116+00:00
   actor: mallox
   changes:
@@ -52,29 +48,17 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-29T21:18:48.347276+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T22:34:03.610094+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: attachment:task-move-dialog-2x.5eba3ea322ce4ff81a4615deecf50c1b.webp
-- at: 2026-10-29T22:34:22.491442+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T22:34:22.525730+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-29T22:35:34.982726+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T22:36:08.922153+00:00
   actor: mallox
   changes:

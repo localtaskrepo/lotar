@@ -163,8 +163,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-767"]}'
+    new: 'added: {"related":["DEV-767"]}'
 - at: 2026-11-25T02:10:53.945390+00:00
   actor: claude
   changes:
@@ -185,17 +184,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found 2026-11-24 18:10 PST: 12 orphaned processes under /var/folders/*/T/lotar-rust-temp-*/.lotar-test-scratch/, from 4 test runs whose cargo test process had exited (oldest from 2026-11-22 18:18, DEV-767''s job worktree). Each run left a ''lotar --tasks-dir <scratch>/.tasks agent worker'' (ppid 1) plus its job shell, a ''sh -c ... while [ ! -f <scratch>/release ]; do sleep 0.05; done'' loop that forks sleep about 20 times a second until reboot. Tests that start a worker or a job with a release file must stop the worker and remove or release the loops on drop, also when the test fails or times out. Killed by the chief of staff with the owner''s OK (2026-11-22, ''Kill and file'').'
-    new: |-
-      Found 2026-11-24 18:10 PST: 12 orphaned processes under /var/folders/*/T/lotar-rust-temp-*/.lotar-test-scratch/, from 4 test runs whose cargo test process had exited (oldest from 2026-11-22 18:18, DEV-767's job worktree). Each run left a 'lotar --tasks-dir <scratch>/.tasks agent worker' (ppid 1) plus its job shell, a 'sh -c ... while [ ! -f <scratch>/release ]; do sleep 0.05; done' loop that forks sleep about 20 times a second until reboot. Tests that start a worker or a job with a release file must stop the worker and remove or release the loops on drop, also when the test fails or times out. Killed by the chief of staff with the owner's OK (2026-11-22, 'Kill and file').
-
-      ## Done when
-
-      - [ ] Every test job or fake-git loop that waits for a release file (`while [ ! -f ... ]` with no bound) in `crates/lotar-lib/tests` also ends as soon as the test process is gone (`common::while_this_test_runs()`), whichever comes first: the release file or the test's end.
-      - [ ] This holds when the test passes, fails, panics in a drop, or nextest kills it on a timeout: no Drop needs to run.
-      - [ ] With its loops ended, a detached `lotar agent worker` has no running job and exits on its own (its existing idle exit); queued entries it still starts end at once for the same reason.
-      - [ ] A test shows a loop built with the helper ends once its owning process is gone, without the release file.
-      - [ ] The changed tests still pass (targeted nextest run).
+    new: +8 -0 lines
 - at: 2026-11-25T13:39:50.214371+00:00
   actor: mallox
   changes:
@@ -205,19 +194,11 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-25T13:39:50.915818+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T00:49:20.652019+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16b4af229751557f78791d905466d6edb5963f8e5da82fe9bf603438c56fd0ef
-- at: 2026-11-26T00:54:00.167810+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T00:54:10.997830+00:00
   actor: mallox
   changes:
@@ -227,10 +208,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-claude'
-- at: 2026-11-26T03:40:57.685212+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T03:40:57.724113+00:00
   actor: claude
   changes:
@@ -257,10 +234,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aee04bdf043a3a4837a3d6ca86f89cdab589c09c41fd9d82e8783b4f912920104
-- at: 2026-11-26T07:33:45.111129+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T07:33:55.382480+00:00
   actor: mallox
   changes:
@@ -287,8 +260,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-767"]}'
-    new: '{"related":["DEV-767","DEV-897"]}'
+    new: 'added: {"related":["DEV-897"]}'
 - at: 2026-11-26T23:15:57.017165+00:00
   actor: claude
   changes:
@@ -306,18 +278,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-767","DEV-897"]}'
-    new: '{"related":["DEV-767","DEV-897","DEV-916"]}'
-- at: 2026-11-27T00:08:18.764759+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-916"]}'
 - at: 2026-11-27T00:08:19.086779+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-767","DEV-897","DEV-916"]}'
-    new: '{"related":["DEV-767","DEV-897","DEV-916","DEV-796"]}'
+    new: 'added: {"related":["DEV-796"]}'
 - at: 2026-11-27T00:08:29.149387+00:00
   actor: claude
   changes:
@@ -331,28 +297,17 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-767","DEV-897","DEV-916","DEV-796"]}'
-    new: '{"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579"]}'
+    new: 'added: {"related":["DEV-579"]}'
 - at: 2026-11-27T02:55:56.261404+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579"]}'
-    new: '{"blocks":["DEV-916"],"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579"]}'
-- at: 2026-11-27T02:56:10.669508+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T03:57:11.671576+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-916"]}'
 - at: 2026-11-27T03:57:11.960968+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-916"],"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579"]}'
-    new: '{"blocks":["DEV-916"],"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579","DEV-810","DEV-863","DEV-896"]}'
+    new: 'added: {"related":["DEV-810","DEV-863","DEV-896"]}'
 - at: 2026-11-27T03:57:18.501861+00:00
   actor: claude
   changes:
@@ -366,8 +321,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-916"],"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579","DEV-810","DEV-863","DEV-896"]}'
-    new: '{"blocks":["DEV-916"],"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579","DEV-810","DEV-863","DEV-896","DEV-910"]}'
+    new: 'added: {"related":["DEV-910"]}'
 - at: 2026-11-27T04:12:22.598758+00:00
   actor: claude
   changes:
@@ -377,5 +331,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-916"],"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579","DEV-810","DEV-863","DEV-896","DEV-910"]}'
-    new: '{"blocks":["DEV-916"],"related":["DEV-767","DEV-897","DEV-916","DEV-796","DEV-579","DEV-810","DEV-863","DEV-896","DEV-910","DEV-801"]}'
+    new: 'added: {"related":["DEV-801"]}'

@@ -219,8 +219,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-996"]}'
+    new: 'added: {"related":["DEV-996"]}'
 - at: 2026-12-02T22:57:05.965802+00:00
   actor: mallox
   changes:
@@ -232,14 +231,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A131a08b860d56f7282985190fd83d2347fa4ce50c685232d55aef7b97430b8b7
-- at: 2026-12-02T22:57:44.315048+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-12-02T23:01:25.175259+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-02T23:01:33.910474+00:00
   actor: mallox
   changes:
@@ -249,10 +240,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-codex'
-- at: 2026-12-03T06:35:58.795988+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T06:36:04.399717+00:00
   actor: mallox
   changes:
@@ -266,22 +253,12 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-996"]}'
-    new: '{"related":["DEV-996","DEV-1007"]}'
-- at: 2026-12-03T08:09:14.651791+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1007"]}'
 - at: 2026-12-03T08:09:15.164888+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-996","DEV-1007"]}'
-    new: '{"related":["DEV-996","DEV-1007","DEV-1003"]}'
-- at: 2026-12-03T08:22:20.623016+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1003"]}'
 - at: 2026-12-03T08:22:26.856202+00:00
   actor: mallox
   changes:
@@ -292,27 +269,17 @@ history:
   actor: automation
   changes:
   - field: relationships
-    old: '{"related":["DEV-996","DEV-1007","DEV-1003"]}'
-    new: '{"depends_on":["DEV-960"],"related":["DEV-996","DEV-1007","DEV-1003"]}'
-- at: 2026-12-03T08:25:25.928715+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"depends_on":["DEV-960"]}'
 - at: 2026-12-03T08:50:11.727194+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-960"],"related":["DEV-996","DEV-1007","DEV-1003"]}'
-    new: '{"depends_on":["DEV-960"],"related":["DEV-996","DEV-1007","DEV-1003","DEV-1000"]}'
+    new: 'added: {"related":["DEV-1000"]}'
 - at: 2026-12-03T11:45:50.429213+00:00
   actor: claude
   changes:
   - field: releases
     new: '#19'
-- at: 2026-12-03T16:57:11.121569+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:57:11.229756+00:00
   actor: automation
   changes:

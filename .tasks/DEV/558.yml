@@ -59,8 +59,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-557"]}'
+    new: 'added: {"related":["DEV-557"]}'
 - at: 2026-11-15T06:59:11.841097+00:00
   actor: codex
   changes:
@@ -77,16 +76,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A54d556e7-7ef6-4b71-8f8f-9eab806bb0bd
-- at: 2026-11-15T07:05:43.803148+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T07:05:44.483210+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-557"]}'
-    new: '{"related":["DEV-557","DEV-548"]}'
+    new: 'added: {"related":["DEV-548"]}'
 - at: 2026-11-15T07:05:53.457158+00:00
   actor: claude
   changes:
@@ -105,12 +99,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-557","DEV-548"]}'
-    new: '{"related":["DEV-557","DEV-548","DEV-509"]}'
-- at: 2026-11-15T07:12:49.923693+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-509"]}'
 - at: 2026-11-15T07:12:56.449074+00:00
   actor: claude
   changes:
@@ -120,14 +109,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-15T07:26:14.800188+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-15T07:26:42.521460+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T07:27:00.968516+00:00
   actor: claude
   changes:
@@ -138,14 +119,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-557","DEV-548","DEV-509"]}'
-    new: '{"related":["DEV-557","DEV-548","DEV-509","DEV-520"]}'
+    new: 'added: {"related":["DEV-520"]}'
 - at: 2026-11-15T07:41:34.441642+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-557","DEV-548","DEV-509","DEV-520"]}'
-    new: '{"related":["DEV-557","DEV-548","DEV-509","DEV-520","DEV-467"]}'
+    new: 'added: {"related":["DEV-467"]}'
 - at: 2026-11-15T07:59:22.509629+00:00
   actor: claude
   changes:

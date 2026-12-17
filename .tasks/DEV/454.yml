@@ -52,10 +52,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A23df678b-639b-4e05-8099-7a78ed64b3bf
-- at: 2026-11-13T08:25:56.298001+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T09:03:59.086999+00:00
   actor: claude
   changes:
@@ -65,14 +61,6 @@ history:
   - field: tags
     old: health, light
     new: health, light, fix-retried
-- at: 2026-11-13T09:04:05.648941+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-13T09:19:48.000504+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T09:19:48.112363+00:00
   actor: claude
   changes:

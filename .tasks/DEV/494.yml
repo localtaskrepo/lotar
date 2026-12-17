@@ -66,8 +66,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-488","DEV-489","DEV-490"]}'
+    new: 'added: {"related":["DEV-488","DEV-489","DEV-490"]}'
 - at: 2026-11-13T21:53:34.552890+00:00
   actor: claude
   changes:
@@ -77,8 +76,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-488","DEV-489","DEV-490"]}'
-    new: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102"]}'
+    new: 'added: {"related":["standards:STD-102"]}'
 - at: 2026-11-13T21:53:40.378288+00:00
   actor: claude
   changes:
@@ -95,10 +93,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa69ef4ed-5439-421d-98b8-119cc67b48d0
-- at: 2026-11-13T22:15:29.865898+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T22:15:39.528515+00:00
   actor: claude
   changes:
@@ -113,10 +107,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abad9c393-1d17-4c90-a594-960c4ab74a7a
-- at: 2026-11-13T22:16:27.819568+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-13T22:16:27.842492+00:00
   actor: codex
   changes:
@@ -143,10 +133,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3a5dfb04-36a4-4e42-9def-f6db9903cd1b
-- at: 2026-11-13T22:29:46.452945+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T22:29:57.430506+00:00
   actor: claude
   changes:
@@ -161,10 +147,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0a21f311-2a3c-4409-b9aa-5a6c45d67c49
-- at: 2026-11-13T22:52:32.149377+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-13T22:52:36.988171+00:00
   actor: claude
   changes:
@@ -174,16 +156,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-13T23:18:55.082388+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-13T23:18:56.387762+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102"]}'
-    new: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102","DEV-478"]}'
+    new: 'added: {"related":["DEV-478"]}'
 - at: 2026-11-13T23:19:06.701081+00:00
   actor: claude
   changes:
@@ -197,14 +174,12 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102","DEV-478"]}'
-    new: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102","DEV-478","DEV-505"]}'
+    new: 'added: {"related":["DEV-505"]}'
 - at: 2026-11-14T00:16:07.737263+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102","DEV-478","DEV-505"]}'
-    new: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102","DEV-478","DEV-505","DEV-417"]}'
+    new: 'added: {"related":["DEV-417"]}'
 - at: 2026-11-14T00:20:38.001515+00:00
   actor: claude
   changes:
@@ -214,5 +189,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102","DEV-478","DEV-505","DEV-417"]}'
-    new: '{"related":["DEV-488","DEV-489","DEV-490","standards:STD-102","DEV-478","DEV-505","DEV-417","DEV-532"]}'
+    new: 'added: {"related":["DEV-532"]}'

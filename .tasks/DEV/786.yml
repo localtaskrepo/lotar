@@ -705,8 +705,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755"]}'
+    new: 'added: {"related":["DEV-725","DEV-748","DEV-755"]}'
 - at: 2026-11-22T03:06:54.929067+00:00
   actor: claude
   changes:
@@ -719,26 +718,12 @@ history:
     old: 'Agent queue: start tickets by priority (then arrival), so a release or blocker doesn''t wait behind fixes'
     new: 'Agent queue: order by priority, manage the queue (move up/down, keep each entry''s prompt), categories'
   - field: description
-    old: 'Evidence 2026-11-21 (owner asked to speed the queue up; he picked this, 2026-11-21 ~19:00 PST): last 48 h 55 tickets, 189 jobs, 82.5 slot-hours on 3 slots; merge agent 34 jobs, median 34 min, 33 h; flaky-test tickets 27 h (DEV-748..761); load average 17-20 on 14 cores, 36 seen (DEV-755). The queue runs in arrival order (only a paused job''s retry goes first): the v0.15.6 release review DEV-725 was 13th of 20 behind Medium fixes, and STD-258, STD-259, STD-273 wait on that release. Do: order queued entries by the ticket''s priority (Critical, High, Medium, Low), then queued_at; show the order in lotar agent queue and the Agents page; paused retries still first. Done when: a test queues a Low then a High ticket and the High starts first.'
-    new: |-
-      Evidence 2026-11-21 (owner asked to speed the queue up; he picked this, 2026-11-21 ~19:00 PST): last 48 h 55 tickets, 189 jobs, 82.5 slot-hours on 3 slots; merge agent 34 jobs, median 34 min, 33 h; flaky-test tickets 27 h (DEV-748..761); load average 17-20 on 14 cores, 36 seen (DEV-755). The queue runs in arrival order (only a paused job's retry goes first): the v0.15.6 release review DEV-725 was 13th of 20 behind Medium fixes, and STD-258, STD-259, STD-273 wait on that release. Do: order queued entries by the ticket's priority (Critical, High, Medium, Low), then queued_at; show the order in lotar agent queue and the Agents page; paused retries still first. Done when: a test queues a Low then a High ticket and the High starts first.
-
-      Owner 2026-11-21 19:20 PST, widening this ticket: "maybe that's part of the feature request to add so that the queue can be managed if needed along with priorities and categorization, etc."
-      Why: moving DEV-783..786 up the queue was not possible: an entry holds only ticket and profile, the prompt comes from the rule that queued it, so a removed review or merge can't be put back as it was.
-      Also do:
-      - Manage: move a queued entry to the front, up, down or to the back (CLI `lotar agent queue move <TICKET> --first|--up|--down|--last`, the Agents page, REST); a moved entry keeps its rule, prompt and settings.
-      - Categories: show each entry's kind (fix, review, merge, release ...) in `lotar agent queue` and the Agents page, and let the order take the kind into account (e.g. merges and reviews before new fixes, since they finish work). Propose the default order in a comment before building it if unsure.
-      Done when (in addition): a test moves an entry to the front and it starts next with its original prompt; the queue lists show the kind.
+    new: +7 -0 lines
 - at: 2026-11-22T05:07:00.128243+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783"]}'
-- at: 2026-11-22T05:07:00.362925+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-783"]}'
 - at: 2026-11-22T09:11:29.844203+00:00
   actor: claude
   changes:
@@ -754,43 +739,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Evidence 2026-11-21 (owner asked to speed the queue up; he picked this, 2026-11-21 ~19:00 PST): last 48 h 55 tickets, 189 jobs, 82.5 slot-hours on 3 slots; merge agent 34 jobs, median 34 min, 33 h; flaky-test tickets 27 h (DEV-748..761); load average 17-20 on 14 cores, 36 seen (DEV-755). The queue runs in arrival order (only a paused job's retry goes first): the v0.15.6 release review DEV-725 was 13th of 20 behind Medium fixes, and STD-258, STD-259, STD-273 wait on that release. Do: order queued entries by the ticket's priority (Critical, High, Medium, Low), then queued_at; show the order in lotar agent queue and the Agents page; paused retries still first. Done when: a test queues a Low then a High ticket and the High starts first.
-
-      Owner 2026-11-21 19:20 PST, widening this ticket: "maybe that's part of the feature request to add so that the queue can be managed if needed along with priorities and categorization, etc."
-      Why: moving DEV-783..786 up the queue was not possible: an entry holds only ticket and profile, the prompt comes from the rule that queued it, so a removed review or merge can't be put back as it was.
-      Also do:
-      - Manage: move a queued entry to the front, up, down or to the back (CLI `lotar agent queue move <TICKET> --first|--up|--down|--last`, the Agents page, REST); a moved entry keeps its rule, prompt and settings.
-      - Categories: show each entry's kind (fix, review, merge, release ...) in `lotar agent queue` and the Agents page, and let the order take the kind into account (e.g. merges and reviews before new fixes, since they finish work). Propose the default order in a comment before building it if unsure.
-      Done when (in addition): a test moves an entry to the front and it starts next with its original prompt; the queue lists show the kind.
-    new: |-
-      Evidence 2026-11-21 (owner asked to speed the queue up; he picked this, 2026-11-21 ~19:00 PST): last 48 h 55 tickets, 189 jobs, 82.5 slot-hours on 3 slots; merge agent 34 jobs, median 34 min, 33 h; flaky-test tickets 27 h (DEV-748..761); load average 17-20 on 14 cores, 36 seen (DEV-755). The queue runs in arrival order (only a paused job's retry goes first): the v0.15.6 release review DEV-725 was 13th of 20 behind Medium fixes, and STD-258, STD-259, STD-273 wait on that release. Do: order queued entries by the ticket's priority (Critical, High, Medium, Low), then queued_at; show the order in lotar agent queue and the Agents page; paused retries still first. Done when: a test queues a Low then a High ticket and the High starts first.
-
-      Owner 2026-11-21 19:20 PST, widening this ticket: "maybe that's part of the feature request to add so that the queue can be managed if needed along with priorities and categorization, etc."
-      Why: moving DEV-783..786 up the queue was not possible: an entry holds only ticket and profile, the prompt comes from the rule that queued it, so a removed review or merge can't be put back as it was.
-      Also do:
-      - Manage: move a queued entry to the front, up, down or to the back (CLI `lotar agent queue move <TICKET> --first|--up|--down|--last`, the Agents page, REST); a moved entry keeps its rule, prompt and settings.
-      - Categories: show each entry's kind (fix, review, merge, release ...) in `lotar agent queue` and the Agents page, and let the order take the kind into account (e.g. merges and reviews before new fixes, since they finish work). Propose the default order in a comment before building it if unsure.
-      Done when (in addition): a test moves an entry to the front and it starts next with its original prompt; the queue lists show the kind.
-
-      ## Done when
-
-      Order (the owner: "order queued entries by the ticket's priority (Critical, High, Medium, Low), then queued_at"; "e.g. merges and reviews before new fixes, since they finish work"):
-      - [ ] A new entry goes by its ticket's priority (the project's configured order, highest first), then its kind (release, merge, review, then fix and every other profile), then arrival. Priority wins over kind: a High fix goes before a Medium merge.
-      - [ ] The kind comes from the entry's profile name: one that contains `release`, `merge`, `review` is that kind; `fix-retry` and other names with `fix` are `fix`; other profiles show their own name and rank as `fix`; a bare runner is `run`.
-      - [ ] The priority is read from the ticket when the entry is queued and stored on it; a ticket that can't be read gets the project's default priority. A priority change later doesn't move a queued entry (move it by hand).
-      - [ ] Paused retries (paused queue, usage limit, unresumable session) still go first; an entry put back because its ticket is busy, or after a failed start, goes back to its place by rank, not to the end.
-      - [ ] Test: queue a Low then a High ticket; the High starts first.
-
-      Manage:
-      - [ ] `lotar agent queue move <TICKET> --first|--up|--down|--last` (exactly one; `--agent <PROFILE>` when the ticket has entries for several profiles) moves the entry; text and JSON say where it is now. Not queued, or already starting: error naming it, nothing changes.
-      - [ ] A moved entry keeps its prompt, profile, model, effort and settings, and keeps its place: later entries are placed among the entries not moved by hand. Paused retries stay first only until someone moves an entry ahead of them.
-      - [ ] REST `GET /api/agent-queue` lists the entries in start order; `POST /api/agent-queue/move` `{ticket_id, agent?, to: first|up|down|last}` moves one. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help` agree.
-      - [ ] The Agents page shows the queue in start order with each entry's kind, priority and buttons to move it to the top, up, down and to the bottom; a failed move shows the error.
-      - [ ] Test: move an entry to the front; it starts next with its original prompt.
-
-      Categories:
-      - [ ] `lotar agent queue` (text and JSON `kind`, `priority`) and the Agents page show each entry's kind.
+    new: +19 -0 lines
 - at: 2026-11-22T09:26:35.500822+00:00
   actor: claude
   changes:
@@ -866,14 +815,6 @@ history:
   - field: tags
     old: ui
     new: ui, fix-retried
-- at: 2026-11-22T09:26:56.184906+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-22T09:30:44.926217+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T17:43:32.761577+00:00
   actor: claude
   changes:
@@ -888,14 +829,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-22T17:44:32.753899+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-22T17:45:23.987904+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-22T17:45:23.990777+00:00
   actor: triage
   changes:
@@ -908,16 +841,11 @@ history:
   - field: tags
     old: ui, fix-retried
     new: ui, fix-retried, retry-fix
-- at: 2026-11-22T17:48:46.641201+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T18:09:38.364865+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794"]}'
+    new: 'added: {"related":["DEV-794"]}'
 - at: 2026-11-22T19:45:58.428934+00:00
   actor: claude
   changes:
@@ -929,10 +857,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7b0c29c6eb398eded8136199727a23f429bb79edb665a2f629e7ce5f2f08b42a
-- at: 2026-11-22T19:46:37.487518+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T19:46:53.716476+00:00
   actor: claude
   changes:
@@ -942,16 +866,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-23T02:17:10.558810+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T02:17:16.328244+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798"]}'
+    new: 'added: {"related":["DEV-600","DEV-798"]}'
 - at: 2026-11-23T02:17:21.883614+00:00
   actor: claude
   changes:
@@ -978,16 +897,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A46fe5cd969ce76e565315fd272951fb603d2d1c1d0ad7281fd9270adf9441693
-- at: 2026-11-23T06:36:21.508359+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T06:36:22.147081+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805"]}'
+    new: 'added: {"related":["DEV-805"]}'
 - at: 2026-11-23T06:36:35.932545+00:00
   actor: claude
   changes:
@@ -1003,26 +917,16 @@ history:
   - field: tags
     old: ui, fix-retried, retry-fix, review-returned
     new: ui, fix-retried, retry-fix, review-returned, job-paused
-- at: 2026-11-23T08:41:42.008384+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T17:22:39.293311+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843"]}'
-- at: 2026-11-24T18:58:38.249739+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-843"]}'
 - at: 2026-11-24T18:58:38.695915+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771"]}'
+    new: 'added: {"related":["DEV-771"]}'
 - at: 2026-11-24T18:58:39.004389+00:00
   actor: claude
   changes:
@@ -1054,22 +958,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acbe3f6f2b9f5f0774d2b5d191bea29deadd9edce6ee483056a0d4775929f8910
-- at: 2026-11-24T21:20:10.925386+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:20:13.922075+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:46:48.004680+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:50:16.625603+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:51:26.559307+00:00
   actor: claude
   changes:
@@ -1085,20 +973,11 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev786-queue-card-phone.3d1c8a0eda6d9df5c26af99e235865c2.webp
-- at: 2026-11-24T21:51:52.495993+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:51:57.927005+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856"]}'
-- at: 2026-11-24T21:52:29.632909+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-856"]}'
 - at: 2026-11-24T21:52:38.824997+00:00
   actor: mallox
   changes:
@@ -1127,14 +1006,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-24T22:25:46.910720+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T22:31:43.408410+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:31:43.877794+00:00
   actor: claude
   changes:
@@ -1153,24 +1024,12 @@ history:
   - field: tags
     old: ui, fix-retried, retry-fix, review-returned, job-paused, review-returned-twice, review-blocked
     new: ui, fix-retried, retry-fix, review-returned, job-paused, review-returned-twice
-- at: 2026-11-24T22:31:54.944667+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T05:36:17.268452+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-25T05:36:17.268502+00:00
   actor: mallox
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-25T12:34:10.506186+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:07:11.911695+00:00
   actor: mallox
   changes:
@@ -1191,14 +1050,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-25T17:07:18.550248+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T17:07:43.807550+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:07:43.807595+00:00
   actor: triage
   changes:
@@ -1281,16 +1132,11 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev786-card-before-light-390.d20de8714096d4c97c3e45c4df2eb2cc.png
-- at: 2026-11-25T17:11:04.198417+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T18:12:59.776851+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874"]}'
+    new: 'added: {"related":["DEV-874"]}'
 - at: 2026-11-26T01:02:21.634108+00:00
   actor: mallox
   changes:
@@ -1302,10 +1148,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40a5f6fd7d5720b45b98ccc2c2640b568c130b62ae10e310c98ff6632de2d226
-- at: 2026-11-26T01:03:10.155151+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:03:14.845211+00:00
   actor: mallox
   changes:
@@ -1315,16 +1157,11 @@ history:
   - field: assignee
     old: '@fix-fable'
     new: '@review'
-- at: 2026-11-26T05:04:01.718183+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T05:04:01.973296+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833"]}'
+    new: 'added: {"related":["DEV-806","DEV-833"]}'
 - at: 2026-11-26T05:04:11.054173+00:00
   actor: mallox
   changes:
@@ -1338,18 +1175,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793"]}'
-- at: 2026-11-26T16:02:26.137836+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-793"]}'
 - at: 2026-11-26T16:02:26.406992+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837"]}'
+    new: 'added: {"related":["DEV-835","DEV-837"]}'
 - at: 2026-11-26T16:55:35.040101+00:00
   actor: claude
   changes:
@@ -1369,10 +1200,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-26T16:55:40.060466+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T16:56:25.093+00:00
   actor: claude
   changes:
@@ -1392,20 +1219,11 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-26T16:56:29.564389+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-26T19:32:47.647179+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:32:47.925051+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837","DEV-882","DEV-887"]}'
+    new: 'added: {"related":["DEV-882","DEV-887"]}'
 - at: 2026-11-26T19:32:54.867083+00:00
   actor: claude
   changes:
@@ -1415,24 +1233,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T21:07:29.006064+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:42:41.809253+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T00:04:23.657562+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T00:04:23.946463+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837","DEV-882","DEV-887"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837","DEV-882","DEV-887","DEV-858","DEV-881"]}'
+    new: 'added: {"related":["DEV-858","DEV-881"]}'
 - at: 2026-11-27T00:04:32.046395+00:00
   actor: claude
   changes:
@@ -1451,11 +1256,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837","DEV-882","DEV-887","DEV-858","DEV-881"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837","DEV-882","DEV-887","DEV-858","DEV-881","DEV-909"]}'
+    new: 'added: {"related":["DEV-909"]}'
 - at: 2026-12-03T15:45:56.155223+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837","DEV-882","DEV-887","DEV-858","DEV-881","DEV-909"]}'
-    new: '{"related":["DEV-725","DEV-748","DEV-755","DEV-783","DEV-794","DEV-600","DEV-798","DEV-805","DEV-843","DEV-771","DEV-856","DEV-874","DEV-806","DEV-833","DEV-793","DEV-835","DEV-837","DEV-882","DEV-887","DEV-858","DEV-881","DEV-909","DEV-977"]}'
+    new: 'added: {"related":["DEV-977"]}'

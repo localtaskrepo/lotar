@@ -147,10 +147,6 @@ history:
   - field: status
     old: Todo
     new: Blocked
-- at: 2026-12-05T19:30:53.830508+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:53:14.303055+00:00
   actor: automation
   changes:
@@ -178,10 +174,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1113"]}'
-- at: 2026-12-06T21:12:13.686627+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:12:14.234003+00:00
   actor: claude
   changes:
@@ -196,10 +188,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T21:15:39.396075+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:15:40.262771+00:00
   actor: claude
   changes:
@@ -223,10 +211,6 @@ history:
   - field: tags
     old: review-passed
     new: ''
-- at: 2026-12-06T21:26:06.419787+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:26:07.770726+00:00
   actor: mallox
   changes:
@@ -238,10 +222,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T21:28:46.950368+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:18:48.459243+00:00
   actor: claude
   changes:

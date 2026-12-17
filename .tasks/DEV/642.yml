@@ -203,10 +203,6 @@ history:
   - field: status
     old: Todo
     new: Blocked
-- at: 2026-11-17T02:28:27.130172+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:21:04.648787+00:00
   actor: mallox
   changes:
@@ -218,10 +214,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A250c2a8c-eb09-4e10-aa80-5c5fc3462ccc
-- at: 2026-11-17T03:42:06.461768+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:47:38.281963+00:00
   actor: mallox
   changes:
@@ -231,10 +223,6 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-17T03:47:40.708316+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:51:58.465963+00:00
   actor: mallox
   changes:
@@ -244,20 +232,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found in the DEV-633 review: `apply_durable_end_action` (`crates/lotar-lib/src/services/automation_service.rs`) keeps every error from `create_dir_all`/`acquire_storage_lock`/`save_end_action` in `UNSAVED_END_ACTIONS`, including permanent ones (permission denied, a file where the folder goes). Those retry every 30 s forever and `has_unsaved_end_actions` keeps the queue worker from exiting. A busy lock (WouldBlock) held by a run of the same job''s checkpoint that then finishes and deletes it would also let the kept copy run the steps a second time. The ticket asked for transient errors (ENOSPC, lock). Done when only StorageFull (and a busy lock, if safe) is kept, and other errors fail as before, with a test.'
-    new: |-
-      Found in the DEV-633 review: `apply_durable_end_action` (`crates/lotar-lib/src/services/automation_service.rs`) keeps every error from `create_dir_all`/`acquire_storage_lock`/`save_end_action` in `UNSAVED_END_ACTIONS`, including permanent ones (permission denied, a file where the folder goes). Those retry every 30 s forever and `has_unsaved_end_actions` keeps the queue worker from exiting. A busy lock (WouldBlock) held by a run of the same job's checkpoint that then finishes and deletes it would also let the kept copy run the steps a second time. The ticket asked for transient errors (ENOSPC, lock).
-
-      ## Done when
-      - [ ] A checkpoint that fails on a full disk (`StorageFull`) keeps the end rules and runs them once it can be saved (DEV-633 behavior).
-      - [ ] Any other checkpoint error (permission denied, a file where the folder goes) is returned as before and nothing is kept.
-      - [ ] A busy lock is not kept: its holder may be this job's checkpoint finishing, so a kept copy could run the steps twice.
-      - [ ] A kept entry whose retry fails permanently is dropped with a log line; full disk or busy lock on the retry keeps it for the next try.
-      - [ ] A test covers a new permanent failure and a kept entry that then fails permanently.
-- at: 2026-11-17T03:54:22.281290+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +8 -1 lines
 - at: 2026-11-17T04:07:29.727088+00:00
   actor: mallox
   changes:
@@ -267,14 +242,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-17T04:07:30.148861+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-17T04:07:53.115204+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-17T04:07:53.118622+00:00
   actor: triage
   changes:
@@ -298,10 +265,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2ddfd797-6e91-46c9-8a66-0cc6f64ec118
-- at: 2026-11-17T04:29:59.746376+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T04:30:53.396737+00:00
   actor: mallox
   changes:
@@ -311,10 +274,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-17T04:33:57.019128+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T04:36:48.747691+00:00
   actor: mallox
   changes:
@@ -324,20 +283,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-17T04:38:11.179537+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-17T05:13:31.709459+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T05:13:32.077421+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-633"],"related":["DEV-633"]}'
-    new: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630"]}'
+    new: 'added: {"related":["DEV-630"]}'
 - at: 2026-11-17T05:13:47.359290+00:00
   actor: mallox
   changes:
@@ -351,8 +301,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630"]}'
-    new: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630","DEV-648"]}'
+    new: 'added: {"related":["DEV-648"]}'
 - at: 2026-11-17T06:37:38.943374+00:00
   actor: claude
   changes:
@@ -362,17 +311,14 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630","DEV-648"]}'
-    new: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630","DEV-648","DEV-646"]}'
+    new: 'added: {"related":["DEV-646"]}'
 - at: 2026-11-18T03:07:27.593716+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630","DEV-648","DEV-646"]}'
-    new: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630","DEV-648","DEV-646","DEV-617"]}'
+    new: 'added: {"related":["DEV-617"]}'
 - at: 2026-11-18T18:34:34.924947+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630","DEV-648","DEV-646","DEV-617"]}'
-    new: '{"depends_on":["DEV-633"],"related":["DEV-633","DEV-630","DEV-648","DEV-646","DEV-617","DEV-629"]}'
+    new: 'added: {"related":["DEV-629"]}'

@@ -41,16 +41,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-303"]}'
-- at: 2026-11-05T23:31:22.231706+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-06T00:02:55.233057+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-303"]}'
 - at: 2026-11-06T00:02:55.379784+00:00
   actor: claude
   changes:

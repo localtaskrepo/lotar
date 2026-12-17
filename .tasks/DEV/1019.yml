@@ -133,14 +133,12 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-997"]}'
+    new: 'added: {"related":["DEV-997"]}'
 - at: 2026-12-03T10:33:10.698171+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-997"]}'
-    new: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
+    new: 'added: {"depends_on":["DEV-997"]}'
 - at: 2026-12-07T07:57:49.704973+00:00
   actor: claude
   changes:

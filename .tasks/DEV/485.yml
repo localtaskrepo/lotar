@@ -212,16 +212,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["standards:STD-94"]}'
-- at: 2026-11-13T20:49:01.902306+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-13T20:49:01.923273+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["standards:STD-94"]}'
 - at: 2026-11-13T20:49:11.715004+00:00
   actor: claude
   changes:
@@ -235,12 +226,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-94"]}'
-    new: '{"related":["standards:STD-94","DEV-488"]}'
-- at: 2026-11-14T04:16:20.313143+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-488"]}'
 - at: 2026-11-14T04:16:20.974635+00:00
   actor: mallox
   changes:
@@ -253,20 +239,11 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-14T04:17:15.187067+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:17:27.206603+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-94","DEV-488"]}'
-    new: '{"related":["standards:STD-94","DEV-488","DEV-513"]}'
-- at: 2026-11-14T04:37:32.681673+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-513"]}'
 - at: 2026-11-14T04:37:41.298105+00:00
   actor: mallox
   changes:
@@ -281,10 +258,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2fab9511-6dc1-4565-aa06-8b5776355943
-- at: 2026-11-14T04:45:02.212994+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:45:02.273642+00:00
   actor: codex
   changes:
@@ -521,10 +494,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:before-tasks-columns-light-390.aee41bfbb6c56df3f025b8316ef34404.png
-- at: 2026-11-14T04:56:53.610872+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:57:05.893594+00:00
   actor: mallox
   changes:
@@ -548,10 +517,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-14T05:03:19.113894+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T05:03:33.630546+00:00
   actor: mallox
   changes:
@@ -567,10 +532,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-14T05:04:18.424447+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-14T05:04:19.000508+00:00
   actor: triage
   changes:
@@ -587,18 +548,12 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-94","DEV-488","DEV-513"]}'
-    new: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514"]}'
+    new: 'added: {"related":["DEV-514"]}'
 - at: 2026-11-14T05:08:56.848468+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514"]}'
-    new: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514","DEV-503"]}'
-- at: 2026-11-14T05:15:25.196534+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-503"]}'
 - at: 2026-11-14T05:15:31.784241+00:00
   actor: mallox
   changes:
@@ -613,10 +568,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ade139b32-20e0-46b5-b7f9-412afe427dae
-- at: 2026-11-14T05:19:48.697929+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T05:19:53.801846+00:00
   actor: mallox
   changes:
@@ -626,10 +577,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-14T05:25:58.681863+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T05:26:03.821793+00:00
   actor: mallox
   changes:
@@ -640,20 +587,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514","DEV-503"]}'
-    new: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514","DEV-503","DEV-523"]}'
+    new: 'added: {"related":["DEV-523"]}'
 - at: 2026-11-14T06:42:37.930268+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514","DEV-503","DEV-523"]}'
-    new: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514","DEV-503","DEV-523","DEV-508"]}'
+    new: 'added: {"related":["DEV-508"]}'
 - at: 2026-11-14T18:05:21.693380+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514","DEV-503","DEV-523","DEV-508"]}'
-    new: '{"related":["standards:STD-94","DEV-488","DEV-513","DEV-514","DEV-503","DEV-523","DEV-508","DEV-532"]}'
+    new: 'added: {"related":["DEV-532"]}'
 - at: 2026-11-15T07:59:16.980366+00:00
   actor: claude
   changes:

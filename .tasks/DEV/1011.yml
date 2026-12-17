@@ -103,34 +103,24 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-997"]}'
-    new: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
+    new: 'added: {"depends_on":["DEV-997"]}'
 - at: 2026-12-03T03:09:42.326692+00:00
   actor: claude
   changes:
   - field: tags
     old: backend
     new: backend, waits
-- at: 2026-12-03T03:09:42.378418+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T03:09:42.776758+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
-    new: '{"depends_on":["DEV-997"],"related":["DEV-997","DEV-972"]}'
+    new: 'added: {"related":["DEV-972"]}'
 - at: 2026-12-03T03:09:53.177352+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-12-03T14:18:40.223567+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T07:50:47.985404+00:00
   actor: automation
   changes:

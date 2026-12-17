@@ -172,8 +172,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-734"]}'
+    new: 'added: {"related":["DEV-734"]}'
 - at: 2026-11-20T20:32:11.350655+00:00
   actor: claude
   changes:
@@ -194,32 +193,18 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found in the DEV-734 review (2026-11-20): `resume_session_to_end` (`crates/lotar-agent/src/services/agent_job_service.rs:2169`) now queues any taken-over job whose session can''t be opened again with `session: fresh`. For a `t3` job the T3 Code thread keeps running in T3 Code (docs/help/agent.md: the takeover follows it, and starts no thread when it can''t tell whether one exists, as that could be a second one). When only harnessmux''s record is gone (the test `a_taken_over_job_whose_session_cant_be_resumed_runs_again` in `dev510_t3_session_test.rs` does exactly this), the retry starts a second thread next to the first. Check: take over a t3 job whose harnessmux session record is deleted while its thread still runs. Done: lotar starts no second thread then (fails as before, or finds the thread by its title) and the docs say which.'
-    new: |-
-      Found in the DEV-734 review (2026-11-20): `resume_session_to_end` (`crates/lotar-agent/src/services/agent_job_service.rs:2169`) now queues any taken-over job whose session can't be opened again with `session: fresh`. For a `t3` job the T3 Code thread keeps running in T3 Code (docs/help/agent.md: the takeover follows it, and starts no thread when it can't tell whether one exists, as that could be a second one). When only harnessmux's record is gone (the test `a_taken_over_job_whose_session_cant_be_resumed_runs_again` in `dev510_t3_session_test.rs` does exactly this), the retry starts a second thread next to the first. Check: take over a t3 job whose harnessmux session record is deleted while its thread still runs. Done: lotar starts no second thread then (fails as before, or finds the thread by its title) and the docs say which.
-
-      ## Done when
-      - [ ] A taken-over `t3` job whose session can't be opened again (its harnessmux record is gone) is not queued to run again: it fails as before DEV-734, with the reason, its `job_failed` rules run, and no second T3 Code thread starts. Its thread may still run in T3 Code; the thread look-up (docs/help/agent.md "T3 Code threads") takes it over again when T3 Code runs it.
-      - [ ] Other session runners (Claude, Codex, …) keep DEV-734's behaviour: the job ends paused and runs again first with `session: fresh`.
-      - [ ] Test in `dev510_t3_session_test.rs`: the t3 takeover with the record deleted ends `failed`, queues no entry for the ticket, and makes no second thread; it fails on DEV-734's code. A non-t3 test still covers the run-again path (add one if `a_taken_over_job_whose_session_cant_be_resumed_runs_again` was the only one).
-      - [ ] docs/help/agent.md (Takeover after a restart) says a `t3` job fails there instead of running again, and why (a second thread).
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
+    new: +7 -0 lines
 - at: 2026-11-20T21:09:37.326754+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-734"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734"]}'
+    new: 'added: {"depends_on":["DEV-734"]}'
 - at: 2026-11-20T21:09:37.742412+00:00
   actor: claude
   changes:
   - field: tags
     old: backend
     new: backend, waits
-- at: 2026-11-20T21:09:43.252329+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T21:09:52.021377+00:00
   actor: claude
   changes:
@@ -230,8 +215,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-734"],"related":["DEV-734"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757"]}'
+    new: 'added: {"related":["DEV-757"]}'
 - at: 2026-11-22T05:59:27.118880+00:00
   actor: claude
   changes:
@@ -253,24 +237,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-734 review (2026-11-20): `resume_session_to_end` (`crates/lotar-agent/src/services/agent_job_service.rs:2169`) now queues any taken-over job whose session can't be opened again with `session: fresh`. For a `t3` job the T3 Code thread keeps running in T3 Code (docs/help/agent.md: the takeover follows it, and starts no thread when it can't tell whether one exists, as that could be a second one). When only harnessmux's record is gone (the test `a_taken_over_job_whose_session_cant_be_resumed_runs_again` in `dev510_t3_session_test.rs` does exactly this), the retry starts a second thread next to the first. Check: take over a t3 job whose harnessmux session record is deleted while its thread still runs. Done: lotar starts no second thread then (fails as before, or finds the thread by its title) and the docs say which.
-
-      ## Done when
-      - [ ] A taken-over `t3` job whose session can't be opened again (its harnessmux record is gone) is not queued to run again: it fails as before DEV-734, with the reason, its `job_failed` rules run, and no second T3 Code thread starts. Its thread may still run in T3 Code; the thread look-up (docs/help/agent.md "T3 Code threads") takes it over again when T3 Code runs it.
-      - [ ] Other session runners (Claude, Codex, …) keep DEV-734's behaviour: the job ends paused and runs again first with `session: fresh`.
-      - [ ] Test in `dev510_t3_session_test.rs`: the t3 takeover with the record deleted ends `failed`, queues no entry for the ticket, and makes no second thread; it fails on DEV-734's code. A non-t3 test still covers the run-again path (add one if `a_taken_over_job_whose_session_cant_be_resumed_runs_again` was the only one).
-      - [ ] docs/help/agent.md (Takeover after a restart) says a `t3` job fails there instead of running again, and why (a second thread).
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
-    new: |-
-      Found in the DEV-734 review (2026-11-20): `resume_session_to_end` (`crates/lotar-agent/src/services/agent_job_service.rs:2169`) now queues any taken-over job whose session can't be opened again with `session: fresh`. For a `t3` job the T3 Code thread keeps running in T3 Code (docs/help/agent.md: the takeover follows it, and starts no thread when it can't tell whether one exists, as that could be a second one). When only harnessmux's record is gone (the test `a_taken_over_job_whose_session_cant_be_resumed_runs_again` in `dev510_t3_session_test.rs` does exactly this), the retry starts a second thread next to the first. Check: take over a t3 job whose harnessmux session record is deleted while its thread still runs. Done: lotar starts no second thread then (fails as before, or finds the thread by its title) and the docs say which.
-
-      ## Done when
-      - [ ] A taken-over `t3` job whose session can't be opened again (its harnessmux record is gone) is not queued to run again: it fails as before DEV-734, with the reason, its `job_failed` rules run, and no second T3 Code thread starts. Its thread may still run in T3 Code with no job following it (the failed job names no thread and the record is gone, so the thread look-up can't take it over); the docs say to look at it in T3 Code.
-      - [ ] Other session runners (Claude, Codex, …) keep DEV-734's behaviour: the job ends paused and runs again first with `session: fresh`.
-      - [ ] Test in `dev510_t3_session_test.rs`: the t3 takeover with the record deleted ends `failed`, queues no entry for the ticket, and makes no second thread; it fails on DEV-734's code. A non-t3 test still covers the run-again path (add one if `a_taken_over_job_whose_session_cant_be_resumed_runs_again` was the only one).
-      - [ ] docs/help/agent.md (Takeover after a restart) says a `t3` job fails there instead of running again, and why (a second thread).
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
+    new: +1 -1 lines
 - at: 2026-11-22T11:16:19.419092+00:00
   actor: claude
   changes:
@@ -280,14 +247,6 @@ history:
   - field: tags
     old: backend
     new: backend, fix-retried
-- at: 2026-11-22T11:16:24.578913+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-22T11:20:08.182425+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T18:46:39.937334+00:00
   actor: claude
   changes:
@@ -302,14 +261,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-22T18:47:13.408153+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-22T18:47:33.936138+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-22T18:47:33.936174+00:00
   actor: triage
   changes:
@@ -322,16 +273,11 @@ history:
   - field: tags
     old: backend, fix-retried
     new: backend, fix-retried, retry-fable
-- at: 2026-11-22T18:57:08.786408+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T18:57:10.199975+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776"]}'
+    new: 'added: {"related":["DEV-766","DEV-775","DEV-776"]}'
 - at: 2026-11-22T18:59:53.141288+00:00
   actor: triage
   changes:
@@ -343,16 +289,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa7d00ad34d4bad6293aa0383dbdf38ecff19484be6e1722b7678312aef383b7b
-- at: 2026-11-22T19:07:55.651259+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T19:07:55.920307+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781"]}'
+    new: 'added: {"related":["DEV-781"]}'
 - at: 2026-11-22T19:08:02.124166+00:00
   actor: triage
   changes:
@@ -371,16 +312,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-22T19:25:32.128807+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-22T19:26:49.517890+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802"]}'
+    new: 'added: {"related":["DEV-802"]}'
 - at: 2026-11-22T19:26:50.167176+00:00
   actor: triage
   changes:
@@ -394,20 +330,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802","DEV-788"]}'
+    new: 'added: {"related":["DEV-788"]}'
 - at: 2026-11-22T19:27:28.811690+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802","DEV-788"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802","DEV-788","DEV-803"]}'
+    new: 'added: {"related":["DEV-803"]}'
 - at: 2026-11-22T19:37:31.081079+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802","DEV-788","DEV-803"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802","DEV-788","DEV-803","DEV-783"]}'
+    new: 'added: {"related":["DEV-783"]}'
 - at: 2026-11-26T17:48:46.954226+00:00
   actor: claude
   changes:
@@ -417,8 +350,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802","DEV-788","DEV-803","DEV-783"]}'
-    new: '{"depends_on":["DEV-734"],"related":["DEV-734","DEV-757","DEV-766","DEV-775","DEV-776","DEV-781","DEV-802","DEV-788","DEV-803","DEV-783","DEV-998"]}'
+    new: 'added: {"related":["DEV-998"]}'
 - at: 2026-12-08T23:36:32.537246+00:00
   actor: claude
   changes:

@@ -90,8 +90,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-481","DEV-549","DEV-551"]}'
+    new: 'added: {"related":["DEV-481","DEV-549","DEV-551"]}'
 - at: 2026-11-15T05:25:05.563218+00:00
   actor: claude
   changes:
@@ -112,62 +111,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-481","DEV-549","DEV-551"]}'
-    new: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548"]}'
+    new: 'added: {"related":["DEV-548"]}'
 - at: 2026-11-15T05:26:35.661346+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548"]}'
-    new: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554"]}'
+    new: 'added: {"related":["DEV-554"]}'
 - at: 2026-11-15T05:27:07.166735+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Merge jobs rebase their branch onto main and then run the gates in a worktree whose `node_modules` was installed before the rebase. When main changed `package-lock.json`, the gates fail on missing packages and the job stops to ask the owner whether it may run `npm ci`.
-
-      ## Found
-
-      2026-11-14: DEV-549 added `highlight.js`. The merge jobs of DEV-481 and DEV-551 then stopped at `lint:agent` with TS2307 for `highlight.js/lib/core` (see their last comments), and both asked mallox "May I refresh this worktree dependencies with npm ci…?". `npm ci` was all they needed.
-
-      ## Fix
-
-      - After the rebase, a merge job compares `package-lock.json` before and after (or always runs the repo's setup) and refreshes dependencies before the gates, without asking.
-
-      ## Done when
-
-      - [ ] A merge job whose rebase brings in a changed `package-lock.json` runs `npm ci` before its gates
-      - [ ] Covered by a test of the merge job flow
-    new: |-
-      Merge jobs rebase their branch onto main and then run the gates in a worktree whose `node_modules` was installed before the rebase. When main changed `package-lock.json`, the gates fail on missing packages and the job stops to ask the owner whether it may run `npm ci`.
-
-      ## Found
-
-      2026-11-14: DEV-549 added `highlight.js`. The merge jobs of DEV-481 and DEV-551 then stopped at `lint:agent` with TS2307 for `highlight.js/lib/core` (see their last comments), and both asked mallox "May I refresh this worktree dependencies with npm ci…?". `npm ci` was all they needed.
-
-      ## Fix
-
-      - After the rebase, a merge job compares `package-lock.json` before and after (or always runs the repo's setup) and refreshes dependencies before the gates, without asking.
-      - Where: the merge prompt lives in standards `configs/lotar/automation.yml` (rule "Review passed: merge", step 2); lotar's `.tasks/DEV/automation.yml` is a copy. The other repos' copies follow through the `drift` health check of `scripts/repos.ts`.
-
-      ## Done when
-
-      - [ ] Merge prompt step 2: after the rebase, when `git diff --name-only <HEAD before the rebase> HEAD` lists a lockfile (`package-lock.json`, `pnpm-lock.yaml`), the agent runs the repo's install from standards `repos.json` (`npm ci`) in its worktree before the checks, without asking
-      - [ ] Lockfile unchanged (or the rebase changed nothing): no install, the checks run as before
-      - [ ] The install fails: hand back as for a failed check (comment, HelpNeeded, mallox), nothing merged
-      - [ ] lotar's `.tasks/DEV/automation.yml` holds the same text as the standards source
-      - [ ] Covered by a test of the merge job flow: standards `scripts/automation.test.ts` checks that the merge rule's prompt carries the install step before the checks
+    new: +6 -2 lines
 - at: 2026-11-15T05:30:33.507658+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554"]}'
-    new: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499"]}'
-- at: 2026-11-15T05:31:25.842565+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-499"]}'
 - at: 2026-11-15T05:31:35.158636+00:00
   actor: claude
   changes:
@@ -177,10 +136,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-15T05:32:26.115139+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-15T05:32:26.692654+00:00
   actor: mallox
   changes:
@@ -193,10 +148,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-15T06:15:46.351870+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T06:16:05.435225+00:00
   actor: claude
   changes:
@@ -211,10 +162,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A827eaab2-89a4-4757-af3f-44fb43f0d7e0
-- at: 2026-11-15T06:24:40.652937+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T06:24:58.173943+00:00
   actor: claude
   changes:
@@ -228,12 +175,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499"]}'
-    new: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499","DEV-550"]}'
-- at: 2026-11-15T06:31:50.014054+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-550"]}'
 - at: 2026-11-15T06:32:10.023321+00:00
   actor: claude
   changes:
@@ -244,14 +186,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499","DEV-550"]}'
-    new: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499","DEV-550","DEV-520"]}'
+    new: 'added: {"related":["DEV-520"]}'
 - at: 2026-11-15T07:41:34.440896+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499","DEV-550","DEV-520"]}'
-    new: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499","DEV-550","DEV-520","DEV-467"]}'
+    new: 'added: {"related":["DEV-467"]}'
 - at: 2026-11-15T07:59:22.076365+00:00
   actor: claude
   changes:
@@ -261,5 +201,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499","DEV-550","DEV-520","DEV-467"]}'
-    new: '{"related":["DEV-481","DEV-549","DEV-551","DEV-548","DEV-554","DEV-499","DEV-550","DEV-520","DEV-467","DEV-568"]}'
+    new: 'added: {"related":["DEV-568"]}'

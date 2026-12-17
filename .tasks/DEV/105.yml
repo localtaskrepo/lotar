@@ -31,26 +31,11 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-13T02:16:12.472743+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-13T03:33:12.295315+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-13T04:10:34.340926+00:00
   actor: mallox
   changes:
   - field: description
-    old: |-
-      Tasks page has it at the bottom with a numbering system, while sprints have it at the top, and not sure there's numbered pages to jump to.
-      Anyway has to be considered how pagination works with open sprints. Per sprint? Total? Only paginate the backlog (which should equal per sprint). Probably per sprint then.
-    new: Standardize Tasks, sprint, and backlog pagination using one accessible numbered footer component. Each sprint and the backlog paginate independently with the existing page-size preference, preserving current ordering, query membership, selection, and closed-sprint behavior. Review and correct control arrangement and dialog layouts across desktop, tablet, mobile, and short landscape windows; common action controls use a36px baseline with non-shrinking square icons and explicit compact utility exceptions. Use responsive sprint form grids, bounded shared dialog sizing/focus behavior, and preserve Tasks deep-link/back/forward pagination. Backlog ordering (DEV-109), server/API shapes, unrelated dialogs, and data-fetch architecture are outside this scope. Existing approved staged work must remain unchanged in the index; requested modifications are layered in the working tree.
-- at: 2026-10-13T04:11:10.315078+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +1 -2 lines
 - at: 2026-10-13T04:11:55.897430+00:00
   actor: mallox
   changes:
@@ -63,25 +48,9 @@ history:
   - field: status
     old: Done
     new: InProgress
-- at: 2026-10-13T16:43:27.707386+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-13T16:50:27.725394+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-13T16:54:44.039527+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-13T16:54:44.065686+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-13T18:48:12.889592+00:00
-  actor: mallox
-  changes:
-  - field: comment_added

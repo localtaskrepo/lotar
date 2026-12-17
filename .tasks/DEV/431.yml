@@ -52,16 +52,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8188ffe3-626f-4df3-aca0-8eecdb287aaa
-- at: 2026-11-13T08:25:00.324321+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T08:25:00.801784+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-354"]}'
+    new: 'added: {"related":["DEV-354"]}'
 - at: 2026-11-13T09:04:00.314178+00:00
   actor: claude
   changes:
@@ -83,10 +78,6 @@ history:
   - field: tags
     old: health, fix-retried
     new: 'health, fix-retried, blocked, blocked-by:dependency graph unavailable: Validation error: Validation error: Relationship snapshot unavailable: lock /Users/mallox/Development/@localtaskrepo/lotar/.tasks/@sprints/.sprints.lock is busy or unsupported: Resource temporarily unavailable (os error 35); still busy after the 500 ms snapshot wait budget; retry after the writer finishes'
-- at: 2026-11-13T09:18:59.833101+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T09:19:00.038660+00:00
   actor: claude
   changes:

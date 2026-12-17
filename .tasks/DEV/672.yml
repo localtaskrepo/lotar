@@ -121,42 +121,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in STD-208 (standards), checking STD-207's headless merge.
-
-      - Job `job-20261117T192917.748Z-5` (STD-207, profile merge, runner claude) continued the review session `standards-04f015-STD-207-review` (Claude session `ec15ec35-d7a5-4d7e-8ea7-63a6a0e3c12a`).
-      - Its transcript (`~/.claude/projects/-Users-mallox--t3-worktrees-standards-agent-STD-207-858b7ce3ee398502/ec15ec35-….jsonl`) has every assistant turn on `claude-opus-5-5`, effort medium, also the merge turn after 19:29Z. harnessmux's `standards-04f015-STD-207-review.json` profile says `model: opus`.
-      - But `/api/jobs`, the Agents page and `lotar task timeline STD-207` show the job as `merge (claude, sonnet)`: @merge's profile model, not the session's. docs/help/agent.md says the continued session keeps its model and effort, and that jobs show their model and effort.
-
-      ## Done when
-      - [ ] A job that continues another profile's session records and shows the model and effort the session ran on (job list, `lotar agent status`, timeline, Agents page), with a test.
-      - [ ] A job that starts its own session still shows its profile's model.
-      - [ ] Its cost is unchanged (the agent reports it).
-    new: |-
-      Found in STD-208 (standards), checking STD-207's headless merge.
-
-      - Job `job-20261117T192917.748Z-5` (STD-207, profile merge, runner claude) continued the review session `standards-04f015-STD-207-review` (Claude session `ec15ec35-d7a5-4d7e-8ea7-63a6a0e3c12a`).
-      - Its transcript (`~/.claude/projects/-Users-mallox--t3-worktrees-standards-agent-STD-207-858b7ce3ee398502/ec15ec35-….jsonl`) has every assistant turn on `claude-opus-5-5`, effort medium, also the merge turn after 19:29Z. harnessmux's `standards-04f015-STD-207-review.json` profile says `model: opus`.
-      - But `/api/jobs`, the Agents page and `lotar task timeline STD-207` show the job as `merge (claude, sonnet)`: @merge's profile model, not the session's. docs/help/agent.md says the continued session keeps its model and effort, and that jobs show their model and effort.
-
-      Cause: harnessmux resumes a session with the profile in its record (lotar replaces only its env), but the job records its own profile's model and effort (`run_job` in `crates/lotar-agent/src/services/agent_job_service.rs`).
-
-      ## Done when
-      - [ ] A job that resumes a session (`session: continue`, of its own or another profile) records the session's model and effort, as harnessmux's session record holds them, in the job record and its log header, so the job list (`/api/jobs`, `lotar agent list-jobs`), `lotar agent status`, `lotar task timeline` and the Agents page show them. The session's values win over the job's profile and over `--model`/`--effort`; a session started without a model or effort shows none (the agent's default), as it runs.
-      - [ ] A job that starts a session of its own (`session: new`/`fresh`, no session to continue, one it can't continue, or one idle past `continue_within_minutes`) still shows its profile's (or `--model`/`--effort`) values.
-      - [ ] Until the job picks its session (queued, worktree setup) it shows its profile's values; a job whose start fails before that keeps them.
-      - [ ] Its cost is unchanged (the agent reports it; nothing in lotar prices by model).
-      - [ ] Test: a continued job of a sonnet profile on an opus session shows opus and the session's effort, in memory and in its log; docs/help/agent.md says so.
-- at: 2026-11-17T20:03:28.118166+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +7 -3 lines
 - at: 2026-11-17T20:03:28.297694+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-530"]}'
+    new: 'added: {"related":["DEV-530"]}'
 - at: 2026-11-17T20:03:38.846875+00:00
   actor: claude
   changes:
@@ -166,16 +136,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-17T20:14:50.249976+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:14:50.455204+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-530"]}'
-    new: '{"related":["DEV-530","DEV-671"]}'
+    new: 'added: {"related":["DEV-671"]}'
 - at: 2026-11-17T20:14:59.844831+00:00
   actor: claude
   changes:
@@ -185,10 +150,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-17T20:38:26.886045+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:38:27.043744+00:00
   actor: claude
   changes:
@@ -199,8 +160,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-530","DEV-671"]}'
-    new: '{"related":["DEV-530","DEV-671","DEV-619"]}'
+    new: 'added: {"related":["DEV-619"]}'
 - at: 2026-11-18T00:44:16.327181+00:00
   actor: claude
   changes:
@@ -210,5 +170,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-530","DEV-671","DEV-619"]}'
-    new: '{"related":["DEV-530","DEV-671","DEV-619","DEV-652"]}'
+    new: 'added: {"related":["DEV-652"]}'

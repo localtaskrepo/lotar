@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-04T14:24:34.014434+00:00
-modified: 2026-12-07T07:42:10.884948+00:00
+modified: 2026-12-17T14:26:48.169422+00:00
 relationships:
   depends_on:
   - DEV-1107
@@ -17,6 +17,7 @@ relationships:
   - DEV-1038
   - DEV-815
   - DEV-955
+  - DEV-1424
 comments:
 - date: 2026-12-04T14:24:44.881499+00:00
   author: claude
@@ -213,44 +214,27 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-1001","DEV-1028"]}'
-- at: 2026-12-04T14:24:44.881499+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1001","DEV-1028"]}'
 - at: 2026-12-04T14:24:47.036554+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1001","DEV-1028"]}'
-    new: '{"related":["DEV-1001","DEV-1028","DEV-1027"]}'
+    new: 'added: {"related":["DEV-1027"]}'
 - at: 2026-12-04T14:24:48.133642+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1001","DEV-1028","DEV-1027"]}'
-    new: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280"]}'
+    new: 'added: {"related":["qis:QIS-280"]}'
 - at: 2026-12-04T14:24:52.330754+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280"]}'
-    new: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280","standards:STD-539"]}'
+    new: 'added: {"related":["standards:STD-539"]}'
 - at: 2026-12-04T21:28:30.258353+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280","standards:STD-539"]}'
-    new: '{"related":["DEV-1001","DEV-1028","DEV-1027","qis:QIS-280","standards:STD-539","DEV-1038"]}'
-- at: 2026-12-04T21:28:36.520482+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-04T21:38:54.185548+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1038"]}'
 - at: 2026-12-04T21:38:55.271354+00:00
   actor: mallox
   changes:
@@ -274,10 +258,6 @@ history:
   - field: tags
     old: proposal
     new: ''
-- at: 2026-12-04T23:39:32.268850+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T00:11:08.224130+00:00
   actor: claude
   changes:
@@ -291,10 +271,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
-- at: 2026-12-05T14:34:03.274335+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T14:34:04.151536+00:00
   actor: claude
   changes:
@@ -321,10 +297,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1b603ad8c94896cc17c9a616050b7cc609535479bd366a93f5358920c4689166
-- at: 2026-12-06T20:27:23.181360+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:27:34.924171+00:00
   actor: mallox
   changes:
@@ -334,10 +306,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T20:32:02.221525+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:32:02.421063+00:00
   actor: claude
   changes:
@@ -356,14 +324,6 @@ history:
   - field: tags
     old: review-returned, review-passed
     new: review-returned
-- at: 2026-12-06T20:32:26.113339+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T20:44:37.951229+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:44:38.431764+00:00
   actor: claude
   changes:
@@ -380,10 +340,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T20:50:38.497392+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:58:32.716405+00:00
   actor: claude
   changes:
@@ -411,3 +367,8 @@ history:
   - field: tags
     old: live-pending
     new: ''
+- at: 2026-12-17T14:26:48.169422+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1424"]}'

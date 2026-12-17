@@ -146,8 +146,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-796"]}'
-    new: '{"related":["DEV-796","DEV-488"]}'
+    new: 'added: {"related":["DEV-488"]}'
 - at: 2026-11-24T21:03:49.733987+00:00
   actor: claude
   changes:
@@ -157,14 +156,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-796","DEV-488"]}'
-    new: '{"related":["DEV-796","DEV-488","DEV-851"]}'
+    new: 'added: {"related":["DEV-851"]}'
 - at: 2026-11-24T21:05:00.745186+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-796","DEV-488","DEV-851"]}'
-    new: '{"blocks":["DEV-796"],"related":["DEV-796","DEV-488","DEV-851"]}'
+    new: 'added: {"blocks":["DEV-796"]}'
 - at: 2026-11-25T07:46:14.312375+00:00
   actor: mallox
   changes:
@@ -180,59 +177,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      A rule's `comment` action writes plain text only, so a rule that asks a person a choice has to shell out: `run: lotar comment --question ... --option ...`, which needs `lotar trust`. Found while drafting DEV-796 (built-in `agent-team` template): a shipped template can't rely on `run`, so its questions come out as prose without options. The owner chose to fix this first (DEV-796, 2026-11-24: "First fix the lotar gaps (question comments in rules, job reporter), then build").
-
-      ## Evidence
-
-      - `crates/lotar-agent/src/automation/types.rs` `AutomationAction.comment: Option<String>`
-      - standards `configs/lotar/automation.yml:671`: `env LOTAR_DEFAULT_REPORTER=automation sh -c 'lotar comment "$1" --question "$2" --option "fix: ..."'`
-      - `CommentQuestion`/`QuestionOption` (with `set`) already exist in `crates/lotar-core/src/types.rs` (DEV-488)
-
-      ## Proposal
-
-      - `comment:` keeps the string form and also takes a map: `{ text, question: { options: [{ key, label, set }], recommended, multiple, other } }`, the same fields `lotar comment --question` writes. `text` and labels take `${{...}}` templates.
-      - The question comment's author is `automation`, as other rule comments.
-      - `lotar config validate` and the automation validation refuse bad keys, duplicate keys, a `recommended` that is no option, and `set` fields an answer can't set (as `--set` does).
-      - `lotar automation simulate` shows the question and its options.
-
-      ## Done when
-
-      - [ ] A rule with a `comment.question` writes a question comment that `lotar list --has question` finds and `lotar comment --answer <key>` answers, applying the option's `set`
-      - [ ] Invalid questions fail validation with a message naming the rule
-      - [ ] docs/help (automation actions) describe the map form with an example; REST/OpenAPI agree if the automation config shape is exposed there
-    new: |-
-      A rule's `comment` action writes plain text only, so a rule that asks a person a choice has to shell out: `run: lotar comment --question ... --option ...`, which needs `lotar trust`. Found while drafting DEV-796 (built-in `agent-team` template): a shipped template can't rely on `run`, so its questions come out as prose without options. The owner chose to fix this first (DEV-796, 2026-11-24: "First fix the lotar gaps (question comments in rules, job reporter), then build").
-
-      ## Evidence
-
-      - `crates/lotar-agent/src/automation/types.rs` `AutomationAction.comment: Option<String>`
-      - standards `configs/lotar/automation.yml:671`: `env LOTAR_DEFAULT_REPORTER=automation sh -c 'lotar comment "$1" --question "$2" --option "fix: ..."'`
-      - `CommentQuestion`/`QuestionOption` (with `set`) already exist in `crates/lotar-core/src/types.rs` (DEV-488)
-
-      ## Proposal
-
-      - `comment:` keeps the string form and also takes a map: `{ text, question: { options: [{ key, label, set }], recommended, multiple, other } }`, the same fields `lotar comment --question` writes. `text` and labels take `${{...}}` templates.
-      - The question comment's author is `automation`, as other rule comments.
-      - `lotar config validate` and the automation validation refuse bad keys, duplicate keys, a `recommended` that is no option, and `set` fields an answer can't set (as `--set` does).
-      - `lotar automation simulate` shows the question and its options.
-
-
-      ## Done when
-
-      - [ ] `comment: "text"` works as before; `comment: { text }` without `question` writes the same plain comment
-      - [ ] A rule with `comment: { text, question }` writes a question comment by `automation` (no `on.commented` rules fire from it) that `lotar list --has question` finds and `lotar comment --answer <key>` answers, applying the option's `set`
-      - [ ] `text` and each option `label` expand `${{...}}` templates; `key`, `recommended` and `set` values are taken as written
-      - [ ] A `text` that expands to nothing posts nothing, as for a plain comment
-      - [ ] Invalid questions (no options, bad or duplicate key, empty label, `recommended` not an option, a `set` field an answer can't set, an unknown status/priority/type in `set`, an empty `text`, unknown keys in `comment` or `question`) are errors naming the rule, in the automation save (REST/web) and in `lotar config validate` (which now also checks the scope's automation file)
-      - [ ] A rule file edited by hand whose question is invalid fails that action at run time: no comment is written, the error is reported like other failed actions; the rule's other actions keep their usual order
-      - [ ] `lotar automation simulate` lists the question with its options and the recommended one
-      - [ ] The web rule builder shows a rule with a question comment as YAML-only (not editable there) so saving from the builder can't drop the question; rule summaries name the question
-      - [ ] docs/help/automation.md describes the map form with an example; REST/OpenAPI need no change (automation rules travel as YAML text)
-- at: 2026-11-25T08:02:46.204900+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +10 -3 lines
 - at: 2026-11-25T08:03:00.201445+00:00
   actor: mallox
   changes:
@@ -246,18 +191,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-796"],"related":["DEV-796","DEV-488","DEV-851"]}'
-    new: '{"blocks":["DEV-796"],"related":["DEV-796","DEV-488","DEV-851","DEV-878"]}'
+    new: 'added: {"related":["DEV-878"]}'
 - at: 2026-11-25T20:00:40.061338+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-796"],"related":["DEV-796","DEV-488","DEV-851","DEV-878"]}'
-    new: '{"blocks":["DEV-796"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879"]}'
-- at: 2026-11-25T20:00:56.825955+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-879"]}'
 - at: 2026-11-25T20:01:07.491695+00:00
   actor: mallox
   changes:
@@ -271,28 +210,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-796"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879"]}'
-    new: '{"blocks":["DEV-796","DEV-878"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879"]}'
-- at: 2026-11-26T01:26:55.480804+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-878"]}'
 - at: 2026-11-26T01:27:07.624602+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-796","DEV-878"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879"]}'
-    new: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879"]}'
-- at: 2026-11-26T02:07:49.218096+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-879"]}'
 - at: 2026-11-26T02:07:49.469729+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879"]}'
-    new: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853"]}'
+    new: 'added: {"related":["DEV-853"]}'
 - at: 2026-11-26T02:07:56.045056+00:00
   actor: mallox
   changes:
@@ -303,8 +231,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853"]}'
-    new: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884"]}'
+    new: 'added: {"related":["DEV-884"]}'
 - at: 2026-11-26T17:48:49.884002+00:00
   actor: claude
   changes:
@@ -314,11 +241,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884"]}'
-    new: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884","DEV-949"]}'
+    new: 'added: {"related":["DEV-949"]}'
 - at: 2026-12-01T16:34:24.875001+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884","DEV-949"]}'
-    new: '{"blocks":["DEV-796","DEV-878","DEV-879"],"related":["DEV-796","DEV-488","DEV-851","DEV-878","DEV-879","DEV-853","DEV-884","DEV-949","DEV-968"]}'
+    new: 'added: {"related":["DEV-968"]}'

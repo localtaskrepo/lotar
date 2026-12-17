@@ -104,8 +104,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-786"]}'
+    new: 'added: {"related":["DEV-786"]}'
 - at: 2026-11-24T21:51:58.244041+00:00
   actor: claude
   changes:
@@ -188,10 +187,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:before-light-390.621a4496c868705eef333ced428385dd.png
-- at: 2026-11-25T12:29:13.106780+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:29:20.853494+00:00
   actor: mallox
   changes:
@@ -201,10 +196,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T23:56:02.836747+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T23:56:09.215911+00:00
   actor: mallox
   changes:
@@ -214,10 +205,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T03:01:14.083781+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T03:01:14.284371+00:00
   actor: mallox
   changes:
@@ -228,8 +215,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-786"]}'
-    new: '{"related":["DEV-786","DEV-832"]}'
+    new: 'added: {"related":["DEV-832"]}'
 - at: 2026-11-26T17:48:49.984814+00:00
   actor: claude
   changes:

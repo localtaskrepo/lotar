@@ -215,10 +215,6 @@ history:
   - field: tags
     old: health
     new: health, merge-retried
-- at: 2026-12-06T19:57:12.629336+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:17.118918+00:00
   actor: mallox
   changes:
@@ -234,10 +230,6 @@ history:
   - field: tags
     old: health, merge-retried
     new: health, merge-retried, fix-retried
-- at: 2026-12-06T19:57:22.643145+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:49.740443+00:00
   actor: mallox
   changes:
@@ -252,14 +244,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-12-06T19:58:32.888521+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:59:52.726234+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:59:53.397331+00:00
   actor: claude
   changes:
@@ -272,19 +256,11 @@ history:
   - field: assignee
     old: mallox
     new: '@fix-retry'
-- at: 2026-12-06T19:59:59.189042+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:52:10.169727+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab80b85be0b7b5e34338dc4be311ac2372161a3580d4ef7aa64de9630472217c2
-- at: 2026-12-06T21:52:31.980154+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:52:50.460865+00:00
   actor: mallox
   changes:
@@ -294,10 +270,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-retry-after-claude'
-- at: 2026-12-06T21:55:09.385790+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:55:10.192847+00:00
   actor: claude
   changes:
@@ -316,10 +288,6 @@ history:
   - field: tags
     old: health, merge-retried, fix-retried, review-passed
     new: health, merge-retried, fix-retried
-- at: 2026-12-06T22:06:53.611170+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:06:54.968640+00:00
   actor: mallox
   changes:
@@ -331,10 +299,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T22:15:42.424286+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:54.488781+00:00
   actor: claude
   changes:

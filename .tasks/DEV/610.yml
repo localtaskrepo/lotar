@@ -164,8 +164,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-598"]}'
+    new: 'added: {"related":["DEV-598"]}'
 - at: 2026-11-16T04:40:51.379864+00:00
   actor: claude
   changes:
@@ -182,10 +181,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A34966937-bfab-4d5a-882e-01ef9581052e
-- at: 2026-11-16T05:20:28.322365+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T05:20:39.572259+00:00
   actor: claude
   changes:
@@ -195,10 +190,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-16T22:32:44.306607+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-16T22:32:44.746976+00:00
   actor: mallox
   changes:
@@ -211,10 +202,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-16T23:44:10.506474+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T23:44:17.071298+00:00
   actor: claude
   changes:
@@ -230,10 +217,6 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-11-16T23:44:31.813335+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-16T23:44:32.198452+00:00
   actor: triage
   changes:
@@ -244,17 +227,12 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-598"]}'
-    new: '{"depends_on":["local:LOCA-471"],"related":["DEV-598"]}'
+    new: 'added: {"depends_on":["local:LOCA-471"]}'
 - at: 2026-11-16T23:44:37.307294+00:00
   actor: triage
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-11-17T00:20:32.221120+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T18:07:41.426114+00:00
   actor: claude
   changes:
@@ -271,10 +249,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A9440f2b9-11f5-4b12-9294-bf19cef784c7
-- at: 2026-11-18T19:04:50.817217+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T19:05:36.314818+00:00
   actor: mallox
   changes:
@@ -284,16 +258,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-18T19:51:17.737676+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T19:51:18.262777+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-471"],"related":["DEV-598"]}'
-    new: '{"depends_on":["local:LOCA-471"],"related":["DEV-598","DEV-620"]}'
+    new: 'added: {"related":["DEV-620"]}'
 - at: 2026-11-18T19:51:26.655994+00:00
   actor: mallox
   changes:
@@ -303,10 +272,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T20:19:42.057309+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T20:19:42.213783+00:00
   actor: mallox
   changes:
@@ -317,8 +282,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-471"],"related":["DEV-598","DEV-620"]}'
-    new: '{"depends_on":["local:LOCA-471"],"related":["DEV-598","DEV-620","DEV-530"]}'
+    new: 'added: {"related":["DEV-530"]}'
 - at: 2026-11-20T00:06:51.881992+00:00
   actor: claude
   changes:

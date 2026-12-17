@@ -135,8 +135,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979"]}'
+    new: 'added: {"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979"]}'
 - at: 2026-12-03T22:51:31.245481+00:00
   actor: claude
   changes:
@@ -153,20 +152,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A15140ce700c575f043d916455bdfb38938dd7a6335378afe1555e2370ff076de
-- at: 2026-12-04T23:28:21.124300+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-04T23:33:03.849086+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-04T23:33:04.328987+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979"]}'
-    new: '{"related":["DEV-138","DEV-900","DEV-968","DEV-974","DEV-979","DEV-1033"]}'
+    new: 'added: {"related":["DEV-1033"]}'
 - at: 2026-12-05T00:06:40.737547+00:00
   actor: claude
   changes:
@@ -180,10 +170,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review-after-claude'
-- at: 2026-12-05T12:52:10.473819+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T12:52:17.078885+00:00
   actor: mallox
   changes:
@@ -198,10 +184,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1061"]}'
-- at: 2026-12-05T15:27:07.719560+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T15:27:08.352915+00:00
   actor: mallox
   changes:
@@ -212,10 +194,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-955"]}'
-- at: 2026-12-05T16:04:31.523841+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T16:04:32.015613+00:00
   actor: mallox
   changes:
@@ -226,10 +204,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1040"]}'
-- at: 2026-12-05T16:17:21.714428+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T16:17:22.204514+00:00
   actor: claude
   changes:
@@ -256,19 +230,11 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1044"]}'
-- at: 2026-12-05T16:20:50.297023+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:27:52.720862+00:00
   actor: mallox
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1017"]}'
-- at: 2026-12-05T17:51:15.345061+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:51:16.206639+00:00
   actor: automation
   changes:

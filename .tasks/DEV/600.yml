@@ -176,36 +176,17 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found in the DEV-594 review (043e01bd). T3 Code reports a thread that waits for an answer as status running with pendingRequestCount > 0 (harnessmux 0.1.9 backend/t3.rs RunState). running_t3_thread treats that as running, so after a handback the owner''s next job on the ticket (a retry option, a reassignment) waits in the queue until the T3 question is answered, and no comment says why. It also ignores activeRunId, which harnessmux counts as running. Check: leave a thread waiting for an answer, assign the ticket to another profile, see the queue entry wait silently. Done when the owner decides whether such a thread blocks, a waiting entry comments its reason once, and running matches harnessmux (status running or activeRunId).'
-    new: |-
-      Found in the DEV-594 review (043e01bd). T3 Code reports a thread that waits for an answer as status running with pendingRequestCount > 0 (harnessmux 0.1.9 backend/t3.rs RunState). running_t3_thread treats that as running, so after a handback the owner's next job on the ticket (a retry option, a reassignment) waits in the queue until the T3 question is answered, and no comment says why. It also ignores activeRunId, which harnessmux counts as running. Check: leave a thread waiting for an answer, assign the ticket to another profile, see the queue entry wait silently.
-
-      Builds on DEV-594's `running_t3_thread` (`043e01bd`, not on main yet) and touches the same function as DEV-599.
-
-      ## Done when
-      - [ ] The owner decided whether a thread that waits for an answer (`pendingRequestCount > 0`) holds later jobs on its ticket ("Done when the owner decides whether such a thread blocks"), and the check follows that decision.
-      - [ ] A thread counts as running when its `status` is `running` or its `activeRunId` is not null, as harnessmux `RunState` says; either one is enough. A waiting thread's `pendingRequestCount` wins over both, as the owner decides.
-      - [ ] A queue entry held by such a thread comments on the ticket once, naming the thread (link) and the job and what lets it go on (the thread ends; for a waiting thread: answer it in T3 Code). Rechecks every 30 s add no comment; the entry's start adds none.
-      - [ ] `lotar agent run --wait` fails with a message that says whether the thread runs or waits for an answer.
-      - [ ] A `t3 thread show` that fails or returns no status doesn't hold the ticket (as today) and comments nothing.
-      - [ ] Tests in `dev503_harness_jobs_test.rs`: `activeRunId` set with a non-running status holds the job; a waiting thread does what the owner decided; the comment is written once over several queue retries. Each fails before the change.
-      - [ ] `docs/help/agent.md` (T3 section, queue) says the same.
+    new: +12 -1 lines
 - at: 2026-11-16T02:33:07.077341+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594"]}'
-    new: '{"related":["DEV-594","DEV-599"]}'
-- at: 2026-11-16T02:33:15.242181+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-599"]}'
 - at: 2026-11-16T02:33:15.917292+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585"]}'
+    new: 'added: {"related":["DEV-585"]}'
 - at: 2026-11-16T02:33:32.807828+00:00
   actor: claude
   changes:
@@ -215,14 +196,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-16T02:36:20.305255+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-16T02:48:27.074179+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-16T02:48:33.619077+00:00
   actor: mallox
   changes:
@@ -235,16 +208,11 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-16T04:12:05.285498+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T04:12:05.542697+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503"]}'
+    new: 'added: {"related":["DEV-503"]}'
 - at: 2026-11-16T04:12:24.769705+00:00
   actor: claude
   changes:
@@ -263,12 +231,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613"]}'
-- at: 2026-11-16T05:03:13.987365+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-613"]}'
 - at: 2026-11-16T05:03:23.431487+00:00
   actor: claude
   changes:
@@ -282,24 +245,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616"]}'
+    new: 'added: {"related":["DEV-616"]}'
 - at: 2026-11-16T06:01:43.833077+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614"]}'
-- at: 2026-11-16T06:03:06.915560+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-614"]}'
 - at: 2026-11-16T06:03:07.938409+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583"]}'
+    new: 'added: {"related":["DEV-583"]}'
 - at: 2026-11-16T06:03:31.222520+00:00
   actor: claude
   changes:
@@ -310,38 +266,32 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608"]}'
+    new: 'added: {"related":["DEV-608"]}'
 - at: 2026-11-16T19:14:05.548854+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563"]}'
+    new: 'added: {"related":["DEV-563"]}'
 - at: 2026-11-16T19:28:35.392636+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604"]}'
+    new: 'added: {"related":["DEV-604"]}'
 - at: 2026-11-16T20:38:22.930537+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606"]}'
+    new: 'added: {"related":["DEV-606"]}'
 - at: 2026-11-16T21:35:12.347922+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605"]}'
+    new: 'added: {"related":["DEV-605"]}'
 - at: 2026-11-16T23:26:53.678968+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611"]}'
+    new: 'added: {"related":["DEV-611"]}'
 - at: 2026-11-16T23:30:37.900546+00:00
   actor: claude
   changes:
@@ -351,35 +301,29 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626"]}'
+    new: 'added: {"related":["DEV-626"]}'
 - at: 2026-11-17T01:57:47.152758+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530"]}'
+    new: 'added: {"related":["DEV-530"]}'
 - at: 2026-11-17T02:10:24.763236+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530","DEV-639"]}'
+    new: 'added: {"related":["DEV-639"]}'
 - at: 2026-11-18T20:46:29.050913+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530","DEV-639"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530","DEV-639","DEV-713"]}'
+    new: 'added: {"related":["DEV-713"]}'
 - at: 2026-11-23T02:17:16.319194+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530","DEV-639","DEV-713"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530","DEV-639","DEV-713","DEV-786"]}'
+    new: 'added: {"related":["DEV-786"]}'
 - at: 2026-11-24T20:03:54.904511+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530","DEV-639","DEV-713","DEV-786"]}'
-    new: '{"related":["DEV-594","DEV-599","DEV-585","DEV-503","DEV-613","DEV-616","DEV-614","DEV-583","DEV-608","DEV-563","DEV-604","DEV-606","DEV-605","DEV-611","DEV-626","DEV-530","DEV-639","DEV-713","DEV-786","DEV-849"]}'
+    new: 'added: {"related":["DEV-849"]}'

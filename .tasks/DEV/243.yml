@@ -37,14 +37,6 @@ history:
   changes:
   - field: reference_removed
     old: attachment:Screenshot-2026-10-29-at-17.09.05.c3d24328332907bdc686987c0042a788.png
-- at: 2026-10-30T00:39:27.216748+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-30T00:51:09.170139+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-30T00:51:09.218551+00:00
   actor: mallox
   changes:
@@ -55,5 +47,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-484"]}'
+    new: 'added: {"related":["DEV-484"]}'

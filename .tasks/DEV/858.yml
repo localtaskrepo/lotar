@@ -230,8 +230,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-849"]}'
+    new: 'added: {"related":["DEV-849"]}'
 - at: 2026-11-24T22:44:18.637860+00:00
   actor: claude
   changes:
@@ -252,18 +251,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-849"]}'
-    new: '{"depends_on":["DEV-849"],"related":["DEV-849"]}'
+    new: 'added: {"depends_on":["DEV-849"]}'
 - at: 2026-11-25T12:40:26.742395+00:00
   actor: claude
   changes:
   - field: tags
     old: agent
     new: agent, waits
-- at: 2026-11-25T12:40:26.825930+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:40:32.727431+00:00
   actor: mallox
   changes:
@@ -276,20 +270,12 @@ history:
   - field: tags
     old: agent, waits
     new: agent
-- at: 2026-11-25T14:08:09.695700+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T15:17:39.553350+00:00
   actor: claude
   changes:
   - field: status
     old: Blocked
     new: InProgress
-- at: 2026-11-25T15:17:42.023836+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:06:47.205080+00:00
   actor: mallox
   changes:
@@ -304,10 +290,6 @@ history:
   - field: tags
     old: agent
     new: agent, fix-retried
-- at: 2026-11-25T17:06:56.632881+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:08:36.948445+00:00
   actor: mallox
   changes:
@@ -322,67 +304,37 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-25T17:08:45.708245+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:09:42.570977+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849"],"related":["DEV-849"]}'
-    new: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-872"]}'
+    new: 'added: {"related":["DEV-872"]}'
 - at: 2026-11-25T17:09:53.625163+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-872"]}'
-    new: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872"]}'
+    new: 'added: {"depends_on":["DEV-872"]}'
 - at: 2026-11-25T17:09:56.847643+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-11-25T17:09:57.644296+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:10:07.090280+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
-- at: 2026-11-25T17:14:04.920088+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:14:05.500875+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872"]}'
-    new: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1"]}'
+    new: 'added: {"related":["TEST-1"]}'
 - at: 2026-11-25T17:14:36.888293+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-849 review: the endpoint in `crates/lotar-lib/src/routes/jobs.rs` has unit tests for parsing and mapping and a UI test, but no REST test. The 400 for a non-t3 job, 404 for an unknown job, and Unavailable from a failing `t3` were only checked by hand.
-
-      Done when: an integration test (the fake t3 in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs` fits) covers those three answers and two jobs of one ticket that resolve to two threads.
-    new: |-
-      Found in the DEV-849 review: the endpoint in `crates/lotar-lib/src/routes/jobs.rs` has unit tests for parsing and mapping and a UI test, but no REST test. The 400 for a non-t3 job, 404 for an unknown job, and Unavailable from a failing `t3` were only checked by hand.
-
-      ## Done when
-
-      An integration test in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`, on its fake `t3`, calls `GET /api/jobs/t3-thread?id=<job>` and checks:
-
-      - [ ] Two t3 jobs of one ticket: each answers 200 with its own `thread_id` and link, and T3 Code's state of that thread.
-      - [ ] A t3 job whose `t3 thread show` fails: 200 with `state: unavailable` and t3's error as `reason` (no 5xx).
-      - [ ] A job of another runner (command): 400 naming the runner; a missing `id`: 400.
-      - [ ] An unknown job id: 404 `Job '<id>' not found`.
-      - [ ] No production code changes; the test passes with `cargo nextest run --workspace --test integration dev503`.
+    new: +9 -1 lines
 - at: 2026-11-25T17:14:36.964543+00:00
   actor: claude
   changes:
@@ -391,20 +343,12 @@ history:
     new: InProgress
   - field: assignee
     new: claude
-- at: 2026-11-25T17:15:06.499622+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:00:50.560392+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-11-26T01:00:50.598257+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:07:05.339697+00:00
   actor: mallox
   changes:
@@ -422,10 +366,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f070c2184ccf6c7e741f30b13bddb6e1604f63d54e346c81876d11742ba4c06
-- at: 2026-11-26T06:09:47.550718+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T06:09:55.991272+00:00
   actor: mallox
   changes:
@@ -458,18 +398,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1"]}'
-    new: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1","DEV-908"]}'
-- at: 2026-11-26T19:28:05.312505+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-908"]}'
 - at: 2026-11-26T19:28:05.644003+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1","DEV-908"]}'
-    new: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1","DEV-908","DEV-853"]}'
+    new: 'added: {"related":["DEV-853"]}'
 - at: 2026-11-26T19:28:13.696306+00:00
   actor: claude
   changes:
@@ -479,24 +413,12 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T21:02:50.040123+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T21:26:51.610256+00:00
   actor: claude
   changes:
   - field: tags
     old: agent, fix-retried
     new: agent, fix-retried, job-paused
-- at: 2026-11-26T21:26:51.644005+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:45:17.623497+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:45:17.911576+00:00
   actor: claude
   changes:
@@ -510,8 +432,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1","DEV-908","DEV-853"]}'
-    new: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1","DEV-908","DEV-853","DEV-786"]}'
+    new: 'added: {"related":["DEV-786"]}'
 - at: 2026-11-27T03:17:47.981286+00:00
   actor: claude
   changes:
@@ -521,5 +442,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1","DEV-908","DEV-853","DEV-786"]}'
-    new: '{"depends_on":["DEV-849","DEV-872"],"related":["DEV-849","DEV-872","TEST-1","DEV-908","DEV-853","DEV-786","DEV-867"]}'
+    new: 'added: {"related":["DEV-867"]}'

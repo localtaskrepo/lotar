@@ -56,10 +56,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A349b18c2-09ae-4825-b0f9-38d176bb5da7
-- at: 2026-11-13T18:02:52.887717+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T18:06:33.213375+00:00
   actor: claude
   changes:
@@ -74,10 +70,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A22de988c-f721-4806-a394-5782446bb207
-- at: 2026-11-13T18:06:59.290430+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T18:07:03.920141+00:00
   actor: claude
   changes:
@@ -87,10 +79,6 @@ history:
   - field: assignee
     old: '@review-light'
     new: '@merge'
-- at: 2026-11-13T18:07:35.842181+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T18:07:39.759292+00:00
   actor: claude
   changes:
@@ -101,5 +89,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-534"]}'
+    new: 'added: {"related":["DEV-534"]}'

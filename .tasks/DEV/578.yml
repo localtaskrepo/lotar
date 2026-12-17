@@ -81,8 +81,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-510"]}'
+    new: 'added: {"related":["DEV-510"]}'
 - at: 2026-11-15T19:45:10.804258+00:00
   actor: claude
   changes:
@@ -98,12 +97,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-510"]}'
-    new: '{"related":["DEV-510","DEV-572"]}'
-- at: 2026-11-15T19:57:05.207219+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-572"]}'
 - at: 2026-11-15T19:57:16.657647+00:00
   actor: claude
   changes:
@@ -113,10 +107,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-15T20:02:49.574639+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T20:02:57.753890+00:00
   actor: claude
   changes:
@@ -126,10 +116,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-15T20:11:47.156789+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T20:11:54.023433+00:00
   actor: claude
   changes:

@@ -120,8 +120,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-762","DEV-905"]}'
+    new: 'added: {"related":["DEV-762","DEV-905"]}'
 - at: 2026-11-26T19:25:18.060855+00:00
   actor: claude
   changes:
@@ -138,10 +137,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A201112dca23f251d4b5095e69820b4cf1300d02be05094b8089eb90a024f14bb
-- at: 2026-11-26T20:52:08.089195+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:52:15.237722+00:00
   actor: claude
   changes:
@@ -155,28 +150,18 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-762","DEV-905"]}'
-    new: '{"related":["DEV-762","DEV-905","DEV-907"]}'
+    new: 'added: {"related":["DEV-907"]}'
 - at: 2026-11-26T21:02:37.550055+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-762","DEV-905","DEV-907"]}'
-    new: '{"related":["DEV-762","DEV-905","DEV-907","DEV-801"]}'
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-26T21:35:37.091017+00:00
   actor: claude
   changes:
   - field: tags
     old: health
     new: health, job-paused
-- at: 2026-11-26T21:35:37.205342+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:34:56.405416+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:35:03.051101+00:00
   actor: claude
   changes:
@@ -190,16 +175,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-762","DEV-905","DEV-907","DEV-801"]}'
-    new: '{"related":["DEV-762","DEV-905","DEV-907","DEV-801","DEV-579"]}'
-- at: 2026-11-27T00:38:28.849713+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T00:46:06.344596+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-579"]}'
 - at: 2026-11-27T00:46:14.521972+00:00
   actor: claude
   changes:

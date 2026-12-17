@@ -104,10 +104,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A5a73e8a5-ea85-4fa2-b0c8-4bdd19af14f3
-- at: 2026-11-12T03:03:52.041576+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T03:04:30.628454+00:00
   actor: claude
   changes:
@@ -119,10 +115,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A16de8fb3-cc50-4a19-850d-6ebf170216ae
-- at: 2026-11-12T03:05:13.491805+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T03:05:20.251059+00:00
   actor: claude
   changes:
@@ -132,10 +124,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-12T03:07:09.564330+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T03:07:09.857702+00:00
   actor: claude
   changes:
@@ -163,38 +151,23 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-349"]}'
-- at: 2026-11-12T03:45:03.997122+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-349"]}'
 - at: 2026-11-12T03:45:04.161394+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-349"]}'
-    new: '{"related":["DEV-349","DEV-348","TEST-1"]}'
+    new: 'added: {"related":["DEV-348","TEST-1"]}'
 - at: 2026-11-12T03:47:49.202829+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-349","DEV-348","TEST-1"]}'
-    new: '{"related":["DEV-349","DEV-348","TEST-1","DEV-345"]}'
-- at: 2026-11-12T03:49:37.657583+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-345"]}'
 - at: 2026-11-12T03:49:37.768192+00:00
   actor: claude
   changes:
   - field: status
     old: Done
     new: InProgress
-- at: 2026-11-12T04:11:21.961214+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T04:11:22.403400+00:00
   actor: claude
   changes:
@@ -205,17 +178,14 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-349","DEV-348","TEST-1","DEV-345"]}'
-    new: '{"related":["DEV-349","DEV-348","TEST-1","DEV-345","DEV-366"]}'
+    new: 'added: {"related":["DEV-366"]}'
 - at: 2026-11-12T18:39:56.260450+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-349","DEV-348","TEST-1","DEV-345","DEV-366"]}'
-    new: '{"related":["DEV-349","DEV-348","TEST-1","DEV-345","DEV-366","DEV-376"]}'
+    new: 'added: {"related":["DEV-376"]}'
 - at: 2026-11-13T08:32:19.745931+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-349","DEV-348","TEST-1","DEV-345","DEV-366","DEV-376"]}'
-    new: '{"related":["DEV-349","DEV-348","TEST-1","DEV-345","DEV-366","DEV-376","DEV-449"]}'
+    new: 'added: {"related":["DEV-449"]}'

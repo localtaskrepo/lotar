@@ -163,14 +163,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-990"]}'
-- at: 2026-12-05T03:31:43.821471+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-05T03:33:39.880462+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T07:29:40.460315+00:00
   actor: claude
   changes:
@@ -181,10 +173,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1085"]}'
-- at: 2026-12-06T01:09:14.713851+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T01:09:15.313620+00:00
   actor: claude
   changes:
@@ -202,10 +190,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A05783747b6b15e3788cfb4abbce3895f0f3841b98dea5ab9a3bbfb235c5cca81
-- at: 2026-12-06T02:24:48.694903+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T02:25:03.851887+00:00
   actor: claude
   changes:
@@ -218,28 +202,12 @@ history:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-12-06T03:52:02.098403+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T06:14:37.602103+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T06:14:38.301318+00:00
   actor: claude
   changes:
   - field: status
     old: Done
     new: Reviewing
-- at: 2026-12-06T06:46:51.503765+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T07:35:30.230039+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T07:35:38.070963+00:00
   actor: claude
   changes:
@@ -249,23 +217,11 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-06T13:09:12.123822+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T13:09:12.613292+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1088"]}'
-- at: 2026-12-06T15:03:07.601960+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T15:11:29.328420+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T15:11:29.815125+00:00
   actor: claude
   changes:
@@ -282,10 +238,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-06T15:16:23.457598+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T16:18:24.814410+00:00
   actor: claude
   changes:
@@ -301,10 +253,6 @@ history:
   changes:
   - field: releases
     new: '#23'
-- at: 2026-12-06T19:53:56.351254+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:53:57.408658+00:00
   actor: automation
   changes:

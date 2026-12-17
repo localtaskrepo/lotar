@@ -208,23 +208,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-997"]}'
-    new: '{"depends_on":["DEV-997"],"blocks":["DEV-1030"]}'
+    new: 'added: {"blocks":["DEV-1030"]}'
 - at: 2026-12-03T19:53:19.197910+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-997"],"blocks":["DEV-1030"]}'
-    new: '{"depends_on":["DEV-997"],"blocks":["DEV-1030","DEV-1031"]}'
+    new: 'added: {"blocks":["DEV-1031"]}'
 - at: 2026-12-03T19:55:26.532442+00:00
   actor: claude
   changes:
   - field: releases
     new: '#21'
-- at: 2026-12-03T19:55:38.730721+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T07:56:44.943189+00:00
   actor: claude
   changes:

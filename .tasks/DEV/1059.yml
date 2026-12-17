@@ -362,18 +362,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-06T19:32:58.514187+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:34:39.742471+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:34:40.053810+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:34:48.726944+00:00
   actor: claude
   changes:
@@ -395,10 +383,6 @@ history:
   - field: tags
     old: live-pending
     new: ''
-- at: 2026-12-06T19:35:43.969317+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:36:03.252282+00:00
   actor: triage
   changes:
@@ -792,10 +776,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1118"]}'
-- at: 2026-12-06T22:00:41.764719+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:01:01.622841+00:00
   actor: mallox
   changes:
@@ -810,10 +790,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1122"]}'
-- at: 2026-12-06T22:58:39.227803+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:58:39.999629+00:00
   actor: claude
   changes:
@@ -837,10 +813,6 @@ history:
   - field: tags
     old: retry-fix, review-passed
     new: retry-fix
-- at: 2026-12-06T23:15:32.556868+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:15:34.237941+00:00
   actor: mallox
   changes:
@@ -852,10 +824,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T23:28:18.079084+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:55.250596+00:00
   actor: claude
   changes:

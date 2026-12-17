@@ -126,10 +126,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7f3e215dc9374574538506cf461c3334712449e895990fee36c899e1b68be3c4
-- at: 2026-12-06T22:11:40.690126+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:11:51.589038+00:00
   actor: mallox
   changes:
@@ -139,10 +135,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T22:14:15.907065+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:14:16.046179+00:00
   actor: claude
   changes:
@@ -161,10 +153,6 @@ history:
   - field: tags
     old: health, review-passed
     new: health
-- at: 2026-12-06T22:23:26.270868+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:23:27.242748+00:00
   actor: mallox
   changes:
@@ -176,10 +164,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T22:29:42.236025+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:57.791834+00:00
   actor: claude
   changes:

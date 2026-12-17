@@ -58,8 +58,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-686"]}'
-    new: '{"depends_on":["DEV-686"],"related":["DEV-604"]}'
+    new: 'added: {"related":["DEV-604"]}'
 - at: 2026-11-18T02:32:31.361889+00:00
   actor: claude
   changes:
@@ -71,10 +70,6 @@ history:
   - field: status
     old: Todo
     new: Blocked
-- at: 2026-11-18T02:32:31.608803+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T03:26:21.237884+00:00
   actor: claude
   changes:
@@ -86,10 +81,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad835d5e7-be36-49fb-92f9-43fff392e839
-- at: 2026-11-18T03:27:35.481635+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T03:27:42.091124+00:00
   actor: claude
   changes:
@@ -99,10 +90,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-18T04:12:06.754142+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T04:12:11.381822+00:00
   actor: claude
   changes:
@@ -112,10 +99,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T04:29:21.887248+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T04:29:22.054951+00:00
   actor: claude
   changes:
@@ -126,5 +109,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-686"],"related":["DEV-604"]}'
-    new: '{"depends_on":["DEV-686"],"related":["DEV-604","DEV-737"]}'
+    new: 'added: {"related":["DEV-737"]}'

@@ -129,10 +129,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A149f3ccc1f2812a1e5ae0e8caed8c6152f5d341e2206704da3d440ba0ceceaa1
-- at: 2026-12-07T00:30:20.316947+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:30:32.305883+00:00
   actor: mallox
   changes:
@@ -147,10 +143,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1127"]}'
-- at: 2026-12-07T00:37:23.800913+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:37:24.363649+00:00
   actor: claude
   changes:
@@ -205,10 +197,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1127"]}'
-- at: 2026-12-07T00:47:21.119361+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:47:22.277294+00:00
   actor: mallox
   changes:
@@ -220,10 +208,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-07T00:58:25.541294+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:58.448028+00:00
   actor: claude
   changes:

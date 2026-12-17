@@ -187,10 +187,6 @@ history:
   - field: tags
     old: ''
     new: small-diff
-- at: 2026-12-03T16:25:07.873041+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:25:18.117541+00:00
   actor: mallox
   changes:
@@ -206,10 +202,6 @@ history:
   - field: assignee
     old: '@review-light-after-claude'
     new: '@review-light-after-codex'
-- at: 2026-12-05T18:10:59.203611+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:16:47.390442+00:00
   actor: claude
   changes:
@@ -228,10 +220,6 @@ history:
   - field: tags
     old: small-diff, review-no-verdict
     new: small-diff
-- at: 2026-12-06T18:52:08.807105+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:04:34.759050+00:00
   actor: triage
   changes:
@@ -243,24 +231,12 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-06T19:05:07.277918+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:05:40.395652+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-06T19:05:58.526727+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:06:11.476347+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:07:07.639924+00:00
   actor: triage
   changes:
@@ -277,19 +253,11 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-12-06T20:11:07.078201+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:38:07.661195+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A342cbf594516ee76ff3b1ade82bb896198a0d98b5a192e2accafb5b5964c29b8
-- at: 2026-12-06T23:38:29.102305+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:38:39.134164+00:00
   actor: mallox
   changes:
@@ -299,10 +267,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
-- at: 2026-12-06T23:38:55.228402+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:38:55.336708+00:00
   actor: claude
   changes:
@@ -321,14 +285,6 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
-- at: 2026-12-06T23:39:05.507905+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T23:49:22.163521+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:49:29.744639+00:00
   actor: mallox
   changes:
@@ -340,10 +296,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-07T00:15:12.909574+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:53.895876+00:00
   actor: claude
   changes:

@@ -17,10 +17,6 @@ description: |-
   Migrated checklist requirements:
   Already fixed in f5c94be and covered by the hidden-tags-column browser regression. Preserve Done; the migrated checklist is historical evidence, not a reopening.
 history:
-- at: 2026-09-06T11:21:52.407979+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T11:21:52.425113+00:00
   actor: mallox
   changes:
@@ -33,10 +29,4 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Already fixed in f5c94be and covered by the hidden-tags-column browser regression. Preserve Done; the migrated checklist is historical evidence, not a reopening.
-- at: 2026-09-06T13:12:54.243523+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines

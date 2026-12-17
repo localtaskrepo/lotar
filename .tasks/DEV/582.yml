@@ -98,8 +98,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-573"]}'
+    new: 'added: {"related":["DEV-573"]}'
 - at: 2026-11-15T20:14:33.092349+00:00
   actor: claude
   changes:
@@ -120,14 +119,6 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-11-15T20:49:17.809654+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-15T21:00:57.252763+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T21:01:01.861114+00:00
   actor: claude
   changes:
@@ -141,22 +132,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-573"]}'
-    new: '{"related":["DEV-573","DEV-583"]}'
-- at: 2026-11-15T21:14:27.902006+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-583"]}'
 - at: 2026-11-15T21:28:21.351933+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-573","DEV-583"]}'
-    new: '{"related":["DEV-573","DEV-583","DEV-566"]}'
-- at: 2026-11-15T21:29:37.312875+00:00
-  actor: triage
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-566"]}'
 - at: 2026-11-15T21:29:39.682678+00:00
   actor: triage
   changes:
@@ -167,8 +148,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-573","DEV-583","DEV-566"]}'
-    new: '{"depends_on":["DEV-583"],"related":["DEV-573","DEV-583","DEV-566"]}'
+    new: 'added: {"depends_on":["DEV-583"]}'
 - at: 2026-11-15T21:29:44.188780+00:00
   actor: triage
   changes:
@@ -180,10 +160,6 @@ history:
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-11-15T21:55:56.630948+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T05:14:51.181337+00:00
   actor: claude
   changes:
@@ -200,10 +176,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Affab0980-340e-446b-aacf-fe471c087aa8
-- at: 2026-11-16T06:04:52.015203+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T06:05:03.529729+00:00
   actor: claude
   changes:

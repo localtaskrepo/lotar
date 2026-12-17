@@ -112,8 +112,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860"]}'
-    new: '{"related":["DEV-860","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872"]}'
+    new: 'added: {"related":["DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872"]}'
 - at: 2026-11-26T03:32:06.293830+00:00
   actor: claude
   changes:
@@ -123,12 +122,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872"]}'
-    new: '{"related":["DEV-860","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-887"]}'
-- at: 2026-11-26T04:58:33.643514+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-887"]}'
 - at: 2026-11-26T07:29:30.803088+00:00
   actor: mallox
   changes:
@@ -140,10 +134,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1c1b94732806b9b77a50613c04a1a582524ec503076e19e24843db18e4f19fa5
-- at: 2026-11-26T07:30:18.950375+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T07:30:28.243746+00:00
   actor: mallox
   changes:
@@ -153,10 +143,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-26T17:08:00.133416+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:08:00.727080+00:00
   actor: mallox
   changes:
@@ -167,8 +153,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-887"]}'
-    new: '{"related":["DEV-860","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-887","DEV-904"]}'
+    new: 'added: {"related":["DEV-904"]}'
 - at: 2026-11-26T19:59:50.481105+00:00
   actor: claude
   changes:
@@ -180,16 +165,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A348c8be0d6af88553ec0fc486e860caa6d139c788491aa5c658ec157106d8578
-- at: 2026-11-26T20:00:34.617366+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:00:35.393025+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-887","DEV-904"]}'
-    new: '{"related":["DEV-860","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-887","DEV-904","DEV-799","DEV-894"]}'
+    new: 'added: {"related":["DEV-799","DEV-894"]}'
 - at: 2026-11-26T20:00:46.415374+00:00
   actor: claude
   changes:
@@ -199,10 +179,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-26T20:27:38.406887+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:27:39.143062+00:00
   actor: mallox
   changes:
@@ -226,10 +202,6 @@ history:
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-11-26T20:46:09.265801+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T21:28:07.570275+00:00
   actor: claude
   changes:
@@ -241,24 +213,12 @@ history:
   - field: tags
     old: health, owner, waits
     new: health, owner, waits, job-paused
-- at: 2026-11-26T21:28:10.229060+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:10:23.227016+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T00:10:45.980379+00:00
   actor: triage
   changes:
   - field: tags
     old: health, owner, waits, job-paused
     new: health, waits, job-paused
-- at: 2026-11-27T17:37:03.741059+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T17:37:04.091165+00:00
   actor: claude
   changes:
@@ -284,10 +244,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4259f28f60fdab763e54e35775d36ea01384e8d5cb41225a575ce9b58559baa0
-- at: 2026-11-27T17:38:21.067076+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T17:38:21.457543+00:00
   actor: claude
   changes:

@@ -54,8 +54,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-373"]}'
+    new: 'added: {"related":["DEV-373"]}'
 - at: 2026-11-12T20:54:20.757632+00:00
   actor: claude
   changes:
@@ -76,8 +75,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373"]}'
-    new: '{"related":["DEV-373","DEV-374"]}'
+    new: 'added: {"related":["DEV-374"]}'
 - at: 2026-11-12T20:54:42.109334+00:00
   actor: claude
   changes:
@@ -88,26 +86,17 @@ history:
   changes:
   - field: reference_added
     new: file:src/cli/handlers/stats/common.rs
-- at: 2026-11-12T21:11:22.483505+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T21:11:31.408662+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@fix'
     new: '@merge'
-- at: 2026-11-12T21:40:06.739079+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T21:40:07.407757+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392"]}'
+    new: 'added: {"related":["DEV-385","DEV-392"]}'
 - at: 2026-11-12T21:40:18.306736+00:00
   actor: claude
   changes:
@@ -118,26 +107,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392","DEV-397"]}'
+    new: 'added: {"related":["DEV-397"]}'
 - at: 2026-11-12T21:47:32.739091+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392","DEV-397"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392","DEV-397","DEV-390"]}'
+    new: 'added: {"related":["DEV-390"]}'
 - at: 2026-11-12T21:52:09.602234+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392","DEV-397","DEV-390"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392","DEV-397","DEV-390","DEV-396"]}'
+    new: 'added: {"related":["DEV-396"]}'
 - at: 2026-11-12T22:10:29.734979+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392","DEV-397","DEV-390","DEV-396"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-385","DEV-392","DEV-397","DEV-390","DEV-396","DEV-395"]}'
+    new: 'added: {"related":["DEV-395"]}'
 - at: 2026-11-14T00:20:36.218503+00:00
   actor: claude
   changes:

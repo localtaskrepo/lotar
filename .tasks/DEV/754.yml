@@ -203,20 +203,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the review of DEV-747 (commit eafd1cc49). Its Done when says a failed settle logs `The T3 Code thread <link> was not settled: <reason>`. `crates/lotar-agent/src/services/agent_job_service/agent_job_service/kept.rs` (`settle_ticket`, the `Err` arm) writes `thread.thread`, the bare thread id. docs/help/agent.md says `<thread>` to match the code.
-
-      Done when:
-      - [ ] The note uses the link from `t3 thread list` (`Listed.link`), and the thread id only when no link is listed.
-      - [ ] docs/help/agent.md (T3 Code threads) says `<link>`.
-      - [ ] A dev503 test with `organize-error` checks the note's text.
-    new: |-
-      Found in the review of DEV-747 (commit eafd1cc49). Its Done when says a failed settle logs `The T3 Code thread <link> was not settled: <reason>`. `crates/lotar-agent/src/services/agent_job_service/kept.rs` (`settle_ticket`, the `Err` arm) writes `thread.thread`, the bare thread id. docs/help/agent.md says `<thread>` to match the code.
-
-      Done when:
-      - [ ] The note uses the link from `t3 thread list` (`Listed.link`), and the thread id only when no link is listed.
-      - [ ] docs/help/agent.md (T3 Code threads) says `<link>`.
-      - [ ] A dev503 test with `organize-error` checks the note's text.
+    new: +1 -1 lines
 - at: 2026-11-21T05:14:35.335697+00:00
   actor: claude
   changes:
@@ -232,18 +219,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-747"]}'
-    new: '{"depends_on":["DEV-747"],"related":["DEV-747"]}'
+    new: 'added: {"depends_on":["DEV-747"]}'
 - at: 2026-11-21T05:14:56.663245+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-21T05:14:56.710646+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T05:15:03.343104+00:00
   actor: claude
   changes:
@@ -267,10 +249,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A16cbc593d074cf681cc0d8837e53fb2abfdc5d59b83930a078843db94ff3113b
-- at: 2026-11-21T15:06:41.599804+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T15:06:53.660142+00:00
   actor: claude
   changes:
@@ -293,32 +271,18 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-747"],"related":["DEV-747"]}'
-    new: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761"]}'
-- at: 2026-11-21T19:43:22.666312+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-761"]}'
 - at: 2026-11-21T19:43:38.134495+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761"]}'
-    new: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761","DEV-751"]}'
-- at: 2026-11-21T19:52:07.992772+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-751"]}'
 - at: 2026-11-21T20:20:14.907853+00:00
   actor: claude
   changes:
   - field: status
     old: Merging
     new: Done
-- at: 2026-11-21T20:22:22.102982+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T20:22:24.784660+00:00
   actor: claude
   changes:
@@ -335,12 +299,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761","DEV-751"]}'
-    new: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761","DEV-751","DEV-755"]}'
-- at: 2026-11-21T20:28:31.820202+00:00
-  actor: triage
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-755"]}'
 - at: 2026-11-21T20:28:36.409135+00:00
   actor: triage
   changes:
@@ -367,16 +326,11 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-21T21:14:47.296220+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T21:17:02.370098+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761","DEV-751","DEV-755"]}'
-    new: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761","DEV-751","DEV-755","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-22T00:30:55.084759+00:00
   actor: claude
   changes:
@@ -386,20 +340,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-22T00:30:57.146366+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-22T00:32:27.773163+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761","DEV-751","DEV-755","DEV-725"]}'
-    new: '{"depends_on":["DEV-747"],"related":["DEV-747","DEV-761","DEV-751","DEV-755","DEV-725","DEV-780"]}'
-- at: 2026-11-22T00:32:31.348412+00:00
-  actor: triage
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-780"]}'
 - at: 2026-11-22T00:32:37.830219+00:00
   actor: triage
   changes:
@@ -429,10 +374,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A806c16e50eac60ac1d0a9708ba0abeb454f2d03429b897d1e91425d8c32dff91
-- at: 2026-11-22T05:52:11.884663+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T05:52:18.473226+00:00
   actor: claude
   changes:

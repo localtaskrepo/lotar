@@ -50,15 +50,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Review the agent templates (agent-pipeline, agent-reviewed) and the built-in agent instructions against how jobs and automation work today.
-
-      Findings so far:
-      - The built-in instructions (docs/help/agent-instructions.md) tell agents to update the status when they start and finish, so every live run (claude, codex, copilot) set its ticket to Done, which automation then overrode with NeedsReview. When automation owns the lifecycle the agent should comment, not move the status, except to flag a blocker.
-      - They also say to avoid git, so worktree jobs never commit; the work only exists as uncommitted changes in the worktree. Worktree jobs should commit to their agent branch.
-      - `agent.automation.on_start/on_success/...` is parsed but never applied; without an automation.yml a finished job leaves the ticket untouched. Templates make users copy the automation section by hand; init should write a working automation.yml.
-      - Templates use runner: copilot for every phase, alias event names (job_start/complete/error), an auto merge-and-push-to-main phase, and allow an endless test-failure → implement loop.
-      - Per-phase model/effort depends on DEV-200.
+    new: +8 -0 lines
 - at: 2026-10-26T19:49:32.577705+00:00
   actor: mallox
   changes:
@@ -67,18 +59,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-26T19:52:58.209005+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-26T20:22:09.674940+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-26T20:43:02.284334+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-26T20:43:02.336835+00:00
   actor: mallox
   changes:
@@ -89,11 +69,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-501"]}'
+    new: 'added: {"related":["DEV-501"]}'
 - at: 2026-11-22T18:50:35.514412+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-501"]}'
-    new: '{"related":["DEV-501","DEV-796"]}'
+    new: 'added: {"related":["DEV-796"]}'

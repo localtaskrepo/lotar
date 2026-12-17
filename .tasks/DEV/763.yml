@@ -141,8 +141,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-755"]}'
+    new: 'added: {"related":["DEV-755"]}'
 - at: 2026-11-21T20:23:22.242005+00:00
   actor: claude
   changes:
@@ -163,72 +162,17 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      The owner asked (2026-11-21): can T3 jobs get stuck? About 3 should be active, and he doesn't know how many run through lotar on other harnesses.
-
-      ## Found 2026-11-21 ~20:30 PST (ps, `lotar agent list-running`, `list-jobs`)
-
-      - `list-running` shows 3 `t3` jobs (LOCA-535, DEV-755, HARN-10) and 1 `claude` job (STD-282, `unknown` in `list-jobs`).
-      - 4 `claude-agent-acp` processes are running: 3 under the standards `agent worker` (13, 14 and 30 min old) and 1 under the lotar worker. In standards, only STD-282 runs; STD-281 and STD-283 finished at about 20:08. The 30-minute-old session is older than every job still running there. Does lotar close the ACP session when a job ends?
-      - Orphaned since 2026-11-18 (ppid 1, almost 3 days): `~/.t3/worktrees/lotar/t3-5808df94-…/target/debug/lotar --tasks-dir /private/tmp/claude-501/…/scratchpad/ws/.tasks agent worker`. It is a debug build from a T3 worktree, working on a scratch `.tasks` folder, probably a test or manual run that never stopped.
-      - Job `job-20261121T201113.285Z-1` (LOCA-570, runner `t3`) shows `failed` with "the T3 Code thread's run ended with status 'waiting'" after the owner interrupted one long tool call. The thread finished the work later, and the ticket went Done. So a run the owner interrupts counts as a failed job.
-      - Earlier, about 15 `t3 thread list --project <repo> --json` calls ran at once, one per repo plus a `standards-tests-*` temp folder. They had all finished within minutes: short polls, not hung calls.
-      - The queue is holding new jobs because of memory pressure (`warn`, since 20:20:46Z).
-
-      ## Check
-
-      - For each running job, find its process tree (runner → ACP adapter → agent). Show processes with no job, and jobs with no process (`pid 0` in `list-running`).
-      - See whether a T3 job whose thread waits or stalls ever ends: a timeout, or how the owner sees it.
-      - Give one command or view that counts the active jobs on all harnesses and in all repos. Today it takes `list-running` per repo plus `ps`.
-
-      ## Done when
-
-      The owner has an answer with evidence on whether and how jobs get stuck. Each leak or hang found is filed as a bug with its fix, and the stray worker above is stopped (after confirming nothing still uses it).
-    new: |-
-      The owner asked (2026-11-21): can T3 jobs get stuck? About 3 should be active, and he doesn't know how many run through lotar on other harnesses.
-
-      ## Found 2026-11-21 ~20:30 PST (ps, `lotar agent list-running`, `list-jobs`)
-
-      - `list-running` shows 3 `t3` jobs (LOCA-535, DEV-755, HARN-10) and 1 `claude` job (STD-282, `unknown` in `list-jobs`).
-      - 4 `claude-agent-acp` processes are running: 3 under the standards `agent worker` (13, 14 and 30 min old) and 1 under the lotar worker. In standards, only STD-282 runs; STD-281 and STD-283 finished at about 20:08. The 30-minute-old session is older than every job still running there. Does lotar close the ACP session when a job ends?
-      - Orphaned since 2026-11-18 (ppid 1, almost 3 days): `~/.t3/worktrees/lotar/t3-5808df94-…/target/debug/lotar --tasks-dir /private/tmp/claude-501/…/scratchpad/ws/.tasks agent worker`. It is a debug build from a T3 worktree, working on a scratch `.tasks` folder, probably a test or manual run that never stopped.
-      - Job `job-20261121T201113.285Z-1` (LOCA-570, runner `t3`) shows `failed` with "the T3 Code thread's run ended with status 'waiting'" after the owner interrupted one long tool call. The thread finished the work later, and the ticket went Done. So a run the owner interrupts counts as a failed job.
-      - Earlier, about 15 `t3 thread list --project <repo> --json` calls ran at once, one per repo plus a `standards-tests-*` temp folder. They had all finished within minutes: short polls, not hung calls.
-      - The queue is holding new jobs because of memory pressure (`warn`, since 20:20:46Z).
-
-      ## Check
-
-      - For each running job, find its process tree (runner → ACP adapter → agent). Show processes with no job, and jobs with no process (`pid 0` in `list-running`).
-      - See whether a T3 job whose thread waits or stalls ever ends: a timeout, or how the owner sees it.
-      - Give one command or view that counts the active jobs on all harnesses and in all repos. Today it takes `list-running` per repo plus `ps`.
-
-      ## Done when
-
-      The owner has an answer with evidence on whether and how jobs get stuck. Each leak or hang found is filed as a bug with its fix, and the stray worker above is stopped (after confirming nothing still uses it).
-
-      - [ ] A ticket comment answers, with evidence (session event logs, `ps`, job logs): do ACP adapters outlive their job, can a T3 job hang, and what ends a stalled job.
-      - [ ] Each leak or hang found is a ticket in the repo that fixes it (lotar DEV, harnessmux HARN), or points to the ticket that already fixes it.
-      - [ ] The stray debug worker from 2026-11-18 is stopped, after its tasks folder, binary and jobs show that nothing uses it.
-      - [ ] `lotar agent list-running --all` lists the running jobs of every tasks folder on this machine (all repos, all runners) in one table: ticket, runner, the process that runs the job, and when it started. `--format json` gives the same as `jobs`. Without `--all` it stays as it is (this tasks folder).
-      - [ ] `list-running` shows the process that runs each job (`owner_pid`) next to `pid`. Jobs on harnessmux runners have no own process, so `pid` is 0 there; `owner_pid` is the worker, server or `agent run` that holds them.
-      - [ ] A record whose process is gone is not listed (as today). Records from before this change, which don't name their tasks folder, show `-` as folder.
-      - [ ] `docs/help/agent.md` describes `--all` and `owner_pid`; a test covers `--all` with jobs of two tasks folders.
+    new: +8 -0 lines
 - at: 2026-11-21T21:10:33.429062+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-755"]}'
-    new: '{"related":["DEV-755","DEV-770"]}'
-- at: 2026-11-21T21:21:12.590813+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-770"]}'
 - at: 2026-11-21T21:21:12.951566+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-755","DEV-770"]}'
-    new: '{"related":["DEV-755","DEV-770","DEV-725","DEV-729"]}'
+    new: 'added: {"related":["DEV-725","DEV-729"]}'
 - at: 2026-11-22T18:45:20.845124+00:00
   actor: claude
   changes:
@@ -242,12 +186,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-755","DEV-770","DEV-725","DEV-729"]}'
-    new: '{"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805"]}'
-- at: 2026-11-22T20:13:57.325506+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-805"]}'
 - at: 2026-11-22T20:14:20.506173+00:00
   actor: claude
   changes:
@@ -261,12 +200,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805"]}'
-    new: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805"]}'
-- at: 2026-11-23T02:18:17.584593+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-805"]}'
 - at: 2026-11-23T02:29:27.109720+00:00
   actor: claude
   changes:
@@ -277,32 +211,27 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805"]}'
-    new: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780"]}'
+    new: 'added: {"related":["DEV-780"]}'
 - at: 2026-11-23T03:18:31.245745+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780"]}'
-    new: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780","DEV-771"]}'
+    new: 'added: {"related":["DEV-771"]}'
 - at: 2026-11-23T03:32:08.555131+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780","DEV-771"]}'
-    new: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780","DEV-771","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-11-23T04:13:11.854845+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780","DEV-771","DEV-797"]}'
-    new: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780","DEV-771","DEV-797","DEV-803"]}'
+    new: 'added: {"related":["DEV-803"]}'
 - at: 2026-11-23T06:12:32.297287+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780","DEV-771","DEV-797","DEV-803"]}'
-    new: '{"blocks":["DEV-805"],"related":["DEV-755","DEV-770","DEV-725","DEV-729","DEV-805","DEV-780","DEV-771","DEV-797","DEV-803","DEV-806"]}'
+    new: 'added: {"related":["DEV-806"]}'
 - at: 2026-11-26T17:48:47.055660+00:00
   actor: claude
   changes:

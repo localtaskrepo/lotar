@@ -163,30 +163,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"blocks":["DEV-700"]}'
+    new: 'added: {"blocks":["DEV-700"]}'
 - at: 2026-11-18T05:21:52.391525+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-700"]}'
-    new: '{"blocks":["DEV-700"],"related":["DEV-658"]}'
+    new: 'added: {"related":["DEV-658"]}'
 - at: 2026-11-18T21:18:43.071647+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-700"],"related":["DEV-658"]}'
-    new: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658"]}'
-- at: 2026-11-20T00:04:50.490910+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-714"]}'
 - at: 2026-11-20T00:04:50.688847+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658"]}'
-    new: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658","DEV-710"]}'
+    new: 'added: {"related":["DEV-710"]}'
 - at: 2026-11-20T00:05:44.462299+00:00
   actor: claude
   changes:
@@ -204,16 +196,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A46f70dd1-7179-49d1-b2fc-b239833ac5cc
-- at: 2026-11-20T00:11:48.311536+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T00:11:48.608865+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658","DEV-710"]}'
-    new: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658","DEV-710","DEV-652","DEV-653"]}'
+    new: 'added: {"related":["DEV-652","DEV-653"]}'
 - at: 2026-11-20T00:11:57.735627+00:00
   actor: claude
   changes:
@@ -223,10 +210,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-20T01:19:25.561615+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T01:19:32.561517+00:00
   actor: claude
   changes:
@@ -236,14 +219,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-20T01:35:50.857130+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-20T01:43:24.455444+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T01:58:41.457373+00:00
   actor: claude
   changes:
@@ -262,20 +237,12 @@ history:
   - field: assignee
     old: '@merge'
     new: claude
-- at: 2026-11-20T03:15:30.515417+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T04:16:11.819560+00:00
   actor: claude
   changes:
   - field: status
     old: InProgress
     new: Todo
-- at: 2026-11-20T04:16:11.874791+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T04:16:12.074585+00:00
   actor: claude
   changes:
@@ -293,30 +260,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2e0988d2-b005-43c4-a8fb-adfbc35a7da4
-- at: 2026-11-20T05:02:15.219105+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T05:02:17.754212+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@fix'
     new: claude
-- at: 2026-11-20T05:02:17.803186+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-20T05:17:40.066005+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T05:17:40.233468+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658","DEV-710","DEV-652","DEV-653"]}'
-    new: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658","DEV-710","DEV-652","DEV-653","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-20T05:17:40.455718+00:00
   actor: claude
   changes:
@@ -327,5 +281,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658","DEV-710","DEV-652","DEV-653","DEV-725"]}'
-    new: '{"blocks":["DEV-700","DEV-714"],"related":["DEV-658","DEV-710","DEV-652","DEV-653","DEV-725","DEV-759"]}'
+    new: 'added: {"related":["DEV-759"]}'

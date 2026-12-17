@@ -18,14 +18,6 @@ comments:
   text: 'Re-checked 2026-10-21: still blocked. Latest stable vue-tsc / @vue/language-core 3.3.13 (2026-10-10), vue / @vue/compiler-sfc 3.5.44 (3.6 only alpha/beta/rc), typescript 7.0.2; no new stable releases since the DEV-121 evaluation, and vue-tsc''s peer range (typescript >=5.0.0) is metadata only. Next step unchanged: re-evaluate when a stable vue-tsc/Vue release documents TypeScript 7 support, then run typecheck, TaskTable tests, production build, full UI/smoke and native Node floor validation.'
 description: 'Deferred from DEV-121 by explicit user decision: keep stable supported TypeScript6.0.3 until migration works without alpha/prerelease builds. Latest stableVue3.5.44/compiler-sfc andvue-tsc3.3.13 currently fail withtypescript7.0.2 despitebroadpeer range: vue-tsc needsremovedlib/tsc andSFCimportedtypesneedts.sys, breakingtypecheck/TaskTabletests/productionVitebuild. Re-evaluateonlywithstablecompatibletoolchain releases andactualAPI/buildproof, notpeerrangemetadata alone. Preservefulltypechecking, UI/smokecoverage/concurrency, Node>=24support andbuildoutput. No localpatch,node_moduleshacks, @vue-ignore, skipchecks orunusedTS7dependency alongsideoldcheckerjusttomarkupgradecomplete. Fullfrontendlint/tests/freshsmoke/releasebuild andnativeNodefloorvalidation beforeadoption. No prerelease/alpha dependency versions unlessuserseparatelychangespolicy.'
 history:
-- at: 2026-10-20T00:36:56.495585+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-21T20:47:48.881159+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-22T01:30:29.513699+00:00
   actor: mallox
   changes:
@@ -38,14 +30,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-313"]}'
+    new: 'added: {"related":["DEV-313"]}'
 - at: 2026-11-13T01:08:59.087736+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-313"]}'
-    new: '{"related":["DEV-313","DEV-400"]}'
+    new: 'added: {"related":["DEV-400"]}'
 - at: 2026-12-09T20:35:14.192270+00:00
   actor: claude
   changes:

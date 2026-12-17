@@ -123,16 +123,11 @@ history:
   - field: tags
     old: health
     new: health, small-diff
-- at: 2026-11-27T01:13:38.666771+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T01:13:38.955355+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-892","DEV-835"]}'
-    new: '{"related":["DEV-892","DEV-835","DEV-653","DEV-884"]}'
+    new: 'added: {"related":["DEV-653","DEV-884"]}'
 - at: 2026-11-27T01:13:47.033729+00:00
   actor: claude
   changes:
@@ -142,10 +137,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light'
-- at: 2026-11-27T03:58:40.556382+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T03:58:43.551890+00:00
   actor: claude
   changes:
@@ -155,24 +146,11 @@ history:
   - field: assignee
     old: '@review-light'
     new: '@merge'
-- at: 2026-11-27T08:50:41.067785+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T09:01:53.203021+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T09:10:32.077825+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T09:10:32.368413+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-892","DEV-835","DEV-653","DEV-884"]}'
-    new: '{"related":["DEV-892","DEV-835","DEV-653","DEV-884","DEV-908"]}'
+    new: 'added: {"related":["DEV-908"]}'
 - at: 2026-11-27T09:10:42.752369+00:00
   actor: claude
   changes:

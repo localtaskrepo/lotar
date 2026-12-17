@@ -20,16 +20,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Scenario coverage for automation and agents working together.
-
-      - Rust scenario tests with realistic per-runner stub streams (based on the real captures in tests/fixtures/agent-streams): pipeline through several phases, runner-reported failure with exit code 0, cancel mid-run, queue limits, worktrees, messages to a running Claude job.
-      - Smoke coverage for the same flows through the server and UI.
-      - Opt-in live runs (npm run agents:live, scripts/agent-live-check.mjs): today edit and pipeline for claude/codex/copilot; add failure, cancel, message mid-run and a template pipeline.
-- at: 2026-10-27T02:17:20.531563+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +5 -0 lines
 - at: 2026-10-27T02:17:20.560832+00:00
   actor: mallox
   changes:

@@ -49,43 +49,14 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-09-13T20:50:37.457387+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T21:08:56.669524+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T21:42:37.761360+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T22:02:27.782886+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T22:34:23.995705+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T22:39:26.817302+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-13T22:39:26.846283+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-09-13T22:40:22.077066+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-15T01:49:25.432613+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-56"],"blocks":["DEV-82"],"parent":"DEV-53"}'
-    new: '{"depends_on":["DEV-56"],"blocks":["DEV-82"],"related":["DEV-549"],"parent":"DEV-53"}'
+    new: 'added: {"related":["DEV-549"]}'

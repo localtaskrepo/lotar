@@ -380,22 +380,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-584"]}'
-- at: 2026-11-17T23:52:34.697482+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-584"]}'
 - at: 2026-11-17T23:53:01.911784+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-584"]}'
-    new: '{"related":["DEV-584","DEV-657"]}'
-- at: 2026-11-18T00:14:15.524343+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-657"]}'
 - at: 2026-11-18T00:14:16.989088+00:00
   actor: mallox
   changes:
@@ -419,16 +409,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A99135d3c-e4c5-4c4b-8d8b-1698f984e0be
-- at: 2026-11-18T00:58:29.331144+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T00:58:29.646817+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-584","DEV-657"]}'
-    new: '{"related":["DEV-584","DEV-657","DEV-604"]}'
+    new: 'added: {"related":["DEV-604"]}'
 - at: 2026-11-18T00:58:41.328690+00:00
   actor: claude
   changes:
@@ -447,14 +432,6 @@ history:
   - field: assignee
     old: '@review'
     new: mallox
-- at: 2026-11-18T01:07:48.131953+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-18T02:21:22.830294+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:21:22.834642+00:00
   actor: mallox
   changes:
@@ -472,10 +449,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af17f6c15-5bff-4902-9be0-e260d7ed3582
-- at: 2026-11-18T02:26:32.508723+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:26:41.972123+00:00
   actor: claude
   changes:
@@ -485,10 +458,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-18T02:44:24.594106+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:44:24.973513+00:00
   actor: claude
   changes:
@@ -514,44 +483,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      harnessmux reports a failed turn as `turn.failed {error: String}`, built from the error's text, and drops what the adapters already send: the kind of failure and when a usage limit resets. DEV-584 (pause a job until the usage-limit reset) has to guess both from text. Found in the survey of similar projects mallox asked for on 2026-11-17 ([report](https://claude.ai/artifact/KSCDeRRHZqQRqkqHfjVRKf), section harnessmux).
-
-      ## Evidence
-      - claude-agent-acp (the pinned adapter): a failed turn's JSON-RPC error `data` is `{errorKind, rateLimit}` with `rateLimit.resetsAt` ([src/result-end.ts](https://github.com/agentclientprotocol/claude-agent-acp/blob/main/src/result-end.ts)); `usage_update` carries `_meta["_claude/rateLimit"]`, `quota`, `authStatus` (docs/air-extensions.md).
-      - acpx's two-layer error contract: stable code + raw error + `retryable` ([ACPX_ERROR_STRATEGY.md](https://github.com/openclaw/acpx/blob/main/docs/ACPX_ERROR_STRATEGY.md), [error-normalization.ts](https://github.com/openclaw/acpx/blob/main/src/acp/error-normalization.ts)).
-      - happy merges push and pull rate-limit data into one shape with `resetsAt` ([usageLimits.ts](https://github.com/slopus/happy/blob/main/packages/happy-cli/src/claude/utils/usageLimits.ts)); its fixture shows the native text "You've hit your limit · resets …", which `FAILURE_TEXTS` doesn't match.
-      - harnessmux: `src/error.rs:54`, `src/session.rs:347` (string only, `raw: None`), `src/acp_map.rs:33-41` (Usage reads used, size, cost).
-
-      ## Proposal
-      - `turn.failed` gets `kind` (rate_limited, quota, auth_required, overloaded, context_exhausted, transport, other), `resets_at`, `retryable` and `raw`, from the adapter's error data first; text matching stays as the fallback.
-      - `usage` events carry the rate-limit window when the adapter sends it.
-      - lotar's DEV-584 then reads `kind` and `resets_at` instead of the message.
-
-      ## Done when
-      - [ ] recorded sessions for a Claude rate limit and an auth failure replay to the typed fields
-      - [ ] lotar's usage-limit handling uses them (DEV-584)
-    new: |-
-      harnessmux reports a failed turn as `turn.failed {error: String}`, built from the error's text, and drops what the adapters already send: the kind of failure and when a usage limit resets. DEV-584 (pause a job until the usage-limit reset) has to guess both from text. Found in the survey of similar projects mallox asked for on 2026-11-17 ([report](https://claude.ai/artifact/KSCDeRRHZqQRqkqHfjVRKf), section harnessmux).
-
-      ## Evidence
-      - claude-agent-acp (the pinned adapter): a failed turn's JSON-RPC error `data` is `{errorKind, rateLimit}` with `rateLimit.resetsAt` ([src/result-end.ts](https://github.com/agentclientprotocol/claude-agent-acp/blob/main/src/result-end.ts)); `usage_update` carries `_meta["_claude/rateLimit"]`, `quota`, `authStatus` (docs/air-extensions.md).
-      - acpx's two-layer error contract: stable code + raw error + `retryable` ([ACPX_ERROR_STRATEGY.md](https://github.com/openclaw/acpx/blob/main/docs/ACPX_ERROR_STRATEGY.md), [error-normalization.ts](https://github.com/openclaw/acpx/blob/main/src/acp/error-normalization.ts)).
-      - happy merges push and pull rate-limit data into one shape with `resetsAt` ([usageLimits.ts](https://github.com/slopus/happy/blob/main/packages/happy-cli/src/claude/utils/usageLimits.ts)); its fixture shows the native text "You've hit your limit · resets …", which `FAILURE_TEXTS` doesn't match.
-      - harnessmux: `src/error.rs:54`, `src/session.rs:347` (string only, `raw: None`), `src/acp_map.rs:33-41` (Usage reads used, size, cost).
-
-      ## Proposal
-      - `turn.failed` gets `kind` (rate_limited, quota, auth_required, overloaded, context_exhausted, transport, other), `resets_at`, `retryable` and `raw`, from the adapter's error data first; text matching stays as the fallback.
-      - `usage` events carry the rate-limit window when the adapter sends it.
-      - lotar's DEV-584 then reads `kind` and `resets_at` instead of the message.
-
-      ## Done when
-      - [ ] recorded sessions for a Claude rate limit and an auth failure replay to the typed fields
-      - [x] lotar's usage-limit handling uses them: moved to DEV-584's "Done when" (2026-11-18)
-- at: 2026-11-18T03:19:00.639369+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +1 -1 lines
 - at: 2026-11-18T03:19:07.784528+00:00
   actor: claude
   changes:
@@ -561,10 +493,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-18T04:06:00.984217+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T04:06:01.189920+00:00
   actor: claude
   changes:
@@ -591,10 +519,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A67f8dd2b-9778-4fd7-ba93-fb6c50cbd563
-- at: 2026-11-18T04:25:50.829180+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T04:26:04.075702+00:00
   actor: claude
   changes:
@@ -604,16 +528,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-18T05:05:00.164692+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T05:05:00.351637+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-584","DEV-657","DEV-604"]}'
-    new: '{"related":["DEV-584","DEV-657","DEV-604","DEV-684","DEV-691"]}'
+    new: 'added: {"related":["DEV-684","DEV-691"]}'
 - at: 2026-11-18T05:05:00.596533+00:00
   actor: claude
   changes:
@@ -632,14 +551,6 @@ history:
   - field: tags
     old: proposal, review-returned, review-returned-twice, review-blocked
     new: proposal, review-returned, review-returned-twice
-- at: 2026-11-18T05:05:12.367924+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-18T07:07:02.461256+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-18T07:07:02.463033+00:00
   actor: mallox
   changes:
@@ -657,10 +568,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A9a1a657d-4988-47ac-a6dc-b525f7bb5964
-- at: 2026-11-18T18:35:00.922727+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T18:35:25.111776+00:00
   actor: mallox
   changes:
@@ -670,16 +577,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-18T19:13:34.239494+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T19:13:36.366657+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-584","DEV-657","DEV-604","DEV-684","DEV-691"]}'
-    new: '{"related":["DEV-584","DEV-657","DEV-604","DEV-684","DEV-691","DEV-564"]}'
+    new: 'added: {"related":["DEV-564"]}'
 - at: 2026-11-18T19:13:49.873280+00:00
   actor: mallox
   changes:
@@ -693,16 +595,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-584","DEV-657","DEV-604","DEV-684","DEV-691","DEV-564"]}'
-    new: '{"blocks":["DEV-711"],"related":["DEV-584","DEV-657","DEV-604","DEV-684","DEV-691","DEV-564"]}'
-- at: 2026-11-18T19:51:30.626811+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-18T19:52:29.757369+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-711"]}'
 - at: 2026-11-18T19:52:33.937294+00:00
   actor: mallox
   changes:
@@ -716,5 +609,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-711"],"related":["DEV-584","DEV-657","DEV-604","DEV-684","DEV-691","DEV-564"]}'
-    new: '{"blocks":["DEV-711"],"related":["DEV-584","DEV-657","DEV-604","DEV-684","DEV-691","DEV-564","DEV-729"]}'
+    new: 'added: {"related":["DEV-729"]}'

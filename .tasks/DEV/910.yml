@@ -117,8 +117,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-871"]}'
+    new: 'added: {"related":["DEV-871"]}'
 - at: 2026-11-26T19:40:18.481961+00:00
   actor: claude
   changes:
@@ -141,18 +140,6 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-26T21:08:03.491384+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:11:22.558255+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:15:33.484236+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:15:43.475911+00:00
   actor: claude
   changes:
@@ -166,12 +153,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-871"]}'
-    new: '{"related":["DEV-871","DEV-915"]}'
-- at: 2026-11-27T00:04:11.224838+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-915"]}'
 - at: 2026-11-27T00:04:21.035774+00:00
   actor: claude
   changes:
@@ -185,22 +167,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-871","DEV-915"]}'
-    new: '{"blocks":["DEV-915"],"related":["DEV-871","DEV-915"]}'
-- at: 2026-11-27T02:39:31.600451+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T04:10:23.444202+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-915"]}'
 - at: 2026-11-27T04:10:23.728601+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-915"],"related":["DEV-871","DEV-915"]}'
-    new: '{"blocks":["DEV-915"],"related":["DEV-871","DEV-915","DEV-782","DEV-810","DEV-861","DEV-896","DEV-903"]}'
+    new: 'added: {"related":["DEV-782","DEV-810","DEV-861","DEV-896","DEV-903"]}'
 - at: 2026-11-27T04:10:30.649506+00:00
   actor: claude
   changes:
@@ -219,5 +191,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-915"],"related":["DEV-871","DEV-915","DEV-782","DEV-810","DEV-861","DEV-896","DEV-903"]}'
-    new: '{"blocks":["DEV-915"],"related":["DEV-871","DEV-915","DEV-782","DEV-810","DEV-861","DEV-896","DEV-903","DEV-909"]}'
+    new: 'added: {"related":["DEV-909"]}'

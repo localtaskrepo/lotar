@@ -92,8 +92,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-513"]}'
+    new: 'added: {"related":["DEV-513"]}'
 - at: 2026-11-15T22:22:08.546123+00:00
   actor: claude
   changes:
@@ -105,10 +104,6 @@ history:
   changes:
   - field: releases
     new: '#7'
-- at: 2026-11-15T22:31:17.483615+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T22:31:25.032954+00:00
   actor: claude
   changes:
@@ -118,10 +113,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-15T22:42:23.199414+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T22:42:29.267213+00:00
   actor: claude
   changes:
@@ -136,10 +127,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Add74092d-e1f9-4e91-96d1-7a64d86581de
-- at: 2026-11-15T23:27:41.934030+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T23:27:55.769993+00:00
   actor: claude
   changes:
@@ -150,8 +137,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-513"]}'
-    new: '{"related":["DEV-513","DEV-579"]}'
+    new: 'added: {"related":["DEV-579"]}'
 - at: 2026-12-09T19:52:15.761204+00:00
   actor: claude
   changes:

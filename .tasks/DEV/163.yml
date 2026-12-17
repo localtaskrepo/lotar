@@ -24,23 +24,14 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-24T23:29:44.199784+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-24T23:29:44.243631+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-24T23:32:20.188478+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-14T01:34:18.207412+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-507"]}'
+    new: 'added: {"related":["DEV-507"]}'

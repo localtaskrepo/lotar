@@ -24,8 +24,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-316"]}'
+    new: 'added: {"related":["DEV-316"]}'
 - at: 2026-11-11T17:27:05.968555+00:00
   actor: mallox
   changes:
@@ -42,10 +41,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A04777fdf-8ca7-4659-ae9f-1d47d7b34f57
-- at: 2026-11-11T17:46:10.066054+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-11T17:46:10.204104+00:00
   actor: claude
   changes:
@@ -56,17 +51,14 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-316"]}'
-    new: '{"related":["DEV-316","DEV-652"]}'
+    new: 'added: {"related":["DEV-652"]}'
 - at: 2026-11-17T09:09:56.032339+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-316","DEV-652"]}'
-    new: '{"related":["DEV-316","DEV-652","DEV-657"]}'
+    new: 'added: {"related":["DEV-657"]}'
 - at: 2026-11-17T17:58:33.513790+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-316","DEV-652","DEV-657"]}'
-    new: '{"related":["DEV-316","DEV-652","DEV-657","DEV-353"]}'
+    new: 'added: {"related":["DEV-353"]}'

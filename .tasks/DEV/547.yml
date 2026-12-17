@@ -115,31 +115,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in DEV-496 (2026-11-14): run 43628751374 (fcb876aa, a push without Rust source changes) had 0 of 5 sccache hits on Windows, while both Linux jobs hit 2 of 2. Windows restored the cache saved by run 43572122922 (e64997ea), because the two runs after it (f33c78cf, 41449409) were cancelled by newer pushes before their 'Save sccache' step, which is the last step of the 8 to 9 minute job. The Linux jobs end sooner and had saved.
-
-      ## Plan
-      - Save the Windows sccache right after 'Compile-check all Windows targets' (the last compiling step) instead of at the job's end, still only from pushes to main; keep the contract in crates/lotar-lib/tests/ci_windows_reporting_contract_test.rs in step.
-
-      ## Done when
-      - [ ] A Windows run on main after a cancelled one restores the newest saved compile output (sccache stats show hits when lotar-lib didn't change).
-    new: |-
-      Found in DEV-496 (2026-11-14): run 43628751374 (fcb876aa, a push without Rust source changes) had 0 of 5 sccache hits on Windows, while both Linux jobs hit 2 of 2. Windows restored the cache saved by run 43572122922 (e64997ea), because the two runs after it (f33c78cf, 41449409) were cancelled by newer pushes before their 'Save sccache' step, which is the last step of the 8 to 9 minute job. The Linux jobs end sooner and had saved.
-
-      ## Plan
-      - Save the Windows sccache right after the last step that compiles instead of at the job's end, still only from pushes to main; keep the contract in crates/lotar-lib/tests/ci_windows_reporting_contract_test.rs in step.
-      - The last compiling step is 'Run storage safety, scan, and process regressions (nextest)', not 'Compile-check all Windows targets': `cargo check` only writes metadata, the nextest step builds the `windows_regressions` and `lotar-agent-wrapper` test binaries. The later steps (coverage manifest, smoke, node tests) don't compile.
-
-      ## Done when
-      - [ ] In `windows_checks`, 'sccache stats' and 'Save sccache' come right after the nextest step and before the portable smoke selection; no Rust compile step follows them.
-      - [ ] Save still runs only on pushes to main and when the run isn't cancelled; a failed nextest step still saves (`!cancelled()`), a cancelled run saves nothing.
-      - [ ] The contract test fails if the Windows save moves back behind the smoke step or a cargo step follows it.
-      - [ ] Linux jobs unchanged (they end soon after their compiling steps).
-      - [ ] A Windows run on main after a cancelled one restores the newest saved compile output (sccache stats show hits when lotar-lib didn't change). Checkable only on GitHub after merge.
-- at: 2026-11-14T23:55:09.559798+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +7 -2 lines
 - at: 2026-11-14T23:55:39.374232+00:00
   actor: mallox
   changes:
@@ -154,10 +130,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa0f70add-61af-4232-af9e-35f5d38100a1
-- at: 2026-11-15T00:04:37.454335+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:04:49.286768+00:00
   actor: mallox
   changes:
@@ -167,10 +139,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-15T00:22:04.596752+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:22:14.070875+00:00
   actor: mallox
   changes:
@@ -180,10 +148,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-15T00:23:11.923072+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:23:14.547997+00:00
   actor: triage
   changes:
@@ -196,10 +160,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-15T00:31:27.737282+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:31:33.995806+00:00
   actor: mallox
   changes:
@@ -209,10 +169,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-15T00:31:50.793633+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:31:51.186018+00:00
   actor: triage
   changes:
@@ -225,10 +181,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-15T00:57:03.630924+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:57:11.969385+00:00
   actor: mallox
   changes:
@@ -247,12 +199,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-496"]}'
-    new: '{"related":["DEV-496","DEV-513"]}'
-- at: 2026-11-27T18:01:25.163245+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-513"]}'
 - at: 2026-11-27T18:01:25.239456+00:00
   actor: claude
   changes:

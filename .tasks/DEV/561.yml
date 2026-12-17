@@ -78,42 +78,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner by voice to the chief of staff, 2026-11-15, in his words: "I'm still getting way too many review and merge threads in T3." and "Sure, file the lotar ticket to archive review and merge threads in T3 when their job ends cleanly."
-
-      ## What
-      - When a t3-runner job (review, merge, and other lotar jobs) completes cleanly and its end rules have run, lotar archives its T3 Code thread (T3's thread archive/settle, e.g. via harnessmux or the t3 CLI).
-      - Keep visible: failed or interrupted jobs, jobs that wait for an answer or approval, and jobs whose ticket went HelpNeeded for the owner.
-      - A setting to turn it off per project or profile; the thread stays reachable from the ticket's Timeline link.
-
-      ## Done when
-      - After a clean review or merge job, its thread is archived in T3 Code; a failed one stays.
-      - Tests for both cases; docs/help says what is archived and when.
-    new: |-
-      Owner by voice to the chief of staff, 2026-11-15, in his words: "I'm still getting way too many review and merge threads in T3." and "Sure, file the lotar ticket to archive review and merge threads in T3 when their job ends cleanly."
-
-      ## What
-      - When a t3-runner job (review, merge, and other lotar jobs) completes cleanly and its end rules have run, lotar archives its T3 Code thread (T3's thread archive/settle, e.g. via harnessmux or the t3 CLI).
-      - Keep visible: failed or interrupted jobs, jobs that wait for an answer or approval, and jobs whose ticket went HelpNeeded for the owner.
-      - A setting to turn it off per project or profile; the thread stays reachable from the ticket's Timeline link.
-
-      ## Blocker (2026-11-15)
-      - `t3 thread` (v0.1.9 and upstream `pingdotgg/t3code` main) has only `list`, `start`, `send`, `show`. Archive exists only as the server's MCP tool `t3_thread_organize`, which needs a token the CLI issues in-process from T3's auth store.
-      - harnessmux 0.1.8 runs T3 only through that CLI, so it can't archive either. lotar itself never calls `t3`.
-
-      ## Done when
-      - [ ] A way to archive a thread from a process exists (path decided by the owner, see the open question) and lotar uses it through harnessmux's t3 agent.
-      - [ ] A t3 job that ends `completed`, after its `job_completed` rules ran, and whose ticket isn't assigned to a person in a waiting status (HelpNeeded): its thread is archived; the job log says `Archived T3 Code thread <link>`.
-      - [ ] A t3 job that ends failed, cancelled or interrupted, waits for an answer or approval, or completes with the ticket handed back (assignee changed by the agent, or a waiting status): its thread stays as it is.
-      - [ ] Archiving fails (T3 Code unreachable, old `t3` without the command): the job keeps its outcome, the log says why the thread stays, nothing retries.
-      - [ ] Setting `agent.t3_archive_on_completion` (default on), on the profile and the project; the profile's value wins over the project's, the project's over the global one. Off: no thread is archived.
-      - [ ] The Timeline link still opens an archived thread.
-      - [ ] Tests: a clean review job and a clean merge job archive (fake `t3`/harnessmux), a failed job and a handed-back job don't, an archive failure doesn't change the outcome, the setting turns it off.
-      - [ ] `docs/help/agent.md` (T3 Code threads) and `docs/help/config-reference.md` say what is archived, when, and how to turn it off.
-- at: 2026-11-15T08:48:27.865587+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +12 -2 lines
 - at: 2026-11-15T08:48:36.353681+00:00
   actor: mallox
   changes:
@@ -123,24 +88,11 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-15T14:05:25.169491+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T18:41:44.320191+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-570"]}'
-- at: 2026-11-15T18:45:29.280347+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-15T20:03:28.113099+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-570"]}'
 - at: 2026-11-15T20:03:28.380400+00:00
   actor: claude
   changes:

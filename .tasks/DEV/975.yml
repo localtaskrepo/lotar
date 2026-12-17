@@ -73,18 +73,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"depends_on":["DEV-960"]}'
+    new: 'added: {"depends_on":["DEV-960"]}'
 - at: 2026-12-01T19:08:59.288744+00:00
   actor: claude
   changes:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-12-01T19:08:59.379457+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T19:09:10.258710+00:00
   actor: claude
   changes:
@@ -105,10 +100,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aac303bc7029f33fa325f572c812f010dcfafb929a7710ae4e9c692e0cec60836
-- at: 2026-12-03T16:57:17.706760+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:57:27.091171+00:00
   actor: mallox
   changes:
@@ -121,5 +112,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-960"]}'
-    new: '{"depends_on":["DEV-960"],"related":["DEV-1036"]}'
+    new: 'added: {"related":["DEV-1036"]}'

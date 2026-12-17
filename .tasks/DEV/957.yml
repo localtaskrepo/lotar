@@ -44,34 +44,17 @@ history:
   changes:
   - field: releases
     new: '#17'
-- at: 2026-11-30T18:32:48.337334+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-30T18:32:48.639627+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-956"]}'
+    new: 'added: {"related":["DEV-956"]}'
 - at: 2026-11-30T18:46:55.911787+00:00
   actor: codex
   changes:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-30T18:46:55.977307+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T18:55:31.435384+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T19:17:20.283456+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-30T19:17:20.330087+00:00
   actor: codex
   changes:

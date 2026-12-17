@@ -212,8 +212,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-800"]}'
+    new: 'added: {"related":["DEV-800"]}'
 - at: 2026-11-23T05:40:52.855433+00:00
   actor: claude
   changes:
@@ -225,10 +224,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa1a190e7422c8e7d2071a5abd86df9bbd32d86b9e9a51ec33ed03931587b295d
-- at: 2026-11-23T05:48:29.430406+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T05:48:45.563563+00:00
   actor: claude
   changes:
@@ -244,26 +239,16 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-23T08:27:29.476008+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:09:50.290218+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-800"]}'
-    new: '{"related":["DEV-800","DEV-833"]}'
+    new: 'added: {"related":["DEV-833"]}'
 - at: 2026-11-24T17:30:03.851062+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-800","DEV-833"]}'
-    new: '{"related":["DEV-800","DEV-833","DEV-844"]}'
-- at: 2026-11-24T17:30:21.154441+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-844"]}'
 - at: 2026-11-24T17:30:42.441108+00:00
   actor: mallox
   changes:
@@ -273,30 +258,16 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-24T19:27:19.563746+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:00:40.841754+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-800","DEV-833","DEV-844"]}'
-    new: '{"blocks":["DEV-844"],"related":["DEV-800","DEV-833","DEV-844"]}'
-- at: 2026-11-24T23:12:09.700487+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T23:41:58.963060+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-844"]}'
 - at: 2026-11-24T23:41:59.212284+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-844"],"related":["DEV-800","DEV-833","DEV-844"]}'
-    new: '{"blocks":["DEV-844"],"related":["DEV-800","DEV-833","DEV-844","DEV-805"]}'
+    new: 'added: {"related":["DEV-805"]}'
 - at: 2026-11-24T23:42:05.048223+00:00
   actor: mallox
   changes:
@@ -310,14 +281,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-844"],"related":["DEV-800","DEV-833","DEV-844","DEV-805"]}'
-    new: '{"blocks":["DEV-844"],"related":["DEV-800","DEV-833","DEV-844","DEV-805","DEV-811"]}'
+    new: 'added: {"related":["DEV-811"]}'
 - at: 2026-11-25T11:28:04.778476+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-844"],"related":["DEV-800","DEV-833","DEV-844","DEV-805","DEV-811"]}'
-    new: '{"blocks":["DEV-844"],"related":["DEV-800","DEV-833","DEV-844","DEV-805","DEV-811","DEV-845"]}'
+    new: 'added: {"related":["DEV-845"]}'
 - at: 2026-11-26T17:48:48.688983+00:00
   actor: claude
   changes:

@@ -155,10 +155,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1040"]}'
-- at: 2026-12-05T16:17:44.375196+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T16:17:44.883956+00:00
   actor: claude
   changes:
@@ -169,10 +165,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1071"]}'
-- at: 2026-12-05T16:20:31.572076+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T16:20:47.830266+00:00
   actor: automation
   changes:
@@ -183,10 +175,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-951"]}'
-- at: 2026-12-05T17:22:20.152702+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:22:20.806111+00:00
   actor: claude
   changes:

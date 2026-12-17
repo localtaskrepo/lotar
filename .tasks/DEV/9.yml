@@ -29,13 +29,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Provide a dependency graph for related/blocked tickets with explicit edge direction and navigation. The retired checklist was only a suggested display location; use an agreed UI or export/report surface rather than recreating that backlog file. Define cycle and missing-target display behavior.
-- at: 2026-09-06T13:12:53.888840+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-22T23:01:12.618264+00:00
   actor: mallox
   changes:
@@ -44,18 +38,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-22T23:01:12.645568+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-22T23:32:29.752666+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-23T00:02:07.515075+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-23T00:02:07.606922+00:00
   actor: mallox
   changes:

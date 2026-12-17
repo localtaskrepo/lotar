@@ -120,8 +120,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found: failed in the review of DEV-741 (2026-11-20, 1 of 3 full Rust runs, load avg ~42): ''SBX-1 did not reach Done'', ticket still Merging, assigned @merge (crates/lotar-lib/tests/agent_automation_integration_test.rs:2579, wait_for_task_state with a fixed 10_000 ms). Passed in the other 2 runs. Check: npm run -s test:rust:agent at load avg ~30-40. Done: the test passes under full-suite load without a fixed 10 s wall-clock deadline.'
-    new: 'Found: failed in the review of DEV-741 (2026-11-20, load avg ~42): ''SBX-1 did not reach Done'', ticket still Merging, assigned @merge (crates/lotar-lib/tests/agent_automation_integration_test.rs:2579, wait_for_task_state with a fixed 10_000 ms). Passed in a later full run at load ~7-18. Check: npm run -s test:rust:agent at load avg ~30-40. Done: the test passes under full-suite load without a fixed 10 s wall-clock deadline.'
+    new: +1 -1 lines
 - at: 2026-11-21T01:52:05.652783+00:00
   actor: claude
   changes:
@@ -133,16 +132,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff4b5fd86ad90af43c01e1d84fdd0b3dd42996f26e8e83e2ae11814313e433dd
-- at: 2026-11-21T01:56:55.124064+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T01:56:55.572309+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-741","DEV-516"]}'
-    new: '{"related":["DEV-741","DEV-516","DEV-743"]}'
+    new: 'added: {"related":["DEV-743"]}'
 - at: 2026-11-21T01:57:06.448465+00:00
   actor: claude
   changes:
@@ -156,18 +150,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-741","DEV-516","DEV-743"]}'
-    new: '{"related":["DEV-741","DEV-516","DEV-743","DEV-753"]}'
-- at: 2026-11-21T03:54:36.849894+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-753"]}'
 - at: 2026-11-21T03:54:37.873394+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-741","DEV-516","DEV-743","DEV-753"]}'
-    new: '{"related":["DEV-741","DEV-516","DEV-743","DEV-753","DEV-748","DEV-752"]}'
+    new: 'added: {"related":["DEV-748","DEV-752"]}'
 - at: 2026-11-21T03:54:46.962179+00:00
   actor: claude
   changes:
@@ -177,10 +165,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-21T05:00:51.511814+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T05:14:13.587938+00:00
   actor: claude
   changes:
@@ -196,8 +180,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-741","DEV-516","DEV-743","DEV-753","DEV-748","DEV-752"]}'
-    new: '{"related":["DEV-741","DEV-516","DEV-743","DEV-753","DEV-748","DEV-752","DEV-772"]}'
+    new: 'added: {"related":["DEV-772"]}'
 - at: 2026-12-06T08:37:09.951832+00:00
   actor: claude
   changes:

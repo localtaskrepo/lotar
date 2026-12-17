@@ -664,74 +664,17 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
-
-      Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
-
-      Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
-    new: |-
-      Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
-
-      Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
-
-      Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
-
-      ## Done when
-
-      - [ ] Config `agent.provider_gate` (global config): `max_parallel_jobs` (default 3) and `max_used_percent` (default 90); `0` turns each off. Documented in `docs/help/agent.md`.
-      - [ ] Per-provider limit: the queue worker and `lotar serve`'s in-process queue start no job on a provider while `max_parallel_jobs` jobs run on it, counted on this machine across every tasks directory (job records of all repos, also jobs on agent hosts: they spend the same limit), plus the jobs this pass already took. Both this limit and `agent.worktree.max_parallel_jobs` apply; the lower one wins.
-      - [ ] Usage threshold: a `lotar usage` reading with a used percent at or over `max_used_percent` and a reset time in the future holds new jobs on that provider until the reset, like a usage hold: jobs whose profile has `usage_fallback` (not reviews) start on the fallback provider; the others wait. Running jobs go on.
-      - [ ] A `rejected` reading without a percent (a paused job's) does not hold: a hand reset would otherwise keep the provider waiting a week (owner's words above). A reading older than 6 hours does not hold either, so a hand reset is picked up by the next job's reading.
-      - [ ] `lotar agent queue` (and the API's `waits_for`) says why: "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)" or "waiting for the codex usage hold until <reset>: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)".
-      - [ ] A usage file that can't be read holds nothing.
-      - [ ] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
+    new: +10 -0 lines
 - at: 2026-12-02T04:30:33.938641+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
-
-      Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
-
-      Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
-
-      ## Done when
-
-      - [ ] Config `agent.provider_gate` (global config): `max_parallel_jobs` (default 3) and `max_used_percent` (default 90); `0` turns each off. Documented in `docs/help/agent.md`.
-      - [ ] Per-provider limit: the queue worker and `lotar serve`'s in-process queue start no job on a provider while `max_parallel_jobs` jobs run on it, counted on this machine across every tasks directory (job records of all repos, also jobs on agent hosts: they spend the same limit), plus the jobs this pass already took. Both this limit and `agent.worktree.max_parallel_jobs` apply; the lower one wins.
-      - [ ] Usage threshold: a `lotar usage` reading with a used percent at or over `max_used_percent` and a reset time in the future holds new jobs on that provider until the reset, like a usage hold: jobs whose profile has `usage_fallback` (not reviews) start on the fallback provider; the others wait. Running jobs go on.
-      - [ ] A `rejected` reading without a percent (a paused job's) does not hold: a hand reset would otherwise keep the provider waiting a week (owner's words above). A reading older than 6 hours does not hold either, so a hand reset is picked up by the next job's reading.
-      - [ ] `lotar agent queue` (and the API's `waits_for`) says why: "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)" or "waiting for the codex usage hold until <reset>: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)".
-      - [ ] A usage file that can't be read holds nothing.
-      - [ ] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
-    new: |-
-      Owner 2026-12-01: "Why is anything waiting for a week? That's a mistake".
-
-      Found: he reset the Codex limit by hand ~11:00 PST 2026-12-01 (one reset left in 24 days). When the hold lifted ~12:42 PST, ~10 Codex jobs started at once across the repos (Mac load ~470), and Codex's weekly limit was gone again by 13:15 PST (21:15Z, reset 12-08 11:23 PST). Nothing paces starts per provider or watches the weekly window before it runs out.
-
-      Done: lotar limits how many jobs run at once per provider across all tasks directories (a setting, default small) and, from the provider's usage readings (lotar usage, seven_day and five_hour), stops starting new jobs on a provider near its limit (a threshold in config) and routes work with a fallback to the other provider. lotar agent queue says why a job waits. A test: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude.
-
-      ## Done when
-
-      - [x] Config `agent.provider_gate` (global config): `max_parallel_jobs` (default 3) and `max_used_percent` (default 90); `0` turns each off. Documented in `docs/help/agent.md`.
-      - [x] Per-provider limit: the queue worker and `lotar serve`'s in-process queue start no job on a provider while `max_parallel_jobs` jobs run on it, counted on this machine across every tasks directory (job records of all repos, also jobs on agent hosts: they spend the same limit), plus the jobs this pass already took. Both this limit and `agent.worktree.max_parallel_jobs` apply; the lower one wins.
-      - [x] Usage threshold: a `lotar usage` reading with a used percent at or over `max_used_percent` and a reset time in the future holds new jobs on that provider until the reset, like a usage hold: jobs whose profile has `usage_fallback` (not reviews) start on the fallback provider; the others wait. Running jobs go on.
-      - [x] A `rejected` reading without a percent (a paused job's) does not hold: a hand reset would otherwise keep the provider waiting a week (owner's words above). A reading older than 6 hours does not hold either, so a hand reset is picked up by the next job's reading.
-      - [x] `lotar agent queue` (and the API's `waits_for`) says why: "waiting for a free codex slot (3 of agent.provider_gate.max_parallel_jobs 3 running)" or "waiting for the codex usage hold until <reset>: codex used 92% of its seven_day window (agent.provider_gate.max_used_percent 90)".
-      - [x] A usage file that can't be read holds nothing.
-      - [x] Tests: ten queued codex jobs start no more than the limit at once; a seven_day reading over the threshold holds new codex jobs and sends fallback-capable ones to claude; a rejected or stale reading holds nothing.
-- at: 2026-12-02T04:30:44.871863+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +7 -7 lines
 - at: 2026-12-02T04:30:45.515078+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-972"]}'
+    new: 'added: {"related":["DEV-972"]}'
 - at: 2026-12-02T04:30:59.172142+00:00
   actor: claude
   changes:
@@ -741,14 +684,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-02T05:59:30.658637+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-02T21:08:46.156915+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-02T21:08:53.821380+00:00
   actor: codex
   changes:
@@ -764,43 +699,22 @@ history:
   - field: tags
     old: review-blocked
     new: review-returned
-- at: 2026-12-02T21:21:24.059469+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T21:21:25.306250+00:00
   actor: mallox
   changes:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-12-02T21:21:26.620579+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T21:21:29.228781+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T21:21:42.199173+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A30476ffcbb289b7b7f99ab11f179ef04e8713420e44f388e1726d649ab05cfa6
-- at: 2026-12-02T21:45:39.328103+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-02T21:45:39.842538+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-972"]}'
-    new: '{"related":["DEV-972","DEV-771"]}'
-- at: 2026-12-02T21:45:58.144563+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-771"]}'
 - at: 2026-12-02T21:45:59.555733+00:00
   actor: mallox
   changes:
@@ -810,14 +724,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-02T21:46:18.837814+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T21:49:40.211884+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-02T21:49:45.014490+00:00
   actor: codex
   changes:
@@ -833,32 +739,12 @@ history:
   - field: tags
     old: review-returned, review-blocked
     new: review-returned, review-returned-twice
-- at: 2026-12-02T21:56:30.025484+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T21:56:31.348605+00:00
   actor: mallox
   changes:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-12-02T21:56:32.093473+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T21:56:35.670549+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:03:55.361351+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:04:11.731281+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T22:04:13.674942+00:00
   actor: mallox
   changes:
@@ -868,14 +754,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-02T22:04:31.785388+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:09:33.480153+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-02T22:09:36.757088+00:00
   actor: codex
   changes:
@@ -894,74 +772,16 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-blocked
     new: review-returned, review-returned-twice
-- at: 2026-12-02T22:09:42.605887+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:06.668567+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:10.411140+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:10.965162+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:30.891001+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:31.417053+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:51.843780+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:52.587715+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:53.167856+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:59.490032+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:31:00.199767+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:31:04.805939+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:31:05.542721+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T23:13:24.706959+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-972","DEV-771"]}'
-    new: '{"related":["DEV-972","DEV-771","DEV-1010"]}'
+    new: 'added: {"related":["DEV-1010"]}'
 - at: 2026-12-02T23:13:32.756909+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-972","DEV-771","DEV-1010"]}'
-    new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010"]}'
-- at: 2026-12-03T10:44:52.313969+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-1010"]}'
 - at: 2026-12-03T10:44:52.314006+00:00
   actor: mallox
   changes:
@@ -979,10 +799,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad1e7ffa93e1d67c7c67a1c157b7e06e229f41a72464046b2e445cf7cece8c306
-- at: 2026-12-03T11:15:18.125496+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T11:15:31.789063+00:00
   actor: mallox
   changes:
@@ -992,10 +808,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T11:19:32.090769+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T11:19:36.245630+00:00
   actor: codex
   changes:
@@ -1014,14 +826,6 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-blocked
     new: review-returned, review-returned-twice
-- at: 2026-12-03T11:19:42.472744+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:32:25.379091+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-03T22:32:25.379130+00:00
   actor: mallox
   changes:
@@ -1032,8 +836,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010"]}'
-    new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036"]}'
+    new: 'added: {"related":["DEV-1036"]}'
 - at: 2026-12-04T20:59:08.282442+00:00
   actor: mallox
   changes:
@@ -1045,20 +848,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8b49d5a67b83cefd1614bdb07dbf385f68deab1a82296bfc8dea93e7c83c1f3e
-- at: 2026-12-04T21:06:33.008105+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-04T21:06:53.052185+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-04T21:06:53.721090+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036"]}'
-    new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036","DEV-1033"]}'
+    new: 'added: {"related":["DEV-1033"]}'
 - at: 2026-12-04T21:06:57.248940+00:00
   actor: mallox
   changes:
@@ -1083,10 +877,6 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
-- at: 2026-12-04T23:33:58.890254+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-04T23:48:39.571276+00:00
   actor: mallox
   changes:
@@ -1096,10 +886,6 @@ history:
   - field: tags
     old: review-returned, review-returned-twice
     new: review-returned, review-returned-twice, merge-retried
-- at: 2026-12-04T23:48:51.591963+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-04T23:49:03.582580+00:00
   actor: mallox
   changes:
@@ -1111,16 +897,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa4146c45ff855675dc1b7d19995988c5b50b89ad7caa0ae9ed1c149341b9a9c5
-- at: 2026-12-05T01:03:54.498427+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T01:03:55.100299+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036","DEV-1033"]}'
-    new: '{"blocks":["DEV-1010"],"related":["DEV-972","DEV-771","DEV-1010","DEV-1036","DEV-1033","DEV-1000","DEV-1007","DEV-1032","DEV-963"]}'
+    new: 'added: {"related":["DEV-1000","DEV-1007","DEV-1032","DEV-963"]}'
 - at: 2026-12-05T01:04:05.706538+00:00
   actor: mallox
   changes:
@@ -1130,10 +911,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T03:24:25.078279+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T03:24:26.400670+00:00
   actor: claude
   changes:
@@ -1148,23 +925,11 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-05T03:37:46.331815+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T04:26:46.463203+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T04:26:46.922050+00:00
   actor: mallox
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-962"]}'
-- at: 2026-12-05T04:41:15.062384+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T04:41:24.427733+00:00
   actor: mallox
   changes:
@@ -1176,10 +941,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1044"]}'
-- at: 2026-12-05T04:45:52.525578+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T06:38:04.786007+00:00
   actor: claude
   changes:
@@ -1200,10 +961,6 @@ history:
   changes:
   - field: releases
     new: '#22'
-- at: 2026-12-05T17:54:00.867672+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:54:01.318440+00:00
   actor: automation
   changes:

@@ -28,34 +28,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-408"]}'
+    new: 'added: {"related":["DEV-408"]}'
 - at: 2026-11-13T06:21:27.832791+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-408"]}'
-    new: '{"depends_on":["DEV-414"],"related":["DEV-408"]}'
-- at: 2026-11-13T06:21:27.996501+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"depends_on":["DEV-414"]}'
 - at: 2026-11-13T06:21:28.145029+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-414"],"related":["DEV-408"]}'
-    new: '{"depends_on":["DEV-414"],"related":["DEV-408","DEV-398"]}'
+    new: 'added: {"related":["DEV-398"]}'
 - at: 2026-11-13T06:51:49.770982+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-414"],"related":["DEV-408","DEV-398"]}'
-    new: '{"depends_on":["DEV-414"],"related":["DEV-408","DEV-398","DEV-416"]}'
-- at: 2026-11-13T07:09:58.799421+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-416"]}'
 - at: 2026-11-13T07:09:58.886577+00:00
   actor: claude
   changes:

@@ -108,31 +108,13 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      **Found** in the DEV-1028 review, 2026-12-06. DEV-1028's Done when asks `docs/help/task.md` and `docs/help/mcp-tools.md` to say what description history stores. `task.md` does (`+3 -1 lines`, full texts via `lotar task diff` / `lotar task at`). `mcp-tools.md` only says `relationship_repair` compacts description history (line 154). `task_update` (line 44) doesn't say what a description edit records.
-
-      **Check:** `grep -n 'lines' docs/help/mcp-tools.md` finds the summary format in the `task_update` section.
-
-      ## Done when
-      - [ ] `docs/help/mcp-tools.md` `task_update` says a description edit records `+<added> -<removed> lines`, not the texts, and that `task_diff`/`task_at` read them from git.
-    new: |-
-      **Found** in the DEV-1028 review, 2026-12-06. DEV-1028's Done when asks `docs/help/task.md` and `docs/help/mcp-tools.md` to say what description history stores. `task.md` does (`+3 -1 lines`, full texts via `lotar task diff` / `lotar task at`). `mcp-tools.md` only says `relationship_repair` compacts description history (line 154). `task_update` (line 44) doesn't say what a description edit records.
-
-      **Check:** `grep -n 'lines' docs/help/mcp-tools.md` finds the summary format in the `task_update` section.
-
-      ## Done when
-      - [ ] `docs/help/mcp-tools.md` `task_update` says a description edit records `+<added> -<removed> lines` in history, not the texts.
-      - [ ] It says the full texts come from git through the CLI `lotar task diff` / `lotar task at` (MCP has no `task_diff`/`task_at` tool; the earlier wording named them), linking to `task.md`.
+    new: +2 -1 lines
 - at: 2026-12-07T00:14:00.391408+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: small-diff
-- at: 2026-12-07T00:14:00.580031+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:14:10.072965+00:00
   actor: mallox
   changes:
@@ -142,10 +124,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
-- at: 2026-12-07T00:23:55.765437+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:23:55.874004+00:00
   actor: claude
   changes:
@@ -164,20 +142,12 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
-- at: 2026-12-07T00:32:45.518530+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:32:46.984381+00:00
   actor: mallox
   changes:
   - field: tags
     old: small-diff
     new: small-diff, live-pending
-- at: 2026-12-07T00:40:06.504353+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:40:10.233572+00:00
   actor: automation
   changes:

@@ -136,8 +136,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-731"]}'
+    new: 'added: {"related":["DEV-731"]}'
 - at: 2026-11-20T22:28:16.379763+00:00
   actor: claude
   changes:
@@ -158,18 +157,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-731"]}'
-    new: '{"depends_on":["DEV-731"],"related":["DEV-731"]}'
+    new: 'added: {"depends_on":["DEV-731"]}'
 - at: 2026-11-20T23:18:04.288608+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-20T23:18:04.332113+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T23:18:12.745063+00:00
   actor: claude
   changes:
@@ -193,52 +187,16 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1ec83ebee8f9ccace0d1bb09bad2ebb675f0a1e8087a45adb272ac660c81f543
-- at: 2026-11-21T01:26:34.838469+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T01:26:40.346097+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      The queue worker's login-shell PATH lookup (DEV-731) can hang the worker for good, although `docs/help/agent.md` says it gives up after 5 seconds. Found in the DEV-731 review, 2026-11-20.
-
-      ## Cause
-
-      - `login_shell_path` in `crates/lotar-agent/src/services/agent_queue_service.rs` enforces its 5 second limit only while the shell runs (`child.try_wait()` loop)
-      - After the shell exits it calls `reader.join()` with no limit. The reader thread only ends when the pipe closes, i.e. when every process holding stdout has exited
-      - A profile that starts something in the background without redirecting its stdout (an agent, a daemon, `cmd &`) keeps the pipe open, so the worker blocks before it takes its first job
-
-      ## Fix
-
-      Give up on the reader too once the deadline passes, for example by receiving its output over a channel with `recv_timeout`. On a timeout, keep the PATH the worker got, as the docs already say.
-
-      ## Done when
-
-      - [ ] A test with a fake login shell that leaves a background `sleep` holding stdout shows that the worker still runs its job with its own PATH within about 5 s
-    new: |-
-      The queue worker's login-shell PATH lookup (DEV-731) can hang the worker for good, although `docs/help/agent.md` says it gives up after 5 seconds. Found in the DEV-731 review, 2026-11-20.
-
-      ## Cause
-
-      - `login_shell_path` in `crates/lotar-agent/src/services/agent_queue_service.rs` enforces its 5 second limit only while the shell runs (`child.try_wait()` loop)
-      - After the shell exits it calls `reader.join()` with no limit. The reader thread only ends when the pipe closes, i.e. when every process holding stdout has exited
-      - A profile that starts something in the background without redirecting its stdout (an agent, a daemon, `cmd &`) keeps the pipe open, so the worker blocks before it takes its first job
-
-      ## Fix
-
-      Give up on the reader too once the deadline passes, for example by receiving its output over a channel with `recv_timeout`. On a timeout, keep the PATH the worker got, as the docs already say.
-
-      ## Done when
-
-      - [x] A test with a fake login shell that leaves a background `sleep` holding stdout shows that the worker still runs its job with its own PATH within about 5 s
+    new: +1 -1 lines
 - at: 2026-11-21T01:26:54.171473+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-731"],"related":["DEV-731"]}'
-    new: '{"depends_on":["DEV-731"],"related":["DEV-731","DEV-750"]}'
+    new: 'added: {"related":["DEV-750"]}'
 - at: 2026-11-21T01:27:05.978888+00:00
   actor: claude
   changes:
@@ -248,16 +206,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-21T02:58:52.272852+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T02:58:54.807340+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-731"],"related":["DEV-731","DEV-750"]}'
-    new: '{"depends_on":["DEV-731"],"related":["DEV-731","DEV-750","DEV-743","DEV-744"]}'
+    new: 'added: {"related":["DEV-743","DEV-744"]}'
 - at: 2026-11-21T02:59:14.366908+00:00
   actor: claude
   changes:
@@ -267,10 +220,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-21T04:14:53.436880+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T04:25:59.537393+00:00
   actor: claude
   changes:

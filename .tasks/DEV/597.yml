@@ -77,8 +77,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-580","DEV-587"]}'
+    new: 'added: {"related":["DEV-580","DEV-587"]}'
 - at: 2026-11-15T23:57:31.550468+00:00
   actor: claude
   changes:
@@ -104,19 +103,11 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-11-16T00:25:25.999127+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T00:26:32.693073+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Afabaa510-0701-441e-b20d-840d1f764451
-- at: 2026-11-16T00:38:45.865181+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-16T00:39:00.111345+00:00
   actor: claude
   changes:
@@ -131,25 +122,18 @@ history:
   - field: tags
     old: health, fix-retried
     new: health
-- at: 2026-11-16T02:23:27.018470+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T02:23:28.057917+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-580","DEV-587"]}'
-    new: '{"related":["DEV-580","DEV-587","DEV-586"]}'
+    new: 'added: {"related":["DEV-586"]}'
 - at: 2026-11-16T03:37:27.340178+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-580","DEV-587","DEV-586"]}'
-    new: '{"related":["DEV-580","DEV-587","DEV-586","DEV-607"]}'
+    new: 'added: {"related":["DEV-607"]}'
 - at: 2026-11-16T03:37:46.218160+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-580","DEV-587","DEV-586","DEV-607"]}'
-    new: '{"related":["DEV-580","DEV-587","DEV-586","DEV-607","DEV-593"]}'
+    new: 'added: {"related":["DEV-593"]}'

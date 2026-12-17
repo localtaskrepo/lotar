@@ -93,10 +93,6 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-15T01:06:05.924384+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T01:13:49.136287+00:00
   actor: claude
   changes:
@@ -186,63 +182,17 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Ticket descriptions and comments name repo files (`docs/help/agent.md`, `src/x.rs:42`, `api_types.rs`), but they are plain text. The owner wants to click one and read the file, also from the phone (mallox 2026-11-14: "Mostly I just need to read files. Maybe we create our own file preview instead and support some common file types for pretty rendering."). So a read-only viewer inside lotar, not launching programs on the server machine.
-
-      ## Plan
-
-      - **Linking** in `view/utils/markdown.ts`, next to task references: paths in text and inline code (`path`, `path:42`, `path#L10-20`), absolute paths inside the repo, markdown links to relative paths.
-      - **Resolve**: one batched `POST /api/files/resolve` per rendered text; only existing files become links. A bare name links when exactly one file in the repo has it.
-      - **Content**: `GET /api/files/content?path=…` serves files of the repo that holds `.tasks`. Refused: outside the repo (symlinks resolved), `.git/`, git-ignored files (keeps `.env` out), over a size cap.
-      - **Viewer** dialog like `AttachmentViewer.vue`: markdown rendered (repo links inside open in the viewer), code/JSON/YAML/TOML with line numbers and lazy-loaded highlighting, referenced line or range highlighted and scrolled to, images shown, other binaries offered as download. Open file kept in the URL (`?file=path:42`).
-      - Contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md`.
-
-      ## Done when
-
-      - [ ] File references in descriptions and comments link to existing repo files only
-      - [ ] The viewer renders markdown, highlights code and jumps to the line
-      - [ ] Paths outside the repo, `.git/`, ignored files and oversized files are refused (Rust tests)
-      - [ ] Vitest for linking, Playwright smoke for click → viewer at the line
-      - [ ] Before/after screenshots attached
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass
-    new: |-
-      Ticket descriptions and comments name repo files (`docs/help/agent.md`, `src/x.rs:42`, `api_types.rs`), but they are plain text. The owner wants to click one and read the file, also from the phone (mallox 2026-11-14: "Mostly I just need to read files. Maybe we create our own file preview instead and support some common file types for pretty rendering."). So a read-only viewer inside lotar, not launching programs on the server machine.
-
-      ## Plan
-
-      - **Linking** in `view/utils/markdown.ts`, next to task references: paths in text and inline code (`path`, `path:42`, `path#L10-20`), absolute paths inside the repo, markdown links to relative paths.
-      - **Resolve**: one batched `POST /api/files/resolve` per rendered text; only existing files become links. A bare name links when exactly one file in the repo has it.
-      - **Content**: `GET /api/files/content?path=…` serves files of the repo that holds `.tasks`. Refused: outside the repo (symlinks resolved), `.git/`, git-ignored files (keeps `.env` out), over a size cap.
-      - **Viewer** dialog like `AttachmentViewer.vue`: markdown rendered (repo links inside open in the viewer), code/JSON/YAML/TOML with line numbers and lazy-loaded highlighting, referenced line or range highlighted and scrolled to, images shown, other binaries offered as download. Open file kept in the URL (`?file=path:42`).
-      - Contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md`.
-
-      ## Done when
-
-      - [x] File references in descriptions and comments link to existing repo files only
-      - [x] The viewer renders markdown, highlights code and jumps to the line
-      - [x] Paths outside the repo, `.git/`, ignored files and oversized files are refused (Rust tests)
-      - [x] Vitest for linking, Playwright smoke for click → viewer at the line
-      - [x] Before/after screenshots attached
-      - [x] `npm run lint`, `npm test`, `npm run smoke` pass
-
-      ## State
-
-      Built and verified on branch `DEV-549` in `~/.t3/worktrees/lotar/DEV-549-file-viewer`, not committed yet: waiting for the owner's go-ahead to commit and land on main. DEV-499 moves `api_types.rs` to `crates/lotar-core`; if it lands first, rebase and move the three `FileResolve*` DTOs there.
+    new: +10 -6 lines
 - at: 2026-11-15T01:14:05.543471+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-499"]}'
+    new: 'added: {"related":["DEV-499"]}'
 - at: 2026-11-15T01:14:05.819378+00:00
   actor: claude
   changes:
   - field: reference_added
     new: file:view/utils/markdown.ts
-- at: 2026-11-15T01:37:52.180999+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T01:49:24.974310+00:00
   actor: claude
   changes:
@@ -267,58 +217,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Ticket descriptions and comments name repo files (`docs/help/agent.md`, `src/x.rs:42`, `api_types.rs`), but they are plain text. The owner wants to click one and read the file, also from the phone (mallox 2026-11-14: "Mostly I just need to read files. Maybe we create our own file preview instead and support some common file types for pretty rendering."). So a read-only viewer inside lotar, not launching programs on the server machine.
-
-      ## Plan
-
-      - **Linking** in `view/utils/markdown.ts`, next to task references: paths in text and inline code (`path`, `path:42`, `path#L10-20`), absolute paths inside the repo, markdown links to relative paths.
-      - **Resolve**: one batched `POST /api/files/resolve` per rendered text; only existing files become links. A bare name links when exactly one file in the repo has it.
-      - **Content**: `GET /api/files/content?path=…` serves files of the repo that holds `.tasks`. Refused: outside the repo (symlinks resolved), `.git/`, git-ignored files (keeps `.env` out), over a size cap.
-      - **Viewer** dialog like `AttachmentViewer.vue`: markdown rendered (repo links inside open in the viewer), code/JSON/YAML/TOML with line numbers and lazy-loaded highlighting, referenced line or range highlighted and scrolled to, images shown, other binaries offered as download. Open file kept in the URL (`?file=path:42`).
-      - Contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md`.
-
-      ## Done when
-
-      - [x] File references in descriptions and comments link to existing repo files only
-      - [x] The viewer renders markdown, highlights code and jumps to the line
-      - [x] Paths outside the repo, `.git/`, ignored files and oversized files are refused (Rust tests)
-      - [x] Vitest for linking, Playwright smoke for click → viewer at the line
-      - [x] Before/after screenshots attached
-      - [x] `npm run lint`, `npm test`, `npm run smoke` pass
-
-      ## State
-
-      Built and verified on branch `DEV-549` in `~/.t3/worktrees/lotar/DEV-549-file-viewer`, not committed yet: waiting for the owner's go-ahead to commit and land on main. DEV-499 moves `api_types.rs` to `crates/lotar-core`; if it lands first, rebase and move the three `FileResolve*` DTOs there.
-    new: |-
-      Ticket descriptions and comments name repo files (`docs/help/agent.md`, `src/x.rs:42`, `api_types.rs`), but they are plain text. The owner wants to click one and read the file, also from the phone (mallox 2026-11-14: "Mostly I just need to read files. Maybe we create our own file preview instead and support some common file types for pretty rendering."). So a read-only viewer inside lotar, not launching programs on the server machine.
-
-      ## Plan
-
-      - **Linking** in `view/utils/markdown.ts`, next to task references: paths in text and inline code (`path`, `path:42`, `path#L10-20`), absolute paths inside the repo, markdown links to relative paths.
-      - **Resolve**: one batched `POST /api/files/resolve` per rendered text; only existing files become links. A bare name links when exactly one file in the repo has it.
-      - **Content**: `GET /api/files/content?path=…` serves files of the repo that holds `.tasks`. Refused: outside the repo (symlinks resolved), `.git/`, git-ignored files (keeps `.env` out), over a size cap.
-      - **Viewer** dialog like `AttachmentViewer.vue`: markdown rendered (repo links inside open in the viewer), code/JSON/YAML/TOML with line numbers and lazy-loaded highlighting, referenced line or range highlighted and scrolled to, images shown, other binaries offered as download. Open file kept in the URL (`?file=path:42`).
-      - Contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md`.
-
-      ## Done when
-
-      - [x] File references in descriptions and comments link to existing repo files only
-      - [x] The viewer renders markdown, highlights code and jumps to the line
-      - [x] Paths outside the repo, `.git/`, ignored files and oversized files are refused (Rust tests)
-      - [x] Vitest for linking, Playwright smoke for click → viewer at the line
-      - [x] Before/after screenshots attached
-      - [x] `npm run lint`, `npm test`, `npm run smoke` pass
-- at: 2026-11-15T01:49:25.189272+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +0 -4 lines
 - at: 2026-11-15T01:49:25.432147+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499"]}'
-    new: '{"related":["DEV-499","DEV-516","DEV-61"]}'
+    new: 'added: {"related":["DEV-516","DEV-61"]}'
 - at: 2026-11-15T01:49:25.620843+00:00
   actor: claude
   changes:
@@ -329,38 +233,32 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-516","DEV-61"]}'
-    new: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554"]}'
+    new: 'added: {"related":["DEV-554"]}'
 - at: 2026-11-15T05:25:05.381532+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554"]}'
-    new: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556"]}'
+    new: 'added: {"related":["DEV-556"]}'
 - at: 2026-11-15T05:26:20.257967+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556"]}'
-    new: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556","DEV-548"]}'
+    new: 'added: {"related":["DEV-548"]}'
 - at: 2026-11-15T05:26:26.730663+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556","DEV-548"]}'
-    new: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556","DEV-548","DEV-481"]}'
+    new: 'added: {"related":["DEV-481"]}'
 - at: 2026-11-15T05:26:29.768610+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556","DEV-548","DEV-481"]}'
-    new: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556","DEV-548","DEV-481","DEV-551"]}'
+    new: 'added: {"related":["DEV-551"]}'
 - at: 2026-11-15T06:30:36.273595+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556","DEV-548","DEV-481","DEV-551"]}'
-    new: '{"related":["DEV-499","DEV-516","DEV-61","DEV-554","DEV-556","DEV-548","DEV-481","DEV-551","DEV-550"]}'
+    new: 'added: {"related":["DEV-550"]}'
 - at: 2026-11-15T07:59:21.427257+00:00
   actor: claude
   changes:

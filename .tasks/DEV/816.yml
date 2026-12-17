@@ -417,14 +417,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-804"]}'
+    new: 'added: {"related":["DEV-804"]}'
 - at: 2026-11-22T22:35:23.553850+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-804"]}'
-    new: '{"related":["DEV-804","DEV-817"]}'
+    new: 'added: {"related":["DEV-817"]}'
 - at: 2026-11-23T04:30:33.855345+00:00
   actor: claude
   changes:
@@ -435,22 +433,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-11-22 (chief of staff thread): "Let's change the rule for releasing. Only minor changes need my okay. Patch level updates can always be done". Scope (picker): every repo; a major release asks him too. Shared rule: standards global/AGENTS.md ("publishing but patch releases"), docs/decisions/2026-11-22-releases.md (STD-311).
-
-      Done when: .github/skills/release/SKILL.md step 4 tags and pushes a patch release without asking and asks him only for a minor or major bump; docs/release-guide.md says the same where it says who picks the bump; no other text in the repo says every release needs his OK.
-    new: |-
-      Owner 2026-11-22 (chief of staff thread): "Let's change the rule for releasing. Only minor changes need my okay. Patch level updates can always be done". Scope (picker): every repo; a major release asks him too. Shared rule: standards global/AGENTS.md ("publishing but patch releases"), docs/decisions/2026-11-22-releases.md (STD-311).
-
-      ## Done when
-      - [ ] `.github/skills/release/SKILL.md` step 4: a patch release (only Z of vX.Y.Z changes) is tagged, pushed and released without asking; a minor or major one asks him first (HelpNeeded on the release ticket when he can't be asked directly), quoting his words.
-      - [ ] Step 2 and `docs/release-guide.md` (Pre-Release Checklist, step 1): the bump is a patch by default; a minor or major only when he asks for or approves it. When both could apply (he asked for a minor, the ticket title says patch), his request wins.
-      - [ ] A failed step (QA red, tag push refused, Release job fails twice) stops the release and is reported on the release ticket, as before; no tag is pushed before QA is green.
-      - [ ] No other text in AGENTS.md, docs/ or .github/ says every release needs his OK (`grep -rniE "release|tag" ... | grep -iE "owner|OK"`).
-- at: 2026-11-23T04:31:40.179722+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +5 -1 lines
 - at: 2026-11-23T04:31:51.958059+00:00
   actor: claude
   changes:
@@ -464,12 +447,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-804","DEV-817"]}'
-    new: '{"related":["DEV-804","DEV-817","DEV-831"]}'
-- at: 2026-11-23T08:21:55.354569+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-831"]}'
 - at: 2026-11-23T08:22:09.454097+00:00
   actor: claude
   changes:
@@ -479,46 +457,17 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-23T09:59:49.306740+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T10:00:00.346136+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-23T10:00:00.429159+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T11:16:14.679648+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T12:37:13.729772+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T14:10:16.436928+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T15:27:21.380880+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T16:46:32.585871+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:00:59.002971+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-804","DEV-817","DEV-831"]}'
-    new: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831"]}'
+    new: 'added: {"blocks":["DEV-831"]}'
 - at: 2026-11-24T16:18:28.567185+00:00
   actor: mallox
   changes:
@@ -528,20 +477,12 @@ history:
   - field: tags
     old: job-paused
     new: job-paused, merge-retried
-- at: 2026-11-24T16:18:37.786326+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:31:55.821136+00:00
   actor: mallox
   changes:
   - field: status
     old: Merging
     new: InProgress
-- at: 2026-11-24T16:44:14.606786+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:44:15.079852+00:00
   actor: mallox
   changes:
@@ -551,18 +492,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831"]}'
-    new: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831","DEV-840"]}'
-- at: 2026-11-24T17:04:48.898080+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-840"]}'
 - at: 2026-11-24T17:04:49.360591+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831","DEV-840"]}'
-    new: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831","DEV-840","DEV-791"]}'
+    new: 'added: {"related":["DEV-791"]}'
 - at: 2026-11-24T17:05:00.261366+00:00
   actor: mallox
   changes:
@@ -572,10 +507,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-24T17:23:53.369367+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T17:23:59.270030+00:00
   actor: mallox
   changes:
@@ -589,8 +520,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831","DEV-840","DEV-791"]}'
-    new: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831","DEV-840","DEV-791","DEV-767"]}'
+    new: 'added: {"related":["DEV-767"]}'
 - at: 2026-11-24T18:13:29.817175+00:00
   actor: claude
   changes:
@@ -610,14 +540,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-24T18:13:34.723981+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T19:31:48.882390+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:31:49.548772+00:00
   actor: mallox
   changes:
@@ -627,14 +549,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-24T19:31:51.408767+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T19:41:18.881836+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:41:20.142340+00:00
   actor: mallox
   changes:
@@ -648,8 +562,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831","DEV-840","DEV-791","DEV-767"]}'
-    new: '{"blocks":["DEV-831"],"related":["DEV-804","DEV-817","DEV-831","DEV-840","DEV-791","DEV-767","DEV-778"]}'
+    new: 'added: {"related":["DEV-778"]}'
 - at: 2026-11-26T17:48:48.506915+00:00
   actor: claude
   changes:

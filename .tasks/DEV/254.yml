@@ -81,8 +81,7 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-253"]}'
+    new: 'added: {"related":["DEV-253"]}'
 - at: 2026-11-03T17:49:14.929147+00:00
   actor: claude
   changes:
@@ -91,17 +90,9 @@ history:
     new: InProgress
   - field: assignee
     new: claude
-- at: 2026-11-03T17:56:12.571026+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-03T17:56:12.606693+00:00
   actor: claude
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-11-03T22:05:36.526426+00:00
-  actor: claude
-  changes:
-  - field: comment_added

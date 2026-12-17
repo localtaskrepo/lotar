@@ -43,8 +43,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-858"]}'
+    new: 'added: {"related":["DEV-858"]}'
 - at: 2026-11-25T17:09:44.364470+00:00
   actor: triage
   changes:
@@ -54,24 +53,18 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-858"]}'
-    new: '{"blocks":["DEV-858"],"related":["DEV-858"]}'
+    new: 'added: {"blocks":["DEV-858"]}'
 - at: 2026-11-25T17:10:22.102089+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-858"],"related":["DEV-858"]}'
-    new: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858"]}'
+    new: 'added: {"blocks":["DEV-810"]}'
 - at: 2026-11-25T18:15:14.011757+00:00
   actor: claude
   changes:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-25T18:15:15.542511+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T22:12:12.619909+00:00
   actor: claude
   changes:
@@ -82,29 +75,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858"]}'
-    new: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860"]}'
+    new: 'added: {"related":["DEV-860"]}'
 - at: 2026-11-26T01:01:40.650420+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860"]}'
-    new: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860","DEV-887"]}'
+    new: 'added: {"related":["DEV-887"]}'
 - at: 2026-11-26T01:06:31.898511+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7bdd4393083d9dcaeccbeeecdd7e7e0fb2d7f130c17af7301111da0d0f3f46da
-- at: 2026-11-26T01:06:55.875479+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:06:56.197020+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860","DEV-887"]}'
-    new: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860","DEV-887","DEV-808","DEV-873"]}'
+    new: 'added: {"related":["DEV-808","DEV-873"]}'
 - at: 2026-11-26T01:07:04.565068+00:00
   actor: mallox
   changes:
@@ -117,8 +103,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860","DEV-887","DEV-808","DEV-873"]}'
-    new: '{"blocks":["DEV-858","DEV-810"],"related":["DEV-858","DEV-860","DEV-887","DEV-808","DEV-873","DEV-889"]}'
+    new: 'added: {"related":["DEV-889"]}'
 - at: 2026-12-06T19:28:04.812313+00:00
   actor: claude
   changes:

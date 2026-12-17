@@ -216,8 +216,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-711"]}'
+    new: 'added: {"related":["DEV-711"]}'
 - at: 2026-11-20T21:07:32.471367+00:00
   actor: claude
   changes:
@@ -238,40 +237,18 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-711 review (2026-11-20). harnessmux 0.2.0 sorts a failure by its text with sign-in first (`kind_of_text`, `harnessmux-0.2.0/src/failure.rs`: `unauthorized`, `failed to authenticate` … before `usage limit`). So a t3 failure text (`t3 exited with …: <T3's error output>`) that names both comes back as `auth_required`, and `usage_limit::of_failures_in` (`crates/lotar-agent/src/services/usage_limit.rs`) gives no pause. Before DEV-711 the line-by-line text match paused it. `docs/help/agent.md` (Usage limits, What counts) still says 'A limit wins over any other failure in the same output, a full disk or a signing failure included'.
-      Check: a TurnFailed of kind auth_required (or overloaded) from text alone whose text has a usage-limit line: either pause on it (e.g. also run the text match for kinds harnessmux took from text) or reword the doc sentence; a unit test covers the choice.
-      Done: the doc and the behaviour agree.
-    new: |-
-      Found in the DEV-711 review (2026-11-20). harnessmux 0.2.0 sorts a failure by its text with sign-in first (`kind_of_text`, `harnessmux-0.2.0/src/failure.rs`: `unauthorized`, `failed to authenticate` … before `usage limit`). So a t3 failure text (`t3 exited with …: <T3's error output>`) that names both comes back as `auth_required`, and `usage_limit::of_failures_in` (`crates/lotar-agent/src/services/usage_limit.rs`) gives no pause. Before DEV-711 the line-by-line text match paused it. `docs/help/agent.md` (Usage limits, What counts) still says 'A limit wins over any other failure in the same output, a full disk or a signing failure included'.
-      Check: a TurnFailed of kind auth_required (or overloaded) from text alone whose text has a usage-limit line: either pause on it (e.g. also run the text match for kinds harnessmux took from text) or reword the doc sentence; a unit test covers the choice.
-      Done: the doc and the behaviour agree.
-
-      ## Done when
-      Chosen: pause, keeping the doc's "A limit wins" (and the behaviour before DEV-711). harnessmux 0.2.0's `Failure` doesn't say whether its kind came from error data or from text, so the text match runs for every kind.
-      - [ ] `usage_limit::of_failures_in`: a failure of kind `auth_required`, `overloaded`, `context` or `transport` whose text has a usage-limit line pauses at the time that line names, else the default wait.
-      - [ ] `rate_limited`/`quota` unchanged: `resets_at` wins over a time in the text; with neither, the default wait.
-      - [ ] A failure of any kind with no limit line in its text still fails (no pause).
-      - [ ] Several failed turns: the first one that is a limit wins.
-      - [ ] Unit tests in `usage_limit.rs` cover an `auth_required` failure and an `overloaded` failure that both name a limit, and an `auth_required` failure that names none.
-      - [ ] `docs/help/agent.md` (Usage limits, What counts) says a limit line in the text counts whatever kind harnessmux gave; "A limit wins…" stays true.
-      - [ ] Runs on DEV-711's code (`of_failures_in`); it waits until DEV-711 is on main.
+    new: +10 -0 lines
 - at: 2026-11-20T21:28:28.770033+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-711"]}'
-    new: '{"depends_on":["DEV-711"],"related":["DEV-711"]}'
+    new: 'added: {"depends_on":["DEV-711"]}'
 - at: 2026-11-20T21:28:29.178403+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-20T21:28:29.221996+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T21:28:37.819482+00:00
   actor: claude
   changes:
@@ -295,10 +272,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aad0962db015d694a8baaaef13f597357cdcda7a02959f6934b6c0a88d6a7cfac
-- at: 2026-11-20T22:37:59.270935+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T22:38:08.994500+00:00
   actor: claude
   changes:
@@ -308,16 +281,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-20T23:48:57.263760+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T23:49:04.350046+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-711"],"related":["DEV-711"]}'
-    new: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730"]}'
+    new: 'added: {"related":["DEV-730"]}'
 - at: 2026-11-20T23:49:22.676736+00:00
   actor: claude
   changes:
@@ -327,10 +295,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-21T01:10:13.128876+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T01:30:11.011179+00:00
   actor: claude
   changes:
@@ -340,35 +304,22 @@ history:
   - field: tags
     old: ''
     new: merge-retried
-- at: 2026-11-21T01:30:17.445805+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T02:59:50.935707+00:00
   actor: claude
   changes:
   - field: status
     old: Merging
     new: InProgress
-- at: 2026-11-21T03:17:11.315184+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T03:17:11.932821+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa846ffb57385ab7a8d5c1c43f990e2224a8fe43b73144892ecbff959e5c97f82
-- at: 2026-11-21T03:21:06.019442+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T03:21:06.389716+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730"]}'
-    new: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741"]}'
+    new: 'added: {"related":["DEV-741"]}'
 - at: 2026-11-21T03:21:17.605146+00:00
   actor: claude
   changes:
@@ -382,12 +333,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741"]}'
-    new: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734"]}'
-- at: 2026-11-21T04:16:44.993756+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-734"]}'
 - at: 2026-11-21T04:16:49.052052+00:00
   actor: claude
   changes:
@@ -397,10 +343,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-21T09:25:05.157978+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T09:25:06.453847+00:00
   actor: claude
   changes:
@@ -419,23 +361,19 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734"]}'
-    new: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-22T05:33:05.350920+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734","DEV-725"]}'
-    new: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734","DEV-725","DEV-770"]}'
+    new: 'added: {"related":["DEV-770"]}'
 - at: 2026-11-24T16:08:23.345705+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734","DEV-725","DEV-770"]}'
-    new: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734","DEV-725","DEV-770","DEV-835"]}'
+    new: 'added: {"related":["DEV-835"]}'
 - at: 2026-11-24T22:25:53.932304+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734","DEV-725","DEV-770","DEV-835"]}'
-    new: '{"depends_on":["DEV-711"],"related":["DEV-711","DEV-730","DEV-741","DEV-734","DEV-725","DEV-770","DEV-835","DEV-833"]}'
+    new: 'added: {"related":["DEV-833"]}'

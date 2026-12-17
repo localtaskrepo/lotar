@@ -21,21 +21,11 @@ description: |-
   Migrated checklist requirements:
   Replace the giant tiled configuration view with actual per-section submenu/navigation behavior. Existing extracted section components are partial infrastructure, not this navigation design. Preserve edit state and define project/section routing before implementation.
 history:
-- at: 2026-09-06T11:21:52.707792+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:54.101037+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Replace the giant tiled configuration view with actual per-section submenu/navigation behavior. Existing extracted section components are partial infrastructure, not this navigation design. Preserve edit state and define project/section routing before implementation.
-- at: 2026-09-06T13:12:54.111626+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-24T21:36:04.341735+00:00
   actor: mallox
   changes:
@@ -44,14 +34,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-24T21:36:04.377732+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-24T21:49:21.683357+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-24T21:49:21.710123+00:00
   actor: mallox
   changes:

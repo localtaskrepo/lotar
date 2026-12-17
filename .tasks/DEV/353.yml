@@ -160,70 +160,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-335"]}'
+    new: 'added: {"related":["DEV-335"]}'
 - at: 2026-11-12T04:06:03.663137+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      T3 Code fixed [#34688](https://github.com/pingdotgg/t3code/issues/34688) in [PR #34696](https://github.com/pingdotgg/t3code/pull/34696), merged 2026-11-12 03:56 UTC: `t3 thread start --wait` and `t3 thread send --wait` now wait for background work the agent waits on and print the run it wakes. Until a release has it, lotar keeps the DEV-335 workaround. Once one does, the workaround goes. Filed by claude on mallox's go-ahead (2026-11-12).
-
-      ## Blocked on
-      A T3 Code release that contains merge commit `671f85417c6633f6cbb2965a196c266463392e7f`. On 2026-11-12, v0.1.9 was the latest stable release and the newest preview (`0.1.10-preview.20261112.4560`, 03:22 UTC) predates the merge. Check with:
-
-      ```sh
-      gh release list -R pingdotgg/t3code --exclude-pre-releases --limit 3
-      ~/.t3/bin/t3 --version
-      ```
-
-      When the installed `t3` has the fix: `lotar assignee DEV-<this> @fix`.
-
-      ## Limits of the fix (from the PR)
-      - CLI only. The gap itself is in T3 Code's Claude adapter, which drops the awaited background task before it records the run that task wakes. The CLI bridges it by checking for a later run every 500 ms for up to 10 s.
-      - It still returns early when a wake run takes more than 10 s to start, or when the background task ends before the first wait slice times out.
-
-      So the "finish in the foreground" advice may still be worth keeping in a softer form; decide from the check below.
-
-      ## Workaround to remove
-      - `src/services/agent_job_service.rs` `t3_thread_notes`: the line "The job ends when your turn ends…"
-      - `tests/dev318_t3_runner_test.rs`: the assertion on that line
-      - `docs/help/agent.md` (T3 Code threads): the note that names 0.1.9
-      - Not in this repo: standards `configs/lotar/automation.yml`, "Agent tickets" prompt step 3 ("Don't end your turn while tests or other background work still run"). Say in a comment whether it can go too.
-
-      ## Done when
-      - [ ] The installed `t3` has the fix
-      - [ ] DEV-335's check passes on it: a t3 job whose agent runs a long background command, waits on it with `t3_background_wait` and ends its turn completes only after the wake run, with that run's reply (`lotar agent logs <job>`)
-      - [ ] The workaround line, its test assertion and the doc note are removed or reworded to match what the check showed; `npm run lint`, `npm test` and `npm run smoke` pass
-    new: |-
-      T3 Code fixed [#34688](https://github.com/pingdotgg/t3code/issues/34688) in [PR #34696](https://github.com/pingdotgg/t3code/pull/34696), merged 2026-11-12 03:56 UTC: `t3 thread start --wait` and `t3 thread send --wait` now wait for background work the agent waits on and print the run it wakes. Until a release has it, lotar keeps the DEV-335 workaround. Once one does, the workaround goes. Filed by claude on mallox's go-ahead (2026-11-12).
-
-      ## Blocked on
-      A T3 Code release that contains merge commit `671f85417c6633f6cbb2965a196c266463392e7f`. On 2026-11-12, v0.1.9 was the latest stable release and the newest preview (`0.1.10-preview.20261112.4560`, 03:22 UTC) predates the merge. Check with:
-
-      ```sh
-      gh release list -R pingdotgg/t3code --exclude-pre-releases --limit 3
-      ~/.t3/bin/t3 --version
-      ```
-
-      When the installed `t3` has the fix: `lotar assignee DEV-353 @fix`.
-
-      ## Limits of the fix (from the PR)
-      - CLI only. The gap itself is in T3 Code's Claude adapter, which drops the awaited background task before it records the run that task wakes. The CLI bridges it by checking for a later run every 500 ms for up to 10 s.
-      - It still returns early when a wake run takes more than 10 s to start, or when the background task ends before the first wait slice times out.
-
-      So the "finish in the foreground" advice may still be worth keeping in a softer form; decide from the check below.
-
-      ## Workaround to remove
-      - `src/services/agent_job_service.rs` `t3_thread_notes`: the line "The job ends when your turn ends…"
-      - `tests/dev318_t3_runner_test.rs`: the assertion on that line
-      - `docs/help/agent.md` (T3 Code threads): the note that names 0.1.9
-      - Not in this repo: standards `configs/lotar/automation.yml`, "Agent tickets" prompt step 3 ("Don't end your turn while tests or other background work still run"). Say in a comment whether it can go too.
-
-      ## Done when
-      - [ ] The installed `t3` has the fix
-      - [ ] DEV-335's check passes on it: a t3 job whose agent runs a long background command, waits on it with `t3_background_wait` and ends its turn completes only after the wake run, with that run's reply (`lotar agent logs <job>`)
-      - [ ] The workaround line, its test assertion and the doc note are removed or reworded to match what the check showed; `npm run lint`, `npm test` and `npm run smoke` pass
+    new: +1 -1 lines
 - at: 2026-11-12T04:06:03.870140+00:00
   actor: claude
   changes:
@@ -253,34 +195,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-335"]}'
-    new: '{"related":["DEV-335","DEV-401"]}'
+    new: 'added: {"related":["DEV-401"]}'
 - at: 2026-11-13T01:08:59.087984+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-335","DEV-401"]}'
-    new: '{"related":["DEV-335","DEV-401","DEV-400"]}'
+    new: 'added: {"related":["DEV-400"]}'
 - at: 2026-11-17T06:59:33.127840+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-335","DEV-401","DEV-400"]}'
-    new: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652"]}'
+    new: 'added: {"related":["DEV-652"]}'
 - at: 2026-11-17T09:15:01.656763+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652"]}'
-    new: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652","DEV-657"]}'
-- at: 2026-11-17T16:12:37.224139+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T17:33:26.317312+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-657"]}'
 - at: 2026-11-17T17:33:26.670317+00:00
   actor: claude
   changes:
@@ -298,16 +228,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A0945bb5d-10c1-4125-90c0-71b793b9cca9
-- at: 2026-11-17T17:54:53.607493+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T17:54:54.116498+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652","DEV-657"]}'
-    new: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652","DEV-657","DEV-503"]}'
+    new: 'added: {"related":["DEV-503"]}'
 - at: 2026-11-17T17:55:05.804677+00:00
   actor: claude
   changes:
@@ -322,16 +247,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A16380bec-54a4-4c33-b7c2-c3a7129e4723
-- at: 2026-11-17T17:58:33.255248+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T17:58:33.514078+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652","DEV-657","DEV-503"]}'
-    new: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652","DEV-657","DEV-503","DEV-318","DEV-663"]}'
+    new: 'added: {"related":["DEV-318","DEV-663"]}'
 - at: 2026-11-17T17:58:43.142142+00:00
   actor: claude
   changes:
@@ -341,10 +261,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-17T18:03:57.290097+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T18:04:05.293322+00:00
   actor: claude
   changes:
@@ -360,5 +276,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652","DEV-657","DEV-503","DEV-318","DEV-663"]}'
-    new: '{"related":["DEV-335","DEV-401","DEV-400","DEV-652","DEV-657","DEV-503","DEV-318","DEV-663","DEV-658"]}'
+    new: 'added: {"related":["DEV-658"]}'

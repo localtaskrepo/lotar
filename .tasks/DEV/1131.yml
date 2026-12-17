@@ -207,10 +207,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ce153e64956fec0ee10ab24a01e8df6d0097ede346aa23bae4a6f224577dc9d
-- at: 2026-12-07T04:31:56.170916+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T04:32:47.217121+00:00
   actor: claude
   changes:
@@ -220,10 +216,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-07T04:46:32.050317+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T04:47:12.846643+00:00
   actor: claude
   changes:
@@ -245,10 +237,6 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-12-07T04:52:39.250468+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T04:54:11.835021+00:00
   actor: claude
   changes:
@@ -258,10 +246,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-07T05:03:15.581580+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T05:03:20.240094+00:00
   actor: claude
   changes:
@@ -280,10 +264,6 @@ history:
   - field: tags
     old: health, review-returned, review-passed
     new: health, review-returned
-- at: 2026-12-07T08:12:50.783948+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T08:13:05.109311+00:00
   actor: claude
   changes:

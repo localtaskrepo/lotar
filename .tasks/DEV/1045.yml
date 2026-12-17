@@ -169,10 +169,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-06T17:56:31.619313+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:07.092749+00:00
   actor: mallox
   changes:
@@ -182,10 +178,6 @@ history:
   - field: tags
     old: health, flaky
     new: health, flaky, merge-retried
-- at: 2026-12-06T19:57:13.423140+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:26.474865+00:00
   actor: mallox
   changes:
@@ -201,10 +193,6 @@ history:
   - field: tags
     old: health, flaky, merge-retried
     new: health, flaky, merge-retried, fix-retried
-- at: 2026-12-06T19:57:30.879969+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:58:53.633843+00:00
   actor: mallox
   changes:
@@ -216,10 +204,6 @@ history:
   - field: tags
     old: health, flaky, merge-retried, fix-retried
     new: health, flaky, merge-retried, fix-retried, small-diff
-- at: 2026-12-06T19:59:15.181719+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:59:25.829073+00:00
   actor: mallox
   changes:
@@ -229,10 +213,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-light-after-claude'
-- at: 2026-12-06T20:00:34.318456+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:00:35.637660+00:00
   actor: claude
   changes:
@@ -251,20 +231,12 @@ history:
   - field: tags
     old: health, flaky, merge-retried, fix-retried, small-diff, review-passed
     new: health, flaky, merge-retried, fix-retried, small-diff
-- at: 2026-12-06T20:10:51.429420+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:10:52.935646+00:00
   actor: mallox
   changes:
   - field: tags
     old: health, flaky, merge-retried, fix-retried, small-diff
     new: health, flaky, small-diff, live-pending
-- at: 2026-12-06T20:22:11.211535+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:22:13.738192+00:00
   actor: automation
   changes:

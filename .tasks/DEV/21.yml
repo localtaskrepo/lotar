@@ -5,10 +5,13 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.804618+00:00
-modified: 2026-12-11T20:52:13.339697+00:00
+modified: 2026-12-17T14:29:31.678962+00:00
 relationships:
   related:
   - DEV-1336
+  - DEV-53
+  - DEV-66
+  - DEV-68
 comments:
 - date: 2026-09-06T11:21:52.773737+00:00
   text: Backlog review retained Todo and raised priority to High because audit S13/U9 show contradictory analytics and overdue semantics. Existing inference is documented as partial, not completion. Shared policy remains owned by this existing ticket rather than a duplicate.
@@ -40,31 +43,18 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: 'Existing done-state inference (last configured status, conventional names and aliases) is not explicit project-configurable terminal states. Define one project-aware terminal-state policy with backward-compatible defaults and use it across task statistics, sprint metrics/burndown/timing, overdue UI and agent cleanup. Acceptance: configured Closed/Completed/custom terminal states agree across surfaces; due-today is not overdue; completed tasks do not inflate overdue totals; reopened task histories use the current/latest completion interval rather than earliest-ever done. Update configuration contracts/docs and add project-override/reopen/DST regressions. Audit S13/U9 are owned here; DEV-57/66/68 coordinate query and rendering behavior.'
+    new: +1 -0 lines
 - at: 2026-09-06T11:21:52.762466+00:00
   actor: mallox
   changes:
   - field: priority
     old: Medium
     new: High
-- at: 2026-09-06T11:21:52.773737+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:54.144596+00:00
   actor: mallox
   changes:
   - field: description
-    old: 'Existing done-state inference (last configured status, conventional names and aliases) is not explicit project-configurable terminal states. Define one project-aware terminal-state policy with backward-compatible defaults and use it across task statistics, sprint metrics/burndown/timing, overdue UI and agent cleanup. Acceptance: configured Closed/Completed/custom terminal states agree across surfaces; due-today is not overdue; completed tasks do not inflate overdue totals; reopened task histories use the current/latest completion interval rather than earliest-ever done. Update configuration contracts/docs and add project-override/reopen/DST regressions. Audit S13/U9 are owned here; DEV-57/66/68 coordinate query and rendering behavior.'
-    new: |-
-      Existing done-state inference (last configured status, conventional names and aliases) is not explicit project-configurable terminal states. Define one project-aware terminal-state policy with backward-compatible defaults and use it across task statistics, sprint metrics/burndown/timing, overdue UI and agent cleanup. Acceptance: configured Closed/Completed/custom terminal states agree across surfaces; due-today is not overdue; completed tasks do not inflate overdue totals; reopened task histories use the current/latest completion interval rather than earliest-ever done. Update configuration contracts/docs and add project-override/reopen/DST regressions. Audit S13/U9 are owned here; DEV-57/66/68 coordinate query and rendering behavior.
-
-      Migrated checklist requirements:
-      Support one or more explicitly configured terminal states while preserving legacy last-state inference as a deliberate fallback. Reuse this ticket for the shared project-aware terminal policy and analytics/overdue/reopen requirements already documented here.
-- at: 2026-09-06T13:12:54.155713+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +3 -0 lines
 - at: 2026-10-02T23:58:06.786472+00:00
   actor: mallox
   changes:
@@ -73,34 +63,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-02T23:58:06.824596+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-03T00:22:29.438402+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-03T00:42:33.826050+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-03T00:53:15.790375+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-03T01:04:23.269938+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-03T02:33:23.081333+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-05T22:11:56.516344+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-05T22:11:56.543247+00:00
   actor: mallox
   changes:
@@ -112,3 +74,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1336"]}'
+- at: 2026-12-17T14:29:31.678962+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-53","DEV-66","DEV-68"]}'

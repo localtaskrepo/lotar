@@ -448,54 +448,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-11-16, after the Mac crashed (picked option 2 of 4 from the options picker): "Memory gate": lotar starts no new job while swap is nearly full or macOS reports memory pressure.
-
-      ## Found (chief of staff, 2026-11-16)
-      - The Mac (24 GB, 14 cores) went down at 23:13 on 2026-11-15 (hardware watchdog, no panic log saved); at the logins next morning WindowServer missed its 120 s watchdog check-in (panic 10:26) while every job resumed at once.
-      - Memory exhaustion before and after: JetsamEvent 20:45 (fseventsd 2.7 GB) and 12:33 the next day (rustc about 35 GB, 150 MB free, 11.7 GB compressed); swap 9.9 of 10 GB; about ten lotar worktrees compiling while lotar ran 3 jobs.
-
-      ## Done when
-      - [ ] Before a queue worker starts a job it reads the Mac's memory state: macOS memory pressure (sysctl kern.memorystatus_vm_pressure_level: warn or critical) and swap use (vm.swapusage, used over a configurable share of total, default 85%). Either one holds the job in the queue.
-      - [ ] A held job starts once both are back to normal for a configurable time (default 2 minutes); the queue checks again every 30 s. `lotar agent queue` and list-jobs say why it waits and since when; a job is never failed or retried for this.
-      - [ ] Configurable in the agents config (thresholds, on/off), on by default on macOS; other systems: off unless configured.
-      - [ ] Tests with fake readings (pressure warn, swap high, back to normal); docs in docs/help/agent.md (queue).
-      - Not in this ticket: threads that run outside lotar jobs, and a build cap (the owner didn't pick those).
-    new: |-
-      Owner 2026-11-16, after the Mac crashed (picked option 2 of 4 from the options picker): "Memory gate": lotar starts no new job while swap is nearly full or macOS reports memory pressure.
-
-      ## Found (chief of staff, 2026-11-16)
-      - The Mac (24 GB, 14 cores) went down at 23:13 on 2026-11-15 (hardware watchdog, no panic log saved); at the logins next morning WindowServer missed its 120 s watchdog check-in (panic 10:26) while every job resumed at once.
-      - Memory exhaustion before and after: JetsamEvent 20:45 (fseventsd 2.7 GB) and 12:33 the next day (rustc about 35 GB, 150 MB free, 11.7 GB compressed); swap 9.9 of 10 GB; about ten lotar worktrees compiling while lotar ran 3 jobs.
-
-      ## Done when
-      - [ ] Before a queue worker starts a job it reads the Mac's memory state: macOS memory pressure (sysctl kern.memorystatus_vm_pressure_level: warn or critical) and swap use (vm.swapusage, used over a configurable share of total, default 85%). Either one holds the job in the queue.
-        - Both start paths: the queue worker (`lotar agent worker`, on-disk queue) takes no entry while the gate holds; `lotar serve` queues a new job (status `queued`) instead of starting it, and its pending jobs start only once the gate opens.
-        - Jobs already running and jobs taken over after a restart (DEV-378) keep running: the gate only holds new starts.
-        - Swap with total 0 (no swap file yet) counts as normal. Pressure level 1 is normal, 2 warn, 4 critical.
-        - A reading that fails (sysctl missing or unparsable) holds nothing; `lotar agent queue` says the reading failed.
-      - [ ] A held job starts once both are back to normal for a configurable time (default 2 minutes); the queue checks again every 30 s. `lotar agent queue` and list-jobs say why it waits and since when; a job is never failed or retried for this.
-        - Reason text names the reading, e.g. `memory pressure warn` or `swap 9.4 of 10.0 GB used (94%, limit 85%)`, and the time the hold began; during the settle time it says since when memory is normal again.
-        - Shared state in the queue directory (`memory-gate-<hash>.json`), so the worker, the server and `lotar agent queue` in another process show the same hold.
-        - Held entries keep their `attempts`; nothing is commented on tickets. In `lotar serve` a queued job's waiting reason (DEV-525) names the memory hold, and a 30 s tick starts pending jobs once the gate opens (no job end needed).
-      - [ ] Configurable in the agents config (thresholds, on/off), on by default on macOS; other systems: off unless configured.
-        - Global config `agent.memory_gate`: `enabled` (unset: on on macOS, off elsewhere; an explicit value wins), `max_swap_percent` (default 85), `settle_seconds` (default 120).
-        - Other systems with `enabled: true`: swap from `/proc/meminfo` on Linux; no pressure reading there.
-      - [ ] Tests with fake readings (pressure warn, swap high, back to normal); docs in docs/help/agent.md (queue).
-        - Unit tests on the gate's decision: pressure warn holds, critical holds, swap over limit holds, normal for less than the settle time still holds, normal for the settle time opens, swap total 0 is normal, failed reading holds nothing, disabled holds nothing; readings reused for 30 s while held.
-        - Parsing tests for `vm.swapusage` output and `/proc/meminfo`.
-        - Docs: `docs/help/agent.md` (queue) and `docs/help/config-reference.md`.
-      - Not in this ticket: threads that run outside lotar jobs, and a build cap (the owner didn't pick those). No REST or UI change: the web UI's config page does not show the new keys.
+    new: +13 -1 lines
 - at: 2026-11-16T21:00:56.248007+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-604"]}'
-    new: '{"related":["DEV-604","DEV-378","DEV-525"]}'
-- at: 2026-11-16T22:24:43.617057+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-378","DEV-525"]}'
 - at: 2026-11-16T22:24:58.302526+00:00
   actor: claude
   changes:
@@ -514,12 +472,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-604","DEV-378","DEV-525"]}'
-    new: '{"related":["DEV-604","DEV-378","DEV-525","DEV-629"]}'
-- at: 2026-11-16T23:36:31.467658+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-629"]}'
 - at: 2026-11-16T23:36:31.741760+00:00
   actor: claude
   changes:
@@ -541,23 +494,11 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-11-17T00:36:24.287478+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T01:37:20.283759+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T02:16:49.183028+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ac4dae642-8a2d-47f1-ae9e-19025b0a012e
-- at: 2026-11-17T02:30:57.617586+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T02:37:51.507566+00:00
   actor: mallox
   changes:
@@ -571,12 +512,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-604","DEV-378","DEV-525","DEV-629"]}'
-    new: '{"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-645"]}'
-- at: 2026-11-17T03:02:40.527731+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-645"]}'
 - at: 2026-11-17T03:07:31.039712+00:00
   actor: mallox
   changes:
@@ -595,22 +531,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-645"]}'
-    new: '{"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629"]}'
+    old: 'removed: {"related":["DEV-645"]}'
+    new: 'added: {"blocks":["DEV-645"]}'
 - at: 2026-11-17T18:11:25.941386+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629"]}'
-    new: '{"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666"]}'
-- at: 2026-11-17T18:14:50.484644+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T19:31:41.851125+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-666"]}'
 - at: 2026-11-17T19:32:17.468423+00:00
   actor: mallox
   changes:
@@ -628,10 +555,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A11f5df5e-1737-4f6f-864e-32ac5ee9ae7d
-- at: 2026-11-17T19:53:16.045438+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T19:53:21.671792+00:00
   actor: claude
   changes:
@@ -641,16 +564,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-17T20:05:00.267335+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:05:00.486845+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666"]}'
-    new: '{"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669"]}'
+    new: 'added: {"related":["DEV-630","DEV-634","DEV-646","DEV-655","DEV-669"]}'
 - at: 2026-11-17T20:05:01.032595+00:00
   actor: claude
   changes:
@@ -672,10 +590,6 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-11-17T20:28:06.349207+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:28:19.410722+00:00
   actor: claude
   changes:
@@ -685,19 +599,11 @@ history:
   - field: tags
     old: review-returned, review-returned-twice
     new: review-returned, review-returned-twice, fix-retried
-- at: 2026-11-17T20:28:19.626356+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:44:05.477459+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A04178823-779d-4c96-812a-fc207a75fbe5
-- at: 2026-11-17T20:51:04.556190+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:51:12.587607+00:00
   actor: claude
   changes:
@@ -707,46 +613,28 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-17T20:51:12.656826+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:51:41.481538+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669"]}'
-    new: '{"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675"]}'
+    new: 'added: {"related":["DEV-675"]}'
 - at: 2026-11-17T20:51:47.618966+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675"]}'
-    new: '{"depends_on":["DEV-675"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675"]}'
+    new: 'added: {"depends_on":["DEV-675"]}'
 - at: 2026-11-17T20:51:48.006831+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-11-17T20:51:48.293886+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:51:48.705818+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-17T20:51:48.898587+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-17T20:51:49.074979+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:51:52.323317+00:00
   actor: triage
   changes:
@@ -768,16 +656,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4cef5b56-d5ff-4e0b-95fc-075776c798dc
-- at: 2026-11-17T21:23:28.873015+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:23:29.131891+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-675"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675"]}'
-    new: '{"depends_on":["DEV-675"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662"]}'
+    new: 'added: {"related":["DEV-661","DEV-662"]}'
 - at: 2026-11-17T21:23:37.667974+00:00
   actor: claude
   changes:
@@ -787,46 +670,28 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-17T21:23:37.737788+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:24:00.349857+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-675"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662"]}'
-    new: '{"depends_on":["DEV-675"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676"]}'
+    new: 'added: {"related":["DEV-676"]}'
 - at: 2026-11-17T21:24:04.952622+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-675"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676"]}'
-    new: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676"]}'
+    new: 'added: {"depends_on":["DEV-676"]}'
 - at: 2026-11-17T21:24:05.350720+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-11-17T21:24:05.630857+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:24:06.047748+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-17T21:24:06.246432+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-17T21:24:06.419535+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:24:08.934233+00:00
   actor: triage
   changes:
@@ -843,10 +708,6 @@ history:
   - field: status
     old: Blocked
     new: InProgress
-- at: 2026-11-17T21:29:05.253089+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:29:10.232037+00:00
   actor: triage
   changes:
@@ -865,10 +726,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-17T21:38:09.514693+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:38:09.703892+00:00
   actor: triage
   changes:
@@ -882,14 +739,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676"]}'
-    new: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676","DEV-674"]}'
+    new: 'added: {"related":["DEV-674"]}'
 - at: 2026-11-18T00:09:22.544764+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676","DEV-674"]}'
-    new: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676","DEV-674","DEV-681"]}'
+    new: 'added: {"related":["DEV-681"]}'
 - at: 2026-11-18T00:44:14.356443+00:00
   actor: claude
   changes:
@@ -899,14 +754,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676","DEV-674","DEV-681"]}'
-    new: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676","DEV-674","DEV-681","DEV-819"]}'
+    new: 'added: {"related":["DEV-819"]}'
 - at: 2026-11-24T16:34:29.636021+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676","DEV-674","DEV-681","DEV-819"]}'
-    new: '{"depends_on":["DEV-675","DEV-676"],"blocks":["DEV-645"],"related":["DEV-604","DEV-378","DEV-525","DEV-629","DEV-666","DEV-630","DEV-634","DEV-646","DEV-655","DEV-669","DEV-675","DEV-661","DEV-662","DEV-676","DEV-674","DEV-681","DEV-819","DEV-837"]}'
+    new: 'added: {"related":["DEV-837"]}'
 - at: 2026-12-16T10:32:36.878573+00:00
   actor: claude
   changes:

@@ -33,12 +33,7 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-253"]}'
-- at: 2026-11-03T22:48:43.991695+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-253"]}'
 - at: 2026-11-03T22:48:44.014282+00:00
   actor: claude
   changes:

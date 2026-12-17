@@ -54,29 +54,17 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-12-06T18:57:36.329040+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:02:46.485870+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1103"]}'
-- at: 2026-12-06T19:06:07.060938+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:06:10.517576+00:00
   actor: claude
   changes:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-12-06T19:09:08.978363+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:09:11.862887+00:00
   actor: claude
   changes:
@@ -92,10 +80,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1105"]}'
-- at: 2026-12-06T19:39:25.753110+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:39:26.375717+00:00
   actor: claude
   changes:

@@ -75,14 +75,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-373"]}'
+    new: 'added: {"related":["DEV-373"]}'
 - at: 2026-11-12T20:54:41.553051+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373"]}'
-    new: '{"related":["DEV-373","DEV-374"]}'
+    new: 'added: {"related":["DEV-374"]}'
 - at: 2026-11-12T20:54:42.186247+00:00
   actor: claude
   changes:
@@ -93,20 +91,12 @@ history:
   changes:
   - field: reference_added
     new: file:src/services/sync_service/payloads.rs
-- at: 2026-11-12T21:15:14.307892+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T21:15:26.344420+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@fix'
     new: '@merge'
-- at: 2026-11-12T21:26:34.494918+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T21:27:13.261446+00:00
   actor: claude
   changes:
@@ -117,26 +107,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-391"]}'
+    new: 'added: {"related":["DEV-391"]}'
 - at: 2026-11-12T21:47:32.739467+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374","DEV-391"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-391","DEV-390"]}'
+    new: 'added: {"related":["DEV-390"]}'
 - at: 2026-11-12T22:10:29.735259+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374","DEV-391","DEV-390"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-391","DEV-390","DEV-395"]}'
+    new: 'added: {"related":["DEV-395"]}'
 - at: 2026-11-13T03:13:31.441413+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-373","DEV-374","DEV-391","DEV-390","DEV-395"]}'
-    new: '{"related":["DEV-373","DEV-374","DEV-391","DEV-390","DEV-395","DEV-409"]}'
+    new: 'added: {"related":["DEV-409"]}'
 - at: 2026-11-14T00:20:36.262626+00:00
   actor: claude
   changes:

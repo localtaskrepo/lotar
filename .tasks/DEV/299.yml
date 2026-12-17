@@ -42,10 +42,6 @@ description: |-
 
   Proposal: 'lotar task exec <ID> [--attach] -- <command...>' runs the command, then adds a comment with the command line, exit code, duration and the last N lines of output (--attach stores the full output as an attachment). Output is passed through a redaction hook (configurable regexes, e.g. tokens) before it is written. Exit code of lotar = exit code of the command, so it can wrap steps in scripts. MCP equivalent optional (an agent can already comment).
 history:
-- at: 2026-12-06T22:45:52.185945+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:45:52.908842+00:00
   actor: claude
   changes:
@@ -57,10 +53,6 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
-- at: 2026-12-07T03:11:07.159832+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-07T03:11:07.159846+00:00
   actor: mallox
   changes:

@@ -819,8 +819,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["standards:STD-425"]}'
+    new: 'added: {"related":["standards:STD-425"]}'
 - at: 2026-12-02T21:07:32.490639+00:00
   actor: claude
   changes:
@@ -840,138 +839,33 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
-
-      Owner 2026-12-02, to the chief of staff:
-      > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
-
-      Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
-
-      Background: standards STD-425 (one lotar for all projects).
-
-      ## How it works today
-
-      - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
-      - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
-      - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
-      - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
-
-      ## Design
-
-      - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
-      - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
-      - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
-      - **Watching:** one watcher per served folder, emitting the same SSE events.
-      - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
-      - **No changes to** MCP, agent jobs, automation, sprints or the CLI run inside a repo.
-
-      ## Step 2, not in this ticket
-
-      The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
-
-      ## Done when
-
-      - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
-      - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
-      - [ ] A prefix held by two folders stops the server with a message naming both folders
-      - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
-      - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
-      - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
-      - [ ] Before and after screenshots if the UI changes (tag ui)
-    new: |-
-      One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
-
-      Owner 2026-12-02, to the chief of staff:
-      > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
-
-      Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
-
-      Owner 2026-12-02, asked whether step 1 should also show every repo's jobs and queues read-only for his staff overview (staff STAF-37): picked "Add to DEV-997 (Recommended)".
-
-      Background: standards STD-425 (one lotar for all projects).
-
-      ## How it works today
-
-      - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
-      - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
-      - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
-      - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
-
-      ## Design
-
-      - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
-      - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
-      - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
-      - **Watching:** one watcher per served folder, emitting the same SSE events.
-      - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
-      - **Jobs and queues, read-only:** the hub follows every served folder's job logs (the `LogFollower` of DEV-765, one per folder) and reads each folder's queue file. `GET /api/jobs` and the `agent_job_*` SSE events then cover all projects' jobs and queues, while the workers keep running where they run now. The staff overview reads that one snapshot plus `GET /api/events` instead of polling six servers. Watch the cost of `GET /api/jobs` over many folders (DEV-962: 15 s on the standards server alone).
-      - **No changes to** MCP, how agent jobs run, automation, sprints or the CLI run inside a repo.
-
-      ## Step 2, not in this ticket
-
-      The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
-
-      ## Done when
-
-      - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
-      - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
-      - [ ] `GET /api/jobs` (jobs, queue, `queue_stats`, provider holds) and the `agent_job_*` SSE events cover every served folder, each job and queue entry naming its project
-      - [ ] A prefix held by two folders stops the server with a message naming both folders
-      - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
-      - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
-      - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
-      - [ ] Before and after screenshots if the UI changes (tag ui)
+    new: +5 -1 lines
 - at: 2026-12-02T21:38:50.804935+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-425"]}'
-    new: '{"related":["standards:STD-425","DEV-765","DEV-962"]}'
+    new: 'added: {"related":["DEV-765","DEV-962"]}'
 - at: 2026-12-02T21:39:03.417268+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-425","DEV-765","DEV-962"]}'
-    new: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003"]}'
+    new: 'added: {"related":["DEV-1003"]}'
 - at: 2026-12-02T21:39:04.852213+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003"]}'
-    new: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004"]}'
+    new: 'added: {"related":["DEV-1004"]}'
 - at: 2026-12-02T21:39:06.411875+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004"]}'
-    new: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005"]}'
-- at: 2026-12-02T21:39:13.402365+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-02T21:39:48.072597+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:22:37.105141+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1005"]}'
 - at: 2026-12-02T22:22:37.575635+00:00
   actor: mallox
   changes:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-12-02T22:22:38.011951+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:22:38.861347+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T22:22:39.723829+00:00
   actor: mallox
   changes:
@@ -981,122 +875,12 @@ history:
   actor: codex
   changes:
   - field: description
-    old: |-
-      One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
-
-      Owner 2026-12-02, to the chief of staff:
-      > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
-
-      Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
-
-      Owner 2026-12-02, asked whether step 1 should also show every repo's jobs and queues read-only for his staff overview (staff STAF-37): picked "Add to DEV-997 (Recommended)".
-
-      Background: standards STD-425 (one lotar for all projects).
-
-      ## How it works today
-
-      - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
-      - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
-      - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
-      - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
-
-      ## Design
-
-      - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
-      - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
-      - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
-      - **Watching:** one watcher per served folder, emitting the same SSE events.
-      - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
-      - **Jobs and queues, read-only:** the hub follows every served folder's job logs (the `LogFollower` of DEV-765, one per folder) and reads each folder's queue file. `GET /api/jobs` and the `agent_job_*` SSE events then cover all projects' jobs and queues, while the workers keep running where they run now. The staff overview reads that one snapshot plus `GET /api/events` instead of polling six servers. Watch the cost of `GET /api/jobs` over many folders (DEV-962: 15 s on the standards server alone).
-      - **No changes to** MCP, how agent jobs run, automation, sprints or the CLI run inside a repo.
-
-      ## Step 2, not in this ticket
-
-      The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
-
-      ## Done when
-
-      - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
-      - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
-      - [ ] `GET /api/jobs` (jobs, queue, `queue_stats`, provider holds) and the `agent_job_*` SSE events cover every served folder, each job and queue entry naming its project
-      - [ ] A prefix held by two folders stops the server with a message naming both folders
-      - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
-      - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
-      - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
-      - [ ] Before and after screenshots if the UI changes (tag ui)
-    new: |
-      One `lotar serve` should show the tickets of every repo while each ticket stays in its own repo's `.tasks`. Today the owner runs six lotar servers (local, standards, qis, gairola, foundera, lotar) over about 15 tasks folders. This ticket is step 1, a **read-only hub**: one web view over all the repos. Step 2 (writes, jobs, automation and one queue in the hub, then retiring five servers) waits on his decision after step 1.
-
-      Owner 2026-12-02, to the chief of staff:
-      > The central lotar repo and instance. The thing I don't like about while I'm thinking about it is that we move tickets out of the individual repos where they belong. On the other hand we're creating a management issue that is already solved when using multiple project, so I'm thinking what if we allowed projects to specify folders outside of the .tasks directory that they are rooted in? One instance could read tickets from multiple paths for different projects. I think we should investigate how much effort this would be and how easy to implement. If it works, we can reduce to one server instance, but still have the task folders in each repo, and the global ~/.lotar becomes to overall config, which is already built in.
-
-      Owner 2026-12-02, after the design below: picked "Design ticket, step 1 (Recommended)": a DEV ticket with this design, build the read-only hub first, then decide on step 2.
-
-      Owner 2026-12-02, asked whether step 1 should also show every repo's jobs and queues read-only for his staff overview (staff STAF-37): picked "Add to DEV-997 (Recommended)".
-
-      Background: standards STD-425 (one lotar for all projects).
-
-      ## How it works today
-
-      - One tasks folder per process: `--tasks-dir`, then `LOTAR_TASKS_DIR`, then `tasks_folder` from `~/.lotar`, then the upward search. `lotar serve` pins that folder as `LOTAR_TASKS_DIR` (`serve_handler.rs`, `pin_process_tasks_dir`).
-      - About 90 REST handlers in `crates/lotar-lib/src/routes` and the watcher (`web_server.rs`, `start_tasks_watcher`) read that one folder.
-      - Already there: `StorageLocator::candidate_task_roots` (`crates/lotar-core/src/storage/locator.rs`) also reads sibling `.tasks` folders (the monorepo layout). Lookups and lists already span several roots, an ID stored twice fails closed, and writes to another root are refused.
-      - `repos` (home config or the repo's config) names other repos' tasks folders. `lotar:DEV-374` is read-only and one-sided (`crates/lotar-tasks/src/services/external_tasks.rs`).
-
-      ## Design
-
-      - **Serve whole tasks folders, not single projects.** A repo's `.tasks` also holds `config.yml`, `automation.yml`, `@sprints`, trust state and job logs. When the folder is served as a whole, the repo still works on its own with the CLI.
-      - **Setting:** a global-only list of the folders a server serves. It reuses the names of the `repos` map (`~/.lotar` or the server folder's `config.yml`), e.g. `server.serve: [standards, qis]` or `all`. The server's own folder supplies the port, `public_url` and UI settings. Nothing changes when the setting is unset.
-      - **Routing:** a prefix-to-folder table, built at start and kept current by the watcher. Lists combine all folders. A request for one ticket or project goes to the folder that holds it, which also supplies that project's config (statuses, fields, done states). If two folders hold the same prefix, the server refuses to start (today TST is in standards and also in lotar's local test data). Bare numbers fail closed, as they do now.
-      - **Watching:** one watcher per served folder, emitting the same SSE events.
-      - **Writes stay out of step 1:** a write to a task in a served folder other than the server's own is refused with a clear message (use that repo's CLI or server). Writes to the server's own folder work as before.
-      - **Jobs and queues, read-only:** the hub follows every served folder's job logs (the `LogFollower` of DEV-765, one per folder) and reads each folder's queue file. `GET /api/jobs` and the `agent_job_*` SSE events then cover all projects' jobs and queues, while the workers keep running where they run now. The staff overview reads that one snapshot plus `GET /api/events` instead of polling six servers. Watch the cost of `GET /api/jobs` over many folders (DEV-962: 15 s on the standards server alone).
-      - **No changes to** MCP, how agent jobs run, automation, sprints or the CLI run inside a repo.
-
-      ## Step 2, not in this ticket
-
-      The task's folder is passed to job and automation code (so the worktree, branch, merge commit and ticket amend come from the project's own repo through the existing `resolve_repo_root`). One process holds every folder's worker lock. The handlers move to "the task's folder" for writes. Standards then changes `repos.ts` (the public_url check, the one-worker-per-repo check, the server setup), the SessionStart prefix-to-server map, and configs/lotar/README. Risks to weigh then: one process stops every queue on a crash or upgrade, and the rule for which folder's settings win.
-
-      ## Done when
-
-      - [ ] A served-folders setting (global-only), documented in `docs/help/config-reference.md`, `serve.md` and `precedence.md`
-      - [ ] Lists, ticket view, project list and SSE cover every served folder; each ticket uses its own folder's config
-      - [ ] `GET /api/jobs` (jobs, queue, `queue_stats`, provider holds) and the `agent_job_*` SSE events cover every served folder, each job and queue entry naming its project
-      - [ ] A prefix held by two folders stops the server with a message naming both folders
-      - [ ] A write to another folder's ticket is refused with a clear message; the server's own folder still writes
-      - [ ] REST types agree across `api_types.rs`, `view/api/types.ts` and `docs/openapi.json` if the shape changes (e.g. a folder or repo name on a project)
-      - [ ] Tests in isolated temp workspaces with two repos; a smoke test of the web view over two folders
-      - [ ] Before and after screenshots if the UI changes (tag ui)
-      - [ ] The server folder's `server.serve` overrides the home value, including an empty list to turn the hub off. The server folder is always included. For repo name collisions the server folder's `repos` entry wins. Unknown or unavailable selected folders fail startup. Repeated names or aliases of the same canonical folder count once.
-      - [ ] A new project becomes routable while the server runs. If a later filesystem change introduces a collision, hub requests fail closed until it is resolved. A fully qualified ticket ID identifies its project. A bare number alone cannot select a folder.
-      - [ ] Task pagination and sorting operate on the combined result. A project-scoped read uses that project's folder and settings. Cross-folder writes fail before they can touch a ticket, even when the request identifies several tickets or a move destination.
-      - [ ] The jobs snapshot preserves each repository's queue and hold information as well as combined totals. Changes in a served repo's logs reach project-filtered SSE without replaying old logs. The implementation uses cross-platform paths and watchers.
-- at: 2026-12-02T22:24:31.029918+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:31:23.290848+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:31:24.018401+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:31:24.590231+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: +4 -0 lines
 - at: 2026-12-02T22:35:47.019233+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005"]}'
-    new: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002"]}'
-- at: 2026-12-02T22:45:54.079312+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1002"]}'
 - at: 2026-12-02T22:46:07.659446+00:00
   actor: mallox
   changes:
@@ -1110,34 +894,22 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002"]}'
-    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002"]}'
-- at: 2026-12-02T22:48:05.590820+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-1005"]}'
 - at: 2026-12-03T01:34:17.455966+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002"]}'
-    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986"]}'
+    new: 'added: {"related":["DEV-986"]}'
 - at: 2026-12-03T01:44:41.722240+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986"]}'
-    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011"]}'
+    new: 'added: {"related":["DEV-1011"]}'
 - at: 2026-12-03T01:44:43.426135+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011"]}'
-    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012"]}'
-- at: 2026-12-03T01:44:56.488467+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1012"]}'
 - at: 2026-12-03T01:45:03.539236+00:00
   actor: mallox
   changes:
@@ -1147,30 +919,16 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
-- at: 2026-12-03T02:25:24.827852+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:25:25.185357+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012"]}'
-    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989"]}'
-- at: 2026-12-03T02:41:30.898988+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-989"]}'
 - at: 2026-12-03T02:41:31.286952+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989"]}'
-    new: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
-- at: 2026-12-03T02:41:31.971563+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-972"]}'
 - at: 2026-12-03T02:41:38.599345+00:00
   actor: mallox
   changes:
@@ -1186,10 +944,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-12-03T02:41:57.674903+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:41:58.877652+00:00
   actor: triage
   changes:
@@ -1200,14 +954,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
+    new: 'added: {"blocks":["DEV-1011"]}'
 - at: 2026-12-03T03:10:26.661624+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
+    new: 'added: {"blocks":["DEV-1012"]}'
 - at: 2026-12-03T06:30:14.684529+00:00
   actor: mallox
   changes:
@@ -1229,18 +981,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015"]}'
-- at: 2026-12-03T06:31:41.872117+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1015"]}'
 - at: 2026-12-03T06:31:43.036511+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950"]}'
+    new: 'added: {"related":["DEV-950"]}'
 - at: 2026-12-03T06:31:54.386804+00:00
   actor: mallox
   changes:
@@ -1254,24 +1000,17 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019"]}'
+    new: 'added: {"related":["DEV-1019"]}'
 - at: 2026-12-03T10:33:10.698639+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019"]}'
-- at: 2026-12-03T10:34:14.456535+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-1019"]}'
 - at: 2026-12-03T10:34:14.842682+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007"]}'
+    new: 'added: {"related":["DEV-1007"]}'
 - at: 2026-12-03T10:34:25.723487+00:00
   actor: codex
   changes:
@@ -1318,10 +1057,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev997-after-390-dark.28d377764534f887d3d477eefc2fe9c8.png
-- at: 2026-12-03T12:52:37.392959+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T12:52:50.883475+00:00
   actor: mallox
   changes:
@@ -1331,10 +1066,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T12:56:44.530063+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T12:56:48.950990+00:00
   actor: codex
   changes:
@@ -1461,16 +1192,11 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev997-after-active-390-light.01470ecb5eba277e0a0a69aabf89e060.png
-- at: 2026-12-03T14:18:51.433701+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T14:18:51.834402+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15"]}'
+    new: 'added: {"related":["DEV-15"]}'
 - at: 2026-12-03T14:19:08.222438+00:00
   actor: mallox
   changes:
@@ -1480,10 +1206,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T14:41:40.736262+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T14:41:41.650068+00:00
   actor: codex
   changes:
@@ -1502,41 +1224,26 @@ history:
   - field: tags
     old: backend, web-ui, review-returned, review-returned-twice, review-blocked
     new: backend, web-ui, review-returned, review-returned-twice
-- at: 2026-12-03T14:41:49.259130+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T19:53:09.594339+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15"]}'
+    new: 'added: {"blocks":["DEV-1029"]}'
 - at: 2026-12-03T19:53:18.241145+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030"]}'
+    new: 'added: {"related":["DEV-1030"]}'
 - at: 2026-12-03T19:53:20.004544+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030","DEV-1031"]}'
-- at: 2026-12-03T19:53:51.675404+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1031"]}'
 - at: 2026-12-03T19:55:26.689474+00:00
   actor: claude
   changes:
   - field: releases
     new: '#21'
-- at: 2026-12-03T22:31:58.983616+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-03T22:31:58.983681+00:00
   actor: mallox
   changes:
@@ -1547,8 +1254,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030","DEV-1031"]}'
-    new: '{"blocks":["DEV-1005","DEV-1011","DEV-1012","DEV-1019","DEV-1029"],"related":["standards:STD-425","DEV-765","DEV-962","DEV-1003","DEV-1004","DEV-1005","DEV-1002","DEV-986","DEV-1011","DEV-1012","DEV-989","DEV-972","DEV-1015","DEV-950","DEV-1019","DEV-1007","DEV-15","DEV-1030","DEV-1031","DEV-1036"]}'
+    new: 'added: {"related":["DEV-1036"]}'
 - at: 2026-12-04T21:18:34.336182+00:00
   actor: mallox
   changes:
@@ -1581,19 +1287,11 @@ history:
   - field: tags
     old: backend, web-ui, review-returned, review-returned-twice
     new: backend, web-ui, review-returned, review-returned-twice, ui
-- at: 2026-12-04T23:33:49.909856+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T22:13:39.111852+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A947a67bfbec0105ae8aec004b7b6e35db5c685759a5dbdb0e2bec3e09d692416
-- at: 2026-12-05T22:13:58.362513+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T22:14:05.544998+00:00
   actor: claude
   changes:
@@ -1603,19 +1301,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T22:14:06.391348+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T22:22:56.602360+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1081"]}'
-- at: 2026-12-05T22:23:17.264176+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T22:23:28.257521+00:00
   actor: claude
   changes:
@@ -1625,10 +1315,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-06T19:01:53.877127+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:06.999030+00:00
   actor: mallox
   changes:
@@ -1638,10 +1324,6 @@ history:
   - field: tags
     old: backend, web-ui, review-returned, review-returned-twice, ui
     new: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried
-- at: 2026-12-06T19:57:14.066029+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:31.008340+00:00
   actor: mallox
   changes:
@@ -1657,19 +1339,11 @@ history:
   - field: tags
     old: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried
     new: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried
-- at: 2026-12-06T19:57:35.881707+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:58:50.049542+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9b1301325e38de93e1d221973eafe8ea0366e15b2be055050ae422d76d5833bd
-- at: 2026-12-06T20:03:11.479071+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:03:12.058598+00:00
   actor: claude
   changes:
@@ -1684,10 +1358,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-retry-after-claude'
-- at: 2026-12-06T20:15:18.723688+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:15:19.242796+00:00
   actor: claude
   changes:
@@ -1711,10 +1381,6 @@ history:
   - field: tags
     old: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried, review-passed
     new: backend, web-ui, review-returned, review-returned-twice, ui, merge-retried, fix-retried
-- at: 2026-12-06T20:29:48.278813+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:29:49.425355+00:00
   actor: mallox
   changes:
@@ -1731,10 +1397,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T20:36:24.361239+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:03:39.894651+00:00
   actor: claude
   changes:

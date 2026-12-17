@@ -197,18 +197,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-769"]}'
-    new: '{"depends_on":["DEV-769"],"related":["DEV-769"]}'
+    new: 'added: {"depends_on":["DEV-769"]}'
 - at: 2026-11-25T12:42:24.751335+00:00
   actor: claude
   changes:
   - field: tags
     old: ui, web-ui
     new: ui, web-ui, waits
-- at: 2026-11-25T12:42:24.803691+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:42:31.231119+00:00
   actor: mallox
   changes:
@@ -221,10 +216,6 @@ history:
   - field: tags
     old: ui, web-ui, waits
     new: ui, web-ui
-- at: 2026-11-25T19:54:17.936814+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T20:01:08.470917+00:00
   actor: mallox
   changes:
@@ -240,26 +231,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-769 review: searching a job log for a word that only appears in a tool call's output (for example `npm`) opens the Tools group and counts "3 matches", but each call stays folded, so its output and the highlight are hidden. `groupOpen` in `view/components/AgentJobLog.vue` opens the group; `view/components/AgentJobToolCall.vue` opens a call only when it failed.
-
-      Fix: while a search is active, open each call whose input or output contains the query.
-
-      Done when: searching for a word that appears only in a call's output shows that output with the word highlighted. A Vitest or smoke test covers it.
-    new: |-
-      Found in the DEV-769 review: searching a job log for a word that only appears in a tool call's output (for example `npm`) opens the Tools group and counts "3 matches", but each call stays folded, so its output and the highlight are hidden. `groupOpen` in `view/components/AgentJobLog.vue` opens the group; `view/components/AgentJobToolCall.vue` opens a call only when it failed.
-
-      Fix: while a search is active, open each call whose input or output contains the query.
-
-      ## Done when
-      - [ ] A search for a word only in a call's output opens that call, grouped or alone, and its output shows with the word highlighted.
-      - [ ] A match only past the clipped first 12 lines shows the whole output (no "Show all" button then).
-      - [ ] Calls without a match stay folded; a failed call stays open either way; clearing the search folds the opened calls again.
-      - [ ] A Vitest and a smoke test cover it.
-- at: 2026-11-25T20:05:44.829435+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +5 -1 lines
 - at: 2026-11-25T20:05:55.311492+00:00
   actor: mallox
   changes:
@@ -273,12 +245,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-769"],"related":["DEV-769"]}'
-    new: '{"depends_on":["DEV-769"],"related":["DEV-769","DEV-880"]}'
-- at: 2026-11-25T20:09:51.616768+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-880"]}'
 - at: 2026-11-25T20:09:51.906999+00:00
   actor: claude
   changes:
@@ -360,10 +327,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev859-after-dark-390.86cf8ea4d64db521b5bbe89f990c9cd0.webp
-- at: 2026-11-25T20:15:00.640155+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T20:15:08.310028+00:00
   actor: mallox
   changes:
@@ -373,10 +336,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T20:19:33.695434+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T20:19:40.944985+00:00
   actor: mallox
   changes:
@@ -386,10 +345,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-25T21:38:57.891843+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T21:38:58.835187+00:00
   actor: mallox
   changes:
@@ -403,8 +358,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-769"],"related":["DEV-769","DEV-880"]}'
-    new: '{"depends_on":["DEV-769"],"related":["DEV-769","DEV-880","DEV-777"]}'
+    new: 'added: {"related":["DEV-777"]}'
 - at: 2026-11-26T17:48:50.092491+00:00
   actor: claude
   changes:

@@ -165,8 +165,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872"]}'
+    new: 'added: {"related":["DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872"]}'
 - at: 2026-11-26T01:01:41.244943+00:00
   actor: claude
   changes:
@@ -187,43 +186,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the review of DEV-865.
-
-      - `crates/lotar-agent/src/services/agent_queue_service.rs:1391` `queue_file_path` and `:1405` `queue_hash` hash the tasks dir **as given**, not its absolute path. Every process that queues with `--tasks-dir .tasks` (or `LOTAR_TASKS_DIR=.tasks`), in any repo, shares one file.
-      - On this Mac: `~/Library/Caches/lotar/agent-queue/queue-b06823c0….json` has `"tasks_dir": ".tasks"` and 7 pending entries from two repos: DEV-850, DEV-849, DEV-848, DEV-827, DEV-872 (lotar) and STD-336, STD-359 (standards), queued 2026-11-24/25. `lotar agent queue` in the repos (absolute path) doesn't show them, so they wait with no worker.
-      - Repro: `lotar --tasks-dir .tasks agent queue` in any folder (for example a new scratch repo) lists those DEV/STD entries.
-      - Unknown: which caller queues with the relative path (an automation rule, a hook, a T3 thread). DEV-822 fixed the same relative path for `automation run`.
-
-      ## Done when
-
-      - [ ] The queue, worker lock and active-job paths come from the canonical absolute tasks dir, so `.tasks` and its absolute path give the same file
-      - [ ] Entries already in a relative-path queue file are not lost: moved to the right queue or reported (owner decides which)
-      - [ ] A test: queueing with `.tasks` from the repo root and listing with the absolute path show the same entries
-    new: |-
-      Found in the review of DEV-865.
-
-      - `crates/lotar-agent/src/services/agent_queue_service.rs:1391` `queue_file_path` and `:1405` `queue_hash` hash the tasks dir **as given**, not its absolute path. Every process that queues with `--tasks-dir .tasks` (or `LOTAR_TASKS_DIR=.tasks`), in any repo, shares one file.
-      - On this Mac: `~/Library/Caches/lotar/agent-queue/queue-b06823c0….json` has `"tasks_dir": ".tasks"` and 7 pending entries from two repos: DEV-850, DEV-849, DEV-848, DEV-827, DEV-872 (lotar) and STD-336, STD-359 (standards), queued 2026-11-24/25. `lotar agent queue` in the repos (absolute path) doesn't show them, so they wait with no worker.
-      - Repro: `lotar --tasks-dir .tasks agent queue` in any folder (for example a new scratch repo) lists those DEV/STD entries.
-      - Caller: lotar 0.15.6 and older passed `--tasks-dir .tasks` / `LOTAR_TASKS_DIR=.tasks` through unchanged (for example `.github/skills/lotar-dev-tracking/SKILL.md` tells agents to run `lotar --tasks-dir .tasks …`). DEV-822 (`87f6d2cf1`) made the CLI resolver absolute; this ticket makes the queue's own paths independent of how a caller spells the folder.
-
-      ## Done when
-
-      - [ ] The queue file, worker lock and memory-gate state paths are keyed by the canonical absolute tasks dir (as active-job and end-action paths already are), so `.tasks`, `./.tasks`, its absolute path and a symlinked spelling (`/tmp` vs `/private/tmp`) give the same file. A folder that doesn't exist yet is keyed by its absolute path (joined to the working folder).
-      - [ ] The queue file records that canonical path in `tasks_dir`.
-      - [ ] Entries already in a relative-path queue file are not lost: the old file stays untouched; what happens to its 7 entries is the owner's call in DEV-889 (tag owner). This ticket reports their current state there.
-      - [ ] A test: queueing with `.tasks` from the repo root and listing with the absolute path show the same entries.
+    new: +5 -4 lines
 - at: 2026-11-26T04:43:07.453286+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889"]}'
-- at: 2026-11-26T04:58:34.505827+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-889"]}'
 - at: 2026-11-26T04:58:48.249571+00:00
   actor: mallox
   changes:
@@ -237,24 +205,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898"]}'
-- at: 2026-11-26T13:56:56.499361+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-898"]}'
 - at: 2026-11-26T13:56:56.749798+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1"]}'
+    new: 'added: {"related":["DEV-837","TEST-1"]}'
 - at: 2026-11-26T14:32:16.003172+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897"]}'
+    new: 'added: {"related":["DEV-897"]}'
 - at: 2026-11-26T16:56:47.278239+00:00
   actor: claude
   changes:
@@ -268,24 +229,11 @@ history:
     new: Merging
   - field: assignee
     new: '@merge'
-- at: 2026-11-26T16:56:48.812217+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-26T19:16:45.814340+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T19:17:16.058521+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:17:16.453779+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883"]}'
+    new: 'added: {"related":["DEV-804","DEV-882","DEV-883"]}'
 - at: 2026-11-26T19:17:23.146809+00:00
   actor: claude
   changes:
@@ -296,38 +244,32 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878"]}'
+    new: 'added: {"related":["DEV-878"]}'
 - at: 2026-11-26T19:20:46.283845+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860"]}'
+    new: 'added: {"related":["DEV-860"]}'
 - at: 2026-11-26T19:32:47.927398+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860","DEV-786"]}'
+    new: 'added: {"related":["DEV-786"]}'
 - at: 2026-11-26T19:59:04.991951+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860","DEV-786"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860","DEV-786","DEV-840"]}'
+    new: 'added: {"related":["DEV-840"]}'
 - at: 2026-11-26T20:46:13.594672+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860","DEV-786","DEV-840"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860","DEV-786","DEV-840","DEV-904"]}'
+    new: 'added: {"related":["DEV-904"]}'
 - at: 2026-11-26T23:42:25.835369+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860","DEV-786","DEV-840","DEV-904"]}'
-    new: '{"related":["DEV-865","DEV-822","DEV-827","DEV-848","DEV-849","DEV-850","DEV-872","DEV-889","DEV-898","DEV-837","TEST-1","DEV-897","DEV-804","DEV-882","DEV-883","DEV-878","DEV-860","DEV-786","DEV-840","DEV-904","DEV-843"]}'
+    new: 'added: {"related":["DEV-843"]}'
 - at: 2026-11-27T03:17:48.851517+00:00
   actor: claude
   changes:

@@ -119,18 +119,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-941"]}'
-    new: '{"depends_on":["DEV-941"],"related":["DEV-941"]}'
+    new: 'added: {"depends_on":["DEV-941"]}'
 - at: 2026-11-27T22:42:44.345268+00:00
   actor: claude
   changes:
   - field: tags
     old: agent, backend
     new: agent, backend, waits
-- at: 2026-11-27T22:42:44.399107+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T22:42:54.789620+00:00
   actor: claude
   changes:
@@ -146,10 +141,6 @@ history:
   - field: tags
     old: agent, backend, waits
     new: agent, backend
-- at: 2026-11-27T22:50:53.335709+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T22:51:02.364649+00:00
   actor: claude
   changes:
@@ -159,10 +150,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-27T22:52:07.088711+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T22:52:13.766778+00:00
   actor: claude
   changes:
@@ -172,10 +159,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T22:58:49.683994+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T22:58:50.042975+00:00
   actor: claude
   changes:
@@ -186,8 +169,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-941"],"related":["DEV-941"]}'
-    new: '{"depends_on":["DEV-941"],"related":["DEV-941","DEV-943"]}'
+    new: 'added: {"related":["DEV-943"]}'
 - at: 2026-11-29T22:18:23.043370+00:00
   actor: claude
   changes:
@@ -197,5 +179,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-941"],"related":["DEV-941","DEV-943"]}'
-    new: '{"depends_on":["DEV-941"],"related":["DEV-941","DEV-943","DEV-940"]}'
+    new: 'added: {"related":["DEV-940"]}'

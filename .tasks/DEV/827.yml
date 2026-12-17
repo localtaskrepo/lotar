@@ -323,8 +323,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-819"]}'
+    new: 'added: {"related":["DEV-819"]}'
 - at: 2026-11-23T05:02:59.021207+00:00
   actor: claude
   changes:
@@ -347,10 +346,6 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-23T08:26:18.817426+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T09:30:44.197052+00:00
   actor: claude
   changes:
@@ -410,10 +405,6 @@ history:
   - field: tags
     old: job-paused
     new: job-paused, fix-retried
-- at: 2026-11-23T18:35:28.854970+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T18:35:46.939310+00:00
   actor: claude
   changes:
@@ -428,16 +419,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-23T18:35:50.341798+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T18:36:30.426190+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-819"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819"]}'
+    new: 'added: {"depends_on":["local:LOCA-601"]}'
 - at: 2026-11-23T18:36:30.883593+00:00
   actor: triage
   changes:
@@ -449,155 +435,27 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-11-23T18:36:52.690259+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-23T18:36:53.249224+00:00
   actor: triage
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-23T18:36:53.508425+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T18:36:56.511346+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:02:59.094996+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in DEV-819 (comment for STD-296, the standards reliability role): a memory hold leaves no record once it clears. Log its start and end (reason, since, until) in the server log ~/Library/Logs/lotar-services/<repo>.log.
-
-      Note: the hold is decided by whichever process calls memory_gate::check (lotar serve or the detached queue worker, whose stderr goes to /dev/null), so logging at the transition in check() reaches the server log only when serve sees it. Decide where the line is written.
-
-      Done when: a hold's start and end appear once each in the server log, with reason and times; covered by a test.
-    new: |-
-      Found in DEV-819 (comment for STD-296, the standards reliability role): a memory hold leaves no record once it clears. Log its start and end (reason, since, until) in the server log ~/Library/Logs/lotar-services/<repo>.log.
-
-      Note: the hold is decided by whichever process calls memory_gate::check (lotar serve or the detached queue worker, whose stderr goes to /dev/null), so logging at the transition in check() reaches the server log only when serve sees it. Decide where the line is written.
-
-      ## Decision
-
-      The line is written by `lotar serve`, whichever process decided the hold: `check()` keeps the last ended hold (reason, since, until) in the gate state file, and serve's 30 s background loop reads that file (no memory reading of its own) and writes each start and end to its stderr, which launchd sends to the server log.
-
-      ## Done when
-
-      - [ ] A hold that starts (in serve or the queue worker) gives one line in serve's log: `memory hold started: <reason>, since <time>`.
-      - [ ] Its end gives one line: `memory hold ended: <reason>, since <time>, until <time>`. The reason is the last short-of-memory reason, not the "memory is normal again" settle text.
-      - [ ] A hold that starts and ends between two of serve's reads still gives both lines, once each.
-      - [ ] A failed reading ends a hold too: it is logged as ended with the time of that reading.
-      - [ ] Serve started during a hold logs its start once; an ended hold from before serve started is not logged again.
-      - [ ] Gate disabled: no lines. A missing or unreadable state file: no lines, no error.
-      - [ ] Covered by unit tests in `memory_gate.rs`.
+    new: +13 -1 lines
 - at: 2026-11-24T16:02:59.273533+00:00
   actor: claude
   changes:
   - field: status
     old: Blocked
     new: InProgress
-- at: 2026-11-24T16:30:24.615001+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:30:26.710915+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:30:27.818501+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:30:33.383495+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:30:34.554522+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:30:36.475696+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:33:13.652708+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:33:15.169550+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:53:53.763060+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:02:29.522972+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:02:29.777392+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:02:30.073344+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:04:25.405239+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:12:45.054533+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:12:53.389355+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:24:50.065198+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T17:24:50.324519+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-819"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791"]}'
-- at: 2026-11-24T17:24:50.536146+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:26:06.379047+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:27:16.636289+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:27:18.479436+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:27:26.280234+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:33:01.228611+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:33:05.675055+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-791"]}'
 - at: 2026-11-24T18:39:39.713507+00:00
   actor: claude
   changes:
@@ -611,10 +469,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-24T18:56:38.499711+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:05:12.547736+00:00
   actor: claude
   changes:
@@ -634,14 +488,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-24T20:05:16.082364+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:14:38.069935+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:24:39.809685+00:00
   actor: mallox
   changes:
@@ -651,10 +497,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-25T12:22:09.111917+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:22:09.898887+00:00
   actor: mallox
   changes:
@@ -668,44 +510,37 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837"]}'
+    new: 'added: {"related":["DEV-837"]}'
 - at: 2026-11-25T12:38:50.297397+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833"]}'
+    new: 'added: {"related":["DEV-833"]}'
 - at: 2026-11-25T19:54:54.340158+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876"]}'
+    new: 'added: {"related":["DEV-876"]}'
 - at: 2026-11-25T22:11:53.448580+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876","DEV-882"]}'
+    new: 'added: {"related":["DEV-882"]}'
 - at: 2026-11-26T00:50:01.886253+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876","DEV-882"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876","DEV-882","DEV-860"]}'
+    new: 'added: {"related":["DEV-860"]}'
 - at: 2026-11-26T01:01:40.645617+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876","DEV-882","DEV-860"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876","DEV-882","DEV-860","DEV-887"]}'
+    new: 'added: {"related":["DEV-887"]}'
 - at: 2026-11-26T03:32:05.949974+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876","DEV-882","DEV-860","DEV-887"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-819","DEV-791","DEV-837","DEV-833","DEV-876","DEV-882","DEV-860","DEV-887","DEV-889"]}'
+    new: 'added: {"related":["DEV-889"]}'
 - at: 2026-11-26T17:48:48.916104+00:00
   actor: claude
   changes:

@@ -293,114 +293,17 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
-
-      1. automation: "Live step incomplete. Main must be pushed before delivery…"
-      2. automation: open question "Recheck now or leave the ticket open?"
-      3. triage: "Answer: live-retry (Retry the live step)"
-      4. automation: "The @fix job waits for its open prerequisites: QIS-230."
-
-      Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
-
-      **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
-
-      **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
-
-      Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
-    new: |-
-      **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
-
-      1. automation: "Live step incomplete. Main must be pushed before delivery…"
-      2. automation: open question "Recheck now or leave the ticket open?"
-      3. triage: "Answer: live-retry (Retry the live step)"
-      4. automation: "The @fix job waits for its open prerequisites: QIS-230."
-
-      Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
-
-      **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
-
-      **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
-
-      Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
-
-      ## Done when
-
-      The re-ask and triage's `live-retry` answers come from `scripts/live.ts` and `scripts/repos.ts` in standards: [STD-533](https://standards.pyxzl.net/task/STD-533) fixes them (the sweep skips a live-pending ticket with open prerequisites; live.ts asks once per unchanged failure or carry stop), checked by STD-535. This ticket covers lotar's own comments in the loop ("The @fix job waits for its open prerequisites", "Automation rule '…' told no agent on … yet").
-
-      - [ ] A comment lotar's automation writes itself (author `automation`: rules, dependency check, agent-job notes) is not added again when the ticket has the same text from `automation` within the last 24 hours, not deleted. Nothing is written then: no comment, no history entry, no modified time.
-      - [ ] Different text, a deleted earlier copy, or an earlier copy older than 24 hours: the comment is added as before.
-      - [ ] Comments from people and agents, and `lotar comment` run by scripts with reporter `automation` (live.ts, repos.ts), are never skipped: those scripts dedupe their own questions (STD-533) and read the comment before a question.
-      - [ ] Questions, answers, reviews and reports are never skipped.
-      - [ ] A failure to read the ticket for the check doesn't drop the comment: it is written.
-      - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
+    new: +11 -0 lines
 - at: 2026-12-03T14:22:10.966550+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["standards:STD-533"]}'
+    new: 'added: {"related":["standards:STD-533"]}'
 - at: 2026-12-03T14:31:23.929939+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
-
-      1. automation: "Live step incomplete. Main must be pushed before delivery…"
-      2. automation: open question "Recheck now or leave the ticket open?"
-      3. triage: "Answer: live-retry (Retry the live step)"
-      4. automation: "The @fix job waits for its open prerequisites: QIS-230."
-
-      Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
-
-      **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
-
-      **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
-
-      Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
-
-      ## Done when
-
-      The re-ask and triage's `live-retry` answers come from `scripts/live.ts` and `scripts/repos.ts` in standards: [STD-533](https://standards.pyxzl.net/task/STD-533) fixes them (the sweep skips a live-pending ticket with open prerequisites; live.ts asks once per unchanged failure or carry stop), checked by STD-535. This ticket covers lotar's own comments in the loop ("The @fix job waits for its open prerequisites", "Automation rule '…' told no agent on … yet").
-
-      - [ ] A comment lotar's automation writes itself (author `automation`: rules, dependency check, agent-job notes) is not added again when the ticket has the same text from `automation` within the last 24 hours, not deleted. Nothing is written then: no comment, no history entry, no modified time.
-      - [ ] Different text, a deleted earlier copy, or an earlier copy older than 24 hours: the comment is added as before.
-      - [ ] Comments from people and agents, and `lotar comment` run by scripts with reporter `automation` (live.ts, repos.ts), are never skipped: those scripts dedupe their own questions (STD-533) and read the comment before a question.
-      - [ ] Questions, answers, reviews and reports are never skipped.
-      - [ ] A failure to read the ticket for the check doesn't drop the comment: it is written.
-      - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
-    new: |-
-      **Found** by claude (QIS-277 merge job), 2026-12-03. [QIS-254](https://qis.pyxzl.net/task/QIS-254) (Blocked, waits for QIS-230) collects about 4 comments every ~5 minutes in a cycle:
-
-      1. automation: "Live step incomplete. Main must be pushed before delivery…"
-      2. automation: open question "Recheck now or leave the ticket open?"
-      3. triage: "Answer: live-retry (Retry the live step)"
-      4. automation: "The @fix job waits for its open prerequisites: QIS-230."
-
-      Then the cycle starts again. The ticket has 238 automation and 76 triage comments; `.tasks/QIS/254.yml` is 365 KB. quarter-inch-studio's gate refuses files over 256 KB, so lotar's merge of QIS-277 couldn't amend the `.tasks` changes, and every later commit that includes 254.yml will fail the same way.
-
-      **Check:** `lotar show QIS-254 --brief --tasks-dir ~/Development/quarter-inch-studio/.tasks | tail` shows new comments from this cycle.
-
-      **Done when:** triage doesn't auto-answer `live-retry` again when nothing has changed since the last failed live step (here, main still unpushed and the ticket blocked by a prerequisite), and repeated identical automation comments are coalesced so a ticket file can't grow without limit.
-
-      Side finding: in a QIS agent job, `lotar add --project DEV` without `--tasks-dir` followed `LOTAR_TASKS_DIR` and created `.tasks/DEV/` in quarter-inch-studio (removed by hand).
-
-      ## Done when
-
-      The re-ask and triage's `live-retry` answers come from `scripts/live.ts` and `scripts/repos.ts` in standards: [STD-533](https://standards.pyxzl.net/task/STD-533) fixes them (the sweep skips a live-pending ticket with open prerequisites; live.ts asks once per unchanged failure or carry stop), checked by STD-535. This ticket covers lotar's own comments in the loop ("The @fix job waits for its open prerequisites", "Automation rule '…' told no agent on … yet").
-
-      - [ ] A comment lotar's automation writes itself (author `automation`: rules, dependency check, agent-job notes) is not added again when the ticket has the same text from `automation` within the last 24 hours, not deleted. Nothing is written then: no comment, no history entry, no modified time.
-      - [ ] Different text, a deleted earlier copy, or an earlier copy older than 24 hours: the comment is added as before.
-      - [ ] Comments from people and agents, and `lotar comment` run by scripts with reporter `automation` (live.ts, repos.ts), are never skipped: those scripts dedupe their own questions (STD-533) and read the comment before a question.
-      - [ ] Questions, answers, reviews and reports are never skipped.
-      - [ ] The check runs under the task lock with the write; an earlier copy whose date doesn't parse doesn't count, so the comment is written.
-      - [ ] `docs/help/automation.md` says so under the `comment` action.
-      - [ ] A test in lotar-tasks covers repeat, different text, older than 24 h and a non-automation author.
-- at: 2026-12-03T14:31:35.941446+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +2 -1 lines
 - at: 2026-12-03T14:31:51.425265+00:00
   actor: mallox
   changes:
@@ -410,16 +313,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T14:39:25.574179+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T14:39:25.970529+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-533"]}'
-    new: '{"related":["standards:STD-533","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-12-03T14:39:30.182633+00:00
   actor: codex
   changes:
@@ -441,16 +339,11 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-12-03T14:41:28.038650+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T14:41:28.545913+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-533","DEV-797"]}'
-    new: '{"related":["standards:STD-533","DEV-797","DEV-89"]}'
+    new: 'added: {"related":["DEV-89"]}'
 - at: 2026-12-03T14:41:39.843497+00:00
   actor: mallox
   changes:
@@ -460,10 +353,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T14:50:29.450971+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T14:50:36.675480+00:00
   actor: mallox
   changes:
@@ -473,20 +362,11 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-03T15:29:44.637595+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T15:29:45.246419+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-533","DEV-797","DEV-89"]}'
-    new: '{"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
-- at: 2026-12-03T15:52:55.837966+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1001"]}'
 - at: 2026-12-03T15:53:03.599318+00:00
   actor: mallox
   changes:
@@ -497,12 +377,7 @@ history:
   actor: automation
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
-    new: '{"depends_on":["DEV-960"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
-- at: 2026-12-03T15:55:29.316248+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"depends_on":["DEV-960"]}'
 - at: 2026-12-03T16:55:52.972853+00:00
   actor: claude
   changes:
@@ -512,42 +387,32 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-960"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
-    new: '{"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+    old: 'removed: {"depends_on":["DEV-960"]}'
 - at: 2026-12-03T16:55:57.101495+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
-    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
+    new: 'added: {"depends_on":["DEV-1026"]}'
 - at: 2026-12-03T16:56:11.364676+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001"]}'
-    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960"]}'
+    new: 'added: {"related":["DEV-960"]}'
 - at: 2026-12-03T17:04:58.369034+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960"]}'
-    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949"]}'
+    new: 'added: {"related":["DEV-949"]}'
 - at: 2026-12-03T19:26:16.392344+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949"]}'
-    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027"]}'
+    new: 'added: {"related":["DEV-1027"]}'
 - at: 2026-12-04T23:26:52.601798+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027"]}'
-    new: '{"depends_on":["DEV-1026"],"related":["standards:STD-533","DEV-797","DEV-89","DEV-1001","DEV-960","DEV-949","DEV-1027","DEV-1036"]}'
-- at: 2026-12-05T02:31:37.052163+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1036"]}'
 - at: 2026-12-05T02:31:37.211805+00:00
   actor: automation
   changes:

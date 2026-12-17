@@ -56,26 +56,22 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-3"]}'
+    new: 'added: {"related":["DEV-3"]}'
 - at: 2026-10-28T19:10:45.333773+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3"]}'
-    new: '{"related":["DEV-3","DEV-5"]}'
+    new: 'added: {"related":["DEV-5"]}'
 - at: 2026-10-28T19:10:45.490880+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3","DEV-5"]}'
-    new: '{"related":["DEV-3","DEV-5","DEV-13"]}'
+    new: 'added: {"related":["DEV-13"]}'
 - at: 2026-10-28T19:10:45.640397+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3","DEV-5","DEV-13"]}'
-    new: '{"related":["DEV-3","DEV-5","DEV-13","DEV-57"]}'
+    new: 'added: {"related":["DEV-57"]}'
 - at: 2026-10-28T19:12:21.061894+00:00
   actor: mallox
   changes:
@@ -84,39 +80,24 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-28T19:12:39.798631+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-28T19:33:06.554724+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-28T19:33:06.589854+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-28T19:49:22.477878+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-28T19:50:01.672464+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3","DEV-5","DEV-13","DEV-57"]}'
-    new: '{"related":["DEV-3","DEV-5","DEV-13","DEV-57","DEV-231"]}'
+    new: 'added: {"related":["DEV-231"]}'
 - at: 2026-10-31T22:06:36.607217+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3","DEV-5","DEV-13","DEV-57","DEV-231"]}'
-    new: '{"related":["DEV-3","DEV-5","DEV-13","DEV-57","DEV-231","DEV-275"]}'
+    new: 'added: {"related":["DEV-275"]}'
 - at: 2026-10-31T22:06:36.774890+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3","DEV-5","DEV-13","DEV-57","DEV-231","DEV-275"]}'
-    new: '{"related":["DEV-3","DEV-5","DEV-13","DEV-57","DEV-231","DEV-275","DEV-276"]}'
+    new: 'added: {"related":["DEV-276"]}'

@@ -26,12 +26,7 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-231"]}'
-- at: 2026-10-28T20:49:54.059934+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-231"]}'
 - at: 2026-10-28T20:49:54.088756+00:00
   actor: mallox
   changes:

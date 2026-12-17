@@ -119,10 +119,6 @@ history:
   - field: tags
     old: ''
     new: small-diff
-- at: 2026-11-26T17:33:52.869496+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:34:03.862435+00:00
   actor: claude
   changes:
@@ -132,10 +128,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light'
-- at: 2026-11-26T20:27:54.954231+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:27:57.291458+00:00
   actor: claude
   changes:
@@ -145,10 +137,6 @@ history:
   - field: assignee
     old: '@review-light'
     new: '@merge'
-- at: 2026-11-26T21:46:38.140378+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T21:46:38.434203+00:00
   actor: claude
   changes:
@@ -159,8 +147,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-884"]}'
-    new: '{"related":["DEV-884","DEV-877"]}'
+    new: 'added: {"related":["DEV-877"]}'
 - at: 2026-11-27T03:17:49.238626+00:00
   actor: claude
   changes:

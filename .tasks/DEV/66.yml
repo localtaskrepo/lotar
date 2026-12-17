@@ -87,18 +87,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-09-13T16:37:16.547997+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T16:59:34.436340+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T16:59:43.091973+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-13T16:59:43.114501+00:00
   actor: mallox
   changes:
@@ -111,18 +99,6 @@ history:
   - field: status
     old: Done
     new: InProgress
-- at: 2026-09-13T17:00:24.776320+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T17:21:12.765618+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-13T17:32:51.702652+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-13T17:32:56.224543+00:00
   actor: mallox
   changes:

@@ -290,8 +290,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-728","DEV-729"]}'
+    new: 'added: {"related":["DEV-728","DEV-729"]}'
 - at: 2026-11-20T13:25:14.504390+00:00
   actor: claude
   changes:
@@ -312,18 +311,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-728","DEV-729"]}'
-    new: '{"related":["DEV-728","DEV-729","DEV-731"]}'
-- at: 2026-11-20T13:33:48.900923+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-731"]}'
 - at: 2026-11-20T13:33:49.177447+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-728","DEV-729","DEV-731"]}'
-    new: '{"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727"]}'
+    new: 'added: {"related":["DEV-726","DEV-727"]}'
 - at: 2026-11-20T13:34:09.290485+00:00
   actor: claude
   changes:
@@ -333,23 +326,11 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-11-20T13:34:09.676489+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:34:11.539791+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4c9ee95b11482e04538814920039b5a4ee670172959192857a1c0ac8a2c917ef
-- at: 2026-11-20T13:39:33.578299+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-20T13:43:52.470686+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:44:00.242516+00:00
   actor: claude
   changes:
@@ -368,14 +349,6 @@ history:
   - field: assignee
     old: '@review-claude'
     new: mallox
-- at: 2026-11-20T13:44:03.945454+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-20T13:44:32.514816+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:44:32.514932+00:00
   actor: triage
   changes:
@@ -399,10 +372,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A29cd25318129945bdcdb838aebbbe9efa36ec5e84df2adbdfd848517aaa3b861
-- at: 2026-11-20T13:45:10.856862+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:45:18.912146+00:00
   actor: claude
   changes:
@@ -412,10 +381,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-20T13:45:19.198255+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:45:21.986914+00:00
   actor: claude
   changes:
@@ -425,46 +390,28 @@ history:
   - field: assignee
     old: '@review'
     new: mallox
-- at: 2026-11-20T13:45:22.100307+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:45:47.485752+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727"]}'
-    new: '{"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732"]}'
+    new: 'added: {"related":["DEV-732"]}'
 - at: 2026-11-20T13:45:53.801791+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732"]}'
-    new: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732"]}'
+    new: 'added: {"depends_on":["DEV-732"]}'
 - at: 2026-11-20T13:45:54.254720+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-11-20T13:45:56.139933+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:45:56.594352+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-20T13:45:56.815565+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-20T13:45:57.851466+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:46:00.671365+00:00
   actor: triage
   changes:
@@ -474,8 +421,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732"]}'
-    new: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732","DEV-710"]}'
+    new: 'added: {"related":["DEV-710"]}'
 - at: 2026-11-20T21:09:29.775751+00:00
   actor: claude
   changes:
@@ -492,10 +438,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7dd037d69ba738791fceb2aa7a80bfd9fc76444913ecb86794bdc0e232b2529a
-- at: 2026-11-20T21:37:34.740774+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T21:37:53.539670+00:00
   actor: claude
   changes:
@@ -505,16 +447,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-20T22:04:29.151191+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T22:04:30.050325+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732","DEV-710"]}'
-    new: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732","DEV-710","DEV-711","DEV-733"]}'
+    new: 'added: {"related":["DEV-711","DEV-733"]}'
 - at: 2026-11-20T22:04:39.804097+00:00
   actor: claude
   changes:
@@ -524,10 +461,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-20T22:51:23.809964+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T23:17:07.730146+00:00
   actor: claude
   changes:
@@ -541,14 +474,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732","DEV-710","DEV-711","DEV-733"]}'
-    new: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732","DEV-710","DEV-711","DEV-733","DEV-740"]}'
+    new: 'added: {"related":["DEV-740"]}'
 - at: 2026-11-21T01:02:44.018001+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732","DEV-710","DEV-711","DEV-733","DEV-740"]}'
-    new: '{"depends_on":["DEV-732"],"related":["DEV-728","DEV-729","DEV-731","DEV-726","DEV-727","DEV-732","DEV-710","DEV-711","DEV-733","DEV-740","DEV-744"]}'
+    new: 'added: {"related":["DEV-744"]}'
 - at: 2026-11-21T21:12:04.998271+00:00
   actor: claude
   changes:

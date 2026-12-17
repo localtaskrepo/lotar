@@ -128,35 +128,13 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found reviewing DEV-1052: `taker_alive` (`crates/lotar-agent/src/services/agent_queue_service.rs`) compares the stored `taken_started` with `process_started(pid)` for exact equality. On Linux sysinfo 0.40 computes a process's start time as `btime` from `/proc/stat` plus its start ticks. The kernel shifts `btime` when the wall clock is stepped, for example the first NTP sync on a machine without a real-time clock. After such a step a live worker's start time reads differently, so `restore_taken` treats its pid as reused. An entry it took whose job hasn't registered yet (`taken_over` doesn't catch it) is queued again and can start twice. macOS (`pbi_start_tvsec`) and Windows (creation time) store a fixed start time and aren't affected.
-
-      Check: on Linux, a taken entry whose `taken_started` differs from the live taker's start time by a second or two stays taken.
-
-      Done: compare the start times with a small tolerance (a few seconds), or use a value that doesn't move with the clock (Linux: `start_time_raw` ticks since boot plus the boot id), with a test.
-    new: |-
-      Found reviewing DEV-1052: `taker_alive` (`crates/lotar-agent/src/services/agent_queue_service.rs`) compares the stored `taken_started` with `process_started(pid)` for exact equality. On Linux sysinfo 0.40 computes a process's start time as `btime` from `/proc/stat` plus its start ticks. The kernel shifts `btime` when the wall clock is stepped, for example the first NTP sync on a machine without a real-time clock. After such a step a live worker's start time reads differently, so `restore_taken` treats its pid as reused. An entry it took whose job hasn't registered yet (`taken_over` doesn't catch it) is queued again and can start twice. macOS (`pbi_start_tvsec`) and Windows (creation time) store a fixed start time and aren't affected.
-
-      Check: on Linux, a taken entry whose `taken_started` differs from the live taker's start time by a second or two stays taken.
-
-      Done: compare the start times with a small tolerance (a few seconds), or use a value that doesn't move with the clock (Linux: `start_time_raw` ticks since boot plus the boot id), with a test.
-
-      ## Done when
-
-      - [ ] `taker_alive` treats a live pid whose start time is within 5 seconds of `taken_started` (either direction) as the worker: its taken entry stays taken (ticket: "compare the start times with a small tolerance (a few seconds)").
-      - [ ] A live pid whose start time differs by more than 5 seconds is still another process: the entry is queued again, as in DEV-1052.
-      - [ ] Unchanged: no stored start time, or a start time that can't be read, counts as the same worker; a gone pid is gone.
-      - [ ] A unit test in `agent_queue_service.rs` covers 2 s off (stays taken) and an hour off (queued again).
+    new: +7 -0 lines
 - at: 2026-12-07T00:14:25.098657+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: small-diff
-- at: 2026-12-07T00:14:25.250176+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:14:34.888843+00:00
   actor: mallox
   changes:
@@ -166,10 +144,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
-- at: 2026-12-07T00:23:58.084005+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:23:58.264619+00:00
   actor: claude
   changes:
@@ -188,10 +162,6 @@ history:
   - field: tags
     old: small-diff, review-passed
     new: small-diff
-- at: 2026-12-07T00:33:12.156880+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:33:13.566203+00:00
   actor: mallox
   changes:
@@ -203,10 +173,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-07T00:39:37.194291+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:58.159670+00:00
   actor: claude
   changes:

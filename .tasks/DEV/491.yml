@@ -117,8 +117,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-466"]}'
+    new: 'added: {"related":["DEV-466"]}'
 - at: 2026-11-13T21:14:16.371385+00:00
   actor: claude
   changes:
@@ -128,8 +127,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-466"]}'
-    new: '{"related":["DEV-466","DEV-488"]}'
+    new: 'added: {"related":["DEV-488"]}'
 - at: 2026-11-13T21:14:38.005290+00:00
   actor: claude
   changes:
@@ -150,16 +148,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-466","DEV-488"]}'
-    new: '{"related":["DEV-466","DEV-488","DEV-481"]}'
-- at: 2026-11-13T21:26:16.645800+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-13T21:26:22.453230+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-481"]}'
 - at: 2026-11-13T21:26:33.936170+00:00
   actor: claude
   changes:
@@ -174,10 +163,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A21fa2849-92d7-4f93-9879-7c64d33c8264
-- at: 2026-11-13T21:34:09.023512+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-13T21:34:12.814812+00:00
   actor: codex
   changes:
@@ -264,10 +249,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:after-dark-390.7c6fd4316b21212716e99d9ff45a02f4.png
-- at: 2026-11-13T21:59:55.089216+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T22:00:03.170987+00:00
   actor: claude
   changes:
@@ -282,10 +263,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A9559ba6f-c815-48a4-8bfa-0d77fa0f6e79
-- at: 2026-11-13T22:04:13.391878+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-13T22:04:13.503476+00:00
   actor: codex
   changes:
@@ -304,40 +281,21 @@ history:
   - field: tags
     old: web-ui, light, review-returned, review-blocked
     new: web-ui, light, review-returned
-- at: 2026-11-13T22:04:18.537805+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-13T22:41:10.737531+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-466","DEV-488","DEV-481"]}'
-    new: '{"related":["DEV-466","DEV-488","DEV-481","DEV-502"]}'
-- at: 2026-11-13T23:10:37.705620+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-502"]}'
 - at: 2026-11-13T23:17:18.805630+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-466","DEV-488","DEV-481","DEV-502"]}'
-    new: '{"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489"]}'
+    new: 'added: {"related":["DEV-489"]}'
 - at: 2026-11-13T23:17:19.185665+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489"]}'
-    new: '{"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490"]}'
-- at: 2026-11-13T23:17:19.484735+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-14T04:16:19.482694+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-490"]}'
 - at: 2026-11-14T04:16:20.179388+00:00
   actor: mallox
   changes:
@@ -350,10 +308,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-14T04:16:44.545735+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:16:48.196085+00:00
   actor: mallox
   changes:
@@ -367,14 +321,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490"]}'
-    new: '{"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490","DEV-513"]}'
+    new: 'added: {"related":["DEV-513"]}'
 - at: 2026-11-14T04:17:30.869763+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490","DEV-513"]}'
-    new: '{"blocks":["DEV-513"],"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490","DEV-513"]}'
+    new: 'added: {"blocks":["DEV-513"]}'
 - at: 2026-11-14T04:17:31.939512+00:00
   actor: claude
   changes:
@@ -394,20 +346,12 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-14T04:19:54.739398+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:20:04.090789+00:00
   actor: mallox
   changes:
   - field: tags
     old: web-ui, light, review-returned
     new: web-ui, light, review-returned, merge-retried
-- at: 2026-11-14T04:20:04.122083+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:20:04.240189+00:00
   actor: mallox
   changes:
@@ -417,10 +361,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-14T04:20:31.944869+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:20:32.392646+00:00
   actor: triage
   changes:
@@ -433,10 +373,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-14T04:26:22.024454+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:26:27.859974+00:00
   actor: mallox
   changes:
@@ -460,10 +396,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-14T04:46:42.028646+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:47:18.491167+00:00
   actor: mallox
   changes:
@@ -477,11 +409,9 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-513"],"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490","DEV-513"]}'
-    new: '{"blocks":["DEV-513"],"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490","DEV-513","DEV-503"]}'
+    new: 'added: {"related":["DEV-503"]}'
 - at: 2026-11-14T18:05:21.752437+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-513"],"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490","DEV-513","DEV-503"]}'
-    new: '{"blocks":["DEV-513"],"related":["DEV-466","DEV-488","DEV-481","DEV-502","DEV-489","DEV-490","DEV-513","DEV-503","DEV-532"]}'
+    new: 'added: {"related":["DEV-532"]}'

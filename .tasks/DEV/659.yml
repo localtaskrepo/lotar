@@ -97,8 +97,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-638"]}'
+    new: 'added: {"related":["DEV-638"]}'
 - at: 2026-11-17T16:11:25.331163+00:00
   actor: claude
   changes:
@@ -115,10 +114,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa7a1176a-a3a0-44f3-92e1-99a436b78b87
-- at: 2026-11-17T16:31:50.790560+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T16:32:00.326613+00:00
   actor: claude
   changes:
@@ -133,20 +128,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2d115a50-4496-49e3-a2d1-67ad933d71ae
-- at: 2026-11-17T16:38:51.362651+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T16:39:09.406492+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T16:39:10.243055+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-638"]}'
-    new: '{"related":["DEV-638","DEV-314"]}'
+    new: 'added: {"related":["DEV-314"]}'
 - at: 2026-11-17T16:39:22.260635+00:00
   actor: claude
   changes:
@@ -156,16 +142,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-17T16:53:03.705974+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T16:53:04.071430+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-638","DEV-314"]}'
-    new: '{"related":["DEV-638","DEV-314","DEV-629","DEV-660"]}'
+    new: 'added: {"related":["DEV-629","DEV-660"]}'
 - at: 2026-11-17T16:53:12.235683+00:00
   actor: claude
   changes:

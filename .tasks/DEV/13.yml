@@ -5,12 +5,14 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.762443+00:00
-modified: 2026-10-31T22:06:39.356378+00:00
+modified: 2026-12-17T14:29:31.669134+00:00
 relationships:
   related:
   - DEV-3
   - DEV-230
   - DEV-293
+  - DEV-57
+  - DEV-75
 comments:
 - date: 2026-09-06T11:21:52.663730+00:00
   text: 'Backlog reconciliation: Remains Todo: stats commands expose related aggregation, but TaskSearchArgs has no list group-by/sum flags. Define supported grouping fields, sum/effort units and JSON output. DEV-57/75 should not silently treat this feature as implemented by query cleanup.'
@@ -26,41 +28,21 @@ description: |-
   Migrated checklist requirements:
   Add list --group-by for top-level and custom fields and --sum for numeric fields, separately and together. Include per-group and grand totals; define effort-unit handling, missing/nonnumeric values and machine-readable output. Existing stats commands and DEV-57 query parity do not implement these list flags.
 history:
-- at: 2026-09-06T11:21:52.663730+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:53.965208+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Add list --group-by for top-level and custom fields and --sum for numeric fields, separately and together. Include per-group and grand totals; define effort-unit handling, missing/nonnumeric values and machine-readable output. Existing stats commands and DEV-57 query parity do not implement these list flags.
-- at: 2026-09-06T13:12:53.975956+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-28T02:09:47.191726+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-28T02:12:40.843092+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-3"]}'
+    new: 'added: {"related":["DEV-3"]}'
 - at: 2026-10-28T19:10:45.490052+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3"]}'
-    new: '{"related":["DEV-3","DEV-230"]}'
-- at: 2026-10-28T23:50:45.732962+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-230"]}'
 - at: 2026-10-28T23:50:45.754100+00:00
   actor: mallox
   changes:
@@ -73,5 +55,9 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3","DEV-230"]}'
-    new: '{"related":["DEV-3","DEV-230","DEV-293"]}'
+    new: 'added: {"related":["DEV-293"]}'
+- at: 2026-12-17T14:29:31.669134+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-57","DEV-75"]}'

@@ -209,34 +209,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-626 review (2026-11-16).
-
-      ## Found
-      - `crates/lotar-lib/src/services/agent_job_service/resumed.rs:169` drops a thread that waits for an answer (`pendingRequestCount > 0`) from the list, and then takes over the next running thread of the ticket.
-      - DEV-600 says a waiting thread holds the ticket: no other job on the ticket starts. With two resumed threads (the newer one waiting, an older one running), lotar takes the older one over beside the waiting one.
-
-      ## Done when
-      - [ ] A ticket whose resumed threads include one that waits for an answer takes over none of them; the others get the "stop it in T3 Code" comment, once per run.
-      - [ ] A test with the fake t3 in `tests/dev626_resumed_t3_threads_test.rs`.
-    new: |-
-      Found in the DEV-626 review (2026-11-16).
-
-      ## Found
-      - `crates/lotar-lib/src/services/agent_job_service/resumed.rs:169` (branch `agent/DEV-626`, not on main yet) drops a thread that waits for an answer (`pendingRequestCount > 0`) from the list, and then takes over the next running thread of the ticket.
-      - DEV-600 says a waiting thread holds the ticket: no other job on the ticket starts. With two resumed threads (the newer one waiting, an older one running), lotar takes the older one over beside the waiting one.
-
-      ## Done when
-      - [ ] A ticket whose resumed threads include one that waits for an answer (`t3 thread show` has `pendingRequestCount > 0`, or `t3 thread list` lists it as `waiting`) takes over none of them, whether the waiting one is the newest or an older one.
-      - [ ] Each of its other running threads gets one comment per thread run that names it and the waiting thread and says to stop it in T3 Code; a second look at the same run adds no comment.
-      - [ ] The waiting thread itself gets no comment and keeps the ticket's assignee, as in DEV-626.
-      - [ ] When `t3 thread show` fails for a thread, it counts as not waiting (as before); the next look asks again.
-      - [ ] Unchanged: no waiting thread → the newest job's thread is taken over (DEV-626); a queued entry or a done ticket → nothing happens.
-      - [ ] A test with the fake t3 in `tests/dev626_resumed_t3_threads_test.rs`: newer thread waits, older one runs → no job, one comment on the older thread, none after a second look.
-- at: 2026-11-17T02:52:38.519606+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +7 -3 lines
 - at: 2026-11-17T02:54:53.532980+00:00
   actor: mallox
   changes:
@@ -246,25 +219,16 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-17T02:54:54.270176+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:19:51.956014+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ac88a9490-deab-4292-aa6e-550801b0d77f
-- at: 2026-11-17T03:20:14.222041+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:20:14.378851+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-626","DEV-600"]}'
-    new: '{"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640"]}'
+    new: 'added: {"related":["DEV-613","DEV-633","DEV-640"]}'
 - at: 2026-11-17T03:20:31.151051+00:00
   actor: mallox
   changes:
@@ -283,12 +247,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640"]}'
-    new: '{"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648"]}'
-- at: 2026-11-17T03:35:12.627325+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-648"]}'
 - at: 2026-11-17T03:37:43.755477+00:00
   actor: mallox
   changes:
@@ -302,41 +261,24 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648"]}'
-    new: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648"]}'
+    new: 'added: {"depends_on":["DEV-626"]}'
 - at: 2026-11-17T03:39:43.901022+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-11-17T03:39:47.153345+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:39:49.243646+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-17T03:39:50.071250+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-17T03:39:51.235735+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:40:04.239325+00:00
   actor: triage
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-11-17T04:29:55.329723+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T04:33:45.254709+00:00
   actor: mallox
   changes:
@@ -353,10 +295,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A390fff61-8b3b-4374-958b-bd3219f8db8f
-- at: 2026-11-17T05:02:47.974285+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T05:02:55.753190+00:00
   actor: mallox
   changes:
@@ -371,16 +309,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ae30cde7b-bee5-4d2e-9e5e-e970f07ea139
-- at: 2026-11-17T05:15:45.009243+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T05:15:45.395337+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648"]}'
-    new: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630"]}'
+    new: 'added: {"related":["DEV-630"]}'
 - at: 2026-11-17T05:16:05.584761+00:00
   actor: mallox
   changes:
@@ -394,18 +327,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630"]}'
-    new: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630","DEV-649"]}'
-- at: 2026-11-17T06:01:08.644041+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-649"]}'
 - at: 2026-11-17T06:01:09.311155+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630","DEV-649"]}'
-    new: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630","DEV-649","DEV-647"]}'
+    new: 'added: {"related":["DEV-647"]}'
 - at: 2026-11-17T06:01:25.542667+00:00
   actor: mallox
   changes:
@@ -424,11 +351,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630","DEV-649","DEV-647"]}'
-    new: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630","DEV-649","DEV-647","DEV-646"]}'
+    new: 'added: {"related":["DEV-646"]}'
 - at: 2026-11-17T09:13:31.176987+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630","DEV-649","DEV-647","DEV-646"]}'
-    new: '{"depends_on":["DEV-626"],"related":["DEV-626","DEV-600","DEV-613","DEV-633","DEV-640","DEV-648","DEV-630","DEV-649","DEV-647","DEV-646","DEV-628"]}'
+    new: 'added: {"related":["DEV-628"]}'

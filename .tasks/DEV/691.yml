@@ -100,32 +100,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the review of DEV-684 (harnessmux `65a95a0`).
-
-      - `LAST_PARAGRAPH_FAILURES` (`src/acp_map.rs:84-89`) has four of Codex's error texts. codex 0.169.0's binary has more that codex-acp sends the same way (text chunk, then `end_turn`): "Policy-restricted capacity is unavailable. Please try again later." and "Flex capacity unavailable…".
-      - The check reads the last paragraph of the whole turn's text (`turn.reply`, all message chunks joined without separators, `src/backend/acp.rs:240`). If an earlier Codex message doesn't end in a blank line, the error chunk is glued onto it and the check misses it. Not seen in a real run yet: in acpx #850 the turn had no earlier message.
-
-      Done when: both texts fail the turn, and an error chunk after an earlier message without a trailing blank line fails it too, each with a test.
-    new: |-
-      Found in the review of DEV-684 (harnessmux `65a95a0`).
-
-      - `LAST_PARAGRAPH_FAILURES` (`src/acp_map.rs:84-89`) has four of Codex's error texts. codex 0.169.0's binary has more that codex-acp sends the same way (text chunk, then `end_turn`): "Policy-restricted capacity is unavailable. Please try again later." and "Flex capacity unavailable…".
-      - The check reads the last paragraph of the whole turn's text (`turn.reply`, all message chunks joined without separators, `src/backend/acp.rs:240`). If an earlier Codex message doesn't end in a blank line, the error chunk is glued onto it and the check misses it. Not seen in a real run yet: in acpx #850 the turn had no earlier message.
-      - codex-acp 2.6.0 (`createErrorEvent`) sends the error as one `agent_message_chunk` of its own, without `messageId`, text plus a blank line. So the last chunk of the turn holds the error alone, whatever came before it.
-      - Work goes in harnessmux on top of DEV-684's `agent/DEV-684` (not on main yet); the only caller of `failure_in_reply` is harnessmux `src/backend/acp.rs`, lotar doesn't call it.
-
-      ## Done when
-      - [ ] A turn whose last paragraph starts with "Policy-restricted capacity is unavailable" ends as `turn.failed`, also after tools ran (unit test in `src/acp_map.rs`)
-      - [ ] The same for "Flex capacity unavailable" (unit test)
-      - [ ] A turn whose last message chunk starts with one of the Codex error texts fails, also when that chunk is glued onto an earlier message without a blank line; a recorded replay test (`tests/cli.rs` + recording) shows `turn.failed` with the error text alone as `error`
-      - [ ] Either check failing the turn wins: the last paragraph of the whole reply or the last chunk. A cancelled turn still ends as cancelled (unchanged)
-      - [ ] A reply that only mentions such a text mid-paragraph or in an earlier paragraph still finishes (unchanged test stays green)
-      - [ ] `cargo fmt --all --check`, clippy `-D warnings`, `cargo nextest run`, `cargo deny check` pass in harnessmux
-- at: 2026-11-18T03:29:27.124946+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +9 -1 lines
 - at: 2026-11-18T03:29:36.840230+00:00
   actor: claude
   changes:
@@ -139,12 +114,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-684"]}'
-    new: '{"related":["DEV-684","DEV-696"]}'
-- at: 2026-11-18T04:14:34.000874+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-696"]}'
 - at: 2026-11-18T04:14:46.810716+00:00
   actor: claude
   changes:
@@ -154,10 +124,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T04:37:04.277072+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T04:37:04.431849+00:00
   actor: claude
   changes:
@@ -168,5 +134,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-684","DEV-696"]}'
-    new: '{"related":["DEV-684","DEV-696","DEV-683"]}'
+    new: 'added: {"related":["DEV-683"]}'

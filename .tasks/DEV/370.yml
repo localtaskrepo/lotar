@@ -39,8 +39,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-369"]}'
+    new: 'added: {"related":["DEV-369"]}'
 - at: 2026-11-12T06:34:54.503264+00:00
   actor: claude
   changes:
@@ -61,32 +60,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-369"]}'
-    new: '{"related":["DEV-369","DEV-361"]}'
+    new: 'added: {"related":["DEV-361"]}'
 - at: 2026-11-12T06:39:43.162776+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-369","DEV-361"]}'
-    new: '{"related":["DEV-369","DEV-361","DEV-364"]}'
-- at: 2026-11-12T06:39:43.328867+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-12T06:42:38.767922+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-12T06:48:19.204606+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-364"]}'
 - at: 2026-11-12T06:48:19.350786+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-369","DEV-361","DEV-364"]}'
-    new: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368"]}'
+    new: 'added: {"related":["DEV-368"]}'
 - at: 2026-11-12T06:48:31.127406+00:00
   actor: claude
   changes:
@@ -98,20 +82,12 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A39e8c835-32c8-4f3d-907f-4d81655e1cbb
-- at: 2026-11-12T06:53:29.089059+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T06:53:43.386124+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: merge-retried
-- at: 2026-11-12T06:53:43.413902+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-12T06:53:43.484071+00:00
   actor: claude
   changes:
@@ -125,12 +101,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368"]}'
-    new: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368","DEV-371"]}'
-- at: 2026-11-12T07:35:52.229934+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-371"]}'
 - at: 2026-11-12T07:35:52.338890+00:00
   actor: claude
   changes:
@@ -153,8 +124,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368","DEV-371"]}'
-    new: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368","DEV-371","DEV-376"]}'
+    new: 'added: {"related":["DEV-376"]}'
 - at: 2026-11-14T00:20:35.515652+00:00
   actor: claude
   changes:
@@ -164,5 +134,4 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368","DEV-371","DEV-376"]}'
-    new: '{"related":["DEV-369","DEV-361","DEV-364","DEV-368","DEV-371","DEV-376","DEV-972"]}'
+    new: 'added: {"related":["DEV-972"]}'

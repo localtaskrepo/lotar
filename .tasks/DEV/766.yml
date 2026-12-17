@@ -177,8 +177,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-693"]}'
+    new: 'added: {"related":["DEV-693"]}'
 - at: 2026-11-21T20:47:04.593734+00:00
   actor: claude
   changes:
@@ -188,14 +187,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-693"]}'
-    new: '{"blocks":["DEV-769"],"related":["DEV-693"]}'
+    new: 'added: {"blocks":["DEV-769"]}'
 - at: 2026-11-21T20:47:25.515912+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769"],"related":["DEV-693"]}'
-    new: '{"blocks":["DEV-769"],"related":["DEV-693","harnessmux:HARN-14"]}'
+    new: 'added: {"related":["harnessmux:HARN-14"]}'
 - at: 2026-11-21T22:39:21.557572+00:00
   actor: claude
   changes:
@@ -211,88 +208,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Job logs show a tool call as the text `Tool: <title>`. For Claude the title is almost always generic: 2,574 of the tool lines in `.tasks/@agent-logs` (2026-11-17 to 2026-11-21) are `Tool: Terminal`, with no command and no result. A failed tool shows only its id (`Failed: toolu_0111…`, 46 times). The owner asked on 2026-11-21 to show tool calls in the logs.
-
-      ## Cause
-
-      `drive_turns` in `crates/lotar-agent/src/services/agent_job_service.rs` (about :4495-4727):
-
-      - `ToolStarted` → `agent_job_progress` "Tool: <title>": `id` and `kind` are dropped.
-      - `ToolFinished` is logged only when it failed, by title or id.
-      - `ThoughtDelta`, `ConfigChanged`, `Usage` (context window, rate limit) and every event's `raw` are ignored.
-      - The UI guesses tool lines with a regex (`view/utils/agentJobs.ts` `isToolLine`).
-
-      ## Plan
-
-      - [ ] New log kind `agent_job_tool` with a structured `tool` object on `AgentJobLogEntry` and the SSE event: `{ id, kind, title, status: running|completed|failed, input?, paths?, output?, started_at, finished_at? }`. A tool's start and end are two entries with the same `tool.id`; the UI pairs them.
-      - [ ] Fill it from what harnessmux 0.2.x already gives: `id`, `kind`, `title`, `status`, and the output from `Event.raw` (`update.content` text, else `rawOutput`), and Codex's command from its title. Once HARN-14 ships, take `input`, `paths` and `output` from its fields instead of `raw`.
-      - [ ] Output: ANSI codes removed, capped at about 4 KB per call, noting the cut and the full size. Input summarised for display (the command for `execute`; the path for read/edit; the query for search). Keep the raw input JSON too, capped.
-      - [ ] Thinking: new kind `agent_job_thought`, buffered per paragraph like replies. The owner chose on 2026-11-21: "Collapsed, off by default".
-      - [ ] Context window: keep the latest `context_used`/`context_size` on the job (`AgentJobUsage`), so the UI can show it live.
-      - [ ] Plans (once HARN-14 adds them): `agent_job_plan` with the entries.
-      - [ ] Old logs keep reading: `agent_job_progress` "Tool: …" entries stay valid input.
-      - [ ] REST contract: `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/agent.md` agree (skill api-contract-change-end-to-end).
-      - [ ] The current log view shows the new kinds plainly (label, command or path). The full tool-row design is DEV ticket "Agent job log viewer: filters, search, folded tool calls".
-      - [ ] Log size: check against the pruning (DEV-693). A Claude review job with about 40 tool calls should stay well under 200 KB.
-
-      ## Done when
-
-      - [ ] A Claude job's log names each command or file and its outcome. A failed tool shows its title and an output excerpt.
-      - [ ] Tests cover Claude- and Codex-shaped events, the output cap and ANSI stripping. Old logs still load.
-    new: |-
-      Job logs show a tool call as the text `Tool: <title>`. For Claude the title is almost always generic: 2,574 of the tool lines in `.tasks/@agent-logs` (2026-11-17 to 2026-11-21) are `Tool: Terminal`, with no command and no result. A failed tool shows only its id (`Failed: toolu_0111…`, 46 times). The owner asked on 2026-11-21 to show tool calls in the logs.
-
-      ## Cause
-
-      `drive_turns` in `crates/lotar-agent/src/services/agent_job_service.rs` (about :4495-4727):
-
-      - `ToolStarted` → `agent_job_progress` "Tool: <title>": `id` and `kind` are dropped.
-      - `ToolFinished` is logged only when it failed, by title or id.
-      - `ThoughtDelta`, `ConfigChanged`, `Usage` (context window, rate limit) and every event's `raw` are ignored.
-      - The UI guesses tool lines with a regex (`view/utils/agentJobs.ts` `isToolLine`).
-
-      ## Plan
-
-      - [ ] New log kind `agent_job_tool` with a structured `tool` object on `AgentJobLogEntry` and the SSE event: `{ id, kind, title, status: running|completed|failed, input?, paths?, output?, started_at, finished_at? }`. A tool's start and end are two entries with the same `tool.id`; the UI pairs them.
-      - [ ] Fill it from what harnessmux 0.2.x already gives: `id`, `kind`, `title`, `status`, and the output from `Event.raw` (`update.content` text, else `rawOutput`), and Codex's command from its title. Once HARN-14 ships, take `input`, `paths` and `output` from its fields instead of `raw`.
-      - [ ] Output: ANSI codes removed, capped at about 4 KB per call, noting the cut and the full size. Input summarised for display (the command for `execute`; the path for read/edit; the query for search). Keep the raw input JSON too, capped.
-      - [ ] Thinking: new kind `agent_job_thought`, buffered per paragraph like replies. The owner chose on 2026-11-21: "Collapsed, off by default".
-      - [ ] Context window: keep the latest `context_used`/`context_size` on the job (`AgentJobUsage`), so the UI can show it live.
-      - [ ] Plans (once HARN-14 adds them): `agent_job_plan` with the entries.
-      - [ ] Old logs keep reading: `agent_job_progress` "Tool: …" entries stay valid input.
-      - [ ] REST contract: `crates/lotar-core/src/api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/agent.md` agree (skill api-contract-change-end-to-end).
-      - [ ] The current log view shows the new kinds plainly (label, command or path). The full tool-row design is DEV ticket "Agent job log viewer: filters, search, folded tool calls".
-      - [ ] Log size: check against the pruning (DEV-693). A Claude review job with about 40 tool calls should stay well under 200 KB.
-
-      ## Done when
-
-      Owner, 2026-11-21: show tool calls in the logs; thinking "Collapsed, off by default".
-
-      harnessmux on crates.io is 0.2.0; HARN-14's fields (0.3.0) aren't published (HARN-13 waits for the owner). This ticket reads what 0.2.0 gives, from `Event.raw`; the bump to 0.3 and Claude's command from `tool.updated` is the follow-up ticket.
-
-      - [ ] **Log entries**: each tool call is two `agent_job_tool` entries with the same `tool.id`: `status: running` at its start, `completed`/`failed` at its end. The end entry is complete on its own (title, kind, input, paths, `started_at`, `finished_at`, output), so a reader can show only it. `message` is a plain line for CLI, MCP and old readers: `<title>` or `<title>: <input>`, with `Failed: ` in front for a failed call.
-      - [ ] **Which value wins**: title and kind from the start event, a later non-empty title replaces a generic one; input from `rawInput` when it is not empty, on whichever event has it first; paths from `locations`. Output: the text `content` items, else `rawOutput` (string, else compact JSON). No output: the field is left out.
-      - [ ] **Input summary**: `command` for execute (Codex: also the title), `file_path`/`path` or the first path for read/edit, `query`/`pattern`/`url` for search/fetch, else none. `raw_input`: the input JSON, cut at 1 KB, on the end entry only.
-      - [ ] **Output cap**: ANSI codes removed, a Markdown code fence around the whole text removed, cut at 4 KB on a character boundary; a cut sets `output_bytes` to the full size. Without a cut `output_bytes` is left out.
-      - [ ] **A tool's end without its start** (the job began mid-call, or the start was before the job's turn): the end entry has what the end event carries, `started_at` left out. A start without an end (turn cancelled): only the running entry stays.
-      - [ ] **Thinking**: `thought.delta` text is buffered per paragraph like replies into `agent_job_thought` entries; the buffer is flushed before a tool call, a reply, a question and at the turn's end. The log views show it collapsed ("Thinking", click to open).
-      - [ ] **Context window**: a `usage` event's `context_used`/`context_size` replace the job's (`AgentJobUsage`), the latest wins; they are not summed over turns.
-      - [ ] **SSE and REST**: `agent_job_tool` and `agent_job_thought` stream like the other `agent_job_*` events with a `tool` object on tool events; `GET /api/jobs/logs` and the task timeline's threads return the same `tool`. The saved log keeps it. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/agent.md` and `docs/help/sse.md` agree.
-      - [ ] **Old logs**: `agent_job_progress` "Tool: …" and "Failed: …" lines still show as tool lines; logs without `tool` still load.
-      - [ ] **UI** (Agents page log and task panel thread): a tool row shows its kind label, input (command or path) or title, and status; a failed one is red with the start of its output; a running entry is hidden once its end entry is there. The full design stays DEV-769.
-      - [ ] **Size**: a test logs 40 Claude-shaped tool calls with long output; the saved log stays under 200 KB.
-      - [ ] Tests cover Claude- and Codex-shaped events, the output cap, ANSI stripping, the end without a start, thought buffering and context usage. `npm run lint`, `npm test`, `npm run smoke` pass.
+    new: +16 -2 lines
 - at: 2026-11-21T22:42:34.147496+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769"],"related":["DEV-693","harnessmux:HARN-14"]}'
-    new: '{"blocks":["DEV-769"],"related":["DEV-693","harnessmux:HARN-14","DEV-774"]}'
-- at: 2026-11-21T22:42:52.723697+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-774"]}'
 - at: 2026-11-21T22:56:00.178608+00:00
   actor: claude
   changes:
@@ -302,10 +223,6 @@ history:
   - field: tags
     old: agent, api
     new: agent, api, fix-retried
-- at: 2026-11-21T22:56:09.640037+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T22:58:16.815273+00:00
   actor: claude
   changes:
@@ -357,19 +274,11 @@ history:
   changes:
   - field: reference_added
     new: attachment:DEV-766-after-light-1440-thinking-open.a01681c1cf879255078bd76bb7d1072a.png
-- at: 2026-11-21T23:03:06.813874+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T02:38:29.149176+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1feeea09cb33319a99988fc5778fb2a4173f0601d40e241d18931167012fed63
-- at: 2026-11-22T02:38:46.605635+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T02:38:53.390519+00:00
   actor: claude
   changes:
@@ -383,18 +292,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769"],"related":["DEV-693","harnessmux:HARN-14","DEV-774"]}'
-    new: '{"blocks":["DEV-769"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789"]}'
+    new: 'added: {"related":["DEV-789"]}'
 - at: 2026-11-22T08:06:48.326606+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789"]}'
-    new: '{"blocks":["DEV-769"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790"]}'
-- at: 2026-11-22T08:07:28.359049+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-790"]}'
 - at: 2026-11-22T08:07:39.449283+00:00
   actor: claude
   changes:
@@ -408,18 +311,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790"]}'
-    new: '{"blocks":["DEV-769","DEV-789"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790"]}'
+    new: 'added: {"blocks":["DEV-789"]}'
 - at: 2026-11-22T13:48:16.799233+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769","DEV-789"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790"]}'
-    new: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790"]}'
-- at: 2026-11-22T13:49:29.914561+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-790"]}'
 - at: 2026-11-22T14:18:26.707687+00:00
   actor: claude
   changes:
@@ -429,22 +326,16 @@ history:
   - field: tags
     old: agent, api, fix-retried, ui
     new: agent, api, ui
-- at: 2026-11-22T14:20:25.374832+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T14:20:28.290837+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790"]}'
-    new: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765"]}'
+    new: 'added: {"related":["DEV-765"]}'
 - at: 2026-11-22T18:57:10.200638+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765"]}'
-    new: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738"]}'
+    new: 'added: {"related":["DEV-738"]}'
 - at: 2026-11-22T19:03:32.416720+00:00
   actor: claude
   changes:
@@ -454,23 +345,19 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738"]}'
-    new: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-22T19:10:47.963554+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738","DEV-725"]}'
-    new: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738","DEV-725","DEV-771"]}'
+    new: 'added: {"related":["DEV-771"]}'
 - at: 2026-11-22T20:47:02.089874+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738","DEV-725","DEV-771"]}'
-    new: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738","DEV-725","DEV-771","DEV-767"]}'
+    new: 'added: {"related":["DEV-767"]}'
 - at: 2026-11-22T21:52:38.073489+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738","DEV-725","DEV-771","DEV-767"]}'
-    new: '{"blocks":["DEV-769","DEV-789","DEV-790"],"related":["DEV-693","harnessmux:HARN-14","DEV-774","DEV-789","DEV-790","DEV-765","DEV-738","DEV-725","DEV-771","DEV-767","DEV-782"]}'
+    new: 'added: {"related":["DEV-782"]}'

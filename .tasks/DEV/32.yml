@@ -5,7 +5,11 @@ type: Chore
 reporter: mallox
 assignee: mallox
 created: 2026-08-26T10:26:15.809749+00:00
-modified: 2026-09-06T11:21:52.807972+00:00
+modified: 2026-12-17T14:29:31.697317+00:00
+relationships:
+  related:
+  - DEV-53
+  - DEV-84
 comments:
 - date: 2026-08-26T10:29:49.932997+00:00
   text: 'Shipped: with_storage_lock now sweeps orphaned .yml.tmp-* files on exclusive lock acquisition (provably safe: all writers create temps under the same lock, so any temp seen under lock is from a dead process; sweep skipped on busy-fallback path). Converted global+project config.yml writes to atomic_write_file so their temps match the sweep marker too. Test: lock_acquisition_sweeps_orphaned_temp_files_only verifies orphan removal without touching real tasks or unrelated dotfiles. Gates: lint clean, nextest 769/770 (1 known env-flaky agent spec), vitest 187/187.'
@@ -31,7 +35,8 @@ history:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-09-06T11:21:52.807972+00:00
-  actor: mallox
+- at: 2026-12-17T14:29:31.697317+00:00
+  actor: claude
   changes:
-  - field: comment_added
+  - field: relationships
+    new: 'added: {"related":["DEV-53","DEV-84"]}'

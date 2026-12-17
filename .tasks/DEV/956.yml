@@ -143,8 +143,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["standards:STD-418"]}'
+    new: 'added: {"related":["standards:STD-418"]}'
 - at: 2026-11-30T09:03:46.438428+00:00
   actor: claude
   changes:
@@ -157,20 +156,12 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-30T09:03:46.561050+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-30T09:05:37.667783+00:00
   actor: codex
   changes:
   - field: tags
     old: ''
     new: ui
-- at: 2026-11-30T09:05:37.719956+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-30T09:13:04.413241+00:00
   actor: codex
   changes:
@@ -190,56 +181,7 @@ history:
   actor: codex
   changes:
   - field: description
-    old: |-
-      While one provider's usage is low, lotar can only hold the whole queue (standards' credit hold, STD-346, sets every project's job limit to 0). Jobs that could run on the other provider wait too. STD-418 in standards wants them to run there instead, and needs lotar support for it.
-
-      Owner 2026-11-30 (staff thread): "Codex just got a credit usage reset so we're back at 100% early"; on STD-418's question whether to file this lotar change first: "File the lotar change".
-
-      ## What lotar 0.16.2 lacks (found by the STD-418 job, STD-418 comment 2)
-      - A usage limit pauses only the one job that hit it; provider-wide pauses exist only for login failures.
-      - The queue can reorder or remove entries, but not move a queued entry to another provider or model in place.
-      - Ticket fields `model` and `provider` are copied into an entry when it is queued, so changing them later doesn't move it.
-      - Nothing can keep a review queued for one provider while jobs for the other provider start.
-
-      ## Done when
-      - [ ] A provider can be held (for example `lotar agent queue hold <provider> --until <time>`, or a config key): its queued and new jobs wait with `waits_for` naming the hold, and other providers' jobs keep starting. The hold ends by itself at its time.
-      - [ ] A held provider's queued entry can be moved to another provider and model (a profile or rule says which), keeping its prompt and place, or it waits when the other provider is held too.
-      - [ ] A review whose rule asks for a provider other than the author's waits while that provider is held, and is never moved to the author's provider.
-      - [ ] `lotar agent queue` and the Agents page show the hold and which entries it holds.
-      - [ ] Tests for each, and the docs (`docs/help/agent.md`) updated.
-    new: |-
-      While one provider's usage is low, lotar can only hold the whole queue (standards' credit hold, STD-346, sets every project's job limit to 0). Jobs that could run on the other provider wait too. STD-418 in standards wants them to run there instead, and needs lotar support for it.
-
-      Owner 2026-11-30 (staff thread): "Codex just got a credit usage reset so we're back at 100% early"; on STD-418's question whether to file this lotar change first: "File the lotar change".
-
-      ## What lotar 0.16.2 lacks (found by the STD-418 job, STD-418 comment 2)
-      - A usage limit pauses only the one job that hit it; provider-wide pauses exist only for login failures.
-      - The queue can reorder or remove entries, but not move a queued entry to another provider or model in place.
-      - Ticket fields `model` and `provider` are copied into an entry when it is queued, so changing them later doesn't move it.
-      - Nothing can keep a review queued for one provider while jobs for the other provider start.
-
-      ## Done when
-      - [x] A provider can be held (for example `lotar agent queue hold <provider> --until <time>`, or a config key): its queued and new jobs wait with `waits_for` naming the hold, and other providers' jobs keep starting. The hold ends by itself at its time.
-      - [x] A held provider's queued entry can be moved to another provider and model (a profile or rule says which), keeping its prompt and place, or it waits when the other provider is held too.
-      - [x] A review whose rule asks for a provider other than the author's waits while that provider is held, and is never moved to the author's provider.
-      - [x] `lotar agent queue` and the Agents page show the hold and which entries it holds.
-      - [x] Tests for each, and the docs (`docs/help/agent.md`) updated.
-- at: 2026-11-30T09:29:35.158124+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T09:36:14.635687+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T09:57:33.399325+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T10:03:57.633664+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: +5 -5 lines
 - at: 2026-11-30T10:35:17.142003+00:00
   actor: claude
   changes:
@@ -253,10 +195,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-30T10:35:20.658365+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-30T18:10:53.620873+00:00
   actor: codex
   changes:
@@ -269,14 +207,6 @@ history:
   - field: assignee
     old: '@review'
     new: codex
-- at: 2026-11-30T18:22:01.919642+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T18:24:55.379593+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-30T18:32:48.213519+00:00
   actor: codex
   changes:
@@ -286,12 +216,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-418"]}'
-    new: '{"related":["standards:STD-418","DEV-957"]}'
-- at: 2026-11-30T19:17:21.282130+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-957"]}'
 - at: 2026-11-30T19:17:21.624779+00:00
   actor: codex
   changes:
@@ -302,11 +227,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-418","DEV-957"]}'
-    new: '{"related":["standards:STD-418","DEV-957","DEV-963"]}'
+    new: 'added: {"related":["DEV-963"]}'
 - at: 2026-12-03T02:26:31.841430+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["standards:STD-418","DEV-957","DEV-963"]}'
-    new: '{"related":["standards:STD-418","DEV-957","DEV-963","DEV-1004"]}'
+    new: 'added: {"related":["DEV-1004"]}'

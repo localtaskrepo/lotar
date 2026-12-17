@@ -88,19 +88,11 @@ description: |-
 custom_fields:
   finding: t3:effort
 history:
-- at: 2026-11-11T19:46:26.433353+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-11T19:46:26.590334+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://github.com/pingdotgg/t3code/pull/27189
-- at: 2026-11-15T00:46:05.604783+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T00:46:07.099117+00:00
   actor: claude
   changes:
@@ -109,53 +101,27 @@ history:
     new: Blocked
   - field: assignee
     new: claude
-- at: 2026-11-17T16:12:37.024126+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T17:33:27.222822+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T17:56:05.704598+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-663"]}'
+    new: 'added: {"related":["DEV-663"]}'
 - at: 2026-11-18T18:55:56.734953+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-663"]}'
-    new: '{"related":["DEV-663","DEV-709"]}'
-- at: 2026-11-21T14:04:42.674625+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-709"]}'
 - at: 2026-11-21T14:56:36.400366+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9500abe5c51135573b149b9b294f094d11389f3b80e94f45fd49bbfbc2e6f8a8
-- at: 2026-11-21T14:57:51.622057+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-22T01:33:12.251587+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T01:33:12.584695+00:00
   actor: claude
   changes:
   - field: status
     old: Blocked
     new: Todo
-- at: 2026-12-01T16:15:50.432531+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:15:50.886257+00:00
   actor: claude
   changes:
@@ -173,16 +139,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A758a9433c103dae4a6099391569b54e07d2abcad7845e7435bc0a285e0d26ded
-- at: 2026-12-01T16:52:06.441613+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:52:06.893231+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-663","DEV-709"]}'
-    new: '{"related":["DEV-663","DEV-709","DEV-954"]}'
+    new: 'added: {"related":["DEV-954"]}'
 - at: 2026-12-01T16:52:16.485448+00:00
   actor: claude
   changes:

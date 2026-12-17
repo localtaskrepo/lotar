@@ -46,12 +46,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-309"]}'
-- at: 2026-12-06T22:45:46.092344+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-309"]}'
 - at: 2026-12-06T22:45:46.837868+00:00
   actor: claude
   changes:
@@ -63,10 +58,6 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
-- at: 2026-12-07T03:09:39.149209+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-07T03:09:39.149223+00:00
   actor: mallox
   changes:

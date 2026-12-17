@@ -495,8 +495,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-762"]}'
+    new: 'added: {"related":["DEV-762"]}'
 - at: 2026-11-22T00:05:12.444626+00:00
   actor: claude
   changes:
@@ -517,47 +516,18 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-762 review. `remove_worktree_dir` (crates/lotar-agent/src/services/agent_job_service.rs ~2816) finds the build root folder before the rename, but deletes it only after the trash folder is gone. A removal cut off in between, or a failed delete of that folder, leaves `<build_root>/<repo>/<ticket>` with no link pointing at it. The next removal sweeps leftover `.<name>.lotar-removed` folders but not the build root. `remove_build_output` (~3243) has the same gap for its parked `.<ticket>.lotar-cleanup-<job>` folders in the build root. Those builds then take quota on /Volumes/Builds until someone deletes them by hand.
-
-      Check: interrupt between the rename and the build delete (or make the build folder undeletable), then run `lotar agent worktree cleanup`: the folder stays.
-
-      Done: a later removal or cleanup also deletes orphaned build root folders and parked cleanup folders of that repo, with a test.
-    new: |-
-      Found in the DEV-762 review. `remove_worktree_dir` (crates/lotar-agent/src/services/agent_job_service.rs ~2816) finds the build root folder before the rename, but deletes it only after the trash folder is gone. A removal cut off in between, or a failed delete of that folder, leaves `<build_root>/<repo>/<ticket>` with no link pointing at it. The next removal sweeps leftover `.<name>.lotar-removed` folders but not the build root. `remove_build_output` (~3243) has the same gap for its parked `.<ticket>.lotar-cleanup-<job>` folders in the build root. Those builds then take quota on /Volumes/Builds until someone deletes them by hand.
-
-      Check: interrupt between the rename and the build delete (or make the build folder undeletable), then run `lotar agent worktree cleanup`: the folder stays.
-
-      Done: a later removal or cleanup also deletes orphaned build root folders and parked cleanup folders of that repo, with a test.
-
-      ## Done when
-
-      The build root folder of a repo is `<build_root>/<repo>` (DEV-762). It is found from the configured `agent.worktree.build_root` and from the `target` link of the worktree being removed or cleaned; when both apply and differ, both are swept.
-
-      - [ ] `remove_worktree_dir` (Done cleanup, `lotar agent worktree cleanup`, cleanup rules) also deletes, in that repo's build root folder, every `.<name>.lotar-cleanup-<job>` folder and every `<name>` folder that no worktree of the repo (`git worktree list`, the main checkout included) is named after or links `target` to
-      - [ ] `prune_missing_worktree` and `lotar agent worktree cleanup` sweep the configured build root the same way, so the last worktree's leftover goes too
-      - [ ] `remove_build_output` sweeps leftover `.<ticket>.lotar-cleanup-<job>` folders of that repo before it parks its own
-      - [ ] A live worktree's build is never deleted: a folder whose worktree exists or is being added stays
-      - [ ] A failed delete in the sweep is logged as a warning; the removal itself still succeeds or fails as today
-      - [ ] Unset build root: nothing changes
-      - [ ] Test: a removal cut off after the rename (or a build folder that can't be deleted) leaves the folder; the next removal or cleanup deletes it, and a live worktree's build stays
-      - [ ] Docs (`docs/help/agent.md`) say leftovers are swept
+    new: +13 -0 lines
 - at: 2026-11-22T03:35:48.808182+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-762"]}'
-    new: '{"depends_on":["DEV-762"],"related":["DEV-762"]}'
+    new: 'added: {"depends_on":["DEV-762"]}'
 - at: 2026-11-22T03:35:49.206922+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-22T03:35:49.249990+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T03:36:01.074217+00:00
   actor: claude
   changes:
@@ -587,10 +557,6 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-23T08:27:48.729549+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T09:28:19.511920+00:00
   actor: claude
   changes:
@@ -650,10 +616,6 @@ history:
   - field: tags
     old: job-paused
     new: job-paused, fix-retried
-- at: 2026-11-23T18:34:13.452156+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T18:34:29.923493+00:00
   actor: claude
   changes:
@@ -668,16 +630,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-23T18:34:31.984304+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T18:36:05.634330+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762"],"related":["DEV-762"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762"]}'
+    new: 'added: {"depends_on":["local:LOCA-601"]}'
 - at: 2026-11-23T18:36:06.275189+00:00
   actor: triage
   changes:
@@ -689,23 +646,11 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-11-23T18:36:11.386857+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-23T18:36:11.713884+00:00
   actor: triage
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-23T18:36:11.970303+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T18:36:15.248325+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T18:36:47.530384+00:00
   actor: triage
   changes:
@@ -716,42 +661,17 @@ history:
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-24T16:00:08.826853+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:00:09.291321+00:00
   actor: mallox
   changes:
   - field: status
     old: Blocked
     new: InProgress
-- at: 2026-11-24T16:02:11.236660+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:02:55.028565+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832"]}'
-- at: 2026-11-24T16:03:07.875907+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:03:18.877343+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:03:51.392172+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:04:56.425399+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-832"]}'
 - at: 2026-11-24T16:05:15.586960+00:00
   actor: mallox
   changes:
@@ -765,42 +685,24 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834"]}'
+    new: 'added: {"related":["DEV-834"]}'
 - at: 2026-11-24T16:05:46.351133+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834","DEV-833"]}'
+    new: 'added: {"related":["DEV-833"]}'
 - at: 2026-11-24T16:08:33.970748+00:00
   actor: mallox
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-24T16:08:34.258412+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:08:40.756236+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:08:53.173245+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:09:04.939247+00:00
   actor: mallox
   changes:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-24T16:20:15.360854+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:22:46.527549+00:00
   actor: mallox
   changes:
@@ -816,40 +718,12 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-24T16:25:59.041446+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:00.932690+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:02.425163+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:08.121781+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:26:10.084015+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:26:10.568351+00:00
   actor: mallox
   changes:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-24T16:26:10.761283+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:03:19.579263+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T17:03:34.611415+00:00
   actor: mallox
   changes:
@@ -863,24 +737,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834","DEV-833"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810"]}'
+    new: 'added: {"related":["DEV-810"]}'
 - at: 2026-11-24T17:20:58.704366+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841"]}'
-- at: 2026-11-24T17:21:34.055398+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-841"]}'
 - at: 2026-11-24T17:21:34.284629+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774"]}'
+    new: 'added: {"related":["DEV-774"]}'
 - at: 2026-11-24T17:21:51.038959+00:00
   actor: mallox
   changes:
@@ -900,34 +767,16 @@ history:
   changes:
   - field: assignee
     new: '@merge'
-- at: 2026-11-24T17:56:20.029387+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T19:31:16.467929+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:01:39.387705+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774"]}'
-- at: 2026-11-24T23:03:10.605843+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T23:16:00.971155+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-841"]}'
 - at: 2026-11-24T23:16:01.369732+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840"]}'
+    new: 'added: {"related":["DEV-782","DEV-785","DEV-802","DEV-816","DEV-840"]}'
 - at: 2026-11-24T23:16:08.449246+00:00
   actor: mallox
   changes:
@@ -943,10 +792,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-25T05:31:01.797090+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-25T05:31:02.518475+00:00
   actor: mallox
   changes:
@@ -968,18 +813,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840"]}'
+    new: 'added: {"depends_on":["DEV-840"]}'
 - at: 2026-11-25T16:27:52.403298+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-25T16:27:52.462585+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T16:28:01.890111+00:00
   actor: mallox
   changes:
@@ -990,8 +830,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840","DEV-905"]}'
+    new: 'added: {"related":["DEV-905"]}'
 - at: 2026-11-26T21:34:41.429270+00:00
   actor: claude
   changes:
@@ -1015,18 +854,6 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-26T21:47:20.198571+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:10:52.342713+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:15:25.415875+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:15:31.815145+00:00
   actor: claude
   changes:
@@ -1036,10 +863,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-27T00:02:19.852835+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T00:02:28.325292+00:00
   actor: claude
   changes:
@@ -1049,10 +872,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T02:37:34.675678+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T02:37:35.199944+00:00
   actor: claude
   changes:
@@ -1066,8 +885,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840","DEV-905"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840","DEV-905","DEV-896"]}'
+    new: 'added: {"related":["DEV-896"]}'
 - at: 2026-11-27T03:17:47.339568+00:00
   actor: claude
   changes:
@@ -1077,11 +895,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840","DEV-905","DEV-896"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840","DEV-905","DEV-896","DEV-944"]}'
+    new: 'added: {"related":["DEV-944"]}'
 - at: 2026-12-01T16:34:24.862677+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840","DEV-905","DEV-896","DEV-944"]}'
-    new: '{"depends_on":["DEV-762","local:LOCA-601","DEV-840"],"blocks":["DEV-841"],"related":["DEV-762","DEV-832","DEV-834","DEV-833","DEV-810","DEV-841","DEV-774","DEV-782","DEV-785","DEV-802","DEV-816","DEV-840","DEV-905","DEV-896","DEV-944","DEV-968"]}'
+    new: 'added: {"related":["DEV-968"]}'

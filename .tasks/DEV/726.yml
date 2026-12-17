@@ -312,8 +312,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-714"]}'
+    new: 'added: {"related":["DEV-714"]}'
 - at: 2026-11-20T05:24:37.257309+00:00
   actor: claude
   changes:
@@ -334,36 +333,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in DEV-714 (2026-11-20). Job `job-20261120T031431.355Z-3` ended at 05:20:18Z with DEV-714 handed back to HelpNeeded. At 05:20:21Z `cargo clean --workspace` ran in `t3-1728bf4d-70d1421059373328` (target/ 1.38 GB -> 551 MB, no lotar crates left in deps), but `lotar agent logs job-20261120T031431.355Z-3` shows no line for it.
-
-      - The rule's `run` prints only to the stderr of the process that ended the job; nothing keeps it (`~/Library/Logs/lotar-services/lotar.log` last written 20:16 local).
-      - docs/help/agent.md says each waiting_run goes to the job's log; `agent-DEV-714-04c5d41a65011a74` (branch agent/DEV-714) still has target/ and the log has no waiting_run note, run or skip.
-
-      ## Done when
-      - [ ] A job's end that fires the waiting rule, and its waiting_run, each leave a line in `lotar agent logs <job>`, covered by a test.
-      - [ ] Or the docs say where the line goes, and waiting_run's missing note is explained or fixed.
-    new: |-
-      Found in DEV-714 (2026-11-20). Job `job-20261120T031431.355Z-3` ended at 05:20:18Z with DEV-714 handed back to HelpNeeded. At 05:20:21Z `cargo clean --workspace` ran in `t3-1728bf4d-70d1421059373328` (target/ 1.38 GB -> 551 MB, no lotar crates left in deps), but `lotar agent logs job-20261120T031431.355Z-3` shows no line for it.
-
-      - The rule's `run` prints only to the stderr of the process that ended the job; nothing keeps it (`~/Library/Logs/lotar-services/lotar.log` last written 20:16 local).
-      - docs/help/agent.md says each waiting_run goes to the job's log; `agent-DEV-714-04c5d41a65011a74` (branch agent/DEV-714) still has target/ and the log has no waiting_run note, run or skip.
-
-      Cause of the missing waiting_run note (checked 2026-11-19): the job started at 03:14 in a process from 0.15.4, which has no waiting_run (DEV-712 `b580a969f` is first in v0.15.5); 0.15.5 was installed mid-job at 04:16. The hand-back's rule ran `lotar` from PATH, 0.15.5, so its `worktree run` worked. No waiting_run code change is needed.
-
-      ## Done when
-      - [ ] A rule's `run` that a job's end fires (the job's own end rules, or the `updated`/`assigned` rules its outcome fires, such as the waiting rule) leaves a line in `lotar agent logs <job>`: the rule, the command, and the last lines of its output; a failed or timed-out run says so with the error. Its output still goes to stderr too.
-      - [ ] A `run` with `wait: false` logs that it started (its exit isn't waited for).
-      - [ ] Runs outside a job's end (a person's `lotar status`) are unchanged: stderr only. End rules replayed by a later worker log nothing new (unchanged).
-      - [ ] When the log line can't be written, nothing else changes.
-      - [ ] waiting_run already logs each run, skip and failure (`run_waiting_command_for_job`); the missing note is explained above.
-      - [ ] Covered by a test; docs/help/agent.md and docs/help/automation.md say where the line goes.
+    new: +8 -2 lines
 - at: 2026-11-20T05:27:01.963935+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714"]}'
-    new: '{"related":["DEV-714","DEV-712"]}'
+    new: 'added: {"related":["DEV-712"]}'
 - at: 2026-11-20T05:50:48.371753+00:00
   actor: triage
   changes:
@@ -373,27 +348,11 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-20T05:58:46.572700+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-20T06:15:15.866148+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T06:18:14.306072+00:00
   actor: triage
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae3261be557c00adfece3ae9d5ea4df28e9ccc38383cbbbada58be28ac164cbbb
-- at: 2026-11-20T06:34:39.841785+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-20T06:52:01.115668+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T06:52:34.721690+00:00
   actor: triage
   changes:
@@ -403,14 +362,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-20T06:52:35.168376+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-20T06:53:07.369538+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-20T06:53:07.369625+00:00
   actor: triage
   changes:
@@ -434,14 +385,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Af6167ecd6479455bca8c1b8aa09a2270524ccbfabe79cbb19351e0373c8bffe3
-- at: 2026-11-20T06:59:24.407677+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-20T06:59:34.933474+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T06:59:56.962603+00:00
   actor: triage
   changes:
@@ -451,20 +394,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-20T07:00:02.055525+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-20T09:42:27.551415+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T09:42:28.589299+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714","DEV-712"]}'
-    new: '{"related":["DEV-714","DEV-712","DEV-715"]}'
+    new: 'added: {"related":["DEV-715"]}'
 - at: 2026-11-20T09:57:42.039299+00:00
   actor: triage
   changes:
@@ -474,10 +408,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-20T10:18:43.342779+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T10:57:10.212004+00:00
   actor: triage
   changes:
@@ -487,29 +417,17 @@ history:
   - field: tags
     old: fix-retried, retry-fix
     new: fix-retried, retry-fix, merge-retried
-- at: 2026-11-20T10:57:36.389378+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T11:14:59.839525+00:00
   actor: triage
   changes:
   - field: status
     old: Merging
     new: InProgress
-- at: 2026-11-20T12:50:35.622915+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T12:50:36.178755+00:00
   actor: triage
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3543ef9cf23cef2418cb1ec0349073f1ab2a1126fb32b577c4522a2ddd99e2e0
-- at: 2026-11-20T12:54:42.212184+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T12:54:48.510887+00:00
   actor: triage
   changes:
@@ -519,10 +437,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-20T12:55:35.362355+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T12:55:45.041499+00:00
   actor: triage
   changes:
@@ -532,10 +446,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-20T12:56:51.917813+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-20T12:56:59.220165+00:00
   actor: triage
   changes:
@@ -549,32 +459,27 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714","DEV-712","DEV-715"]}'
-    new: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728"]}'
+    new: 'added: {"related":["DEV-728"]}'
 - at: 2026-11-20T13:33:39.966206+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728"]}'
-    new: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731"]}'
+    new: 'added: {"related":["DEV-731"]}'
 - at: 2026-11-20T13:33:49.175305+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731"]}'
-    new: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730"]}'
+    new: 'added: {"related":["DEV-730"]}'
 - at: 2026-11-20T21:09:14.449408+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730"]}'
-    new: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730","DEV-741"]}'
+    new: 'added: {"related":["DEV-741"]}'
 - at: 2026-11-20T22:24:52.231842+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730","DEV-741"]}'
-    new: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730","DEV-741","DEV-744"]}'
+    new: 'added: {"related":["DEV-744"]}'
 - at: 2026-11-21T21:12:04.815223+00:00
   actor: claude
   changes:
@@ -584,11 +489,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730","DEV-741","DEV-744"]}'
-    new: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730","DEV-741","DEV-744","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-22T03:06:52.562748+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730","DEV-741","DEV-744","DEV-725"]}'
-    new: '{"related":["DEV-714","DEV-712","DEV-715","DEV-728","DEV-731","DEV-730","DEV-741","DEV-744","DEV-725","DEV-783"]}'
+    new: 'added: {"related":["DEV-783"]}'

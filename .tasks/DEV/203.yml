@@ -15,7 +15,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: 'Newer agent CLIs worth a runner kind: OpenCode, Google Antigravity (agy, replacing Gemini CLI for consumer accounts), Factory Droid, Cursor CLI (agent), Amp. For each: headless flags, JSON event stream, permission flags, model/effort flags; capture a sanitized stream into tests/fixtures/agent-streams when a CLI is available. Until then the command runner can drive them.'
+    new: +1 -0 lines
 - at: 2026-10-27T01:43:25.930562+00:00
   actor: mallox
   changes:
@@ -24,10 +24,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-27T01:52:28.655565+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-27T01:52:28.688998+00:00
   actor: mallox
   changes:

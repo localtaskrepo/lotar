@@ -172,10 +172,6 @@ history:
   - field: tags
     old: ''
     new: waits
-- at: 2026-12-07T00:39:05.033566+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:39:14.518162+00:00
   actor: mallox
   changes:

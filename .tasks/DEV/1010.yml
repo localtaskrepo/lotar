@@ -226,14 +226,12 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-987"]}'
+    new: 'added: {"related":["DEV-987"]}'
 - at: 2026-12-02T23:13:32.756428+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-987"]}'
-    new: '{"depends_on":["DEV-987"],"related":["DEV-987"]}'
+    new: 'added: {"depends_on":["DEV-987"]}'
 - at: 2026-12-02T23:13:33.564156+00:00
   actor: codex
   changes:
@@ -267,10 +265,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T18:36:03.686820+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T18:36:04.273836+00:00
   actor: claude
   changes:
@@ -297,10 +291,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8d23843831e4dd8075aaf7dfae7a83974c2675159e2d927a3d33eb21ba928e98
-- at: 2026-12-05T18:50:53.689124+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T18:51:08.423985+00:00
   actor: claude
   changes:
@@ -310,10 +300,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T19:04:19.291323+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:04:21.094419+00:00
   actor: claude
   changes:
@@ -395,10 +381,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev1010-before-light-390.08b2d5e93dcbdeccb4b10ad8084a6343.png
-- at: 2026-12-05T19:05:52.982413+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:06:03.044569+00:00
   actor: claude
   changes:
@@ -408,10 +390,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T19:08:46.678124+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:08:53.202456+00:00
   actor: claude
   changes:
@@ -426,10 +404,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-970"]}'
-- at: 2026-12-06T01:07:31.110905+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T01:07:31.606078+00:00
   actor: claude
   changes:
@@ -440,14 +414,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1085"]}'
-- at: 2026-12-06T03:44:21.126043+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T03:51:50.453493+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T03:51:50.928854+00:00
   actor: claude
   changes:
@@ -459,19 +425,11 @@ history:
   - field: tags
     old: finance, review-returned, review-returned-twice
     new: finance, live-pending
-- at: 2026-12-06T03:52:01.157241+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T03:58:44.366921+00:00
   actor: automation
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-06T03:58:50.430500+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T07:49:22.922715+00:00
   actor: claude
   changes:
@@ -482,10 +440,6 @@ history:
   changes:
   - field: releases
     new: '#23'
-- at: 2026-12-06T19:40:31.808702+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:40:33.138079+00:00
   actor: automation
   changes:

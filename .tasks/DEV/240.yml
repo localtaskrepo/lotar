@@ -15,10 +15,6 @@ description: |-
 tags:
 - wont-do
 history:
-- at: 2026-10-29T23:15:27.954611+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T23:15:28.233083+00:00
   actor: mallox
   changes:

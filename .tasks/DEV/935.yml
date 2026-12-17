@@ -123,8 +123,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-808"]}'
+    new: 'added: {"related":["DEV-808"]}'
 - at: 2026-11-27T14:47:13.997038+00:00
   actor: claude
   changes:
@@ -145,54 +144,17 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-808 review (2026-11-27): `kill_process_group` in `crates/lotar-core/src/utils/git.rs` now calls `kill_tree`, which SIGSTOPs the group and lists the process table with `ps -A` twice. `BlobBatch`'s `Drop` (`crates/lotar-lib/src/services/audit_service.rs:97`) calls it at the normal end of every tracked activity feed, so each feed request spawns two `ps` (~40 ms each here) to stop a `git cat-file --batch` that has no children.
-
-      Done when: the normal drop path closes stdin and kills only the child's own group (or kill_tree runs only after a timeout), with a test or measurement showing no `ps` at a normal drop.
-    new: |-
-      Found in the DEV-808 review (2026-11-27): `kill_process_group` in `crates/lotar-core/src/utils/git.rs` now calls `kill_tree`, which SIGSTOPs the group and lists the process table with `ps -A` twice. `BlobBatch`'s `Drop` (`crates/lotar-lib/src/services/audit_service.rs:97`) calls it at the normal end of every tracked activity feed, so each feed request spawns two `ps` (~40 ms each here) to stop a `git cat-file --batch` that has no children.
-
-      ## Done when
-
-      - [ ] A normal `BlobBatch` drop closes git's stdin first and waits up to 1 s for `git cat-file --batch` to exit on that end of input; it then calls no kill, so no `ps` runs.
-      - [ ] A batch process that is still running after that wait is killed with `kill_process_group` (DEV-808's `kill_tree` once merged), as before. A read that timed out keeps killing at once (DEV-466 test unchanged).
-      - [ ] If closing stdin or waiting fails, the drop falls back to `kill_process_group`; the drop never panics.
-      - [ ] Test in `audit_service.rs` `blob_batch_tests`: a stub batch that writes a marker after it reads end of input fails before the change (killed before stdin closes) and passes after.
-      - [ ] The change stays in `audit_service.rs`: no conflict with DEV-808's `git.rs`. `npm run lint` and the `blob_batch_tests` pass.
+    new: +7 -1 lines
 - at: 2026-11-27T14:48:35.164565+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-808"]}'
-    new: '{"related":["DEV-808","DEV-466"]}'
+    new: 'added: {"related":["DEV-466"]}'
 - at: 2026-11-27T14:51:37.920531+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-808 review (2026-11-27): `kill_process_group` in `crates/lotar-core/src/utils/git.rs` now calls `kill_tree`, which SIGSTOPs the group and lists the process table with `ps -A` twice. `BlobBatch`'s `Drop` (`crates/lotar-lib/src/services/audit_service.rs:97`) calls it at the normal end of every tracked activity feed, so each feed request spawns two `ps` (~40 ms each here) to stop a `git cat-file --batch` that has no children.
-
-      ## Done when
-
-      - [ ] A normal `BlobBatch` drop closes git's stdin first and waits up to 1 s for `git cat-file --batch` to exit on that end of input; it then calls no kill, so no `ps` runs.
-      - [ ] A batch process that is still running after that wait is killed with `kill_process_group` (DEV-808's `kill_tree` once merged), as before. A read that timed out keeps killing at once (DEV-466 test unchanged).
-      - [ ] If closing stdin or waiting fails, the drop falls back to `kill_process_group`; the drop never panics.
-      - [ ] Test in `audit_service.rs` `blob_batch_tests`: a stub batch that writes a marker after it reads end of input fails before the change (killed before stdin closes) and passes after.
-      - [ ] The change stays in `audit_service.rs`: no conflict with DEV-808's `git.rs`. `npm run lint` and the `blob_batch_tests` pass.
-    new: |-
-      Found in the DEV-808 review (2026-11-27): `kill_process_group` in `crates/lotar-core/src/utils/git.rs` now calls `kill_tree`, which SIGSTOPs the group and lists the process table with `ps -A` twice. `BlobBatch`'s `Drop` (`crates/lotar-lib/src/services/audit_service.rs:97`) calls it at the normal end of every tracked activity feed, so each feed request spawns two `ps` (~40 ms each here) to stop a `git cat-file --batch` that has no children.
-
-      ## Done when
-
-      - [x] A normal `BlobBatch` drop closes git's stdin first and waits up to 1 s for `git cat-file --batch` to exit on that end of input; it then calls no kill, so no `ps` runs.
-      - [x] A batch process that is still running after that wait is killed with `kill_process_group` (DEV-808's `kill_tree` once merged), as before. A read that timed out keeps killing at once (DEV-466 test unchanged).
-      - [x] If closing stdin or waiting fails, the drop falls back to `kill_process_group`; the drop never panics.
-      - [x] Test in `audit_service.rs` `blob_batch_tests`: a stub batch that writes a marker after it reads end of input fails before the change (killed before stdin closes) and passes after.
-      - [x] The change stays in `audit_service.rs`: no conflict with DEV-808's `git.rs`. `npm run lint` and the `blob_batch_tests` pass.
-- at: 2026-11-27T14:51:37.998380+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +5 -5 lines
 - at: 2026-11-27T14:51:48.974424+00:00
   actor: claude
   changes:
@@ -202,10 +164,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-27T14:53:25.432550+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T14:53:33.385725+00:00
   actor: claude
   changes:
@@ -215,16 +173,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T15:51:22.171197+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T15:51:22.795986+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-808","DEV-466"]}'
-    new: '{"related":["DEV-808","DEV-466","DEV-932","DEV-933"]}'
+    new: 'added: {"related":["DEV-932","DEV-933"]}'
 - at: 2026-11-27T15:51:23.768857+00:00
   actor: claude
   changes:
@@ -235,8 +188,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-808","DEV-466","DEV-932","DEV-933"]}'
-    new: '{"related":["DEV-808","DEV-466","DEV-932","DEV-933","DEV-936"]}'
+    new: 'added: {"related":["DEV-936"]}'
 - at: 2026-11-27T17:18:32.451615+00:00
   actor: claude
   changes:

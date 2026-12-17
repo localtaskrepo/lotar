@@ -236,39 +236,27 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-789","DEV-771"]}'
-    new: '{"related":["DEV-789","DEV-771","DEV-798"]}'
+    new: 'added: {"related":["DEV-798"]}'
 - at: 2026-11-22T22:45:53.158643+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-23T03:18:23.004479+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-23T04:28:09.732030+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T04:28:11.408465+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-789","DEV-771","DEV-798"]}'
-    new: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-825","DEV-826"]}'
+    new: 'added: {"related":["DEV-802","DEV-825","DEV-826"]}'
 - at: 2026-11-23T04:30:39.493162+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-825","DEV-826"]}'
-    new: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-825"]}'
+    old: 'removed: {"related":["DEV-826"]}'
 - at: 2026-11-23T04:30:47.710393+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-825"]}'
-    new: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802"]}'
+    old: 'removed: {"related":["DEV-825"]}'
 - at: 2026-11-23T04:33:37.469440+00:00
   actor: claude
   changes:
@@ -284,27 +272,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the review of DEV-789.
-
-      ## Found
-
-      An agent job exports `LOTAR_TASKS_DIR=<main checkout>/.tasks`, and it wins over a folder's own `.tasks`. So a `lotar add` that an agent runs in a scratch folder for a manual check creates real DEV tickets. Without a project config, those tickets also get the default `@fix` assignee.
-
-      - DEV-789 review: `lotar add` in `/tmp/...` created DEV-818 (assignee `@fix`). I hard-deleted it before a job started.
-      - DEV-771: the same thing created DEV-798..801 (its comment of 2026-11-22).
-      - Check: `cd <dir with .tasks/config.yml> && lotar list` inside a job lists DEV; `env -u LOTAR_TASKS_DIR lotar list` lists the folder.
-      - `scripts/generate-test-tasks.mjs` (`npm run seed:test-tasks`, which AGENTS.md names for manual scenarios) spawns lotar with `{ ...process.env }`, so in a job it would seed into the real backlog too.
-
-      ## Done when
-
-      - [ ] `npm run seed:test-tasks` (both its `lotar add` calls and `--serve`) ignores an inherited `LOTAR_TASKS_DIR`, with a test.
-      - [ ] The guidance for manual scenarios (AGENTS.md or testing-strategy) says that in a job, scratch `lotar` commands need `env -u LOTAR_TASKS_DIR` or `--tasks-dir`.
-    new: '-'
-- at: 2026-11-23T04:46:40.948879+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +1 -15 lines
 - at: 2026-11-23T04:47:09.056507+00:00
   actor: claude
   changes:
@@ -320,26 +288,16 @@ history:
   - field: tags
     old: agent, health
     new: agent, health, job-paused
-- at: 2026-11-23T08:25:30.883765+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T17:22:19.773075+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802"]}'
-    new: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-842"]}'
+    new: 'added: {"related":["DEV-842"]}'
 - at: 2026-11-24T17:22:39.294217+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-842"]}'
-    new: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-842","DEV-843"]}'
-- at: 2026-11-24T17:23:01.837284+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-843"]}'
 - at: 2026-11-24T17:23:02.107273+00:00
   actor: claude
   changes:
@@ -371,39 +329,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7feb52b860f4446b6e8cc9eec1771469a9c51b9975e416f5b5e91b9942206808
-- at: 2026-11-24T21:00:14.449790+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:00:36.078380+00:00
   actor: claude
   changes:
   - field: description
-    old: '-'
-    new: |-
-      Found in the review of DEV-789.
-
-      ## Found
-
-      An agent job exports `LOTAR_TASKS_DIR=<main checkout>/.tasks`, and it wins over a folder's own `.tasks`. So a `lotar add` that an agent runs in a scratch folder for a manual check creates real DEV tickets. Without a project config, those tickets also get the default `@fix` assignee.
-
-      - DEV-789 review: `lotar add` in `/tmp/...` created DEV-818 (assignee `@fix`). I hard-deleted it before a job started.
-      - DEV-771: the same thing created DEV-798..801 (its comment of 2026-11-22).
-      - Check: `cd <dir with .tasks/config.yml> && lotar list` inside a job lists DEV; `env -u LOTAR_TASKS_DIR lotar list` lists the folder.
-      - `scripts/generate-test-tasks.mjs` (`npm run seed:test-tasks`, which AGENTS.md names for manual scenarios) spawns lotar with `{ ...process.env }`, so in a job it would seed into the real backlog too.
-
-      ## Done when
-
-      - [x] `npm run seed:test-tasks` (both its `lotar add` calls and `--serve`) ignores an inherited `LOTAR_TASKS_DIR`, with a test.
-      - [x] The guidance for manual scenarios (AGENTS.md or testing-strategy) says that in a job, scratch `lotar` commands need `env -u LOTAR_TASKS_DIR` or `--tasks-dir`.
-- at: 2026-11-24T21:01:13.368770+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:01:15.698454+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +15 -1 lines
 - at: 2026-11-24T21:12:26.241772+00:00
   actor: mallox
   changes:
@@ -413,19 +343,11 @@ history:
   - field: tags
     old: agent, health, job-paused, review-returned
     new: agent, health, job-paused, review-returned, fix-retried
-- at: 2026-11-24T21:12:29.763419+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T07:57:43.008125+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aeb844846ff0b392d0aaef50525b40e15c09db52466754f46f50fc27141003393
-- at: 2026-11-25T07:58:04.816950+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T07:58:12.372819+00:00
   actor: mallox
   changes:
@@ -435,10 +357,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-claude'
-- at: 2026-11-25T19:52:12.929309+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T19:52:18.873999+00:00
   actor: mallox
   changes:
@@ -448,10 +366,6 @@ history:
   - field: assignee
     old: '@review-claude'
     new: '@merge'
-- at: 2026-11-26T01:22:36.671242+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:22:36.826464+00:00
   actor: mallox
   changes:
@@ -470,5 +384,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-842","DEV-843"]}'
-    new: '{"related":["DEV-789","DEV-771","DEV-798","DEV-802","DEV-842","DEV-843","DEV-979"]}'
+    new: 'added: {"related":["DEV-979"]}'

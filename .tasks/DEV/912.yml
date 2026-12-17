@@ -120,8 +120,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-584","DEV-833","DEV-855","DEV-901"]}'
+    new: 'added: {"related":["DEV-584","DEV-833","DEV-855","DEV-901"]}'
 - at: 2026-11-26T23:29:19.668066+00:00
   actor: claude
   changes:
@@ -138,10 +137,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad43913606878248e7587ef76a76c59158e8af6e92648c892a41f3c30e985ef08
-- at: 2026-11-27T00:15:04.901603+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T00:15:13.950807+00:00
   actor: claude
   changes:
@@ -155,12 +150,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-584","DEV-833","DEV-855","DEV-901"]}'
-    new: '{"related":["DEV-584","DEV-833","DEV-855","DEV-901","DEV-920"]}'
-- at: 2026-11-27T03:13:58.767176+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-920"]}'
 - at: 2026-11-27T03:14:07.401898+00:00
   actor: claude
   changes:
@@ -174,12 +164,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-584","DEV-833","DEV-855","DEV-901","DEV-920"]}'
-    new: '{"blocks":["DEV-920"],"related":["DEV-584","DEV-833","DEV-855","DEV-901","DEV-920"]}'
-- at: 2026-11-27T04:22:54.053165+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-920"]}'
 - at: 2026-11-27T04:22:54.393122+00:00
   actor: claude
   changes:
@@ -190,14 +175,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-920"],"related":["DEV-584","DEV-833","DEV-855","DEV-901","DEV-920"]}'
-    new: '{"blocks":["DEV-920"],"related":["DEV-584","DEV-833","DEV-855","DEV-901","DEV-920","DEV-909"]}'
+    new: 'added: {"related":["DEV-909"]}'
 - at: 2026-11-27T08:50:34.904973+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-920"],"related":["DEV-584","DEV-833","DEV-855","DEV-901","DEV-920","DEV-909"]}'
-    new: '{"blocks":["DEV-920"],"related":["DEV-584","DEV-833","DEV-855","DEV-901","DEV-920","DEV-909","DEV-908"]}'
+    new: 'added: {"related":["DEV-908"]}'
 - at: 2026-11-27T17:18:31.534642+00:00
   actor: claude
   changes:

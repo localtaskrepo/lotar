@@ -1,11 +1,11 @@
 title: Headless codex and claude job summaries glue every agent message together, so the outcome comes last
-status: Blocked
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-16T14:05:42.246629+00:00
-modified: 2026-12-17T05:38:32.887438+00:00
-due_date: 2026-12-17T14:16:00+00:00
+modified: 2026-12-17T14:31:45.906789+00:00
 relationships:
   depends_on:
   - DEV-1421
@@ -556,11 +556,81 @@ comments:
       - LoTaR 0.16.19 is installed. DEV-1421 fixed the guard on main at `b9949d825` and the fix is awaiting release.
       - The earliest automatic review is about 2026-12-17 14:11:31 UTC. The 14:16 UTC hold also allows room for the resuming job, review and merge.
       - Clear the temporary due date when work resumes and send `8e9be6648` for independent review. The summary fix is still on its branch, so the live summary check follows merge and delivery.
+- date: 2026-12-17T14:16:43.691665+00:00
+  author: claude
+  text: 'Stalled since 2026-12-17T05:38Z with no lotar job: the live check restarted @fix, its prerequisites are done (lotar rule "Prerequisites done: continue the waiting ticket"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-17T14:17:43.175432+00:00
+  author: claude
+  text: |-
+    Resumed after DEV-1421: `8e9be6648` is still the branch head and goes to independent review.
+
+    - Worktree clean; `git merge-tree` with `main` (5 commits ahead, incl. DEV-1421 `b9949d825`) has no conflicts.
+    - Nothing changed this round, so the checks from #14 stand (the CI failure from #12 was fixed there).
+    - Cleared the temporary due date, as the triage answer (#31) asked.
+    - The live `lotar --format json agent list-jobs` check needs a release with this fix; installed is 0.16.19.
+  report:
+    commits:
+    - hash: 8e9be6648
+      what: summary is the final ACP message; DEV-511 test now expects it
+    checks:
+    - command: cargo nextest run -E 'test(/dev503|dev510|dev592|dev511|harness|session|agent_job/)'
+      result: passed
+      reason: 458 tests on 2026-12-16 (#14), code unchanged since
+    - command: npm run lint
+      result: passed
+      reason: 2026-12-16 (#14), code unchanged since
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Independent review of 8e9be6648, then merge; after delivery run the live list-jobs summary check
+  job: job-20261217T141650.977Z-1
+- date: 2026-12-17T14:31:32.918215+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `8e9be6648` against `main` at `ae5883e15`, including the ticket and prior reviews, related tickets, owner decisions, touched-file history, and the harnessmux event producers. Test merge was clean.
+    - `session.rs` selects the final reply for Claude and Codex. Replayed 16 recorded turns from the evidence window, including GLIT-170 and DEV-1417. The Amp and T3 cases retain their own final results.
+    - All 458 targeted tests passed, including both runner regressions and the DEV-511 test that previously failed in CI. Lint, help formatting, and the diff check passed. No findings or follow-ups.
+    - The installed `0.16.19` list-jobs result served as a baseline. Verify new summaries after a release includes the fix.
+  report:
+    commits:
+    - hash: 8e9be6648
+      what: final headless reply becomes the job summary
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run build:web
+      result: passed
+    - command: cargo nextest run --cargo-profile dev -E 'test(/dev503|dev510|dev592|dev511|harness|session|agent_job/)'
+      result: passed
+      reason: 458 tests
+    - command: npm run lint:agent
+      result: passed
+    - command: prettier --check docs/help/agent.md
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: lotar --format json agent list-jobs -n 200 with the fix
+      result: not_run
+      reason: installed 0.16.19 predates the fix
+    - command: npm test
+      result: not_run
+      reason: merge gate
+    - command: npm run smoke
+      result: not_run
+      reason: merge gate
+    next: Run merge checks, then verify live list-jobs summaries after delivery
+  job: job-20261217T141804.724Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3539881920684bc05d5338c18b4766ce5f032d12cecebc22845317152eb6f25e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1dcaca17c0dd4dc87ddc61713b96157d68dde27a4de3fd71e71ec0c718eee692
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36f9be5dd2e240f0d12f0f2c7a83ed792421ec2499bcb92b1a2a674ee1e8932b
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f2d83db8396f87cc9233283255ccbe6718d30377973aa7be764b3dadfa657c1
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b07d44c8829e6263770667bb621c7f559435d2b46ac91a7001fd55e47145701
 description: |-
   Found by the communication review (STD-17, 2026-12-16). In `lotar agent list-jobs`, the summary of a headless codex or claude job is all of the agent's messages joined with no separator: it starts with the plan ("I'll use the LoTaR workflow skill to review ...") and the verdict comes last, often mid-word-joined ("...on GLIT-170.All 35 simulation tests passed"). t3 jobs give only the final message. The summary is what the Agents page, failure notices and the chief of staff's briefing show, so readers get the plan instead of the outcome.
 
@@ -931,4 +1001,52 @@ history:
   changes:
   - field: assignee
     old: '@fix-fable'
+- at: 2026-12-17T14:16:40.123211+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+- at: 2026-12-17T14:16:40.487238+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T14:17:21.004287+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3b07d44c8829e6263770667bb621c7f559435d2b46ac91a7001fd55e47145701
+- at: 2026-12-17T14:17:43.035863+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-17T14:16:00+00:00
+- at: 2026-12-17T14:18:01.567259+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T14:31:38.936081+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health, automation-limit-reached
+    new: health, automation-limit-reached, review-passed
+- at: 2026-12-17T14:31:45.906789+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, automation-limit-reached, review-passed
+    new: health, automation-limit-reached
 fix_provider: claude

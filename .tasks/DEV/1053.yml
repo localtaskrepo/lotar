@@ -179,10 +179,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1054"]}'
-- at: 2026-12-05T08:02:34.851776+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T08:02:52.180310+00:00
   actor: mallox
   changes:
@@ -192,10 +188,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T08:05:09.835333+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T08:05:20.730079+00:00
   actor: mallox
   changes:
@@ -205,18 +197,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-05T08:29:56.530541+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T09:31:39.856538+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T09:31:57.028080+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T09:31:57.471603+00:00
   actor: claude
   changes:
@@ -233,10 +213,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1044"]}'
-- at: 2026-12-05T09:35:43.102378+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T11:04:27.394256+00:00
   actor: claude
   changes:
@@ -252,10 +228,6 @@ history:
   changes:
   - field: releases
     new: '#22'
-- at: 2026-12-05T17:56:20.856040+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:56:21.822607+00:00
   actor: automation
   changes:

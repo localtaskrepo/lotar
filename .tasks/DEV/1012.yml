@@ -156,18 +156,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-997"]}'
-    new: '{"depends_on":["DEV-997"],"related":["DEV-997"]}'
+    new: 'added: {"depends_on":["DEV-997"]}'
 - at: 2026-12-03T03:10:27.507360+00:00
   actor: claude
   changes:
   - field: tags
     old: backend
     new: backend, waits
-- at: 2026-12-03T03:10:27.560407+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T03:10:38.119533+00:00
   actor: mallox
   changes:

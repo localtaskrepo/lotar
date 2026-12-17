@@ -39,10 +39,6 @@ history:
   changes:
   - field: reference_added
     new: file:.github/skills/lotar-dev-tracking/SKILL.md
-- at: 2026-11-12T00:37:45.787400+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-12T00:37:45.827598+00:00
   actor: mallox
   changes:
@@ -55,5 +51,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-334"]}'
+    new: 'added: {"related":["DEV-334"]}'

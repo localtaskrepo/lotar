@@ -90,8 +90,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-763","TEST-1"]}'
+    new: 'added: {"related":["DEV-763","TEST-1"]}'
 - at: 2026-11-21T21:10:33.711208+00:00
   actor: claude
   changes:
@@ -112,47 +111,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in DEV-763 (2026-11-21).
-
-      ## Found
-
-      - A debug `lotar agent worker` (pid 36658, from a deleted T3 worktree `~/.t3/worktrees/lotar/t3-5808df94-…`) ran for 3 days on a scratch `.tasks` (TEST project).
-      - Its only job, `job-20261118T192928.271Z-1` (TEST-1, runner `t3`), is `paused (until 2099-11-21T03:43:00+00:00)`: a fake t3 printed "try again at Nov 20th, 2099 7:43 PM".
-      - `usage_limit::UsageLimit::resume_at` takes any reset time in the future. The worker's loop (`run_worker_with` in `crates/lotar-agent/src/services/agent_queue_service.rs`) only exits when no job runs or waits in memory, so it would have waited until 2099. Its binary and worktree were gone; DEV-763 stopped it.
-
-      ## Fix
-
-      - A reset time further away than the longest real limit (7 days, the weekly limits) is not believed: the job waits the default wait instead, and the job log says the named time was ignored.
-
-      ## Done when
-
-      - [ ] A limit that names a reset more than 7 days away pauses the job for the default wait, and its log says so; a reset within 7 days is kept as today.
-      - [ ] A test covers both cases in `usage_limit.rs`.
-    new: |-
-      Found in DEV-763 (2026-11-21).
-
-      ## Found
-
-      - A debug `lotar agent worker` (pid 36658, from a deleted T3 worktree `~/.t3/worktrees/lotar/t3-5808df94-…`) ran for 3 days on a scratch `.tasks` (TEST project).
-      - Its only job, `job-20261118T192928.271Z-1` (TEST-1, runner `t3`), is `paused (until 2099-11-21T03:43:00+00:00)`: a fake t3 printed "try again at Nov 20th, 2099 7:43 PM".
-      - `usage_limit::UsageLimit::resume_at` takes any reset time in the future. The worker's loop (`run_worker_with` in `crates/lotar-agent/src/services/agent_queue_service.rs`) only exits when no job runs or waits in memory, so it would have waited until 2099. Its binary and worktree were gone; DEV-763 stopped it.
-
-      ## Fix
-
-      - A reset time further away than the longest real limit (7 days, the weekly limits) is not believed: the job waits the default wait instead, and the job log says the named time was ignored.
-
-      ## Done when
-
-      - [ ] A named reset more than 7 days after the pause (`resets_at` from harnessmux or a time in the text, whichever wins today) pauses the job for the default wait (an hour, or `LOTAR_AGENT_USAGE_LIMIT_WAIT_SECONDS`) instead.
-      - [ ] That job's note (its log and `job: { error }`) names the ignored time: `... after the default wait (ignored the named reset <time>, more than 7 days away)`.
-      - [ ] A reset up to exactly 7 days away is kept as today, with the one-minute minimum.
-      - [ ] Tests in `usage_limit.rs` cover a reset past 7 days and one at 7 days.
-      - [ ] `docs/help/agent.md#usage-limits` says so.
-- at: 2026-11-22T00:29:35.142441+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +5 -2 lines
 - at: 2026-11-22T00:29:46.198686+00:00
   actor: claude
   changes:
@@ -162,16 +121,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-22T05:33:03.471458+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T05:33:05.362129+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-763","TEST-1"]}'
-    new: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757"]}'
+    new: 'added: {"related":["DEV-711","DEV-740","DEV-756","DEV-757"]}'
 - at: 2026-11-22T05:33:15.539320+00:00
   actor: claude
   changes:
@@ -181,10 +135,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-22T09:29:42.643636+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-22T09:47:49.427007+00:00
   actor: claude
   changes:
@@ -195,14 +145,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757"]}'
-    new: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780"]}'
+    new: 'added: {"related":["DEV-780"]}'
 - at: 2026-11-22T16:34:28.222738+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780"]}'
-    new: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780","DEV-776"]}'
+    new: 'added: {"related":["DEV-776"]}'
 - at: 2026-11-22T19:03:32.777586+00:00
   actor: claude
   changes:
@@ -212,17 +160,14 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780","DEV-776"]}'
-    new: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780","DEV-776","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-23T03:18:31.263086+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780","DEV-776","DEV-725"]}'
-    new: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780","DEV-776","DEV-725","DEV-771"]}'
+    new: 'added: {"related":["DEV-771"]}'
 - at: 2026-11-24T22:25:53.934335+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780","DEV-776","DEV-725","DEV-771"]}'
-    new: '{"related":["DEV-763","TEST-1","DEV-711","DEV-740","DEV-756","DEV-757","DEV-780","DEV-776","DEV-725","DEV-771","DEV-833"]}'
+    new: 'added: {"related":["DEV-833"]}'

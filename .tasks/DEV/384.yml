@@ -52,8 +52,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-327"]}'
+    new: 'added: {"related":["DEV-327"]}'
 - at: 2026-11-12T20:19:09.674527+00:00
   actor: claude
   changes:
@@ -74,36 +73,18 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-327"]}'
-    new: '{"related":["DEV-327","DEV-383"]}'
+    new: 'added: {"related":["DEV-383"]}'
 - at: 2026-11-12T20:26:55.165275+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-327","DEV-383"]}'
-    new: '{"related":["DEV-327","DEV-383","DEV-385"]}'
-- at: 2026-11-12T20:26:55.335514+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-12T20:27:57.708785+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-12T20:48:01.251023+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-385"]}'
 - at: 2026-11-12T20:48:17.857269+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@fix'
     new: '@merge'
-- at: 2026-11-12T20:53:17.511871+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T20:53:25.149185+00:00
   actor: claude
   changes:
@@ -114,14 +95,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-327","DEV-383","DEV-385"]}'
-    new: '{"related":["DEV-327","DEV-383","DEV-385","DEV-387"]}'
+    new: 'added: {"related":["DEV-387"]}'
 - at: 2026-11-12T21:15:29.535098+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-327","DEV-383","DEV-385","DEV-387"]}'
-    new: '{"related":["DEV-327","DEV-383","DEV-385","DEV-387","DEV-396"]}'
+    new: 'added: {"related":["DEV-396"]}'
 - at: 2026-11-14T00:20:35.953267+00:00
   actor: claude
   changes:
@@ -131,5 +110,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-327","DEV-383","DEV-385","DEV-387","DEV-396"]}'
-    new: '{"related":["DEV-327","DEV-383","DEV-385","DEV-387","DEV-396","DEV-864"]}'
+    new: 'added: {"related":["DEV-864"]}'

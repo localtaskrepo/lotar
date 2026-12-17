@@ -28,25 +28,11 @@ description: |-
   Migrated checklist requirements:
   Make automatic relationship inference optional. Referenced tickets already in a more specific category must not be duplicated or have their explicit category overwritten. Define eligible text/reference surfaces, the general fallback category and removal behavior. Coordinate DEV-6/16 and transactional mutation work.
 history:
-- at: 2026-09-06T11:21:52.652842+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:53.833141+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Make automatic relationship inference optional. Referenced tickets already in a more specific category must not be duplicated or have their explicit category overwritten. Define eligible text/reference surfaces, the general fallback category and removal behavior. Coordinate DEV-6/16 and transactional mutation work.
-- at: 2026-09-06T13:12:53.843574+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-30T00:56:16.612414+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-30T00:56:19.794344+00:00
   actor: mallox
   changes:
@@ -55,24 +41,11 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-30T00:59:28.975592+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-30T01:30:34.183608+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-16"]}'
-- at: 2026-10-30T01:30:48.566818+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-30T01:51:28.772329+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-16"]}'
 - at: 2026-10-30T01:51:28.799158+00:00
   actor: mallox
   changes:

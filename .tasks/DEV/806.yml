@@ -250,8 +250,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-768"]}'
+    new: 'added: {"related":["DEV-768"]}'
 - at: 2026-11-22T20:41:42.311136+00:00
   actor: claude
   changes:
@@ -272,37 +271,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Seen 2026-11-22 11:38-11:43 PST after brew upgrade to 0.15.6: `lotar agent queue` showed Running 1, Queued 25, reason "waiting for the running jobs of their tickets to end". The real reason: the 0.15.5 worker (pid 52655) saw the upgrade and took no new entries until its last job (DEV-768, a T3 rework) ended (crates/lotar-agent/src/services/agent_queue_service.rs:629, "After an upgrade, take no new entries"). worker_state (same file, ~line 452) has no case for it and falls through to the default text at line 475, which names the wrong cause. A long or hung job on the old binary holds every slot's new work for as long as it runs.
-
-      Done when:
-      - [ ] worker_state reports the upgrade drain (e.g. "the worker waits for <ticket>'s job to end before it restarts on the upgraded lotar"), with a test.
-      - [ ] Decide and document: either a new worker on the upgraded binary starts the free slots at once (the old one keeps only its running jobs), or the drain stays and docs/help/agent.md says how long it can hold the queue.
-    new: |-
-      Seen 2026-11-22 11:38-11:43 PST after brew upgrade to 0.15.6: `lotar agent queue` showed Running 1, Queued 25, reason "waiting for the running jobs of their tickets to end". The real reason: the 0.15.5 worker (pid 52655) saw the upgrade and took no new entries until its last job (DEV-768, a T3 rework) ended (crates/lotar-agent/src/services/agent_queue_service.rs:629, "After an upgrade, take no new entries"). worker_state (same file, ~line 452) has no case for it and falls through to the default text at line 475, which names the wrong cause. A long or hung job on the old binary holds every slot's new work for as long as it runs.
-
-      ## Decision (claude, 2026-11-22)
-
-      The ticket offered two ways; this takes the first: "a new worker on the upgraded binary starts the free slots at once (the old one keeps only its running jobs)". The drain no longer holds the queue, so there is no drain state for `lotar agent queue` to report: the reason it shows is the new worker's real one.
-
-      ## Done when
-
-      - [ ] When the worker sees the upgrade, it takes no new entries, gives up the worker lock and, with entries queued, starts a worker from the upgraded binary. That worker starts queued entries while the old worker's jobs still run.
-      - [ ] The old worker keeps its running and process-queued jobs (and unsaved end rules) until they end, then exits. It does not put entries back in the queue at its exit (the new worker owns the queue's taken entries); the new worker takes over none of its jobs (the owner process is alive).
-      - [ ] Slots: the old worker's running jobs count toward `max_parallel_jobs` (they are other-process records), so a full limit makes entries wait with the slot reason; a ticket whose job the old worker runs waits with "waiting for the running jobs of their tickets to end", which is then true.
-      - [ ] The new worker fails to start (spawn error): the queue shows `stopped`, "start one with `lotar agent queue resume`"; the old worker tries again when its jobs end, as it does today.
-      - [ ] Test: `crates/lotar-lib/tests/dev361_worker_restarts_after_upgrade_test.rs` shows the second job starting from the upgraded binary while the first job still runs.
-      - [ ] `docs/help/agent.md` says the upgraded worker runs the queue at once and the old one only finishes its jobs.
-- at: 2026-11-23T02:08:19.219769+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +12 -3 lines
 - at: 2026-11-23T02:08:19.461694+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-768"]}'
-    new: '{"related":["DEV-768","TEST-1","TEST-2"]}'
+    new: 'added: {"related":["TEST-1","TEST-2"]}'
 - at: 2026-11-23T02:08:34.811081+00:00
   actor: claude
   changes:
@@ -312,16 +286,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-23T06:12:27.031304+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T06:12:32.326941+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-768","TEST-1","TEST-2"]}'
-    new: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784"]}'
+    new: 'added: {"related":["DEV-762","DEV-763","DEV-784"]}'
 - at: 2026-11-23T06:12:48.084860+00:00
   actor: claude
   changes:
@@ -331,56 +300,12 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-23T08:28:06.748176+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T08:28:12.304253+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-23T08:28:12.386578+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T09:28:53.754941+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T10:29:22.493153+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T11:29:58.112214+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T12:31:54.405270+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T13:34:41.498351+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T14:34:53.593414+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T15:35:15.536165+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T16:35:37.465019+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T17:04:10.552806+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T17:18:29.933943+00:00
   actor: mallox
   changes:
@@ -390,20 +315,12 @@ history:
   - field: tags
     old: job-paused
     new: job-paused, merge-retried
-- at: 2026-11-24T17:18:30.205230+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:13:13.116829+00:00
   actor: mallox
   changes:
   - field: status
     old: Merging
     new: InProgress
-- at: 2026-11-24T19:36:52.915174+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:36:53.145908+00:00
   actor: mallox
   changes:
@@ -414,33 +331,16 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f8bfef170fb28dcbe55400ddf10a4d062b9bb1ba46a61b9cb5b508311f67b0d
-- at: 2026-11-24T21:13:12.632123+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:17:08.489550+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:17:09.988792+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784"]}'
-    new: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784","DEV-361"]}'
-- at: 2026-11-24T22:00:12.184678+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-361"]}'
 - at: 2026-11-24T22:12:07.821072+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa278657374d23870011dee2983ed021ded2cbb59d7ca112e783389184f14a908
-- at: 2026-11-24T22:13:55.420092+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:14:03.334304+00:00
   actor: mallox
   changes:
@@ -450,20 +350,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-24T22:40:51.194987+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T23:28:36.628596+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784","DEV-361"]}'
-    new: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784","DEV-361","DEV-805"]}'
-- at: 2026-11-25T12:29:37.967517+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-805"]}'
 - at: 2026-11-25T12:29:44.023118+00:00
   actor: mallox
   changes:
@@ -477,12 +368,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784","DEV-361","DEV-805"]}'
-    new: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784","DEV-361","DEV-805","DEV-832"]}'
-- at: 2026-11-25T23:56:11.674113+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-832"]}'
 - at: 2026-11-25T23:56:12.014934+00:00
   actor: mallox
   changes:
@@ -496,8 +382,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784","DEV-361","DEV-805","DEV-832"]}'
-    new: '{"related":["DEV-768","TEST-1","TEST-2","DEV-762","DEV-763","DEV-784","DEV-361","DEV-805","DEV-832","DEV-786"]}'
+    new: 'added: {"related":["DEV-786"]}'
 - at: 2026-11-26T17:48:48.210215+00:00
   actor: claude
   changes:

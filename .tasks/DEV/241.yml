@@ -35,10 +35,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-29T23:15:28.375730+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T23:46:50.590259+00:00
   actor: mallox
   changes:
@@ -49,17 +45,9 @@ history:
   changes:
   - field: reference_added
     new: attachment:automation-rule-editor.4052da7da47d543042a6dc90ef380127.webp
-- at: 2026-10-29T23:47:08.457884+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T23:47:08.490267+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-29T23:47:14.681625+00:00
-  actor: mallox
-  changes:
-  - field: comment_added

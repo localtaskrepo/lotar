@@ -247,8 +247,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-849"]}'
+    new: 'added: {"related":["DEV-849"]}'
 - at: 2026-11-24T22:44:16.963130+00:00
   actor: claude
   changes:
@@ -269,18 +268,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-849"]}'
-    new: '{"depends_on":["DEV-849"],"related":["DEV-849"]}'
+    new: 'added: {"depends_on":["DEV-849"]}'
 - at: 2026-11-25T12:39:40.045700+00:00
   actor: claude
   changes:
   - field: tags
     old: agent, ui
     new: agent, ui, waits
-- at: 2026-11-25T12:39:40.114035+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:39:48.763670+00:00
   actor: mallox
   changes:
@@ -293,29 +287,17 @@ history:
   - field: tags
     old: agent, ui, waits
     new: agent, ui
-- at: 2026-11-25T14:08:08.398496+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T15:17:44.672163+00:00
   actor: claude
   changes:
   - field: status
     old: Blocked
     new: InProgress
-- at: 2026-11-25T15:17:47.516942+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:01:40.392811+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1a8fde63d3da51b14097b1f1ced5fc01af6d027e69cfab0dfe58d128c01170e4
-- at: 2026-11-25T17:03:48.103569+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:03:58.278403+00:00
   actor: mallox
   changes:
@@ -325,16 +307,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T17:08:02.940607+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:08:03.211630+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849"],"related":["DEV-849"]}'
-    new: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729"]}'
+    new: 'added: {"related":["DEV-729"]}'
 - at: 2026-11-25T17:08:03.538098+00:00
   actor: claude
   changes:
@@ -365,10 +342,6 @@ history:
   - field: tags
     old: agent, ui, review-returned
     new: agent, ui, review-returned, fix-retried
-- at: 2026-11-25T17:10:51.589597+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:10:56.840757+00:00
   actor: mallox
   changes:
@@ -383,36 +356,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-25T17:11:03.380004+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T17:11:33.966493+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:12:10.595225+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-849 review: `from_shown` in `crates/lotar-agent/src/services/agent_job_service/t3_state.rs` maps T3 status `completed` with no `activeRunId` to `finished`. A thread that ended its turn on `t3_background_wait` (non-empty `pendingBackgroundTasks` or `blockedOnThreadWait: true` in `t3 thread show --json`) is still working: its lotar job ends only after the wake run. The row then says Finished while the job runs.
-
-      Done when: such a thread shows Running (or a 'waits on background work' state), with a unit test on `from_shown`.
-    new: |-
-      Found in the DEV-849 review: `from_shown` in `crates/lotar-agent/src/services/agent_job_service/t3_state.rs` maps T3 status `completed` with no `activeRunId` to `finished`. A thread that ended its turn on `t3_background_wait` (non-empty `pendingBackgroundTasks` or `blockedOnThreadWait: true` in `t3 thread show --json`) is still working: its lotar job ends only after the wake run. The row then says Finished while the job runs. T3 really shows such a thread as `status: waiting` (review 2026-11-25), sometimes `completed`.
-
-      ## Done when
-      - [ ] Status `waiting` or `completed` with non-empty `pendingBackgroundTasks` shows Running.
-      - [ ] Status `waiting` or `completed` with `blockedOnThreadWait: true` shows Running.
-      - [ ] A pending question (`pendingRequestCount > 0`) wins over background work: Waits for an answer.
-      - [ ] `waiting` with no background work and no question still shows Waits for an answer; `completed` with none shows Finished.
-      - [ ] Unit test on `from_shown` covers each row and fails on `8d58511cf`.
-      - [ ] `docs/help/agent.md` T3 Code threads section matches.
-- at: 2026-11-25T17:12:12.060818+00:00
-  actor: triage
-  changes:
-  - field: comment_added
+    new: +8 -2 lines
 - at: 2026-11-25T17:12:17.795714+00:00
   actor: triage
   changes:
@@ -431,18 +379,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T17:12:39.002278+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-26T01:00:52.957478+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T01:04:26.797382+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:04:36.246649+00:00
   actor: mallox
   changes:
@@ -452,20 +388,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T05:04:14.795715+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T06:14:56.658326+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T06:14:56.978139+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729"]}'
-    new: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729","DEV-853"]}'
+    new: 'added: {"related":["DEV-853"]}'
 - at: 2026-11-26T06:15:05.555957+00:00
   actor: mallox
   changes:
@@ -479,14 +406,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729","DEV-853"]}'
-    new: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729","DEV-853","DEV-876"]}'
+    new: 'added: {"related":["DEV-876"]}'
 - at: 2026-11-26T06:55:18.836825+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729","DEV-853","DEV-876"]}'
-    new: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729","DEV-853","DEV-876","DEV-865"]}'
+    new: 'added: {"related":["DEV-865"]}'
 - at: 2026-11-26T17:48:50.033834+00:00
   actor: claude
   changes:
@@ -496,5 +421,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729","DEV-853","DEV-876","DEV-865"]}'
-    new: '{"depends_on":["DEV-849"],"related":["DEV-849","DEV-729","DEV-853","DEV-876","DEV-865","DEV-877"]}'
+    new: 'added: {"related":["DEV-877"]}'

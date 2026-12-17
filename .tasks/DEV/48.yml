@@ -5,7 +5,10 @@ type: Task
 reporter: mallox
 assignee: mallox
 created: 2026-09-03T19:50:00.000000+00:00
-modified: 2026-09-06T11:21:52.979731+00:00
+modified: 2026-12-17T14:29:31.728026+00:00
+relationships:
+  related:
+  - DEV-78
 comments:
 - date: 2026-09-03T19:52:16.139398+00:00
   text: 'Rust hardening: eliminated fragile validate-then-unwrap-later patterns in MCP handlers (task get/update/delete id, projects stats name, sprints raw_tasks) via let-else bindings; code/file reference arms now return LoTaRError instead of unwrap() on repo_root (panic-free); audit_service activity grouping binds current once instead of unwrap() per arm; stats due.rs counters use entry API. Remaining unwraps audited: all documented-invariant expects (clap-validated, post-starts_with strips, static regexes). Frontend dedup: extracted useSprintFilterOptions (was duplicated in TasksList+Board); SprintsList now uses canonical buildServerFilter from useFilterBuilder instead of a 30-line hand-rolled query builder, dropped local BUILTIN_QUERY_KEYS and parseList copies; spec mocks updated. Test infra: agent_automation_integration_test binary serialized (max-threads 1) + retries=2 in nextest config - mock agents poll on wall-clock schedules and flaked under parallel load (different test each run, all pass isolated or on retry); assertions unchanged. Gates: lint clean, nextest 775/775 (2 flaky-retried), vitest 236/236, smoke 94/94.'
@@ -14,15 +17,8 @@ comments:
 - date: 2026-09-06T11:21:52.979731+00:00
   text: 'Backlog reconciliation: Historical Done retained for refactoring and retry mitigation. Agent tests remain serialized with two configured retries; this was not universal deterministic-test completion. DEV-53 full runs still needed retries. DEV-76/77/78 own fixture/assertion/performance work; DEV-79 owns platform gating.'
 history:
-- at: 2026-09-03T19:52:16.139398+00:00
-  actor: mallox
+- at: 2026-12-17T14:29:31.728026+00:00
+  actor: claude
   changes:
-  - field: comment_added
-- at: 2026-09-03T20:08:17.538880+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:52.979731+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+  - field: relationships
+    new: 'added: {"related":["DEV-78"]}'

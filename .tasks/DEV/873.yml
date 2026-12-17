@@ -50,8 +50,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-799"]}'
+    new: 'added: {"related":["DEV-799"]}'
 - at: 2026-11-25T17:59:46.453503+00:00
   actor: claude
   changes:
@@ -61,8 +60,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-799"]}'
-    new: '{"related":["DEV-799","DEV-819"]}'
+    new: 'added: {"related":["DEV-819"]}'
 - at: 2026-11-26T01:04:39.775065+00:00
   actor: mallox
   changes:
@@ -78,18 +76,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-799","DEV-819"]}'
-    new: '{"related":["DEV-799","DEV-819","DEV-872"]}'
-- at: 2026-11-26T01:14:50.615571+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-872"]}'
 - at: 2026-11-26T01:14:50.983414+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-799","DEV-819","DEV-872"]}'
-    new: '{"related":["DEV-799","DEV-819","DEV-872","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-11-26T01:15:00.720102+00:00
   actor: mallox
   changes:
@@ -98,16 +90,11 @@ history:
     new: Done
   - field: assignee
     old: '@fix'
-- at: 2026-11-26T07:25:17.281194+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T07:25:17.612647+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-799","DEV-819","DEV-872","DEV-797"]}'
-    new: '{"related":["DEV-799","DEV-819","DEV-872","DEV-797","DEV-869"]}'
+    new: 'added: {"related":["DEV-869"]}'
 - at: 2026-12-05T03:02:41.494744+00:00
   actor: claude
   changes:

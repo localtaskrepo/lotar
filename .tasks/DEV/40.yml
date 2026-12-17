@@ -20,11 +20,3 @@ history:
     new: Done
   - field: assignee
     new: mallox
-- at: 2026-08-29T09:22:47.812287+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T11:21:52.900781+00:00
-  actor: mallox
-  changes:
-  - field: comment_added

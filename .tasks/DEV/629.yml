@@ -127,8 +127,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-623"]}'
-    new: '{"related":["DEV-623","DEV-620"]}'
+    new: 'added: {"related":["DEV-620"]}'
 - at: 2026-11-17T00:10:49.784950+00:00
   actor: claude
   changes:
@@ -144,24 +143,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-623","DEV-620"]}'
-    new: '{"related":["DEV-623","DEV-620","DEV-659"]}'
+    new: 'added: {"related":["DEV-659"]}'
 - at: 2026-11-17T17:12:49.179636+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-623","DEV-620","DEV-659"]}'
-    new: '{"related":["DEV-623","DEV-620","DEV-659","DEV-660"]}'
-- at: 2026-11-18T18:34:34.564991+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-660"]}'
 - at: 2026-11-18T18:34:34.923988+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-623","DEV-620","DEV-659","DEV-660"]}'
-    new: '{"related":["DEV-623","DEV-620","DEV-659","DEV-660","DEV-633","DEV-642"]}'
+    new: 'added: {"related":["DEV-633","DEV-642"]}'
 - at: 2026-11-18T18:56:49.535164+00:00
   actor: mallox
   changes:
@@ -171,60 +163,17 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      ## Found (claude, review of DEV-623, 2026-11-16)
-      - DEV-623 added `agent_memory_gate` to `ResolvedConfig` (`crates/lotar-core/src/config/types.rs`), which `config_service.rs:39` serializes for `GET /api/config/show`, so the REST reply now carries it.
-      - `view/api/types.ts` (~line 1385) lists `agent_worktree` but not `agent_memory_gate`; AGENTS.md wants api_types.rs, types.ts and openapi.json to agree.
-
-      ## Done when
-      - [ ] `view/api/types.ts` types `agent_memory_gate?` (enabled?, max_swap_percent, settle_seconds) next to `agent_worktree`, or the field is kept out of the REST reply; the UI still shows nothing new (DEV-623).
-    new: |-
-      ## Found (claude, review of DEV-623, 2026-11-16)
-      - DEV-623 added `agent_memory_gate` to `ResolvedConfig` (`crates/lotar-core/src/config/types.rs`), which `config_service.rs:39` serializes for `GET /api/config/show`, so the REST reply now carries it.
-      - `view/api/types.ts` (~line 1385) lists `agent_worktree` but not `agent_memory_gate`; AGENTS.md wants api_types.rs, types.ts and openapi.json to agree.
-      - Same gap (found 2026-11-18): `agent_job_history` (DEV-693, `keep_days`, `max_mb`) is sent in the resolved config and in the global config, untyped too.
-
-      ## Done when
-      - [ ] `view/api/types.ts` types `agent_memory_gate?` (enabled?, max_swap_percent, settle_seconds) next to `agent_worktree`, or the field is kept out of the REST reply; the UI still shows nothing new (DEV-623).
-      - [ ] The same goes for `agent_job_history?` (keep_days, max_mb); both are in `ResolvedConfigDTO` and `GlobalConfigRaw` (global-only settings, not in `ProjectConfigRaw`).
-      - [ ] `api_types.rs` and `docs/openapi.json` need no change: neither lists the config's agent fields (the openapi schema for `/api/config/show` is open).
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
+    new: +4 -0 lines
 - at: 2026-11-18T18:57:56.229037+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-623","DEV-620","DEV-659","DEV-660","DEV-633","DEV-642"]}'
-    new: '{"related":["DEV-623","DEV-620","DEV-659","DEV-660","DEV-633","DEV-642","DEV-693"]}'
+    new: 'added: {"related":["DEV-693"]}'
 - at: 2026-11-18T18:58:26.637816+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      ## Found (claude, review of DEV-623, 2026-11-16)
-      - DEV-623 added `agent_memory_gate` to `ResolvedConfig` (`crates/lotar-core/src/config/types.rs`), which `config_service.rs:39` serializes for `GET /api/config/show`, so the REST reply now carries it.
-      - `view/api/types.ts` (~line 1385) lists `agent_worktree` but not `agent_memory_gate`; AGENTS.md wants api_types.rs, types.ts and openapi.json to agree.
-      - Same gap (found 2026-11-18): `agent_job_history` (DEV-693, `keep_days`, `max_mb`) is sent in the resolved config and in the global config, untyped too.
-
-      ## Done when
-      - [ ] `view/api/types.ts` types `agent_memory_gate?` (enabled?, max_swap_percent, settle_seconds) next to `agent_worktree`, or the field is kept out of the REST reply; the UI still shows nothing new (DEV-623).
-      - [ ] The same goes for `agent_job_history?` (keep_days, max_mb); both are in `ResolvedConfigDTO` and `GlobalConfigRaw` (global-only settings, not in `ProjectConfigRaw`).
-      - [ ] `api_types.rs` and `docs/openapi.json` need no change: neither lists the config's agent fields (the openapi schema for `/api/config/show` is open).
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
-    new: |-
-      ## Found (claude, review of DEV-623, 2026-11-16)
-      - DEV-623 added `agent_memory_gate` to `ResolvedConfig` (`crates/lotar-core/src/config/types.rs`), which `config_service.rs:39` serializes for `GET /api/config/show`, so the REST reply now carries it.
-      - `view/api/types.ts` (~line 1385) lists `agent_worktree` but not `agent_memory_gate`; AGENTS.md wants api_types.rs, types.ts and openapi.json to agree.
-      - Same gap (found 2026-11-18): `agent_job_history` (DEV-693, `keep_days`, `max_mb`) is sent in the resolved config and in the global config, untyped too.
-
-      ## Done when
-      - [ ] `view/api/types.ts` types `agent_memory_gate?` (enabled?, max_swap_percent, settle_seconds) next to `agent_worktree`, or the field is kept out of the REST reply; the UI still shows nothing new (DEV-623).
-      - [ ] The same goes for `agent_job_history?` (keep_days, max_mb); both go in `ResolvedConfigDTO` only: `ProjectConfigRaw` has no such settings, and `GlobalConfigRaw` lists no agent fields (no `agent_worktree` either).
-      - [ ] `api_types.rs` and `docs/openapi.json` need no change: neither lists the config's agent fields (the openapi schema for `/api/config/show` is open).
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass.
-- at: 2026-11-18T19:06:06.634472+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +1 -1 lines
 - at: 2026-11-18T19:06:30.168714+00:00
   actor: mallox
   changes:
@@ -238,12 +187,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-623","DEV-620","DEV-659","DEV-660","DEV-633","DEV-642","DEV-693"]}'
-    new: '{"related":["DEV-623","DEV-620","DEV-659","DEV-660","DEV-633","DEV-642","DEV-693","DEV-710"]}'
-- at: 2026-11-18T19:53:06.800759+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-710"]}'
 - at: 2026-11-18T19:53:12.061440+00:00
   actor: mallox
   changes:
@@ -253,10 +197,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T20:32:50.509404+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T20:32:50.674834+00:00
   actor: mallox
   changes:

@@ -134,18 +134,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-712"]}'
-    new: '{"depends_on":["DEV-712"],"related":["DEV-712"]}'
+    new: 'added: {"depends_on":["DEV-712"]}'
 - at: 2026-11-18T23:17:40.734240+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-18T23:17:40.774408+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T23:18:04.887046+00:00
   actor: mallox
   changes:
@@ -168,30 +163,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in DEV-712's review (2026-11-18).
-
-      - `run_waiting_command` (`crates/lotar-agent/src/services/agent_job_service.rs`) checks `TrustService::allows_commands(tasks_dir)` for the whole workspace, whatever config the command comes from.
-      - So a `waiting_run` set in `~/.lotar.yml` (the user's own) is skipped when the repository has other untrusted sources (rules, profiles, `agent.merge`).
-      - DEV-712 asks only a repository config's command to need trust; `docs/help/trust.md` says the user's own settings always run.
-
-      ## Done when
-      - [ ] A home-config `waiting_run` runs in an untrusted repository; a repository's still needs `lotar trust`. A test shows both.
-    new: |-
-      Found in DEV-712's review (2026-11-18).
-
-      - `run_waiting_command` (`crates/lotar-agent/src/services/agent_job_service.rs`) checks `TrustService::allows_commands(tasks_dir)` for the whole workspace, whatever config the command comes from.
-      - So a `waiting_run` set in the home config (`~/.lotar`, the user's own) is skipped when the repository has other untrusted sources (rules, profiles, `agent.merge`).
-      - DEV-712 asks only a repository config's command to need trust; `docs/help/trust.md` says the user's own settings always run.
-
-      ## Done when
-      - [ ] A home-config `waiting_run` runs in an untrusted repository; a repository's still needs `lotar trust`. A test shows both.
-      - [ ] Which wins: the usual precedence (CLI > env > project > home > global). Home beats the repository's `.tasks/config.yml`, so its command runs untrusted; a project config's command beats home and needs trust; untrusted, it is skipped and the log says so, as before.
-      - [ ] `docs/help/trust.md`, `agent.md` and `config-reference.md` say so.
-- at: 2026-11-18T23:35:35.014522+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +3 -1 lines
 - at: 2026-11-18T23:35:42.520914+00:00
   actor: mallox
   changes:
@@ -201,10 +173,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-18T23:43:53.121545+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T23:44:01.343159+00:00
   actor: mallox
   changes:
@@ -214,10 +182,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T23:48:17.781870+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T23:48:17.939661+00:00
   actor: mallox
   changes:
@@ -233,5 +197,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-712"],"related":["DEV-712"]}'
-    new: '{"depends_on":["DEV-712"],"related":["DEV-712","DEV-726"]}'
+    new: 'added: {"related":["DEV-726"]}'

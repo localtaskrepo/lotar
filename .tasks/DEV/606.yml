@@ -208,8 +208,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-563"]}'
+    new: 'added: {"related":["DEV-563"]}'
 - at: 2026-11-16T02:56:35.326099+00:00
   actor: claude
   changes:
@@ -226,16 +225,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A894e9f23-1f2b-42fe-8f92-1146d26ffe1a
-- at: 2026-11-16T04:27:17.687118+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T04:27:17.826950+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-563"]}'
-    new: '{"related":["DEV-563","DEV-575"]}'
+    new: 'added: {"related":["DEV-575"]}'
 - at: 2026-11-16T04:27:25.843289+00:00
   actor: claude
   changes:
@@ -254,12 +248,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-563","DEV-575"]}'
-    new: '{"related":["DEV-563","DEV-575","DEV-614"]}'
-- at: 2026-11-16T05:11:44.164802+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-614"]}'
 - at: 2026-11-16T05:11:58.073512+00:00
   actor: claude
   changes:
@@ -278,10 +267,6 @@ history:
   - field: tags
     old: health
     new: health, merge-retried
-- at: 2026-11-16T06:17:42.714645+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T06:19:15.803428+00:00
   actor: claude
   changes:
@@ -302,10 +287,6 @@ history:
   - field: tags
     old: health, merge-retried
     new: health, merge-retried, fix-retried
-- at: 2026-11-16T06:19:24.536321+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T06:21:04.406487+00:00
   actor: claude
   changes:
@@ -320,61 +301,36 @@ history:
   - field: assignee
     old: '@fix-codex'
     new: mallox
-- at: 2026-11-16T06:21:11.411738+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T18:41:05.108356+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-563","DEV-575","DEV-614"]}'
-    new: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617"]}'
-- at: 2026-11-16T18:41:21.573976+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-16T20:38:19.205795+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-617"]}'
 - at: 2026-11-16T20:38:22.937560+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617"]}'
-    new: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617","DEV-600","DEV-602"]}'
-- at: 2026-11-16T20:53:29.547257+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-600","DEV-602"]}'
 - at: 2026-11-16T21:35:12.349252+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617","DEV-600","DEV-602"]}'
-    new: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617","DEV-600","DEV-602","DEV-605"]}'
+    new: 'added: {"related":["DEV-605"]}'
 - at: 2026-11-16T22:49:03.858611+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617","DEV-600","DEV-602","DEV-605"]}'
-    new: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617","DEV-600","DEV-602","DEV-605","DEV-611"]}'
+    new: 'added: {"related":["DEV-611"]}'
 - at: 2026-11-16T23:17:30.608058+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617","DEV-600","DEV-602","DEV-605","DEV-611"]}'
-    new: '{"related":["DEV-563","DEV-575","DEV-614","DEV-617","DEV-600","DEV-602","DEV-605","DEV-611","DEV-607"]}'
+    new: 'added: {"related":["DEV-607"]}'
 - at: 2026-11-16T23:30:38.280989+00:00
   actor: claude
   changes:
   - field: releases
     new: '#7'
-- at: 2026-11-17T01:13:27.931567+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T01:13:27.982806+00:00
   actor: claude
   changes:

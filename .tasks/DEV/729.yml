@@ -173,30 +173,23 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-728"]}'
-    new: '{"related":["DEV-728","DEV-730"]}'
+    new: 'added: {"related":["DEV-730"]}'
 - at: 2026-11-20T13:25:22.765147+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-728","DEV-730"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730"]}'
+    new: 'added: {"depends_on":["standards:STD-257"]}'
 - at: 2026-11-20T13:25:23.371988+00:00
   actor: claude
   changes:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-11-20T13:25:23.500075+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T13:25:23.788408+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711"]}'
+    new: 'added: {"related":["DEV-711"]}'
 - at: 2026-11-20T13:25:38.370664+00:00
   actor: claude
   changes:
@@ -207,18 +200,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732"]}'
+    new: 'added: {"related":["DEV-732"]}'
 - at: 2026-11-20T18:06:42.133211+00:00
   actor: claude
   changes:
   - field: tags
     old: health, waits
     new: health
-- at: 2026-11-20T18:06:42.832663+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T19:53:04.782748+00:00
   actor: claude
   changes:
@@ -230,10 +218,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A92d4e898c9ff947fbbb09b4adf75c16342a423093bca3abb7e045dbdc683d7da
-- at: 2026-11-20T20:02:58.205359+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T20:03:09.610076+00:00
   actor: claude
   changes:
@@ -252,54 +236,37 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-20T20:57:17.558604+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T20:57:36.043429+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683"]}'
-- at: 2026-11-20T21:23:48.938671+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-683"]}'
 - at: 2026-11-20T21:27:11.052561+00:00
   actor: claude
   changes:
   - field: status
     old: Merging
     new: Done
-- at: 2026-11-20T21:28:47.685391+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T21:38:37.580587+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731"]}'
+    new: 'added: {"related":["DEV-731"]}'
 - at: 2026-11-20T22:32:21.575101+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734"]}'
+    new: 'added: {"related":["DEV-734"]}'
 - at: 2026-11-20T23:08:35.248623+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734","DEV-747"]}'
+    new: 'added: {"related":["DEV-747"]}'
 - at: 2026-11-21T15:01:57.077636+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734","DEV-747"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734","DEV-747","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-21T21:12:04.953080+00:00
   actor: claude
   changes:
@@ -309,11 +276,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734","DEV-747","DEV-725"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734","DEV-747","DEV-725","DEV-763"]}'
+    new: 'added: {"related":["DEV-763"]}'
 - at: 2026-11-25T17:08:03.211119+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734","DEV-747","DEV-725","DEV-763"]}'
-    new: '{"depends_on":["standards:STD-257"],"related":["DEV-728","DEV-730","DEV-711","DEV-732","DEV-683","DEV-731","DEV-734","DEV-747","DEV-725","DEV-763","DEV-857"]}'
+    new: 'added: {"related":["DEV-857"]}'

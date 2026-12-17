@@ -119,18 +119,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-533"]}'
-    new: '{"related":["DEV-533","DEV-669"]}'
-- at: 2026-11-17T18:13:36.028055+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-669"]}'
 - at: 2026-11-17T18:13:36.250192+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-533","DEV-669"]}'
-    new: '{"related":["DEV-533","DEV-669","DEV-122"]}'
+    new: 'added: {"related":["DEV-122"]}'
 - at: 2026-11-17T18:13:57.694646+00:00
   actor: claude
   changes:
@@ -144,23 +138,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-533","DEV-669","DEV-122"]}'
-    new: '{"related":["DEV-533","DEV-669","DEV-122","DEV-654"]}'
+    new: 'added: {"related":["DEV-654"]}'
 - at: 2026-11-17T18:17:05.373822+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-533","DEV-669","DEV-122","DEV-654"]}'
-    new: '{"related":["DEV-533","DEV-669","DEV-122","DEV-654","DEV-668"]}'
+    new: 'added: {"related":["DEV-668"]}'
 - at: 2026-11-17T18:18:26.656603+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A684e8f05-89e2-4687-b9ae-e5183b513653
-- at: 2026-11-17T18:19:26.616095+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T18:19:34.796830+00:00
   actor: claude
   changes:
@@ -170,10 +158,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-17T18:38:46.022692+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T18:38:46.415767+00:00
   actor: claude
   changes:
@@ -189,5 +173,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-533","DEV-669","DEV-122","DEV-654","DEV-668"]}'
-    new: '{"related":["DEV-533","DEV-669","DEV-122","DEV-654","DEV-668","DEV-939"]}'
+    new: 'added: {"related":["DEV-939"]}'

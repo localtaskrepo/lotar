@@ -19,10 +19,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-28T03:52:12.327532+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-28T03:52:12.392407+00:00
   actor: mallox
   changes:
@@ -33,5 +29,4 @@ history:
   actor: mallox
   changes:
   - field: description
-    old: 'Add tag to the has: filter (attachment, image, link) so has:tag finds tasks with at least one tag, on every surface that supports has: (CLI, REST, MCP, UI search grammar and suggestions).'
-    new: 'Add tag to the has: filter (attachment, image, link) so has:tag finds tasks with at least one tag, on every surface that supports has: today (REST list/export, MCP task_list, UI search grammar and suggestions). The CLI list command has no has: option yet; CLI parity is tracked separately.'
+    new: +1 -1 lines

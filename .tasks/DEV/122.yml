@@ -24,24 +24,12 @@ description: DEV-121 cargo audit fixes all four rustls vulnerabilities but retai
 tags:
 - won't do
 history:
-- at: 2026-10-21T20:47:48.854852+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-21T21:31:56.691007+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-22T01:30:13.628593+00:00
   actor: mallox
   changes:
   - field: tags
     old: ''
     new: won't do
-- at: 2026-10-22T01:30:13.662187+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-22T01:30:13.681767+00:00
   actor: mallox
   changes:
@@ -54,11 +42,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-669"]}'
+    new: 'added: {"related":["DEV-669"]}'
 - at: 2026-11-17T18:13:36.249609+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-669"]}'
-    new: '{"related":["DEV-669","DEV-665"]}'
+    new: 'added: {"related":["DEV-665"]}'

@@ -30,21 +30,11 @@ description: |-
   Migrated checklist requirements:
   Provide a dependency consistency-check command, distinct from listing relationships or sprint integrity checks. Define dangling IDs, self-links, cycles and reciprocal consistency diagnostics; any repair mode needs explicit safe semantics.
 history:
-- at: 2026-09-06T11:21:52.675067+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:54.009074+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Provide a dependency consistency-check command, distinct from listing relationships or sprint integrity checks. Define dangling IDs, self-links, cycles and reciprocal consistency diagnostics; any repair mode needs explicit safe semantics.
-- at: 2026-09-06T13:12:54.019780+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-22T22:59:34.937137+00:00
   actor: mallox
   changes:
@@ -53,18 +43,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-22T22:59:34.968273+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-22T23:11:21.175735+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-23T00:02:07.484555+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-23T00:02:07.535105+00:00
   actor: mallox
   changes:
@@ -75,5 +53,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-997"]}'
+    new: 'added: {"related":["DEV-997"]}'

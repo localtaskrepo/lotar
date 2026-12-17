@@ -211,21 +211,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found in the DEV-583 review (eba9fc33). `t3_thread_notes` (`crates/lotar-lib/src/services/agent_job_service.rs`, `uncommitted_ticket_worktrees`) lists every worktree of the ticket with uncommitted changes and says "carry over what you need; leave that worktree as it is". Since the worktree is left as it is, the note stays in every later T3 job on the ticket: the review job (told to change no files) and the merge job (which could pull in changes the fix agent chose to drop). Check: fail a T3 fix job with uncommitted changes, retry it, then start the review: the review prompt still names the old worktree with ''carry over''. Done: the note reaches only jobs that should take the work over (fix/rework), or says the work may already be carried over and a review or merge job leaves it alone.'
-    new: |-
-      Found in the DEV-583 review (eba9fc33). `t3_thread_notes` (`crates/lotar-lib/src/services/agent_job_service.rs`, `uncommitted_ticket_worktrees`) lists every worktree of the ticket with uncommitted changes and says "carry over what you need; leave that worktree as it is". Since the worktree is left as it is, the note stays in every later T3 job on the ticket: the review job (told to change no files) and the merge job (which could pull in changes the fix agent chose to drop). Check: fail a T3 fix job with uncommitted changes, retry it, then start the review: the review prompt still names the old worktree with 'carry over'.
-
-      ## Done when
-      - [ ] A T3 merge job (profile `merge` or ticket in `Merging`) gets no note about earlier worktrees' uncommitted changes.
-      - [ ] Every other T3 job still names each such worktree (path, branch, `git -C` commands), but says only a job that takes the work over (fix, rework) carries over what it still needs; the changes may be carried over or dropped already (check the ticket's commits and comments first); a review job leaves them alone; nobody changes that worktree.
-      - [ ] LoTaR doesn't guess a review job from its profile name (repos name review profiles freely): the wording covers it.
-      - [ ] Non-T3 runners: unchanged (no such note).
-      - [ ] A test covers both: merge-job prompt lacks the note, a later non-merge job's prompt has the new wording.
-      - [ ] `docs/help/agent.md` describes it.
-- at: 2026-11-16T05:07:45.504413+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +9 -1 lines
 - at: 2026-11-16T05:07:58.071037+00:00
   actor: claude
   changes:
@@ -240,10 +226,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Abfed84ea-94c7-430e-9237-f0f29dd7a541
-- at: 2026-11-16T05:59:46.515071+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T05:59:58.387108+00:00
   actor: claude
   changes:
@@ -262,10 +244,6 @@ history:
   - field: tags
     old: ''
     new: merge-retried
-- at: 2026-11-16T06:18:33.145248+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T06:20:07.248362+00:00
   actor: claude
   changes:
@@ -286,10 +264,6 @@ history:
   - field: tags
     old: merge-retried
     new: merge-retried, fix-retried
-- at: 2026-11-16T06:20:14.984067+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-16T06:21:33.665976+00:00
   actor: claude
   changes:
@@ -304,36 +278,21 @@ history:
   - field: assignee
     old: '@fix-codex'
     new: mallox
-- at: 2026-11-16T06:21:40.257255+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-16T19:07:17.154870+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T19:07:18.960404+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583"]}'
-    new: '{"related":["DEV-583","DEV-600"]}'
+    new: 'added: {"related":["DEV-600"]}'
 - at: 2026-11-16T20:03:11.362442+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583","DEV-600"]}'
-    new: '{"related":["DEV-583","DEV-600","DEV-620"]}'
-- at: 2026-11-16T22:19:27.126410+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-620"]}'
 - at: 2026-11-16T22:19:27.806614+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583","DEV-600","DEV-620"]}'
-    new: '{"related":["DEV-583","DEV-600","DEV-620","DEV-605","DEV-613"]}'
+    new: 'added: {"related":["DEV-605","DEV-613"]}'
 - at: 2026-11-16T22:19:28.716870+00:00
   actor: claude
   changes:
@@ -351,22 +310,16 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-11-16T22:47:34.740791+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T22:49:03.859121+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583","DEV-600","DEV-620","DEV-605","DEV-613"]}'
-    new: '{"related":["DEV-583","DEV-600","DEV-620","DEV-605","DEV-613","DEV-611"]}'
+    new: 'added: {"related":["DEV-611"]}'
 - at: 2026-11-16T23:17:30.609168+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583","DEV-600","DEV-620","DEV-605","DEV-613","DEV-611"]}'
-    new: '{"related":["DEV-583","DEV-600","DEV-620","DEV-605","DEV-613","DEV-611","DEV-607"]}'
+    new: 'added: {"related":["DEV-607"]}'
 - at: 2026-11-16T23:30:38.426882+00:00
   actor: claude
   changes:

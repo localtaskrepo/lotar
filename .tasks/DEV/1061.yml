@@ -390,34 +390,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
-
-      Done when:
-      - lotar show and the task panel list the children with their status and title, plus 'n of m done'.
-      - list/board show the epic's progress. The search syntax takes parent:<ID> (CLI and web, the shared cases in tests/fixtures/search_syntax_cases.json).
-      - An epic view or board grouping by parent.
-      - An epic goes Done by itself when all its children are Done or WontDo, with a comment naming them.
-      - The new view follows the design round's direction once DEV-1059 has one (skill ui-review).
-    new: |-
-      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
-
-      ## Terms
-      - A ticket's children: the IDs in its `children` list plus every ticket whose `parent` names it (both sides count, so `auto.reciprocal_relationships: false` works). Deleted tickets don't count.
-      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
-      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
-
-      ## Done when
-      - [ ] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
-      - [ ] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
-      - [ ] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [ ] The web list and board cards show the epic's `n/m` progress.
-      - [ ] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
-      - [ ] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
-      - [ ] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
-      - [ ] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
-      - [ ] Help (`docs/help/task.md`, search syntax docs) describes the above.
-      - [ ] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
+    new: +16 -6 lines
 - at: 2026-12-05T12:54:47.202449+00:00
   actor: claude
   changes:
@@ -463,52 +436,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
-
-      ## Terms
-      - A ticket's children: the IDs in its `children` list plus every ticket whose `parent` names it (both sides count, so `auto.reciprocal_relationships: false` works). Deleted tickets don't count.
-      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
-      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
-
-      ## Done when
-      - [ ] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
-      - [ ] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
-      - [ ] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [ ] The web list and board cards show the epic's `n/m` progress.
-      - [ ] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
-      - [ ] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
-      - [ ] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
-      - [ ] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
-      - [ ] Help (`docs/help/task.md`, search syntax docs) describes the above.
-      - [ ] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
+    new: +0 -18 lines
 - at: 2026-12-05T13:15:42.738232+00:00
   actor: claude
   changes:
   - field: description
-    new: |-
-      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
-
-      ## Terms
-      - A ticket's children: the IDs in its `children` list (progress and the panel read only this list, so a list or board page needs no scan of every ticket). `parent:` also matches tickets whose `parent` names it, and a finished child finds the epic to close by its `parent`, else by a scan of the `children` lists, so `auto.reciprocal_relationships: false` still closes epics. Deleted tickets don't count.
-      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
-      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
-
-      ## Done when
-      - [x] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
-      - [x] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
-      - [x] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [x] The web list and board cards show the epic's `n/m` progress.
-      - [x] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
-      - [x] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
-      - [x] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
-      - [x] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
-      - [x] Help (`docs/help/task.md`, search syntax docs) describes the above.
-      - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
-- at: 2026-12-05T13:16:00.147162+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +18 -0 lines
 - at: 2026-12-05T13:16:15.045386+00:00
   actor: mallox
   changes:
@@ -542,10 +475,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1068"]}'
-- at: 2026-12-05T13:30:06.013608+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T13:30:06.522266+00:00
   actor: claude
   changes:
@@ -747,10 +676,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:before-panel-light-390.f3cc6af1052644bf63110bffa28d7a46.jpg
-- at: 2026-12-05T13:33:52.236605+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T13:34:03.078829+00:00
   actor: mallox
   changes:
@@ -760,10 +685,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T13:37:49.738922+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T13:37:50.236981+00:00
   actor: claude
   changes:
@@ -789,48 +710,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
-
-      ## Terms
-      - A ticket's children: the IDs in its `children` list (progress and the panel read only this list, so a list or board page needs no scan of every ticket). `parent:` also matches tickets whose `parent` names it, and a finished child finds the epic to close by its `parent`, else by a scan of the `children` lists, so `auto.reciprocal_relationships: false` still closes epics. Deleted tickets don't count.
-      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
-      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
-
-      ## Done when
-      - [x] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
-      - [x] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
-      - [x] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [x] The web list and board cards show the epic's `n/m` progress.
-      - [x] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
-      - [x] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
-      - [x] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
-      - [x] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
-      - [x] Help (`docs/help/task.md`, search syntax docs) describes the above.
-      - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
-    new: |-
-      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
-
-      ## Terms
-      - A ticket's children: the IDs in its `children` list plus every ticket whose `parent` names it (both sides count, so `auto.reciprocal_relationships: false` works). Deleted tickets don't count.
-      - A child is finished when its status is one of its project's done states, or a won't-do state by name (`WontDo`, `Won't fix`, `Cancelled`, `Rejected`, `Declined`, as `lotar add --finding` recognises them).
-      - Progress shows on any ticket with children. Only a ticket of type `Epic` (any case) closes itself: a Feature parent may hold its own work (DEV-1060: "An Epic groups child tickets; it is planned, not worked").
-
-      ## Done when
-      - [x] `lotar show <ID>` lists each child with its status and title, and a line `n of m done`; `--format json` has the same data.
-      - [x] The web task panel lists the children with status (as text, not colour alone) and title, and `n of m done`; a child opens on click.
-      - [x] `lotar list` text output adds `children: n/m done` to a ticket with children; JSON and REST task lists carry `child_progress: {done, total}` (absent without children). `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [x] The web list and board cards show the epic's `n/m` progress.
-      - [x] Search syntax takes `parent:<ID>` (several IDs: `parent:A,B`, either matches; `-parent:<ID>` excludes) in `lotar list`, REST `query=` and the web search box; the shared cases in `crates/lotar-core/tests/fixtures/search_syntax_cases.json` cover it. An ID nobody names as parent matches nothing (no error).
-      - [x] The board's Group by offers Parent: one swimlane per parent (`<ID> <title>`), `(none)` for tickets without one.
-      - [x] When a child's status change leaves every child of its Epic-type parent finished, the parent goes to its project's done state (`Done` when configured, else the first done state) and gets a comment by `automation` naming each child and its status. An epic without children, already finished, or not of type Epic is left alone. Reopening a child later doesn't reopen the epic.
-      - [x] A failed close (the update refused) leaves the child's change saved and reports a warning (stderr and an `automation_failed` event); no comment is written.
-      - [x] Help (`docs/help/task.md`, search syntax docs) describes the above.
-      - [x] The new view follows the design round's direction once DEV-1059 has one (skill ui-review). Until then it uses today's board and panel styles; DEV-1059's rollout covers it.
-- at: 2026-12-05T13:43:09.166888+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +1 -1 lines
 - at: 2026-12-05T13:43:20.001895+00:00
   actor: mallox
   changes:
@@ -845,10 +725,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1069"]}'
-- at: 2026-12-05T13:46:38.050382+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T13:46:45.435336+00:00
   actor: mallox
   changes:
@@ -858,19 +734,11 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-05T14:24:33.759648+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T14:24:34.495194+00:00
   actor: mallox
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1034"]}'
-- at: 2026-12-05T14:31:04.178018+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T14:31:04.911653+00:00
   actor: claude
   changes:
@@ -887,10 +755,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1044"]}'
-- at: 2026-12-05T14:35:37.250630+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:01:08.957932+00:00
   actor: mallox
   changes:
@@ -901,10 +765,6 @@ history:
   changes:
   - field: releases
     new: '#22'
-- at: 2026-12-05T17:51:54.259390+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:51:54.962766+00:00
   actor: automation
   changes:

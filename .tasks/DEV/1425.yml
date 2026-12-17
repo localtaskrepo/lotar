@@ -1,0 +1,44 @@
+title: 'Relationship repair without --project: its preview revision is always refused by --apply'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-17T14:31:43.637337+00:00
+modified: 2026-12-17T14:31:55.000815+00:00
+relationships:
+  related:
+  - DEV-1424
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95aba340adb8926899690706c3558f748f5cb97e672d213e58bcac184301ec50
+description: |-
+  ## Found
+  In a repo with a lotar `.tasks` (seen in staff with lotar 0.16.19, 2026-12-17, DEV-1424), `lotar task relationships repair` prints a revision, but `lotar task relationships repair --apply --expected-revision <that revision>` always fails with "Relationship repair preview is stale or has a different scope; preview again", also when the preview shows 0 changes and nothing changed in between. With `--project <P>` on both commands the token is accepted. Repos with several projects (standards: STD, INBOX) need one preview and apply per project.
+
+  ## Check
+  `cd ~/Development/staff && rev=$(lotar task relationships repair | awk '/^revision:/{print $2}') && lotar task relationships repair --apply --expected-revision "$rev"` succeeds.
+
+  ## Done when
+  - [ ] An unscoped preview's revision applies unscoped (all projects), with a regression test.
+  - [ ] docs/help/task.md says which scope the token binds.
+tags:
+- health
+custom_fields:
+  finding: repair:unscoped-revision
+history:
+- at: 2026-12-17T14:31:44.284201+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T14:31:53.514944+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T14:31:55.000815+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95aba340adb8926899690706c3558f748f5cb97e672d213e58bcac184301ec50

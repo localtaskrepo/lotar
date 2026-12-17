@@ -179,31 +179,11 @@ history:
   - field: tags
     old: health
     new: health, job-paused
-- at: 2026-11-24T19:12:27.965379+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:12:29.719069+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5d55e5c1efc528a26267f309fba529309fc5f8a5feb7af032cfcd079d3b7a35
-- at: 2026-11-24T21:13:10.161547+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:15:27.809657+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:19:28.312346+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:21:48.056902+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:22:05.508557+00:00
   actor: mallox
   changes:
@@ -232,14 +212,6 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-24T21:56:29.359988+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T22:11:56.760327+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:12:02.792206+00:00
   actor: mallox
   changes:
@@ -249,26 +221,16 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-25T02:25:53.150710+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T05:04:48.145958+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-824"]}'
-- at: 2026-11-25T05:39:52.944498+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-824"]}'
 - at: 2026-11-25T05:39:53.205898+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-824"]}'
-    new: '{"related":["DEV-824","DEV-768","DEV-802"]}'
+    new: 'added: {"related":["DEV-768","DEV-802"]}'
 - at: 2026-11-25T05:40:04.669866+00:00
   actor: mallox
   changes:
@@ -278,10 +240,6 @@ history:
   - field: tags
     old: health, job-paused
     new: health
-- at: 2026-11-25T12:25:28.619349+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:48:49.377321+00:00
   actor: claude
   changes:

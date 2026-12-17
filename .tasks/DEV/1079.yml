@@ -276,14 +276,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-05T20:32:23.896162+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T01:49:21.834566+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T01:49:22.495921+00:00
   actor: claude
   changes:
@@ -323,10 +315,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1098"]}'
-- at: 2026-12-06T08:45:44.610143+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T08:45:59.202392+00:00
   actor: claude
   changes:
@@ -336,10 +324,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T08:49:39.468903+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T08:49:40.060345+00:00
   actor: claude
   changes:
@@ -361,14 +345,6 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-12-06T09:04:05.608324+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T09:04:05.935054+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T09:04:18.140428+00:00
   actor: claude
   changes:
@@ -378,10 +354,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-12-06T09:24:36.304512+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-06T09:24:37.796739+00:00
   actor: mallox
   changes:
@@ -394,10 +366,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-12-06T09:35:26.277126+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T09:35:37.007474+00:00
   actor: claude
   changes:
@@ -407,10 +375,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T09:54:28.033927+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T09:54:28.595223+00:00
   actor: claude
   changes:
@@ -429,14 +393,6 @@ history:
   - field: tags
     old: review-returned, review-returned-twice, review-passed
     new: review-returned, review-returned-twice
-- at: 2026-12-06T12:00:47.794818+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T12:16:53.620890+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T12:17:00.300161+00:00
   actor: claude
   changes:
@@ -448,10 +404,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-06T12:21:08.470419+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T12:33:58.548425+00:00
   actor: claude
   changes:
@@ -467,10 +419,6 @@ history:
   changes:
   - field: releases
     new: '#23'
-- at: 2026-12-06T19:51:41.329612+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:51:44.331706+00:00
   actor: automation
   changes:

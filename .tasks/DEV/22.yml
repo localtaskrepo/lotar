@@ -20,10 +20,6 @@ description: |-
 
   This is the duplicate of the earlier comment-history checklist entry. Both map to this already-completed ticket; DEV-34 is the recorded fix, not a reason to create another bug.
 history:
-- at: 2026-09-06T11:21:52.350549+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T11:21:52.368222+00:00
   actor: mallox
   changes:
@@ -36,12 +32,4 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Already fixed: new comments use bodyless comment_added history markers. Preserve the existing Done status and committed fix evidence; historical task comments are not rewritten.
-
-      This is the duplicate of the earlier comment-history checklist entry. Both map to this already-completed ticket; DEV-34 is the recorded fix, not a reason to create another bug.
-- at: 2026-09-06T13:12:53.800161+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +4 -0 lines

@@ -49,17 +49,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Extend agent orchestration into a product-development workflow: research agents (Perplexity or an equivalent is an example, not a mandated provider), requirements gathering and specification writing. Define expected artifacts, handoffs and approval gates. Generic agent execution alone does not fulfill this feature.
-- at: 2026-09-06T13:12:53.910542+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-12-06T22:46:03.917836+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-12-06T22:46:04.599118+00:00
   actor: claude
   changes:
@@ -71,10 +61,6 @@ history:
   - field: status
     old: Todo
     new: HelpNeeded
-- at: 2026-12-07T03:07:02.093422+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-07T03:07:02.093436+00:00
   actor: mallox
   changes:

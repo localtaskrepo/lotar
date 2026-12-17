@@ -57,16 +57,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A1378c4f9-ce1d-4524-beb2-69252f4e65a9
-- at: 2026-11-13T08:25:13.603758+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T08:25:13.788580+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-343"]}'
+    new: 'added: {"related":["DEV-343"]}'
 - at: 2026-11-13T09:05:21.092239+00:00
   actor: claude
   changes:
@@ -76,10 +71,6 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-11-13T09:05:47.210756+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-13T09:06:07.955823+00:00
   actor: claude
   changes:
@@ -89,14 +80,6 @@ history:
   - field: assignee
     old: '@fix-codex'
     new: mallox
-- at: 2026-11-13T09:06:09.224609+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-13T09:19:13.482854+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T09:19:13.611793+00:00
   actor: claude
   changes:

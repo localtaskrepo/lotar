@@ -29,21 +29,9 @@ history:
   changes:
   - field: comment
     new: 'Plan: (1) confirm columns dialog actually opens on TasksList page header click. Likely bug: page-header Columns button calls taskTableRef?.toggleColumnMenu() but TaskTable is unmounted in EmptyState -> no-op. Fix: lift showColumnMenu state to TasksList so the popover works regardless of TaskTable mount. (2) Widen ColKey/columns options to include declared custom fields per project config (TODO #27). (3) Stop duplicating comment body into history changelog (TODO #25) and update TODO.md line.'
-- at: 2026-08-27T02:48:36.326558+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-08-27T02:48:36.351234+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-09-06T11:21:52.832765+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-06T13:16:31.857468+00:00
-  actor: mallox
-  changes:
-  - field: comment_added

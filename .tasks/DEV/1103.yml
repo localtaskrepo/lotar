@@ -129,10 +129,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-997"]}'
-- at: 2026-12-06T20:15:19.894585+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:22:37.886571+00:00
   actor: claude
   changes:
@@ -160,10 +156,6 @@ history:
   - field: tags
     old: health
     new: health, small-diff
-- at: 2026-12-06T21:37:50.615664+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:38:01.737462+00:00
   actor: mallox
   changes:
@@ -173,10 +165,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
-- at: 2026-12-06T21:38:30.166002+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:38:30.289958+00:00
   actor: claude
   changes:
@@ -195,10 +183,6 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
-- at: 2026-12-06T21:50:56.185021+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:50:57.543356+00:00
   actor: mallox
   changes:
@@ -210,10 +194,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T21:56:41.605109+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:14:15.626649+00:00
   actor: claude
   changes:

@@ -427,36 +427,27 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-813"]}'
+    new: 'added: {"related":["DEV-813"]}'
 - at: 2026-11-22T21:53:52.749592+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-813"]}'
-    new: '{"related":["DEV-813","DEV-814"]}'
+    new: 'added: {"related":["DEV-814"]}'
 - at: 2026-11-22T22:00:01.998584+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-813","DEV-814"]}'
-    new: '{"related":["DEV-813","DEV-814","DEV-768"]}'
+    new: 'added: {"related":["DEV-768"]}'
 - at: 2026-11-23T02:40:39.490574+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-813","DEV-814","DEV-768"]}'
-    new: '{"related":["DEV-813","DEV-814","DEV-768","DEV-808"]}'
-- at: 2026-11-23T02:41:05.797687+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-808"]}'
 - at: 2026-11-23T02:46:38.058077+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-813","DEV-814","DEV-768","DEV-808"]}'
-    new: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808"]}'
+    new: 'added: {"blocks":["DEV-808"]}'
 - at: 2026-11-23T03:22:41.259212+00:00
   actor: claude
   changes:
@@ -472,90 +463,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found 2026-11-22: on all six lotar 0.15.6 servers (launch agents, started 11:28) /api/files/resolve and /api/files/content never answer, so file names in tickets aren't links. /api/tasks/get answers in 0.04 s. A fresh `lotar serve` on the same tasks dir, started from a terminal, serves /api/files/content in 15 ms.
-
-      Cause: each server has a child `git -C <repo>/.tasks rev-parse --path-format=absolute --git-common-dir` running since 11:28, blocked in open() inside read_very_early_config. ~/.gitconfig is a symlink into Dropbox's File Provider folder (~/Library/CloudStorage/Dropbox), and macOS holds the open while it checks Files and Folders access for the process lotar started (sandboxd logs TCCAccessRequestIndirect for a FileProvider domain with lotar as the subject). Each brew upgrade changes lotar's path (Cellar/lotar/<version>), so the check comes back after every upgrade.
-
-      The same hang stops automation runs: 'Inbox: the owner's answer goes to the source' times out after 300 s (INBOX-647, 648, 651, 652), and its repos.ts --inbox children stay blocked on the same git call.
-
-      Expected: git calls from the server have a timeout and fail, so one hung git call gives an error (or no file links) instead of blocking the endpoint until a restart. The machine's git config is fixed separately (standards side).
-
-      Check: with GIT_CONFIG_GLOBAL pointing at a FIFO nobody writes, /api/files/resolve answers within a few seconds.
-    new: |-
-      Found 2026-11-22: on all six lotar 0.15.6 servers (launch agents, started 11:28) /api/files/resolve and /api/files/content never answer, so file names in tickets aren't links. /api/tasks/get answers in 0.04 s. A fresh `lotar serve` on the same tasks dir, started from a terminal, serves /api/files/content in 15 ms.
-
-      Cause: each server has a child `git -C <repo>/.tasks rev-parse --path-format=absolute --git-common-dir` running since 11:28, blocked in open() inside read_very_early_config. ~/.gitconfig is a symlink into Dropbox's File Provider folder (~/Library/CloudStorage/Dropbox), and macOS holds the open while it checks Files and Folders access for the process lotar started (sandboxd logs TCCAccessRequestIndirect for a FileProvider domain with lotar as the subject). Each brew upgrade changes lotar's path (Cellar/lotar/<version>), so the check comes back after every upgrade.
-
-      The same hang stops automation runs: 'Inbox: the owner's answer goes to the source' times out after 300 s (INBOX-647, 648, 651, 652), and its repos.ts --inbox children stay blocked on the same git call.
-
-      Expected: git calls from the server have a timeout and fail, so one hung git call gives an error (or no file links) instead of blocking the endpoint until a restart. The machine's git config is fixed separately (standards side).
-
-      Check: with GIT_CONFIG_GLOBAL pointing at a FIFO nobody writes, /api/files/resolve answers within a few seconds.
-
-      Second cause found while fixing (2026-11-23): the file viewer's listing (`RepoFileService`, `ignore` crate) reads `~/.gitconfig` inside lotar's own process to find `core.excludesFile`. That open blocks the request thread the same way, and no child timeout can stop it. `lotar`'s git children also drop `GIT_CONFIG*`, so the check points `HOME` at a folder whose `.gitconfig` is a FIFO.
-
-      ## Done when
-
-      - [ ] Every git child lotar starts through `utils::git::git_command` (server, CLI, agent jobs) is stopped with its children after a timeout and returns a `TimedOut` error; no call site waits on a git child without one.
-      - [ ] Read-only git calls stop after 20 s (`GIT_TIMEOUT`); calls that can run long by design (commit with hooks, push, rebase, merge, add, worktree add) stop after a longer limit, not never.
-      - [ ] No lotar process reads git's config files itself: the file viewer listing, reference file suggestions and the source scanner get the global excludes file from a timed `git config` call, not from the `ignore` crate.
-      - [ ] Global excludes lookup fails (git hangs or errors): the file viewer lists no files (no file links, `/api/files/content` answers 404) rather than showing files git would ignore; suggestions and the scanner go on without the global excludes.
-      - [ ] Global excludes lookup finds nothing set: git's default (`$XDG_CONFIG_HOME/git/ignore`, else `~/.config/git/ignore`) applies, as before.
-      - [ ] With `HOME` pointing at a folder whose `.gitconfig` is a FIFO nobody writes, `/api/files/resolve` and `/api/files/content` answer within a few seconds (automated test).
-      - [ ] With a normal git config, file links and the file viewer work as before, globally ignored files stay hidden (tests).
+    new: +12 -0 lines
 - at: 2026-11-23T03:34:58.606283+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found 2026-11-22: on all six lotar 0.15.6 servers (launch agents, started 11:28) /api/files/resolve and /api/files/content never answer, so file names in tickets aren't links. /api/tasks/get answers in 0.04 s. A fresh `lotar serve` on the same tasks dir, started from a terminal, serves /api/files/content in 15 ms.
-
-      Cause: each server has a child `git -C <repo>/.tasks rev-parse --path-format=absolute --git-common-dir` running since 11:28, blocked in open() inside read_very_early_config. ~/.gitconfig is a symlink into Dropbox's File Provider folder (~/Library/CloudStorage/Dropbox), and macOS holds the open while it checks Files and Folders access for the process lotar started (sandboxd logs TCCAccessRequestIndirect for a FileProvider domain with lotar as the subject). Each brew upgrade changes lotar's path (Cellar/lotar/<version>), so the check comes back after every upgrade.
-
-      The same hang stops automation runs: 'Inbox: the owner's answer goes to the source' times out after 300 s (INBOX-647, 648, 651, 652), and its repos.ts --inbox children stay blocked on the same git call.
-
-      Expected: git calls from the server have a timeout and fail, so one hung git call gives an error (or no file links) instead of blocking the endpoint until a restart. The machine's git config is fixed separately (standards side).
-
-      Check: with GIT_CONFIG_GLOBAL pointing at a FIFO nobody writes, /api/files/resolve answers within a few seconds.
-
-      Second cause found while fixing (2026-11-23): the file viewer's listing (`RepoFileService`, `ignore` crate) reads `~/.gitconfig` inside lotar's own process to find `core.excludesFile`. That open blocks the request thread the same way, and no child timeout can stop it. `lotar`'s git children also drop `GIT_CONFIG*`, so the check points `HOME` at a folder whose `.gitconfig` is a FIFO.
-
-      ## Done when
-
-      - [ ] Every git child lotar starts through `utils::git::git_command` (server, CLI, agent jobs) is stopped with its children after a timeout and returns a `TimedOut` error; no call site waits on a git child without one.
-      - [ ] Read-only git calls stop after 20 s (`GIT_TIMEOUT`); calls that can run long by design (commit with hooks, push, rebase, merge, add, worktree add) stop after a longer limit, not never.
-      - [ ] No lotar process reads git's config files itself: the file viewer listing, reference file suggestions and the source scanner get the global excludes file from a timed `git config` call, not from the `ignore` crate.
-      - [ ] Global excludes lookup fails (git hangs or errors): the file viewer lists no files (no file links, `/api/files/content` answers 404) rather than showing files git would ignore; suggestions and the scanner go on without the global excludes.
-      - [ ] Global excludes lookup finds nothing set: git's default (`$XDG_CONFIG_HOME/git/ignore`, else `~/.config/git/ignore`) applies, as before.
-      - [ ] With `HOME` pointing at a folder whose `.gitconfig` is a FIFO nobody writes, `/api/files/resolve` and `/api/files/content` answer within a few seconds (automated test).
-      - [ ] With a normal git config, file links and the file viewer work as before, globally ignored files stay hidden (tests).
-    new: |-
-      Found 2026-11-22: on all six lotar 0.15.6 servers (launch agents, started 11:28) /api/files/resolve and /api/files/content never answer, so file names in tickets aren't links. /api/tasks/get answers in 0.04 s. A fresh `lotar serve` on the same tasks dir, started from a terminal, serves /api/files/content in 15 ms.
-
-      Cause: each server has a child `git -C <repo>/.tasks rev-parse --path-format=absolute --git-common-dir` running since 11:28, blocked in open() inside read_very_early_config. ~/.gitconfig is a symlink into Dropbox's File Provider folder (~/Library/CloudStorage/Dropbox), and macOS holds the open while it checks Files and Folders access for the process lotar started (sandboxd logs TCCAccessRequestIndirect for a FileProvider domain with lotar as the subject). Each brew upgrade changes lotar's path (Cellar/lotar/<version>), so the check comes back after every upgrade.
-
-      The same hang stops automation runs: 'Inbox: the owner's answer goes to the source' times out after 300 s (INBOX-647, 648, 651, 652), and its repos.ts --inbox children stay blocked on the same git call.
-
-      Expected: git calls from the server have a timeout and fail, so one hung git call gives an error (or no file links) instead of blocking the endpoint until a restart. The machine's git config is fixed separately (standards side).
-
-      Check: with GIT_CONFIG_GLOBAL pointing at a FIFO nobody writes, /api/files/resolve answers within a few seconds.
-
-      Second cause found while fixing (2026-11-23): the file viewer's listing (`RepoFileService`, `ignore` crate) reads `~/.gitconfig` inside lotar's own process to find `core.excludesFile`. That open blocks the request thread the same way, and no child timeout can stop it. `lotar`'s git children also drop `GIT_CONFIG*`, so the check points `HOME` at a folder whose `.gitconfig` is a FIFO.
-
-      ## Done when
-
-      - [ ] Every git child lotar starts through `utils::git::git_command` (server, CLI, agent jobs) is stopped with its children after a timeout and returns a `TimedOut` error; no call site waits on a git child without one.
-      - [ ] Read-only git calls stop after 20 s (`GIT_TIMEOUT`); calls that can run long by design (commit with hooks, push, rebase, merge, add, worktree add) stop after a longer limit, not never.
-      - [ ] No lotar process reads git's config files itself: the file viewer listing, reference file suggestions and the source scanner get the global excludes file from a timed `git config` call, not from the `ignore` crate.
-      - [ ] Global excludes lookup times out (git hangs, 5 s): the file viewer lists no files (no file links, `/api/files/content` answers 404) rather than showing files git would ignore; suggestions and the scanner go on without the global excludes.
-      - [ ] Global excludes lookup finds nothing set, git is missing or git errors: git's default (`$XDG_CONFIG_HOME/git/ignore`, else `~/.config/git/ignore`) applies, as before.
-      - [ ] With `HOME` pointing at a folder whose `.gitconfig` is a FIFO nobody writes, `/api/files/resolve` and `/api/files/content` answer within a few seconds (automated test).
-      - [ ] With a normal git config, file links and the file viewer work as before, globally ignored files stay hidden (tests).
-- at: 2026-11-23T03:39:02.537589+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +2 -2 lines
 - at: 2026-11-23T03:39:13.726833+00:00
   actor: claude
   changes:
@@ -565,16 +478,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-23T07:19:55.779498+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T07:19:57.259396+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808"]}'
-    new: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808","DEV-784"]}'
+    new: 'added: {"related":["DEV-784"]}'
 - at: 2026-11-23T07:20:06.353405+00:00
   actor: claude
   changes:
@@ -584,54 +492,17 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-23T09:47:30.817127+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T09:47:38.283186+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-23T09:47:38.883535+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T11:07:49.672952+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T12:28:02.435149+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T13:48:49.167775+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T15:09:33.775717+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T16:30:44.676159+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:34:29.641923+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808","DEV-784"]}'
-    new: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808","DEV-784","DEV-837"]}'
-- at: 2026-11-24T19:00:45.366589+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T05:43:33.655434+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-837"]}'
 - at: 2026-11-25T05:43:34.006299+00:00
   actor: mallox
   changes:
@@ -645,8 +516,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808","DEV-784","DEV-837"]}'
-    new: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808","DEV-784","DEV-837","DEV-825"]}'
+    new: 'added: {"related":["DEV-825"]}'
 - at: 2026-11-26T17:48:48.455900+00:00
   actor: claude
   changes:
@@ -656,5 +526,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808","DEV-784","DEV-837","DEV-825"]}'
-    new: '{"blocks":["DEV-808"],"related":["DEV-813","DEV-814","DEV-768","DEV-808","DEV-784","DEV-837","DEV-825","DEV-938"]}'
+    new: 'added: {"related":["DEV-938"]}'

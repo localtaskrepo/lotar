@@ -42,8 +42,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-613"]}'
+    new: 'added: {"related":["DEV-613"]}'
 - at: 2026-11-17T00:09:19.164297+00:00
   actor: triage
   changes:
@@ -53,8 +52,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-613"]}'
-    new: '{"blocks":["DEV-613"],"related":["DEV-613"]}'
+    new: 'added: {"blocks":["DEV-613"]}'
 - at: 2026-11-17T00:50:57.222784+00:00
   actor: mallox
   changes:
@@ -66,16 +64,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af3e602dc-979e-4b35-b086-5a77ac7f079b
-- at: 2026-11-17T00:59:17.676750+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T00:59:17.832570+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-613"],"related":["DEV-613"]}'
-    new: '{"blocks":["DEV-613"],"related":["DEV-613","DEV-572","DEV-585","DEV-612","DEV-628"]}'
+    new: 'added: {"related":["DEV-572","DEV-585","DEV-612","DEV-628"]}'
 - at: 2026-11-17T00:59:53.217814+00:00
   actor: mallox
   changes:

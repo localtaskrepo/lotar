@@ -133,8 +133,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-796"]}'
+    new: 'added: {"related":["DEV-796"]}'
 - at: 2026-11-26T17:27:29.440071+00:00
   actor: claude
   changes:
@@ -155,32 +154,18 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found in the DEV-796 review (2026-11-26). The rule "Prerequisites done: continue the waiting ticket" (crates/lotar-lib/src/cli/handlers/config/init/templates/agent-team.yml:408) has no set that moves the ticket out of Blocked. docs/help/automation.md (When prerequisites are done) says such a rule needs one, because lotar automation run fires unblocked on every run while the ticket matches. The ticket only leaves Blocked at job_started. While the job waits for a slot, each scheduled run tells the agent again and leaves another "told no agent on <ID> yet" comment. Done when: the rule sets status InProgress, as the doc example does, and a test runs the rule twice and gets one job.'
-    new: |-
-      Found in the DEV-796 review (2026-11-26). The rule "Prerequisites done: continue the waiting ticket" in `crates/lotar-lib/src/cli/handlers/config/init/templates/agent-team.yml` (on `agent/DEV-796`, not yet on main) has no `set` that moves the ticket out of Blocked. docs/help/automation.md (When prerequisites are done) says such a rule needs one, because `lotar automation run` fires `unblocked` on every run while the ticket matches. The ticket only leaves Blocked at job_started. While the job waits for a slot, each scheduled run tells the agent again and leaves another "told no agent on <ID> yet" comment.
-
-      ## Done when
-
-      - [ ] The agent-team rule "Prerequisites done: continue the waiting ticket" sets `status: InProgress` in its `unblocked` action, as the docs/help/automation.md example does; its `remove tags [waits]` and `tell_agent` stay.
-      - [ ] A test inits a workspace from the agent-team template, makes a Blocked ticket whose prerequisites are done, runs `lotar automation run "Prerequisites done: continue the waiting ticket"` twice and gets exactly one agent job and one tell comment; the second run reports none match.
-      - [ ] The ticket is InProgress after the first run, also while its job waits for a free slot.
-      - [ ] `lotar config validate` still passes on a workspace from the template.
+    new: +8 -1 lines
 - at: 2026-11-26T20:15:27.114979+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-796"]}'
-    new: '{"depends_on":["DEV-796"],"related":["DEV-796"]}'
+    new: 'added: {"depends_on":["DEV-796"]}'
 - at: 2026-11-26T20:15:27.714089+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-26T20:15:27.768631+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:15:35.925713+00:00
   actor: claude
   changes:
@@ -204,10 +189,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae5d32d07d75eefa7b9b282fad00b618f216e2fadddf23234aa919e93eb16659f
-- at: 2026-11-27T04:10:15.130444+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T04:10:25.071166+00:00
   actor: claude
   changes:
@@ -221,18 +202,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-796"],"related":["DEV-796"]}'
-    new: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926"]}'
-- at: 2026-11-27T09:45:45.458230+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-926"]}'
 - at: 2026-11-27T09:45:45.834845+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926"]}'
-    new: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926","DEV-843"]}'
+    new: 'added: {"related":["DEV-843"]}'
 - at: 2026-11-27T09:45:55.999821+00:00
   actor: claude
   changes:
@@ -242,16 +217,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T10:35:55.842606+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T10:35:56.148936+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926","DEV-843"]}'
-    new: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926","DEV-843","DEV-917"]}'
+    new: 'added: {"related":["DEV-917"]}'
 - at: 2026-11-27T10:35:56.835591+00:00
   actor: claude
   changes:
@@ -262,8 +232,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926","DEV-843","DEV-917"]}'
-    new: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926","DEV-843","DEV-917","DEV-916"]}'
+    new: 'added: {"related":["DEV-916"]}'
 - at: 2026-11-27T17:18:31.326757+00:00
   actor: claude
   changes:
@@ -273,5 +242,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926","DEV-843","DEV-917","DEV-916"]}'
-    new: '{"depends_on":["DEV-796"],"related":["DEV-796","DEV-926","DEV-843","DEV-917","DEV-916","DEV-938"]}'
+    new: 'added: {"related":["DEV-938"]}'

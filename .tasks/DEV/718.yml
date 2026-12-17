@@ -51,25 +51,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-700"]}'
-- at: 2026-11-20T20:08:48.047759+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-700"]}'
 - at: 2026-11-20T20:08:48.763134+00:00
   actor: mallox
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-20T20:09:28.014907+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-11-20T20:31:11.103734+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T20:31:11.567027+00:00
   actor: claude
   changes:
@@ -87,10 +74,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad2d3ba003d97e756924da07330e9a08dd7ca464d5b34f91602ab2a1e5f63aa16
-- at: 2026-11-20T21:08:37.595802+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T21:08:46.968035+00:00
   actor: claude
   changes:

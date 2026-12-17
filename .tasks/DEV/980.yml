@@ -57,8 +57,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-979"]}'
+    new: 'added: {"related":["DEV-979"]}'
 - at: 2026-12-01T20:36:02.654471+00:00
   actor: claude
   changes:
@@ -89,26 +88,17 @@ history:
     new: Blocked
   - field: assignee
     old: '@fix'
-- at: 2026-12-01T20:36:32.111336+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T20:36:37.539540+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-979"]}'
-    new: '{"depends_on":["DEV-979"],"related":["DEV-979"]}'
+    new: 'added: {"depends_on":["DEV-979"]}'
 - at: 2026-12-01T20:36:39.791513+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-12-01T20:36:39.847404+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-15T18:15:28.526979+00:00
   actor: claude
   changes:

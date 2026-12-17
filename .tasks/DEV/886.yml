@@ -164,8 +164,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-860"]}'
+    new: 'added: {"related":["DEV-860"]}'
 - at: 2026-11-26T00:48:58.998640+00:00
   actor: claude
   changes:
@@ -182,16 +181,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A922272c3283e93b3dd4913646dc365407aad022b6299a52a51fc00c60cf099a6
-- at: 2026-11-26T03:48:15.461422+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T03:48:15.866469+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860"]}'
-    new: '{"related":["DEV-860","DEV-566"]}'
+    new: 'added: {"related":["DEV-566"]}'
 - at: 2026-11-26T03:48:26.214095+00:00
   actor: mallox
   changes:
@@ -201,28 +195,21 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-26T10:12:46.684739+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T10:12:47.035344+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-566"]}'
-    new: '{"related":["DEV-860","DEV-566","DEV-835"]}'
+    new: 'added: {"related":["DEV-835"]}'
 - at: 2026-11-26T11:05:10.614576+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-566","DEV-835"]}'
-    new: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804"]}'
+    new: 'added: {"related":["DEV-804"]}'
 - at: 2026-11-26T11:05:28.671938+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804"]}'
-    new: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897"]}'
+    new: 'added: {"related":["DEV-897"]}'
 - at: 2026-11-26T16:57:18.919737+00:00
   actor: claude
   changes:
@@ -236,24 +223,11 @@ history:
     new: Merging
   - field: assignee
     new: '@merge'
-- at: 2026-11-26T16:57:22.483053+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-26T19:46:35.539554+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T20:06:38.285232+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:06:38.678972+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897"]}'
-    new: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897","DEV-866","DEV-882","DEV-883"]}'
+    new: 'added: {"related":["DEV-866","DEV-882","DEV-883"]}'
 - at: 2026-11-26T20:06:47.960284+00:00
   actor: claude
   changes:
@@ -264,20 +238,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897","DEV-866","DEV-882","DEV-883"]}'
-    new: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897","DEV-866","DEV-882","DEV-883","DEV-896"]}'
+    new: 'added: {"related":["DEV-896"]}'
 - at: 2026-11-26T23:38:22.445969+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897","DEV-866","DEV-882","DEV-883","DEV-896"]}'
-    new: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897","DEV-866","DEV-882","DEV-883","DEV-896","DEV-877"]}'
+    new: 'added: {"related":["DEV-877"]}'
 - at: 2026-11-26T23:53:56.342894+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897","DEV-866","DEV-882","DEV-883","DEV-896","DEV-877"]}'
-    new: '{"related":["DEV-860","DEV-566","DEV-835","DEV-804","DEV-897","DEV-866","DEV-882","DEV-883","DEV-896","DEV-877","DEV-796"]}'
+    new: 'added: {"related":["DEV-796"]}'
 - at: 2026-11-27T03:17:48.796541+00:00
   actor: claude
   changes:

@@ -126,12 +126,7 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-110","DEV-13","DEV-138","DEV-142","DEV-253","DEV-3","DEV-4","DEV-84"]}'
-- at: 2026-11-03T22:49:36.720207+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-110","DEV-13","DEV-138","DEV-142","DEV-253","DEV-3","DEV-4","DEV-84"]}'
 - at: 2026-11-03T22:49:36.746570+00:00
   actor: claude
   changes:
@@ -144,11 +139,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-110","DEV-13","DEV-138","DEV-142","DEV-253","DEV-3","DEV-4","DEV-84"]}'
-    new: '{"related":["DEV-110","DEV-13","DEV-138","DEV-142","DEV-253","DEV-3","DEV-4","DEV-84","DEV-276"]}'
+    new: 'added: {"related":["DEV-276"]}'
 - at: 2026-11-04T05:03:03.240209+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-110","DEV-13","DEV-138","DEV-142","DEV-253","DEV-3","DEV-4","DEV-84","DEV-276"]}'
-    new: '{"related":["DEV-110","DEV-13","DEV-138","DEV-142","DEV-253","DEV-3","DEV-4","DEV-84","DEV-276","DEV-300"]}'
+    new: 'added: {"related":["DEV-300"]}'

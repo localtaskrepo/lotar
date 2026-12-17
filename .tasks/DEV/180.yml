@@ -15,14 +15,6 @@ description: |-
   There's currently no way to sort tickets in the board view.
   Question is should this behave like a sprint as well where you can reorder the tickets in custom priority order or do we just provide a view with different ordering and grouping options?
 history:
-- at: 2026-10-25T02:13:35.712662+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-25T02:31:38.658525+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-25T02:31:38.725209+00:00
   actor: mallox
   changes:

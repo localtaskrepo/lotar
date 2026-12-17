@@ -23,18 +23,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-10T21:57:40.587288+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T21:58:18.687713+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-11T17:56:53.449336+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-11T17:57:05.638846+00:00
   actor: mallox
   changes:

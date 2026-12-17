@@ -368,23 +368,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15"]}'
+    new: 'added: {"related":["harnessmux:HARN-15"]}'
 - at: 2026-11-21T20:47:26.918055+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768"]}'
+    new: 'added: {"related":["DEV-768"]}'
 - at: 2026-11-24T19:37:13.392849+00:00
   actor: mallox
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-24T19:37:14.500501+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:41:50.642837+00:00
   actor: mallox
   changes:
@@ -402,51 +396,21 @@ history:
   - field: tags
     old: ui, web-ui
     new: ui, web-ui, job-paused
-- at: 2026-11-24T19:41:54.383033+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:41:58.198289+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d3f6b399f3becc20e4ff6d9bb4e12692a038b41b3a2e1268b73b12b1ba22392
-- at: 2026-11-24T21:02:56.736325+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:04:04.704108+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:08:00.591005+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:08:02.706176+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836"]}'
-- at: 2026-11-24T21:19:38.228649+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:37:17.047788+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-832","DEV-836"]}'
 - at: 2026-11-24T21:53:36.627065+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849"]}'
-- at: 2026-11-24T22:00:38.717599+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-849"]}'
 - at: 2026-11-24T22:00:54.567044+00:00
   actor: mallox
   changes:
@@ -475,26 +439,16 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-24T22:36:33.460718+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:50:59.553811+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859"]}'
-- at: 2026-11-24T22:51:20.294352+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-859"]}'
 - at: 2026-11-24T22:51:20.551099+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774"]}'
+    new: 'added: {"related":["DEV-774"]}'
 - at: 2026-11-24T22:51:20.874124+00:00
   actor: claude
   changes:
@@ -731,16 +685,11 @@ history:
   changes:
   - field: reference_added
     new: attachment:before-task-thread-light-390.0106ba3fd48ff038292e49959b220c59.png
-- at: 2026-11-25T02:22:56.230798+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T02:22:56.606359+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805"]}'
+    new: 'added: {"related":["DEV-805"]}'
 - at: 2026-11-25T02:23:07.617481+00:00
   actor: mallox
   changes:
@@ -760,10 +709,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:review-instructions-open-dark-390.d2e318db1296fdad6f5e0539adb94351.png
-- at: 2026-11-25T05:09:53.063710+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T05:09:53.354054+00:00
   actor: claude
   changes:
@@ -850,10 +795,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:after-instructions-open-task-thread-light-390.19ce38ba4ae31db850f8f81c066f2bed.png
-- at: 2026-11-25T05:19:48.441974+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T05:19:56.490614+00:00
   actor: mallox
   changes:
@@ -863,10 +804,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T05:34:06.666358+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T05:34:14.731221+00:00
   actor: mallox
   changes:
@@ -876,16 +813,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-25T12:39:07.356357+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:42:24.101895+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805"]}'
+    new: 'added: {"blocks":["DEV-859"]}'
 - at: 2026-11-25T13:24:36.698029+00:00
   actor: claude
   changes:
@@ -896,30 +828,16 @@ history:
   changes:
   - field: assignee
     new: '@merge'
-- at: 2026-11-25T13:24:39.629142+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-25T16:26:25.052568+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T19:53:56.401059+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805","DEV-875"]}'
-- at: 2026-11-25T19:54:07.021270+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-875"]}'
 - at: 2026-11-25T19:54:07.277573+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805","DEV-875"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805","DEV-875","DEV-789","DEV-803","DEV-807","DEV-811","DEV-823"]}'
+    new: 'added: {"related":["DEV-789","DEV-803","DEV-807","DEV-811","DEV-823"]}'
 - at: 2026-11-25T19:54:16.477950+00:00
   actor: mallox
   changes:
@@ -933,22 +851,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805","DEV-875","DEV-789","DEV-803","DEV-807","DEV-811","DEV-823"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805","DEV-875","DEV-789","DEV-803","DEV-807","DEV-811","DEV-823","DEV-777"]}'
+    new: 'added: {"related":["DEV-777"]}'
 - at: 2026-11-26T00:48:59.540845+00:00
   actor: mallox
   changes:
   - field: status
     old: Done
     new: Merging
-- at: 2026-11-26T00:48:59.672212+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T00:49:14.732787+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T00:49:18.639678+00:00
   actor: mallox
   changes:
@@ -959,8 +868,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805","DEV-875","DEV-789","DEV-803","DEV-807","DEV-811","DEV-823","DEV-777"]}'
-    new: '{"depends_on":["DEV-766","DEV-767"],"blocks":["DEV-859"],"related":["harnessmux:HARN-15","DEV-768","DEV-832","DEV-836","DEV-849","DEV-859","DEV-774","DEV-805","DEV-875","DEV-789","DEV-803","DEV-807","DEV-811","DEV-823","DEV-777","DEV-798"]}'
+    new: 'added: {"related":["DEV-798"]}'
 - at: 2026-11-26T17:48:47.211917+00:00
   actor: claude
   changes:

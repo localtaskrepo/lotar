@@ -125,8 +125,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-778"]}'
+    new: 'added: {"related":["DEV-778"]}'
 - at: 2026-11-24T17:20:58.979682+00:00
   actor: claude
   changes:
@@ -149,10 +148,6 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-24T19:17:54.385564+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:17:57.070041+00:00
   actor: mallox
   changes:
@@ -162,61 +157,29 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-778 review. `AgentHandler` worktree cleanup (`crates/lotar-lib/src/cli/handlers/agent.rs` ~665) calls `sweep_build_root(&repo_root, config, None)` once with the global config only. A project that sets `agent_worktree_build_root` itself (allowed: `dev153_worktree_settings_test::build_root_is_settable`) gets its root swept only through a removed worktree's `target` link, so the last worktree's leftover in that root stays.
-
-      Check: set `agent_worktree_build_root` per project only, leave an orphan `<root>/<repo>/<ticket>` folder with no worktree, run `lotar agent worktree cleanup`: it stays.
-
-      Done: the cleanup's first sweep also covers each project's configured build root (deduplicated), with a test.
-    new: |-
-      Found in the DEV-778 review. `AgentHandler` worktree cleanup (`crates/lotar-lib/src/cli/handlers/agent.rs` ~665) calls `sweep_build_root(&repo_root, config, None)` once with the global config only. A project that sets `agent_worktree_build_root` itself (allowed: `dev153_worktree_settings_test::build_root_is_settable`) gets its root swept only through a removed worktree's `target` link, so the last worktree's leftover in that root stays.
-
-      Check: set `agent_worktree_build_root` per project only, leave an orphan `<root>/<repo>/<ticket>` folder with no worktree, run `lotar agent worktree cleanup`: it stays.
-
-      Done: the cleanup's first sweep also covers each project's configured build root (deduplicated), with a test.
-
-      ## Done when
-
-      Builds on DEV-778's `sweep_build_root` (not on main yet).
-
-      - [ ] `lotar agent worktree cleanup` (not `--dry-run`) sweeps, before removing worktrees, the global `agent.worktree.build_root` and every project's own configured `agent.worktree.build_root`, each resolved root once (deduplicated after resolving the path)
-      - [ ] A project without its own value uses the global one; a project's own value wins over the global one for that project, and the global root is still swept
-      - [ ] A project whose config can't be read is skipped; the sweep of the other roots goes on and the cleanup does not fail on it
-      - [ ] What `sweep_build_root` keeps stays as DEV-778 has it (folders of listed worktrees, nothing deleted when git can't list worktrees)
-      - [ ] `--dry-run` deletes nothing
-      - [ ] Test: a project-only `agent_worktree_build_root` with an orphan `<root>/<repo>/<ticket>` folder and no worktree: `lotar agent worktree cleanup` deletes it; a folder of a listed worktree stays
+    new: +11 -0 lines
 - at: 2026-11-24T21:01:39.391785+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-778"]}'
-    new: '{"depends_on":["DEV-778"],"related":["DEV-778"]}'
+    new: 'added: {"depends_on":["DEV-778"]}'
 - at: 2026-11-24T21:01:46.219400+00:00
   actor: claude
   changes:
   - field: tags
     old: job-paused
     new: job-paused, waits
-- at: 2026-11-24T21:01:46.409640+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:23:10.784367+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-11-24T22:23:10.962358+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T18:53:17.560539+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-778"],"related":["DEV-778"]}'
-    new: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905"]}'
+    new: 'added: {"related":["DEV-905"]}'
 - at: 2026-11-27T02:38:20.993445+00:00
   actor: claude
   changes:
@@ -234,16 +197,11 @@ history:
   - field: tags
     old: job-paused, waits
     new: job-paused
-- at: 2026-11-27T04:14:32.992813+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T04:14:33.281969+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905"]}'
-    new: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919"]}'
+    new: 'added: {"related":["DEV-919"]}'
 - at: 2026-11-27T04:14:45.701198+00:00
   actor: claude
   changes:
@@ -253,10 +211,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-27T09:50:44.699223+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T09:50:52.788981+00:00
   actor: claude
   changes:
@@ -266,16 +220,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T10:21:46.707460+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T10:21:47.012561+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919"]}'
-    new: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919","DEV-917"]}'
+    new: 'added: {"related":["DEV-917"]}'
 - at: 2026-11-27T10:21:47.710299+00:00
   actor: claude
   changes:
@@ -289,14 +238,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919","DEV-917"]}'
-    new: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919","DEV-917","DEV-901"]}'
+    new: 'added: {"related":["DEV-901"]}'
 - at: 2026-11-27T11:24:03.042291+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919","DEV-917","DEV-901"]}'
-    new: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919","DEV-917","DEV-901","DEV-801"]}'
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-27T17:18:31.058484+00:00
   actor: claude
   changes:
@@ -306,5 +253,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919","DEV-917","DEV-901","DEV-801"]}'
-    new: '{"depends_on":["DEV-778"],"related":["DEV-778","DEV-905","DEV-919","DEV-917","DEV-901","DEV-801","DEV-944"]}'
+    new: 'added: {"related":["DEV-944"]}'

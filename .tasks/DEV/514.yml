@@ -81,10 +81,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af7f15d28-6992-41b4-bd09-eed8961e0852
-- at: 2026-11-14T04:53:42.802247+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:53:51.933458+00:00
   actor: mallox
   changes:
@@ -99,10 +95,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab57d0c5c-ceda-4f63-8153-bf88fcc57404
-- at: 2026-11-14T04:57:41.412519+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T04:57:48.394871+00:00
   actor: mallox
   changes:
@@ -116,18 +108,12 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-517"]}'
-- at: 2026-11-14T05:07:30.745402+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-517"]}'
 - at: 2026-11-14T05:07:31.009132+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-517"]}'
-    new: '{"related":["DEV-517","DEV-485"]}'
+    new: 'added: {"related":["DEV-485"]}'
 - at: 2026-11-14T05:07:39.747015+00:00
   actor: mallox
   changes:
@@ -141,22 +127,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-517","DEV-485"]}'
-    new: '{"related":["DEV-517","DEV-485","DEV-503"]}'
-- at: 2026-11-14T06:14:00.145153+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-503"]}'
 - at: 2026-11-14T06:14:04.755260+00:00
   actor: mallox
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-14T06:25:28.313079+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T06:25:28.926164+00:00
   actor: claude
   changes:
@@ -167,14 +144,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-517","DEV-485","DEV-503"]}'
-    new: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523"]}'
+    new: 'added: {"related":["DEV-523"]}'
 - at: 2026-11-14T06:27:27.915922+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523"]}'
-    new: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523","DEV-525"]}'
+    new: 'added: {"related":["DEV-525"]}'
 - at: 2026-11-14T06:32:11.651961+00:00
   actor: mallox
   changes:
@@ -190,22 +165,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523","DEV-525"]}'
-    new: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523","DEV-525","DEV-508"]}'
-- at: 2026-11-14T06:42:40.615875+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-508"]}'
 - at: 2026-11-14T06:42:40.740501+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523","DEV-525","DEV-508"]}'
-    new: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523","DEV-525","DEV-508","DEV-519"]}'
-- at: 2026-11-14T06:42:52.469492+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-519"]}'
 - at: 2026-11-14T06:51:08.538850+00:00
   actor: mallox
   changes:
@@ -220,10 +185,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A171a0eb3-5724-4ea5-b58b-8bc1a3c1397b
-- at: 2026-11-14T06:53:40.413296+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T06:53:47.221550+00:00
   actor: mallox
   changes:
@@ -238,10 +199,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A130dd30a-dfa1-47f3-ac93-7059c29541bc
-- at: 2026-11-14T06:54:41.869520+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T06:54:55.877854+00:00
   actor: mallox
   changes:
@@ -252,8 +209,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523","DEV-525","DEV-508","DEV-519"]}'
-    new: '{"related":["DEV-517","DEV-485","DEV-503","DEV-523","DEV-525","DEV-508","DEV-519","DEV-467"]}'
+    new: 'added: {"related":["DEV-467"]}'
 - at: 2026-11-15T07:59:17.587082+00:00
   actor: claude
   changes:

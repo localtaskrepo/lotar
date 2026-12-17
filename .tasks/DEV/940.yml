@@ -83,18 +83,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-924"]}'
+    new: 'added: {"related":["DEV-924"]}'
 - at: 2026-11-28T18:10:04.970384+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-924"]}'
-    new: '{"blocks":["DEV-946"],"related":["DEV-924"]}'
-- at: 2026-11-28T21:16:53.162873+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-946"]}'
 - at: 2026-11-28T21:16:53.630216+00:00
   actor: claude
   changes:
@@ -107,28 +101,11 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-29T22:18:45.202023+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-29T22:18:45.686594+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-946"],"related":["DEV-924"]}'
-    new: '{"blocks":["DEV-946"],"related":["DEV-924","DEV-815","DEV-820","DEV-941","DEV-942","DEV-943","DEV-944"]}'
-- at: 2026-11-29T22:26:50.536783+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-29T22:34:39.638754+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-29T22:54:40.702605+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-815","DEV-820","DEV-941","DEV-942","DEV-943","DEV-944"]}'
 - at: 2026-11-29T22:54:40.752664+00:00
   actor: claude
   changes:
@@ -139,12 +116,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-946"],"related":["DEV-924","DEV-815","DEV-820","DEV-941","DEV-942","DEV-943","DEV-944"]}'
-    new: '{"blocks":["DEV-946"],"related":["DEV-924","DEV-815","DEV-820","DEV-941","DEV-942","DEV-943","DEV-944","DEV-953"]}'
-- at: 2026-11-29T22:55:05.082846+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-953"]}'
 - at: 2026-11-30T23:36:30.270873+00:00
   actor: claude
   changes:
@@ -160,12 +132,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-946"],"related":["DEV-924","DEV-815","DEV-820","DEV-941","DEV-942","DEV-943","DEV-944","DEV-953"]}'
-    new: '{"blocks":["DEV-946"],"related":["DEV-924","DEV-815","DEV-820","DEV-941","DEV-942","DEV-943","DEV-944","DEV-953","DEV-961"]}'
-- at: 2026-11-30T23:38:34.242392+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-961"]}'
 - at: 2026-11-30T23:40:36.491978+00:00
   actor: claude
   changes:

@@ -125,10 +125,6 @@ description: |-
 tags:
 - owner
 history:
-- at: 2026-11-27T17:17:32.335814+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-27T17:17:32.981557+00:00
   actor: mallox
   changes:
@@ -145,10 +141,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2b00eb58668bb2b8a95dcc6ea50e3cd36e4bc99f856f8ff125e4c5e74ff79950
-- at: 2026-11-27T17:18:21.135599+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T17:18:30.154620+00:00
   actor: claude
   changes:
@@ -158,10 +150,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-27T17:18:46.543894+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T17:18:51.401469+00:00
   actor: claude
   changes:
@@ -171,24 +159,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T17:53:28.487616+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T17:53:28.810961+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-902"]}'
-    new: '{"related":["DEV-902","DEV-937"]}'
-- at: 2026-11-27T17:54:20.976909+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T17:54:46.921076+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-937"]}'
 - at: 2026-11-27T17:54:52.521357+00:00
   actor: claude
   changes:
@@ -199,5 +174,4 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-902","DEV-937"]}'
-    new: '{"related":["DEV-902","DEV-937","DEV-972"]}'
+    new: 'added: {"related":["DEV-972"]}'

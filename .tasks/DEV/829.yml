@@ -263,8 +263,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-768"]}'
+    new: 'added: {"related":["DEV-768"]}'
 - at: 2026-11-23T07:46:27.052473+00:00
   actor: claude
   changes:
@@ -287,10 +286,6 @@ history:
   - field: tags
     old: docs
     new: docs, job-paused
-- at: 2026-11-23T09:05:13.863013+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T10:05:19.262318+00:00
   actor: claude
   changes:
@@ -350,10 +345,6 @@ history:
   - field: tags
     old: docs, job-paused
     new: docs, job-paused, fix-retried
-- at: 2026-11-23T19:14:51.974662+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T19:15:09.587631+00:00
   actor: claude
   changes:
@@ -368,16 +359,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-23T19:15:11.973166+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T19:16:23.668314+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-768"]}'
-    new: '{"depends_on":["local:LOCA-601"],"related":["DEV-768"]}'
+    new: 'added: {"depends_on":["local:LOCA-601"]}'
 - at: 2026-11-23T19:16:24.472595+00:00
   actor: triage
   changes:
@@ -389,23 +375,11 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-11-23T19:16:29.609232+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-23T19:16:30.185319+00:00
   actor: triage
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-23T19:16:30.441130+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T19:16:33.418871+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T19:16:58.819722+00:00
   actor: triage
   changes:
@@ -415,91 +389,23 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-768 review: `f6a3671d2` adds `agents.<name>.description`, shown under the name and matched by the picker's search, but two docs still describe the state before it.
-
-      - `docs/help/serve.md` (Assignee picker bullet): 'Each agent shows its runner, model, effort and provider. Every word you type must match a name, runner, model, effort or provider' – should name the description line and that search matches it.
-      - `docs/help/api-quick-reference.md` (GET /api/agents/profiles): the field list '(name, runner, model?, effort?, provider?, permissions)' leaves out description?.
-
-      Done when both lines name the description.
-    new: |-
-      Found in the DEV-768 review: `f6a3671d2` (now `a7d97ede2` on `agent/DEV-768`) adds `agents.<name>.description`, shown under the name and matched by the picker's search, but two docs still describe the state before it.
-
-      - `docs/help/serve.md` (Assignee picker bullet): 'Each agent shows its runner, model, effort and provider. Every word you type must match a name, runner, model, effort or provider' – should name the description line and that search matches it.
-      - `docs/help/api-quick-reference.md` (GET /api/agents/profiles): the field list '(name, runner, model?, effort?, provider?, permissions)' leaves out description?.
-
-      Both lines come from DEV-768 and exist only on its branch: this ticket starts after DEV-768 is on main.
-
-      ## Done when
-      - [ ] `docs/help/serve.md` Assignee picker bullet says each agent shows its description (when set) under the name, and that every typed word may also match the description.
-      - [ ] `docs/help/api-quick-reference.md` GET /api/agents/profiles field list reads `(name, runner, description?, model?, effort?, provider?, permissions)`, matching `AgentProfileInfo` in `api_types.rs` and `view/api/types.ts`.
-      - [ ] No other help page describes the picker or profile fields without the description (`grep -rn` over `docs/help`).
+    new: +7 -2 lines
 - at: 2026-11-24T16:03:10.673496+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601"],"related":["DEV-768"]}'
-    new: '{"depends_on":["local:LOCA-601","DEV-768"],"related":["DEV-768"]}'
+    new: 'added: {"depends_on":["DEV-768"]}'
 - at: 2026-11-24T16:03:13.135314+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["local:LOCA-601","DEV-768"],"related":["DEV-768"]}'
-    new: '{"depends_on":["DEV-768"],"related":["DEV-768"]}'
+    old: 'removed: {"depends_on":["local:LOCA-601"]}'
 - at: 2026-11-24T16:03:14.988381+00:00
   actor: claude
   changes:
   - field: tags
     old: docs, job-paused, fix-retried
     new: docs, job-paused, fix-retried, waits
-- at: 2026-11-24T16:03:15.079401+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:04:42.612952+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:19:24.566521+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:19:29.620600+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:19:40.695564+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:22:47.323916+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:31:04.774843+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:31:07.460374+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:31:08.665377+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:31:09.839945+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:31:10.671827+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T16:31:11.358781+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:23:57.797810+00:00
   actor: mallox
   changes:
@@ -522,10 +428,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fa7017131369ba7ed320b3262dde8b3dbc5f28e43bc8a3930e741ccf26ee73b
-- at: 2026-11-25T12:34:01.411634+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:34:09.396291+00:00
   actor: mallox
   changes:
@@ -535,10 +437,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-26T00:03:47.501674+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T00:03:53.466137+00:00
   actor: mallox
   changes:
@@ -548,20 +446,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T03:14:11.132675+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T03:46:59.798097+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T03:47:00.060734+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-768"],"related":["DEV-768"]}'
-    new: '{"depends_on":["DEV-768"],"related":["DEV-768","DEV-777","DEV-811"]}'
+    new: 'added: {"related":["DEV-777","DEV-811"]}'
 - at: 2026-11-26T03:47:07.605834+00:00
   actor: mallox
   changes:

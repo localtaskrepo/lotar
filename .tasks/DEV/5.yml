@@ -5,12 +5,14 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.711139+00:00
-modified: 2026-12-07T00:37:12.173038+00:00
+modified: 2026-12-17T14:29:31.736922+00:00
 relationships:
   related:
   - DEV-230
   - DEV-825
   - DEV-1127
+  - DEV-57
+  - DEV-75
 comments:
 - date: 2026-09-06T11:21:52.630479+00:00
   text: 'Backlog reconciliation: Remains Todo for a general AND/OR/NOT custom-query language with defined precedence/grouping. Current repeated key/value filters and automation conditions are not equivalent. DEV-57 and DEV-75 cover current query parity/basic documented predicates; preserve this broader feature as a separate scope.'
@@ -28,47 +30,26 @@ description: |-
   Migrated checklist requirements:
   Define custom-field AND/OR/NOT expressions, precedence and grouping, then implement consistent query semantics. Existing repeated key/value filters and automation conditions are not this general language. Coordinate DEV-57/75 without duplicating those narrower parity fixes.
 history:
-- at: 2026-09-06T11:21:52.630479+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:53.767270+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Define custom-field AND/OR/NOT expressions, precedence and grouping, then implement consistent query semantics. Existing repeated key/value filters and automation conditions are not this general language. Coordinate DEV-57/75 without duplicating those narrower parity fixes.
-- at: 2026-09-06T13:12:53.777324+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-28T02:06:17.858945+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-28T02:12:26.147810+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-3"]}'
+    new: 'added: {"related":["DEV-3"]}'
 - at: 2026-10-28T02:12:36.907512+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"related":["DEV-3"]}'
-    new: '{}'
+    old: 'removed: {"related":["DEV-3"]}'
 - at: 2026-10-28T19:10:45.334491+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-230"]}'
-- at: 2026-10-28T21:29:49.554245+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-230"]}'
 - at: 2026-10-28T21:29:49.579171+00:00
   actor: mallox
   changes:
@@ -77,10 +58,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-28T23:50:45.615151+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-28T23:50:45.642998+00:00
   actor: mallox
   changes:
@@ -91,10 +68,14 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-230"]}'
-    new: '{"related":["DEV-230","DEV-825"]}'
+    new: 'added: {"related":["DEV-825"]}'
 - at: 2026-12-07T00:37:12.173038+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1127"]}'
+- at: 2026-12-17T14:29:31.736922+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-57","DEV-75"]}'

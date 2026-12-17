@@ -28,12 +28,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-408","DEV-415"]}'
-- at: 2026-11-13T07:09:58.549618+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-408","DEV-415"]}'
 - at: 2026-11-13T07:09:58.703385+00:00
   actor: claude
   changes:
@@ -49,5 +44,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-408","DEV-415"]}'
-    new: '{"related":["DEV-408","DEV-415","DEV-938"]}'
+    new: 'added: {"related":["DEV-938"]}'

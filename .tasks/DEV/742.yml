@@ -106,8 +106,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-734"]}'
+    new: 'added: {"related":["DEV-734"]}'
 - at: 2026-11-20T21:53:11.425628+00:00
   actor: claude
   changes:
@@ -124,16 +123,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1e86cb0af4dd19c56f9030c01d5f4fca391f7d09344d1cfb212c15342bbd55a6
-- at: 2026-11-20T22:47:01.296826+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-20T22:47:01.587589+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-734"]}'
-    new: '{"related":["DEV-734","TEST-1"]}'
+    new: 'added: {"related":["TEST-1"]}'
 - at: 2026-11-20T22:47:12.583836+00:00
   actor: claude
   changes:
@@ -147,8 +141,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-734","TEST-1"]}'
-    new: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1"]}'
+    new: 'added: {"blocks":["DEV-734"]}'
 - at: 2026-11-21T00:24:14.702303+00:00
   actor: claude
   changes:
@@ -162,12 +155,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1"]}'
-    new: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1","DEV-741"]}'
-- at: 2026-11-21T01:14:34.530962+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-741"]}'
 - at: 2026-11-21T01:16:45.039517+00:00
   actor: claude
   changes:
@@ -178,20 +166,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1","DEV-741"]}'
-    new: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1","DEV-741","DEV-743"]}'
+    new: 'added: {"related":["DEV-743"]}'
 - at: 2026-11-21T02:50:32.929890+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1","DEV-741","DEV-743"]}'
-    new: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1","DEV-741","DEV-743","DEV-752"]}'
+    new: 'added: {"related":["DEV-752"]}'
 - at: 2026-11-21T09:18:43.902583+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1","DEV-741","DEV-743","DEV-752"]}'
-    new: '{"blocks":["DEV-734"],"related":["DEV-734","TEST-1","DEV-741","DEV-743","DEV-752","DEV-750"]}'
+    new: 'added: {"related":["DEV-750"]}'
 - at: 2026-11-21T21:12:05.312891+00:00
   actor: claude
   changes:

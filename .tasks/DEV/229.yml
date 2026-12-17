@@ -48,10 +48,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:preferences-auto-colours-2x.31e4ba8ec6aa1de92ae036142a2f0c19.webp
-- at: 2026-10-28T03:52:12.359497+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-28T03:52:12.443111+00:00
   actor: mallox
   changes:

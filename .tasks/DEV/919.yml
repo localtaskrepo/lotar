@@ -141,8 +141,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-896"]}'
+    new: 'added: {"related":["DEV-896"]}'
 - at: 2026-11-27T03:08:36.755919+00:00
   actor: claude
   changes:
@@ -163,12 +162,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-896"]}'
-    new: '{"related":["DEV-896","DEV-841"]}'
-- at: 2026-11-27T04:17:13.015891+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-841"]}'
 - at: 2026-11-27T04:17:28.307513+00:00
   actor: claude
   changes:
@@ -182,12 +176,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-896","DEV-841"]}'
-    new: '{"related":["DEV-896","DEV-841","DEV-927"]}'
-- at: 2026-11-27T09:51:52.329209+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-927"]}'
 - at: 2026-11-27T09:52:01.878845+00:00
   actor: claude
   changes:
@@ -197,14 +186,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T09:56:19.663634+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T10:04:13.932523+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T10:04:22.223968+00:00
   actor: claude
   changes:
@@ -215,8 +196,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-896","DEV-841","DEV-927"]}'
-    new: '{"related":["DEV-896","DEV-841","DEV-927","DEV-917"]}'
+    new: 'added: {"related":["DEV-917"]}'
 - at: 2026-11-27T17:18:31.907141+00:00
   actor: claude
   changes:

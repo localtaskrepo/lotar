@@ -129,8 +129,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-843"]}'
+    new: 'added: {"related":["DEV-843"]}'
 - at: 2026-11-27T04:02:54.957058+00:00
   actor: claude
   changes:
@@ -151,18 +150,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-843"]}'
-    new: '{"depends_on":["DEV-843"],"related":["DEV-843"]}'
+    new: 'added: {"depends_on":["DEV-843"]}'
 - at: 2026-11-27T09:11:28.920666+00:00
   actor: claude
   changes:
   - field: tags
     old: agent
     new: agent, waits
-- at: 2026-11-27T09:11:29.108523+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T09:11:37.328776+00:00
   actor: claude
   changes:
@@ -186,10 +180,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Accdd8ab79d235eede73d91173d406053172e2269c95b3065cdac8d58059a6985
-- at: 2026-11-27T12:25:57.252568+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T12:26:07.693425+00:00
   actor: claude
   changes:
@@ -199,16 +189,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-27T12:27:12.341310+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T12:27:12.640569+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-843"],"related":["DEV-843"]}'
-    new: '{"depends_on":["DEV-843"],"related":["DEV-843","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-11-27T12:27:17.873554+00:00
   actor: claude
   changes:
@@ -218,30 +203,16 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T12:37:26.249476+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T12:37:26.548472+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-843"],"related":["DEV-843","DEV-797"]}'
-    new: '{"depends_on":["DEV-843"],"related":["DEV-843","DEV-797","DEV-915"]}'
+    new: 'added: {"related":["DEV-915"]}'
 - at: 2026-11-27T12:46:37.022256+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-843"],"related":["DEV-843","DEV-797","DEV-915"]}'
-    new: '{"depends_on":["DEV-843"],"related":["DEV-843","DEV-797","DEV-915","DEV-929"]}'
-- at: 2026-11-27T13:07:39.768651+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T13:08:02.996346+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-929"]}'
 - at: 2026-11-27T13:08:09.716545+00:00
   actor: claude
   changes:

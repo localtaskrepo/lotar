@@ -25,22 +25,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-12T23:15:16.235845+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T23:29:59.394257+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T23:33:12.876527+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T23:55:56.745635+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-12T23:56:10.699436+00:00
   actor: mallox
   changes:
@@ -51,5 +35,4 @@ history:
   actor: mallox
   changes:
   - field: description
-    old: 'Discovered while verifying DEV-104. Four unchanged-concurrency full smoke runs fail the existing live-log test; diagnostic run start API9ms, card194ms, log panel765ms, phase20754ms. Gate reports completed=true release=false and API completed exit0: phase-one becomes visible only after unchanged20s self-exit. Opening logs currently skips history fetch if any SSE started/init event initialized logsByJob, so partial cache may omit earlier persisted progress. Standalone test passes1/1. Reproduce deterministically with partial SSE cache + server log snapshot, fix only confirmed frontend cache gap while preserving in-flight SSE progress and normalization, then fresh full smoke validation. Do not extend timeouts/retries/concurrency, weaken running-state assertion, or change API/backend contracts.'
-    new: 'Discovered while verifying DEV-104: opening Agent Jobs logs trusted any partial SSE cache and skipped persisted history, so live phase-one output stayed invisible until the unchanged20-second fixture expired. Repair fetch-on-open and per-job in-flight handling, and use stable positive per-job event sequence IDs shared by REST snapshots and SSE instead of ambiguous content matching. Synchronize Rust/TypeScript/OpenAPI/help contracts; preserve exact-once terminal records, genuinely repeated chunks, immediate ordered backfill, bounded retention, and immutable event identity. Preserve existing JSONL/CLI/task YAML storage formats. Do not extend test or fixture timeouts, introduce retries or concurrency changes, or weaken the real-running assertion. Completed implementation, review findings/corrections, red-green evidence, and full gate results are recorded in comments.'
+    new: +1 -1 lines

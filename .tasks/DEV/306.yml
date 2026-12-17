@@ -19,10 +19,6 @@ history:
     new: InProgress
   - field: assignee
     new: claude
-- at: 2026-11-06T01:14:27.086512+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-06T01:14:27.111843+00:00
   actor: claude
   changes:

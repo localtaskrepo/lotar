@@ -5,10 +5,11 @@ type: Feature
 reporter: mallox
 assignee: mallox
 created: 2026-08-07T22:48:10.705315+00:00
-modified: 2026-11-23T04:30:31.619449+00:00
+modified: 2026-12-17T14:29:31.712016+00:00
 relationships:
   related:
   - DEV-293
+  - DEV-56
 comments:
 - date: 2026-09-06T11:21:52.619873+00:00
   text: 'Backlog reconciliation: Remains Todo for nested-folder ticket storage plus archive lifecycle/query behavior. DEV-56 owns canonical identity/multi-root lookup correctness, and DEV-53 storage safety is implemented; neither closes archive support.'
@@ -45,29 +46,11 @@ description: |-
   Migrated checklist requirements:
   Support transparent nested ticket discovery and mutation so manual grouping does not break scanning or lookup in large repositories. Retain archive support as a proposed extension requiring defined lifecycle/query semantics, not a silently assumed implementation. DEV-56 covers identity/multi-root correctness, not the complete nested/archive feature.
 history:
-- at: 2026-09-06T11:21:52.619873+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:53.744989+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Support transparent nested ticket discovery and mutation so manual grouping does not break scanning or lookup in large repositories. Retain archive support as a proposed extension requiring defined lifecycle/query semantics, not a silently assumed implementation. DEV-56 covers identity/multi-root correctness, not the complete nested/archive feature.
-- at: 2026-09-06T13:12:53.755953+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-28T02:11:56.174985+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-28T19:10:45.761454+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-29T01:25:08.664143+00:00
   actor: mallox
   changes:
@@ -76,43 +59,29 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-29T01:25:08.711224+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-29T01:47:48.727527+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-29T04:00:12.594800+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T04:00:12.739235+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-29T04:01:07.577331+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-31T22:06:39.357660+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-293"]}'
+    new: 'added: {"related":["DEV-293"]}'
 - at: 2026-11-23T04:28:18.091903+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-293"]}'
-    new: '{"related":["DEV-293","DEV-802"]}'
+    new: 'added: {"related":["DEV-802"]}'
 - at: 2026-11-23T04:30:31.619449+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-293","DEV-802"]}'
-    new: '{"related":["DEV-293"]}'
+    old: 'removed: {"related":["DEV-802"]}'
+- at: 2026-12-17T14:29:31.712016+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-56"]}'

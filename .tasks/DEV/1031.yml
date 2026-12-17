@@ -295,8 +295,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-1029"]}'
-    new: '{"depends_on":["DEV-1029"],"related":["DEV-997"]}'
+    new: 'added: {"related":["DEV-997"]}'
 - at: 2026-12-03T19:55:26.641526+00:00
   actor: claude
   changes:

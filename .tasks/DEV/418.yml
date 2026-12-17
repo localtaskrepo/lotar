@@ -65,36 +65,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Board cards don't show a ticket's relationships, so you can't see at a glance which tickets block others. The owner asked (2026-11-13) for a card field that can be turned on and off like the others and lists the related IDs, e.g. "Blocks" followed by the IDs of the blocked tickets.
-
-      ## Plan
-
-      - New field `relationships` ("Relationships") in the board's card-field menu, off by default; only the board offers it (the task table and hover cards are unchanged).
-      - `BoardCardMeta.vue` shows one chip per kind with the IDs: Blocks (highlighted), Depends on, Parent, Children, Fixes, Duplicate of, Related. Long lists show the first IDs and `+N`, the tooltip lists all.
-
-      ## Done when
-
-      - [ ] The field toggles relationship chips on board cards and is saved like the other fields
-      - [ ] Unit test for BoardCardMeta, smoke coverage on the board
-      - [ ] Help doc (serve.md, Boards) mentions it
-      - [ ] `npm run lint`, `npm test`, `npm run smoke` pass
-    new: |-
-      Board cards don't show a ticket's relationships, so you can't see at a glance which tickets block others. The owner asked (2026-11-13) for a card field that can be turned on and off like the others and lists the related IDs, e.g. "Blocks" followed by the IDs of the blocked tickets.
-
-      ## Plan
-
-      - New field `relationships` ("Relationships") in the board's card-field menu, off by default; only the board offers it (the task table and hover cards are unchanged).
-      - `BoardCardMeta.vue` shows one chip per kind with the IDs: Blocks (highlighted), Depends on, Parent, Children, Fixes, Duplicate of, Related. Long lists show the first IDs and `+N`, the tooltip lists all.
-
-      ## Done when
-
-      - [x] The field toggles relationship chips on board cards and is saved like the other fields
-      - [x] Unit test for BoardCardMeta, smoke coverage on the board
-      - [x] Help doc (serve.md, Boards) mentions it
-      - [x] `npm run lint`, `npm test`, `npm run smoke` pass
-
-      Implemented in worktree branch `t3/show-ticket-relationships-on-cards`, not committed yet.
+    new: +6 -4 lines
 - at: 2026-11-13T08:14:45.480257+00:00
   actor: claude
   changes:
@@ -115,62 +86,22 @@ history:
   changes:
   - field: reference_added
     new: file:docs/help/serve.md
-- at: 2026-11-13T08:14:45.615636+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T08:14:45.650299+00:00
   actor: claude
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-11-13T08:15:31.175936+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T08:15:31.254591+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-419"]}'
+    new: 'added: {"related":["DEV-419"]}'
 - at: 2026-11-13T08:23:33.664015+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Board cards don't show a ticket's relationships, so you can't see at a glance which tickets block others. The owner asked (2026-11-13) for a card field that can be turned on and off like the others and lists the related IDs, e.g. "Blocks" followed by the IDs of the blocked tickets.
-
-      ## Plan
-
-      - New field `relationships` ("Relationships") in the board's card-field menu, off by default; only the board offers it (the task table and hover cards are unchanged).
-      - `BoardCardMeta.vue` shows one chip per kind with the IDs: Blocks (highlighted), Depends on, Parent, Children, Fixes, Duplicate of, Related. Long lists show the first IDs and `+N`, the tooltip lists all.
-
-      ## Done when
-
-      - [x] The field toggles relationship chips on board cards and is saved like the other fields
-      - [x] Unit test for BoardCardMeta, smoke coverage on the board
-      - [x] Help doc (serve.md, Boards) mentions it
-      - [x] `npm run lint`, `npm test`, `npm run smoke` pass
-
-      Implemented in worktree branch `t3/show-ticket-relationships-on-cards`, not committed yet.
-    new: |-
-      Board cards don't show a ticket's relationships, so you can't see at a glance which tickets block others. The owner asked (2026-11-13) for a card field that can be turned on and off like the others and lists the related IDs, e.g. "Blocks" followed by the IDs of the blocked tickets.
-
-      ## Plan
-
-      - New field `relationships` ("Relationships") in the board's card-field menu, off by default; only the board offers it (the task table and hover cards are unchanged).
-      - `BoardCardMeta.vue` shows one chip per kind with the IDs: Blocks (highlighted), Depends on, Parent, Children, Fixes, Duplicate of, Related. Long lists show the first IDs and `+N`, the tooltip lists all.
-
-      ## Done when
-
-      - [x] The field toggles relationship chips on board cards and is saved like the other fields
-      - [x] Unit test for BoardCardMeta, smoke coverage on the board
-      - [x] Help doc (serve.md, Boards) mentions it
-      - [x] `npm run lint`, `npm test`, `npm run smoke` pass
-
-      Merged to main 2026-11-13, commit titled "DEV-418 Board cards: optional field ...". Not pushed.
+    new: +1 -1 lines
 - at: 2026-11-13T08:23:33.818487+00:00
   actor: claude
   changes:
@@ -181,30 +112,16 @@ history:
   changes:
   - field: reference_added
     new: file:smoke/tests/ui.board-relationships.smoke.spec.ts
-- at: 2026-11-13T08:23:34.090987+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-13T09:14:54.028556+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-13T10:09:57.006868+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T10:09:57.158377+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-419"]}'
-    new: '{"related":["DEV-419","DEV-465"]}'
+    new: 'added: {"related":["DEV-465"]}'
 - at: 2026-11-14T00:16:07.733763+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-419","DEV-465"]}'
-    new: '{"related":["DEV-419","DEV-465","DEV-417"]}'
+    new: 'added: {"related":["DEV-417"]}'
 - at: 2026-11-14T00:20:37.243454+00:00
   actor: claude
   changes:

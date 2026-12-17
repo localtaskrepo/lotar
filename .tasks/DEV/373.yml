@@ -74,22 +74,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-374"]}'
-- at: 2026-11-12T09:43:09.710104+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-374"]}'
 - at: 2026-11-12T09:43:09.855795+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374"]}'
-    new: '{"related":["DEV-374","DEV-298"]}'
-- at: 2026-11-12T09:43:23.354497+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-298"]}'
 - at: 2026-11-12T09:43:23.436007+00:00
   actor: claude
   changes:
@@ -106,10 +96,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa2665ffa-2a99-4ee0-9537-002211dcfb14
-- at: 2026-11-12T10:35:46.590246+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T10:35:57.162544+00:00
   actor: claude
   changes:
@@ -120,18 +106,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375"]}'
-- at: 2026-11-12T10:40:50.322136+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-375"]}'
 - at: 2026-11-12T10:40:50.389970+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298","DEV-375"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364"]}'
+    new: 'added: {"related":["DEV-364"]}'
 - at: 2026-11-12T10:40:56.499467+00:00
   actor: claude
   changes:
@@ -142,44 +122,37 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379"]}'
+    new: 'added: {"related":["DEV-379"]}'
 - at: 2026-11-12T20:54:19.755329+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390"]}'
+    new: 'added: {"related":["DEV-390"]}'
 - at: 2026-11-12T20:54:20.522380+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391"]}'
+    new: 'added: {"related":["DEV-391"]}'
 - at: 2026-11-12T20:54:21.665498+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391","DEV-393"]}'
+    new: 'added: {"related":["DEV-393"]}'
 - at: 2026-11-12T20:54:22.392275+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391","DEV-393"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391","DEV-393","DEV-394"]}'
+    new: 'added: {"related":["DEV-394"]}'
 - at: 2026-11-12T20:54:39.245532+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391","DEV-393","DEV-394"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391","DEV-393","DEV-394","DEV-392"]}'
+    new: 'added: {"related":["DEV-392"]}'
 - at: 2026-11-12T20:54:40.395541+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391","DEV-393","DEV-394","DEV-392"]}'
-    new: '{"related":["DEV-374","DEV-298","DEV-375","DEV-364","DEV-379","DEV-390","DEV-391","DEV-393","DEV-394","DEV-392","DEV-395"]}'
+    new: 'added: {"related":["DEV-395"]}'
 - at: 2026-11-14T00:20:35.652174+00:00
   actor: claude
   changes:

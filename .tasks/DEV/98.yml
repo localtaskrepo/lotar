@@ -38,14 +38,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-09T19:01:10.325190+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-09T20:38:57.466029+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-09T20:38:57.489555+00:00
   actor: mallox
   changes:
@@ -58,18 +50,6 @@ history:
   - field: status
     old: Done
     new: InProgress
-- at: 2026-10-09T20:56:43.710154+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-09T21:28:58.647519+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-09T22:05:23.227202+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-09T22:05:23.250794+00:00
   actor: mallox
   changes:
@@ -82,31 +62,14 @@ history:
   - field: status
     old: Done
     new: InProgress
-- at: 2026-10-10T00:36:07.073598+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T00:50:53.969955+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-10T17:19:02.284084+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-10T17:19:07.374080+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-10T17:54:21.539534+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-30T04:46:20.039906+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-251"]}'
+    new: 'added: {"related":["DEV-251"]}'

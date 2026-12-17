@@ -34,25 +34,11 @@ description: |-
   Migrated checklist requirements:
   Render plain task references such as "See TASK-1234 for more info" as navigable links with shared hover cards in descriptions. Preserve ordinary links, code blocks and sanitization. Existing generic markdown and hover components do not fulfill this wiring.
 history:
-- at: 2026-09-06T11:21:52.641675+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:53.810997+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Render plain task references such as "See TASK-1234 for more info" as navigable links with shared hover cards in descriptions. Preserve ordinary links, code blocks and sanitization. Existing generic markdown and hover components do not fulfill this wiring.
-- at: 2026-09-06T13:12:53.821924+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-29T18:24:32.836305+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-29T18:29:23.914740+00:00
   actor: mallox
   changes:
@@ -61,32 +47,19 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-29T18:29:24.093205+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T19:07:06.179694+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: attachment:task-reference-hover-card-2x.0af87ca52ee9989ab9f75cc502be66e2.webp
-- at: 2026-10-29T19:07:18.660891+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T19:07:18.788220+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-29T19:07:39.474571+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-26T05:07:32.139426+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-825"]}'
+    new: 'added: {"related":["DEV-825"]}'

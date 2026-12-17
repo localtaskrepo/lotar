@@ -179,61 +179,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      The web UI shows a job's activity live only when the job runs inside the `lotar serve` process that serves the page. Jobs run by the queue worker, `lotar agent run --wait` or an MCP session only append to `.tasks/@agent-logs/<job>.jsonl`. The Agents page, the task panel's thread and the board's activity pills see those lines only after a reload or an SSE reconnect. Automation jobs (@fix, @review, @merge) usually run in the queue worker, so most jobs aren't live. The owner asked on 2026-11-21: "make sure that the Web UI properly represents the activity of any agents we're running through harnessmux … in real time".
-
-      ## Cause
-
-      - Events reach SSE only through `record_and_emit` → `emit_job_event` in the process that runs the job (`crates/lotar-agent/src/services/agent_job_service.rs`), over the in-process bus (`crates/lotar-core/src/api_events.rs`).
-      - The tasks watcher in `crates/lotar-lib/src/web_server.rs` (`start_tasks_watcher`, `process_watch_batch`) already watches `.tasks` recursively but ignores `@agent-logs`.
-      - A few entries are written with bare `push_event` and never go out over SSE even in-process (AJS about :5577, :5715, :5735, `agent_job_service/kept.rs` :130). Check whether they should.
-      - `view/composables/useAgentActivity.ts` doesn't subscribe to `agent_job_input`, `agent_job_question` or `agent_job_result`.
-
-      ## Plan
-
-      - [ ] `lotar serve` follows `@agent-logs/<job>.jsonl` for jobs it does not run itself (the active-job records next to the queue say which process runs a job). For each new `event` line, emit the same `agent_job_*` SSE event an in-process job would, built from the header and the latest `status` line. Emit a job's end from its `status` line. Read only appended bytes (keep an offset per file), and ignore partial last lines.
-      - [ ] Honour `agent_logs_dir` (moved or `off`) and the project filter.
-      - [ ] The UI already removes duplicates by `sequence` (`view/pages/AgentJobs.vue` ~:629). Check that the task panel thread and `useAgentActivity` do too.
-      - [ ] `useAgentActivity` handles input, question and result events, so a question shows on the board pill.
-      - [ ] Tests: an integration test where a second process (or a direct append to the log) adds lines and an SSE client receives them in order. A smoke test that a job written by another process updates the Agents page without reload.
-      - [ ] `docs/help/agent.md` says what is live from where.
-
-      ## Done when
-
-      - [ ] A queue-worker job's messages, tool lines and end appear on the Agents page and in the task panel thread within about a second, without reload.
-    new: |-
-      The web UI shows a job's activity live only when the job runs inside the `lotar serve` process that serves the page. Jobs run by the queue worker, `lotar agent run --wait` or an MCP session only append to `.tasks/@agent-logs/<job>.jsonl`. The Agents page, the task panel's thread and the board's activity pills see those lines only after a reload or an SSE reconnect. Automation jobs (@fix, @review, @merge) usually run in the queue worker, so most jobs aren't live. The owner asked on 2026-11-21: "make sure that the Web UI properly represents the activity of any agents we're running through harnessmux … in real time".
-
-      ## Cause
-
-      - Events reach SSE only through `record_and_emit` → `emit_job_event` in the process that runs the job (`crates/lotar-agent/src/services/agent_job_service.rs`), over the in-process bus (`crates/lotar-core/src/api_events.rs`).
-      - The tasks watcher in `crates/lotar-lib/src/web_server.rs` (`start_tasks_watcher`, `process_watch_batch`) already watches `.tasks` recursively but ignores `@agent-logs`.
-      - A few entries are written with bare `push_event` and never go out over SSE even in-process (AJS about :5577, :5715, :5735, `agent_job_service/kept.rs` :130). Check whether they should.
-      - `view/composables/useAgentActivity.ts` doesn't subscribe to `agent_job_input`, `agent_job_question` or `agent_job_result`.
-
-      ## Plan
-
-      - [ ] `lotar serve` follows `@agent-logs/<job>.jsonl` for jobs it does not run itself (the active-job records next to the queue say which process runs a job). For each new `event` line, emit the same `agent_job_*` SSE event an in-process job would, built from the header and the latest `status` line. Emit a job's end from its `status` line. Read only appended bytes (keep an offset per file), and ignore partial last lines.
-      - [ ] Honour `agent_logs_dir` (moved or `off`) and the project filter.
-      - [ ] The UI already removes duplicates by `sequence` (`view/pages/AgentJobs.vue` ~:629). Check that the task panel thread and `useAgentActivity` do too.
-      - [ ] `useAgentActivity` handles input, question and result events, so a question shows on the board pill.
-      - [ ] Tests: an integration test where a second process (or a direct append to the log) adds lines and an SSE client receives them in order. A smoke test that a job written by another process updates the Agents page without reload.
-      - [ ] `docs/help/agent.md` says what is live from where.
-
-      ## Done when
-
-      - [ ] A queue-worker job's messages, tool lines, questions and end appear on the Agents page, in the task panel's thread and on the board's activity pill within about a second, without reload (owner: "properly represents the activity of any agents … in real time").
-      - [ ] `lotar serve` sends each new `event` line of a job log as the `agent_job_*` SSE event an in-process job sends: same kind, `sequence`, `at`, `message`, and the job fields from the header and the log's latest `status` line (no status line yet: `running`; `question` stays null, only the job's own process can answer it).
-      - [ ] Which wins: a job this server's process holds (it runs it, or took it over) goes out only from memory, as before; its log lines are not sent again. Every other job goes out from its log.
-      - [ ] Only appended bytes are read (an offset per file); a partial last line waits for its newline; a malformed line is skipped; a log that shrank or was replaced is read again from its start; a deleted log is forgotten. Logs that exist when the server starts are not replayed.
-      - [ ] Logs in a moved `agent_logs_dir` (also outside `.tasks`) are followed; `off` follows nothing. The folders are the ones configured when `lotar serve` starts. The SSE `project` filter applies as for in-process jobs (by `ticket_id`).
-      - [ ] The notes written with bare `push_event` (ticket moved / reassigned after the end rules, T3 thread settled or kept) go out over SSE too, so the live view matches a reload.
-      - [ ] `useAgentActivity` subscribes to input, question and result events, shows a question on the pill, drops events it saw already (by `sequence`), and removes a job whose event carries an ended status. The task panel and Agents page keep deduplicating by `sequence`.
-      - [ ] Tests: a Rust integration test appends lines to a log behind a running server and an SSE client gets them in order, the partial line only once complete, the end with its status. A smoke test appends to a log and the Agents page shows the lines without reload. `docs/help/agent.md` says what is live from where.
-- at: 2026-11-21T22:15:46.508688+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +8 -1 lines
 - at: 2026-11-21T22:35:59.868035+00:00
   actor: claude
   changes:
@@ -300,10 +246,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:DEV-765-before-light-390.ee2fd2eeb9c8dba2b1d65e714e1512ca.png
-- at: 2026-11-21T22:36:15.752181+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T22:36:33.840868+00:00
   actor: claude
   changes:
@@ -317,18 +259,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-782"]}'
-- at: 2026-11-22T02:36:30.232882+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-782"]}'
 - at: 2026-11-22T02:36:32.521694+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-782"]}'
-    new: '{"related":["DEV-782","DEV-771"]}'
+    new: 'added: {"related":["DEV-771"]}'
 - at: 2026-11-22T02:36:52.558808+00:00
   actor: claude
   changes:
@@ -342,22 +278,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-782","DEV-771"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771"]}'
-- at: 2026-11-22T07:16:24.788633+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-782"]}'
 - at: 2026-11-22T07:34:07.279821+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788"]}'
-- at: 2026-11-22T07:34:23.050755+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-788"]}'
 - at: 2026-11-22T07:34:33.832991+00:00
   actor: claude
   changes:
@@ -368,38 +294,32 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775"]}'
+    new: 'added: {"related":["DEV-775"]}'
 - at: 2026-11-22T08:12:49.529903+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768"]}'
+    new: 'added: {"related":["DEV-768"]}'
 - at: 2026-11-22T09:29:10.809876+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779"]}'
+    new: 'added: {"related":["DEV-779"]}'
 - at: 2026-11-22T11:01:26.037103+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780"]}'
+    new: 'added: {"related":["DEV-780"]}'
 - at: 2026-11-22T11:09:37.653447+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781"]}'
+    new: 'added: {"related":["DEV-781"]}'
 - at: 2026-11-22T14:20:28.286686+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766"]}'
+    new: 'added: {"related":["DEV-766"]}'
 - at: 2026-11-22T19:03:31.883589+00:00
   actor: claude
   changes:
@@ -409,23 +329,19 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-23T02:30:51.891452+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766","DEV-725"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766","DEV-725","DEV-767"]}'
+    new: 'added: {"related":["DEV-767"]}'
 - at: 2026-11-23T04:27:45.221583+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766","DEV-725","DEV-767"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766","DEV-725","DEV-767","DEV-826"]}'
+    new: 'added: {"related":["DEV-826"]}'
 - at: 2026-12-02T21:38:50.803552+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766","DEV-725","DEV-767","DEV-826"]}'
-    new: '{"blocks":["DEV-782"],"related":["DEV-782","DEV-771","DEV-788","DEV-775","DEV-768","DEV-779","DEV-780","DEV-781","DEV-766","DEV-725","DEV-767","DEV-826","DEV-997"]}'
+    new: 'added: {"related":["DEV-997"]}'

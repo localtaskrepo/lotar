@@ -131,19 +131,11 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-06T16:57:00.566742+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T16:57:01.053149+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1088"]}'
-- at: 2026-12-06T17:02:48.227470+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T17:02:48.723928+00:00
   actor: claude
   changes:
@@ -154,10 +146,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1100"]}'
-- at: 2026-12-06T17:02:59.677987+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T17:03:07.286406+00:00
   actor: claude
   changes:
@@ -169,19 +157,11 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-06T17:06:09.384545+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:37:57.793888+00:00
   actor: claude
   changes:
   - field: releases
     new: '#23'
-- at: 2026-12-06T19:53:24.874730+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:53:26.682025+00:00
   actor: automation
   changes:

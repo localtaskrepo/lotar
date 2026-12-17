@@ -174,8 +174,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
+    new: 'added: {"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
 - at: 2026-12-04T18:08:10.325275+00:00
   actor: claude
   changes:
@@ -196,24 +195,18 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
-    new: '{"depends_on":["DEV-1026"],"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
+    new: 'added: {"depends_on":["DEV-1026"]}'
 - at: 2026-12-04T23:26:51.645567+00:00
   actor: claude
   changes:
   - field: tags
     old: health, recurring-fix
     new: health, recurring-fix, waits
-- at: 2026-12-04T23:26:51.776347+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-04T23:26:52.604279+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-1026"],"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998"]}'
-    new: '{"depends_on":["DEV-1026"],"related":["DEV-1006","DEV-1017","DEV-899","DEV-955","DEV-975","DEV-978","DEV-987","DEV-990","DEV-992","DEV-995","DEV-997","DEV-998","DEV-1001","DEV-1025","DEV-1032","DEV-989"]}'
+    new: 'added: {"related":["DEV-1001","DEV-1025","DEV-1032","DEV-989"]}'
 - at: 2026-12-04T23:26:56.662229+00:00
   actor: claude
   changes:
@@ -252,10 +245,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-05T22:23:34.143252+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T22:23:35.351222+00:00
   actor: claude
   changes:
@@ -265,10 +254,6 @@ history:
   - field: tags
     old: health, recurring-fix
     new: health, recurring-fix, merge-retried
-- at: 2026-12-05T22:23:35.992145+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:00:34.313708+00:00
   actor: mallox
   changes:
@@ -280,10 +265,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adad334b8a457f2c2ee64210639f2aa90c9bf0e440dcc2f2a539204bfa04025e9
-- at: 2026-12-06T21:02:24.227643+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:02:24.866234+00:00
   actor: claude
   changes:

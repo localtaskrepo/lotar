@@ -28,38 +28,23 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-123"]}'
+    new: 'added: {"related":["DEV-123"]}'
 - at: 2026-11-10T21:58:18.126722+00:00
   actor: mallox
   changes:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-10T22:04:01.503541+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-10T22:04:01.675768+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-123"]}'
-    new: '{"related":["DEV-123","DEV-302"]}'
-- at: 2026-11-10T22:40:17.172412+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-11T02:02:47.769075+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-302"]}'
 - at: 2026-11-11T02:02:47.909452+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-123","DEV-302"]}'
-    new: '{"related":["DEV-123","DEV-302","DEV-250"]}'
+    new: 'added: {"related":["DEV-250"]}'
 - at: 2026-11-11T02:02:48.011528+00:00
   actor: mallox
   changes:
@@ -70,5 +55,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-123","DEV-302","DEV-250"]}'
-    new: '{"related":["DEV-123","DEV-302","DEV-250","DEV-314"]}'
+    new: 'added: {"related":["DEV-314"]}'

@@ -19,14 +19,6 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-10-27T17:29:15.912897+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-27T18:48:02.097550+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-27T18:48:02.128216+00:00
   actor: mallox
   changes:

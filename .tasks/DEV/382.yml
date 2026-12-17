@@ -33,10 +33,6 @@ description: |-
   - Trigger: a rule action (e.g. `notify:`) so the user chooses which events push; batching into a digest to avoid noise.
   - Where the credentials live (not in the repo).
 history:
-- at: 2026-11-13T01:22:56.330781+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T01:22:56.413223+00:00
   actor: claude
   changes:
@@ -66,10 +62,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A5cffcdf1-16fe-4801-9331-af47e3b131ed
-- at: 2026-11-13T01:24:51.649703+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T01:25:01.971804+00:00
   actor: claude
   changes:
@@ -79,10 +71,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-13T01:44:12.506134+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T01:44:12.690739+00:00
   actor: claude
   changes:
@@ -93,8 +81,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-406"]}'
+    new: 'added: {"related":["DEV-406"]}'
 - at: 2026-11-14T00:20:36.504131+00:00
   actor: claude
   changes:

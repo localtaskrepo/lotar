@@ -69,8 +69,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-509","DEV-550"]}'
+    new: 'added: {"related":["DEV-509","DEV-550"]}'
 - at: 2026-11-15T06:39:53.345099+00:00
   actor: claude
   changes:
@@ -87,10 +86,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A163846ac-5812-4882-877a-c92f6a5e8734
-- at: 2026-11-15T06:44:46.875073+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T06:44:51.586599+00:00
   actor: claude
   changes:
@@ -105,10 +100,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad75a141b-3805-4f11-b0e3-922e4fc75315
-- at: 2026-11-15T06:49:52.299158+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T06:49:58.837423+00:00
   actor: claude
   changes:
@@ -122,12 +113,7 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-509","DEV-550"]}'
-    new: '{"related":["DEV-509","DEV-550","DEV-558"]}'
-- at: 2026-11-15T06:59:56.104150+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-558"]}'
 - at: 2026-11-15T07:00:04.247255+00:00
   actor: claude
   changes:
@@ -137,10 +123,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-15T07:24:56.821580+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-15T07:24:57.236081+00:00
   actor: mallox
   changes:
@@ -153,10 +135,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-15T07:25:20.738583+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T07:25:26.946819+00:00
   actor: claude
   changes:
@@ -166,10 +144,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-15T07:25:38.960787+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-15T07:25:39.360084+00:00
   actor: triage
   changes:
@@ -180,18 +154,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-509","DEV-550","DEV-558"]}'
-    new: '{"related":["DEV-509","DEV-550","DEV-558","DEV-520"]}'
+    new: 'added: {"related":["DEV-520"]}'
 - at: 2026-11-15T07:30:54.293314+00:00
   actor: claude
   changes:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-15T07:31:09.581833+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T07:31:14.261199+00:00
   actor: claude
   changes:
@@ -204,8 +173,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-509","DEV-550","DEV-558","DEV-520"]}'
-    new: '{"related":["DEV-509","DEV-550","DEV-558","DEV-520","DEV-467"]}'
+    new: 'added: {"related":["DEV-467"]}'
 - at: 2026-11-15T07:59:22.243679+00:00
   actor: claude
   changes:

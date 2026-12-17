@@ -45,25 +45,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    old: |-
-      DEV-53 second-pass audit follow-up.
-      Audit findings: T4 T6 T9 T13 T15.
-
-      Legacy suites accept either success/failure, cache tests change length instead of isolating mtime, addTask accepts an arbitrary new YAML path, drag-copy uses delays, and hover/filter tests assert no observable behavior. Require exact contracts and filesystem effects, equal-size deterministic mtime edits, exact ID/project/path correspondence, and DOM plus stored-membership assertions. DEV-53 already fixed vacuous SSE filters and automation 400 checks; do not count those as still broken. Include priority/due/effort command automation and commented-event coverage associated with DEV-11/27/28.
-
-      Related umbrella: DEV-53.
-      Prerequisites/coordination: DEV-76.
-      Definition of done: regression coverage, relevant docs/contracts, and repository lint/test/smoke gates; preserve user-owned data.
-    new: |-
-      DEV-53 second-pass audit follow-up.
-      Audit findings: T4 T6 T9 T13 T15.
-
-      Legacy suites accept either success/failure, cache tests change length instead of isolating mtime, addTask accepts an arbitrary new YAML path, drag-copy uses delays, and hover/filter tests assert no observable behavior. Require exact contracts and filesystem effects, equal-size deterministic mtime edits, exact ID/project/path correspondence, and DOM plus stored-membership assertions. DEV-53 already fixed vacuous SSE filters and automation 400 checks; do not count those as still broken. Include priority/due/effort command automation and commented-event coverage associated with DEV-11/27/28.
-
-      Related umbrella: DEV-53.
-      Prerequisites/coordination: DEV-76.
-      Definition of done: regression coverage, relevant docs/contracts, and repository lint/test/smoke gates; preserve user-owned data.
-      Acceptance: each rewritten regression fails when its guarded behavior is removed; assert exact exit/status, nonempty expected data and filesystem effects; same-length edits use deterministic mtime changes; CLI IDs match stored paths; drag-copy verifies both memberships; retain the already-repaired SSE and automation checks.
+    new: +1 -0 lines
 - at: 2026-09-17T04:50:57.062163+00:00
   actor: mallox
   changes:
@@ -72,30 +54,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-09-17T04:51:03.719601+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-17T05:54:15.586776+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-17T06:14:27.407737+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-19T18:40:36.163318+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-19T19:00:16.099786+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-09-19T19:03:40.660344+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-19T19:03:47.886868+00:00
   actor: mallox
   changes:

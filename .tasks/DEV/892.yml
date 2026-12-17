@@ -142,43 +142,29 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-793","DEV-725"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725"]}'
+    new: 'added: {"depends_on":["standards:STD-371"]}'
 - at: 2026-11-26T14:01:26.720157+00:00
   actor: claude
   changes:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-11-26T14:01:26.766753+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T16:56:50.924500+00:00
   actor: claude
   changes:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-26T16:56:53.653321+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:39:06.783116+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A854085c4248d6f5c9a16429c96ad2b629a5d948136b69a3e98de6af32a725cda
-- at: 2026-11-26T19:43:59.354009+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:43:59.776895+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884"]}'
+    new: 'added: {"related":["DEV-835","DEV-884"]}'
 - at: 2026-11-26T19:44:03.799139+00:00
   actor: claude
   changes:
@@ -200,26 +186,16 @@ history:
   - field: tags
     old: health
     new: health, job-paused
-- at: 2026-11-26T21:17:44.719145+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:41:57.098607+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914"]}'
-- at: 2026-11-26T23:42:08.354028+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-914"]}'
 - at: 2026-11-26T23:42:08.635760+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897"]}'
+    new: 'added: {"related":["DEV-897"]}'
 - at: 2026-11-26T23:42:16.027333+00:00
   actor: claude
   changes:
@@ -229,10 +205,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T01:23:35.209990+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T01:23:35.579024+00:00
   actor: claude
   changes:
@@ -251,35 +223,29 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972"]}'
+    new: 'added: {"related":["DEV-972"]}'
 - at: 2026-12-02T07:02:00.078340+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979"]}'
+    new: 'added: {"related":["DEV-979"]}'
 - at: 2026-12-02T09:13:57.209705+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974"]}'
+    new: 'added: {"related":["DEV-974"]}'
 - at: 2026-12-02T22:13:12.782677+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988"]}'
+    new: 'added: {"related":["DEV-988"]}'
 - at: 2026-12-02T22:16:59.093040+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988","DEV-991"]}'
+    new: 'added: {"related":["DEV-991"]}'
 - at: 2026-12-03T01:51:12.150271+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988","DEV-991"]}'
-    new: '{"depends_on":["standards:STD-371"],"related":["DEV-793","DEV-725","DEV-835","DEV-884","DEV-914","DEV-897","DEV-972","DEV-979","DEV-974","DEV-988","DEV-991","DEV-982"]}'
+    new: 'added: {"related":["DEV-982"]}'

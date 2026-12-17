@@ -138,10 +138,6 @@ description: |-
 
   Done when: (1) a worker that can't load its config records why where `lotar agent queue`, the Agents page and the status feed show it, and the queue says the worker isn't running; (2) `lotar config validate` reports the same policy error; (3) a test covers both.
 history:
-- at: 2026-12-05T17:48:03.676330+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-08T10:10:09.020452+00:00
   actor: claude
   changes:

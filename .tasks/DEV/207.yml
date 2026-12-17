@@ -16,10 +16,6 @@ description: |-
 
   Options: allow ignored files that git worktree remove would also drop, remove known build output first, or report the reason on the job or ticket so people know why cleanup was skipped. Keep the protection for untracked and modified files. Needs a decision on the DEV-53 rationale before changing it.
 history:
-- at: 2026-10-26T22:22:14.332904+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-26T22:41:19.678929+00:00
   actor: mallox
   changes:
@@ -28,10 +24,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-27T00:10:37.238780+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-27T00:10:37.276705+00:00
   actor: mallox
   changes:

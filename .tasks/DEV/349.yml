@@ -44,8 +44,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-346","TEST-1"]}'
+    new: 'added: {"related":["DEV-346","TEST-1"]}'
 - at: 2026-11-12T03:40:58.314500+00:00
   actor: claude
   changes:
@@ -62,16 +61,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A37ad6ebf-499f-4de9-81da-99a5895c6316
-- at: 2026-11-12T03:57:10.900916+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T03:57:11.270980+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-346","TEST-1"]}'
-    new: '{"related":["DEV-346","TEST-1","DEV-348"]}'
+    new: 'added: {"related":["DEV-348"]}'
 - at: 2026-11-12T03:57:23.575843+00:00
   actor: claude
   changes:
@@ -87,16 +81,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-346","TEST-1","DEV-348"]}'
-    new: '{"related":["DEV-346","TEST-1","DEV-348","DEV-352"]}'
-- at: 2026-11-12T04:19:00.012659+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-12T04:19:35.099835+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-352"]}'
 - at: 2026-11-12T04:19:40.030678+00:00
   actor: claude
   changes:
@@ -106,56 +91,41 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-11-12T04:19:40.106488+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-12T04:24:41.201018+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-346","TEST-1","DEV-348","DEV-352"]}'
-    new: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352"]}'
+    new: 'added: {"blocks":["DEV-351"]}'
 - at: 2026-11-12T04:36:55.203612+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352"]}'
-    new: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358"]}'
+    new: 'added: {"related":["DEV-358"]}'
 - at: 2026-11-12T04:37:29.493025+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358"]}'
-    new: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355"]}'
+    new: 'added: {"related":["DEV-355"]}'
 - at: 2026-11-12T04:43:07.540890+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355"]}'
-    new: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356"]}'
+    new: 'added: {"related":["DEV-356"]}'
 - at: 2026-11-12T04:44:40.147050+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356"]}'
-    new: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356","DEV-357"]}'
+    new: 'added: {"related":["DEV-357"]}'
 - at: 2026-11-12T05:28:33.304102+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356","DEV-357"]}'
-    new: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356","DEV-357","DEV-367"]}'
-- at: 2026-11-12T08:49:38.194836+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-367"]}'
 - at: 2026-11-12T08:49:38.253696+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356","DEV-357","DEV-367"]}'
-    new: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356","DEV-357","DEV-367","DEV-361"]}'
+    new: 'added: {"related":["DEV-361"]}'
 - at: 2026-11-12T08:49:38.355376+00:00
   actor: claude
   changes:
@@ -172,5 +142,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356","DEV-357","DEV-367","DEV-361"]}'
-    new: '{"blocks":["DEV-351"],"related":["DEV-346","TEST-1","DEV-348","DEV-352","DEV-358","DEV-355","DEV-356","DEV-357","DEV-367","DEV-361","DEV-432"]}'
+    new: 'added: {"related":["DEV-432"]}'

@@ -93,8 +93,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-497"]}'
+    new: 'added: {"related":["DEV-497"]}'
 - at: 2026-11-14T00:50:33.255045+00:00
   actor: claude
   changes:
@@ -111,10 +110,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A5fd0f5af-5571-46df-be41-a26e3d5cbf4d
-- at: 2026-11-14T01:12:08.540634+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T01:12:22.422517+00:00
   actor: claude
   changes:
@@ -124,23 +119,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-14T01:17:07.288986+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-14T01:18:59.945124+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T01:21:23.016511+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Adddbeb69-b7da-486e-93aa-781960ead76d
-- at: 2026-11-14T01:22:33.756062+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T01:22:33.881892+00:00
   actor: codex
   changes:
@@ -171,45 +154,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      The owner is publishing lotar on crates.io (2026-11-13: "We're actually currently working on publishing in crates. The token has already been added"). After DEV-497 the workspace has three publishable crates (lotar = the binary, lotar-lib, lotar-web-assets), but two of them still read files outside their crate folder, which cargo package leaves out:
-
-      - lotar-lib: build.rs embeds docs/help and docs/openapi.json, and src/services/agent_job_service.rs includes docs/help/agent-instructions.md. cargo package -p lotar-lib fails its verify build: read docs/openapi.json: No such file or directory.
-      - lotar-web-assets: include_dir! reads target/web-embed. The packaged crate builds, but embeds an empty folder, so a lotar installed from crates.io would serve no UI.
-
-      ## Done when
-
-      - [ ] cargo package (with its verify build) passes for lotar-web-assets, lotar-lib and lotar, in that order, and a lotar installed from the packaged crates serves the web UI and lotar help.
-      - [ ] The release workflow publishes the three crates in order, or the owner decides it stays manual.
-    new: |-
-      The owner is publishing lotar on crates.io (2026-11-13: "We're actually currently working on publishing in crates. The token has already been added"). After DEV-497 the workspace has three publishable crates (lotar = the binary, lotar-lib, lotar-web-assets), but two of them still read files outside their crate folder, which cargo package leaves out:
-
-      - lotar-lib: build.rs embeds docs/help and docs/openapi.json, and src/services/agent_job_service.rs includes docs/help/agent-instructions.md. cargo package -p lotar-lib fails its verify build: read docs/openapi.json: No such file or directory.
-      - lotar-web-assets: include_dir! reads target/web-embed. The packaged crate builds, but embeds an empty folder, so a lotar installed from crates.io would serve no UI.
-
-      ## Publishing: trusted publishing, the token once
-
-      The owner, 2026-11-14, in the thread: "Trusted, token once". `publish-crates` publishes through crates.io trusted publishing, as harnessmux's `publish` job and lotar's own `publish-npm` do. The `CARGO_REGISTRY_TOKEN` secret is used for the first release only, because trusted publishing can be set up only for a crate that already exists on crates.io.
-
-      - The job runs in a GitHub environment `release` in localtaskrepo/lotar, limited to `v*` tags (harnessmux has the same one), with `id-token: write`.
-      - It gets its token from `rust-lang/crates-io-auth-action` (pinned to a commit SHA, like every action here, DEV-163). For the first release it falls back to `secrets.CARGO_REGISTRY_TOKEN`, so 0.15.0 can create the three crates.
-      - After 0.15.0: the owner adds a trusted publisher on crates.io for each of the three crates (repository localtaskrepo/lotar, workflow `release.yml`, environment `release`) and turns on "trusted publishing only". He then revokes the token and deletes `CARGO_REGISTRY_TOKEN` from lotar and harnessmux. harnessmux's copy isn't used even now: its AGENTS.md says "no token is stored". Then remove the fallback from the job.
-
-      ## Done when
-
-      - [ ] cargo package (with its verify build) passes for lotar-web-assets, lotar-lib and lotar, in that order, and a lotar installed from the packaged crates serves the web UI and lotar help.
-      - [ ] The release workflow publishes the three crates in order: trusted publishing in the `release` environment, with the token fallback only for the first release.
-      - [ ] docs/release-guide.md describes the setup and the steps after the first release.
+    new: +10 -1 lines
 - at: 2026-11-14T01:34:18.207767+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-497"]}'
-    new: '{"related":["DEV-497","DEV-163"]}'
-- at: 2026-11-14T01:34:18.407579+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-163"]}'
 - at: 2026-11-14T01:34:18.557033+00:00
   actor: claude
   changes:
@@ -219,22 +169,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-497","DEV-163"]}'
-    new: '{"related":["DEV-497","DEV-163","DEV-508"]}'
-- at: 2026-11-14T01:39:57.631402+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-508"]}'
 - at: 2026-11-14T01:39:57.724271+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-497","DEV-163","DEV-508"]}'
-    new: '{"related":["DEV-497","DEV-163","DEV-508","DEV-417"]}'
-- at: 2026-11-14T01:50:46.773621+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-417"]}'
 - at: 2026-11-14T01:50:57.375876+00:00
   actor: claude
   changes:
@@ -249,10 +189,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Acfc0df72-92ca-4433-97a8-8cdc0cc79f9f
-- at: 2026-11-14T01:53:34.923865+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T01:53:35.048091+00:00
   actor: codex
   changes:
@@ -271,14 +207,6 @@ history:
   - field: tags
     old: backend, review-returned, review-blocked
     new: backend, review-returned
-- at: 2026-11-14T01:53:39.802610+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-14T01:54:07.535202+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-14T01:54:07.810049+00:00
   actor: triage
   changes:
@@ -291,10 +219,6 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-14T01:56:43.861133+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T01:56:48.878459+00:00
   actor: claude
   changes:
@@ -309,10 +233,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A513498d0-46e2-46a7-93e8-9cfa9800071d
-- at: 2026-11-14T01:58:47.213302+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T01:58:52.077229+00:00
   actor: claude
   changes:
@@ -322,14 +242,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-14T02:08:49.281571+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-14T02:09:10.201933+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T02:09:14.906914+00:00
   actor: claude
   changes:
@@ -343,14 +255,12 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-497","DEV-163","DEV-508","DEV-417"]}'
-    new: '{"related":["DEV-497","DEV-163","DEV-508","DEV-417","DEV-489"]}'
+    new: 'added: {"related":["DEV-489"]}'
 - at: 2026-11-14T02:17:43.409296+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-497","DEV-163","DEV-508","DEV-417","DEV-489"]}'
-    new: '{"related":["DEV-497","DEV-163","DEV-508","DEV-417","DEV-489","DEV-503"]}'
+    new: 'added: {"related":["DEV-503"]}'
 - at: 2026-11-14T03:53:46.235212+00:00
   actor: claude
   changes:
@@ -360,5 +270,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-497","DEV-163","DEV-508","DEV-417","DEV-489","DEV-503"]}'
-    new: '{"related":["DEV-497","DEV-163","DEV-508","DEV-417","DEV-489","DEV-503","DEV-532"]}'
+    new: 'added: {"related":["DEV-532"]}'

@@ -34,8 +34,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-940"]}'
+    new: 'added: {"related":["DEV-940"]}'
 - at: 2026-11-29T22:55:04.964890+00:00
   actor: claude
   changes:
@@ -47,28 +46,11 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-30T08:25:03.098335+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-30T08:25:03.390774+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-940"]}'
-    new: '{"related":["DEV-940","DEV-954"]}'
-- at: 2026-11-30T08:33:13.231439+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T08:42:05.186573+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T09:02:33.162384+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-954"]}'
 - at: 2026-11-30T09:02:33.322369+00:00
   actor: codex
   changes:

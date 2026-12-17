@@ -140,8 +140,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-798"]}'
+    new: 'added: {"related":["DEV-798"]}'
 - at: 2026-11-25T05:09:27.580605+00:00
   actor: claude
   changes:
@@ -162,85 +161,17 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the review of DEV-798.
-
-      - `crates/lotar-agent/src/services/agent_queue_service.rs:486`: `stats.queued = stats.queued.max(pending.len())` takes the larger count
-      - `view/pages/AgentJobs.vue:409`: the Queued tab adds this process's queued jobs to the queue file's waiting tickets
-      - The two lists don't overlap (`registry.pending_queue` holds jobs already started from the queue), so with 1 queued job and 3 waiting tickets the top shows 3 Queued and the tab shows 4
-      - `docs/help/agent.md` says the tab counts "as the Queued count at the top does"
-
-      Check: 1 queued job in this process and 3 tickets in the queue file give the same Queued count at the top, in the tab and in `lotar agent queue`.
-
-      Done when: `queue_stats` adds the two counts (or the docs give the one rule both follow); a Rust test and a Vitest cover it.
-    new: |-
-      Found in the review of DEV-798.
-
-      - `crates/lotar-agent/src/services/agent_queue_service.rs:486`: `stats.queued = stats.queued.max(pending.len())` takes the larger count
-      - `view/pages/AgentJobs.vue:409`: the Queued tab adds this process's queued jobs to the queue file's waiting tickets
-      - The two lists don't overlap (`registry.pending_queue` holds jobs already started from the queue), so with 1 queued job and 3 waiting tickets the top shows 3 Queued and the tab shows 4
-      - `docs/help/agent.md` says the tab counts "as the Queued count at the top does"
-
-      Check: 1 queued job in this process and 3 tickets in the queue file give the same Queued count at the top, in the tab and in `lotar agent queue`.
-
-      ## Done when
-
-      One rule for every surface: Queued = this process's queued jobs + the tickets waiting in the queue file. Jobs waiting for prerequisites don't count (`docs/help/agent.md`: "Jobs waiting for prerequisites don't count as queued"); the tabs still list them.
-
-      - [ ] `AgentQueueService::queue_stats` adds the two counts instead of taking the larger: 1 queued job + 3 queue-file tickets give `queued` 4 in `lotar agent queue` (text and `queued_jobs` in JSON) and `GET /api/jobs` `queue_stats`
-      - [ ] Agents page: the Queued tab counts this process's queued jobs + the queue's `pending` tickets, not the jobs waiting for prerequisites, so it equals the top Queued for the same response
-      - [ ] Without a queue overview in the response (`queue` missing), the tab counts this process's queued jobs only, as before
-      - [ ] `docs/help/agent.md` states the rule for the top count and the tab
-      - [ ] A Rust test (1 queued job in the registry + 3 pending entries → 4) and a Vitest (tab count = top count, prerequisites not counted) cover it
+    new: +9 -1 lines
 - at: 2026-11-25T14:02:30.750703+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the review of DEV-798.
-
-      - `crates/lotar-agent/src/services/agent_queue_service.rs:486`: `stats.queued = stats.queued.max(pending.len())` takes the larger count
-      - `view/pages/AgentJobs.vue:409`: the Queued tab adds this process's queued jobs to the queue file's waiting tickets
-      - The two lists don't overlap (`registry.pending_queue` holds jobs already started from the queue), so with 1 queued job and 3 waiting tickets the top shows 3 Queued and the tab shows 4
-      - `docs/help/agent.md` says the tab counts "as the Queued count at the top does"
-
-      Check: 1 queued job in this process and 3 tickets in the queue file give the same Queued count at the top, in the tab and in `lotar agent queue`.
-
-      ## Done when
-
-      One rule for every surface: Queued = this process's queued jobs + the tickets waiting in the queue file. Jobs waiting for prerequisites don't count (`docs/help/agent.md`: "Jobs waiting for prerequisites don't count as queued"); the tabs still list them.
-
-      - [ ] `AgentQueueService::queue_stats` adds the two counts instead of taking the larger: 1 queued job + 3 queue-file tickets give `queued` 4 in `lotar agent queue` (text and `queued_jobs` in JSON) and `GET /api/jobs` `queue_stats`
-      - [ ] Agents page: the Queued tab counts this process's queued jobs + the queue's `pending` tickets, not the jobs waiting for prerequisites, so it equals the top Queued for the same response
-      - [ ] Without a queue overview in the response (`queue` missing), the tab counts this process's queued jobs only, as before
-      - [ ] `docs/help/agent.md` states the rule for the top count and the tab
-      - [ ] A Rust test (1 queued job in the registry + 3 pending entries → 4) and a Vitest (tab count = top count, prerequisites not counted) cover it
-    new: |-
-      Found in the review of DEV-798.
-
-      - `crates/lotar-agent/src/services/agent_queue_service.rs:486`: `stats.queued = stats.queued.max(pending.len())` takes the larger count
-      - `view/pages/AgentJobs.vue:409`: the Queued tab adds this process's queued jobs to the queue file's waiting tickets
-      - The two lists don't overlap (`registry.pending_queue` holds jobs already started from the queue), so with 1 queued job and 3 waiting tickets the top shows 3 Queued and the tab shows 4
-      - `docs/help/agent.md` says the tab counts "as the Queued count at the top does"
-
-      Check: 1 queued job in this process and 3 tickets in the queue file give the same Queued count at the top, in the tab and in `lotar agent queue`.
-
-      ## Done when
-
-      One rule for every surface: Queued = this process's queued jobs + the tickets waiting in the queue file. Jobs waiting for prerequisites don't count (`docs/help/agent.md`: "Jobs waiting for prerequisites don't count as queued"); the tabs still list them.
-
-      - [ ] `AgentQueueService::queue_stats` adds the two counts instead of taking the larger: a server with 1 queued job and 3 queue-file tickets gives `queue_stats.queued` 4 in `GET /api/jobs`
-      - [ ] `lotar agent queue` follows the same rule in its own process, which has no queued jobs: it shows the 3 queue-file tickets. Jobs queued in another process's memory (`lotar serve`) aren't visible to it: follow-up ticket
-      - [ ] Agents page: the Queued tab counts this process's queued jobs + the queue's `pending` tickets, not the jobs waiting for prerequisites, so it equals the top Queued for the same response
-      - [ ] Without a queue overview in the response (`queue` missing), the tab counts this process's queued jobs only, as before
-      - [ ] `docs/help/agent.md` states the rule for the top count and the tab
-      - [ ] A Rust test (1 queued job in the registry + 3 pending entries → 4) and a Vitest (tab count = top count, prerequisites not counted) cover it
+    new: +2 -1 lines
 - at: 2026-11-25T14:02:31.097428+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-798"]}'
-    new: '{"related":["DEV-798","DEV-871"]}'
+    new: 'added: {"related":["DEV-871"]}'
 - at: 2026-11-25T14:02:46.613919+00:00
   actor: claude
   changes:
@@ -301,10 +232,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:before-light-390.4d1ab47afda6c5ec6bb2949d369efe6e.png
-- at: 2026-11-25T14:02:58.149433+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T14:03:08.122942+00:00
   actor: mallox
   changes:
@@ -318,12 +245,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-798","DEV-871"]}'
-    new: '{"related":["DEV-798","DEV-871","DEV-887"]}'
-- at: 2026-11-26T01:01:58.156974+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-887"]}'
 - at: 2026-11-26T01:02:08.965195+00:00
   actor: mallox
   changes:
@@ -333,20 +255,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T04:56:17.584902+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T06:55:18.574358+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T06:55:18.837528+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-798","DEV-871","DEV-887"]}'
-    new: '{"related":["DEV-798","DEV-871","DEV-887","DEV-850","DEV-857"]}'
+    new: 'added: {"related":["DEV-850","DEV-857"]}'
 - at: 2026-11-26T06:55:27.457463+00:00
   actor: mallox
   changes:
@@ -362,11 +275,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-798","DEV-871","DEV-887","DEV-850","DEV-857"]}'
-    new: '{"related":["DEV-798","DEV-871","DEV-887","DEV-850","DEV-857","DEV-888"]}'
+    new: 'added: {"related":["DEV-888"]}'
 - at: 2026-11-27T00:04:02.860890+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-798","DEV-871","DEV-887","DEV-850","DEV-857","DEV-888"]}'
-    new: '{"related":["DEV-798","DEV-871","DEV-887","DEV-850","DEV-857","DEV-888","DEV-915"]}'
+    new: 'added: {"related":["DEV-915"]}'

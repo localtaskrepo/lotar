@@ -82,17 +82,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-815","DEV-820"]}'
+    new: 'added: {"related":["DEV-815","DEV-820"]}'
 - at: 2026-11-29T18:02:56.649007+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-29T22:17:19.096659+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-30T23:36:30.861437+00:00
   actor: claude
   changes:
@@ -108,38 +103,24 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-815","DEV-820"]}'
-    new: '{"depends_on":["DEV-815"],"related":["DEV-815","DEV-820"]}'
+    new: 'added: {"depends_on":["DEV-815"]}'
 - at: 2026-11-30T23:38:51.908565+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-815"],"related":["DEV-815","DEV-820"]}'
-    new: '{"depends_on":["DEV-815","DEV-820"],"related":["DEV-815","DEV-820"]}'
+    new: 'added: {"depends_on":["DEV-820"]}'
 - at: 2026-11-30T23:38:55.616110+00:00
   actor: codex
   changes:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-11-30T23:39:12.817475+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-11-30T23:43:40.553244+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-30T23:43:55.712785+00:00
   actor: claude
   changes:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-12-03T18:09:25.336046+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T18:09:27.150250+00:00
   actor: claude
   changes:

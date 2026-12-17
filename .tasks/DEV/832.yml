@@ -273,17 +273,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831"]}'
+    new: 'added: {"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831"]}'
 - at: 2026-11-24T16:02:55.965212+00:00
   actor: claude
   changes:
   - field: assignee
     new: '@fix'
-- at: 2026-11-24T16:07:52.652624+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T19:10:21.237612+00:00
   actor: mallox
   changes:
@@ -301,16 +296,11 @@ history:
   - field: tags
     old: health
     new: health, job-paused
-- at: 2026-11-24T19:10:24.510319+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:03:54.906257+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849"]}'
+    new: 'added: {"related":["DEV-849"]}'
 - at: 2026-11-24T20:10:26.020604+00:00
   actor: mallox
   changes:
@@ -320,61 +310,32 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835"]}'
+    new: 'added: {"related":["DEV-835"]}'
 - at: 2026-11-24T21:08:02.706615+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769"]}'
+    new: 'added: {"related":["DEV-769"]}'
 - at: 2026-11-24T21:15:57.631680+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840"]}'
-- at: 2026-11-24T21:21:07.343367+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-840"]}'
 - at: 2026-11-24T21:38:39.362068+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842"]}'
-- at: 2026-11-24T21:39:01.046317+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-842"]}'
 - at: 2026-11-24T21:39:09.460288+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855"]}'
-- at: 2026-11-24T21:44:52.272924+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:49:08.228960+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:49:32.344491+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-855"]}'
 - at: 2026-11-24T22:31:59.107686+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A47244efc33641b5d379dce4b8cfdccdd3ddfa91a2ffdf7038fc68ea31b117a32
-- at: 2026-11-24T22:32:17.958188+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:32:30.411031+00:00
   actor: mallox
   changes:
@@ -384,16 +345,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T12:41:43.534593+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:41:44.075607+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809"]}'
+    new: 'added: {"related":["DEV-797","DEV-806","DEV-809"]}'
 - at: 2026-11-25T12:41:52.142532+00:00
   actor: mallox
   changes:
@@ -409,10 +365,6 @@ history:
   - field: priority
     old: Medium
     new: High
-- at: 2026-11-26T00:04:56.258631+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T00:29:36.355241+00:00
   actor: mallox
   changes:
@@ -422,20 +374,12 @@ history:
   - field: tags
     old: health, job-paused
     new: health, job-paused, merge-retried
-- at: 2026-11-26T00:29:36.818654+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T02:41:02.640579+00:00
   actor: mallox
   changes:
   - field: status
     old: Merging
     new: InProgress
-- at: 2026-11-26T03:03:30.597666+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T03:03:30.795448+00:00
   actor: mallox
   changes:
@@ -445,18 +389,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801"]}'
-- at: 2026-11-26T03:23:13.767213+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-26T03:23:14.030561+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856"]}'
+    new: 'added: {"related":["DEV-844","DEV-856"]}'
 - at: 2026-11-26T03:23:24.368488+00:00
   actor: mallox
   changes:
@@ -470,24 +408,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856","DEV-862"]}'
+    new: 'added: {"related":["DEV-862"]}'
 - at: 2026-11-26T07:28:03.094891+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856","DEV-862"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856","DEV-862","DEV-896"]}'
-- at: 2026-11-26T07:28:19.910165+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-896"]}'
 - at: 2026-11-26T07:28:20.226899+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856","DEV-862","DEV-896"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856","DEV-862","DEV-896","DEV-833"]}'
+    new: 'added: {"related":["DEV-833"]}'
 - at: 2026-11-26T07:28:32.691450+00:00
   actor: mallox
   changes:
@@ -517,19 +448,11 @@ history:
   changes:
   - field: assignee
     new: '@merge'
-- at: 2026-11-26T16:57:45.234844+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:48:49.098241+00:00
   actor: claude
   changes:
   - field: releases
     new: '#12'
-- at: 2026-11-26T18:41:15.997013+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T18:41:16.278781+00:00
   actor: claude
   changes:
@@ -543,5 +466,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856","DEV-862","DEV-896","DEV-833"]}'
-    new: '{"related":["DEV-777","DEV-778","DEV-796","DEV-800","DEV-811","DEV-824","DEV-828","DEV-830","DEV-831","DEV-849","DEV-835","DEV-769","DEV-840","DEV-842","DEV-855","DEV-797","DEV-806","DEV-809","DEV-801","DEV-844","DEV-856","DEV-862","DEV-896","DEV-833","DEV-930"]}'
+    new: 'added: {"related":["DEV-930"]}'

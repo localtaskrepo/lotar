@@ -100,8 +100,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-211","DEV-560"]}'
+    new: 'added: {"related":["DEV-211","DEV-560"]}'
 - at: 2026-11-18T03:06:47.837245+00:00
   actor: claude
   changes:
@@ -122,36 +121,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-11-17 in the cos thread, on lotar and T3 performance, picked "Job history by age" (keep job logs by days, for example 14, instead of the last 500 per repo).
-
-      Measured 2026-11-17: @agent-logs is capped at 500 (MAX_JOB_LOGS), 3.0-3.4 MB per repo; lotar ran 284 jobs on 2026-11-17 (UTC), so the cap keeps about 2 days. Older jobs drop out of `lotar agent list-jobs`, `lotar agent logs` and the timeline while their tickets still link them (comments name job IDs). Related: DEV-211 (keep job logs by default, Done), DEV-560 (timeline showed only the last 200 events).
-
-      Change: keep job records and logs for a configurable age (default 14 days) with a size guard instead of a count; never drop a job of an open ticket or a running one.
-
-      Done when: the setting is documented in docs/help/agent.md, a test shows a 15-day-old job of a Done ticket removed and a 15-day-old job of an open ticket kept, and lotar's current size per repo at 14 days is estimated in a comment.
-    new: |-
-      Owner 2026-11-17 in the cos thread, on lotar and T3 performance, picked "Job history by age" (keep job logs by days, for example 14, instead of the last 500 per repo).
-
-      Measured 2026-11-17: @agent-logs is capped at 500 (MAX_JOB_LOGS), 3.0-3.4 MB per repo; lotar ran 284 jobs on 2026-11-17 (UTC), so the cap keeps about 2 days. Older jobs drop out of `lotar agent list-jobs`, `lotar agent logs` and the timeline while their tickets still link them (comments name job IDs). Related: DEV-211 (keep job logs by default, Done), DEV-560 (timeline showed only the last 200 events).
-
-      Change: keep job records and logs for a configurable age (default 14 days) with a size guard instead of a count; never drop a job of an open ticket or a running one.
-
-      ## Done when
-
-      - [ ] The 500-log count cap (`MAX_JOB_LOGS`) is gone. When a job starts, LoTaR prunes its log folder by age: a job log last written more than `agent.job_history.keep_days` days ago (global config, default 14) is removed.
-      - [ ] Size guard: while the folder's job logs are over `agent.job_history.max_mb` MiB (default 100; 0 = no size guard), the oldest removable logs go first, also ones younger than `keep_days`.
-      - [ ] Never removed, by age or by size: a job of an open ticket (status not a done state), a job whose ticket file exists but can't be read, and a running job (in this process or in another one's active-job record). These win over both limits: the folder may stay over `max_mb`.
-      - [ ] Removable: jobs of Done/WontDo tickets, of tickets that no longer exist, and logs without a header.
-      - [ ] Jobs that drop from memory after a day keep showing in `lotar agent list-jobs`, `lotar agent logs` and the timeline as long as their log is kept (they read the logs; unchanged).
-      - [ ] A failed prune (unreadable folder or file, failed delete) skips that file and never stops the job from starting.
-      - [ ] The setting is documented in `docs/help/agent.md` and `docs/help/config-reference.md`.
-      - [ ] A test shows a 15-day-old job of a Done ticket removed and a 15-day-old job of an open ticket kept; another shows the size guard removing the oldest removable log first.
-      - [ ] lotar's size per repo at 14 days is estimated in a comment.
-- at: 2026-11-18T03:39:59.528116+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +11 -1 lines
 - at: 2026-11-18T03:40:08.045201+00:00
   actor: claude
   changes:
@@ -165,18 +135,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-211","DEV-560"]}'
-    new: '{"related":["DEV-211","DEV-560","DEV-697"]}'
+    new: 'added: {"related":["DEV-697"]}'
 - at: 2026-11-18T04:18:56.656690+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-211","DEV-560","DEV-697"]}'
-    new: '{"related":["DEV-211","DEV-560","DEV-697","DEV-698"]}'
-- at: 2026-11-18T04:19:05.715441+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-698"]}'
 - at: 2026-11-18T04:19:26.383225+00:00
   actor: claude
   changes:
@@ -186,10 +150,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T04:53:16.233067+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T04:53:17.150966+00:00
   actor: claude
   changes:
@@ -200,14 +160,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-211","DEV-560","DEV-697","DEV-698"]}'
-    new: '{"related":["DEV-211","DEV-560","DEV-697","DEV-698","DEV-703"]}'
+    new: 'added: {"related":["DEV-703"]}'
 - at: 2026-11-18T18:57:56.229433+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-211","DEV-560","DEV-697","DEV-698","DEV-703"]}'
-    new: '{"related":["DEV-211","DEV-560","DEV-697","DEV-698","DEV-703","DEV-629"]}'
+    new: 'added: {"related":["DEV-629"]}'
 - at: 2026-11-20T00:06:52.321517+00:00
   actor: claude
   changes:
@@ -217,5 +175,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-211","DEV-560","DEV-697","DEV-698","DEV-703","DEV-629"]}'
-    new: '{"related":["DEV-211","DEV-560","DEV-697","DEV-698","DEV-703","DEV-629","DEV-766"]}'
+    new: 'added: {"related":["DEV-766"]}'

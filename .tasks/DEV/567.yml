@@ -115,8 +115,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-532"]}'
-    new: '{"related":["DEV-532","DEV-466","DEV-467","DEV-481","DEV-496","DEV-516","DEV-528","DEV-542"]}'
+    new: 'added: {"related":["DEV-466","DEV-467","DEV-481","DEV-496","DEV-516","DEV-528","DEV-542"]}'
 - at: 2026-11-15T18:38:55.653711+00:00
   actor: claude
   changes:
@@ -137,14 +136,6 @@ history:
   - field: tags
     old: health
     new: health, fix-retried
-- at: 2026-11-15T18:39:30.794002+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-15T18:41:20.146368+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-15T18:41:27.753880+00:00
   actor: claude
   changes:
@@ -154,10 +145,6 @@ history:
   - field: assignee
     old: '@fix-codex'
     new: mallox
-- at: 2026-11-15T20:31:04.359093+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-15T20:31:08.787131+00:00
   actor: mallox
   changes:
@@ -179,14 +166,6 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-15T20:52:18.532380+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-15T21:16:43.922882+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T21:16:45.994084+00:00
   actor: claude
   changes:
@@ -208,5 +187,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-532","DEV-466","DEV-467","DEV-481","DEV-496","DEV-516","DEV-528","DEV-542"]}'
-    new: '{"related":["DEV-532","DEV-466","DEV-467","DEV-481","DEV-496","DEV-516","DEV-528","DEV-542","DEV-664"]}'
+    new: 'added: {"related":["DEV-664"]}'

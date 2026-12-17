@@ -127,27 +127,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      ## Found (review of DEV-920, 2026-11-27)
-      - DEV-920's `takeover_request` (`crates/lotar-agent/src/services/agent_job_service/resumed.rs`) reads the earlier job's request from the limit retry, then this process's `JOB_REGISTRY`, then the earlier job's `run_inputs` log line.
-      - A taken-over job (`adopt`) still writes no `run_inputs` line, and its `agent_active_jobs` record (which holds `request`) is gone once it ends. So when the process that took it over has exited (queue worker gone idle, `lotar serve` restarted) and no limit retry is queued, the next takeover falls back to `GO_ON`. The fix agent noted this as a known gap; `docs/help/agent.md` says "also when that one was taken over in the same process".
-
-      ## Done when
-      - [ ] A test: a job taken over in another process (empty registry), ended without a limit retry, is taken over again and gets the first job's prompt and profile.
-      - [ ] A taken-over job keeps its request where a later process can read it (for example a `run_inputs` line in its log), and the doc line drops "in the same process".
-    new: |-
-      ## Found (review of DEV-920, 2026-11-27)
-      - DEV-920's `takeover_request` (`crates/lotar-agent/src/services/agent_job_service/resumed.rs`) reads the earlier job's request from the limit retry, then this process's `JOB_REGISTRY`, then the earlier job's `run_inputs` log line.
-      - A taken-over job (`adopt`) still writes no `run_inputs` line, and its `agent_active_jobs` record (which holds `request`) is gone once it ends. So when the process that took it over has exited (queue worker gone idle, `lotar serve` restarted) and no limit retry is queued, the next takeover falls back to `GO_ON`. The fix agent noted this as a known gap; `docs/help/agent.md` says "also when that one was taken over in the same process".
-
-      ## Done when
-      - [ ] A test: a job taken over in another process (a `lotar agent worker` subprocess that exits, so this process's registry has no record of it), ended without a limit retry, is taken over again and its retry gets the first job's prompt and profile.
-      - [ ] A taken-over job writes a `run_inputs` line once its log exists: the request it would ask as its `User request` section, its profile, runner `t3`, session `resumed`. Order stays: limit retry, then this process's record, then the log line, then `GO_ON`. A failed write leaves the job running (as for other jobs); the next takeover then falls back to `GO_ON`.
-      - [ ] `docs/help/agent.md`: the takeover line drops "in the same process"; Run inputs says what a taken-over job's line holds.
-- at: 2026-11-27T13:47:56.642583+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +3 -2 lines
 - at: 2026-11-27T13:48:09.761170+00:00
   actor: claude
   changes:
@@ -157,10 +137,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-27T13:52:02.401093+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T13:52:09.528310+00:00
   actor: claude
   changes:
@@ -174,32 +150,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-920"]}'
-    new: '{"related":["DEV-920","DEV-808"]}'
-- at: 2026-11-27T15:21:44.339760+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-808"]}'
 - at: 2026-11-27T15:21:44.655671+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-920","DEV-808"]}'
-    new: '{"related":["DEV-920","DEV-808","DEV-928","DEV-931"]}'
-- at: 2026-11-27T15:28:25.398529+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-928","DEV-931"]}'
 - at: 2026-11-27T15:28:25.704865+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-920","DEV-808","DEV-928","DEV-931"]}'
-    new: '{"related":["DEV-920","DEV-808","DEV-928","DEV-931","DEV-933"]}'
-- at: 2026-11-27T15:36:01.843713+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-933"]}'
 - at: 2026-11-27T15:36:09.856080+00:00
   actor: claude
   changes:
@@ -210,14 +171,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-920","DEV-808","DEV-928","DEV-931","DEV-933"]}'
-    new: '{"related":["DEV-920","DEV-808","DEV-928","DEV-931","DEV-933","DEV-936"]}'
+    new: 'added: {"related":["DEV-936"]}'
 - at: 2026-11-27T15:51:22.795101+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-920","DEV-808","DEV-928","DEV-931","DEV-933","DEV-936"]}'
-    new: '{"related":["DEV-920","DEV-808","DEV-928","DEV-931","DEV-933","DEV-936","DEV-935"]}'
+    new: 'added: {"related":["DEV-935"]}'
 - at: 2026-11-27T17:18:32.329340+00:00
   actor: claude
   changes:

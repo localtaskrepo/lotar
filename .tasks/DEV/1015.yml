@@ -121,8 +121,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-989","DEV-997"]}'
+    new: 'added: {"related":["DEV-989","DEV-997"]}'
 - at: 2026-12-03T06:31:36.138569+00:00
   actor: claude
   changes:
@@ -143,18 +142,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-989","DEV-997"]}'
-    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016"]}'
+    new: 'added: {"blocks":["DEV-1016"],"related":["DEV-1016"]}'
 - at: 2026-12-03T06:34:28.575667+00:00
   actor: claude
   changes:
   - field: tags
     old: health
     new: health, small-diff
-- at: 2026-12-03T06:34:28.634473+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T06:34:42.751995+00:00
   actor: mallox
   changes:
@@ -164,10 +158,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-light-after-claude'
-- at: 2026-12-03T10:34:59.052709+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T10:35:01.940321+00:00
   actor: mallox
   changes:
@@ -181,42 +171,23 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016"]}'
-    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963"]}'
-- at: 2026-12-03T12:50:54.331561+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-963"]}'
 - at: 2026-12-03T12:50:54.731023+00:00
   actor: mallox
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963"]}'
-    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967"]}'
-- at: 2026-12-03T13:42:28.105224+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T13:58:12.312322+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1014","DEV-967"]}'
 - at: 2026-12-03T13:58:12.681219+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967"]}'
-    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967","DEV-820","DEV-960"]}'
+    new: 'added: {"related":["DEV-820","DEV-960"]}'
 - at: 2026-12-03T13:58:20.019910+00:00
   actor: mallox
   changes:
   - field: tags
     old: health, small-diff
     new: health, small-diff, live-pending
-- at: 2026-12-03T14:00:31.540334+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T14:00:31.739952+00:00
   actor: automation
   changes:
@@ -243,5 +214,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967","DEV-820","DEV-960"]}'
-    new: '{"blocks":["DEV-1016"],"related":["DEV-989","DEV-997","DEV-1016","DEV-963","DEV-1014","DEV-967","DEV-820","DEV-960","DEV-970"]}'
+    new: 'added: {"related":["DEV-970"]}'

@@ -124,31 +124,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found reviewing DEV-964: the queue entry now stays in `taken` until the runner launches, which can take minutes (STD-441). `AgentQueueService::list_pending` includes `taken`, so `queue_stats` (`combined_stats`, `agent_queue_service.rs`) adds the entry to `queued` while `AgentJobService::queue_stats` already counts the job in `running_count`. `lotar agent queue` and the Agents page show one starting job twice in the counts.
-
-      Check: start a queued job whose start is slow (fake T3 that waits in `server.getConfig`); `lotar agent queue` shows running 1, queued 0.
-
-      Done: a taken entry whose job this or another live process holds isn't counted as queued, and a test covers it.
-    new: |-
-      Found reviewing DEV-964: the queue entry now stays in `taken` until the runner launches, which can take minutes (STD-441). `AgentQueueService::list_pending` includes `taken`, so `queue_stats` (`combined_stats`, `agent_queue_service.rs`) adds the entry to `queued` while `AgentJobService::queue_stats` already counts the job in `running_count`. `lotar agent queue` and the Agents page show one starting job twice in the counts.
-
-      Check: start a queued job whose start is slow (fake T3 that waits in `server.getConfig`); `lotar agent queue` shows running 1, queued 0.
-
-      ## Done when
-      - [ ] Queue stats (`lotar agent queue`, `GET /api/jobs`, the Agents page; all via `folder_queue_stats`) leave out a taken entry whose job this process still starts (`starts_queue_entry`) or that another live process took: that job counts as running only.
-      - [ ] A taken entry no live job holds (its process is gone, or this process's job ended before its runner launched) still counts as queued: `restore_taken` queues it again, so it isn't lost from the counts. Both checks use the same test as `restore_taken`.
-      - [ ] The queue list still shows the starting entry, marked `starting`; only the counts change.
-      - [ ] A unit test in `agent_queue_service.rs` covers held by this process, held by another live process, and stranded (dead pid).
+    new: +5 -1 lines
 - at: 2026-12-06T22:41:21.901704+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1052"]}'
-- at: 2026-12-06T22:41:37.785628+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:41:57.789376+00:00
   actor: mallox
   changes:
@@ -158,10 +139,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T22:46:46.494710+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:46:47.243865+00:00
   actor: claude
   changes:
@@ -180,10 +157,6 @@ history:
   - field: tags
     old: review-passed
     new: ''
-- at: 2026-12-06T23:00:29.575759+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:00:31.136978+00:00
   actor: mallox
   changes:
@@ -195,10 +168,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T23:13:10.015966+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:54.769430+00:00
   actor: claude
   changes:

@@ -157,31 +157,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
-      Delete: view/__tests__/TaskPanel.styles.spec.ts, Board.styles.spec.ts, TaskHoverCard.styles.spec.ts, FilterBar.styles.spec.ts (regexes over <style> source; mirror the code, catch nothing a browser would not), vite_version.spec.ts (only checks a build define exists). apiContractTypes.spec.ts: its runtime asserts only keep it in the suite; make it type-check-only (vue-tsc). Rust: root_command_overview_test.rs 5 near-identical help-listing tests -> one table-driven test; cli_arg_deser_test.rs task_add_args_deserialize_full only checks the serde derive (keep the fields form test); dev80_env_ownership_test.rs tests the fixtures themselves (8 tests): delete unless a fixture bug it caught is on record. Also split view/__tests__/Board.spec.ts (2111 lines, 11.8 s, the UI suite's long pole) into 3-4 files.
-    new: |-
-      Owner decision 2026-12-05 (STD-619, standards docs/decisions/2026-12-05-test-review.md): fast-track, every merge on this Mac waits on the shared check lock that lotar suites hold longest. Report before/after wall time of the full run in the hand-off.
-      Delete: view/__tests__/TaskPanel.styles.spec.ts, Board.styles.spec.ts, TaskHoverCard.styles.spec.ts, FilterBar.styles.spec.ts (regexes over <style> source; mirror the code, catch nothing a browser would not), vite_version.spec.ts (only checks a build define exists). apiContractTypes.spec.ts: its runtime asserts only keep it in the suite; make it type-check-only (vue-tsc). Rust: root_command_overview_test.rs 5 near-identical help-listing tests -> one table-driven test; cli_arg_deser_test.rs task_add_args_deserialize_full only checks the serde derive (keep the fields form test); dev80_env_ownership_test.rs tests the fixtures themselves (8 tests): delete unless a fixture bug it caught is on record. Also split view/__tests__/Board.spec.ts (2111 lines, 11.8 s, the UI suite's long pole) into 3-4 files.
-
-      ## Done when
-      - [ ] `TaskPanel.styles.spec.ts`, `Board.styles.spec.ts`, `TaskHoverCard.styles.spec.ts`, `FilterBar.styles.spec.ts`, `vite_version.spec.ts` are gone; nothing else references them.
-      - [ ] `apiContractTypes` keeps every `@ts-expect-error` assertion, is no longer a `*.spec.ts` (vitest does not run it), and `npm run lint:frontend` (vue-tsc) still checks it: removing one of its `@ts-expect-error` lines makes vue-tsc fail.
-      - [ ] `root_command_overview_test.rs` is one table-driven test covering the same 5 commands (task, config, sprint, git, git hooks) with the same stdout/stderr expectations.
-      - [ ] `cli_arg_deser_test.rs` no longer has `task_add_args_deserialize_full`; `task_add_args_fields_support_multiple_forms` and the other tests stay.
-      - [ ] `dev80_env_ownership_test.rs` is deleted (no fixture bug it caught is on record: its history is only the commit that added it with the DEV-80 fix, then formatting/moves) and its `mod` line in `integration.rs` is removed.
-      - [ ] `Board.spec.ts` is split into 3-4 spec files with the same tests (count unchanged), shared mocks/helpers in one non-spec module; each file passes alone.
-      - [ ] Hand-off comment reports before/after wall time of the full UI run (`vitest`), and the Rust tests removed; full Rust/smoke suites are left to the merge (AGENTS.md, DEV-797).
-      - [ ] `npm run lint` passes; targeted vitest (Board files) and nextest (changed Rust test files) pass.
+    new: +10 -0 lines
 - at: 2026-12-06T08:11:48.524306+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-797","DEV-80"]}'
-- at: 2026-12-06T08:31:59.224037+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T08:32:12.467098+00:00
   actor: claude
   changes:
@@ -191,10 +172,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T08:35:45.833527+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T08:35:52.671240+00:00
   actor: claude
   changes:
@@ -204,37 +181,21 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-06T14:23:59.910256+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T14:24:00.607788+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1087"]}'
-- at: 2026-12-06T16:09:25.011360+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T16:09:25.460294+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1002"]}'
-- at: 2026-12-06T16:18:24.325954+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T16:18:24.814935+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1046"]}'
-- at: 2026-12-06T16:18:27.758033+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T16:18:33.045329+00:00
   actor: claude
   changes:
@@ -246,10 +207,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-06T16:21:21.924124+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T16:44:42.295040+00:00
   actor: claude
   changes:
@@ -265,10 +222,6 @@ history:
   changes:
   - field: releases
     new: '#23'
-- at: 2026-12-06T19:48:33.057365+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:48:34.415826+00:00
   actor: automation
   changes:

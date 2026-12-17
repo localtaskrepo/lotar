@@ -212,19 +212,11 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-12-06T18:38:04.323866+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:38:04.808759+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1017","DEV-1088","DEV-968"]}'
-- at: 2026-12-06T18:39:51.207373+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:39:51.714879+00:00
   actor: claude
   changes:
@@ -235,14 +227,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1102"]}'
-- at: 2026-12-06T18:50:41.546664+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T18:50:49.435816+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:03:42.709288+00:00
   actor: automation
   changes:
@@ -253,14 +237,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1105"]}'
-- at: 2026-12-06T19:20:05.018344+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-06T19:39:12.692089+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:39:12.814899+00:00
   actor: claude
   changes:

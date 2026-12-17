@@ -195,10 +195,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab80873ca-9786-4f14-8955-40e4ffb4833e
-- at: 2026-11-17T22:01:58.115392+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T22:02:09.691745+00:00
   actor: triage
   changes:
@@ -208,20 +204,12 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-18T00:14:53.337519+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-18T00:14:56.666594+00:00
   actor: mallox
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-11-18T00:48:42.119082+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T00:48:42.346993+00:00
   actor: claude
   changes:
@@ -233,10 +221,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ab5b8118c-5073-4af9-aa10-5c2824821be6
-- at: 2026-11-18T01:02:43.463633+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T01:02:53.483930+00:00
   actor: claude
   changes:
@@ -246,10 +230,6 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-18T01:02:53.698360+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T01:07:55.883212+00:00
   actor: claude
   changes:
@@ -264,30 +244,18 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-18T01:08:28.465478+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:00:19.547636+00:00
   actor: mallox
   changes:
   - field: assignee
     old: mallox
     new: '@fix-retry'
-- at: 2026-11-18T02:00:19.581067+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:00:19.798148+00:00
   actor: mallox
   changes:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-11-18T02:02:38.161618+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:03:41.802805+00:00
   actor: mallox
   changes:
@@ -297,10 +265,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-claude'
-- at: 2026-11-18T02:08:44.184490+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:08:52.215583+00:00
   actor: mallox
   changes:
@@ -310,20 +274,11 @@ history:
   - field: assignee
     old: '@review-claude'
     new: '@merge'
-- at: 2026-11-18T02:41:47.540988+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-18T02:42:26.904023+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T02:42:27.084987+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-674"]}'
-    new: '{"related":["DEV-674","DEV-685"]}'
+    new: 'added: {"related":["DEV-685"]}'
 - at: 2026-11-18T02:42:30.128039+00:00
   actor: mallox
   changes:
@@ -337,5 +292,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-674","DEV-685"]}'
-    new: '{"related":["DEV-674","DEV-685","DEV-644"]}'
+    new: 'added: {"related":["DEV-644"]}'

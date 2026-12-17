@@ -188,34 +188,21 @@ history:
   - field: tags
     old: health
     new: health, job-paused
-- at: 2026-11-24T19:12:36.503135+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T20:12:38.134125+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A246b69a28e09213bdf866f311ded790e80b05882e8b28b3e2357cb1e2843d10e
-- at: 2026-11-24T21:02:03.660050+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T21:02:06.050964+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-503"]}'
+    new: 'added: {"related":["DEV-503"]}'
 - at: 2026-11-24T22:26:03.266105+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1d0acdac54acd192103db3fcee4410601c480cac86e5ae3f70663ff7f205794b
-- at: 2026-11-24T22:26:18.303672+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T22:26:25.598652+00:00
   actor: mallox
   changes:
@@ -225,16 +212,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-25T12:35:47.678327+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T12:35:48.799441+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-503"]}'
-    new: '{"related":["DEV-503","DEV-519"]}'
+    new: 'added: {"related":["DEV-519"]}'
 - at: 2026-11-25T12:35:56.578615+00:00
   actor: mallox
   changes:
@@ -244,20 +226,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T00:35:37.430573+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T00:48:50.294314+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T00:48:50.545456+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-503","DEV-519"]}'
-    new: '{"related":["DEV-503","DEV-519","DEV-848"]}'
+    new: 'added: {"related":["DEV-848"]}'
 - at: 2026-11-26T00:48:57.319860+00:00
   actor: mallox
   changes:

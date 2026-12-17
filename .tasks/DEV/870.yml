@@ -153,8 +153,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-845"]}'
+    new: 'added: {"related":["DEV-845"]}'
 - at: 2026-11-25T11:03:33.249354+00:00
   actor: claude
   changes:
@@ -175,25 +174,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found: reviewing DEV-845. `AgentJobService::create` (`crates/lotar-agent/src/services/agent_job_service.rs:499`) builds the whole prompt (ticket context, filled `${{ticket.title}}`) and stores it in `PendingJob`; `process_pending_queue` (`:6176`) starts it with that text, so a job held there (memory hold, slot wait, paused queue) gets the title and context from when it was queued. DEV-845 covers the persistent queue only.
-      Check: rename a ticket while its job waits in the in-process pending queue; the started prompt shows the old title.
-      Done: a job from the pending queue builds its prompt from the ticket when it starts.
-    new: |-
-      Found: reviewing DEV-845. `AgentJobService::create` (`crates/lotar-agent/src/services/agent_job_service.rs:499`) builds the whole prompt (ticket context, filled `${{ticket.title}}`) and stores it in `PendingJob`; `process_pending_queue` (`:6176`) starts it with that text, so a job held there (memory hold, slot wait, paused queue) gets the title and context from when it was queued. DEV-845 covers the persistent queue only.
-      Check: rename a ticket while its job waits in the in-process pending queue; the started prompt shows the old title.
-      Done: a job from the pending queue builds its prompt from the ticket when it starts.
-
-      ## Done when
-      - [ ] A job that waited in the in-process pending queue (memory hold, slot wait, paused queue, busy merge slot) starts with a prompt built from the ticket as it is at the start: its "Ticket context" (title, status, description, relationships, comments) and the request text with `${{ticket.title}}` filled from the current title (with DEV-845).
-      - [ ] The job keeps its settings from create (runner, profile, config): only the prompt is rebuilt.
-      - [ ] A job that starts at once is unchanged: one prompt, built at create.
-      - [ ] Rebuilding fails at the start (ticket unreadable, instructions file gone): the job starts with the prompt built at create, not lost.
-      - [ ] A test renames the ticket while its job waits in the pending queue and sees the new title in the started prompt.
-- at: 2026-11-25T21:42:33.214544+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +7 -0 lines
 - at: 2026-11-25T21:42:43.168206+00:00
   actor: mallox
   changes:
@@ -203,10 +184,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-26T01:57:50.195942+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:57:50.470992+00:00
   actor: claude
   changes:
@@ -233,10 +210,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abed1e95d9797f676018a0044af5a06f3f9362e18bf65da817c118b352cadead9
-- at: 2026-11-26T06:58:42.319200+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T06:58:49.724259+00:00
   actor: mallox
   changes:
@@ -265,16 +238,11 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-26T17:35:50.629580+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:35:51.026809+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-845"]}'
-    new: '{"related":["DEV-845","DEV-882","DEV-884"]}'
+    new: 'added: {"related":["DEV-882","DEV-884"]}'
 - at: 2026-11-26T17:35:57.589509+00:00
   actor: claude
   changes:
@@ -284,10 +252,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T20:42:30.489422+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:42:30.757253+00:00
   actor: claude
   changes:
@@ -301,14 +265,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-845","DEV-882","DEV-884"]}'
-    new: '{"related":["DEV-845","DEV-882","DEV-884","DEV-877"]}'
+    new: 'added: {"related":["DEV-877"]}'
 - at: 2026-11-26T23:42:25.834903+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-845","DEV-882","DEV-884","DEV-877"]}'
-    new: '{"related":["DEV-845","DEV-882","DEV-884","DEV-877","DEV-843"]}'
+    new: 'added: {"related":["DEV-843"]}'
 - at: 2026-11-27T03:17:48.225204+00:00
   actor: claude
   changes:

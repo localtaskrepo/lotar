@@ -402,57 +402,7 @@ history:
   actor: codex
   changes:
   - field: description
-    old: |-
-      Owner decided (2026-12-02, finance talk in standards): "Measure actuals first": record what each ticket actually costs before deciding on estimates or a round cap.
-
-      ## Found (standards finance, 2026-12-02)
-
-      - Claude jobs since the 12-01 reset, 234 tickets, list-price estimate: median $0.80 a ticket, 90% under $3.60, max $8.
-      - Cost follows runs per ticket: 1 run $0.65 on average, 2 runs $1.90, 4 runs $3.30, 5 runs $5.00. Review and rework rounds drive it, not the size at filing.
-      - Today this needs a scan of ~/.claude/projects logs, deduplicated by message.id, matched to tickets by prompt text. Codex reviews aren't counted at all.
-
-      ## Change
-
-      - Each job records its usage when it ends (from the runner's ACP usage reports): input, cache read, cache write, output, model, provider.
-      - lotar turns it into a list-price cost from a price table in config (per model; Opus 5.5 $0.20 read, $8 one-hour write, $20 output per million, Sonnet half), and shows it per job and summed per ticket, also per round kind (fix, review, merge, triage).
-      - `lotar agent list-jobs --format json` and the ticket's JSON carry the numbers, so the weekly finance review reads them without the log scan.
-
-      ## Done when
-
-      - A finished Claude job and a finished Codex job each show usage and cost in `lotar agent status` and list-jobs JSON; a test covers both.
-      - `lotar --format json show <ticket>` gives the ticket's summed cost and job count per kind.
-      - The price table lives in config, not code.
-    new: |
-      Owner decided (2026-12-02, finance talk in standards): "Measure actuals first": record what each ticket actually costs before deciding on estimates or a round cap.
-
-      ## Found (standards finance, 2026-12-02)
-
-      - Claude jobs since the 12-01 reset, 234 tickets, list-price estimate: median $0.80 a ticket, 90% under $3.60, max $8.
-      - Cost follows runs per ticket: 1 run $0.65 on average, 2 runs $1.90, 4 runs $3.30, 5 runs $5.00. Review and rework rounds drive it, not the size at filing.
-      - Today this needs a scan of ~/.claude/projects logs, deduplicated by message.id, matched to tickets by prompt text. Codex reviews aren't counted at all.
-
-      ## Change
-
-      - Each job records its usage when it ends (from the runner's ACP usage reports): input, cache read, cache write, output, model, provider.
-      - lotar turns it into a list-price cost from a price table in config (per model; Opus 5.5 $0.20 read, $8 one-hour write, $20 output per million, Sonnet half), and shows it per job and summed per ticket, also per round kind (fix, review, merge, triage).
-      - `lotar agent list-jobs --format json` and the ticket's JSON carry the numbers, so the weekly finance review reads them without the log scan.
-
-      ## Done when
-
-      - [ ] Finished Claude and Codex ACP jobs preserve input, cache-read, cache-write, and output tokens, plus provider and configured model when known. A test exercises each runner through job completion and verifies `agent status` and `agent list-jobs --format json` read the saved values.
-      - [ ] A configured model price and reported token counts determine the saved list-price USD cost. The runner-reported cost keeps its existing field and budget behavior. Missing rates or required counts leave list-price cost absent. A nearer global config layer replaces the rates for the same model.
-      - [ ] `lotar --format json show <ticket>` sums saved list-price costs and counts finished jobs by fix, review, merge, triage, or other. It shows the number priced alongside the total job count. Jobs with missing usage (including T3), earlier logs, or no rates still count when their terminal record is available. No known prices means no sum.
-      - [ ] Retained job logs are the source for both CLI surfaces. A missing or unreadable log does not fail ticket display. Changing rates affects future completions only.
-
-      Owner, 2026-11-21 (HARN-17): "Don't file. For sources we don't have we just don't show the data (answered in INBOX-622)". Verified on T3 Code 0.1.13 that thread activity and run metadata still omit token usage.
-- at: 2026-12-02T22:49:04.953220+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:59:26.026025+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: +6 -3 lines
 - at: 2026-12-02T22:59:34.688048+00:00
   actor: mallox
   changes:
@@ -462,10 +412,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-codex'
-- at: 2026-12-03T02:59:29.587848+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:59:29.629415+00:00
   actor: claude
   changes:
@@ -492,10 +438,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad8738fb62c25d9df8cd6c57b02b461ed1dccfa0342d76f45124a428d1ddb0c2c
-- at: 2026-12-03T06:31:40.914809+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T06:31:52.141083+00:00
   actor: mallox
   changes:
@@ -505,10 +447,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T10:25:32.767845+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T10:25:32.836722+00:00
   actor: codex
   changes:
@@ -535,10 +473,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab23f0ea81aa9b1b97060d5e66dc7335e68aa6edda2fb61beef0788e5a1116e95
-- at: 2026-12-03T12:44:49.186713+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T12:45:01.745715+00:00
   actor: mallox
   changes:
@@ -548,10 +482,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T12:48:01.848151+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T12:48:01.901011+00:00
   actor: codex
   changes:
@@ -570,14 +500,6 @@ history:
   - field: tags
     old: finance, review-returned, review-returned-twice, review-blocked
     new: finance, review-returned, review-returned-twice
-- at: 2026-12-03T12:48:14.265905+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:34:06.211068+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-03T22:34:06.211094+00:00
   actor: mallox
   changes:
@@ -588,27 +510,18 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-1036"]}'
+    new: 'added: {"related":["DEV-1036"]}'
 - at: 2026-12-04T21:31:20.657420+00:00
   actor: mallox
   changes:
   - field: status
     old: HelpNeeded
     new: InProgress
-- at: 2026-12-04T23:31:21.536139+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T18:15:31.700985+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c3cd532dda10f9c7aaf2512a78d8a033a4ea533a398dc06da857a73f9a333dc
-- at: 2026-12-05T18:19:05.665718+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T18:19:15.410045+00:00
   actor: claude
   changes:
@@ -618,19 +531,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T19:04:50.493494+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:04:51.013842+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1032","DEV-797"]}'
-- at: 2026-12-05T19:04:51.625680+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:05:00.949453+00:00
   actor: claude
   changes:
@@ -640,23 +545,11 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-05T19:05:10.578628+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T20:35:45.545722+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T20:35:46.042122+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-949"]}'
-- at: 2026-12-05T20:45:18.457354+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T20:45:18.952568+00:00
   actor: claude
   changes:
@@ -668,28 +561,16 @@ history:
   - field: tags
     old: finance, review-returned, review-returned-twice
     new: finance, live-pending
-- at: 2026-12-05T20:45:28.307060+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T20:46:54.615767+00:00
   actor: automation
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-05T20:46:59.542910+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:37:56.730210+00:00
   actor: claude
   changes:
   - field: releases
     new: '#23'
-- at: 2026-12-06T19:40:55.956202+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:40:57.439092+00:00
   actor: automation
   changes:

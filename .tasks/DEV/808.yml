@@ -215,8 +215,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-732","DEV-757"]}'
+    new: 'added: {"related":["DEV-732","DEV-757"]}'
 - at: 2026-11-22T21:11:09.764886+00:00
   actor: claude
   changes:
@@ -226,8 +225,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-732","DEV-757"]}'
-    new: '{"related":["DEV-732","DEV-757","DEV-815"]}'
+    new: 'added: {"related":["DEV-815"]}'
 - at: 2026-11-23T02:20:11.635031+00:00
   actor: claude
   changes:
@@ -243,68 +241,32 @@ history:
   actor: claude
   changes:
   - field: description
-    old: 'Found (2026-11-22, chief of staff): standards'' rule ''Inbox: the owner''s answer goes to the source'' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn''t return: the server log (~/Library/Logs/lotar-services/standards.log) says ''Automation run command did not finish within 300s and was stopped''. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule ''Comments: the owner''s comment reaches the agent'' (its set, run and tell_agent) didn''t take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn''t respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call''s own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.'
-    new: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22 while working this ticket): DEV-812. The 'Inbox: the owner's answer goes to the source' runs hung on lotar's git calls with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [ ] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [ ] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [ ] The nested comment returns within seconds while git hangs: that is DEV-812's git timeout. This ticket depends on DEV-812 for it; check it once DEV-812 lands.
-      - [ ] npm run lint, npm test, npm run smoke pass.
+    new: +9 -0 lines
 - at: 2026-11-23T02:40:39.490152+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-732","DEV-757","DEV-815"]}'
-    new: '{"related":["DEV-732","DEV-757","DEV-815","DEV-812"]}'
+    new: 'added: {"related":["DEV-812"]}'
 - at: 2026-11-23T02:40:58.190613+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-732","DEV-757","DEV-815","DEV-812"]}'
-    new: '{"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822"]}'
+    new: 'added: {"related":["DEV-822"]}'
 - at: 2026-11-23T02:40:59.464815+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822"]}'
-    new: '{"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823"]}'
+    new: 'added: {"related":["DEV-823"]}'
 - at: 2026-11-23T02:45:18.444861+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823"]}'
-    new: '{"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810"]}'
+    new: 'added: {"related":["DEV-810"]}'
 - at: 2026-11-23T02:46:37.794730+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22 while working this ticket): DEV-812. The 'Inbox: the owner's answer goes to the source' runs hung on lotar's git calls with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [ ] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [ ] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [ ] The nested comment returns within seconds while git hangs: that is DEV-812's git timeout. This ticket depends on DEV-812 for it; check it once DEV-812 lands.
-      - [ ] npm run lint, npm test, npm run smoke pass.
-    new: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22 while working this ticket): DEV-812. The 'Inbox: the owner's answer goes to the source' runs hung on lotar's git calls with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [x] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [x] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [ ] The nested comment returns within seconds while git hangs: that is DEV-812's git timeout. This ticket depends on DEV-812 for it; check it once DEV-812 lands.
-      - [x] npm run lint, npm test, npm run smoke pass.
+    new: +3 -3 lines
   - field: tags
     old: ''
     new: waits
@@ -312,12 +274,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810"]}'
-    new: '{"depends_on":["DEV-812"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810"]}'
-- at: 2026-11-23T02:46:38.539871+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"depends_on":["DEV-812"]}'
 - at: 2026-11-23T02:47:21.536517+00:00
   actor: claude
   changes:
@@ -350,14 +307,6 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-25T17:10:31.305638+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T17:25:41.972388+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:25:42.284416+00:00
   actor: claude
   changes:
@@ -370,10 +319,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-25T17:25:58.188735+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-11-25T17:25:58.747076+00:00
   actor: triage
   changes:
@@ -386,10 +331,6 @@ history:
   - field: status
     old: HelpNeeded
     new: Todo
-- at: 2026-11-26T01:03:15.243197+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:03:45.918941+00:00
   actor: mallox
   changes:
@@ -405,97 +346,43 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-812"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810"]}'
-    new: '{"depends_on":["DEV-812"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872"]}'
+    new: 'added: {"related":["DEV-872"]}'
 - at: 2026-11-26T01:25:45.665695+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-812"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872"]}'
-    new: '{"depends_on":["DEV-812"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876"]}'
+    new: 'added: {"related":["DEV-876"]}'
 - at: 2026-11-26T01:28:08.338747+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-812"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876"]}'
-    new: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876"]}'
+    new: 'added: {"depends_on":["standards:STD-369"]}'
 - at: 2026-11-26T01:29:48.178813+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22 while working this ticket): DEV-812. The 'Inbox: the owner's answer goes to the source' runs hung on lotar's git calls with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [x] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [x] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [ ] The nested comment returns within seconds while git hangs: that is DEV-812's git timeout. This ticket depends on DEV-812 for it; check it once DEV-812 lands.
-      - [x] npm run lint, npm test, npm run smoke pass.
-    new: '-'
+    new: +1 -10 lines
 - at: 2026-11-26T01:30:08.992446+00:00
   actor: claude
   changes:
   - field: description
-    old: '-'
-    new: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22, corrected 2026-11-25): first read as DEV-812, lotar's git calls. A replica on 2026-11-25 showed lotar's own git calls never hung the relay; the git that hung is standards' `repos.ts` (STD-369). The 'Inbox: the owner's answer goes to the source' runs hung on lotar's git calls with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [x] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [x] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [x] A run that times out also stops the process groups its command's children started, such as a nested `lotar` call's run: no `sh` or `git` is left behind. Test: dev278 `run_timeout_stops_nested_process_groups` hangs before the change and passes after.
-      - [ ] The nested comment returns within seconds while git hangs. lotar's own git calls never hung it (checked 2026-11-25); the git that hung is `git()` in standards' `scripts/repos.ts`: STD-369. Check it once STD-369 lands.
-      - [x] npm run lint, npm test, npm run smoke pass.
+    new: +11 -1 lines
 - at: 2026-11-26T01:30:20.588710+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22, corrected 2026-11-25): first read as DEV-812, lotar's git calls. A replica on 2026-11-25 showed lotar's own git calls never hung the relay; the git that hung is standards' `repos.ts` (STD-369). The 'Inbox: the owner's answer goes to the source' runs hung on lotar's git calls with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [x] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [x] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [x] A run that times out also stops the process groups its command's children started, such as a nested `lotar` call's run: no `sh` or `git` is left behind. Test: dev278 `run_timeout_stops_nested_process_groups` hangs before the change and passes after.
-      - [ ] The nested comment returns within seconds while git hangs. lotar's own git calls never hung it (checked 2026-11-25); the git that hung is `git()` in standards' `scripts/repos.ts`: STD-369. Check it once STD-369 lands.
-      - [x] npm run lint, npm test, npm run smoke pass.
-    new: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22, corrected 2026-11-25): first read as DEV-812, lotar's git calls. A replica on 2026-11-25 showed lotar's own git calls never hung the relay; the git that hung is standards' `repos.ts` (STD-369). The 'Inbox: the owner's answer goes to the source' runs hung on a git call with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [x] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [x] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [x] A run that times out also stops the process groups its command's children started, such as a nested `lotar` call's run: no `sh` or `git` is left behind. Test: dev278 `run_timeout_stops_nested_process_groups` hangs before the change and passes after.
-      - [ ] The nested comment returns within seconds while git hangs. lotar's own git calls never hung it (checked 2026-11-25); the git that hung is `git()` in standards' `scripts/repos.ts`: STD-369. Check it once STD-369 lands.
-      - [ ] npm run lint, npm test, npm run smoke pass (passed for the first commit; the merge runs them for the second).
+    new: +2 -2 lines
 - at: 2026-11-26T01:30:37.106823+00:00
   actor: claude
   changes:
   - field: tags
     old: fix-retried
     new: fix-retried, waits
-- at: 2026-11-26T01:30:37.275315+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:30:37.592683+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876"]}'
-    new: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842"]}'
+    new: 'added: {"related":["DEV-842"]}'
 - at: 2026-11-26T01:30:56.966711+00:00
   actor: mallox
   changes:
@@ -508,10 +395,6 @@ history:
   - field: tags
     old: fix-retried, waits
     new: fix-retried
-- at: 2026-11-26T02:38:58.914593+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T07:11:51.369883+00:00
   actor: mallox
   changes:
@@ -527,34 +410,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22, corrected 2026-11-25): first read as DEV-812, lotar's git calls. A replica on 2026-11-25 showed lotar's own git calls never hung the relay; the git that hung is standards' `repos.ts` (STD-369). The 'Inbox: the owner's answer goes to the source' runs hung on a git call with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [x] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [x] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [x] A run that times out also stops the process groups its command's children started, such as a nested `lotar` call's run: no `sh` or `git` is left behind. Test: dev278 `run_timeout_stops_nested_process_groups` hangs before the change and passes after.
-      - [ ] The nested comment returns within seconds while git hangs. lotar's own git calls never hung it (checked 2026-11-25); the git that hung is `git()` in standards' `scripts/repos.ts`: STD-369. Check it once STD-369 lands.
-      - [ ] npm run lint, npm test, npm run smoke pass (passed for the first commit; the merge runs them for the second).
-    new: |-
-      Found (2026-11-22, chief of staff): standards' rule 'Inbox: the owner's answer goes to the source' (standards .tasks/INBOX/automation.yml) runs `lotar --tasks-dir <source_repo>/.tasks comment <source> --answer ...` and then `lotar status <INBOX> Done`. On INBOX-651 (source STD-299, 21:04 UTC, lotar 0.15.6) the comment was written on STD-299 at once, but the command didn't return: the server log (~/Library/Logs/lotar-services/standards.log) says 'Automation run command did not finish within 300s and was stopped'. So INBOX-651 stayed Todo, STD-299 stayed HelpNeeded/mallox, and the STD rule 'Comments: the owner's comment reaches the agent' (its set, run and tell_agent) didn't take effect: no job started. The same failure earlier today on INBOX-567 (STD-257), INBOX-580 (STD-262), INBOX-592 (DEV-732), while INBOX-554 (STD-210), 613 (DEV-757), 621 (LOCA-571) went through: intermittent, not tied to one repo. The owner felt his inbox inputs didn't respond. The step the STD rule runs, `repos.ts --inbox STD-299`, takes 0.2 s alone. Suspects: the nested lotar call's own automation (tell_agent, or the storage lock the outer server run holds, crates/lotar-agent/src/services/automation_service.rs), and whether the server blocks the comment request for those 300 s. Done when: a nested lotar comment from a run command returns within seconds and its own rules fire, with a test that reproduces the hang first; and a run that times out leaves a visible comment on the ticket, not only a server log line.
-
-      Cause (found 2026-11-22, corrected 2026-11-25): first read as DEV-812, lotar's git calls. A replica on 2026-11-25 showed lotar's own git calls never hung the relay; the git that hung is standards' `repos.ts` (STD-369). The 'Inbox: the owner's answer goes to the source' runs hung on a git call with no timeout: macOS held git's open of ~/.gitconfig (a symlink into Dropbox) behind an access check for the newly upgraded lotar path. The nested comment itself was fast: a replica of standards' INBOX/STD rules relayed in 0.4 s through `lotar serve`, also with 5 answers at once.
-
-      ## Done when
-
-      - [x] A waited-for run that times out leaves a comment on its ticket naming the rule and the timeout, besides the stderr line and the automation_failed event. The rule's later actions still don't run. If writing that comment fails, the run's error is still what's reported, and the comment's failure goes to stderr.
-      - [x] Test: dev278 `run_commands_time_out` fails before the change (no comment) and passes after.
-      - [x] A run that times out also stops the process groups its command's children started, such as a nested `lotar` call's run: no `sh` or `git` is left behind. Test: dev278 `run_timeout_stops_nested_process_groups` hangs before the change and passes after.
-      - [x] The nested comment returns within seconds while git hangs. lotar's own git calls never hung it (checked 2026-11-25); the git that hung is `git()` in standards' `scripts/repos.ts`: STD-369. Checked 2026-11-25 with STD-369 (`04f56128`): the relay takes 11 s with every git call hanging.
-      - [ ] npm run lint, npm test, npm run smoke pass (passed for the first commit; the merge runs them for the second).
-- at: 2026-11-26T07:16:32.186002+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +1 -1 lines
 - at: 2026-11-26T07:16:44.332241+00:00
   actor: mallox
   changes:
@@ -568,8 +424,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842"]}'
-    new: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842","DEV-897"]}'
+    new: 'added: {"related":["DEV-897"]}'
 - at: 2026-11-27T14:41:10.371009+00:00
   actor: claude
   changes:
@@ -596,12 +451,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842","DEV-897"]}'
-    new: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842","DEV-897","DEV-935"]}'
-- at: 2026-11-27T14:48:07.847671+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-935"]}'
 - at: 2026-11-27T14:48:15.821288+00:00
   actor: claude
   changes:
@@ -611,24 +461,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T14:48:20.335742+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T14:52:15.989250+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T14:52:16.310473+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842","DEV-897","DEV-935"]}'
-    new: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842","DEV-897","DEV-935","DEV-932"]}'
-- at: 2026-11-27T15:00:51.787321+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-932"]}'
 - at: 2026-11-27T15:00:58.790660+00:00
   actor: claude
   changes:
@@ -642,8 +479,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842","DEV-897","DEV-935","DEV-932"]}'
-    new: '{"depends_on":["DEV-812","standards:STD-369"],"related":["DEV-732","DEV-757","DEV-815","DEV-812","DEV-822","DEV-823","DEV-810","DEV-872","DEV-876","DEV-842","DEV-897","DEV-935","DEV-932","DEV-931"]}'
+    new: 'added: {"related":["DEV-931"]}'
 - at: 2026-11-27T17:18:30.948893+00:00
   actor: claude
   changes:

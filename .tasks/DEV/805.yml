@@ -174,8 +174,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-763"]}'
+    new: 'added: {"related":["DEV-763"]}'
 - at: 2026-11-22T20:12:57.925886+00:00
   actor: claude
   changes:
@@ -196,18 +195,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-763"]}'
-    new: '{"depends_on":["DEV-763"],"related":["DEV-763"]}'
+    new: 'added: {"depends_on":["DEV-763"]}'
 - at: 2026-11-23T00:54:01.588246+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: waits
-- at: 2026-11-23T00:54:01.640535+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T00:55:07.389467+00:00
   actor: claude
   changes:
@@ -235,37 +229,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-763 review (2026-11-22).
-
-      - `list_running_jobs_everywhere` in `crates/lotar-lib/src/cli/handlers/agent.rs` calls `with_wrapper_processes(jobs, None)`, so `--all` lists every `lotar-agent-wrapper` on the machine, each with `tasks_dir` `-` (`list_wrapper_processes` sets `tasks_dir: None`) although the wrapper's command line has `--tasks-dir`.
-      - `docs/help/agent.md` ("`list-running` also lists the `lotar-agent-wrapper` processes ... of this tasks directory") doesn't say that `--all` lists them all.
-
-      Done when: wrapper rows under `--all` show the `--tasks-dir` from their command line (`-` for older wrappers), and the docs paragraph says what `--all` lists.
-    new: |-
-      Found in the DEV-763 review (2026-11-22).
-
-      - `list_running_jobs_everywhere` in `crates/lotar-lib/src/cli/handlers/agent.rs` calls `with_wrapper_processes(jobs, None)`, so `--all` lists every `lotar-agent-wrapper` on the machine, each with `tasks_dir` `-` (`list_wrapper_processes` sets `tasks_dir: None`) although the wrapper's command line has `--tasks-dir`.
-      - `docs/help/agent.md` ("`list-running` also lists the `lotar-agent-wrapper` processes ... of this tasks directory") doesn't say that `--all` lists them all.
-
-      ## Done when
-
-      - [ ] `lotar agent list-running --all` (text and `--format json`): a wrapper row's `tasks_dir` is the `--tasks-dir` value from the wrapper's command line before `--` (canonicalized like job records; the value as written when it can't be resolved).
-      - [ ] A wrapper without `--tasks-dir` (an older lotar) still shows `-` (JSON `null`) and is still listed under `--all`.
-      - [ ] Without `--all`: same filtering as before (only this tasks directory's wrappers); their JSON `tasks_dir` is filled the same way.
-      - [ ] A wrapper whose job record is also listed is still shown once (the record row wins).
-      - [ ] `docs/help/agent.md` says that `--all` lists the wrappers of every tasks directory, with their `tasks_dir`.
-      - [ ] Unit test for reading `--tasks-dir` from a wrapper command line, including the older-wrapper case.
+    new: +8 -1 lines
 - at: 2026-11-23T06:36:22.148024+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-763"],"related":["DEV-763"]}'
-    new: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786"]}'
-- at: 2026-11-23T06:41:33.199719+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-786"]}'
 - at: 2026-11-23T06:41:45.192561+00:00
   actor: claude
   changes:
@@ -281,10 +250,6 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-23T08:42:24.149469+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T18:29:46.377503+00:00
   actor: mallox
   changes:
@@ -294,34 +259,16 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-24T18:48:52.812769+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-24T18:48:53.193973+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786"]}'
-    new: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786","DEV-767","DEV-771","DEV-774"]}'
-- at: 2026-11-24T19:49:14.525122+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T21:59:39.688545+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-24T23:28:36.373529+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-767","DEV-771","DEV-774"]}'
 - at: 2026-11-24T23:28:36.628115+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786","DEV-767","DEV-771","DEV-774"]}'
-    new: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786","DEV-767","DEV-771","DEV-774","DEV-768","DEV-806","DEV-833","DEV-840"]}'
+    new: 'added: {"related":["DEV-768","DEV-806","DEV-833","DEV-840"]}'
 - at: 2026-11-24T23:28:46.553992+00:00
   actor: mallox
   changes:
@@ -335,14 +282,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786","DEV-767","DEV-771","DEV-774","DEV-768","DEV-806","DEV-833","DEV-840"]}'
-    new: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786","DEV-767","DEV-771","DEV-774","DEV-768","DEV-806","DEV-833","DEV-840","DEV-821"]}'
+    new: 'added: {"related":["DEV-821"]}'
 - at: 2026-11-25T02:22:56.607343+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786","DEV-767","DEV-771","DEV-774","DEV-768","DEV-806","DEV-833","DEV-840","DEV-821"]}'
-    new: '{"depends_on":["DEV-763"],"related":["DEV-763","DEV-786","DEV-767","DEV-771","DEV-774","DEV-768","DEV-806","DEV-833","DEV-840","DEV-821","DEV-769"]}'
+    new: 'added: {"related":["DEV-769"]}'
 - at: 2026-11-26T17:48:48.161331+00:00
   actor: claude
   changes:

@@ -837,8 +837,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-643","DEV-808"]}'
+    new: 'added: {"related":["DEV-643","DEV-808"]}'
 - at: 2026-11-22T22:13:05.824753+00:00
   actor: claude
   changes:
@@ -848,8 +847,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-643","DEV-808"]}'
-    new: '{"related":["DEV-643","DEV-808","DEV-804"]}'
+    new: 'added: {"related":["DEV-804"]}'
 - at: 2026-11-23T04:16:03.034673+00:00
   actor: claude
   changes:
@@ -865,94 +863,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      The owner keeps getting sprint lock errors in the web UI (2026-11-22). Writes wait 2 s for `@sprints/.sprints.lock` (`acquire_storage_lock`, `DEFAULT_STORAGE_LOCK_WAIT`) and then fail with "Storage lock .../@sprints/.sprints.lock is still busy after 2 seconds".
-
-      Measured live on 0.15.6, standards (`~/Development/standards/.tasks`), 2026-11-22 14:10-14:20 PST:
-      - A flock probe (`LOCK_EX|LOCK_NB` every 50 ms) found the lock held 19% of 45 s (longest hold 4.4 s), then 43% of 40 s. In a 50 s run the holds were 4.5 s, 13.5 s, 0.45 s and 9.2 s.
-      - Every time the lock was busy, `lsof` showed only `lotar --tasks-dir /Users/mallox/Development/standards/.tasks agent worker` (pid 50691, started 11:56) with the lock file open.
-      - `sample 50691`: the main thread sat in `poll` 86% of the time, the rest in `open`/`readdir`/`stat`. That looks like a thread holding the lock while it waits on a child process or I/O. The binary is stripped, so there are no Rust frames.
-      - Worker children that started as holds began: `git merge-base --is-ancestor ... HEAD`, `git merge-tree --write-tree --no-messages HEAD refs/heads/agent/STD-243`, `t3 thread show mcp:launch:...`, `t3 thread list --project /Users/mallox/Development/standards --json`, plus the INBOX rule's relay `sh -c ... lotar comment ...`. This is a correlation only; a holder that runs git or t3 under the storage locks is the likely cause, like the job-registry wait in DEV-643.
-
-      Possibly the same cause as DEV-808: the inbox relay ran `lotar --tasks-dir local/.tasks comment LOCA-578 ...` for 45 s and more. Its automation ran `node standards/scripts/repos.ts --inbox LOCA-578`, which calls lotar on standards' INBOX while the worker holds standards' locks.
-
-      Done when: no worker path holds the sprints lock (or a task lock) while it runs a child process (git, t3, harnessmux, automation run commands) or waits on a mutex that such a path holds. A test holds each slow step and checks that both locks stay free (as in `a_task_update_waits_for_the_registry_without_holding_the_storage_locks`). After the install, the flock probe on standards shows no hold over 1 s under load.
-    new: |-
-      The owner keeps getting sprint lock errors in the web UI (2026-11-22). Writes wait 2 s for `@sprints/.sprints.lock` (`acquire_storage_lock`, `DEFAULT_STORAGE_LOCK_WAIT`) and then fail with "Storage lock .../@sprints/.sprints.lock is still busy after 2 seconds".
-
-      Measured live on 0.15.6, standards (`~/Development/standards/.tasks`), 2026-11-22 14:10-14:20 PST:
-      - A flock probe (`LOCK_EX|LOCK_NB` every 50 ms) found the lock held 19% of 45 s (longest hold 4.4 s), then 43% of 40 s. In a 50 s run the holds were 4.5 s, 13.5 s, 0.45 s and 9.2 s.
-      - Every time the lock was busy, `lsof` showed only `lotar --tasks-dir /Users/mallox/Development/standards/.tasks agent worker` (pid 50691, started 11:56) with the lock file open.
-      - `sample 50691`: the main thread sat in `poll` 86% of the time, the rest in `open`/`readdir`/`stat`. That looks like a thread holding the lock while it waits on a child process or I/O. The binary is stripped, so there are no Rust frames.
-      - Worker children that started as holds began: `git merge-base --is-ancestor ... HEAD`, `git merge-tree --write-tree --no-messages HEAD refs/heads/agent/STD-243`, `t3 thread show mcp:launch:...`, `t3 thread list --project /Users/mallox/Development/standards --json`, plus the INBOX rule's relay `sh -c ... lotar comment ...`. This is a correlation only; a holder that runs git or t3 under the storage locks is the likely cause, like the job-registry wait in DEV-643.
-
-      Possibly the same cause as DEV-808: the inbox relay ran `lotar --tasks-dir local/.tasks comment LOCA-578 ...` for 45 s and more. Its automation ran `node standards/scripts/repos.ts --inbox LOCA-578`, which calls lotar on standards' INBOX while the worker holds standards' locks.
-
-      ## Done when
-
-      Owner wording (from the ticket): "no worker path holds the sprints lock (or a task lock) while it runs a child process (git, t3, harnessmux, automation run commands) or waits on a mutex that such a path holds".
-
-      - [ ] No path holds the sprints lock or a task lock (the exclusive write locks, and the relationship snapshot's shared locks) while it starts git, t3, the agent command (harnessmux), an automation run command, a waiting_run command or a merge check.
-      - [ ] Debug builds and tests enforce it: those starts panic, naming the held locks, when the thread holds one (`check_no_storage_lock`). Release builds skip the check and behave as before.
-      - [ ] Each path the check finds is fixed: the slow step runs after the locks are released. If the step fails, its error is returned as before; the write under the lock is not undone by it.
-      - [ ] A test holds each fixed slow step and checks that both locks stay free (as in `a_task_update_waits_for_the_registry_without_holding_the_storage_locks`); it fails before the fix.
-      - [ ] npm run lint, npm test and npm run smoke pass.
-      - [ ] After the install (merge/release check, not this job): the flock probe on standards shows no hold over 1 s under load.
-- at: 2026-11-23T05:18:17.237664+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +10 -1 lines
 - at: 2026-11-23T05:24:49.615496+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      The owner keeps getting sprint lock errors in the web UI (2026-11-22). Writes wait 2 s for `@sprints/.sprints.lock` (`acquire_storage_lock`, `DEFAULT_STORAGE_LOCK_WAIT`) and then fail with "Storage lock .../@sprints/.sprints.lock is still busy after 2 seconds".
-
-      Measured live on 0.15.6, standards (`~/Development/standards/.tasks`), 2026-11-22 14:10-14:20 PST:
-      - A flock probe (`LOCK_EX|LOCK_NB` every 50 ms) found the lock held 19% of 45 s (longest hold 4.4 s), then 43% of 40 s. In a 50 s run the holds were 4.5 s, 13.5 s, 0.45 s and 9.2 s.
-      - Every time the lock was busy, `lsof` showed only `lotar --tasks-dir /Users/mallox/Development/standards/.tasks agent worker` (pid 50691, started 11:56) with the lock file open.
-      - `sample 50691`: the main thread sat in `poll` 86% of the time, the rest in `open`/`readdir`/`stat`. That looks like a thread holding the lock while it waits on a child process or I/O. The binary is stripped, so there are no Rust frames.
-      - Worker children that started as holds began: `git merge-base --is-ancestor ... HEAD`, `git merge-tree --write-tree --no-messages HEAD refs/heads/agent/STD-243`, `t3 thread show mcp:launch:...`, `t3 thread list --project /Users/mallox/Development/standards --json`, plus the INBOX rule's relay `sh -c ... lotar comment ...`. This is a correlation only; a holder that runs git or t3 under the storage locks is the likely cause, like the job-registry wait in DEV-643.
-
-      Possibly the same cause as DEV-808: the inbox relay ran `lotar --tasks-dir local/.tasks comment LOCA-578 ...` for 45 s and more. Its automation ran `node standards/scripts/repos.ts --inbox LOCA-578`, which calls lotar on standards' INBOX while the worker holds standards' locks.
-
-      ## Done when
-
-      Owner wording (from the ticket): "no worker path holds the sprints lock (or a task lock) while it runs a child process (git, t3, harnessmux, automation run commands) or waits on a mutex that such a path holds".
-
-      - [ ] No path holds the sprints lock or a task lock (the exclusive write locks, and the relationship snapshot's shared locks) while it starts git, t3, the agent command (harnessmux), an automation run command, a waiting_run command or a merge check.
-      - [ ] Debug builds and tests enforce it: those starts panic, naming the held locks, when the thread holds one (`check_no_storage_lock`). Release builds skip the check and behave as before.
-      - [ ] Each path the check finds is fixed: the slow step runs after the locks are released. If the step fails, its error is returned as before; the write under the lock is not undone by it.
-      - [ ] A test holds each fixed slow step and checks that both locks stay free (as in `a_task_update_waits_for_the_registry_without_holding_the_storage_locks`); it fails before the fix.
-      - [ ] npm run lint, npm test and npm run smoke pass.
-      - [ ] After the install (merge/release check, not this job): the flock probe on standards shows no hold over 1 s under load.
-    new: |-
-      The owner keeps getting sprint lock errors in the web UI (2026-11-22). Writes wait 2 s for `@sprints/.sprints.lock` (`acquire_storage_lock`, `DEFAULT_STORAGE_LOCK_WAIT`) and then fail with "Storage lock .../@sprints/.sprints.lock is still busy after 2 seconds".
-
-      Measured live on 0.15.6, standards (`~/Development/standards/.tasks`), 2026-11-22 14:10-14:20 PST:
-      - A flock probe (`LOCK_EX|LOCK_NB` every 50 ms) found the lock held 19% of 45 s (longest hold 4.4 s), then 43% of 40 s. In a 50 s run the holds were 4.5 s, 13.5 s, 0.45 s and 9.2 s.
-      - Every time the lock was busy, `lsof` showed only `lotar --tasks-dir /Users/mallox/Development/standards/.tasks agent worker` (pid 50691, started 11:56) with the lock file open.
-      - `sample 50691`: the main thread sat in `poll` 86% of the time, the rest in `open`/`readdir`/`stat`. That looks like a thread holding the lock while it waits on a child process or I/O. The binary is stripped, so there are no Rust frames.
-      - Worker children that started as holds began: `git merge-base --is-ancestor ... HEAD`, `git merge-tree --write-tree --no-messages HEAD refs/heads/agent/STD-243`, `t3 thread show mcp:launch:...`, `t3 thread list --project /Users/mallox/Development/standards --json`, plus the INBOX rule's relay `sh -c ... lotar comment ...`. This is a correlation only; a holder that runs git or t3 under the storage locks is the likely cause, like the job-registry wait in DEV-643.
-
-      Possibly the same cause as DEV-808: the inbox relay ran `lotar --tasks-dir local/.tasks comment LOCA-578 ...` for 45 s and more. Its automation ran `node standards/scripts/repos.ts --inbox LOCA-578`, which calls lotar on standards' INBOX while the worker holds standards' locks.
-
-      ## Done when
-
-      Owner wording (from the ticket): "no worker path holds the sprints lock (or a task lock) while it runs a child process (git, t3, harnessmux, automation run commands) or waits on a mutex that such a path holds".
-
-      - [x] No path holds the sprints lock or a task lock (the exclusive write locks, and the relationship snapshot's shared locks) while it starts git, t3, the agent command (harnessmux), an automation run command, a waiting_run command or a merge check.
-      - [x] Debug builds and tests enforce it: those starts panic, naming the held locks, when the thread holds one (`check_no_storage_lock`). Release builds skip the check and behave as before.
-      - [x] Each path the check finds is fixed: the slow step runs after the locks are released. If the step fails, its error is returned as before; the write under the lock is not undone by it.
-      - [x] The slow step that held the locks is fixed (found in the Rust suite: no child process under them; found by sampling: relationship reads): the worker's dependency check, `relationships check`, graph and repair preview read the task files under the locks and release them before resolving other repos' tickets; task files are parsed before the locks are taken, so mention linking and relationship edits only read and hash them under the locks.
-      - [x] A test holds each fixed slow step and checks that both locks stay free (as in `a_task_update_waits_for_the_registry_without_holding_the_storage_locks`); it fails before the fix.
-      - [x] npm run lint, npm test and npm run smoke pass.
-      - [ ] After the install (merge/release check, not this job): the flock probe on standards shows no hold over 1 s under load.
-- at: 2026-11-23T05:24:49.664683+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +6 -5 lines
 - at: 2026-11-23T05:25:08.307219+00:00
   actor: claude
   changes:
@@ -965,18 +881,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-643","DEV-808","DEV-804"]}'
-    new: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837"]}'
+    new: 'added: {"related":["DEV-837"]}'
 - at: 2026-11-29T18:02:55.346028+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837"]}'
-    new: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947"]}'
-- at: 2026-11-29T22:17:17.349051+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-947"]}'
 - at: 2026-11-29T22:17:17.858765+00:00
   actor: claude
   changes:
@@ -995,8 +905,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947"]}'
-    new: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+    new: 'added: {"related":["DEV-940"]}'
 - at: 2026-11-30T23:36:13.333692+00:00
   actor: claude
   changes:
@@ -1008,26 +917,17 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0179f15b4b1cf750d43893bdf2b3fc5e235794a60a55a01775a96e974d319f5d
-- at: 2026-11-30T23:37:27.341318+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-30T23:38:47.446751+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
-    new: '{"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+    new: 'added: {"blocks":["DEV-947"]}'
 - at: 2026-11-30T23:45:11.822842+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-11-30T23:45:11.877806+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:12:31.802206+00:00
   actor: claude
   changes:
@@ -1037,10 +937,6 @@ history:
   - field: tags
     old: job-paused
     new: job-paused, fix-retried
-- at: 2026-12-01T16:12:32.965634+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:12:40.481017+00:00
   actor: claude
   changes:
@@ -1050,40 +946,23 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-12-01T16:12:41.238687+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:13:33.218157+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
+    new: 'added: {"depends_on":["standards:STD-451"]}'
 - at: 2026-12-01T16:13:34.203238+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-01T16:13:38.917816+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:13:39.948345+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-01T16:13:40.819286+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-01T16:13:43.495445+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:13:54.356193+00:00
   actor: triage
   changes:
@@ -1093,8 +972,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966"]}'
+    new: 'added: {"related":["DEV-966"]}'
 - at: 2026-12-01T17:15:49.739072+00:00
   actor: claude
   changes:
@@ -1114,10 +992,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa211dea8e956ef6b630e1b75252f3a1357f578af567d42555661049c94a11c3e
-- at: 2026-12-01T17:18:20.825883+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T17:18:31.363134+00:00
   actor: claude
   changes:
@@ -1127,10 +1001,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-01T19:27:29.177953+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-01T19:27:33.182971+00:00
   actor: codex
   changes:
@@ -1157,10 +1027,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa3c9b5241b8b12b5c073895ab2364e476d3e961de2046027ce5c25e3cf3ac146
-- at: 2026-12-01T19:54:56.528212+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T19:55:08.777677+00:00
   actor: claude
   changes:
@@ -1170,10 +1036,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-01T20:47:21.096655+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-01T20:47:24.914959+00:00
   actor: codex
   changes:
@@ -1195,10 +1057,6 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-12-01T21:05:12.952874+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T21:05:28.006954+00:00
   actor: claude
   changes:
@@ -1208,16 +1066,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-01T21:12:30.617052+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-01T21:12:31.087012+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-12-01T21:12:34.624506+00:00
   actor: codex
   changes:
@@ -1236,33 +1089,16 @@ history:
   - field: tags
     old: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
     new: job-paused, fix-retried, review-returned, review-returned-twice
-- at: 2026-12-01T21:12:39.940116+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T18:07:00.084447+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994"]}'
+    new: 'added: {"related":["DEV-994"]}'
 - at: 2026-12-02T20:35:28.777565+00:00
   actor: claude
   changes:
   - field: comment#17.deleted_at
     new: 2026-12-02T20:35:28.777565+00:00
-- at: 2026-12-02T20:35:28.815733+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-02T20:35:29.066344+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-02T20:58:02.316233+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-02T20:58:03.238676+00:00
   actor: mallox
   changes:
@@ -1280,10 +1116,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41d4b83462b9888736471afeeeb1b2fc1b718d46684acdc46b0d16e8f1217160
-- at: 2026-12-02T21:06:16.661596+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-02T21:06:51.882577+00:00
   actor: mallox
   changes:
@@ -1293,10 +1125,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-02T21:20:44.124901+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-02T21:20:52.876477+00:00
   actor: codex
   changes:
@@ -1315,30 +1143,6 @@ history:
   - field: tags
     old: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
     new: job-paused, fix-retried, review-returned, review-returned-twice
-- at: 2026-12-02T21:21:10.406313+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:02.140421+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T22:30:06.119069+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T23:17:10.982695+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-12-02T23:17:33.712327+00:00
-  actor: codex
-  changes:
-  - field: comment_added
-- at: 2026-12-03T10:44:47.613573+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-03T10:44:47.613626+00:00
   actor: mallox
   changes:
@@ -1356,10 +1160,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae45ce0edaeab85eb8cdcd899acb149db6e6c4c35d69e7f3f69e0963691d52f4f
-- at: 2026-12-03T11:05:43.471091+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T11:06:00.492949+00:00
   actor: mallox
   changes:
@@ -1369,10 +1169,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-03T11:10:41.196112+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-12-03T11:10:46.198036+00:00
   actor: codex
   changes:
@@ -1391,14 +1187,6 @@ history:
   - field: tags
     old: job-paused, fix-retried, review-returned, review-returned-twice, review-blocked
     new: job-paused, fix-retried, review-returned, review-returned-twice
-- at: 2026-12-03T11:10:53.158765+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T22:34:52.412449+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-03T22:34:52.412499+00:00
   actor: mallox
   changes:
@@ -1416,10 +1204,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6664f16d412a752d50cbc4857e746ab21989ee7aa20c6f1fdd40e14e6459b92f
-- at: 2026-12-04T21:21:29.512215+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-04T21:21:41.139060+00:00
   actor: mallox
   changes:
@@ -1444,24 +1228,11 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
-- at: 2026-12-04T23:54:11.882728+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T01:21:28.361174+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T01:36:19.548097+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T01:36:20.060716+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978"]}'
+    new: 'added: {"related":["DEV-1001","DEV-969","DEV-978"]}'
 - at: 2026-12-05T01:36:28.943129+00:00
   actor: mallox
   changes:
@@ -1472,14 +1243,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970"]}'
+    new: 'added: {"related":["DEV-970"]}'
 - at: 2026-12-05T01:59:41.033384+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026"]}'
+    new: 'added: {"related":["DEV-1026"]}'
 - at: 2026-12-05T02:02:33.254364+00:00
   actor: claude
   changes:
@@ -1489,25 +1258,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026","DEV-996"]}'
+    new: 'added: {"related":["DEV-996"]}'
 - at: 2026-12-05T02:30:06.554249+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-961"]}'
-- at: 2026-12-05T03:20:00.747628+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T03:36:22.992286+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T03:36:23.191583+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T03:36:26.182176+00:00
   actor: automation
   changes:
@@ -1524,60 +1280,31 @@ history:
   actor: mallox
   changes:
   - field: relationships
-    old: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026","DEV-996","DEV-961"]}'
-    new: '{"depends_on":["standards:STD-451"],"blocks":["DEV-947"],"related":["DEV-643","DEV-808","DEV-804","DEV-837","DEV-947","DEV-940","DEV-966","DEV-797","DEV-994","DEV-1001","DEV-969","DEV-978","DEV-970","DEV-1026","DEV-996","DEV-961","DEV-962"]}'
-- at: 2026-12-05T06:29:47.071615+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-962"]}'
 - at: 2026-12-05T06:29:47.803003+00:00
   actor: mallox
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-05T06:30:27.853303+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T06:30:28.039038+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T06:30:28.433009+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-05T06:31:22.671593+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-12-05T06:31:23.207852+00:00
   actor: mallox
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-05T06:51:16.933750+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T06:51:17.039026+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T06:51:17.209282+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-05T06:52:22.296510+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-05T07:36:20.434884+00:00
   actor: triage
   changes:
@@ -1590,10 +1317,6 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-05T07:36:24.426677+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-05T07:36:24.968857+00:00
   actor: triage
   changes:
@@ -1611,10 +1334,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4bd9f040c3eb3474fc9b1faade28383ac22d6de6f2227cef2ec23a4037163102
-- at: 2026-12-05T09:31:57.697565+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T09:32:05.260470+00:00
   actor: mallox
   changes:

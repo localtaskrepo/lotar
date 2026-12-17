@@ -116,10 +116,6 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-26T16:53:00.199462+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:21:25.645833+00:00
   actor: claude
   changes:
@@ -129,18 +125,13 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-883"]}'
-    new: '{"depends_on":["DEV-883"],"related":["DEV-883"]}'
+    new: 'added: {"depends_on":["DEV-883"]}'
 - at: 2026-11-26T17:22:55.721062+00:00
   actor: claude
   changes:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-11-26T17:22:55.772654+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:23:04.662593+00:00
   actor: claude
   changes:
@@ -170,18 +161,6 @@ history:
   - field: tags
     old: health
     new: health, job-paused
-- at: 2026-11-26T21:28:00.559024+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:11:13.014656+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:14:38.859291+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:14:45.874110+00:00
   actor: claude
   changes:
@@ -191,10 +170,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-26T23:56:07.324911+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:56:12.733595+00:00
   actor: claude
   changes:
@@ -204,10 +179,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T02:07:26.996291+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-27T02:07:27.324182+00:00
   actor: claude
   changes:
@@ -221,14 +192,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-883"],"related":["DEV-883"]}'
-    new: '{"depends_on":["DEV-883"],"related":["DEV-883","DEV-888"]}'
+    new: 'added: {"related":["DEV-888"]}'
 - at: 2026-11-27T02:55:03.738292+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-883"],"related":["DEV-883","DEV-888"]}'
-    new: '{"depends_on":["DEV-883"],"related":["DEV-883","DEV-888","DEV-782"]}'
+    new: 'added: {"related":["DEV-782"]}'
 - at: 2026-11-27T03:17:49.132368+00:00
   actor: claude
   changes:

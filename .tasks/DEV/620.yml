@@ -208,91 +208,22 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposals 3 and 5.
-
-      ## Found
-      - Job prompts: fix mean 12k characters, review 19k, merge 34k (max 45k). The ticket context with its whole comment history and the last 20 prompts and replies is most of it: merge 26k characters on average. On Claude a merge job's prompt is 14.8k tokens, written fresh to the cache and re-read on every call.
-      - The built-in agent instructions are 5.2k characters (about 1.8k tokens) in every job.
-
-      ## Done when
-      - [ ] The prompt's ticket context holds the description, the open question (the newest comment that hands the ticket back) and the newest fix and review comments, each cut at a set length, plus the command to read the rest (lotar show, task timeline); the older history is left out. A setting turns the old full history back on.
-      - [ ] Recent context holds fewer entries (a setting, default chosen from measurements), each cut.
-      - [ ] The built-in instructions say the same in at most two thirds of the characters.
-      - [ ] Measured before and after on a fix, review and merge prompt of the same ticket; numbers in the ticket.
-    new: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposals 3 and 5.
-
-      ## Found
-      - Job prompts: fix mean 12k characters, review 19k, merge 34k (max 45k). The ticket context with its whole comment history and the last 20 prompts and replies is most of it: merge 26k characters on average. On Claude a merge job's prompt is 14.8k tokens, written fresh to the cache and re-read on every call.
-      - The built-in agent instructions are 5.2k characters (about 1.8k tokens) in every job.
-      - 2026-11-16 (claude): today's prompt carries no comments; the history is the "Recent context": up to 20 stored prompts (median 2.5k, the rule's boilerplate) and replies (median 1.0k), uncut. The 5.2k are the built-in instructions (3.9k) plus the "This job" notes (1.3k).
-
-      ## Done when
-      - [ ] The prompt has a "Comments" section: the open question (the newest comment before the ticket was last assigned to a person, not written by that person, or the newest with a `question`), the answer to it when there is one (labelled "Question" then), the newest fix comment and the newest review comment, oldest first, each cut at 1,500 characters with " …", plus the comment count and `lotar show <ID>` / `lotar task timeline <ID>` for the rest. Phase of a comment = the profile assigned when it was written: `@review…` review (or a comment with `review`), `@merge…` neither, other `@…` fix. Older comments are left out. No comments on the ticket: no section.
-      - [ ] Recent context carries the newest `context_entries` (profile setting, default 2: the previous job's prompt and reply) of the stored entries, each cut at 1,500 characters; `0` leaves the section out. Stored entries stay 20.
-      - [ ] Profile `full_history: true` gives the old prompt: all stored entries uncut, no Comments section; it wins over `context_entries`.
-      - [ ] Built-in instructions plus "This job" notes are at most two thirds of before (≤ 3.47k of 5.2k characters, expanded for a T3 fix job), saying the same; the tests that pin their phrases pass.
-      - [ ] Measured before and after on a fix, review and merge prompt of the same ticket; numbers in the ticket.
-      - [ ] docs/help/agent.md and config-reference.md describe the sections and both settings.
-- at: 2026-11-16T20:03:10.910172+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +6 -3 lines
 - at: 2026-11-16T20:03:11.364020+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618"]}'
-- at: 2026-11-16T22:35:55.151774+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-608","DEV-611","DEV-618"]}'
 - at: 2026-11-16T22:35:56.413959+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563"]}'
+    new: 'added: {"related":["DEV-563"]}'
 - at: 2026-11-16T22:48:01.615299+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposals 3 and 5.
-
-      ## Found
-      - Job prompts: fix mean 12k characters, review 19k, merge 34k (max 45k). The ticket context with its whole comment history and the last 20 prompts and replies is most of it: merge 26k characters on average. On Claude a merge job's prompt is 14.8k tokens, written fresh to the cache and re-read on every call.
-      - The built-in agent instructions are 5.2k characters (about 1.8k tokens) in every job.
-      - 2026-11-16 (claude): today's prompt carries no comments; the history is the "Recent context": up to 20 stored prompts (median 2.5k, the rule's boilerplate) and replies (median 1.0k), uncut. The 5.2k are the built-in instructions (3.9k) plus the "This job" notes (1.3k).
-
-      ## Done when
-      - [ ] The prompt has a "Comments" section: the open question (the newest comment before the ticket was last assigned to a person, not written by that person, or the newest with a `question`), the answer to it when there is one (labelled "Question" then), the newest fix comment and the newest review comment, oldest first, each cut at 1,500 characters with " …", plus the comment count and `lotar show <ID>` / `lotar task timeline <ID>` for the rest. Phase of a comment = the profile assigned when it was written: `@review…` review (or a comment with `review`), `@merge…` neither, other `@…` fix. Older comments are left out. No comments on the ticket: no section.
-      - [ ] Recent context carries the newest `context_entries` (profile setting, default 2: the previous job's prompt and reply) of the stored entries, each cut at 1,500 characters; `0` leaves the section out. Stored entries stay 20.
-      - [ ] Profile `full_history: true` gives the old prompt: all stored entries uncut, no Comments section; it wins over `context_entries`.
-      - [ ] Built-in instructions plus "This job" notes are at most two thirds of before (≤ 3.47k of 5.2k characters, expanded for a T3 fix job), saying the same; the tests that pin their phrases pass.
-      - [ ] Measured before and after on a fix, review and merge prompt of the same ticket; numbers in the ticket.
-      - [ ] docs/help/agent.md and config-reference.md describe the sections and both settings.
-    new: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposals 3 and 5.
-
-      ## Found
-      - Job prompts: fix mean 12k characters, review 19k, merge 34k (max 45k). The ticket context with its whole comment history and the last 20 prompts and replies is most of it: merge 26k characters on average. On Claude a merge job's prompt is 14.8k tokens, written fresh to the cache and re-read on every call.
-      - The built-in agent instructions are 5.2k characters (about 1.8k tokens) in every job.
-      - 2026-11-16 (claude): today's prompt carries no comments; the history is the "Recent context": up to 20 stored prompts (median 2.5k, the rule's boilerplate) and replies (median 1.0k), uncut. The 5.2k are the built-in instructions (3.9k) plus the "This job" notes (1.3k).
-
-      ## Done when
-      - [ ] The prompt has a "Comments" section: the open question (the newest comment before the ticket was last assigned to a person, not written by that person, or the newest with a `question`), the answer to it when there is one (labelled "Question" then), the newest fix comment and the newest review comment, oldest first, each cut at 1,500 characters with " …", plus the comment count and `lotar show <ID>` / `lotar task timeline <ID>` for the rest. Phase of a comment = the profile last assigned when it was written (an agent working on after a hand-back continues that phase): `@review…` review (or a comment with `review`), `@merge…` neither, other `@…` fix; automation's comments are not fix or review comments. The answer is the first later comment with an `answer` or by the person the question's phase handed the ticket to. Older comments are left out. No comments on the ticket: no section.
-      - [ ] Recent context carries the newest `context_entries` (profile setting, default 2: the previous job's prompt and reply) of the stored entries, each cut at 1,500 characters; `0` leaves the section out. Stored entries stay 20.
-      - [ ] Profile `full_history: true` gives the old prompt: all stored entries uncut, no Comments section; it wins over `context_entries`.
-      - [ ] Built-in instructions plus "This job" notes are at most two thirds of before (≤ 3.47k of 5.2k characters, expanded for a T3 fix job), saying the same; the tests that pin their phrases pass.
-      - [ ] Measured before and after on a fix, review and merge prompt of the same ticket; numbers in the ticket.
-      - [ ] docs/help/agent.md and config-reference.md describe the sections and both settings.
-- at: 2026-11-16T23:19:56.091466+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +1 -1 lines
 - at: 2026-11-16T23:20:10.809309+00:00
   actor: claude
   changes:
@@ -302,16 +233,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-16T23:20:28.377430+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T23:20:28.654722+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619"]}'
+    new: 'added: {"related":["DEV-619"]}'
 - at: 2026-11-16T23:20:38.517865+00:00
   actor: claude
   changes:
@@ -321,18 +247,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628"]}'
-- at: 2026-11-16T23:32:01.950545+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-628"]}'
 - at: 2026-11-16T23:32:02.127045+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605"]}'
+    new: 'added: {"related":["DEV-605"]}'
 - at: 2026-11-16T23:32:15.522901+00:00
   actor: claude
   changes:
@@ -342,16 +262,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-16T23:41:12.315720+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T23:41:12.715506+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629"]}'
+    new: 'added: {"related":["DEV-591","DEV-629"]}'
 - at: 2026-11-16T23:41:22.339946+00:00
   actor: claude
   changes:
@@ -365,18 +280,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624"]}'
-- at: 2026-11-17T01:06:46.913824+00:00
-  actor: triage
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-624"]}'
 - at: 2026-11-17T01:06:47.765670+00:00
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632"]}'
+    new: 'added: {"related":["DEV-632"]}'
 - at: 2026-11-17T01:06:50.340365+00:00
   actor: triage
   changes:
@@ -387,14 +296,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622"]}'
+    new: 'added: {"related":["DEV-622"]}'
 - at: 2026-11-17T01:21:18.339669+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621"]}'
+    new: 'added: {"related":["DEV-621"]}'
 - at: 2026-11-17T01:28:29.963155+00:00
   actor: mallox
   changes:
@@ -406,10 +313,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ac54661e5-1132-4a38-8254-b0e150b81daa
-- at: 2026-11-17T01:31:15.495451+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T02:03:29.960739+00:00
   actor: mallox
   changes:
@@ -422,26 +325,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626"]}'
+    new: 'added: {"related":["DEV-626"]}'
 - at: 2026-11-17T02:28:51.988289+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633"]}'
+    new: 'added: {"related":["DEV-633"]}'
 - at: 2026-11-17T02:55:16.182313+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633","DEV-627"]}'
+    new: 'added: {"related":["DEV-627"]}'
 - at: 2026-11-17T03:02:18.166185+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633","DEV-627"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633","DEV-627","DEV-630"]}'
+    new: 'added: {"related":["DEV-630"]}'
 - at: 2026-11-17T06:37:37.443532+00:00
   actor: claude
   changes:
@@ -451,11 +350,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633","DEV-627","DEV-630"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633","DEV-627","DEV-630","DEV-664"]}'
+    new: 'added: {"related":["DEV-664"]}'
 - at: 2026-11-18T19:51:18.263571+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633","DEV-627","DEV-630","DEV-664"]}'
-    new: '{"related":["DEV-608","DEV-611","DEV-618","DEV-563","DEV-619","DEV-628","DEV-605","DEV-591","DEV-629","DEV-624","DEV-632","DEV-622","DEV-621","DEV-626","DEV-633","DEV-627","DEV-630","DEV-664","DEV-610"]}'
+    new: 'added: {"related":["DEV-610"]}'

@@ -22,19 +22,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    old: |-
-      When a ticket has an image attached we don't use that anywhere to style things up.
-      - Previews could be part of the ticket card like in the calendar of board
-      - Lists could have icons based on the attached media or previews
-      - Display filters can toggle this on or off
-      - In the ticket details pane we could show a preview as well instead of just a file name
-      - opening a file opens a new window. A dialog that shows the content and/or offers a download button, and maybe some other tools based on what's being displayed, would maybe be a nicer user expreience.
-    new: |-
-      When a ticket has an image attached we don't use that anywhere to style things up.
-      - Previews could be part of the ticket card like in the calendar of board
-      - Lists could have icons based on the attached media or previews
-      - Display filters can toggle this on or off
-      - In the ticket details pane we could show a preview as well instead of just a file name
+    new: +0 -1 lines
 - at: 2026-10-27T04:14:27.546487+00:00
   actor: mallox
   changes:
@@ -43,14 +31,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-27T04:19:34.432715+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-27T05:34:18.902976+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-27T05:34:18.935990+00:00
   actor: mallox
   changes:

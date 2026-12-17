@@ -185,10 +185,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:DEV-1111-after-dark-390.56a93a139d660d1976bee976d3ddc8c8.png
-- at: 2026-12-06T22:09:03.002507+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:09:16.580801+00:00
   actor: mallox
   changes:
@@ -198,10 +194,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T22:12:32.035386+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:12:33.374818+00:00
   actor: claude
   changes:
@@ -258,10 +250,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:DEV-1111-after-dark-390-retake.b620af26b76a7717061b883139d7165d.png
-- at: 2026-12-06T22:23:10.790837+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:23:20.722328+00:00
   actor: mallox
   changes:
@@ -271,10 +259,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-06T22:24:44.280166+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:24:44.503404+00:00
   actor: claude
   changes:
@@ -293,10 +277,6 @@ history:
   - field: tags
     old: health, ui, review-returned, review-passed
     new: health, ui, review-returned
-- at: 2026-12-06T22:35:14.974058+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T22:35:15.881798+00:00
   actor: mallox
   changes:
@@ -308,10 +288,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-06T22:51:24.630047+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:57.519569+00:00
   actor: claude
   changes:

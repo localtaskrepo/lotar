@@ -178,8 +178,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-997"]}'
+    new: 'added: {"related":["DEV-997"]}'
 - at: 2026-12-02T21:39:05.301271+00:00
   actor: claude
   changes:
@@ -200,72 +199,12 @@ history:
   actor: codex
   changes:
   - field: description
-    old: |-
-      Asked for the owner's staff overview (staff STAF-37), which shows lotar's workers across all projects live from one server (DEV-997). Owner 2026-12-02 picked "Add to DEV-997 (Recommended)", which included small tickets for the gaps the overview found in the API.
-
-      ## Gap
-      The queue overview (`AgentQueueOverview`: `provider_holds`, `reason`) shows provider usage holds, but when the memory gate holds jobs back it appears only in the server's log (`serve_handler.rs`, `memory_gate::HoldLog`).
-
-      ## Done when
-      - [ ] `GET /api/jobs` shows an open memory-gate hold (since when, what it waits for), like `provider_holds`
-      - [ ] `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help/agent.md` agree
-    new: |-
-      Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner chose "Add to DEV-997 (Recommended)", which included tickets for gaps the overview found in the API.
-
-      ## Gap
-
-      The jobs API reports provider usage holds in `queue.provider_holds`. Its queue summary can mention a memory-gate hold, but clients have no structured field for it.
-
-      ## Done when
-
-      - [ ] `GET /api/jobs` reports an active hold as `data.queue.memory_hold` with `reason` (the gate's current wait, including recovery settling) and `since` (the original hold start in RFC 3339).
-      - [ ] The hold appears even with no pending jobs or when `queue.reason` or a ticket's `waits_for` names another condition. Both hold fields appear when both apply. Existing queue and ticket wait precedence stays the same.
-      - [ ] The field is omitted when the gate is open or disabled, the reading fails, or no queue snapshot is available. The API uses the same freshness and fallback rules as `lotar agent queue`.
-      - [ ] Rust and TypeScript DTOs, OpenAPI, and `docs/help/agent.md` describe the same optional field. A targeted jobs-route test covers omission and coexistence with a provider hold.
-
-      DEV-997's per-folder queues can carry this field through the shared queue DTO. Its combined queue has no single folder whose memory hold represents all folders.
-- at: 2026-12-02T22:47:31.128942+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: +10 -4 lines
 - at: 2026-12-02T22:51:08.293127+00:00
   actor: codex
   changes:
   - field: description
-    old: |-
-      Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner chose "Add to DEV-997 (Recommended)", which included tickets for gaps the overview found in the API.
-
-      ## Gap
-
-      The jobs API reports provider usage holds in `queue.provider_holds`. Its queue summary can mention a memory-gate hold, but clients have no structured field for it.
-
-      ## Done when
-
-      - [ ] `GET /api/jobs` reports an active hold as `data.queue.memory_hold` with `reason` (the gate's current wait, including recovery settling) and `since` (the original hold start in RFC 3339).
-      - [ ] The hold appears even with no pending jobs or when `queue.reason` or a ticket's `waits_for` names another condition. Both hold fields appear when both apply. Existing queue and ticket wait precedence stays the same.
-      - [ ] The field is omitted when the gate is open or disabled, the reading fails, or no queue snapshot is available. The API uses the same freshness and fallback rules as `lotar agent queue`.
-      - [ ] Rust and TypeScript DTOs, OpenAPI, and `docs/help/agent.md` describe the same optional field. A targeted jobs-route test covers omission and coexistence with a provider hold.
-
-      DEV-997's per-folder queues can carry this field through the shared queue DTO. Its combined queue has no single folder whose memory hold represents all folders.
-    new: |-
-      Asked for the owner's staff overview (staff STAF-37), which shows LoTaR's workers across all projects live from one server (DEV-997). On 2026-12-02 the owner chose "Add to DEV-997 (Recommended)", which included tickets for gaps the overview found in the API.
-
-      ## Gap
-
-      The jobs API reports provider usage holds in `queue.provider_holds`. Its queue summary can mention a memory-gate hold, but clients have no structured field for it.
-
-      ## Done when
-
-      - [x] `GET /api/jobs` reports an active hold as `data.queue.memory_hold` with `reason` (the gate's current wait, including recovery settling) and `since` (the original hold start in RFC 3339).
-      - [x] The hold appears even with no pending jobs or when `queue.reason` or a ticket's `waits_for` names another condition. Both hold fields appear when both apply. Existing queue and ticket wait precedence stays the same.
-      - [x] The field is omitted when the gate is open or disabled, the reading fails, or no queue snapshot is available. The API uses the same freshness and fallback rules as `lotar agent queue`.
-      - [x] Rust and TypeScript DTOs, OpenAPI, and `docs/help/agent.md` describe the same optional field. A targeted jobs-route test covers omission and coexistence with a provider hold.
-
-      DEV-997's per-folder queues can carry this field through the shared queue DTO. Its combined queue has no single folder whose memory hold represents all folders.
-- at: 2026-12-02T22:51:08.344962+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: +4 -4 lines
 - at: 2026-12-02T22:51:19.667720+00:00
   actor: mallox
   changes:
@@ -275,16 +214,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-codex'
-- at: 2026-12-03T02:26:31.313791+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:26:31.840939+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-997"]}'
-    new: '{"related":["DEV-997","DEV-956"]}'
+    new: 'added: {"related":["DEV-956"]}'
 - at: 2026-12-03T02:26:38.072101+00:00
   actor: mallox
   changes:
@@ -294,20 +228,11 @@ history:
   - field: assignee
     old: '@review-after-codex'
     new: '@merge'
-- at: 2026-12-03T03:14:26.628501+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T03:36:37.247005+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T03:36:37.625748+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-956"]}'
-    new: '{"related":["DEV-997","DEV-956","DEV-950"]}'
+    new: 'added: {"related":["DEV-950"]}'
 - at: 2026-12-03T03:36:44.383459+00:00
   actor: mallox
   changes:
@@ -318,27 +243,17 @@ history:
   actor: automation
   changes:
   - field: relationships
-    old: '{"related":["DEV-997","DEV-956","DEV-950"]}'
-    new: '{"depends_on":["DEV-960"],"related":["DEV-997","DEV-956","DEV-950"]}'
-- at: 2026-12-03T03:40:36.142206+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"depends_on":["DEV-960"]}'
 - at: 2026-12-03T06:32:20.902297+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-960"],"related":["DEV-997","DEV-956","DEV-950"]}'
-    new: '{"depends_on":["DEV-960"],"related":["DEV-997","DEV-956","DEV-950","DEV-1007"]}'
+    new: 'added: {"related":["DEV-1007"]}'
 - at: 2026-12-03T11:45:50.323856+00:00
   actor: claude
   changes:
   - field: releases
     new: '#19'
-- at: 2026-12-03T16:57:21.890754+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:57:22.039049+00:00
   actor: automation
   changes:

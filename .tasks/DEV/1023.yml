@@ -158,30 +158,13 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in review of DEV-1001 at 6f94eaf6c. Batch relationship repair now includes history-only changes in the revision-guarded preview and apply, even when there are no relationship diagnostics. The REST operation description (docs/openapi.json:94) and MCP tool description (crates/lotar-lib/src/mcp/server/tools.rs:220) both still say repair only handles assertion repairs.
-
-      Done when both advertised contracts explain that omitted or empty issue_ids also compacts old history on writable active tasks, that these tasks can appear in changed_tasks without diagnostics, and that supplying issue IDs keeps the existing selected-repair behavior. Verify the descriptions against the batch and selected repair paths and run the relevant contract checks.
-    new: |-
-      Found in review of DEV-1001 at 6f94eaf6c. Batch relationship repair now includes history-only changes in the revision-guarded preview and apply, even when there are no relationship diagnostics. The REST operation description (docs/openapi.json:94) and MCP tool description (crates/lotar-lib/src/mcp/server/tools.rs:220) both still say repair only handles assertion repairs.
-
-      ## Done when
-
-      - [ ] REST `POST /api/relationships/repair` description and `RelationshipRepairRequest.issue_ids` (docs/openapi.json) say: omitted or empty `issue_ids` also compacts old relationship history on writable active tasks in the local tasks root and project scope.
-      - [ ] Both say such tasks can appear in `changed_tasks` without any diagnostic, and that their modified time and entry timestamps/authors stay as they were.
-      - [ ] Both say supplying `issue_ids` keeps the selected-repair behavior: no history compaction.
-      - [ ] MCP `relationship_repair` tool description and its `issue_ids` description (crates/lotar-lib/src/mcp/server/tools.rs) say the same.
-      - [ ] Wording matches `selected_repair_plan` / `compact_history` in crates/lotar-tasks/src/services/relationships.rs; openapi contract tests and MCP tool tests pass.
+    new: +7 -1 lines
 - at: 2026-12-03T16:24:20.944902+00:00
   actor: claude
   changes:
   - field: tags
     old: ''
     new: small-diff
-- at: 2026-12-03T16:24:21.005384+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-03T16:24:33.136852+00:00
   actor: mallox
   changes:
@@ -197,10 +180,6 @@ history:
   - field: assignee
     old: '@review-light-after-claude'
     new: '@review-light-after-codex'
-- at: 2026-12-05T18:10:58.503471+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T18:17:18.530313+00:00
   actor: claude
   changes:
@@ -219,20 +198,12 @@ history:
   - field: tags
     old: small-diff, review-no-verdict
     new: small-diff
-- at: 2026-12-06T18:52:51.528081+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:08:38.182593+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-06T19:09:24.577407+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:09:41.859636+00:00
   actor: triage
   changes:
@@ -255,10 +226,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac134ba8cec810d3008e7d3d11521e21c9d179c08a2f1c6f1c29b4293701c285e
-- at: 2026-12-06T23:17:25.291312+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T23:17:34.706893+00:00
   actor: mallox
   changes:
@@ -280,10 +247,6 @@ history:
   - field: assignee
     old: unassigned
     new: '@review-light-after-claude'
-- at: 2026-12-07T00:01:59.905968+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-07T00:02:00.159320+00:00
   actor: claude
   changes:
@@ -313,10 +276,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1107"]}'
-- at: 2026-12-07T00:26:26.907743+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-07T01:42:53.796757+00:00
   actor: claude
   changes:

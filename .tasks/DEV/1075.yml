@@ -71,10 +71,6 @@ history:
   changes:
   - field: assignee
     new: '@fix-light'
-- at: 2026-12-06T18:18:04.540063+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:44:53.668533+00:00
   actor: mallox
   changes:
@@ -86,10 +82,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6595e2d633a20ca06d89c2dfbfb9b726c8556ec45d58399470f91a0e2295ffda
-- at: 2026-12-06T20:46:49.751071+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:46:54.853090+00:00
   actor: mallox
   changes:

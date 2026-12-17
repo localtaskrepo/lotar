@@ -193,35 +193,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
-
-      An Epic groups child tickets; it is planned, not worked. Today an Epic-type ticket starts the fix agent like any other (.tasks/DEV/automation.yml:102-116 excludes only Change and Research), and no template but agile offers the type.
-
-      Done when: Epic is a built-in, recognised type (in the default template too). lotar never starts a fix, review or merge job for an Epic, whatever the automation rules say, and says why in the queue. help and tests updated. Must not change: other types' automation.
-    new: |-
-      Owner 2026-12-05 (to the chief of staff): "we may want to stay using epics and see if that is already sufficiently supported in lotar or if it needs some extra functionality. Maybe epics would also be useful for the redesigns and we can think about where else we could use them." His pick: "4 DEV tickets (Recommended)". Survey of today's support: parent/children exist within one tasks root (docs/help/task.md:210; cross-root writes refused, crates/lotar-tasks/src/services/relationships.rs:735); no rollup, no parent filter, no epic view, IDs only in show, prompts and board chips.
-
-      An Epic groups child tickets; it is planned, not worked. Today an Epic-type ticket starts the fix agent like any other (.tasks/DEV/automation.yml:102-116 excludes only Change and Research), and no template but agile offers the type.
-
-      ## Done when
-      - [ ] Epic is in the built-in default issue types (Feature, Bug, Chore, Epic; Feature stays the default type), and in the agent templates (agent-pipeline, agent-reviewed, agent-team); agile and kanban keep it. A project with its own `issue.types` list keeps that list.
-      - [ ] Assigning an Epic to an agent profile (rule `set: assignee`, `tell_agent`, a person) queues no job: the ticket gets a comment saying it is an Epic and lotar starts no agent job for it; the rule's other actions still apply.
-      - [ ] A job already in the queue for a ticket that became an Epic leaves the queue without starting, with that reason on the ticket and in the queue worker log. A commit-only retry of a finished job still commits (no work lost).
-      - [ ] `lotar agent run` / the API on an Epic fails with the same reason (no job, no queue entry).
-      - [ ] `lotar automation simulate` shows "no_agent_job" for an Epic instead of "Queue agent job".
-      - [ ] Epic match is case-insensitive on the type name; whatever the automation rules say, the Epic check wins.
-      - [ ] Other types: automation unchanged (existing tests pass).
-      - [ ] Help (templates, add, agents/automation) and tests updated.
+    new: +9 -1 lines
 - at: 2026-12-05T12:54:47.202125+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1061"]}'
-- at: 2026-12-05T13:03:48.778854+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T13:04:04.872336+00:00
   actor: mallox
   changes:
@@ -241,10 +218,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1066"]}'
-- at: 2026-12-05T13:20:55.290131+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T13:20:55.787496+00:00
   actor: claude
   changes:
@@ -264,10 +237,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-951"]}'
-- at: 2026-12-05T17:01:18.021487+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T17:01:18.512991+00:00
   actor: mallox
   changes:
@@ -283,14 +252,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1037"]}'
-- at: 2026-12-05T18:29:53.724239+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-05T18:30:16.950868+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T18:30:17.394518+00:00
   actor: claude
   changes:
@@ -307,19 +268,11 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-05T18:31:35.561017+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:41:59.149560+00:00
   actor: mallox
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-297"]}'
-- at: 2026-12-06T19:41:50.318766+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:41:51.206511+00:00
   actor: automation
   changes:

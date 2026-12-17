@@ -141,8 +141,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491"]}'
+    new: 'added: {"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491"]}'
 - at: 2026-11-13T22:41:11.161754+00:00
   actor: claude
   changes:
@@ -260,10 +259,6 @@ history:
   - field: tags
     old: web-ui
     new: web-ui, ui
-- at: 2026-11-13T23:05:36.846916+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T23:05:48.342760+00:00
   actor: claude
   changes:
@@ -277,21 +272,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491"]}'
-    new: '{"blocks":["DEV-488"],"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491"]}'
-- at: 2026-11-13T23:17:18.517455+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-488"]}'
 - at: 2026-11-13T23:19:20.246782+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A03750fd7-9350-48ab-b423-d773fa69d752
-- at: 2026-11-13T23:20:24.487459+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-13T23:20:24.513951+00:00
   actor: codex
   changes:
@@ -348,10 +334,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:after-history-mixed-390-light.8b0620263f475b41e8b30873d6d5870e.png
-- at: 2026-11-13T23:46:57.922867+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T23:47:04.846555+00:00
   actor: claude
   changes:
@@ -366,10 +348,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad764128a-ad4d-41cb-8389-385336ef9996
-- at: 2026-11-13T23:54:46.031510+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-13T23:54:46.067942+00:00
   actor: codex
   changes:
@@ -388,20 +366,11 @@ history:
   - field: tags
     old: web-ui, ui, review-returned, review-blocked
     new: web-ui, ui, review-returned
-- at: 2026-11-13T23:54:50.913523+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-14T00:16:07.737974+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-488"],"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491"]}'
-    new: '{"blocks":["DEV-488"],"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491","DEV-417"]}'
-- at: 2026-11-14T00:19:09.388506+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-417"]}'
 - at: 2026-11-14T00:19:09.494737+00:00
   actor: claude
   changes:
@@ -423,8 +392,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-488"],"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491","DEV-417"]}'
-    new: '{"blocks":["DEV-488","DEV-417"],"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491","DEV-417"]}'
+    new: 'added: {"blocks":["DEV-417"]}'
 - at: 2026-11-14T00:20:38.192883+00:00
   actor: claude
   changes:
@@ -550,10 +518,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:before-history-automation-only-390-light.49dc8091d7d47896c78eab4f581bf991.png
-- at: 2026-11-14T00:30:14.308117+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T00:30:25.272668+00:00
   actor: claude
   changes:
@@ -577,10 +541,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-14T00:37:50.162770+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T00:38:10.226086+00:00
   actor: claude
   changes:
@@ -594,5 +554,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-488","DEV-417"],"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491","DEV-417"]}'
-    new: '{"blocks":["DEV-488","DEV-417"],"related":["DEV-466","DEV-488","DEV-489","DEV-490","DEV-491","DEV-417","DEV-532"]}'
+    new: 'added: {"related":["DEV-532"]}'

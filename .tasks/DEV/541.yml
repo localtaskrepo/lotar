@@ -64,8 +64,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-532","DEV-476"]}'
-    new: '{"related":["DEV-532","DEV-476","DEV-468","DEV-473","DEV-524"]}'
+    new: 'added: {"related":["DEV-468","DEV-473","DEV-524"]}'
 - at: 2026-11-14T18:13:45.247922+00:00
   actor: claude
   changes:
@@ -82,10 +81,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A6f43a938-4eac-4d80-9fca-7c2f130f611e
-- at: 2026-11-14T18:33:51.295546+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T18:34:02.426992+00:00
   actor: claude
   changes:
@@ -100,10 +95,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A235eada8-6c30-455d-93fb-22a49f1fbcf4
-- at: 2026-11-14T18:43:48.021474+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T18:43:48.352434+00:00
   actor: codex
   changes:
@@ -125,10 +116,6 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
-- at: 2026-11-14T18:55:59.696392+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T18:56:06.886018+00:00
   actor: claude
   changes:
@@ -143,10 +130,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Af908845e-09f5-41ea-be53-f3547335c4ac
-- at: 2026-11-14T18:58:34.813211+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T18:58:39.077671+00:00
   actor: claude
   changes:
@@ -156,10 +139,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-14T19:02:43.983396+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T19:02:47.683470+00:00
   actor: claude
   changes:

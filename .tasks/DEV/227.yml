@@ -26,10 +26,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:retro-light-header.b0717b67c701f0a0f8f2e0b4dd5697bf.webp
-- at: 2026-10-28T01:21:59.268022+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-28T01:25:37.460702+00:00
   actor: mallox
   changes:

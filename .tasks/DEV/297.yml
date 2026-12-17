@@ -1562,14 +1562,6 @@ description: |-
   - 'lotar task commits <ID>' listing both kinds: commits touching the file and commits referencing the ID.
   Workaround today: a post-commit hook calling 'lotar task reference add link <ID> <github commit URL>'.
 history:
-- at: 2026-11-11T23:37:13.269882+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-01T16:15:45.861537+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:15:46.544585+00:00
   actor: claude
   changes:
@@ -1586,10 +1578,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab5c7f251d78e0c92afd7c38434e8cc45057475987920bdcaf033c62af3b80b22
-- at: 2026-12-01T16:31:59.659483+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:32:14.509761+00:00
   actor: claude
   changes:
@@ -1605,10 +1593,6 @@ history:
   - field: tags
     old: ''
     new: job-paused
-- at: 2026-12-01T21:13:05.512690+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T03:48:09.098683+00:00
   actor: claude
   changes:
@@ -1624,30 +1608,16 @@ history:
   - field: assignee
     old: '@review-claude'
     new: '@merge'
-- at: 2026-12-02T07:40:55.531617+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T07:40:55.863197+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-952"]}'
-- at: 2026-12-02T07:42:05.257904+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-952"]}'
 - at: 2026-12-02T07:42:05.574914+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-952"]}'
-    new: '{"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991"]}'
-- at: 2026-12-02T07:42:06.191258+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-950","DEV-972","DEV-988","DEV-991"]}'
 - at: 2026-12-02T07:42:11.647071+00:00
   actor: claude
   changes:
@@ -1663,10 +1633,6 @@ history:
   - field: assignee
     old: '@merge'
     new: mallox
-- at: 2026-12-02T07:44:32.080266+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T07:44:32.914348+00:00
   actor: triage
   changes:
@@ -1677,8 +1643,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991"]}'
-    new: '{"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991","DEV-977"]}'
+    new: 'added: {"related":["DEV-977"]}'
 - at: 2026-12-02T08:27:44.451669+00:00
   actor: claude
   changes:
@@ -1690,10 +1655,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1aae735f9f3ba76e0f5a61aad34e6c5a8d4b1eff32840c4331e3cbb5f1bdbfb0
-- at: 2026-12-02T08:28:01.543402+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-02T08:28:10.725024+00:00
   actor: claude
   changes:
@@ -1707,40 +1668,19 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991","DEV-977"]}'
-    new: '{"depends_on":["DEV-972"],"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991","DEV-977"]}'
+    new: 'added: {"depends_on":["DEV-972"]}'
 - at: 2026-12-02T08:32:11.583058+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T08:32:14.383880+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T08:32:15.186489+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-02T08:32:15.584202+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T08:32:16.929787+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T08:38:05.759932+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T08:38:05.854899+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T08:38:05.985062+00:00
   actor: automation
   changes:
@@ -1753,42 +1693,18 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T08:39:59.836366+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T08:43:47.207497+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T08:43:51.648645+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T08:43:52.617174+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-02T08:43:53.104106+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T08:43:54.888562+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T08:48:33.992731+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T08:48:34.100166+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T08:48:34.234857+00:00
   actor: automation
   changes:
@@ -1801,47 +1717,23 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T08:50:03.190900+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T10:06:32.428851+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T10:06:34.772997+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T10:06:35.607746+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-02T10:06:35.969035+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T10:06:37.184264+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T10:06:40.534053+00:00
   actor: triage
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-12-02T10:11:47.221018+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T10:11:47.802705+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T10:11:47.951288+00:00
   actor: automation
   changes:
@@ -1853,10 +1745,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T10:12:07.101846+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:02:47.297637+00:00
   actor: triage
   changes:
@@ -1868,14 +1756,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-02T11:05:15.018201+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:05:15.146048+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:05:15.300889+00:00
   actor: automation
   changes:
@@ -1887,42 +1767,18 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T11:05:51.894111+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:14:06.520060+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T11:14:09.376537+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:14:10.609976+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-02T11:14:11.047732+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:14:12.964298+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:16:46.185572+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:16:46.295895+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:16:46.419580+00:00
   actor: automation
   changes:
@@ -1935,10 +1791,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T11:17:11.829985+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:17:12.268885+00:00
   actor: triage
   changes:
@@ -1950,14 +1802,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-02T11:22:21.421080+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:22:21.514688+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:22:21.621675+00:00
   actor: automation
   changes:
@@ -1969,10 +1813,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T11:22:40.289117+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:22:40.702993+00:00
   actor: triage
   changes:
@@ -1984,14 +1824,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-02T11:25:53.477780+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:25:53.596594+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:25:53.709444+00:00
   actor: automation
   changes:
@@ -2003,10 +1835,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T11:31:30.378489+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:31:30.777589+00:00
   actor: triage
   changes:
@@ -2019,14 +1847,6 @@ history:
   - field: assignee
     old: mallox
     new: none
-- at: 2026-12-02T11:36:52.538006+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:36:52.624559+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:36:52.734331+00:00
   actor: automation
   changes:
@@ -2039,71 +1859,35 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T11:37:10.601582+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:37:13.973249+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T11:40:48.986922+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:40:49.076818+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:40:49.255787+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T11:41:22.758409+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:51:36.671678+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T11:51:39.208720+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:51:40.000973+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-02T11:51:40.387546+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:51:41.681451+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:51:48.549785+00:00
   actor: triage
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-12-02T11:57:14.890812+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T11:57:14.988724+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:57:15.136255+00:00
   actor: automation
   changes:
@@ -2115,10 +1899,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T11:57:38.873165+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T11:57:39.456597+00:00
   actor: triage
   changes:
@@ -2130,14 +1910,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-02T12:01:21.991017+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T12:01:22.169455+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T12:01:22.357086+00:00
   actor: automation
   changes:
@@ -2149,10 +1921,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T15:00:30.689765+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:00:31.534635+00:00
   actor: triage
   changes:
@@ -2164,14 +1932,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-02T15:07:24.032776+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:07:24.884196+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:07:25.804168+00:00
   actor: automation
   changes:
@@ -2183,34 +1943,18 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T15:07:55.275910+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:07:55.932143+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T15:10:19.580489+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:10:19.734400+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:10:19.996919+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T15:11:19.490283+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:18:23.657621+00:00
   actor: triage
   changes:
@@ -2223,32 +1967,12 @@ history:
   - field: assignee
     old: mallox
     new: none
-- at: 2026-12-02T15:18:27.018646+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:18:27.832887+00:00
   actor: triage
   changes:
   - field: assignee
     old: none
     new: '@fix'
-- at: 2026-12-02T15:18:28.231886+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:18:29.497684+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:20:58.693728+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:20:58.793081+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:20:58.953043+00:00
   actor: automation
   changes:
@@ -2261,47 +1985,23 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T15:21:22.673040+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:31:35.821092+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T15:31:37.879722+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:31:38.666256+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-02T15:31:39.046063+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:31:40.249183+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:31:49.396487+00:00
   actor: triage
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-12-02T15:37:19.192838+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:37:19.348918+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:37:19.520446+00:00
   actor: automation
   changes:
@@ -2313,10 +2013,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T15:37:40.322356+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:52:25.182913+00:00
   actor: triage
   changes:
@@ -2329,30 +2025,6 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-02T15:52:27.745017+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:52:34.295705+00:00
-  actor: triage
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:52:35.399759+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:52:36.611164+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:55:15.885550+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T15:55:16.000146+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:55:16.154418+00:00
   actor: automation
   changes:
@@ -2365,10 +2037,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T15:55:54.763333+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T15:55:55.328031+00:00
   actor: triage
   changes:
@@ -2380,14 +2048,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-02T16:02:07.856428+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T16:02:08.013759+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T16:02:08.159765+00:00
   actor: automation
   changes:
@@ -2399,10 +2059,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T16:02:34.858835+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T16:02:35.292678+00:00
   actor: triage
   changes:
@@ -2414,14 +2070,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-02T16:05:33.635316+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T16:05:33.737382+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T16:05:33.891623+00:00
   actor: automation
   changes:
@@ -2433,74 +2081,40 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T16:05:56.593063+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T16:06:01.317265+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T16:11:15.089320+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T16:11:15.217943+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T16:11:15.404666+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T16:11:43.349357+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T16:18:21.311720+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-02T16:23:06.079996+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T16:23:06.175730+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T16:23:06.334437+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T16:23:23.062429+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T18:07:00.080822+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-972"],"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991","DEV-977"]}'
-    new: '{"depends_on":["DEV-972"],"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991","DEV-977","DEV-994"]}'
-- at: 2026-12-02T20:35:16.276512+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-994"]}'
 - at: 2026-12-02T20:35:16.686575+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-972"],"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991","DEV-977","DEV-994"]}'
-    new: '{"depends_on":["DEV-972"],"related":["DEV-952","DEV-950","DEV-972","DEV-988","DEV-991","DEV-977","DEV-994","DEV-138","DEV-961"]}'
+    new: 'added: {"related":["DEV-138","DEV-961"]}'
 - at: 2026-12-02T20:35:17.219124+00:00
   actor: claude
   changes:
@@ -2513,18 +2127,6 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-02T20:35:21.028391+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T20:37:02.061722+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T20:37:02.174554+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T20:37:02.312955+00:00
   actor: automation
   changes:
@@ -2537,10 +2139,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T20:37:38.452804+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-02T20:37:38.877756+00:00
   actor: triage
   changes:
@@ -2552,14 +2150,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-02T20:48:35.500228+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-02T20:48:35.623466+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-02T20:48:35.790957+00:00
   actor: automation
   changes:
@@ -2571,10 +2161,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-02T20:49:12.525718+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T01:31:41.181067+00:00
   actor: triage
   changes:
@@ -2587,32 +2173,12 @@ history:
   - field: assignee
     old: mallox
     new: none
-- at: 2026-12-03T01:31:49.514537+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T01:31:51.652813+00:00
   actor: triage
   changes:
   - field: assignee
     old: none
     new: '@fix'
-- at: 2026-12-03T01:31:53.025171+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T01:31:56.397022+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T01:42:16.080794+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T01:42:16.238906+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T01:42:16.685222+00:00
   actor: automation
   changes:
@@ -2625,10 +2191,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T01:42:58.983796+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T01:42:59.517984+00:00
   actor: triage
   changes:
@@ -2640,14 +2202,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-03T01:45:49.697752+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T01:45:49.793097+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T01:45:49.978307+00:00
   actor: automation
   changes:
@@ -2659,66 +2213,30 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T01:46:12.155945+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T01:46:13.745939+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-03T01:54:01.866763+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T01:54:02.045690+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T01:54:02.311385+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T01:54:27.656654+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:02:15.607816+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-03T02:02:22.083248+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:02:22.874469+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-03T02:02:23.262633+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:02:24.665021+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:07:04.143236+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:07:04.301274+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:07:05.242289+00:00
   actor: automation
   changes:
@@ -2731,47 +2249,23 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T02:07:29.918872+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:12:03.116262+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-03T02:12:06.450421+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:12:07.588851+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-03T02:12:08.208077+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:12:09.924383+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:12:13.353368+00:00
   actor: triage
   changes:
   - field: assignee
     old: '@fix'
-- at: 2026-12-03T02:16:32.967919+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:16:33.135333+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:16:33.288159+00:00
   actor: automation
   changes:
@@ -2783,34 +2277,18 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T02:17:00.440821+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:17:00.899774+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-03T02:22:29.759689+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:22:29.902155+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:22:30.213412+00:00
   actor: automation
   changes:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T02:22:54.681462+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:22:55.133853+00:00
   actor: triage
   changes:
@@ -2822,14 +2300,6 @@ history:
   changes:
   - field: assignee
     old: mallox
-- at: 2026-12-03T02:25:47.164848+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:25:47.293578+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:25:47.511580+00:00
   actor: automation
   changes:
@@ -2841,14 +2311,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T02:26:17.272466+00:00
-  actor: triage
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:32:52.850406+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:32:53.739669+00:00
   actor: triage
   changes:
@@ -2861,22 +2323,6 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-03T02:32:54.215258+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:32:55.788118+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:36:52.170940+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:36:52.296455+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:36:52.473927+00:00
   actor: automation
   changes:
@@ -2889,42 +2335,18 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T02:37:20.674459+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:47:33.877768+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-03T02:47:36.697373+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:47:37.646763+00:00
   actor: triage
   changes:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-03T02:47:38.063278+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:47:39.476224+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:51:18.304343+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:51:18.409347+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:51:18.538401+00:00
   actor: automation
   changes:
@@ -2937,14 +2359,6 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T02:51:45.612798+00:00
-  actor: triage
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:56:08.975597+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:56:10.064524+00:00
   actor: triage
   changes:
@@ -2957,14 +2371,6 @@ history:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-03T02:56:10.666397+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T02:56:12.644705+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T02:56:13.834244+00:00
   actor: triage
   changes:
@@ -2977,18 +2383,6 @@ history:
   - field: status
     old: Todo
     new: Blocked
-- at: 2026-12-03T06:30:38.349331+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-03T06:36:10.719881+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-03T06:36:10.832803+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T06:36:10.972346+00:00
   actor: automation
   changes:
@@ -3001,20 +2395,12 @@ history:
   - field: status
     old: Blocked
     new: HelpNeeded
-- at: 2026-12-03T06:46:31.934294+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-03T06:46:32.395063+00:00
   actor: triage
   changes:
   - field: status
     old: HelpNeeded
     new: Blocked
-- at: 2026-12-03T10:59:21.920286+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-03T15:56:45.521154+00:00
   actor: claude
   changes:
@@ -3033,23 +2419,11 @@ history:
   - field: assignee
     old: mallox
     new: '@fix'
-- at: 2026-12-04T23:26:05.065145+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-05T08:13:02.899552+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T16:17:34.979192+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6ab106ea4d48c32054cac8dddca583fda358f3ecc71dab88f5c44c9052de816d
-- at: 2026-12-05T16:17:44.224328+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T16:17:52.305500+00:00
   actor: mallox
   changes:
@@ -3059,10 +2433,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review-after-claude'
-- at: 2026-12-05T16:22:08.428270+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T16:22:14.889654+00:00
   actor: mallox
   changes:
@@ -3072,10 +2442,6 @@ history:
   - field: assignee
     old: '@review-after-claude'
     new: '@merge'
-- at: 2026-12-05T19:41:58.702807+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:41:59.150601+00:00
   actor: mallox
   changes:
@@ -3092,10 +2458,6 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1072"]}'
-- at: 2026-12-05T19:47:36.496855+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T22:13:21.139185+00:00
   actor: claude
   changes:
@@ -3106,10 +2468,6 @@ history:
   changes:
   - field: releases
     new: '#23'
-- at: 2026-12-06T19:48:07.079453+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:48:08.628669+00:00
   actor: automation
   changes:

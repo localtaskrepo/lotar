@@ -53,8 +53,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-675"]}'
-    new: '{"related":["DEV-675","DEV-623"]}'
+    new: 'added: {"related":["DEV-623"]}'
 - at: 2026-11-17T21:24:00.566215+00:00
   actor: triage
   changes:
@@ -75,18 +74,12 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{"related":["DEV-675","DEV-623"]}'
-    new: '{"blocks":["DEV-623"],"related":["DEV-675","DEV-623"]}'
-- at: 2026-11-17T21:28:37.042352+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-623"]}'
 - at: 2026-11-17T21:28:37.217459+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-623"],"related":["DEV-675","DEV-623"]}'
-    new: '{"blocks":["DEV-623"],"related":["DEV-675","DEV-623","DEV-661"]}'
+    new: 'added: {"related":["DEV-661"]}'
 - at: 2026-11-17T21:28:46.226646+00:00
   actor: triage
   changes:

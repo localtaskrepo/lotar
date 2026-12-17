@@ -31,10 +31,7 @@ history:
     old: Ticket is marked as modified when no fields change
     new: Prevent no-op mutations across UI, CLI, REST and MCP
   - field: description
-    old: |-
-      I just dragged a ticket on the board and dropped it back where it was, meaning it stayed in "todo", but then a modified property was added.
-      This should only happen when an actual modification happens not when everything stays the same. A signal could be if a history entry is being made, but validate if that is useful here.
-    new: 'Original report: dragging a Board ticket back into the same Todo column added modified even though no fields changed. Expanded scope approved2026-10-12: audit task modifications in general across UI/REST, CLI and MCP, including empty/repeated patches, same-state/same-value setters, normalized aliases/collections, bulk operations, sprint memberships/order, references/attachments and relevant automation/sync callers. Effective no-ops must preserve original task/config/sprint bytes and filesystem mtime, modified/history, and emit no mutation SSE/automation/agent side effects. Validate whether history deltas are a reliable signal; prefer shared effective-change detection under existing locks/transactions. Preserve validation, active-job/review ownership, member population, rollback/recovery journals, genuine changes and intentional lifecycle semantics (delete/restore preserve modified while recording real lifecycle changes). Appending a comment or uploading new content is a real action even when similar text already exists; do not silently deduplicate intended appends. Add service/storage and real CLI/MCP/REST/UI regressions proving no-op invariants and corresponding real mutations. Keep response shapes unless a concrete change is required, and synchronize contracts if changed. Acceptance: audit every mutation family and leave exact findings/remaining work, targeted red/green checks, browser behavior and full warning-free lint/nextest/UI/fresh smoke, preserving user-owned data and repository Git state.'
+    new: +1 -2 lines
 - at: 2026-10-12T00:36:40.893294+00:00
   actor: mallox
   changes:
@@ -43,30 +40,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-12T00:58:56.787267+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T01:09:51.495950+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T01:12:21.268844+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T01:33:38.851687+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T22:25:20.069332+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-12T22:32:49.214125+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-12T22:32:55.287523+00:00
   actor: mallox
   changes:

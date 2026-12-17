@@ -132,8 +132,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-579"]}'
+    new: 'added: {"related":["DEV-579"]}'
 - at: 2026-11-17T01:03:40.683118+00:00
   actor: claude
   changes:
@@ -154,34 +153,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner, 2026-11-17, on DEV-579's harnessmux proposal: "yes I agree with a ticket once measurements are in". So this ticket measures first, then changes.
-
-      ## Found (DEV-579)
-      - harnessmux (`~/Development/@localtaskrepo/harnessmux`) has one dev profile with full debug info: 0.9 to 1.6 GB per worktree, 5.7 GB in the main checkout.
-      - lotar's fix in DEV-579: `[profile.dev] debug = false`, dependencies at opt-level 2, nextest with `--cargo-profile dev` so cargo's `test` profile doesn't rebuild dependencies.
-
-      ## Done when
-      - [ ] Before: `target/` size and time for a cold and a warm `cargo nextest run` and clippy, in a comment.
-      - [ ] `Cargo.toml` `[profile.dev]` turns debug info off (or `line-tables-only` if backtraces need lines); tests and clippy share `target/debug`; AGENTS.md names the test command.
-      - [ ] After: the same measurements; the change is kept only if it is smaller and not slower.
-      - [ ] harnessmux checks from its AGENTS.md pass.
-    new: |-
-      Owner, 2026-11-17, on DEV-579's harnessmux proposal: "yes I agree with a ticket once measurements are in". So this ticket measures first, then changes.
-
-      ## Found (DEV-579)
-      - harnessmux (`~/Development/@localtaskrepo/harnessmux`) has one dev profile with full debug info: 0.9 to 1.6 GB per worktree, 5.7 GB in the main checkout.
-      - lotar's fix in DEV-579: `[profile.dev] debug = false`, dependencies at opt-level 2, nextest with `--cargo-profile dev` so cargo's `test` profile doesn't rebuild dependencies.
-
-      ## Done when
-      - [x] Before: `target/` size and time for a cold and a warm `cargo nextest run` and clippy, in a comment.
-      - [x] `Cargo.toml` `[profile.dev]` turns debug info off (or `line-tables-only` if backtraces need lines); tests and clippy share `target/debug`; AGENTS.md names the test command.
-      - [x] After: the same measurements; the change is kept only if it is smaller and not slower.
-      - [x] harnessmux checks from its AGENTS.md pass.
-- at: 2026-11-17T01:42:53.147511+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +4 -4 lines
 - at: 2026-11-17T01:43:18.612990+00:00
   actor: mallox
   changes:
@@ -196,10 +168,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A81a7a167-f47b-44f6-aba1-c1e85a08922c
-- at: 2026-11-17T02:22:13.535793+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T02:23:15.424075+00:00
   actor: mallox
   changes:
@@ -216,19 +184,11 @@ history:
   changes:
   - field: assignee
     new: '@merge'
-- at: 2026-11-17T03:04:09.433322+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:20:59.782008+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Ad5ff7695-739a-4ccf-b06a-506173f1adc4
-- at: 2026-11-17T03:21:47.455764+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T03:26:14.072733+00:00
   actor: mallox
   changes:
@@ -239,20 +199,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-579"]}'
-    new: '{"related":["DEV-579","DEV-564"]}'
+    new: 'added: {"related":["DEV-564"]}'
 - at: 2026-11-17T21:38:23.588239+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-579","DEV-564"]}'
-    new: '{"related":["DEV-579","DEV-564","DEV-677"]}'
+    new: 'added: {"related":["DEV-677"]}'
 - at: 2026-11-18T18:04:10.885749+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-579","DEV-564","DEV-677"]}'
-    new: '{"related":["DEV-579","DEV-564","DEV-677","DEV-664"]}'
+    new: 'added: {"related":["DEV-664"]}'
 - at: 2026-12-07T19:21:25.196050+00:00
   actor: claude
   changes:

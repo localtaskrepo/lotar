@@ -133,8 +133,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-629","DEV-652"]}'
+    new: 'added: {"related":["DEV-629","DEV-652"]}'
 - at: 2026-11-18T19:15:06.340557+00:00
   actor: claude
   changes:
@@ -151,10 +150,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aaa61fe3f-cbf9-4b4e-88f2-4ca921629f53
-- at: 2026-11-18T20:00:36.631324+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T20:00:47.608769+00:00
   actor: mallox
   changes:
@@ -164,14 +159,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-18T20:33:00.756982+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-18T20:33:05.710199+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-18T20:33:12.040456+00:00
   actor: mallox
   changes:
@@ -181,10 +168,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-18T20:52:14.599894+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-18T20:52:14.808630+00:00
   actor: mallox
   changes:
@@ -195,8 +178,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-629","DEV-652"]}'
-    new: '{"related":["DEV-629","DEV-652","DEV-702"]}'
+    new: 'added: {"related":["DEV-702"]}'
 - at: 2026-11-20T00:06:52.676848+00:00
   actor: claude
   changes:
@@ -206,15 +188,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-629","DEV-652","DEV-702"]}'
-    new: '{"related":["DEV-629","DEV-652","DEV-702","DEV-736"]}'
-- at: 2026-11-20T19:54:52.110280+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-736"]}'
 - at: 2026-11-20T19:54:52.323791+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-629","DEV-652","DEV-702","DEV-736"]}'
-    new: '{"related":["DEV-629","DEV-652","DEV-702","DEV-736","DEV-730"]}'
+    new: 'added: {"related":["DEV-730"]}'

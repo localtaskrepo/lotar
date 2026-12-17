@@ -283,10 +283,6 @@ history:
   - field: status
     old: Todo
     new: Blocked
-- at: 2026-12-05T19:30:55.550250+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-05T19:49:43.043506+00:00
   actor: claude
   changes:

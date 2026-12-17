@@ -195,48 +195,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner 2026-11-22: "You can't edit an existing question? I thought we support (soft) deletes. If not ... file as a feature request on lotar."
-
-      Found: tasks have soft delete (deleted_at, restore); comments can only be updated (POST /api/tasks/comment/update, MCP task_comment_update), with no CLI command and no delete. An automation asked a wrong question on STD-302 (retry options on a finished research job), and its inbox entry took over those options; the only way out was editing both YAML files by hand.
-
-      Done when: a comment can be soft-deleted and restored from the CLI (lotar comment <ID> --delete <index|date>), the API, MCP and the web UI; a deleted comment drops out of normal views and open-question lists but stays in the file with deleted_at and a history entry; an open question can be withdrawn the same way, so whatever mirrors it (an inbox entry) sees it as gone; lotar comment also gets --edit for the existing update.
-    new: |-
-      Owner 2026-11-22: "You can't edit an existing question? I thought we support (soft) deletes. If not ... file as a feature request on lotar."
-
-      ## Found
-
-      Tasks have soft delete (`deleted_at`, restore); comments can only be updated (`POST /api/tasks/comment/update`, MCP `task_comment_update`), with no CLI command and no delete. An automation asked a wrong question on STD-302 (retry options on a finished research job), and its inbox entry took over those options; the only way out was editing both YAML files by hand.
-
-      The inbox mirror (`standards/scripts/repos.ts` `openAsked`) and staff (`staff/src/lotar.rs`) read `lotar --format json show` and work out open questions from its comments themselves.
-
-      ## Done when
-
-      Storage
-      - [ ] A comment gets an optional `deleted_at` (RFC 3339). Deleting sets it, restoring clears it; the comment stays in the YAML, in place. Old files without it load unchanged.
-      - [ ] Delete and restore each add a history entry `comment#N.deleted_at` (N 1-based, as edits record `comment#N`): delete old none, new the time; restore old the time, new none.
-      - [ ] Deleting a deleted comment, or restoring one that isn't deleted, changes nothing and adds no history.
-      - [ ] Editing a deleted comment is refused ("restore it first"). Comments on a deleted (trashed) task are refused as for other comment changes.
-
-      Questions
-      - [ ] A deleted question is withdrawn: it is no open question (`open_questions`, `has:question`, the open question in list rows), and answering it is refused.
-      - [ ] A deleted answer no longer answers: its question is open again. The fields its option set stay as they are.
-
-      Surfaces
-      - [ ] CLI: `lotar comment <ID> --delete <N|date>`, `--restore <N|date>`, `--edit <N|date> <text>` (text as for a new comment: positional, `-m`, `-F`). N is 1-based as listed; date is a comment's exact `date`. No match: an error naming what was given.
-      - [ ] CLI views leave deleted comments out: `lotar comment <ID>` (text and JSON) and `lotar show` (text and JSON), so whatever reads them (the inbox mirror, staff) sees a withdrawn question as gone. The list numbers comments `#N` by their stored position, so numbers don't shift; `lotar comment <ID> --deleted` lists the deleted ones.
-      - [ ] REST: `POST /api/tasks/comment/delete` and `/restore` `{id, index}` (0-based, as `comment/update`); the task DTO keeps deleted comments with `deleted_at` so indexes stay stable. `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [ ] MCP: `task_comment_delete` and `task_comment_restore` `{id, index}`, documented in `docs/help/mcp-tools.md`.
-      - [ ] Web UI: each comment has Delete; deleted comments are hidden behind a "N deleted" toggle that shows them greyed with Restore.
-      - [ ] Other views skip deleted comments: comment counts, search, stats, timeline, automation templates (`ticket.comments[-1]`), agent prompts.
-      - [ ] Docs (`docs/help`) describe delete, restore, edit and withdrawing a question.
-      - [ ] Tests for the service, CLI, REST, MCP and UI; `npm run lint`, `npm test`, `npm run smoke` pass.
+    new: +26 -2 lines
 - at: 2026-11-23T02:45:18.445240+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-810"]}'
+    new: 'added: {"related":["DEV-810"]}'
 - at: 2026-11-23T02:47:24.176630+00:00
   actor: claude
   changes:
@@ -303,10 +267,6 @@ history:
   changes:
   - field: reference_added
     new: attachment:dev809-before-light-390.0aab3838f25d723f9a136b84361a71c2.png
-- at: 2026-11-23T02:55:13.202702+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-23T02:55:32.467111+00:00
   actor: claude
   changes:
@@ -320,18 +280,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-810"]}'
-    new: '{"related":["DEV-810","DEV-828"]}'
+    new: 'added: {"related":["DEV-828"]}'
 - at: 2026-11-23T07:19:32.314004+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-810","DEV-828"]}'
-    new: '{"related":["DEV-810","DEV-828","DEV-801"]}'
-- at: 2026-11-23T07:19:33.468028+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-23T07:19:42.145425+00:00
   actor: claude
   changes:
@@ -341,68 +295,22 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-23T08:58:42.382400+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-23T08:58:49.018374+00:00
   actor: claude
   changes:
   - field: tags
     old: ui
     new: ui, job-paused
-- at: 2026-11-23T08:58:49.083534+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T09:58:55.775349+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T10:59:07.864691+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T11:59:20.138372+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T12:59:33.054854+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T14:01:52.302071+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T15:02:08.295356+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-23T16:02:20.632597+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-24T16:00:57.155347+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-810","DEV-828","DEV-801"]}'
-    new: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801"]}'
+    new: 'added: {"blocks":["DEV-828"]}'
 - at: 2026-11-24T16:08:02.734987+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801"]}'
-    new: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791"]}'
-- at: 2026-11-24T19:09:32.026294+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-25T05:45:39.600152+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-791"]}'
 - at: 2026-11-25T06:18:04.564780+00:00
   actor: mallox
   changes:
@@ -416,26 +324,22 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791"]}'
-    new: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791","DEV-807"]}'
+    new: 'added: {"related":["DEV-807"]}'
 - at: 2026-11-25T10:46:07.371763+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791","DEV-807"]}'
-    new: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791","DEV-807","DEV-842"]}'
+    new: 'added: {"related":["DEV-842"]}'
 - at: 2026-11-25T11:28:04.777783+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791","DEV-807","DEV-842"]}'
-    new: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791","DEV-807","DEV-842","DEV-845"]}'
+    new: 'added: {"related":["DEV-845"]}'
 - at: 2026-11-25T12:41:44.074721+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791","DEV-807","DEV-842","DEV-845"]}'
-    new: '{"blocks":["DEV-828"],"related":["DEV-810","DEV-828","DEV-801","DEV-791","DEV-807","DEV-842","DEV-845","DEV-832"]}'
+    new: 'added: {"related":["DEV-832"]}'
 - at: 2026-11-26T17:48:48.330683+00:00
   actor: claude
   changes:

@@ -36,8 +36,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-279","DEV-503"]}'
+    new: 'added: {"related":["DEV-279","DEV-503"]}'
 - at: 2026-11-14T05:50:59.924578+00:00
   actor: claude
   changes:
@@ -54,10 +53,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A4c2d9e9e-8022-4c6a-8203-ab6387976f80
-- at: 2026-11-14T06:26:35.229625+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-14T06:26:43.085504+00:00
   actor: mallox
   changes:
@@ -71,17 +66,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-279","DEV-503"]}'
-    new: '{"related":["DEV-279","DEV-503","DEV-525"]}'
+    new: 'added: {"related":["DEV-525"]}'
 - at: 2026-11-14T06:46:10.495893+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A12b5b1cf-63e9-421b-93e0-8ce3a59ad099
-- at: 2026-11-14T06:50:40.289702+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T06:50:46.507026+00:00
   actor: mallox
   changes:
@@ -91,16 +81,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-14T07:39:48.563428+00:00
-  actor: codex
-  changes:
-  - field: comment_added
 - at: 2026-11-14T07:39:48.895364+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-279","DEV-503","DEV-525"]}'
-    new: '{"related":["DEV-279","DEV-503","DEV-525","DEV-477","DEV-496","DEV-521"]}'
+    new: 'added: {"related":["DEV-477","DEV-496","DEV-521"]}'
 - at: 2026-11-14T07:39:56.219778+00:00
   actor: mallox
   changes:
@@ -116,5 +101,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-279","DEV-503","DEV-525","DEV-477","DEV-496","DEV-521"]}'
-    new: '{"related":["DEV-279","DEV-503","DEV-525","DEV-477","DEV-496","DEV-521","DEV-771"]}'
+    new: 'added: {"related":["DEV-771"]}'

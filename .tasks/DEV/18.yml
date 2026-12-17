@@ -23,21 +23,11 @@ description: |-
   Migrated checklist requirements:
   Consider familiar aliases such as lotar show <id> and lotar update <id> so agent-generated commands are less error-prone. Agree top-level/subcommand semantics and preserve existing commands; test parser and help behavior. Existing ls/c aliases are not this request.
 history:
-- at: 2026-09-06T11:21:52.696878+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-09-06T13:12:54.077146+00:00
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Consider familiar aliases such as lotar show <id> and lotar update <id> so agent-generated commands are less error-prone. Agree top-level/subcommand semantics and preserve existing commands; test parser and help behavior. Existing ls/c aliases are not this request.
-- at: 2026-09-06T13:12:54.089384+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-30T00:54:31.907511+00:00
   actor: mallox
   changes:
@@ -46,18 +36,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-30T00:59:29.000238+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-30T01:30:19.760856+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-30T01:51:28.530866+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-30T01:51:28.581430+00:00
   actor: mallox
   changes:

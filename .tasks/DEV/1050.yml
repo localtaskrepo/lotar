@@ -164,10 +164,6 @@ history:
   - field: tags
     old: health
     new: health, merge-retried
-- at: 2026-12-06T19:57:13.664986+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:26.516750+00:00
   actor: mallox
   changes:
@@ -183,19 +179,11 @@ history:
   - field: tags
     old: health, merge-retried
     new: health, merge-retried, fix-retried
-- at: 2026-12-06T19:57:30.864323+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:57:56.405577+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0c8fed8832a3fa9ae9994dd9d66de418ac8438f8441bb0e59c9652157921d922
-- at: 2026-12-06T19:58:22.072488+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T19:58:30.833713+00:00
   actor: mallox
   changes:
@@ -205,18 +193,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-12-06T19:58:32.245708+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T20:09:29.847726+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-12-06T20:26:19.575498+00:00
-  actor: triage
-  changes:
-  - field: comment_added
 - at: 2026-12-06T20:26:32.380666+00:00
   actor: triage
   changes:
@@ -240,10 +216,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa08d4f0bb70fbb5a26184ad70be549596d972823ced663b1f107fa4840e115c6
-- at: 2026-12-06T21:54:19.467179+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-06T21:54:27.611789+00:00
   actor: mallox
   changes:

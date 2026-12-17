@@ -119,8 +119,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-768"]}'
+    new: 'added: {"related":["DEV-768"]}'
 - at: 2026-11-21T23:39:21.371705+00:00
   actor: claude
   changes:
@@ -137,10 +136,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8aed42de28a4aafdd4ad3d8ff4a47cd7e7c19faf1b1f7b425aa0f3d7109a0b9
-- at: 2026-11-22T02:53:13.779728+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-22T02:53:20.915575+00:00
   actor: claude
   changes:
@@ -154,12 +149,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-768"]}'
-    new: '{"related":["DEV-768","DEV-791"]}'
-- at: 2026-11-22T08:26:50.310192+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-791"]}'
 - at: 2026-11-22T08:27:03.982264+00:00
   actor: claude
   changes:
@@ -173,22 +163,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-768","DEV-791"]}'
-    new: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791"]}'
-- at: 2026-11-22T16:25:31.527534+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-22T16:34:24.733166+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-791"]}'
 - at: 2026-11-22T16:34:28.229883+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791"]}'
-    new: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791","DEV-770","DEV-775","DEV-788"]}'
+    new: 'added: {"related":["DEV-770","DEV-775","DEV-788"]}'
 - at: 2026-11-22T16:34:41.497220+00:00
   actor: claude
   changes:
@@ -199,8 +179,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791","DEV-770","DEV-775","DEV-788"]}'
-    new: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791","DEV-770","DEV-775","DEV-788","DEV-738"]}'
+    new: 'added: {"related":["DEV-738"]}'
 - at: 2026-11-22T19:03:33.727328+00:00
   actor: claude
   changes:
@@ -210,11 +189,9 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791","DEV-770","DEV-775","DEV-788","DEV-738"]}'
-    new: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791","DEV-770","DEV-775","DEV-788","DEV-738","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-24T17:22:19.772530+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791","DEV-770","DEV-775","DEV-788","DEV-738","DEV-725"]}'
-    new: '{"blocks":["DEV-791"],"related":["DEV-768","DEV-791","DEV-770","DEV-775","DEV-788","DEV-738","DEV-725","DEV-842"]}'
+    new: 'added: {"related":["DEV-842"]}'

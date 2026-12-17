@@ -96,10 +96,6 @@ description: |-
 tags:
 - release
 history:
-- at: 2026-11-15T01:43:30.114688+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-15T01:43:31.071751+00:00
   actor: mallox
   changes:
@@ -118,10 +114,6 @@ history:
   - field: tags
     old: owner, release
     new: owner, release, blocked, blocked-by:DEV-499
-- at: 2026-11-15T08:00:23.845592+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T08:00:24.670699+00:00
   actor: claude
   changes:
@@ -149,46 +141,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      DEV-499 adds the workspace crate `lotar-core` (lotar-lib depends on it). `release.yml` publish-crates now publishes `lotar-web-assets lotar-core lotar-lib lotar`, through trusted publishing only (docs/release-guide.md, "crates.io trusted publishing setup").
-
-      ## Found
-
-      - `lotar-core` is not on crates.io yet (the API returns 404 on 2026-11-14). The name is free.
-      - Trusted publishing can't create a crate: the first publish needs a token. Until then the next release's publish-crates fails at `lotar-core`, and `lotar-lib` and `lotar` stay unpublished.
-
-      ## Owner steps (before the next release tag)
-
-      1. Publish `lotar-core` once with a token: `npm run build:web && node scripts/stage-crates.mjs && cargo publish --allow-dirty -p lotar-core` (the current workspace version, or the next release's).
-      2. Register its trusted publisher: owner `localtaskrepo`, repository `lotar`, workflow `release.yml`, environment `release`. Turn on "trusted publishing only".
-      3. Revoke the token.
-
-      ## Done when
-
-      - [ ] crates.io lists `lotar-core` with the trusted publisher, and the next release's publish-crates job passes.
-    new: |-
-      DEV-499 adds the workspace crate `lotar-core` (lotar-lib depends on it). `release.yml` publish-crates now publishes `lotar-web-assets lotar-core lotar-lib lotar`, through trusted publishing only (docs/release-guide.md, "crates.io trusted publishing setup").
-
-      ## Found
-
-      - `lotar-core` is not on crates.io yet (the API returns 404 on 2026-11-14). The name is free.
-      - Trusted publishing can't create a crate: the first publish needs a token. Until then the next release's publish-crates fails at `lotar-core`, and `lotar-lib` and `lotar` stay unpublished.
-
-      ## Steps (before the next release tag)
-
-      The owner decided (voice, 2026-11-14 22:40 PST): an agent publishes the crate with the crates.io token from 1Password (vault "Agents", only through opgate); he sets up the trusted publisher himself afterwards.
-
-      1. Agent: publish `lotar-core` once with the token: `npm run build:web && node scripts/stage-crates.mjs && cargo publish --allow-dirty -p lotar-core` (the current workspace version, or the next release's).
-      2. Owner: register its trusted publisher: owner `localtaskrepo`, repository `lotar`, workflow `release.yml`, environment `release`. Turn on "trusted publishing only".
-      3. Owner: revoke the token.
-
-      ## Done when
-
-      - [ ] crates.io lists `lotar-core` with the trusted publisher, and the next release's publish-crates job passes.
-- at: 2026-11-15T08:01:47.889505+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +6 -4 lines
 - at: 2026-11-15T08:02:05.530133+00:00
   actor: claude
   changes:
@@ -198,50 +151,21 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-15T08:06:39.609358+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T08:06:41.101063+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Aa23593af-df4c-4835-a23e-51de6bcd36e0
-- at: 2026-11-15T08:11:00.953934+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-15T08:15:24.997574+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-15T08:16:41.055233+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T08:16:42.464977+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A3e2b8324-27e0-43da-9dc7-14c18ca2c8ee
-- at: 2026-11-15T08:17:37.140398+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-15T08:19:11.635382+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T08:19:11.872150+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-499"]}'
-    new: '{"depends_on":["DEV-499"],"related":["DEV-504"]}'
-- at: 2026-11-15T08:21:19.193070+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-504"]}'
 - at: 2026-11-15T08:21:19.459169+00:00
   actor: claude
   changes:

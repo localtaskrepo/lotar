@@ -29,13 +29,7 @@ history:
   actor: mallox
   changes:
   - field: description
-    new: |-
-      Migrated checklist requirements:
-      Support moving existing ticket relationships between categories using drag-and-drop, with persisted category changes and an accessible non-drag alternative. Current text-input category editing is not completion.
-- at: 2026-09-06T13:12:53.866785+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: +2 -0 lines
 - at: 2026-10-22T23:01:12.569526+00:00
   actor: mallox
   changes:
@@ -44,18 +38,6 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-22T23:01:12.598228+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-22T23:32:29.734571+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
-- at: 2026-10-23T00:02:07.502277+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-23T00:02:07.573800+00:00
   actor: mallox
   changes:

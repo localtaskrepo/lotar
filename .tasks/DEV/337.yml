@@ -32,10 +32,6 @@ history:
   changes:
   - field: due_date
     new: 2026-12-08
-- at: 2026-12-01T16:15:32.273945+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-09T19:39:48.130468+00:00
   actor: claude
   changes:

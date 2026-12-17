@@ -51,20 +51,11 @@ history:
   changes:
   - field: reference_added
     new: link:mcp:15ecc1ce-72e4-4b05-ac3d-65ebe3c58585
-- at: 2026-11-13T08:25:49.905732+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-13T08:25:50.173582+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-364"]}'
-- at: 2026-11-13T09:19:32.637978+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-364"]}'
 - at: 2026-11-13T09:19:32.790133+00:00
   actor: claude
   changes:

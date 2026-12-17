@@ -37,16 +37,11 @@ history:
   changes:
   - field: due_date
     new: 2026-12-15
-- at: 2026-12-01T16:15:32.680388+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-01T16:15:33.000149+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-955"]}'
+    new: 'added: {"related":["DEV-955"]}'
 - at: 2026-12-16T18:17:51.471920+00:00
   actor: claude
   changes:

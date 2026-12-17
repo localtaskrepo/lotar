@@ -20,16 +20,11 @@ history:
   - field: status
     old: Todo
     new: InProgress
-- at: 2026-11-11T17:13:56.997529+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-11T17:13:57.106892+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-318"]}'
+    new: 'added: {"related":["DEV-318"]}'
 - at: 2026-11-11T17:13:57.206419+00:00
   actor: claude
   changes:

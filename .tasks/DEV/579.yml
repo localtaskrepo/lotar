@@ -237,8 +237,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-499","DEV-574"]}'
+    new: 'added: {"related":["DEV-499","DEV-574"]}'
 - at: 2026-11-15T19:57:40.768708+00:00
   actor: claude
   changes:
@@ -254,52 +253,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Owner, 2026-11-15, in his words: "we need to find a solution for the space being used up. Tasks need to clean up after them properly. At least on lotar we need to do something to optimize the build and development process." Related standing rule (owner 2026-11-15, STD-131): keep projects small and focused; lotar is the example of one that got so big it's hard to change, with long build times.
-
-      ## Found today
-      - Disk filled (2.3 GB free of 926 GB): ~230 GB of target/ folders in ~/.t3/worktrees, 5-35 GB per lotar worktree. After a cleanup they regrew ~60 GB in an hour of busy jobs (DEV-574 comment).
-      - One worktree builds several profiles side by side (target/debug, target/local, target/smoke, target/release, coverage), each a full build; every new worktree starts cold. sccache exists but fails in sandboxed jobs (Operation not permitted, STD-125).
-      - DEV-574 removes build output when a job's worktree is cleaned up, but builds are kept until the ticket is Done (standards owner decision), so active tickets still pile up.
-
-      ## What
-      1. Measure first: size and build time per profile, per job type (fix, review, merge), cold vs warm; what each job actually needs to build (a review often needs only the tests the diff touches; a merge only the gate).
-      2. Quick wins, each with its measured effect: fewer profiles per worktree (e.g. smoke and local reuse one profile, or dev profile with debug = 0/line-tables-only), one shared build cache that works inside the sandbox (sccache fix or a shared CARGO_TARGET_DIR per repo with cargo's lock), review/merge jobs reuse the fix job's worktree and build instead of a new one, build output removed when a job ends unless the next step of the same ticket reuses it.
-      3. Larger: which parts of lotar should become smaller crates or separate projects so a change builds and tests only its part (continues DEV-499's workspace split), as a proposal for the owner.
-
-      ## Done when
-      - A comment with the measurements and the quick wins done, with before/after disk and time per job.
-      - The larger split as a proposal with a HelpNeeded question to the owner.
-      - Same treatment proposed for harnessmux (15 GB of worktrees today).
-    new: |-
-      Owner, 2026-11-15, in his words: "we need to find a solution for the space being used up. Tasks need to clean up after them properly. At least on lotar we need to do something to optimize the build and development process." Related standing rule (owner 2026-11-15, STD-131): keep projects small and focused; lotar is the example of one that got so big it's hard to change, with long build times.
-
-      ## Found today
-      - Disk filled (2.3 GB free of 926 GB): ~230 GB of target/ folders in ~/.t3/worktrees, 5-35 GB per lotar worktree. After a cleanup they regrew ~60 GB in an hour of busy jobs (DEV-574 comment).
-      - One worktree builds several profiles side by side (target/debug, target/local, target/smoke, target/release, coverage), each a full build; every new worktree starts cold. sccache exists but fails in sandboxed jobs (Operation not permitted, STD-125).
-      - DEV-574 removes build output when a job's worktree is cleaned up, but builds are kept until the ticket is Done (standards owner decision), so active tickets still pile up.
-
-      ## What
-      1. Measure first: size and build time per profile, per job type (fix, review, merge), cold vs warm; what each job actually needs to build (a review often needs only the tests the diff touches; a merge only the gate).
-      2. Quick wins, each with its measured effect: fewer profiles per worktree (e.g. smoke and local reuse one profile, or dev profile with debug = 0/line-tables-only), one shared build cache that works inside the sandbox (sccache fix or a shared CARGO_TARGET_DIR per repo with cargo's lock), review/merge jobs reuse the fix job's worktree and build instead of a new one, build output removed when a job ends unless the next step of the same ticket reuses it.
-      3. Larger: which parts of lotar should become smaller crates or separate projects so a change builds and tests only its part (continues DEV-499's workspace split), as a proposal for the owner.
-
-      ## Done when
-      - [ ] Measurements in a comment: disk and build time per profile, cold and warm, and per job step (lint, tests, smoke), before and after.
-      - [ ] Quick wins done in lotar, each with its measured effect: one local build profile instead of `dev` + `local` + `smoke`; `npm test`, clippy and `npm run smoke` share `target/debug`; `npm run build:smoke` builds nothing after `npm test`.
-      - [ ] Nothing slower: smoke runs on the unoptimized binary in the same time (A/B on the same specs), and `npm run lint`, `npm test`, `npm run smoke` pass.
-      - [ ] No caller left on the removed `local`/`smoke` profiles: scripts, smoke helpers, CI, docs, skills; open tickets and other repos checked. CI keeps `ci` and `release`.
-      - [ ] The owner's decision of 2026-11-13 (STD-95: build output stays until Done) stays as written; changing it, a shared target dir, and job worktree reuse are proposals, not done here.
-      - [ ] The larger split (smaller crates or projects) as a proposal, with one HelpNeeded question to the owner (mallox).
-      - [ ] The same treatment proposed for harnessmux.
-- at: 2026-11-15T20:40:48.024583+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-15T20:41:01.370006+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +7 -3 lines
 - at: 2026-11-15T20:41:39.354441+00:00
   actor: claude
   changes:
@@ -309,26 +263,16 @@ history:
   - field: assignee
     old: '@fix'
     new: mallox
-- at: 2026-11-15T20:41:49.151211+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-15T20:41:50.400340+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581"]}'
+    new: 'added: {"related":["DEV-581"]}'
 - at: 2026-11-16T02:33:17.084005+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604"]}'
-- at: 2026-11-17T01:00:40.161379+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-604"]}'
 - at: 2026-11-17T01:01:10.455918+00:00
   actor: mallox
   changes:
@@ -350,24 +294,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634"]}'
+    new: 'added: {"related":["DEV-634"]}'
 - at: 2026-11-17T01:03:34.558127+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635"]}'
+    new: 'added: {"related":["DEV-635"]}'
 - at: 2026-11-17T01:03:39.096612+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636"]}'
-- at: 2026-11-17T01:04:16.340004+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-636"]}'
 - at: 2026-11-17T01:05:42.459295+00:00
   actor: mallox
   changes:
@@ -382,16 +319,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A177f2d09-0dcb-419d-a0f0-ad691d43efb0
-- at: 2026-11-17T01:18:24.716134+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T01:18:25.134968+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589"]}'
+    new: 'added: {"related":["DEV-510","DEV-589"]}'
 - at: 2026-11-17T01:18:36.802201+00:00
   actor: mallox
   changes:
@@ -405,18 +337,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621"]}'
-- at: 2026-11-17T01:51:05.685977+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-621"]}'
 - at: 2026-11-17T01:51:05.966878+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622"]}'
+    new: 'added: {"related":["DEV-622"]}'
 - at: 2026-11-17T01:51:30.354260+00:00
   actor: mallox
   changes:
@@ -427,14 +353,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563"]}'
+    new: 'added: {"related":["DEV-563"]}'
 - at: 2026-11-17T02:16:13.862832+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625"]}'
+    new: 'added: {"related":["DEV-625"]}'
 - at: 2026-11-17T06:37:36.972798+00:00
   actor: claude
   changes:
@@ -444,31 +368,19 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625","DEV-652"]}'
+    new: 'added: {"related":["DEV-652"]}'
 - at: 2026-11-17T06:51:34.773136+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625","DEV-652"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625","DEV-652","DEV-653"]}'
+    new: 'added: {"related":["DEV-653"]}'
 - at: 2026-11-17T19:05:48.430604+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625","DEV-652","DEV-653"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625","DEV-652","DEV-653","DEV-670"]}'
-- at: 2026-11-27T00:09:14.128601+00:00
-  actor: codex
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-670"]}'
 - at: 2026-11-27T00:09:14.416842+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625","DEV-652","DEV-653","DEV-670"]}'
-    new: '{"related":["DEV-499","DEV-574","DEV-581","DEV-604","DEV-634","DEV-635","DEV-636","DEV-510","DEV-589","DEV-621","DEV-622","DEV-563","DEV-625","DEV-652","DEV-653","DEV-670","DEV-861","DEV-867","DEV-906"]}'
-- at: 2026-11-27T20:07:18.256559+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-861","DEV-867","DEV-906"]}'

@@ -199,44 +199,12 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposal 2: lotar names the thread itself.
-
-      ## Found
-      - Every standards job prompt asks the agent first to rename its thread to "<ID> <step>: <title>" (owner 2026-11-13, standards STD-88). ToolSearch ran in 486 of 735 Claude job sessions, nearly all to load t3_thread_update for it: two extra model calls per job, each re-reading about 50k tokens. About $40 in a 40-hour window.
-      - lotar names a new thread "<ID> <title>"; a continued thread keeps its name.
-
-      ## Done when
-      - [ ] A profile or rule can set the thread name as a template (for example `thread_name: "${{ticket.id}} fix: ${{ticket.title}}"`); a new thread starts with it, and a continued thread is renamed to it before its turn is sent.
-      - [ ] Without the setting, names stay as today.
-      - [ ] A rename that fails (T3 Code doesn't answer) logs it and the job runs on.
-      - [ ] Docs say so; standards then drops the rename step from its prompts (configs/lotar/automation.yml).
-    new: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposal 2: lotar names the thread itself.
-
-      ## Found
-      - Every standards job prompt asks the agent first to rename its thread to "<ID> <step>: <title>" (owner 2026-11-13, standards STD-88). ToolSearch ran in 486 of 735 Claude job sessions, nearly all to load t3_thread_update for it: two extra model calls per job, each re-reading about 50k tokens. About $40 in a 40-hour window.
-      - lotar names a new thread "<ID> <title>"; a continued thread keeps its name.
-      - T3's CLI (t3 0.1.9) sets a title only at `t3 thread start --title`; it has no rename and `thread send` takes no title (2026-11-16).
-
-      ## Done when
-      - [ ] A profile (`agents.<name>.thread_name`) and a rule (`agent.thread_name`) set the thread name as a template, for example `thread_name: "${{ticket.id}} fix: ${{ticket.title}}"`. The rule's value wins over the profile's; an empty one keeps the profile's.
-      - [ ] The job fills in the ticket's templates when it starts, once: a ticket title that holds `${{` stays as written. A name that comes out empty falls back to `<ID> <title>`.
-      - [ ] A new thread starts with that name (`t3 thread start --title`).
-      - [ ] A continued thread is renamed to it before its turn is sent (route pending: see the open question). A rename that fails (T3 Code doesn't answer) logs it and the job runs on.
-      - [ ] Without the setting, names stay as today (`<ID> <title>`).
-      - [ ] `POST /api/jobs` takes `thread_name` like `provider`; `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [ ] Docs say so (agent.md T3 section, automation.md, config-reference.md); standards then drops the rename step from its prompts (configs/lotar/automation.yml).
-- at: 2026-11-16T22:25:19.837146+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +8 -4 lines
 - at: 2026-11-16T22:25:19.990262+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-613"]}'
+    new: 'added: {"related":["DEV-613"]}'
 - at: 2026-11-16T22:25:33.253710+00:00
   actor: claude
   changes:
@@ -250,12 +218,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613"]}'
-    new: '{"related":["DEV-613","DEV-620"]}'
-- at: 2026-11-17T19:30:37.260057+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-620"]}'
 - at: 2026-11-17T19:30:37.939726+00:00
   actor: mallox
   changes:
@@ -277,44 +240,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposal 2: lotar names the thread itself.
-
-      ## Found
-      - Every standards job prompt asks the agent first to rename its thread to "<ID> <step>: <title>" (owner 2026-11-13, standards STD-88). ToolSearch ran in 486 of 735 Claude job sessions, nearly all to load t3_thread_update for it: two extra model calls per job, each re-reading about 50k tokens. About $40 in a 40-hour window.
-      - lotar names a new thread "<ID> <title>"; a continued thread keeps its name.
-      - T3's CLI (t3 0.1.9) sets a title only at `t3 thread start --title`; it has no rename and `thread send` takes no title (2026-11-16).
-
-      ## Done when
-      - [ ] A profile (`agents.<name>.thread_name`) and a rule (`agent.thread_name`) set the thread name as a template, for example `thread_name: "${{ticket.id}} fix: ${{ticket.title}}"`. The rule's value wins over the profile's; an empty one keeps the profile's.
-      - [ ] The job fills in the ticket's templates when it starts, once: a ticket title that holds `${{` stays as written. A name that comes out empty falls back to `<ID> <title>`.
-      - [ ] A new thread starts with that name (`t3 thread start --title`).
-      - [ ] A continued thread is renamed to it before its turn is sent (route pending: see the open question). A rename that fails (T3 Code doesn't answer) logs it and the job runs on.
-      - [ ] Without the setting, names stay as today (`<ID> <title>`).
-      - [ ] `POST /api/jobs` takes `thread_name` like `provider`; `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [ ] Docs say so (agent.md T3 section, automation.md, config-reference.md); standards then drops the rename step from its prompts (configs/lotar/automation.yml).
-    new: |-
-      Source: standards STD-183 (docs/evidence/job-context.md). Owner 2026-11-15: "All six" (answered in INBOX-351), proposal 2: lotar names the thread itself.
-
-      ## Found
-      - Every standards job prompt asks the agent first to rename its thread to "<ID> <step>: <title>" (owner 2026-11-13, standards STD-88). ToolSearch ran in 486 of 735 Claude job sessions, nearly all to load t3_thread_update for it: two extra model calls per job, each re-reading about 50k tokens. About $40 in a 40-hour window.
-      - lotar names a new thread "<ID> <title>"; a continued thread keeps its name.
-      - T3's CLI (t3 0.1.9) sets a title only at `t3 thread start --title`; it has no rename and `thread send` takes no title (2026-11-16).
-
-      ## Done when
-      - [x] A profile (`agents.<name>.thread_name`) and a rule (`agent.thread_name`) set the thread name as a template, for example `thread_name: "${{ticket.id}} fix: ${{ticket.title}}"`. The rule's value wins over the profile's; an empty one keeps the profile's.
-      - [x] The job fills in the ticket's templates when it starts, once: a ticket title that holds `${{` stays as written. A name that comes out empty falls back to `<ID> <title>`.
-      - [x] A new thread starts with that name (`t3 thread start --title`).
-      - [x] A continued thread is renamed to it before its turn is sent, through the T3 Code server's internal API (owner 2026-11-17: "Implement with the internal API", INBOX-444): a short `t3 auth session issue` session, `thread.metadata.update` over `/ws`, session revoked. A rename that fails (T3 Code doesn't answer, the API changed) logs it and the job runs on.
-      - [x] No T3 Code issue is filed (owner: "Don't file"); checked that none asks for a CLI rename yet.
-      - [ ] After each T3 Code update someone checks that the route still works and whether `t3 thread` got a rename command (owner: "we just need to react when the next version gets installed"): standards' daily review, once standards uses `thread_name`.
-      - [x] Without the setting, names stay as today (`<ID> <title>`).
-      - [x] `POST /api/jobs` takes `thread_name` like `provider`; `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` agree.
-      - [ ] Docs say so (agent.md T3 section, automation.md, config-reference.md: done); standards then drops the rename step from its prompts (configs/lotar/automation.yml).
-- at: 2026-11-17T19:52:36.369603+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +9 -7 lines
 - at: 2026-11-17T19:52:48.150090+00:00
   actor: claude
   changes:
@@ -324,25 +250,16 @@ history:
   - field: tags
     old: ''
     new: fix-retried
-- at: 2026-11-17T19:52:48.353490+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T19:58:14.244219+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A2dfb3e33-0997-4a2c-8ebf-bca335fe7262
-- at: 2026-11-17T20:03:45.491999+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:03:45.673471+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-620"]}'
-    new: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673"]}'
+    new: 'added: {"related":["DEV-595","DEV-603","DEV-673"]}'
 - at: 2026-11-17T20:03:56.489346+00:00
   actor: claude
   changes:
@@ -352,16 +269,11 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-claude'
-- at: 2026-11-17T20:16:39.568374+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:16:39.754102+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673"]}'
-    new: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669"]}'
+    new: 'added: {"related":["DEV-634","DEV-669"]}'
 - at: 2026-11-17T20:16:53.028063+00:00
   actor: claude
   changes:
@@ -371,20 +283,11 @@ history:
   - field: assignee
     old: '@review-claude'
     new: '@merge'
-- at: 2026-11-17T20:33:08.032781+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-17T20:43:45.876500+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T20:43:46.202043+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669"]}'
-    new: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672"]}'
+    new: 'added: {"related":["DEV-672"]}'
 - at: 2026-11-17T20:43:50.531990+00:00
   actor: claude
   changes:
@@ -403,23 +306,19 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672"]}'
-    new: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672","DEV-652"]}'
+    new: 'added: {"related":["DEV-652"]}'
 - at: 2026-11-18T18:06:46.625516+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672","DEV-652"]}'
-    new: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672","DEV-652","DEV-709"]}'
+    new: 'added: {"related":["DEV-709"]}'
 - at: 2026-11-18T18:55:31.087336+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672","DEV-652","DEV-709"]}'
-    new: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672","DEV-652","DEV-709","standards:STD-240"]}'
+    new: 'added: {"related":["standards:STD-240"]}'
 - at: 2026-11-18T18:55:31.686674+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672","DEV-652","DEV-709","standards:STD-240"]}'
-    new: '{"related":["DEV-613","DEV-620","DEV-595","DEV-603","DEV-673","DEV-634","DEV-669","DEV-672","DEV-652","DEV-709","standards:STD-240","standards:STD-189"]}'
+    new: 'added: {"related":["standards:STD-189"]}'

@@ -116,8 +116,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-625","DEV-747","DEV-754"]}'
+    new: 'added: {"related":["DEV-625","DEV-747","DEV-754"]}'
 - at: 2026-11-21T19:41:59.486275+00:00
   actor: claude
   changes:
@@ -138,32 +137,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the review of DEV-754, on the unchanged dev503 test.
-
-      - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev503/)'` at load average about 40: this test failed with `timed out waiting for the merged ticket` (`dev503_harness_jobs_test.rs:158`, 64 s); a rerun passed all 47.
-      - The same timeout failed the DEV-747 merge check (`npm run -s test:agent`), and DEV-625 saw it too.
-
-      Done when:
-      - [ ] The test passes at a load average of 40, or its wait is bounded so that a load spike can't fail it.
-      - [ ] 20 runs under load pass.
-    new: |-
-      Found in the review of DEV-754, on the unchanged dev503 test.
-
-      - `cargo nextest run -p lotar-lib --test integration -E 'test(/dev503/)'` at load average about 40: this test failed with `timed out waiting for the merged ticket` (`dev503_harness_jobs_test.rs:158`, 64 s); a rerun passed all 47.
-      - The same timeout failed the DEV-747 merge check (`npm run -s test:agent`), and DEV-625 saw it too.
-
-      Done when:
-      - [ ] The test passes at a load average of 40, or its wait is bounded so that a load spike can't fail it.
-      - [ ] Each of the pipeline's steps (fix, review, rework, merge, then the ticket Done) gets its own wait with the file's 60 s bound, on something that only grows: the step's prompt in its fake agent's log. A transient status the poll misses can't fail it.
-      - [ ] A step that stalls fails with a message that names it, such as `timed out waiting for the review`.
-      - [ ] The assertions after the wait are unchanged.
-      - [ ] 20 runs under load pass: the dev503 group run alongside CPU stress at load average 40 or more.
-      - [ ] `npm run lint`, `npm test` and `npm run smoke` pass.
-- at: 2026-11-21T20:43:23.208293+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +5 -1 lines
 - at: 2026-11-21T20:43:42.340758+00:00
   actor: claude
   changes:
@@ -173,10 +147,6 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-21T21:53:31.780172+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T21:53:39.215+00:00
   actor: claude
   changes:
@@ -186,10 +156,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-22T01:42:00.770169+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-22T01:42:56.728318+00:00
   actor: claude
   changes:
@@ -200,42 +166,32 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-625","DEV-747","DEV-754"]}'
-    new: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734"]}'
-- at: 2026-11-22T01:44:49.592114+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-734"]}'
 - at: 2026-11-22T01:44:52.590889+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734"]}'
-    new: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756"]}'
+    new: 'added: {"related":["DEV-756"]}'
 - at: 2026-11-22T05:18:27.338988+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756"]}'
-    new: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756","DEV-764"]}'
+    new: 'added: {"related":["DEV-764"]}'
 - at: 2026-11-22T05:44:07.012884+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756","DEV-764"]}'
-    new: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756","DEV-764","DEV-725"]}'
+    new: 'added: {"related":["DEV-725"]}'
 - at: 2026-11-22T08:38:28.711622+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756","DEV-764","DEV-725"]}'
-    new: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756","DEV-764","DEV-725","DEV-783"]}'
+    new: 'added: {"related":["DEV-783"]}'
 - at: 2026-11-22T09:10:40.414161+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756","DEV-764","DEV-725","DEV-783"]}'
-    new: '{"related":["DEV-625","DEV-747","DEV-754","DEV-734","DEV-756","DEV-764","DEV-725","DEV-783","DEV-785"]}'
+    new: 'added: {"related":["DEV-785"]}'
 - at: 2026-11-22T19:03:31.000608+00:00
   actor: claude
   changes:

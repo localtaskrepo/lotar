@@ -39,29 +39,17 @@ history:
     new: InProgress
   - field: assignee
     new: mallox
-- at: 2026-10-29T19:53:23.021430+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T20:01:22.789538+00:00
   actor: mallox
   changes:
   - field: reference_added
     new: attachment:large-task-view.654b3848e65132bde9867236bd60d986.webp
-- at: 2026-10-29T20:01:34.035537+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T20:01:34.067162+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Done
-- at: 2026-10-29T20:01:41.348228+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-10-29T20:38:17.191186+00:00
   actor: mallox
   changes:
@@ -72,13 +60,8 @@ history:
   changes:
   - field: reference_removed
     old: attachment:large-task-view.654b3848e65132bde9867236bd60d986.webp
-- at: 2026-10-29T20:38:39.540937+00:00
-  actor: mallox
-  changes:
-  - field: comment_added
 - at: 2026-11-26T04:56:08.135738+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-798"]}'
+    new: 'added: {"related":["DEV-798"]}'

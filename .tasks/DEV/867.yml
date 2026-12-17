@@ -265,36 +265,23 @@ history:
   - field: tags
     old: agent
     new: agent, fix-retried
-- at: 2026-11-25T18:00:31.503924+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-25T18:01:05.097128+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-797"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797"]}'
+    new: 'added: {"depends_on":["DEV-797"]}'
 - at: 2026-11-25T18:01:05.676340+00:00
   actor: claude
   changes:
   - field: tags
     old: agent, fix-retried
     new: agent, fix-retried, waits
-- at: 2026-11-25T18:01:05.737931+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T01:04:41.789853+00:00
   actor: mallox
   changes:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-11-26T01:04:41.825078+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T17:48:25.394743+00:00
   actor: claude
   changes:
@@ -310,24 +297,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-797 review: `adopt_orphaned_job` → `finish_orphaned_job` (`crates/lotar-agent/src/services/agent_job_service.rs:2002`, `:2121`) resumes a merge job's agent session (a t3 thread may still run its full suites) but never takes `checks.lock`. The OS freed the lock when the old lotar exited, so a second merge can run its suites beside the adopted one, which DEV-797 forbids ("holds it until the job ends").
-
-      Check: a test that registers an orphaned merge job, holds the lock from outside, and sees the takeover wait (or say it runs without the lock).
-      Done when: a taken-over merge job takes the checks lock before its session goes on (waiting as in DEV-797), or the docs say why it doesn't.
-    new: |-
-      Found in the DEV-797 review: `adopt_orphaned_job` → `finish_orphaned_job` (`crates/lotar-agent/src/services/agent_job_service.rs`) resumes a merge job's agent session (a t3 thread may still run its full suites) but never takes the machine's check lock (`agent_job_service/check_lock.rs`, port 47586). The OS freed the lock when the old lotar exited, so a second merge can run its suites beside the adopted one, which DEV-797 forbids (a merge agent "holds it until the job ends").
-
-      Check: a test that registers an orphaned merge job, holds the lock from outside, and sees the takeover wait.
-
-      ## Done when
-      - [ ] A taken-over merge job (record `merge: true` or a merge profile) whose session is resumed takes the check lock before it resumes the session, and holds it until the job ends.
-      - [ ] While another run holds the lock, the takeover waits as in DEV-797: a job-log line "Waiting for the machine's check lock (port …), held by …", the job stays `running`, and the session isn't resumed yet. Once it gets the lock after a wait, the ticket gets a comment "Waited … for the machine's check lock, held by …; the taken-over merge agent goes on now."
-      - [ ] Cancelling the job while it waits (also `lotar agent cancel` from another process) ends it cancelled; the session isn't resumed.
-      - [ ] The port can't be opened: the takeover goes on without the lock and says so in the job log and on the ticket (same as a merge agent's start). The process that takes over runs with `LOTAR_CHECK_LOCK_HELD=1` (a lotar run above holds it): it goes on without taking it again.
-      - [ ] Unchanged: takeovers of jobs that aren't merge jobs, and merge jobs that fail at takeover before any session (killed in setup, `command` runner, no session yet) take no lock.
-      - [ ] `docs/help/agent.md` says a taken-over merge job takes the lock too.
-      - [ ] Test: orphaned merge job + lock held from outside → waits, no resume; lock freed → resumes and ends; the lock is free after.
+    new: +11 -3 lines
 - at: 2026-11-26T20:44:59.801103+00:00
   actor: claude
   changes:
@@ -337,50 +307,16 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: mallox
-- at: 2026-11-26T20:45:00.390949+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:46:31.924670+00:00
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-797 review: `adopt_orphaned_job` → `finish_orphaned_job` (`crates/lotar-agent/src/services/agent_job_service.rs`) resumes a merge job's agent session (a t3 thread may still run its full suites) but never takes the machine's check lock (`agent_job_service/check_lock.rs`, port 47586). The OS freed the lock when the old lotar exited, so a second merge can run its suites beside the adopted one, which DEV-797 forbids (a merge agent "holds it until the job ends").
-
-      Check: a test that registers an orphaned merge job, holds the lock from outside, and sees the takeover wait.
-
-      ## Done when
-      - [ ] A taken-over merge job (record `merge: true` or a merge profile) whose session is resumed takes the check lock before it resumes the session, and holds it until the job ends.
-      - [ ] While another run holds the lock, the takeover waits as in DEV-797: a job-log line "Waiting for the machine's check lock (port …), held by …", the job stays `running`, and the session isn't resumed yet. Once it gets the lock after a wait, the ticket gets a comment "Waited … for the machine's check lock, held by …; the taken-over merge agent goes on now."
-      - [ ] Cancelling the job while it waits (also `lotar agent cancel` from another process) ends it cancelled; the session isn't resumed.
-      - [ ] The port can't be opened: the takeover goes on without the lock and says so in the job log and on the ticket (same as a merge agent's start). The process that takes over runs with `LOTAR_CHECK_LOCK_HELD=1` (a lotar run above holds it): it goes on without taking it again.
-      - [ ] Unchanged: takeovers of jobs that aren't merge jobs, and merge jobs that fail at takeover before any session (killed in setup, `command` runner, no session yet) take no lock.
-      - [ ] `docs/help/agent.md` says a taken-over merge job takes the lock too.
-      - [ ] Test: orphaned merge job + lock held from outside → waits, no resume; lock freed → resumes and ends; the lock is free after.
-    new: |-
-      Found in the DEV-797 review: `adopt_orphaned_job` → `finish_orphaned_job` (`crates/lotar-agent/src/services/agent_job_service.rs`) resumes a merge job's agent session (a t3 thread may still run its full suites) but never takes the machine's check lock (`agent_job_service/check_lock.rs`, port 47586). The OS freed the lock when the old lotar exited, so a second merge can run its suites beside the adopted one, which DEV-797 forbids (a merge agent "holds it until the job ends").
-
-      Check: a test that registers an orphaned merge job, holds the lock from outside, and sees the takeover wait.
-
-      ## Done when
-      - [ ] A taken-over merge job (record `merge: true` or a merge profile) whose session is resumed takes the check lock before it resumes the session, and holds it until the job ends. The same for a merge job's ended `t3` thread that T3 Code runs again and lotar takes over (DEV-626): it shares the resume step.
-      - [ ] While another run holds the lock, the takeover waits as in DEV-797: a job-log line "Waiting for the machine's check lock (port …), held by …", the job stays `running`, and the session isn't resumed yet. Once it gets the lock after a wait, the ticket gets a comment "Waited … for the machine's check lock, held by …; the taken-over merge agent goes on now."
-      - [ ] Cancelling the job while it waits (also `lotar agent cancel` from another process) ends it cancelled; the session isn't resumed.
-      - [ ] The port can't be opened: the takeover goes on without the lock and says so in the job log and on the ticket (same as a merge agent's start). The process that takes over runs with `LOTAR_CHECK_LOCK_HELD=1` (a lotar run above holds it): it goes on without taking it again.
-      - [ ] Unchanged: takeovers of jobs that aren't merge jobs, and merge jobs that fail at takeover before any session (killed in setup, `command` runner, no session yet) take no lock.
-      - [ ] `docs/help/agent.md` says a taken-over merge job takes the lock too.
-      - [ ] Test: orphaned merge job + lock held from outside → waits, no resume; lock freed → resumes and ends; the lock is free after.
+    new: +1 -1 lines
 - at: 2026-11-26T20:46:32.365659+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626"]}'
-- at: 2026-11-26T20:46:54.670162+00:00
-  actor: triage
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-626"]}'
 - at: 2026-11-26T20:46:54.670398+00:00
   actor: triage
   changes:
@@ -393,20 +329,11 @@ history:
   - field: tags
     old: agent, fix-retried, waits
     new: agent, fix-retried, waits, retry-fix
-- at: 2026-11-26T20:48:04.586312+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:48:05.046648+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801"]}'
-- at: 2026-11-26T21:03:05.569606+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-26T21:35:13.280104+00:00
   actor: claude
   changes:
@@ -424,18 +351,6 @@ history:
   - field: tags
     old: agent, fix-retried, waits, retry-fix
     new: agent, fix-retried, waits, retry-fix, job-paused
-- at: 2026-11-26T21:35:18.957068+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:10:28.436712+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-26T23:11:11.417584+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T23:11:15.697341+00:00
   actor: claude
   changes:
@@ -446,14 +361,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909"]}'
+    new: 'added: {"related":["DEV-909"]}'
 - at: 2026-11-27T00:09:14.418077+00:00
   actor: codex
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579"]}'
+    new: 'added: {"related":["DEV-579"]}'
 - at: 2026-11-27T01:10:22.226267+00:00
   actor: claude
   changes:
@@ -466,19 +379,11 @@ history:
   - field: tags
     old: agent, fix-retried, waits, retry-fix, job-paused
     new: agent, fix-retried, retry-fix, job-paused
-- at: 2026-11-27T01:10:25.306872+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T03:57:27.382027+00:00
   actor: claude
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A736722c74faf1b38d5648de0cb8468b1ec646ddd290fddf77a364b4ddc84acc6
-- at: 2026-11-27T03:57:39.735855+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T03:57:47.828150+00:00
   actor: claude
   changes:
@@ -492,18 +397,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925"]}'
-- at: 2026-11-27T09:17:22.899277+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-925"]}'
 - at: 2026-11-27T09:17:23.215023+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913"]}'
+    new: 'added: {"related":["DEV-913"]}'
 - at: 2026-11-27T09:17:33.242039+00:00
   actor: claude
   changes:
@@ -513,24 +412,11 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-27T09:33:28.746603+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T09:42:19.887829+00:00
-  actor: automation
-  changes:
-  - field: comment_added
-- at: 2026-11-27T09:51:15.749957+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-27T09:51:16.047019+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913","DEV-858"]}'
+    new: 'added: {"related":["DEV-858"]}'
 - at: 2026-11-27T09:51:24.055079+00:00
   actor: claude
   changes:
@@ -544,8 +430,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913","DEV-858"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913","DEV-858","DEV-901"]}'
+    new: 'added: {"related":["DEV-901"]}'
 - at: 2026-11-27T17:18:31.165090+00:00
   actor: claude
   changes:
@@ -555,14 +440,12 @@ history:
   actor: codex
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913","DEV-858","DEV-901"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913","DEV-858","DEV-901","DEV-967"]}'
+    new: 'added: {"related":["DEV-967"]}'
 - at: 2026-12-03T16:57:08.628634+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913","DEV-858","DEV-901","DEV-967"]}'
-    new: '{"depends_on":["DEV-797"],"related":["DEV-797","DEV-626","DEV-801","DEV-909","DEV-579","DEV-925","DEV-913","DEV-858","DEV-901","DEV-967","DEV-976"]}'
+    new: 'added: {"related":["DEV-976"]}'
 - at: 2026-12-05T22:13:21.142305+00:00
   actor: claude
   changes:

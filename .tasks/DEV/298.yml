@@ -28,10 +28,6 @@ description: |-
 
   Proposal: an explicit current-state form, e.g. 'type: { is: Change }' or 'current: { type: Change }', usable inside all/any/not next to change conditions, with 'lotar automation simulate' showing which part matched. Verified with lotar 0.11.2: 'when: { all: [ {type: Chore}, {status: InProgress} ] }' does not fire on a status change of an existing Chore.
 history:
-- at: 2026-11-12T08:57:56.752950+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T08:57:56.923019+00:00
   actor: claude
   changes:
@@ -48,10 +44,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8690acd3-fb82-4e74-918b-1a57f1bf4b52
-- at: 2026-11-12T09:07:46.216037+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-12T09:07:56.792639+00:00
   actor: claude
   changes:
@@ -62,18 +54,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-327"]}'
-- at: 2026-11-12T09:15:34.556813+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-327"]}'
 - at: 2026-11-12T09:15:34.707645+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-327"]}'
-    new: '{"related":["DEV-327","DEV-350"]}'
+    new: 'added: {"related":["DEV-350"]}'
 - at: 2026-11-12T09:15:40.147053+00:00
   actor: claude
   changes:
@@ -84,14 +70,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-327","DEV-350"]}'
-    new: '{"related":["DEV-327","DEV-350","DEV-372"]}'
+    new: 'added: {"related":["DEV-372"]}'
 - at: 2026-11-12T09:43:09.855558+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-327","DEV-350","DEV-372"]}'
-    new: '{"related":["DEV-327","DEV-350","DEV-372","DEV-373"]}'
+    new: 'added: {"related":["DEV-373"]}'
 - at: 2026-11-14T00:20:35.246079+00:00
   actor: claude
   changes:

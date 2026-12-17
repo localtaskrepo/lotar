@@ -126,10 +126,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A735f45881c748e7917cbffc43ca0d0cdcdd49712456d5bbf694c70705681d850
-- at: 2026-11-21T04:52:00.573265+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T04:52:10.268066+00:00
   actor: claude
   changes:
@@ -139,16 +135,11 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
-- at: 2026-11-21T10:40:21.266862+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-21T10:40:26.577750+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-749"]}'
-    new: '{"related":["DEV-749","DEV-647"]}'
+    new: 'added: {"related":["DEV-647"]}'
 - at: 2026-11-21T10:40:44.158578+00:00
   actor: claude
   changes:
@@ -158,10 +149,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-21T14:38:47.479934+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-21T14:39:35.829246+00:00
   actor: claude
   changes:
@@ -172,20 +159,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-749","DEV-647"]}'
-    new: '{"related":["DEV-749","DEV-647","DEV-751"]}'
+    new: 'added: {"related":["DEV-751"]}'
 - at: 2026-11-21T20:23:42.101382+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-749","DEV-647","DEV-751"]}'
-    new: '{"related":["DEV-749","DEV-647","DEV-751","DEV-764"]}'
+    new: 'added: {"related":["DEV-764"]}'
 - at: 2026-11-21T20:25:19.385942+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-749","DEV-647","DEV-751","DEV-764"]}'
-    new: '{"related":["DEV-749","DEV-647","DEV-751","DEV-764","DEV-755"]}'
+    new: 'added: {"related":["DEV-755"]}'
 - at: 2026-11-21T21:12:05.787510+00:00
   actor: claude
   changes:
@@ -195,5 +179,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-749","DEV-647","DEV-751","DEV-764","DEV-755"]}'
-    new: '{"related":["DEV-749","DEV-647","DEV-751","DEV-764","DEV-755","DEV-779"]}'
+    new: 'added: {"related":["DEV-779"]}'

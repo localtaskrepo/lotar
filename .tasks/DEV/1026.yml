@@ -91,68 +91,38 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"blocks":["DEV-1001"]}'
+    new: 'added: {"blocks":["DEV-1001"]}'
 - at: 2026-12-03T16:55:57.102318+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1001"]}'
-    new: '{"blocks":["DEV-1001","DEV-1025"]}'
+    new: 'added: {"blocks":["DEV-1025"]}'
 - at: 2026-12-03T16:56:10.154423+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1001","DEV-1025"]}'
-    new: '{"blocks":["DEV-1001","DEV-1025","DEV-989"]}'
+    new: 'added: {"blocks":["DEV-989"]}'
 - at: 2026-12-03T16:56:11.365349+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1001","DEV-1025","DEV-989"]}'
-    new: '{"blocks":["DEV-1001","DEV-1025","DEV-989"],"related":["DEV-960"]}'
+    new: 'added: {"related":["DEV-960"]}'
 - at: 2026-12-04T23:26:50.033560+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1001","DEV-1025","DEV-989"],"related":["DEV-960"]}'
-    new: '{"blocks":["DEV-1001","DEV-1025","DEV-989","DEV-1036"],"related":["DEV-960"]}'
-- at: 2026-12-05T01:59:40.618771+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-1036"]}'
 - at: 2026-12-05T01:59:41.032370+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-1001","DEV-1025","DEV-989","DEV-1036"],"related":["DEV-960"]}'
-    new: '{"blocks":["DEV-1001","DEV-1025","DEV-989","DEV-1036"],"related":["DEV-960","DEV-1032","DEV-815","DEV-969","DEV-977","DEV-978","DEV-998"]}'
-- at: 2026-12-05T02:02:33.654521+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-05T02:11:20.341037+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-05T02:27:59.546591+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-12-05T02:27:59.589664+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-1032","DEV-815","DEV-969","DEV-977","DEV-978","DEV-998"]}'
 - at: 2026-12-05T02:28:02.977536+00:00
   actor: claude
   changes:
   - field: status
     old: Todo
     new: Done
-- at: 2026-12-05T02:28:48.985496+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-05T02:28:49.452331+00:00
   actor: claude
   changes:

@@ -184,10 +184,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5c0e14fefe77d3359acb346194b4cf06156d9ad0840605fb0ea326fa090959f
-- at: 2026-11-26T02:11:58.070807+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T02:12:07.259532+00:00
   actor: mallox
   changes:
@@ -201,12 +197,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-893"]}'
-- at: 2026-11-26T07:06:20.559482+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-893"]}'
 - at: 2026-11-26T07:06:28.575756+00:00
   actor: mallox
   changes:
@@ -230,28 +221,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-893"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893"]}'
-- at: 2026-11-26T17:30:01.323266+00:00
-  actor: automation
-  changes:
-  - field: comment_added
+    new: 'added: {"blocks":["DEV-893"]}'
 - at: 2026-11-26T17:30:29.123586+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801"]}'
-- at: 2026-11-26T17:30:38.829819+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-801"]}'
 - at: 2026-11-26T17:30:39.113969+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882"]}'
+    new: 'added: {"related":["DEV-804","DEV-882"]}'
 - at: 2026-11-26T17:30:48.366912+00:00
   actor: claude
   changes:
@@ -265,12 +245,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896"]}'
-- at: 2026-11-26T17:31:08.988589+00:00
-  actor: triage
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-896"]}'
 - at: 2026-11-26T17:31:09.616267+00:00
   actor: triage
   changes:
@@ -287,62 +262,52 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797"]}'
+    new: 'added: {"related":["DEV-797"]}'
 - at: 2026-11-26T18:01:22.643629+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881"]}'
+    new: 'added: {"related":["DEV-881"]}'
 - at: 2026-11-26T18:09:03.889385+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880"]}'
+    new: 'added: {"related":["DEV-880"]}'
 - at: 2026-11-26T18:17:21.139702+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875"]}'
+    new: 'added: {"related":["DEV-875"]}'
 - at: 2026-11-26T18:34:41.866526+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876"]}'
+    new: 'added: {"related":["DEV-876"]}'
 - at: 2026-11-26T18:59:29.083146+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825"]}'
+    new: 'added: {"related":["DEV-825"]}'
 - at: 2026-11-26T19:17:16.453312+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887"]}'
+    new: 'added: {"related":["DEV-887"]}'
 - at: 2026-11-26T19:37:14.685669+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887","DEV-828"]}'
+    new: 'added: {"related":["DEV-828"]}'
 - at: 2026-11-26T19:55:35.955715+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887","DEV-828"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887","DEV-828","DEV-866"]}'
+    new: 'added: {"related":["DEV-866"]}'
 - at: 2026-11-26T20:06:38.678464+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887","DEV-828","DEV-866"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887","DEV-828","DEV-866","DEV-886"]}'
+    new: 'added: {"related":["DEV-886"]}'
 - at: 2026-11-26T20:27:16.853035+00:00
   actor: claude
   changes:
@@ -354,10 +319,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A151b04d5a78db33d1507c60d28a4268be5d6ab364078b51d97f68d775efd4e00
-- at: 2026-11-26T20:27:30.957398+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T20:27:36.686788+00:00
   actor: claude
   changes:
@@ -370,8 +331,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887","DEV-828","DEV-866","DEV-886"]}'
-    new: '{"blocks":["DEV-893"],"related":["DEV-893","DEV-801","DEV-804","DEV-882","DEV-896","DEV-797","DEV-881","DEV-880","DEV-875","DEV-876","DEV-825","DEV-887","DEV-828","DEV-866","DEV-886","DEV-905"]}'
+    new: 'added: {"related":["DEV-905"]}'
 - at: 2026-11-27T03:17:48.742083+00:00
   actor: claude
   changes:

@@ -157,8 +157,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-974"]}'
+    new: 'added: {"related":["DEV-974"]}'
 - at: 2026-12-02T08:46:32.026717+00:00
   actor: claude
   changes:
@@ -179,24 +178,18 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-974"]}'
-    new: '{"depends_on":["DEV-974"],"related":["DEV-974"]}'
+    new: 'added: {"depends_on":["DEV-974"]}'
 - at: 2026-12-02T10:01:24.592672+00:00
   actor: claude
   changes:
   - field: tags
     old: health
     new: health, waits
-- at: 2026-12-02T10:01:24.638998+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-12-02T10:01:24.971747+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-974"],"related":["DEV-974"]}'
-    new: '{"depends_on":["DEV-974"],"related":["DEV-974","DEV-988"]}'
+    new: 'added: {"related":["DEV-988"]}'
 - at: 2026-12-02T10:01:35.939054+00:00
   actor: claude
   changes:

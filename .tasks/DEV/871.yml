@@ -139,8 +139,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-865"]}'
+    new: 'added: {"related":["DEV-865"]}'
 - at: 2026-11-25T14:02:31.383425+00:00
   actor: claude
   changes:
@@ -161,23 +160,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in DEV-865.
-
-      - A job queued in a process's registry (`registry.pending_queue`, e.g. a run started from the Agents page while the slots are full) lives only in that process's memory
-      - `lotar agent queue` and every other process count the queue file's tickets and the running jobs' records (`agent_active_jobs`), not those queued jobs
-      - Checked: `lotar serve` with 1 running and 1 queued job plus 3 queue-file tickets: the Agents page shows 4 Queued, `lotar agent queue` shows 3
-
-      ## Done when
-
-      - [ ] Every process counts the jobs queued in other processes for the same tasks directory (for example as records next to the running jobs' ones), so the CLI and the page show the same Queued
-      - [ ] A dead process's queued records don't count
-      - [ ] Rust test covers it
-    new: '-'
-- at: 2026-11-26T01:00:37.633350+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +1 -11 lines
 - at: 2026-11-26T01:00:49.937274+00:00
   actor: mallox
   changes:
@@ -200,24 +183,17 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865"]}'
-    new: '{"related":["DEV-865","DEV-864"]}'
+    new: 'added: {"related":["DEV-864"]}'
 - at: 2026-11-26T16:00:52.154914+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-864"]}'
-    new: '{"related":["DEV-865","DEV-864","DEV-900"]}'
-- at: 2026-11-26T16:01:01.531299+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-900"]}'
 - at: 2026-11-26T16:01:01.818626+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-864","DEV-900"]}'
-    new: '{"related":["DEV-865","DEV-864","DEV-900","DEV-862"]}'
+    new: 'added: {"related":["DEV-862"]}'
 - at: 2026-11-26T16:56:04.242848+00:00
   actor: claude
   changes:
@@ -256,20 +232,11 @@ history:
     new: Reviewing
   - field: assignee
     new: '@review'
-- at: 2026-11-26T16:56:35.001851+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-26T19:40:18.138408+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-864","DEV-900","DEV-862"]}'
-    new: '{"related":["DEV-865","DEV-864","DEV-900","DEV-862","DEV-910"]}'
-- at: 2026-11-26T19:40:39.167874+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: 'added: {"related":["DEV-910"]}'
 - at: 2026-11-26T19:40:51.412262+00:00
   actor: claude
   changes:
@@ -279,10 +246,6 @@ history:
   - field: assignee
     old: '@review'
     new: '@merge'
-- at: 2026-11-26T21:17:32.032748+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-26T21:17:32.466277+00:00
   actor: claude
   changes:
@@ -293,8 +256,7 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-864","DEV-900","DEV-862","DEV-910"]}'
-    new: '{"related":["DEV-865","DEV-864","DEV-900","DEV-862","DEV-910","DEV-877"]}'
+    new: 'added: {"related":["DEV-877"]}'
 - at: 2026-11-27T03:17:48.278575+00:00
   actor: claude
   changes:
@@ -304,5 +266,4 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-865","DEV-864","DEV-900","DEV-862","DEV-910","DEV-877"]}'
-    new: '{"related":["DEV-865","DEV-864","DEV-900","DEV-862","DEV-910","DEV-877","DEV-915"]}'
+    new: 'added: {"related":["DEV-915"]}'

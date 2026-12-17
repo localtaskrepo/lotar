@@ -104,8 +104,7 @@ history:
   actor: triage
   changes:
   - field: relationships
-    old: '{}'
-    new: '{"related":["DEV-583","DEV-595"]}'
+    new: 'added: {"related":["DEV-583","DEV-595"]}'
 - at: 2026-11-15T23:48:41.041641+00:00
   actor: triage
   changes:
@@ -122,16 +121,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A49ceb12b-687e-4f8a-a475-6b5b32ba3259
-- at: 2026-11-16T00:08:55.974040+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T00:08:56.860787+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583","DEV-595"]}'
-    new: '{"related":["DEV-583","DEV-595","DEV-573"]}'
+    new: 'added: {"related":["DEV-573"]}'
 - at: 2026-11-16T00:09:15.982700+00:00
   actor: triage
   changes:
@@ -146,10 +140,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A91d06f33-b818-4246-b05b-fd996cd0b911
-- at: 2026-11-16T00:15:03.759893+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T00:15:14.364276+00:00
   actor: triage
   changes:
@@ -165,28 +155,21 @@ history:
   - field: status
     old: Merging
     new: Done
-- at: 2026-11-16T02:10:47.000768+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-16T02:10:48.430799+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583","DEV-595","DEV-573"]}'
-    new: '{"related":["DEV-583","DEV-595","DEV-573","DEV-580"]}'
+    new: 'added: {"related":["DEV-580"]}'
 - at: 2026-11-16T02:30:11.384090+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583","DEV-595","DEV-573","DEV-580"]}'
-    new: '{"related":["DEV-583","DEV-595","DEV-573","DEV-580","DEV-594"]}'
+    new: 'added: {"related":["DEV-594"]}'
 - at: 2026-11-16T19:25:28.080867+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-583","DEV-595","DEV-573","DEV-580","DEV-594"]}'
-    new: '{"related":["DEV-583","DEV-595","DEV-573","DEV-580","DEV-594","DEV-618"]}'
+    new: 'added: {"related":["DEV-618"]}'
 - at: 2026-11-16T23:30:37.662501+00:00
   actor: claude
   changes:

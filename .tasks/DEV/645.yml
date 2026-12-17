@@ -227,37 +227,7 @@ history:
   actor: claude
   changes:
   - field: description
-    old: |-
-      Found in the DEV-623 review (2026-11-16).
-
-      `memory_gate::status` (`crates/lotar-lib/src/services/memory_gate.rs:94`) returns the hold saved in `memory-gate-<hash>.json` without looking at its age. `lotar agent list-jobs` prints it unconditionally (`crates/lotar-lib/src/cli/handlers/agent.rs:311`). Only `check` rereads memory, and only the worker loop, `lotar serve` start paths and its tick call it.
-
-      Case: `lotar serve` held a job, then exited (or the held job was removed). Hours later, with memory normal, `lotar agent list-jobs` still says `Queue: new jobs wait for memory: … (held since <old time>)`. `lotar agent queue` hides it while nothing is queued, so it's mainly list-jobs.
-
-      ## Done when
-      - [ ] A saved hold whose reading is older than a few recheck intervals (for example 2 × 30 s) is not shown as current: either `status` reads memory again, or it shows the hold as last seen at `<checked_at>`.
-      - [ ] A test with an old saved hold and a normal reading.
-    new: |-
-      Found in the DEV-623 review (2026-11-16).
-
-      `memory_gate::status` (`crates/lotar-lib/src/services/memory_gate.rs:94`) returns the hold saved in `memory-gate-<hash>.json` without looking at its age. `lotar agent list-jobs` prints it unconditionally (`crates/lotar-lib/src/cli/handlers/agent.rs:311`). Only `check` rereads memory, and only the worker loop, `lotar serve` start paths and its tick call it.
-
-      Case: `lotar serve` held a job, then exited (or the held job was removed). Hours later, with memory normal, `lotar agent list-jobs` still says `Queue: new jobs wait for memory: … (held since <old time>)`. `lotar agent queue` hides it while nothing is queued, so it's mainly list-jobs.
-
-      ## Done when
-      - [ ] `memory_gate::status` (used by `lotar agent list-jobs`, `lotar agent queue`, the worker state line and `lotar serve`'s waiting reason) reads memory again when the saved reading is older than 2 × 30 s (60 s) or has no time, and that saved reading held or failed. The reading wins over the saved state.
-        - Normal now: no hold is shown. Short of memory now: a hold with that reason, since now. Reading fails now: no hold, the error is shown.
-        - The fresh reading is not saved: only `check` (the worker, `lotar serve`) writes `memory-gate-<hash>.json`, so the settle time of a running gate is unchanged.
-        - A saved reading 60 s old or newer is shown as saved (a held worker rereads every 30 s). A saved open gate (no hold, no error) is shown as before, without a reading.
-      - [ ] A test with an old saved hold and a normal reading: `status` shows no hold; the same hold with a recent reading is still shown.
-- at: 2026-11-17T03:23:48.590451+00:00
-  actor: claude
-  changes:
-  - field: comment_added
-- at: 2026-11-17T03:49:09.238034+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    new: +5 -2 lines
 - at: 2026-11-17T03:49:21.627223+00:00
   actor: mallox
   changes:
@@ -272,16 +242,11 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A577c8b27-c103-4ecf-b1eb-5dad6f458e1d
-- at: 2026-11-17T04:07:43.905628+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T04:07:44.365642+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-623"]}'
-    new: '{"related":["DEV-623","DEV-633"]}'
+    new: 'added: {"related":["DEV-633"]}'
 - at: 2026-11-17T04:07:45.029951+00:00
   actor: claude
   changes:
@@ -307,12 +272,8 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"related":["DEV-623","DEV-633"]}'
-    new: '{"depends_on":["DEV-623"],"related":["DEV-633"]}'
-- at: 2026-11-17T04:33:21.002734+00:00
-  actor: claude
-  changes:
-  - field: comment_added
+    old: 'removed: {"related":["DEV-623"]}'
+    new: 'added: {"depends_on":["DEV-623"]}'
 - at: 2026-11-17T04:33:44.792466+00:00
   actor: mallox
   changes:
@@ -325,30 +286,18 @@ history:
   - field: status
     old: InProgress
     new: Blocked
-- at: 2026-11-17T04:33:45.239555+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T19:39:12.136518+00:00
   actor: claude
   changes:
   - field: assignee
     old: '@review'
     new: '@fix'
-- at: 2026-11-17T19:39:12.333962+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T19:39:12.519018+00:00
   actor: claude
   changes:
   - field: tags
     old: review-returned
     new: review-returned, waits
-- at: 2026-11-17T19:39:22.450238+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:38:26.016321+00:00
   actor: triage
   changes:
@@ -360,10 +309,6 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A8e1372af-9575-4980-80b0-80ab55fdb0d2
-- at: 2026-11-17T21:44:29.415701+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:44:36.782774+00:00
   actor: triage
   changes:
@@ -373,25 +318,16 @@ history:
   - field: tags
     old: review-returned, waits
     new: review-returned, waits, fix-retried
-- at: 2026-11-17T21:44:37.002385+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:49:28.296320+00:00
   actor: triage
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3A49bbe071-5597-4f60-a3f2-bda5b06f1239
-- at: 2026-11-17T21:51:39.434264+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:51:39.722825+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-623"],"related":["DEV-633"]}'
-    new: '{"depends_on":["DEV-623"],"related":["DEV-633","DEV-675"]}'
+    new: 'added: {"related":["DEV-675"]}'
 - at: 2026-11-17T21:51:48.535423+00:00
   actor: triage
   changes:
@@ -401,10 +337,6 @@ history:
   - field: assignee
     old: '@fix-retry'
     new: '@review-claude'
-- at: 2026-11-17T21:57:03.814851+00:00
-  actor: claude
-  changes:
-  - field: comment_added
 - at: 2026-11-17T21:57:10.912471+00:00
   actor: triage
   changes:
@@ -414,10 +346,6 @@ history:
   - field: assignee
     old: '@review-claude'
     new: '@merge'
-- at: 2026-11-17T22:03:42.045897+00:00
-  actor: automation
-  changes:
-  - field: comment_added
 - at: 2026-11-17T22:03:42.226890+00:00
   actor: triage
   changes:
@@ -431,14 +359,12 @@ history:
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-623"],"related":["DEV-633","DEV-675"]}'
-    new: '{"depends_on":["DEV-623"],"related":["DEV-633","DEV-675","DEV-674"]}'
+    new: 'added: {"related":["DEV-674"]}'
 - at: 2026-11-17T22:21:09.875557+00:00
   actor: claude
   changes:
   - field: relationships
-    old: '{"depends_on":["DEV-623"],"related":["DEV-633","DEV-675","DEV-674"]}'
-    new: '{"depends_on":["DEV-623"],"related":["DEV-633","DEV-675","DEV-674","DEV-677"]}'
+    new: 'added: {"related":["DEV-677"]}'
 - at: 2026-11-18T00:44:14.803638+00:00
   actor: claude
   changes:
