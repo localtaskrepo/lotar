@@ -1,0 +1,200 @@
+title: Relayed answers show where they came from
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T22:10:24.227001+00:00
+modified: 2026-12-17T22:28:05.490239+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - standards:STD-1048
+  - DEV-1360
+  - DEV-1447
+comments:
+- date: 2026-12-17T22:21:33.980698+00:00
+  author: claude
+  text: |-
+    An answer can now say it was relayed: who passed it on and from where, separate from the owner's own click.
+
+    - **Stored:** `answer: { to, choice, note, via: INBOX-3696, relayed_by: staff }` (`crates/lotar-core/src/types.rs`). Neither field: the answer was given here. Old tickets load unchanged.
+    - **CLI:** `lotar comment <ID> --answer a --via INBOX-3696 --relayed-by staff`. REST `POST /api/tasks/comment` and MCP `task_comment_add` take the same `via` and `relayed_by` in `answer`.
+    - **Text:** the answer's prose ends with `(Relayed by staff from INBOX-3696)`, so `lotar show` and agents reading the YAML see it.
+    - **Web UI:** the answer line reads `mallox · answered <date> · relayed by staff from INBOX-3696`; an own answer shows no relay part (`TaskPanelCommentsTab.vue`).
+    - **Contract:** `view/api/types.ts`, `docs/openapi.json`, `docs/help/comment.md`, `docs/help/mcp-tools.md` agree.
+    - **Tests:** Rust unit test for the prose and trimming, a vitest for `relayLabel`, and a new smoke test (relayed vs own answer in the browser).
+    - **Screenshots** (References): `before-relayed-answer-*` (the old `(answered in INBOX-3696)` note) and `after-relayed-answer-*`, light and dark at 1920, 1440 and 390 px.
+    - **Overlap:** `git merge-tree` with main is clean; nothing landed on main in these files since the branch.
+    - Staff's side, STAF-146, has to pass `--via` and `--relayed-by` when it relays.
+  report:
+    commits:
+    - hash: da4a8a8be
+      what: DEV-1444 Relayed answers show where they came from
+    checks:
+    - command: cargo nextest run --workspace -E 'test(answer) | test(question) | test(mcp_tools) | test(comment)'
+      result: passed
+      reason: 190 tests
+    - command: npm run -s test:ui:agent -- questions.spec TaskPanel
+      result: passed
+      reason: 189 tests
+    - command: npm run -s test:smoke:agent -- smoke/tests/ui.question-comments.smoke.spec.ts
+      result: passed
+      reason: 5 tests, 1 new
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm test / full smoke
+      result: not_run
+      reason: merge-only suites
+    next: Review da4a8a8be; staff (STAF-146) then relays with --via <INBOX-ID> --relayed-by <agent>
+  job: job-20261217T221025.136Z-128
+- date: 2026-12-17T22:27:59.060152+00:00
+  author: claude
+  text: |-
+    Review: passed. `da4a8a8be` labels a relayed answer with who relayed it and where it came from, separate from the owner's own answer, and nothing in it blocks the merge.
+
+    - **Read:** the diff (14 files), the ticket, DEV-1360 and its comment, and recent changes on main to `types.rs`, `task_questions.rs`, `TaskPanelCommentsTab.vue` and `questions.ts` (nothing new since the branch).
+    - **Contract:** `api_types` (`AnswerInput`), `view/api/types.ts`, `docs/openapi.json`, `comment.md` and `mcp-tools.md` agree. Old YAML loads unchanged because both fields are optional. The CLI→instance JSON round-trip is tested.
+    - **Reran:** `cargo nextest run --workspace -E 'test(answer) | test(question) | test(mcp_tools) | test(comment)'` (190 passed), `npm run -s test:ui:agent -- questions.spec TaskPanel` (189 passed), `npm run -s lint:agent` (passed) and `npm run -s test:smoke:agent -- smoke/tests/ui.question-comments.smoke.spec.ts` (5 passed). `worktree.ts create` ran fine.
+    - **UI:** I read the fix agent's 12 before/after screenshots. I also took my own after screenshots in a scratch workspace (relayed answer plus own answer, light and dark, 1920/1440/390). The answer line reads `mallox · answered … · relayed by staff from INBOX-3696`, wraps cleanly at 390 px, and the own answer has no relay part. `lotar show` ends the answer with `(Relayed by staff from INBOX-3696)`.
+    - **Minor, filed:** DEV-1447. `comment.md` says "the comment's author stays the answerer", but the author is whoever runs the command (`task_questions.rs` `prepare_answer`), and the docs don't say how a relayer makes the answerer the author.
+    - **Not run:** the full suites (they run at merge).
+  job: job-20261217T222149.997Z-137
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab30112c7e3f4c1de95d07a7bca795e4c3781371ae57ac10268400041efd4b96
+- attachment: after-relayed-answer-dark-1440.958b8375c6953aeddc181e747ae6afce.png
+- attachment: after-relayed-answer-dark-1920.284a496a33c4c10bad6bd6c1fee342d3.png
+- attachment: after-relayed-answer-dark-390.b810b0a2470e7080339151ba90fb4783.png
+- attachment: after-relayed-answer-light-1440.5a20d3a9c2566c34810d02110275cf60.png
+- attachment: after-relayed-answer-light-1920.18be8cbc6d2b4a339e7de7303721af17.png
+- attachment: after-relayed-answer-light-390.575ead3155374af165a31f73a7bf247e.png
+- attachment: before-relayed-answer-dark-1440.8b08c097f4a5dd4e3e4ae06298aafb28.png
+- attachment: before-relayed-answer-dark-1920.08a48c242226960f5dfcd3e11513756a.png
+- attachment: before-relayed-answer-dark-390.15144804b1f36b298b3ff176d10472e0.png
+- attachment: before-relayed-answer-light-1440.ef724eee04796a4c27ced60ce2cf25c6.png
+- attachment: before-relayed-answer-light-1920.8b85d2110beb177201990335e78c9666.png
+- attachment: before-relayed-answer-light-390.9193bf78fc69dacf4c837e7e3a92dd54.png
+description: 'Retro STD-1048: STD-989 proposed; the chief of staff and DEV-1360 agreed. DEV-1360''s answer arrived as ''(answered in INBOX-3696)'' and it couldn''t tell how; on STD-989 an agent''s relay of the owner''s words read like his own click. lotar labels a relayed answer with its source, distinct from the owner''s own answer. Staff''s side: STAF-146.'
+tags:
+- ui
+history:
+- at: 2026-12-17T22:10:24.855653+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1360"]}'
+- at: 2026-12-17T22:10:26.140833+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-17T22:15:18.491403+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T22:15:19.581180+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aab30112c7e3f4c1de95d07a7bca795e4c3781371ae57ac10268400041efd4b96
+- at: 2026-12-17T22:21:23.168293+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-17T22:21:23.275459+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-relayed-answer-dark-1440.958b8375c6953aeddc181e747ae6afce.png
+- at: 2026-12-17T22:21:23.358392+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-relayed-answer-dark-1920.284a496a33c4c10bad6bd6c1fee342d3.png
+- at: 2026-12-17T22:21:23.441485+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-relayed-answer-dark-390.b810b0a2470e7080339151ba90fb4783.png
+- at: 2026-12-17T22:21:23.525927+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-relayed-answer-light-1440.5a20d3a9c2566c34810d02110275cf60.png
+- at: 2026-12-17T22:21:23.610960+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-relayed-answer-light-1920.18be8cbc6d2b4a339e7de7303721af17.png
+- at: 2026-12-17T22:21:23.694855+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-relayed-answer-light-390.575ead3155374af165a31f73a7bf247e.png
+- at: 2026-12-17T22:21:23.776468+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-relayed-answer-dark-1440.8b08c097f4a5dd4e3e4ae06298aafb28.png
+- at: 2026-12-17T22:21:23.861682+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-relayed-answer-dark-1920.08a48c242226960f5dfcd3e11513756a.png
+- at: 2026-12-17T22:21:23.937899+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-relayed-answer-dark-390.15144804b1f36b298b3ff176d10472e0.png
+- at: 2026-12-17T22:21:24.018968+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-relayed-answer-light-1440.ef724eee04796a4c27ced60ce2cf25c6.png
+- at: 2026-12-17T22:21:24.097909+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-relayed-answer-light-1920.8b85d2110beb177201990335e78c9666.png
+- at: 2026-12-17T22:21:24.182029+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-relayed-answer-light-390.9193bf78fc69dacf4c837e7e3a92dd54.png
+- at: 2026-12-17T22:21:49.840804+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T22:27:51.124229+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1447"]}'
+- at: 2026-12-17T22:27:59.414152+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-17T22:28:05.490239+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui
+fix_provider: claude

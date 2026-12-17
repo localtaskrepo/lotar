@@ -1,0 +1,27 @@
+title: 'Relayed answers: docs say the author stays the answerer, but the author is whoever runs the command'
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-17T22:27:50.776240+00:00
+modified: 2026-12-17T22:27:51.762157+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1444
+description: |-
+  Found in the review of DEV-1444.
+
+  `docs/help/comment.md` (Questions and answers) says of `--via`/`--relayed-by`: "The comment's author stays the answerer." lotar does nothing to make that so: `prepare_answer` in `crates/lotar-tasks/src/services/task_questions.rs` sets the author from `resolve_current_user_for_project`, so an agent that relays under its own identity becomes the author.
+
+  Fix: say what makes the answerer the author, e.g. "run it as the answerer (`LOTAR_DEFAULT_REPORTER=<them>`)", or say that the author is whoever runs it. STAF-146, the staff side, needs to know which one.
+
+  Done when: comment.md says how a relayer makes the answerer the author, or no longer claims it.
+tags:
+- docs
+history:
+- at: 2026-12-17T22:27:51.762157+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

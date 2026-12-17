@@ -10,6 +10,13 @@ description: Choose meaningful behavior checks and run targeted Rust, UI, or smo
   review job, lint and the tests for what changed (a filter, a file, the touched
   crate); the merge runs the full suites once (DEV-797). Repeat successful
   checks only for subsequent changes, failures, or unresolved risks.
+- Find the tests for what changed: Vue specs are named after their components
+  (`view/__tests__/<Component>.spec.ts`), smoke specs after the surface and page
+  they drive (`smoke/tests/ui.<page>...`, `api.*`, `cli.*`, `mcp.*`). Tests also
+  depend on a change through behaviour: before a targeted run counts as done,
+  grep `view/__tests__`, `smoke/tests` and `crates/*/tests` for the testids,
+  visible text, API field names and error messages the change renames or
+  removes, and run the files that match. The full suites stay at the merge (DEV-1079).
 - For a bug, reproduce its actual symptom with a focused failing test or command
   before fixing when feasible. Minimize inputs, test a falsifiable hypothesis,
   and remove temporary instrumentation. If reproduction is unavailable, state

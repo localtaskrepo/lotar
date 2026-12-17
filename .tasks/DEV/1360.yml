@@ -4,12 +4,18 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-12T19:32:21.051220+00:00
-modified: 2026-12-14T19:15:10.523823+00:00
+modified: 2026-12-17T22:16:05.874597+00:00
 relationships:
   related:
   - DEV-1378
   - DEV-1392
   - DEV-1356
+  - DEV-1441
+  - DEV-1442
+  - DEV-1443
+  - DEV-1444
+  - DEV-1445
+  - DEV-1446
   parent: DEV-1358
 comments:
 - date: 2026-12-12T19:53:53.237525+00:00
@@ -1504,4 +1510,34 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1356"]}'
+- at: 2026-12-17T22:10:18.672819+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1441"]}'
+- at: 2026-12-17T22:10:20.572572+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1442"]}'
+- at: 2026-12-17T22:10:22.586730+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1443"]}'
+- at: 2026-12-17T22:10:24.853863+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1444"]}'
+- at: 2026-12-17T22:10:26.902814+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1445"]}'
+- at: 2026-12-17T22:16:05.874597+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1446"]}'
 fix_provider: antigravity

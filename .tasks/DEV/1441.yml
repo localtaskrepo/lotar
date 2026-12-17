@@ -1,0 +1,108 @@
+title: 'lotar list: text search, or a --search that points to the query syntax'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T22:10:18.193565+00:00
+modified: 2026-12-17T22:17:23.967528+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - standards:STD-1048
+  - DEV-1360
+comments:
+- date: 2026-12-17T22:14:57.919447+00:00
+  author: claude
+  text: |-
+    `lotar list --search '<query>'` (short `-q`) now works: same query as the positional words.
+
+    - Text search already existed: positional words in `lotar list` are the search; `--search` failed only because no such flag existed
+    - `crates/lotar-lib/src/cli/args/task.rs`: `--search/-q`, repeatable, takes hyphen values; `handlers/task/search.rs` adds it to the query
+    - `cli/preprocess.rs`: `--search -status:done` keeps its value (not rerouted to `--query-term`)
+    - `docs/help/list.md` (= `lotar list --help`): example `lotar list --search '"login redirect" -status:done'`, a note that search text matches every status (add `-status:done`), flag table row
+    - Test: `dev231_cli_search_syntax_test::search_flag_takes_the_query`
+    - No overlap with main (`git merge-tree` clean); 25 lines, so no small-diff tag
+  report:
+    commits:
+    - hash: 86db58599
+      what: lotar list --search/-q takes the query; help example
+    checks:
+    - command: cargo nextest run --test integration dev231 preprocess help
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261217T221018.967Z-125
+- date: 2026-12-17T22:17:17.833284+00:00
+  author: claude
+  text: |-
+    Review: passed. `lotar list --search '<query>'` and `-q` work, and `lotar list --help` shows a working example.
+
+    - Read: commit `86db58599`, which changes 5 files. Also read the ticket, STD-1048 and AGENTS.md. None of the files changed on main in the meantime. There's nothing for the UI and no REST shape change. `TaskSearchArgs` is deserialized only by a test, so the new serde field is harmless.
+    - The ticket asks to check whether text search exists. It did: positional words were the search. `--search` now joins those same terms. The help says search text matches every status and shows `-status:done` to leave out finished tickets, which is why Done tickets showed up for the agents.
+    - `preprocess.rs`: a `-status:done` right after `--search`/`-q` stays the flag's value. The test covers this with `--search -status:done` and `--search=-status:done`.
+    - Reran: `cargo nextest run -p lotar-lib --test integration -E 'test(/dev231_cli_search_syntax|task_search_args/)'` passed (7), `cargo nextest run -p lotar-lib preprocess` passed (24), and `rustfmt --check` and `prettier --check` on the changed files passed.
+    - Manual check in a scratch workspace with a debug build: the help example `--search '"login redirect" -status:done'` and `-q -status:done` each found the right ticket.
+    - Not rerun: `npm run lint` (the fix agent ran it), and `npm test` and smoke, which the merge runs.
+    - No findings, no tickets filed.
+  job: job-20261217T221513.361Z-130
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03ae08169fa747a5e369a3900d5abf5f5b306891d5144903fb439327345fcb11
+description: 'Retro STD-1048: the chief of staff proposed; STD-989, DEV-1360 and LOCA-819 agreed. All four guessed `lotar list --search`, which fails; positional queries mixed in Done tickets, so agents grepped .tasks/*/*.yml or filtered JSON. Check whether a text search exists; then make --search work (an alias for the query) or have the error name the query syntax, and put a working example in `lotar list --help`.'
+history:
+- at: 2026-12-17T22:10:18.674577+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1360"]}'
+- at: 2026-12-17T22:10:19.918488+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-17T22:11:15.838378+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T22:11:16.878931+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03ae08169fa747a5e369a3900d5abf5f5b306891d5144903fb439327345fcb11
+- at: 2026-12-17T22:15:12.964918+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T22:17:18.495616+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-17T22:17:23.967528+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+fix_provider: claude

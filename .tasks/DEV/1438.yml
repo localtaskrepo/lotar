@@ -1,16 +1,16 @@
 title: 'A job lotar serve holds in memory starts after its ticket moved to another agent: DEV-566''s stage check covers only the queue file'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T20:43:17.016681+00:00
-modified: 2026-12-17T20:53:46.201520+00:00
+modified: 2026-12-17T21:07:26.424209+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-566
   - DEV-843
+  - DEV-1410
 comments:
 - date: 2026-12-17T20:51:22.128456+00:00
   author: claude
@@ -56,8 +56,44 @@ comments:
     - Not rerun: the "5 of 6 fail without the fix" claim. The code agrees with it: without the cancel, every case stays `queued`.
     - `worktree.ts create`: exit 0. No stray files. No findings, no tickets filed.
   job: job-20261217T205139.888Z-123
+- date: 2026-12-17T21:05:51.817370+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1438` is in `main`.
+
+    - Rebase onto `main` changed nothing (`a1e320ad718f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `a1e320ad718f`: https://github.com/localtaskrepo/lotar/actions/runs/50155240221
+    - Fast-forwarded `main` to `a1e320ad718f`
+    - Amended the pending `.tasks` changes into the merged commit: `6d501ee1bbb9`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 6d501ee1b
+      what: 'DEV-1438 A job lotar serve holds in memory starts after its ticket moved to another agent: DEV-566''s stage check covers only the queue file'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50155240221'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50155240221'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50155240221'
+- date: 2026-12-17T21:07:16.662780+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 6d501ee1bbb904f47f43a1fef3fef21e521a9184
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae53ad04fd027c72ad5e58f13a1cc2f42fb1dd1d5985338b68434e4e577358daa
+releases:
+- 21
 description: |-
   Found by the budget alarm STD-893 (QIS-300 cost 3.1 times its class).
 
@@ -123,5 +159,44 @@ history:
     new: '@merge'
   - field: tags
     old: review-passed
+    new: ''
+- at: 2026-12-17T21:05:52.492295+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-17T21:07:16.265943+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T21:07:16.885004+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T21:07:17.547408+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-17T21:07:19.048358+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T21:07:26.004256+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T21:07:26.424209+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
     new: ''
 fix_provider: claude

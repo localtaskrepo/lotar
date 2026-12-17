@@ -1,0 +1,112 @@
+title: 'Help: one section of rule and job-end gotchas'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T22:10:22.080068+00:00
+modified: 2026-12-17T22:17:32.592115+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - standards:STD-1048
+  - DEV-1360
+  - DEV-701
+comments:
+- date: 2026-12-17T22:15:20.778003+00:00
+  author: claude
+  text: |-
+    Added "Rule and job-end gotchas" to `docs/help/automation.md`, five bullets, after Execution and composition semantics.
+
+    - Covers STD-1048's list: a rule's own change fires no other rule; event rules start an agent only on an assignee change (clear it first, or a `manual` action); `automation run` still checks `when` (gating tag); YAML aliases need their anchor in the same file; job status/assignee changes apply at job end
+    - Each bullet links the detailed section (anchors checked)
+    - Commit `d7f18dd6c`, 10 lines; `git merge-tree` against main clean, nothing new on main in that file; tagged `small-diff`
+    - The README link in standards waits for this merge: STD-1053 (Blocked, `waits`, depends on `lotar:DEV-1443`)
+  report:
+    commits:
+    - hash: d7f18dd6c
+      what: Rule and job-end gotchas section in docs/help/automation.md
+    checks:
+    - command: npx prettier --check docs/help/automation.md
+      result: passed
+    - command: anchor check of the section's three links (grep)
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs-only Markdown change, prettier covers it
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge runs them
+    next: Review, merge; then STD-1053 adds the link in standards' configs/lotar/README.md
+  job: job-20261217T221022.882Z-127
+- date: 2026-12-17T22:17:28.995790+00:00
+  author: claude
+  text: |-
+    Review: passed. Docs-only change in `docs/help/automation.md` (`d7f18dd6c`, 10 lines), five bullets matching the ticket's five items.
+
+    - Checked each claim against the existing help: no-loop and "only `unblocked` fires" (l.652), `manual` action starts a job on an already-assigned ticket (l.719), `lotar assignee --clear` (`assignee.md`), `lotar automation run --select/--dry-run` (l.717), job-end outcome (`agent.md` l.537/551).
+    - The three in-page links (`#execution-and-composition-semantics`, `#running-rules-on-a-schedule`, `agent.md#status-and-assignee-during-a-job`) point to existing headings.
+    - Link from standards' `configs/lotar/README.md` is filed as STD-1053 (waits on this merge), so it is out of scope here.
+    - No code changed; I didn't rerun lint, tests or smoke (merge runs them). No stray files.
+  job: job-20261217T221536.423Z-131
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d8f898c30f6c4e386d4ca396eadfcb7315fb05d9970cc0b8a6e1fd98455a48d
+description: 'Retro STD-1048: STD-989 proposed, DEV-1360 agreed. One short section in docs/help/automation.md, linked from standards'' configs/lotar/README.md: a rule''s own change fires no other rule; a rule starts an agent only when the assignee changes, so it is cleared first (DEV-701); running a rule by hand needs its gating tag; YAML aliases break when a test takes one rule out of the file; a job''s lotar status and assignee changes take effect when the job ends.'
+tags:
+- small-diff
+history:
+- at: 2026-12-17T22:10:22.588469+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1360","DEV-701"]}'
+- at: 2026-12-17T22:10:24.045606+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-17T22:14:18.612911+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T22:14:19.849247+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d8f898c30f6c4e386d4ca396eadfcb7315fb05d9970cc0b8a6e1fd98455a48d
+- at: 2026-12-17T22:15:20.659128+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: small-diff
+- at: 2026-12-17T22:15:36.238729+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light-after-claude'
+- at: 2026-12-17T22:17:29.434320+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, review-passed
+- at: 2026-12-17T22:17:32.592115+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light-after-claude'
+    new: '@merge'
+  - field: tags
+    old: small-diff, review-passed
+    new: small-diff
+fix_provider: claude

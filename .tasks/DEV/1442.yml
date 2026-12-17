@@ -1,0 +1,349 @@
+title: 'lotar comment: link an attachment by name'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T22:10:20.122070+00:00
+modified: 2026-12-17T22:28:04.759791+00:00
+effort: 3.96pt
+relationships:
+  related:
+  - standards:STD-1048
+  - DEV-1360
+comments:
+- date: 2026-12-17T22:19:50.717314+00:00
+  author: claude
+  text: |-
+    Comments and questions now show attachment links; `upload` prints the link to paste.
+
+    - **Cause:** the skill's form `![caption](attachment:<name>)` only worked in descriptions: the Comments tab and open questions (list, board) didn't pass the ticket to the Markdown renderer, so the image was dropped (before shot below).
+    - **UI:** `view/components/task-panel/TaskPanelCommentsTab.vue` and `view/components/OpenQuestion.vue` pass `attachment-task-id`; tests in `view/__tests__/TaskPanelCommentsTab.spec.ts`, `OpenQuestion.spec.ts` (the OpenQuestion one fails without the fix).
+    - **CLI:** `lotar task reference add upload` also prints `Link it in a comment or description: ![name](attachment:<stored>)` (`[..]` for non-images); test in `cli_task_references_test.rs`.
+    - **Docs:** `docs/help/comment.md#attachments`, `docs/help/task.md`.
+    - No overlap with main (`git merge-tree` clean).
+    - Not done: the lotar-workflow skill (standards) could name the form in its ui-tag line too; its question section already does.
+
+    Board question, before and after (light, 1920):
+
+    ![before](attachment:before-board-question-light-1920.5fe4846191f088ee1b8ff90b8ae2c91a.png)
+
+    ![after](attachment:after-board-question-light-1920.999b8b966e19c4e40fbc2ed707e8d355.png)
+
+    All shots (scratch workspace EXA-1; comments panel, list and board question; 36, none byte-identical):
+
+    - before comments: [light 1920](attachment:before-comments-light-1920.b309bda4d65a8eb42c6d194691123bd0.png) [light 1440](attachment:before-comments-light-1440.b8067eb4d0fe7f09f7d408ee09a57bec.png) [light 390](attachment:before-comments-light-390.d6ef067e04702fd64a829641df42009b.png) [dark 1920](attachment:before-comments-dark-1920.3c54637fde23b460bac74ccb07a2365a.png) [dark 1440](attachment:before-comments-dark-1440.384e0a92cb609ee35fcb8a8d0aaf905c.png) [dark 390](attachment:before-comments-dark-390.bd3fdb4d0b79a00a1ceacd5e3afc2624.png)
+    - before list-question: [light 1920](attachment:before-list-question-light-1920.c74355fa28b5d12bb0cde78f55258faf.png) [light 1440](attachment:before-list-question-light-1440.69a21c6891cfa6ebcc72f7129be82967.png) [light 390](attachment:before-list-question-light-390.00553eee92d76f41e5439ea74ededb0d.png) [dark 1920](attachment:before-list-question-dark-1920.e8313f725ec4333ddc3075397a07d5dc.png) [dark 1440](attachment:before-list-question-dark-1440.91df9ed8a326688ba1eea4785e359bfc.png) [dark 390](attachment:before-list-question-dark-390.efccec2ce7bf8d7d612577a065faff46.png)
+    - before board-question: [light 1920](attachment:before-board-question-light-1920.5fe4846191f088ee1b8ff90b8ae2c91a.png) [light 1440](attachment:before-board-question-light-1440.b09ed300f23c6f060494cf8b83ba9882.png) [light 390](attachment:before-board-question-light-390.e67f63f93b60e7bafbe350f669a2314d.png) [dark 1920](attachment:before-board-question-dark-1920.ae891ae3578c7b6b52145505cd7e71cd.png) [dark 1440](attachment:before-board-question-dark-1440.b9f0219c6f81285bffd2bba5a70b33ed.png) [dark 390](attachment:before-board-question-dark-390.34cb1113862ee543c76aa489927fda79.png)
+    - after comments: [light 1920](attachment:after-comments-light-1920.95342586b90387a7d9986f9544124807.png) [light 1440](attachment:after-comments-light-1440.58ec5bacd9963bfb0cd2ed36a2fb2a1c.png) [light 390](attachment:after-comments-light-390.be24b0ba7407602da01abd5f2c5a86a8.png) [dark 1920](attachment:after-comments-dark-1920.191257a4c7c2181c1e8aa6df798c331e.png) [dark 1440](attachment:after-comments-dark-1440.78f1308f21f7ce8d3dc2306c764ed112.png) [dark 390](attachment:after-comments-dark-390.282f0c430de4b5d437da8e183172f1fb.png)
+    - after list-question: [light 1920](attachment:after-list-question-light-1920.7bcc6b913a228975be78c7a46a6e3244.png) [light 1440](attachment:after-list-question-light-1440.ffee50768d8294df3373ccfa87e5269f.png) [light 390](attachment:after-list-question-light-390.66fd1f8e940e0234c570dcf483da3f89.png) [dark 1920](attachment:after-list-question-dark-1920.f9c400b201532af554ca00ff62804d9f.png) [dark 1440](attachment:after-list-question-dark-1440.7f2896025abde099b60f0c0cab9392f7.png) [dark 390](attachment:after-list-question-dark-390.cc8237ab487e05e1a94453ce9bffb4c8.png)
+    - after board-question: [light 1920](attachment:after-board-question-light-1920.999b8b966e19c4e40fbc2ed707e8d355.png) [light 1440](attachment:after-board-question-light-1440.dff74c4efd344209430e351e544540ba.png) [light 390](attachment:after-board-question-light-390.6aefc20463f6bd24f946d29083143370.png) [dark 1920](attachment:after-board-question-dark-1920.a0c8ab307765a6e904bc374296825c54.png) [dark 1440](attachment:after-board-question-dark-1440.286fe4a50111c61c170c3894f0858b64.png) [dark 390](attachment:after-board-question-dark-390.4483833b8afd2243be6976488f8809cd.png)
+  report:
+    commits:
+    - hash: 0585d84e1
+      what: 'DEV-1442 lotar comment: link an attachment by name'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: vitest TaskPanelCommentsTab, OpenQuestion, TaskDetailsComments specs
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(task_reference_upload)'
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it; UI checked by screenshots
+    next: 'review: read the before/after shots, then merge'
+  job: job-20261217T221020.822Z-126
+- date: 2026-12-17T22:27:58.857943+00:00
+  author: claude
+  text: |-
+    Review: passed. Comments, answers, reviews and open questions now show `attachment:` images, and `upload` prints the link to paste.
+
+    - **Read:** `0585d84e1` (only commit on `main..HEAD`, no newer ticket branch), the ticket, comment #1, `AGENTS.md`, recent `main` history of the touched files. The ticket asked for a CLI way *or* docs; the change does both, plus the UI fix that makes the link actually show.
+    - **Tests fail before, pass after:** with `main`'s `OpenQuestion.vue` and `TaskPanelCommentsTab.vue`, both new DEV-1442 specs fail; with the fix, `vitest --config view/vitest.config.ts` on both specs: 11/11 passed.
+    - **CLI:** `cargo nextest run -p lotar-lib --test integration -E 'test(task_reference_upload)'`: 2 passed. On a scratch workspace, `task reference add upload` printed `Link it in a comment or description: ![shot-sample](attachment:shot-sample.<hash>.png)`.
+    - **Formatting:** `rustfmt --check` and `prettier --check` on the changed files: clean.
+    - **UI:** I read the fix agent's 36 before/after shots (the before shots show broken `example-mark` images, the after shots show the picture). My own after shots from a scratch `lotar serve` built from this branch: the board question at 1440 light, the comments panel at 1440 dark and the panel at 390 dark. Both comment images load (`naturalWidth` 1920), and I saw no layout problems.
+    - **Not run:** `npm test`, `npm run smoke`, full `npm run lint` (the merge runs them).
+    - No minor findings. No tickets filed.
+  job: job-20261217T222009.309Z-136
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd7ea398ac5dd38a224b8beb5371164d7bcc41a0f71181709235ba6cfef737e
+- attachment: after-board-question-dark-1440.286fe4a50111c61c170c3894f0858b64.png
+- attachment: after-board-question-dark-1920.a0c8ab307765a6e904bc374296825c54.png
+- attachment: after-board-question-dark-390.4483833b8afd2243be6976488f8809cd.png
+- attachment: after-board-question-light-1440.dff74c4efd344209430e351e544540ba.png
+- attachment: after-board-question-light-1920.999b8b966e19c4e40fbc2ed707e8d355.png
+- attachment: after-board-question-light-390.6aefc20463f6bd24f946d29083143370.png
+- attachment: after-comments-dark-1440.78f1308f21f7ce8d3dc2306c764ed112.png
+- attachment: after-comments-dark-1920.191257a4c7c2181c1e8aa6df798c331e.png
+- attachment: after-comments-dark-390.282f0c430de4b5d437da8e183172f1fb.png
+- attachment: after-comments-light-1440.58ec5bacd9963bfb0cd2ed36a2fb2a1c.png
+- attachment: after-comments-light-1920.95342586b90387a7d9986f9544124807.png
+- attachment: after-comments-light-390.be24b0ba7407602da01abd5f2c5a86a8.png
+- attachment: after-list-question-dark-1440.7f2896025abde099b60f0c0cab9392f7.png
+- attachment: after-list-question-dark-1920.f9c400b201532af554ca00ff62804d9f.png
+- attachment: after-list-question-dark-390.cc8237ab487e05e1a94453ce9bffb4c8.png
+- attachment: after-list-question-light-1440.ffee50768d8294df3373ccfa87e5269f.png
+- attachment: after-list-question-light-1920.7bcc6b913a228975be78c7a46a6e3244.png
+- attachment: after-list-question-light-390.66fd1f8e940e0234c570dcf483da3f89.png
+- attachment: before-board-question-dark-1440.b9f0219c6f81285bffd2bba5a70b33ed.png
+- attachment: before-board-question-dark-1920.ae891ae3578c7b6b52145505cd7e71cd.png
+- attachment: before-board-question-dark-390.34cb1113862ee543c76aa489927fda79.png
+- attachment: before-board-question-light-1440.b09ed300f23c6f060494cf8b83ba9882.png
+- attachment: before-board-question-light-1920.5fe4846191f088ee1b8ff90b8ae2c91a.png
+- attachment: before-board-question-light-390.e67f63f93b60e7bafbe350f669a2314d.png
+- attachment: before-comments-dark-1440.384e0a92cb609ee35fcb8a8d0aaf905c.png
+- attachment: before-comments-dark-1920.3c54637fde23b460bac74ccb07a2365a.png
+- attachment: before-comments-dark-390.bd3fdb4d0b79a00a1ceacd5e3afc2624.png
+- attachment: before-comments-light-1440.b8067eb4d0fe7f09f7d408ee09a57bec.png
+- attachment: before-comments-light-1920.b309bda4d65a8eb42c6d194691123bd0.png
+- attachment: before-comments-light-390.d6ef067e04702fd64a829641df42009b.png
+- attachment: before-list-question-dark-1440.91df9ed8a326688ba1eea4785e359bfc.png
+- attachment: before-list-question-dark-1920.e8313f725ec4333ddc3075397a07d5dc.png
+- attachment: before-list-question-dark-390.efccec2ce7bf8d7d612577a065faff46.png
+- attachment: before-list-question-light-1440.69a21c6891cfa6ebcc72f7129be82967.png
+- attachment: before-list-question-light-1920.c74355fa28b5d12bb0cde78f55258faf.png
+- attachment: before-list-question-light-390.00553eee92d76f41e5439ea74ededb0d.png
+description: 'Retro STD-1048: DEV-1360 proposed; the chief of staff and STD-989 agreed. DEV-1360''s hand-off named uploaded screenshots in backticks (rework-agents-*), and the owner couldn''t open them (''the image links in this thread are not working''). Give lotar comment a way to write an attachment link by name, or document the link form in the lotar-workflow skill.'
+tags:
+- ui
+history:
+- at: 2026-12-17T22:10:20.574331+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1360"]}'
+- at: 2026-12-17T22:10:21.898214+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.96pt
+- at: 2026-12-17T22:12:14.736047+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T22:12:15.843794+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd7ea398ac5dd38a224b8beb5371164d7bcc41a0f71181709235ba6cfef737e
+- at: 2026-12-17T22:19:30.167620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-question-dark-1440.286fe4a50111c61c170c3894f0858b64.png
+- at: 2026-12-17T22:19:30.259389+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-question-dark-1920.a0c8ab307765a6e904bc374296825c54.png
+- at: 2026-12-17T22:19:30.397683+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-question-dark-390.4483833b8afd2243be6976488f8809cd.png
+- at: 2026-12-17T22:19:30.491557+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-question-light-1440.dff74c4efd344209430e351e544540ba.png
+- at: 2026-12-17T22:19:30.585092+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-question-light-1920.999b8b966e19c4e40fbc2ed707e8d355.png
+- at: 2026-12-17T22:19:30.679759+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-board-question-light-390.6aefc20463f6bd24f946d29083143370.png
+- at: 2026-12-17T22:19:30.784984+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-dark-1440.78f1308f21f7ce8d3dc2306c764ed112.png
+- at: 2026-12-17T22:19:30.879241+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-dark-1920.191257a4c7c2181c1e8aa6df798c331e.png
+- at: 2026-12-17T22:19:30.968076+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-dark-390.282f0c430de4b5d437da8e183172f1fb.png
+- at: 2026-12-17T22:19:31.058860+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-light-1440.58ec5bacd9963bfb0cd2ed36a2fb2a1c.png
+- at: 2026-12-17T22:19:31.152410+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-light-1920.95342586b90387a7d9986f9544124807.png
+- at: 2026-12-17T22:19:31.246642+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-comments-light-390.be24b0ba7407602da01abd5f2c5a86a8.png
+- at: 2026-12-17T22:19:31.338359+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-question-dark-1440.7f2896025abde099b60f0c0cab9392f7.png
+- at: 2026-12-17T22:19:31.425389+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-question-dark-1920.f9c400b201532af554ca00ff62804d9f.png
+- at: 2026-12-17T22:19:31.511831+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-question-dark-390.cc8237ab487e05e1a94453ce9bffb4c8.png
+- at: 2026-12-17T22:19:31.600843+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-question-light-1440.ffee50768d8294df3373ccfa87e5269f.png
+- at: 2026-12-17T22:19:31.688371+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-question-light-1920.7bcc6b913a228975be78c7a46a6e3244.png
+- at: 2026-12-17T22:19:31.779221+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:after-list-question-light-390.66fd1f8e940e0234c570dcf483da3f89.png
+- at: 2026-12-17T22:19:31.870630+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-question-dark-1440.b9f0219c6f81285bffd2bba5a70b33ed.png
+- at: 2026-12-17T22:19:31.963696+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-question-dark-1920.ae891ae3578c7b6b52145505cd7e71cd.png
+- at: 2026-12-17T22:19:32.050851+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-question-dark-390.34cb1113862ee543c76aa489927fda79.png
+- at: 2026-12-17T22:19:32.143547+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-question-light-1440.b09ed300f23c6f060494cf8b83ba9882.png
+- at: 2026-12-17T22:19:32.235154+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-question-light-1920.5fe4846191f088ee1b8ff90b8ae2c91a.png
+- at: 2026-12-17T22:19:32.317559+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-board-question-light-390.e67f63f93b60e7bafbe350f669a2314d.png
+- at: 2026-12-17T22:19:32.405063+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-dark-1440.384e0a92cb609ee35fcb8a8d0aaf905c.png
+- at: 2026-12-17T22:19:32.490830+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-dark-1920.3c54637fde23b460bac74ccb07a2365a.png
+- at: 2026-12-17T22:19:32.575499+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-dark-390.bd3fdb4d0b79a00a1ceacd5e3afc2624.png
+- at: 2026-12-17T22:19:32.661502+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-light-1440.b8067eb4d0fe7f09f7d408ee09a57bec.png
+- at: 2026-12-17T22:19:32.753083+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-light-1920.b309bda4d65a8eb42c6d194691123bd0.png
+- at: 2026-12-17T22:19:32.834598+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-comments-light-390.d6ef067e04702fd64a829641df42009b.png
+- at: 2026-12-17T22:19:32.917966+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-question-dark-1440.91df9ed8a326688ba1eea4785e359bfc.png
+- at: 2026-12-17T22:19:33.003773+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-question-dark-1920.e8313f725ec4333ddc3075397a07d5dc.png
+- at: 2026-12-17T22:19:33.090461+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-question-dark-390.efccec2ce7bf8d7d612577a065faff46.png
+- at: 2026-12-17T22:19:33.184311+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-question-light-1440.69a21c6891cfa6ebcc72f7129be82967.png
+- at: 2026-12-17T22:19:33.269679+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-question-light-1920.c74355fa28b5d12bb0cde78f55258faf.png
+- at: 2026-12-17T22:19:33.354141+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:before-list-question-light-390.00553eee92d76f41e5439ea74ededb0d.png
+- at: 2026-12-17T22:19:33.542967+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-17T22:20:09.120988+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T22:27:59.280560+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-17T22:28:04.759791+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui
+fix_provider: claude
