@@ -1,0 +1,26 @@
+title: A new job on a ticket whose merge landed reworked starts from the stale pre-merge branch
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-17T20:39:47.562533+00:00
+modified: 2026-12-17T20:39:48.414797+00:00
+effort: 2.22pt
+description: |-
+  Found by standards STD-914 (budget alarm on QIS-347). The merge agent landed QIS-347 reworked as `20335f9` (lotar's rebase conflicted in `portal/ops/src/jobs.ts`), but `agent/QIS-347` stayed at the pre-merge `e5ffa0c8`. The ticket stayed open for its live step, and the next fix job (a README note, 2026-12-11) reused that worktree and committed on top of `e5ffa0c8`. The review then blocked (QIS-347 #46): the branch carried a duplicate of the landed fix that conflicts with main (QIS-330 changed the same query), and would revert it if resolved the wrong way. That cost one blocking review, one rework job and one more review.
+
+  - `follow_ticket_work` / `unlanded_ticket_branch` (`crates/lotar-agent/src/services/agent_job_service/orphans.rs`) skip branches main supersedes when picking a holder, but never move the ticket branch itself off a superseded tip; with no other holder it stays where it is.
+  - `superseded_removal` (main gained a commit whose subject starts with the ticket ID after the branch's tip) already recognises this case; cleanup uses it only at Done.
+
+  ## Done when
+  - [ ] A job that starts on a ticket whose branch tip main supersedes (as `superseded_removal` says), and that holds no commit made after the landing commit, starts from the main checkout's branch: the ticket branch moves to main, the old tip is kept as `refs/archive/<ticket>/<branch>/<commit>`, and the job log says so.
+  - [ ] A ticket branch with commits made after the landing commit stays where it is, as today (work that isn't saved elsewhere is never dropped); the job log names the superseded commits under it so the agent can rebase them off.
+  - [ ] A reused worktree on that branch is reset only when it has no uncommitted changes; otherwise the job runs as today and the log says why.
+  - [ ] Test: merge lands a ticket reworked (conflicting rebase), the ticket stays open, a new fix job starts at main's commit, not the old tip.
+  - [ ] docs/help/agent.md "Every job starts from the ticket's newest work" names the case.
+history:
+- at: 2026-12-17T20:39:48.414797+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

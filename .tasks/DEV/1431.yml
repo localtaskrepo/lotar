@@ -3,9 +3,8 @@ status: Done
 priority: High
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T18:10:17.476259+00:00
-modified: 2026-12-17T18:31:21.650835+00:00
+modified: 2026-12-17T18:31:29.694444+00:00
 relationships:
   related:
   - DEV-1340
@@ -143,7 +142,6 @@ description: |-
 tags:
 - health
 - recurring-fix
-- live-closing
 custom_fields:
   finding: health:2026-12-17
 history:
@@ -223,4 +221,15 @@ history:
   - field: status
     old: Merging
     new: Done
+- at: 2026-12-17T18:31:28.009808+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T18:31:29.694444+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, recurring-fix, live-closing
+    new: health, recurring-fix
 fix_provider: claude

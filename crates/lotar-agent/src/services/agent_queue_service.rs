@@ -2028,8 +2028,7 @@ fn worker_slot_free(tasks_dir: &Path) -> LoTaRResult<bool> {
 /// Start a job from a taken entry. True when one started: it settles the
 /// entry once its runner launches (DEV-964).
 fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<bool> {
-    if let Some(reason) = entry_ticket_gone(tasks_dir, &entry).or_else(|| entry_ticket_done(tasks_dir, &entry)).or_else(|| entry_ticket_epic(tasks_dir, &entry))
-    {
+    if let Some(reason) = stale_entry_reason(tasks_dir, &entry) {
         drop_stale_entry(tasks_dir, &entry, &reason);
         return Ok(false);
     }
@@ -2038,7 +2037,7 @@ fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<bool> {
     if let Some(fallback) = &entry.fallback {
         AgentJobService::apply_fallback_request(&mut req, fallback);
     }
-    if entry.job_id.is_none() && !crate::services::automation_service::queued_stage_allows_start(tasks_dir, &req) {
+    if entry.job_id.is_none() && crate::services::automation_service::queued_stage_refusal(tasks_dir, &req).is_some() {
         return Ok(false);
     }
     // A prerequisite can reopen while the job waits, and a check that failed
@@ -2052,6 +2051,48 @@ fn start_entry(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<bool> {
     }
     let _ = AgentJobService::start_queued_job(req, tasks_dir, entry)?;
     Ok(true)
+}
+
+/// Why `entry` must not start: its ticket is gone, done or an Epic (DEV-843).
+fn stale_entry_reason(tasks_dir: &Path, entry: &AgentQueueEntry) -> Option<String> {
+    entry_ticket_gone(tasks_dir, entry).or_else(|| entry_ticket_done(tasks_dir, entry)).or_else(|| entry_ticket_epic(tasks_dir, entry))
+}
+
+/// The queue entry a job waiting in `lotar serve`'s memory is checked by
+/// before it starts (DEV-1438): the queue file's entry it came from, else
+/// one for `req` that knows its ticket as it is now.
+pub(crate) fn held_job_entry(tasks_dir: &Path, req: &AgentJobCreateRequest, queued: Option<&AgentQueueEntry>) -> AgentQueueEntry {
+    queued.cloned().unwrap_or_else(|| {
+        let entry = AgentQueueEntry::retry_of(req, None, None);
+        AgentQueueEntry {
+            ticket_created: ticket_created(tasks_dir, &entry.ticket_id),
+            queued_on_done: ticket_done(tasks_dir, &entry.ticket_id).map(|done| done.since),
+            ..entry
+        }
+    })
+}
+
+/// Why a job waiting in `lotar serve`'s memory must not start, with the
+/// queue file's checks of [`start_entry`] (DEV-1438): its ticket is gone,
+/// done or an Epic, carries a blocking review for a merge, or went to
+/// another agent profile than `assignee_at_queue` (DEV-566). The ticket gets
+/// the same comment as for a queue-file entry. `None` starts the job.
+pub(crate) fn held_job_refusal(tasks_dir: &Path, entry: &AgentQueueEntry, req: &AgentJobCreateRequest, assignee_at_queue: Option<&str>) -> Option<String> {
+    if let Some(reason) = stale_entry_reason(tasks_dir, entry) {
+        drop_stale_entry(tasks_dir, entry, &reason);
+        return Some(format!("The queued job left the queue without starting: {reason}."));
+    }
+    // As in the queue file, an entry with its job's ID skips the stage check.
+    if entry.job_id.is_some() {
+        return None;
+    }
+    let task = crate::services::task_service::TaskService::get(&crate::storage::manager::Storage::new(tasks_dir), &entry.ticket_id, None).ok()?;
+    // A job someone started for another profile than the ticket's starts as
+    // asked, unless the ticket moved since or a review blocks its merge.
+    if task.assignee.as_deref() == assignee_at_queue && crate::services::agent_job_service::review_blocks_merge(&task, req.agent.as_deref()).is_none() {
+        return None;
+    }
+    crate::services::automation_service::queued_stage_refusal(tasks_dir, req)
 }
 
 /// When the ticket `ticket_id` (or the one it moved to) was created; `None`

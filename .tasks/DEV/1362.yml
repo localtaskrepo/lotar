@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-12T19:32:27.534077+00:00
-modified: 2026-12-14T18:02:00.270628+00:00
+modified: 2026-12-17T20:46:38.698441+00:00
 relationships:
   blocks:
   - DEV-1380
@@ -19,6 +19,7 @@ relationships:
   - DEV-1388
   - DEV-1391
   - DEV-1392
+  - DEV-1440
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:07:43.466231+00:00
@@ -1876,4 +1877,9 @@ history:
   - field: tags
     old: web-ui, ui, live-closing
     new: web-ui, ui
+- at: 2026-12-17T20:46:38.698441+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1440"]}'
 fix_provider: antigravity

@@ -11,6 +11,7 @@ pub(super) fn process_pending_queue() {
     if JOB_REGISTRY.lock().is_ok_and(|registry| registry.pending_queue.is_empty()) {
         return;
     }
+    cancel_stale_pending_jobs();
     let Some(lock) = crate::services::agent_active_jobs::lock_mac_slots() else {
         return;
     };
@@ -181,6 +182,31 @@ pub(super) fn process_pending_queue() {
             let (prompt, user_prompt) = pending.current_prompt();
             run_job(pending.job_id, pending.runner_kind, pending.profile, pending.tasks_dir, pending.ticket_id, prompt, user_prompt, pending.config);
         });
+    }
+}
+
+/// Cancel the waiting jobs whose ticket moved on while they waited: it is
+/// gone, done or an Epic, carries a blocking review for a merge, or went to
+/// another agent profile, as the queue file's worker drops such entries
+/// (DEV-566, DEV-843, DEV-1438). Their log and the Agents page say why.
+fn cancel_stale_pending_jobs() {
+    let waiting: Vec<String> =
+        JOB_REGISTRY.lock().map(|registry| registry.pending_queue.iter().map(|pending| pending.job_id.clone()).collect()).unwrap_or_default();
+    for job_id in waiting {
+        // A cancel starts the next jobs and checks them first: this one may
+        // be gone meanwhile.
+        let Some((tasks_dir, entry, req, assignee_at_queue)) = JOB_REGISTRY.lock().ok().and_then(|registry| {
+            let pending = registry.pending_queue.iter().find(|pending| pending.job_id == job_id)?;
+            let req = registry.jobs.get(&job_id).and_then(|state| state.request.clone()).unwrap_or_else(|| pending.queued_as.request());
+            Some((pending.tasks_dir.clone(), pending.queued_as.clone(), req, pending.assignee_at_queue.clone()))
+        }) else {
+            continue;
+        };
+        let Some(reason) = crate::services::agent_queue_service::held_job_refusal(&tasks_dir, &entry, &req, assignee_at_queue.as_deref()) else {
+            continue;
+        };
+        update_job(&job_id, |state| state.record.last_message = Some(reason.clone()));
+        let _ = AgentJobService::cancel_job(&job_id);
     }
 }
 

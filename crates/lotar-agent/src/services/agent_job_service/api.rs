@@ -268,6 +268,11 @@ impl AgentJobService {
             (author, fallback) => author.or(fallback),
         };
         let queue_entry = queued.clone();
+        let queued_as = crate::services::agent_queue_service::held_job_entry(
+            tasks_dir,
+            &AgentJobCreateRequest { ticket_id: ticket_id.clone(), ..req.clone() },
+            queued.as_ref(),
+        );
         let (commit_retry, carried_outcome) = queued.map(|entry| (entry.commit_retry, entry.carried_outcome)).unwrap_or_default();
         let inputs = PromptInputs { tasks_dir, config: &config, profile: &profile, runner_kind, agent: req.agent.as_deref(), job_id: &job_id, is_merge_job };
         let (prompt, user_prompt) = inputs.build(&task, request)?;
@@ -459,6 +464,8 @@ impl AgentJobService {
                     config: config.clone(),
                     is_merge_job,
                     scope,
+                    queued_as,
+                    assignee_at_queue: task.assignee.clone(),
                 });
                 crate::services::agent_active_jobs::register_queued(tasks_dir, &job_id, &ticket_id);
             } else {

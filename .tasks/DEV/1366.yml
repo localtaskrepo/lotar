@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-12T20:10:57.244302+00:00
-modified: 2026-12-13T08:16:46.743685+00:00
+modified: 2026-12-17T20:44:35.676924+00:00
 relationships:
   blocks:
   - DEV-1374
@@ -13,6 +13,7 @@ relationships:
   - DEV-1374
   - DEV-1379
   - DEV-1347
+  - DEV-1439
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:35:34.724013+00:00
@@ -587,3 +588,8 @@ history:
   - field: tags
     old: web-ui, perf, live-closing
     new: web-ui, perf
+- at: 2026-12-17T20:44:35.676924+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1439"]}'

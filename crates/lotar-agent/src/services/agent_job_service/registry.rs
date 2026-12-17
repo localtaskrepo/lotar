@@ -205,6 +205,11 @@ pub(super) struct PendingJob {
     pub(super) config: ResolvedConfig,
     pub(super) is_merge_job: bool,
     pub(super) scope: JobScope,
+    /// What the start checks the ticket against, as the queue file's
+    /// worker does (DEV-1438): the entry, and the ticket's assignee when
+    /// the job was queued.
+    pub(super) queued_as: AgentQueueEntry,
+    pub(super) assignee_at_queue: Option<String>,
 }
 
 impl PendingJob {

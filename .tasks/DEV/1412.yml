@@ -1,11 +1,11 @@
 title: 'Release channels: automatic next prereleases for this Mac, weekly stable for users'
-status: HelpNeeded
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: mallox
+assignee: '@review-after-claude'
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-17T18:14:36.197232+00:00
+modified: 2026-12-17T20:11:28.372179+00:00
 relationships:
   depends_on:
   - standards:STD-1007
@@ -16,6 +16,8 @@ relationships:
   - DEV-1414
   - DEV-1415
   - DEV-1432
+  - DEV-1435
+  - DEV-1436
   related:
   - DEV-1410
   - DEV-1414
@@ -26,6 +28,9 @@ relationships:
   - DEV-1386
   - DEV-1340
   - DEV-1431
+  - DEV-1435
+  - DEV-1433
+  - DEV-1436
 comments:
 - date: 2026-12-15T20:51:08.746062+00:00
   author: claude
@@ -631,6 +636,163 @@ comments:
         status: WontDo
         assignee: ''
     recommended: land
+- date: 2026-12-17T18:43:29.928719+00:00
+  author: mallox
+  text: |-
+    Answer: land (Land it, an agent files the remaining findings as follow-up tickets)
+
+    (answered in INBOX-3892)
+  answer:
+    to: 2026-12-17T02:49:22.656594+00:00
+    choice:
+    - land
+    note: (answered in INBOX-3892)
+- date: 2026-12-17T18:44:18.781146+00:00
+  author: claude
+  text: |-
+    "Land" answer (comment #28) done: the one open review finding is filed as [DEV-1435](https://lotar.pyxzl.net/task/DEV-1435); the branch goes to the merge unchanged.
+
+    - Finding (comment #26) reproduced: `pgrep -f 'lotar serve'` finds neither service, both run as `lotar --tasks-dir … serve`.
+    - DEV-1435 depends on DEV-1412 (the skill lands with this merge), blocks DEV-1410 (the weekly promotion needs the soak check); Blocked + `waits` until the merge.
+    - Overlap with main: `git merge-tree` clean; main touched `.tasks/DEV/automation.yml` (DEV-1433, `788b5159f`) without conflict.
+  report:
+    commits:
+    - hash: c42cf39cf
+      what: release channels (unchanged, as reviewed)
+    checks:
+    - command: pgrep -d, -f 'lotar serve' (review finding repro)
+      result: failed
+      reason: exit 1, no PID; launchd PIDs 41062/41041 run as 'lotar --tasks-dir … serve'
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: tests
+      result: not_run
+      reason: no file changed in this job
+    next: Merge c42cf39cf; DEV-1435 fixes the soak check before DEV-1410 promotes
+  job: job-20261217T184330.156Z-119
+- date: 2026-12-17T18:44:36.785478+00:00
+  author: claude
+  text: |-
+    This "land" answer (INBOX-3892, comment #28) is the one comment #29 already acted on: nothing new to do.
+
+    - Follow-up [DEV-1435](https://lotar.pyxzl.net/task/DEV-1435) filed for the soak-check finding; tag `follow-ups-filed` set.
+    - Branch unchanged at `c42cf39cf`; next: review on the main goal, then the merge.
+  job: job-20261217T184330.156Z-119
+- date: 2026-12-17T18:46:52.040456+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `c42cf39cf` against `main` at `788b5159f`, the touched-file history, the related rollout tickets and the owner’s weekly stable and land decisions. The merge tree is clean.
+    - `next.yml` tags a QA-green commit carrying the next Cargo version and dispatches `release.yml`. The release builds report the tag and update `lotar-next`. Stable Homebrew, the default install scripts and npm `latest` remain stable-only, as required by comment #17.
+    - Verified the next-aware live check and hourly upgrade in STD-1002 and the service path in LOCA-1217. DEV-1414 and the After-the-install list cover the hosted rollout. DEV-1435 gates the first weekly promotion in DEV-1410 under the owner’s land decision.
+    - Lint, 77 release tests, 37 targeted Rust tests and workflow lint passed. Filed DEV-1436 for the npm wait that turns historical stable reruns red after `latest` advances.
+  report:
+    commits:
+    - hash: c42cf39cf
+      what: reviewed release channels against main 788b5159f
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run test:release
+      result: passed
+      reason: 77 tests
+    - command: cargo nextest run --cargo-profile dev --retries 0 (release, serve, task index filters)
+      result: passed
+      reason: 37 tests
+    - command: actionlint (next, release, ci, homebrew-verify)
+      result: passed
+    - command: git diff --check and git merge-tree --write-tree main HEAD
+      result: passed
+    - command: Historical stable npm rerun (stubbed registry)
+      result: failed
+      reason: reproduced DEV-1436
+    - command: Full test and smoke suites
+      result: not_run
+      reason: merge gates
+    - command: Hosted prerelease, Homebrew cutover, live ticket and stable promotion
+      result: not_run
+      reason: need merge and a published build
+    next: Merge through the normal gates. Verify the first hosted build in DEV-1414 and complete DEV-1412’s After-the-install list. DEV-1435 precedes the DEV-1410 promotion.
+  job: job-20261217T184448.231Z-120
+- date: 2026-12-17T19:00:49.099903+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/50130192280 failed on `2c69a05330d0`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 50130192280 --log-failed`):\n```\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2473892Z ^[[1m^[[91merror[cache-poisoning]^[[0m^[[1m: runtime artifacts potentially vulnerable to a cache poisoning attack^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2474436Z    ^[[1m^[[94m--> ^[[0m.github/workflows/ci.yml:609:7\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2474739Z     ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2475005Z ^[[1m^[[94m  3^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m/^[[0m on:\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2475335Z ^[[1m^[[94m  4^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m   push:\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2475803Z ^[[1m^[[94m  5^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m     # merge/<ticket>: lotar's merge checks a rebased branch here before it\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2476381Z ^[[1m^[[94m  6^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m     # lands it on main, and deletes the branch after (agent.merge.ci, DEV-1079).\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2476798Z ^[[1m^[[94m...^[[0m   ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2477195Z ^[[1m^[[94m 12^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m # Read-only token: these jobs only check out and test (DEV-291).\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2477976Z     ^[[1m^[[94m|^[[0m ^[[1m^[[94m|________________________________________________________________-^[[0m ^[[1m^[[94mgenerally used when publishing artifacts generated at runtime^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2478467Z ^[[1m^[[94m...^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2478923Z ^[[1m^[[94m609^[[0m ^[[1m^[[94m|^[[0m         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2479595Z     ^[[1m^[[94m|^[[0m         ^[[1m^[[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[[0m ^[[1m^[[91momitting `package-manager-cache` enables caching^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2480007Z ^[[1m^[[94m...^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2480289Z ^[[1m^[[94m612^[[0m ^[[1m^[[94m|^[[0m           cache: npm\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2480699Z     ^[[1m^[[94m|^[[0m           ^[[1m^[[94m----------^[[0m ^[[1m^[[94menables caching explicitly here^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2481035Z     ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2481336Z     ^[[1m^[[94m= ^[[0m^[[1mnote^[[0m: audit confidence → Low\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2481800Z     ^[[1m^[[94m= ^[[0m^[[1mhelp^[[0m: audit documentation → ^[[32mhttps://docs.zizmor.sh/audits/#cache-poisoning^[[39m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2482098Z \nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2482433Z ^[[1m^[[91merror[cache-poisoning]^[[0m^[[1m: runtime artifacts potentially vulnerable to a cache poisoning attack^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2482916Z    ^[[1m^[[94m--> ^[[0m.github/workflows/ci.yml:820:7\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2483198Z     ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2483478Z ^[[1m^[[94m  3^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m/^[[0m on:\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2483790Z ^[[1m^[[94m  4^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m   push:\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2484235Z ^[[1m^[[94m  5^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m     # merge/<ticket>: lotar's merge checks a rebased branch here before it\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2484824Z ^[[1m^[[94m  6^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m     # lands it on main, and deletes the branch after (agent.merge.ci, DEV-1079).\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2485253Z ^[[1m^[[94m...^[[0m   ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2485675Z ^[[1m^[[94m 12^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m # Read-only token: these jobs only check out and test (DEV-291).\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2486303Z     ^[[1m^[[94m|^[[0m ^[[1m^[[94m|________________________________________________________________-^[[0m ^[[1m^[[94mgenerally used when publishing artifacts generated at runtime^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2486850Z ^[[1m^[[94m...^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2487273Z ^[[1m^[[94m820^[[0m ^[[1m^[[94m|^[[0m         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2487990Z     ^[[1m^[[94m|^[[0m         ^[[1m^[[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[[0m ^[[1m^[[91momitting `lookup-only` enables caching^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2488434Z     ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2488715Z     ^[[1m^[[94m= ^[[0m^[[1mnote^[[0m: audit confidence → Low\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2489055Z     ^[[1m^[[94m= ^[[0m^[[1mnote^[[0m: this finding has an auto-fix\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2489551Z     ^[[1m^[[94m= ^[[0m^[[1mhelp^[[0m: audit documentation → ^[[32mhttps://docs.zizmor.sh/audits/#cache-poisoning^[[39m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2489858Z \nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2490144Z ^[[1m^[[91merror[cache-poisoning]^[[0m^[[1m: runtime artifacts potentially vulnerable to a cache poisoning attack^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2490677Z    ^[[1m^[[94m--> ^[[0m.github/workflows/ci.yml:834:7\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2491054Z     ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2491357Z ^[[1m^[[94m  3^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m/^[[0m on:\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2491713Z ^[[1m^[[94m  4^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m   push:\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2492180Z ^[[1m^[[94m  5^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m     # merge/<ticket>: lotar's merge checks a rebased branch here before it\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2492765Z ^[[1m^[[94m  6^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m     # lands it on main, and deletes the branch after (agent.merge.ci, DEV-1079).\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2493189Z ^[[1m^[[94m...^[[0m   ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2493602Z ^[[1m^[[94m 12^[[0m ^[[1m^[[94m|^[[0m ^[[1m^[[94m|^[[0m # Read-only token: these jobs only check out and test (DEV-291).\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2494264Z     ^[[1m^[[94m|^[[0m ^[[1m^[[94m|________________________________________________________________-^[[0m ^[[1m^[[94mgenerally used when publishing artifacts generated at runtime^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2494767Z ^[[1m^[[94m...^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2495201Z ^[[1m^[[94m834^[[0m ^[[1m^[[94m|^[[0m         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2495854Z     ^[[1m^[[94m|^[[0m         ^[[1m^[[91m^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^[[0m ^[[1m^[[91momitting `package-manager-cache` enables caching^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2496279Z ^[[1m^[[94m...^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2496582Z ^[[1m^[[94m837^[[0m ^[[1m^[[94m|^[[0m           cache: npm\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2496981Z     ^[[1m^[[94m|^[[0m           ^[[1m^[[94m----------^[[0m ^[[1m^[[94menables caching explicitly here^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2497326Z     ^[[1m^[[94m|^[[0m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2497721Z     ^[[1m^[[94m= ^[[0m^[[1mnote^[[0m: audit confidence → Low\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2498246Z     ^[[1m^[[94m= ^[[0m^[[1mhelp^[[0m: audit documentation → ^[[32mhttps://docs.zizmor.sh/audits/#cache-poisoning^[[39m\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2498541Z \nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2499017Z ^[[32m63^[[39m findings (^[[1m^[[93m6^[[39m ignored, ^[[93m47^[[39m suppressed, ^[[91m4^[[39m unsafe fixes^[[0m): ^[[35m0^[[39m informational, ^[[36m0^[[39m low, ^[[33m0^[[39m medium, ^[[31m10^[[39m high\nWorkflow Lint\tRun zizmor\t2026-12-17T19:00:38.2507028Z ##[error]Process completed with exit code 14.\n```.\n\n- Rebased `agent/DEV-1412` onto `main` (`788b5159f123`): `2c69a05330d0`"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50130192280'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50130192280'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50130192280'
+    next: The merge agent takes over in a new session
+- date: 2026-12-17T19:01:15.871249+00:00
+  author: claude
+  text: |-
+    Merge stopped: the branch's `ci.yml` change fails zizmor's workflow lint; main passes.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/50130192280 on `2c69a05330d0` (rebased onto `788b5159f`, no conflicts) fails `Workflow Lint` → `Run zizmor`: 3 `cache-poisoning` errors at `.github/workflows/ci.yml:609`, `:820`, `:834` (`setup-node` with `cache: npm`, `Swatinem/rust-cache`).
+    - Cause: the branch adds `'release/**'` to `ci.yml`'s push branches. zizmor treats a workflow triggered by release branches as publishing, so the caches in its jobs become errors.
+    - Main at `788b5159f` is green: https://github.com/localtaskrepo/lotar/actions/runs/50127034722
+    - Fix options: drop `release/**` and run Quality Assurance for patch branches another way (e.g. `workflow_dispatch`, `docs/release-guide.md:91` to match), or turn the caches off for those jobs the way `release.yml:167` does. No suppression (AGENTS.md).
+    - `merge/DEV-1412` is already deleted on origin; nothing landed.
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: zizmor cache-poisoning in ci.yml, run https://github.com/localtaskrepo/lotar/actions/runs/50130192280
+    - command: npm run -s test:agent
+      result: not_run
+      reason: same CI run failed at workflow lint
+    - command: npm run -s smoke
+      result: not_run
+      reason: same CI run failed at workflow lint
+    next: 'Fix agent: make ci.yml pass zizmor cache-poisoning with the release/** trigger, or drop the trigger'
+  job: job-20261217T184702.620Z-121
+- date: 2026-12-17T19:40:17.862851+00:00
+  author: claude
+  text: |-
+    Merge failure fixed: `ci.yml` passes zizmor again; patch branches start Quality Assurance by hand.
+
+    - Cause (comment #33): the `release/**` push trigger made zizmor count `ci.yml` as publishing, so its npm and Rust caches were `cache-poisoning` errors.
+    - Fix: dropped `release/**` and added `workflow_dispatch` to `.github/workflows/ci.yml`. A dispatch finds no earlier push run to diff from, so it runs every job. `release.yml` still requires a green `ci.yml` run on the tagged commit, whatever started that run.
+    - Docs: `docs/release-guide.md` and `.github/skills/release/SKILL.md` now say to run `gh workflow run ci.yml --ref release/X.Y`, then tag once that run is green.
+    - Amended into one commit, `5399cc416`, on main `788b5159f`. `git merge-tree` against main is clean.
+  report:
+    commits:
+    - hash: 5399cc416
+      what: release channels; ci.yml starts patch-branch QA by dispatch, not a release/** push trigger
+    dropped:
+    - hash: 2c69a0533
+      what: amended into 5399cc416 (one commit per feature)
+    checks:
+    - command: uvx zizmor@1.33.1 --offline .github/workflows
+      result: passed
+      reason: no findings; the old ci.yml reproduces the cache-poisoning errors
+    - command: actionlint .github/workflows/ci.yml
+      result: passed
+    - command: npm run -s lint:agent
+      result: passed
+    - command: npm run -s test:release
+      result: passed
+      reason: 77 tests
+    - command: cargo nextest run --cargo-profile dev --retries 0 -E 'test(/workflow/)'
+      result: passed
+      reason: 7 tests
+    - command: npm run -s test:agent, npm run -s smoke
+      result: not_run
+      reason: merge gates
+    next: Review, then the merge reruns CI on the merge branch
+  job: job-20261217T193815.349Z-1
+- date: 2026-12-17T20:11:28.372179+00:00
+  author: claude
+  text: 'Stalled since 2026-12-17T19:40Z with no lotar job: the live check restarted the review on its assigned provider (lotar rule "Stalled: restart the pinned review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1f07c533453e33033e934a1d5a8357ced1dc70ae9bb004c31243b625e590a
@@ -639,6 +801,7 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae8296740a79df94774911138adedd0c1aff6fa554b2cfa4e7bb97aaa732c0010
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41de4cfc29ad571ee001f9dc453ec634efb23589da5aa7f8a3fa3fd8f17eca2d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40cf8cccbfce4732f4fd22c9cf0ddc8df454551f747a1cfc212d3ff33c5a06c8
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1cc50fe1a92ab846c253f72550e0736c09d0de1283b4909ed9c035a9d898ee82
 releases:
 - 21
 description: |-
@@ -668,12 +831,8 @@ description: |-
   - [ ] Switch this Mac from `lotar` to `lotar-next` (owner OK given 2026-12-15 with the decision above).
   - [ ] A merged ticket with After-the-install checks goes Done on a next build, with no stable release.
 tags:
-- review-returned
-- review-returned-twice
-- review-returned-thrice
-- fix-retried
-- follow-ups-filed
 - automation-limit-reached
+- live-pending
 history:
 - at: 2026-12-15T20:40:55.193798+00:00
   actor: mallox
@@ -1084,4 +1243,92 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1431"]}'
+- at: 2026-12-17T18:43:29.954764+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-17T18:43:36.635770+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-17T18:43:37.962944+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1cc50fe1a92ab846c253f72550e0736c09d0de1283b4909ed9c035a9d898ee82
+- at: 2026-12-17T18:43:58.472538+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1435"]}'
+- at: 2026-12-17T18:44:08.753313+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1435"]}'
+- at: 2026-12-17T18:44:18.968777+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1433"]}'
+- at: 2026-12-17T18:44:48.020675+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T18:46:36.940159+00:00
+  actor: codex
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1436"],"related":["DEV-1436"]}'
+- at: 2026-12-17T18:46:56.421913+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached, review-passed
+- at: 2026-12-17T18:47:02.233247+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached, review-passed
+    new: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached
+- at: 2026-12-17T19:01:23.655503+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: review-returned, review-returned-twice, review-returned-thrice, fix-retried, follow-ups-filed, automation-limit-reached
+    new: automation-limit-reached, live-pending
+- at: 2026-12-17T19:01:23.764638+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-17T19:40:30.172964+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
 fix_provider: claude

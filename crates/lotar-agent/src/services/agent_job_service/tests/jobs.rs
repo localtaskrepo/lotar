@@ -1276,3 +1276,130 @@ fn the_queue_watch_backs_off_while_nothing_starts_and_returns_once_the_queue_mov
     assert_eq!(seen, [1000, 2000, 4000, 5000, 5000, 5000]);
     assert_eq!(next_queue_watch_interval(interval, true), QUEUE_WATCH_INTERVAL);
 }
+
+/// DEV-1438: a job waiting in this process's queue, held here by the
+/// memory gate, on ticket AJB-1 written as `ticket(assignee, extra)` says.
+struct HeldJobTicket {
+    _tmp: tempfile::TempDir,
+    tasks_dir: std::path::PathBuf,
+}
+
+impl HeldJobTicket {
+    fn new() -> Self {
+        let tmp = tempfile::tempdir().unwrap();
+        let tasks_dir = tmp.path().join("main").join(".tasks");
+        std::fs::create_dir_all(tasks_dir.join("AJB")).unwrap();
+        std::fs::write(
+            crate::utils::paths::global_config_path(&tasks_dir),
+            "default:\n  project: AJB\nagent:\n  memory_gate:\n    enabled: true\n  worktree:\n    enabled: true\nagents:\n  fix:\n    runner: command\n    command: 'true'\n  review:\n    runner: command\n    command: 'true'\n  merge:\n    runner: command\n    command: 'true'\n",
+        )
+        .unwrap();
+        // SAFETY: test-local overrides (nextest runs each test in its own
+        // process): the queue directory, trusted profiles.
+        unsafe {
+            std::env::set_var("LOTAR_AGENT_QUEUE_DIR", tmp.path().join("queue"));
+            std::env::set_var(crate::config::trust::TRUST_ALL_ENV, "1");
+        }
+        crate::services::memory_gate::hold_for_test("macOS reports memory pressure warn");
+        Self { _tmp: tmp, tasks_dir }
+    }
+
+    fn ticket(&self, assignee: &str, extra: &str) {
+        std::fs::write(
+            self.tasks_dir.join("AJB/1.yml"),
+            format!("title: t\nstatus: InProgress\npriority: Medium\ntype: Feature\nassignee: '{assignee}'\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n{extra}"),
+        )
+        .unwrap();
+    }
+
+    fn queue(&self, agent: &str) -> String {
+        let request = AgentJobCreateRequest { agent: Some(agent.to_string()), runner: None, ..dev56_job_request("AJB-1") };
+        let job = AgentJobService::start_job_with_tasks_dir(request, &self.tasks_dir).unwrap();
+        assert_eq!(job.status, "queued");
+        job.id
+    }
+
+    fn last_comment(&self) -> Option<String> {
+        TaskService::get(&Storage::new(&self.tasks_dir), "AJB-1", None).ok()?.comments.last().map(|comment| comment.text.clone())
+    }
+
+    /// The job's status after the queue looked at it, and why it ended.
+    fn after_a_look(job: &str) -> (String, Option<String>) {
+        process_pending_queue();
+        let job = AgentJobService::get_job(job).unwrap();
+        (job.status, job.summary)
+    }
+}
+
+#[test]
+fn a_held_job_does_not_start_once_its_ticket_went_to_another_agent() {
+    let held = HeldJobTicket::new();
+    held.ticket("@review", "");
+    let job = held.queue("review");
+    assert_eq!(HeldJobTicket::after_a_look(&job).0, "queued", "still its stage");
+    held.ticket("@merge", "");
+    let message = "The queued @review job didn't start: AJB-1 is assigned to @merge now.";
+    assert_eq!(HeldJobTicket::after_a_look(&job), ("cancelled".to_string(), Some(message.to_string())));
+    assert_eq!(held.last_comment().as_deref(), Some(message));
+    assert!(!AgentJobService::has_active_job("AJB-1"), "it no longer counts as queued");
+}
+
+#[test]
+fn a_held_job_someone_started_for_another_profile_waits_while_the_ticket_stays() {
+    let held = HeldJobTicket::new();
+    held.ticket("@fix", "");
+    let job = held.queue("review");
+    assert_eq!(HeldJobTicket::after_a_look(&job).0, "queued");
+    assert_eq!(held.last_comment(), None);
+}
+
+#[test]
+fn a_held_merge_does_not_start_once_a_review_blocks_it() {
+    let held = HeldJobTicket::new();
+    held.ticket("@merge", "");
+    let job = held.queue("merge");
+    held.ticket("@merge", "tags: [review-blocked]\n");
+    let message = "The @merge job didn't start: AJB-1 carries tag review-blocked, and no rework has removed it.";
+    assert_eq!(HeldJobTicket::after_a_look(&job), ("cancelled".to_string(), Some(message.to_string())));
+    assert_eq!(held.last_comment().as_deref(), Some(message));
+}
+
+#[test]
+fn a_held_job_does_not_start_once_its_ticket_is_gone() {
+    let held = HeldJobTicket::new();
+    held.ticket("@fix", "");
+    let job = held.queue("fix");
+    std::fs::remove_file(held.tasks_dir.join("AJB/1.yml")).unwrap();
+    let (status, summary) = HeldJobTicket::after_a_look(&job);
+    assert_eq!((status.as_str(), summary.as_deref()), ("cancelled", Some("The queued job left the queue without starting: AJB-1 no longer exists.")));
+}
+
+#[test]
+fn a_held_job_does_not_start_once_its_ticket_is_done() {
+    let held = HeldJobTicket::new();
+    held.ticket("@fix", "");
+    let job = held.queue("fix");
+    std::fs::write(
+        held.tasks_dir.join("AJB/1.yml"),
+        "title: t\nstatus: Done\npriority: Medium\ntype: Feature\nassignee: '@fix'\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+    )
+    .unwrap();
+    let (status, summary) = HeldJobTicket::after_a_look(&job);
+    assert_eq!((status.as_str(), summary.as_deref()), ("cancelled", Some("The queued job left the queue without starting: AJB-1 went Done while it waited.")));
+    assert_eq!(held.last_comment().as_deref(), Some("The queued @fix job left the queue without starting: AJB-1 went Done while it waited."));
+}
+
+#[test]
+fn a_held_job_does_not_start_once_its_ticket_is_an_epic() {
+    let held = HeldJobTicket::new();
+    held.ticket("@fix", "");
+    let job = held.queue("fix");
+    std::fs::write(
+        held.tasks_dir.join("AJB/1.yml"),
+        "title: t\nstatus: InProgress\npriority: Medium\ntype: Epic\nassignee: '@fix'\ncreated: 2026-01-01T00:00:00Z\nmodified: 2026-01-01T00:00:00Z\n",
+    )
+    .unwrap();
+    let (status, summary) = HeldJobTicket::after_a_look(&job);
+    assert_eq!(status, "cancelled");
+    assert!(summary.unwrap().contains("AJB-1 is an Epic"));
+}

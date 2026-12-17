@@ -1,0 +1,50 @@
+title: 'Fix and review jobs don''t run the existing tests their change breaks: 5 merges in 2 days stopped on CI'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-17T20:46:37.989209+00:00
+modified: 2026-12-17T20:46:39.321772+00:00
+effort: 4.03pt
+relationships:
+  related:
+  - DEV-1357
+  - DEV-1362
+  - DEV-1363
+  - DEV-1364
+  - DEV-1365
+  - DEV-797
+description: |-
+  Found by standards STD-966 (budget alarm on DEV-1363).
+
+  Fix and review jobs run "lint and the tests for what changed" (AGENTS.md, `.github/skills/testing-strategy/SKILL.md`). Nothing tells them how to find the existing tests that exercise the code they change, so they run the spec they edited and miss the others. The merge's CI then fails, and each miss costs a merge, a fix and a review job (about $1-2 and hours):
+
+  - DEV-1363 merge 1: `smoke/tests/ui.filter-autocomplete.smoke.spec.ts` (it reads `/api/tasks/list` requests; the branch changed when the list sends them).
+  - DEV-1363 merge 2: `smoke/tests/ui.live-update-requests.smoke.spec.ts` (DEV-1365's spec for the same `useTaskStore.ts`). Fix #18 and review #19 ran 4 other smoke specs, not this one.
+  - DEV-1364: `smoke/tests/ui.advanced.smoke.spec.ts` waits for `/api/tasks/list` on Insights; the branch moved Insights to `/api/insights` and updated only `ui.insights` and `perf.budgets`.
+  - DEV-1362: `view/__tests__/TaskTable.spec.ts` and `Calendar.spec.ts` (they import `useAgentActivity.ts`, which the branch changed), and `perf.budgets` (a new request on the releases page).
+  - DEV-1357: `smoke/tests/ui.agent-jobs.smoke.spec.ts` (uses the fake agent `smoke/helpers/acp-agent.mjs`; the branch changed how `session.rs` judges a turn).
+
+  The rule "a rule missed twice becomes a check" (standards AGENTS.md) applies: a command, not more prose.
+
+  ## Done when
+
+  - [ ] One command (an npm script) takes the branch's changes against main and runs the existing tests that exercise them: the UI unit specs that import a changed file (for example `vitest related`), and the smoke specs that reach the changed code (a changed page's route, an API path a changed file serves or calls, a changed smoke helper). It prints which specs it picked and why.
+  - [ ] On the five cases above it picks the failing spec: replayed on the branch commits before each fix (DEV-1363 `da7646770` and `f38fd7ea7`, DEV-1364, DEV-1362, DEV-1357), or by a test with their changed files. A case it can't map is named in this ticket's hand-off.
+  - [ ] A changed file it can't map to any spec is listed as unmapped in the output, not skipped silently.
+  - [ ] `perf.budgets.smoke.spec.ts` is picked for any change under `view/` or the HTTP routes (budgets count requests per page).
+  - [ ] testing-strategy and AGENTS.md "Verification and contracts" tell fix, rework and review jobs to run it before hand-off; the merge still runs the full suites once (DEV-797).
+  - [ ] The run time stays a targeted run's: on DEV-1363's diff it runs a handful of specs, not the suite.
+tags:
+- agents
+history:
+- at: 2026-12-17T20:46:38.705024+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1357","DEV-1362","DEV-1363","DEV-1364","DEV-1365","DEV-797"]}'
+- at: 2026-12-17T20:46:39.321772+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 4.03pt

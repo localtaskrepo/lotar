@@ -1,11 +1,10 @@
 title: 'DEV automation.yml lacks the shared rule ''Live tag stays'': agents removed live-pending by hand'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T18:18:00.204178+00:00
-modified: 2026-12-17T18:31:09.838876+00:00
+modified: 2026-12-17T18:44:18.970180+00:00
 relationships:
   blocks:
   - DEV-1434
@@ -16,6 +15,7 @@ relationships:
   - DEV-1434
   - DEV-530
   - DEV-926
+  - DEV-1412
 comments:
 - date: 2026-12-17T18:20:01.098954+00:00
   author: claude
@@ -91,6 +91,40 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50124891474, on `d3ac548870e2` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-17T18:31:53.302732+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `788b5159f`.
+
+    - LoTaR had already fast-forwarded `main` and run `lotar trust`. It stopped only because ticket files in the main checkout had uncommitted changes (`.tasks/DEV/1311.yml`, later also `1431.yml` and `1433.yml`). These were automation writes, so I amended them into the merged commit as step 4 says.
+    - `git push` sent `37224905e..788b5159f` to `main`.
+    - `lotar trust --status`: Trusted. It lists the new `sizes.ts` and `cycle.ts` run commands.
+    - Checks were not run again: they passed on CI for `d3ac548870e2` and the rebase onto `main` was clean.
+    - `grep -c "Live tag stays" .tasks/DEV/automation.yml` gives 1. `repos.ts localtaskrepo/lotar` no longer reports `drift:configs/lotar/automation.yml`.
+  report:
+    commits:
+    - hash: 788b5159f
+      what: DEV-1433 Live tag stays and the other shared rules in DEV automation.yml (with pending .tasks changes)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50124891474 on d3ac548870e2, rebase onto main clean
+    - command: npm run -s test:agent
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50124891474 on d3ac548870e2, rebase onto main clean
+    - command: npm run -s smoke
+      result: passed
+      reason: https://github.com/localtaskrepo/lotar/actions/runs/50124891474 on d3ac548870e2, rebase onto main clean
+    - command: grep -c 'Live tag stays' .tasks/DEV/automation.yml
+      result: passed
+      reason: '1'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+      reason: drift:configs/lotar/automation.yml gone; only unrelated merged branches agent/DEV-1386, agent/DEV-1410 listed
+  job: job-20261217T182050.948Z-118
+- date: 2026-12-17T18:36:10.729678+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Acc25cf3bbc791db64344dfa3fdf6b0de637b6bac8acb1ebeb302df7f310d8ba2
 description: |-
@@ -182,4 +216,38 @@ history:
   - field: tags
     old: health, small-diff, review-passed
     new: health, small-diff
+- at: 2026-12-17T18:32:00.825731+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-17T18:36:11.112363+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-closing
+- at: 2026-12-17T18:36:12.373325+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T18:36:18.867885+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T18:36:19.196537+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-closing
+    new: health, small-diff
+- at: 2026-12-17T18:44:18.970180+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412"]}'
 fix_provider: claude

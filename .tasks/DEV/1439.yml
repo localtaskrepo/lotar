@@ -1,0 +1,42 @@
+title: Uploading a byte-identical attachment under a new name drops that name, so reviewers count screenshots as missing
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-17T20:44:35.297388+00:00
+modified: 2026-12-17T20:44:36.256203+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1111
+  - DEV-1301
+  - DEV-1355
+  - DEV-1363
+  - DEV-1364
+  - DEV-1365
+  - DEV-1366
+description: |-
+  Found by standards STD-965 (budget alarm on DEV-1366).
+
+  `lotar task reference add upload <ID> <file>` stores one file per content. A second file with the same bytes but another name answers "Stored as <first name>" / "already in desired state", and the ticket lists only the first name.
+
+  Screenshot sets hit this often: a page with a max width renders the same at 1920 and 1440, and unchanged views give identical before and after shots. The reviewer then counts the named set and blocks on "missing" shots: DEV-1366 review #7 blocked only on Config 1920 (byte-identical to 1440), costing a fix and a review job. Same dedup in DEV-1111, DEV-1301, DEV-1355, DEV-1363, DEV-1364, DEV-1365.
+
+  ## Done when
+  - [ ] Uploading a file whose content already exists on the ticket under another name keeps the content once on disk and adds a reference under the requested name too; the ticket (CLI `show`, web UI, REST) lists both names.
+  - [ ] Re-uploading the same file under the same name stays a no-op ("already in desired state").
+  - [ ] `--replace <old>` and `reference remove attachment` work on such a name without removing the other name's file while it is still referenced.
+  - [ ] A test covers both names being listed, and removal of one keeping the other.
+tags:
+- agents
+history:
+- at: 2026-12-17T20:44:35.677703+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1111","DEV-1301","DEV-1355","DEV-1363","DEV-1364","DEV-1365","DEV-1366"]}'
+- at: 2026-12-17T20:44:36.256203+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

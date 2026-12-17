@@ -1,0 +1,127 @@
+title: 'A job lotar serve holds in memory starts after its ticket moved to another agent: DEV-566''s stage check covers only the queue file'
+status: Merging
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T20:43:17.016681+00:00
+modified: 2026-12-17T20:53:46.201520+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-566
+  - DEV-843
+comments:
+- date: 2026-12-17T20:51:22.128456+00:00
+  author: claude
+  text: |-
+    Jobs waiting in `lotar serve`'s memory now get the queue file's checks before they start.
+
+    - `process_pending_queue` (`agent_job_service/dispatch.rs`) first runs `cancel_stale_pending_jobs`: a job whose ticket is gone, done, an Epic, review-blocked for a merge, or assigned to another agent profile since it was queued is cancelled, with the reason as its summary and the same ticket comment as `start_entry`.
+    - Each `PendingJob` keeps `queued_as` (its queue entry, or one stamped with the ticket's created and done times) and `assignee_at_queue`; a job someone started for another profile starts as asked while the ticket doesn't move.
+    - `queued_stage_allows_start` became `queued_stage_refusal` (returns the comment); new `held_job_entry` and `held_job_refusal` in `agent_queue_service.rs`.
+    - Cancelling uses `cancel_job`, so the job unregisters as queued and `job_cancelled` end rules run as for a manual cancel.
+    - 6 tests in `agent_job_service/tests/jobs.rs`; 5 fail without the fix (the 6th is the stays-queued control).
+    - `docs/help/agent.md` describes it. No overlap with main (`git merge-tree` clean, nothing landed since).
+  report:
+    commits:
+    - hash: a1e320ad7
+      what: in-memory queue runs start_entry's stale and stage checks
+    checks:
+    - command: cargo nextest run -p lotar-agent
+      result: passed
+      reason: 704 tests
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261217T204339.157Z-122
+- date: 2026-12-17T20:53:39.655830+00:00
+  author: claude
+  text: |-
+    Review: passed. `a1e320ad7` does all four "Done when" points and nothing else.
+
+    - Read: the diff (7 files), the ticket and the fix comment, `start_entry`/`drop_stale_entry` in `agent_queue_service.rs`, and `cancel_job`/`finalize_cancelled_job` and the watch loop in `agent_job_service`. Main hasn't touched these files since the branch point (`788b5159f`).
+    - `process_pending_queue` runs `cancel_stale_pending_jobs` before every start. It is the only place a `PendingJob` starts, so the watch loop and job ends both get the check.
+    - The checks match `start_entry`: gone, done or Epic (`stale_entry_reason`, shared), a review blocking a merge, and a move to another agent profile (`queued_stage_refusal`). An entry with a `job_id` skips the stage check, as in the queue file. `drop_stale_entry` only comments, so it touches no queue-file entry.
+    - Cancelling goes through `cancel_job`. It unregisters the queued job, removes its queue-file entry (`launched`) and finalizes it with the reason as summary. That covers the log, the Agents page, and "no longer queued" (`has_active_job` asserted).
+    - `job_cancelled` end rules now also run for these jobs. No config in `.tasks/` or `standards/configs` has one, so nothing changes today.
+    - The fix agent's choice to let a manual start for another profile run while the ticket stays put matches "since it was queued". The owner didn't need to decide anything.
+    - Reran: `cargo nextest run -p lotar-agent -E 'test(held_job) | test(queued_stage) | test(/pending_outcome_tests/)'`: 24 passed. `cargo clippy -p lotar-agent --all-targets -D warnings`: clean. `rustfmt --check` on the changed files and `prettier --check docs/help/agent.md`: clean.
+    - Not rerun: the "5 of 6 fail without the fix" claim. The code agrees with it: without the cancel, every case stays `queued`.
+    - `worktree.ts create`: exit 0. No stray files. No findings, no tickets filed.
+  job: job-20261217T205139.888Z-123
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae53ad04fd027c72ad5e58f13a1cc2f42fb1dd1d5985338b68434e4e577358daa
+description: |-
+  Found by the budget alarm STD-893 (QIS-300 cost 3.1 times its class).
+
+  QIS-300's third review, job `job-20261208T233017.387Z-57`, was queued in `lotar serve`'s memory at 2026-12-08 23:30Z (load supervisor, slots full). An earlier queued review (`job-20261209T010528.148Z-19`) ran first, passed at 01:10Z and moved the ticket to Merging, @merge. At 01:26Z job -57 still started and ran a second full review of the same commit ($1.15 at list price, comment #10 on QIS-300).
+
+  Cause: `queued_stage_allows_start` (`crates/lotar-agent/src/services/automation_service.rs`, DEV-566) runs only in `start_entry` of the queue file, and only for entries without a `job_id` (`agent_queue_service.rs`). The in-process pending queue (`agent_job_service/dispatch.rs`, `registry.pending_queue`) starts a `PendingJob` without it, and without the gone, done and Epic checks of `start_entry` either.
+
+  Done when:
+  - [ ] A job held in `lotar serve`'s memory doesn't start when its ticket is assigned to another agent profile since it was queued, or carries a blocking review for a merge, with the same comment as the queue file ("The queued @<agent> job didn't start: <ID> is assigned to @<now> now.").
+  - [ ] Such a job also doesn't start when its ticket is gone, done or an Epic, as `start_entry` drops queue-file entries (DEV-843).
+  - [ ] The dropped job ends as cancelled in its log and the Agents page, so it no longer counts as queued.
+  - [ ] A test covers each case for the in-memory queue.
+history:
+- at: 2026-12-17T20:43:17.612074+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-566","DEV-843"]}'
+- at: 2026-12-17T20:43:18.111904+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-17T20:43:38.978627+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T20:43:44.470366+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T20:43:45.993941+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae53ad04fd027c72ad5e58f13a1cc2f42fb1dd1d5985338b68434e4e577358daa
+- at: 2026-12-17T20:51:39.219309+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T20:53:40.055126+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: review-passed
+- at: 2026-12-17T20:53:46.201520+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: review-passed
+    new: ''
+fix_provider: claude

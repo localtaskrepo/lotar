@@ -1,0 +1,22 @@
+title: Historical stable release reruns fail waiting for npm latest
+status: Blocked
+priority: Low
+type: Bug
+reporter: codex
+created: 2026-12-17T18:46:36.722482+00:00
+relationships:
+  depends_on:
+  - DEV-1412
+  related:
+  - DEV-1412
+description: |-
+  ## Found
+
+  In DEV-1412 at `c42cf39cf`, `.github/workflows/release.yml:732–765` skips npm publish for versions already in the registry, then polls the channel for ten minutes. An older stable rerun after a newer stable is published leaves `latest` on the newer stable and fails the poll. Running the workflow shell block with `0.17.0` as the rerun version and `0.18.0` returned by a stubbed npm reproduces the error. This affects historical reruns.
+
+  ## Done when
+
+  - [ ] An already-published stable rerun succeeds with `latest` still on the newer stable.
+  - [ ] An actual next-channel npm publish still waits for registry propagation before releasing its concurrency slot.
+custom_fields:
+  finding: release:npm-historical-rerun

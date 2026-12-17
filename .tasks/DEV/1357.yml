@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-12T19:16:56.494058+00:00
-modified: 2026-12-14T18:06:50.326241+00:00
+modified: 2026-12-17T20:46:38.697003+00:00
 relationships:
   related:
   - DEV-1356
@@ -16,6 +16,7 @@ relationships:
   - DEV-1311
   - DEV-1353
   - DEV-1392
+  - DEV-1440
 comments:
 - date: 2026-12-12T19:22:21.198060+00:00
   author: claude
@@ -1056,4 +1057,9 @@ history:
   - field: tags
     old: health, live-closing
     new: health
+- at: 2026-12-17T20:46:38.697003+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1440"]}'
 fix_provider: antigravity

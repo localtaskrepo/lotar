@@ -4,7 +4,7 @@ priority: High
 type: Bug
 reporter: claude
 created: 2026-12-12T20:10:49.862341+00:00
-modified: 2026-12-14T22:42:49.910299+00:00
+modified: 2026-12-17T20:46:38.700890+00:00
 relationships:
   related:
   - DEV-1359
@@ -14,6 +14,8 @@ relationships:
   - DEV-1364
   - DEV-1399
   - DEV-1406
+  - DEV-1439
+  - DEV-1440
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:26:00.330079+00:00
@@ -1013,4 +1015,14 @@ history:
   - field: tags
     old: web-ui, perf, ui, automation-limit-reached, live-closing
     new: web-ui, perf, ui, automation-limit-reached
+- at: 2026-12-17T20:44:35.672984+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1439"]}'
+- at: 2026-12-17T20:46:38.700890+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1440"]}'
 fix_provider: claude

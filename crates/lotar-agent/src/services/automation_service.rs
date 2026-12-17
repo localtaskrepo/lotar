@@ -4313,34 +4313,27 @@ fn holds_parked_job(tasks_dir: &Path, task: &TaskDTO) -> bool {
 /// ticket was busy (a merge queued by a fix job's end rules, while the review
 /// ran) would otherwise start after the ticket moved on, for example back to
 /// @fix with a blocking review (DEV-566). Nor does a merge while the ticket
-/// carries a blocking review. The ticket gets a comment instead.
-pub(crate) fn queued_stage_allows_start(tasks_dir: &Path, req: &AgentJobCreateRequest) -> bool {
+/// carries a blocking review. The ticket gets a comment instead, which this
+/// returns; `None` starts the job.
+pub(crate) fn queued_stage_refusal(tasks_dir: &Path, req: &AgentJobCreateRequest) -> Option<String> {
     let agent = req.agent.as_deref().map(|agent| agent.trim().trim_start_matches('@')).filter(|agent| !agent.is_empty());
     let mut storage = Storage::new(tasks_dir);
     // Starting the job reports a ticket that can't be read.
-    let Ok(task) = TaskService::get(&storage, &req.ticket_id, None) else {
-        return true;
-    };
+    let task = TaskService::get(&storage, &req.ticket_id, None).ok()?;
     if let Some(message) = crate::services::agent_job_service::review_blocks_merge(&task, agent) {
         let _ = append_automation_comment(&mut storage, &task.id, &message);
-        return false;
+        return Some(message);
     }
-    let Some(agent) = agent else {
-        return true;
-    };
+    let agent = agent?;
     let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
-    let Ok(config) = resolve_config_for_project(tasks_dir, Some(&project)) else {
-        return true;
-    };
-    let Some(now) = task.assignee.as_deref().and_then(|assignee| assignee.strip_prefix('@')).filter(|name| config.agent_profiles.contains_key(*name)) else {
-        return true;
-    };
+    let config = resolve_config_for_project(tasks_dir, Some(&project)).ok()?;
+    let now = task.assignee.as_deref().and_then(|assignee| assignee.strip_prefix('@')).filter(|name| config.agent_profiles.contains_key(*name))?;
     if now.eq_ignore_ascii_case(agent) {
-        return true;
+        return None;
     }
     let message = format!("The queued @{agent} job didn't start: {} is assigned to @{now} now.", task.id);
     let _ = append_automation_comment(&mut storage, &task.id, &message);
-    false
+    Some(message)
 }
 
 /// The queue worker's check just before it starts `req` (DEV-524): `Ok(true)`
@@ -6023,28 +6016,28 @@ mod pending_outcome_tests {
         let last_comment = || TaskService::get(&Storage::new(&tasks_dir), "PX-1", None).unwrap().comments.last().map(|comment| comment.text.clone());
 
         ticket("@merge", "");
-        assert!(queued_stage_allows_start(&tasks_dir, &job("merge")));
+        assert!(queued_stage_refusal(&tasks_dir, &job("merge")).is_none());
         ticket("mallox", "");
-        assert!(queued_stage_allows_start(&tasks_dir, &job("merge")), "a person, not another stage");
+        assert!(queued_stage_refusal(&tasks_dir, &job("merge")).is_none(), "a person, not another stage");
 
         ticket("@fix", "review-blocked");
-        assert!(!queued_stage_allows_start(&tasks_dir, &job("merge")));
+        assert!(queued_stage_refusal(&tasks_dir, &job("merge")).is_some());
         assert_eq!(last_comment().as_deref(), Some("The @merge job didn't start: PX-1 carries tag review-blocked, and no rework has removed it."));
         ticket("@fix", "");
-        assert!(!queued_stage_allows_start(&tasks_dir, &job("merge")));
+        assert!(queued_stage_refusal(&tasks_dir, &job("merge")).is_some());
         assert_eq!(last_comment().as_deref(), Some("The queued @merge job didn't start: PX-1 is assigned to @fix now."));
 
         ticket("@merge", "review-blocked");
-        assert!(!queued_stage_allows_start(&tasks_dir, &job("merge")), "the blocking review's end rules didn't run");
+        assert!(queued_stage_refusal(&tasks_dir, &job("merge")).is_some(), "the blocking review's end rules didn't run");
         assert_eq!(last_comment().as_deref(), Some("The @merge job didn't start: PX-1 carries tag review-blocked, and no rework has removed it."));
         ticket("@fix", "review-blocked");
-        assert!(queued_stage_allows_start(&tasks_dir, &job("fix")), "the rework that removes the tag is no merge job (DEV-886)");
+        assert!(queued_stage_refusal(&tasks_dir, &job("fix")).is_none(), "the rework that removes the tag is no merge job (DEV-886)");
         let unprofiled = AgentJobCreateRequest { ticket_id: "PX-1".into(), prompt: "go".into(), ..Default::default() };
-        assert!(!queued_stage_allows_start(&tasks_dir, &unprofiled), "nor without a profile");
+        assert!(queued_stage_refusal(&tasks_dir, &unprofiled).is_some(), "nor without a profile");
         assert_eq!(last_comment().as_deref(), Some("The merge job didn't start: PX-1 carries tag review-blocked, and no rework has removed it."));
 
         ticket("@review", "");
-        assert!(!queued_stage_allows_start(&tasks_dir, &job("fix")), "a second fix job after the first one's end");
+        assert!(queued_stage_refusal(&tasks_dir, &job("fix")).is_some(), "a second fix job after the first one's end");
         assert_eq!(last_comment().as_deref(), Some("The queued @fix job didn't start: PX-1 is assigned to @review now."));
     }
 }

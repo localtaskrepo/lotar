@@ -1,0 +1,60 @@
+title: 'Release skill: the 24-hour soak check finds no lotar service (pgrep -f ''lotar serve'' misses ''lotar --tasks-dir … serve'')'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-17T18:43:58.069114+00:00
+modified: 2026-12-17T18:44:10.145412+00:00
+effort: 2.22pt
+relationships:
+  depends_on:
+  - DEV-1412
+  blocks:
+  - DEV-1410
+  related:
+  - DEV-1410
+  - DEV-1412
+description: |-
+  ## Found
+  Review of DEV-1412 (comment #26), reproduced 2026-12-17: `.github/skills/release/SKILL.md` step 1 (Pick the build) runs `ps -o etime=,command= -p "$(pgrep -d, -f 'lotar serve')"`. Both launchd services start as `lotar --tasks-dir <dir> serve …`, so `pgrep` matches nothing (exit 1) and `ps` fails with `Invalid (zero-length) process id`. The weekly promotion (DEV-1410) cannot prove the 24-hour soak.
+
+  ## Fix
+  Read the PIDs from the launchd labels `net.pyxzl.lotar.lotar` and `net.pyxzl.lotar.standards` (`launchctl print gui/<uid>/<label>` → `pid = N`), require both, then `ps -o etime=,command= -p <pid1>,<pid2>` and check each runs the next build for 24 h or more. Keep `docs/release-guide.md` in step.
+
+  ## Done when
+  The skill's step 1 commands, run as written on this Mac, show both services' uptime and command.
+tags:
+- waits
+history:
+- at: 2026-12-17T18:43:58.473728+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410","DEV-1412"]}'
+- at: 2026-12-17T18:43:58.927312+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-17T18:44:08.754514+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1412"]}'
+- at: 2026-12-17T18:44:09.094189+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1410"]}'
+- at: 2026-12-17T18:44:09.636508+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Blocked
+- at: 2026-12-17T18:44:10.145412+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: waits

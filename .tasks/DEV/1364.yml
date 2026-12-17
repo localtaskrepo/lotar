@@ -4,7 +4,7 @@ priority: High
 type: Feature
 reporter: claude
 created: 2026-12-12T20:10:52.771667+00:00
-modified: 2026-12-15T16:28:09.585604+00:00
+modified: 2026-12-17T20:46:38.702405+00:00
 relationships:
   related:
   - DEV-1359
@@ -13,6 +13,8 @@ relationships:
   - DEV-1392
   - DEV-1363
   - DEV-1406
+  - DEV-1439
+  - DEV-1440
   parent: DEV-1358
 comments:
 - date: 2026-12-12T20:55:55.669983+00:00
@@ -1112,4 +1114,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1406"]}'
+- at: 2026-12-17T20:44:35.674415+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1439"]}'
+- at: 2026-12-17T20:46:38.702405+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1440"]}'
 fix_provider: claude
