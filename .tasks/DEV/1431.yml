@@ -5,7 +5,7 @@ type: Chore
 reporter: claude
 assignee: '@merge'
 created: 2026-12-17T18:10:17.476259+00:00
-modified: 2026-12-17T18:17:08.662215+00:00
+modified: 2026-12-17T18:28:09.327897+00:00
 relationships:
   related:
   - DEV-1340
@@ -76,6 +76,33 @@ comments:
       reason: merge CI
     next: Run merge CI, then confirm Quality Assurance is green on main
   job: job-20261217T181453.362Z-113
+- date: 2026-12-17T18:28:07.584945+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1431` is in `main`.
+
+    - Rebase onto `main` changed nothing (`16ab3e5c426b`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `16ab3e5c426b`: https://github.com/localtaskrepo/lotar/actions/runs/50124137521
+    - Fast-forwarded `main` to `16ab3e5c426b`
+    - Amended the pending `.tasks` changes into the merged commit: `ea32a4747f6a`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[health:2026-12-17]`
+  report:
+    commits:
+    - hash: ea32a4747
+      what: 'DEV-1431 Repo health 2026-12-17: Agent tickets parked without a queue or a question: tickets and 2 more'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50124137521'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50124137521'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50124137521'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A31f06ac348066791bfbbbae33affc584994d750d3980884d29f708110087cdc8
 description: |-
@@ -113,6 +140,7 @@ description: |-
 tags:
 - health
 - recurring-fix
+- live-pending
 custom_fields:
   finding: health:2026-12-17
 history:
@@ -174,4 +202,10 @@ history:
   - field: tags
     old: health, recurring-fix, review-passed
     new: health, recurring-fix
+- at: 2026-12-17T18:28:09.327897+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, recurring-fix
+    new: health, recurring-fix, live-pending
 fix_provider: claude
