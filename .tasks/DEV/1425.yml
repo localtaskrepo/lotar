@@ -1,11 +1,11 @@
 title: 'Relationship repair without --project: its preview revision is always refused by --apply'
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix-fable'
+assignee: '@merge'
 created: 2026-12-17T14:31:43.637337+00:00
-modified: 2026-12-17T19:17:16.689212+00:00
+modified: 2026-12-18T17:31:39.508090+00:00
 relationships:
   blocks:
   - DEV-1426
@@ -462,6 +462,20 @@ comments:
 - date: 2026-12-17T19:17:16.689212+00:00
   author: claude
   text: 'Stalled since 2026-12-17T18:43Z with no lotar job: the live check restarted @fix-fable as the next turn of its thread, the answered retry started no job, with the fix prompt (lotar rule "Stalled: restart the fix agent"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-18T17:31:34.338595+00:00
+  author: automation
+  text: |
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1425` onto `main` conflicts in `crates/lotar-lib/tests/cli_serve_features_test.rs`; lotar aborted the rebase, `agent/DEV-1425` is unchanged.
+  report:
+    next: The merge agent takes over in a new session
+- date: 2026-12-18T17:31:39.508090+00:00
+  author: claude
+  text: |-
+    Merge restarted on mallox's answer in LOCA-1242 (2026-12-18: "Run the merge agent (@merge) on it now").
+
+    - `lotar assignee DEV-1425 --clear`, then `lotar automation run "Stalled: merge after a passed review" --select 'id:DEV-1425'`
+    - Job `job-20261218T173130.958Z-1` (claude) runs; status Merging, assignee `@merge`
+    - Note: `agent/DEV-1425` (`5c424fa91`) now conflicts with main (`git merge-tree`), the merge agent resolves or hands back
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95aba340adb8926899690706c3558f748f5cb97e672d213e58bcac184301ec50
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8adbb61e6cba72d7c702b6deeb6e8a251f6521b9e435ff96332fbbbc6680896
@@ -738,4 +752,17 @@ history:
   - field: status
     old: HelpNeeded
     new: InProgress
+- at: 2026-12-18T17:31:00.109468+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@fix-fable'
+- at: 2026-12-18T17:31:00.368483+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Merging
+  - field: assignee
+    new: '@merge'
 fix_provider: claude

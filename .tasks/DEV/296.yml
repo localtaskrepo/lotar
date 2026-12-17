@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-11-03T21:12:54.095410+00:00
-modified: 2026-12-16T18:18:52.259660+00:00
+modified: 2026-12-18T10:01:10.524205+00:00
 relationships:
   related:
   - DEV-955
@@ -31,6 +31,8 @@ description: |-
   Enforced in the shared mutation service, so CLI, REST, MCP and the web UI refuse the transition the same way (clear error naming the missing fields; --force only for the reporter/reviewers, like the existing review guard).
 
   Related: the NeedsReview review guard (enforce_review_owner_transition, review.reviewers) is the existing special case; this generalises it to field requirements. Automation 'set' actions should obey the same guard.
+tags:
+- spare
 history:
 - at: 2026-12-01T16:15:32.626203+00:00
   actor: claude
@@ -52,3 +54,9 @@ history:
   changes:
   - field: due_date
     old: 2026-12-15
+- at: 2026-12-18T10:01:10.524205+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare

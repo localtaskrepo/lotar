@@ -112,6 +112,8 @@ pub(crate) fn mutate(
 
 /// [`crate::services::relationships::repair`]; one that applies its repairs
 /// goes through the running instance when one serves the folder (DEV-1171).
+/// A hub routes a write by its project, else to its own folder: an unscoped
+/// repair names this folder in `?folder=`, its body still unscoped (DEV-1425).
 pub(crate) fn repair(
     storage: &crate::storage::manager::Storage,
     request: &crate::api_types::RelationshipRepairRequest,
@@ -121,7 +123,11 @@ pub(crate) fn repair(
         return crate::services::relationships::repair(storage, request);
     }
     let body = serde_json::to_value(request).map_err(|e| crate::errors::LoTaRError::SerializationError(e.to_string()))?;
-    crate::services::instance_writes::forward(&storage.root_path, request.project.as_deref(), note, "/api/relationships/repair", &body, || {
+    let path = match request.project {
+        Some(_) => "/api/relationships/repair".to_string(),
+        None => crate::services::instance_writes::with_folder("/api/relationships/repair", &storage.root_path),
+    };
+    crate::services::instance_writes::forward(&storage.root_path, request.project.as_deref(), note, &path, &body, || {
         crate::services::relationships::repair(storage, request)
     })
 }

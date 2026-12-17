@@ -1,15 +1,15 @@
 title: 'Boards: with no project selected, the HelpNeeded column shows 2 of 14 tickets and the URL filters are ignored'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-18T07:46:04.246585+00:00
-modified: 2026-12-18T08:11:25.683823+00:00
+modified: 2026-12-18T08:26:49.858448+00:00
 effort: 2.19pt
 relationships:
   related:
   - DEV-1449
+  - DEV-1410
 comments:
 - date: 2026-12-18T07:56:03.626424+00:00
   author: claude
@@ -104,6 +104,41 @@ comments:
     - **Screenshots:** my own Board captures (light and dark at 1920, 1440 and 390 px) and the attached sets look right.
     - **Minor, filed:** [DEV-1449](https://lotar.pyxzl.net/task/DEV-1449): on a phone the filtered board opens on the empty Todo tab, not on HelpNeeded.
   job: job-20261218T080644.307Z-146
+- date: 2026-12-18T08:25:09.384327+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1448` is in `main`.
+
+    - Rebase onto `main` changed nothing (`73fdd9b983b7`)
+    - Deleting `merge/DEV-1448` on `origin` could not run: did not finish within 30s
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `73fdd9b983b7`: https://github.com/localtaskrepo/lotar/actions/runs/50254507430
+    - Fast-forwarded `main` to `73fdd9b983b7`
+    - Amended the pending `.tasks` changes into the merged commit: `f2a78e28bda7`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: f2a78e28b
+      what: 'DEV-1448 Boards: with no project selected, the HelpNeeded column shows 2 of 14 tickets and the URL filters are ignored'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50254507430'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50254507430'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50254507430'
+- date: 2026-12-18T08:26:41.051221+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: f2a78e28bda7060a1add20773ccffc796675ab1a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98eb50c0239d61b7b9be8dd9431e2027c393021ac2eb14f3471b81913ff02a33
 - attachment: board-after-dark-1440.1f796c7ce7ed51db62700761e0cac56b.png
@@ -124,6 +159,8 @@ references:
 - attachment: tasks-after-light-1440.499fa3fcfa648716a4c6bf0c7bb2e6f0.png
 - attachment: tasks-after-light-1920.10f2a069aded55e552ae50bd97c03bd8.png
 - attachment: tasks-after-light-390.2ad22f811b808c4310ed08803f65ec03.png
+releases:
+- 21
 description: |-
   Found 2026-12-17 (owner, staff chief of staff): on the standards instance (standards.pyxzl.net, serves 13 folders, default project STD), /boards with no project selected and ?status=HelpNeeded&assignee=@me shows QIS-414 and QIS-269 in the HelpNeeded column. The Tasks list with the same filters shows 14 (QIS, STD, G, STAF, FND, LOCA), and so does /api/tasks/list?project=&status=HelpNeeded&assignee=@me.
 
@@ -142,7 +179,6 @@ description: |-
   - [ ] A Rust test (hub, two folders) and a Board spec cover both; each fails without the fix.
 tags:
 - ui
-- review-returned
 history:
 - at: 2026-12-18T07:46:04.713457+00:00
   actor: claude
@@ -328,4 +364,43 @@ history:
   - field: tags
     old: ui, review-returned, review-passed
     new: ui, review-returned
+- at: 2026-12-18T08:25:10.649142+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, live-pending
+- at: 2026-12-18T08:26:40.499500+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-18T08:26:41.185718+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-18T08:26:42.074638+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-closing
+- at: 2026-12-18T08:26:43.534224+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-18T08:26:49.525050+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-18T08:26:49.858448+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-closing
+    new: ui
 fix_provider: claude

@@ -156,7 +156,20 @@ impl Hub {
             if owners.len() > 1 || (own_only && owners.iter().any(|index| *index != 0)) {
                 return cross_folder(&owners.iter().map(|index| self.folders[*index].path.display().to_string()).collect::<Vec<_>>().join(", "));
             }
-            write_owner = owners.first().copied().unwrap_or(0);
+            // An unscoped relationship repair, a change for every project of
+            // a folder, names the folder; other writes keep their routing (DEV-1425).
+            let folder = match query("folder").filter(|_| path == "/api/relationships/repair") {
+                Some(folder) => {
+                    let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+                    let wanted = canonical(Path::new(folder));
+                    match self.folders.iter().position(|served| canonical(&served.path) == wanted) {
+                        Some(index) => Some(index),
+                        None => return bad_request(format!("{folder} is not a folder this server serves")),
+                    }
+                }
+                None => None,
+            };
+            write_owner = owners.first().copied().or(folder).unwrap_or(0);
         }
         if project.is_none() && ids.iter().any(|id| id.trim().parse::<u32>().is_ok()) {
             return bad_request("A hub request needs a fully qualified task ID or project prefix".into());

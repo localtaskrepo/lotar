@@ -206,6 +206,22 @@ fn with_project(path: &str, project: Option<&str>) -> String {
     }
 }
 
+/// `?folder=<tasks_dir>`: a hub sends a change that names no ticket or
+/// project to the served folder at `tasks_dir`, not to its own (DEV-1425).
+pub(crate) fn with_folder(path: &str, tasks_dir: &Path) -> String {
+    let folder = tasks_dir.canonicalize().unwrap_or_else(|_| tasks_dir.to_path_buf());
+    let encoded: String = folder
+        .as_os_str()
+        .as_encoded_bytes()
+        .iter()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => char::from(*byte).to_string(),
+            _ => format!("%{byte:02X}"),
+        })
+        .collect();
+    format!("{path}?folder={encoded}")
+}
+
 /// A creation as `/api/tasks/add` reads it: a field left unset is left out.
 /// The reporter, and the type, priority, status and tags the branch and
 /// folder suggest, are the ones the service here would pick, from this

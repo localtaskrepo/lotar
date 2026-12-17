@@ -159,9 +159,12 @@ soft-deleted task are warnings: soft delete keeps them so `restore` brings them
 back. Inspection and repair
 preview do not initialize missing task directories or recover pending journals.
 Application is explicit and requires the **repair preview's** revision, bound to
-its project, selected issue IDs and inventory; graph/check revisions are not
-interchangeable tokens. Repeat the same `--issue-id` options when applying a
-selected preview. Alias-only repairs preserve duplicate multiplicity, duplicate
+its scope (the `--project`, or all projects of the folder without one), selected
+issue IDs and inventory; graph/check revisions are not interchangeable tokens.
+Apply with the same `--project` and `--issue-id` options as the preview: an
+unscoped preview applies unscoped, to every project in the folder, also
+through a [`lotar serve` hub](serve.md#writes-through-the-instance) that serves
+the folder. Alias-only repairs preserve duplicate multiplicity, duplicate
 repairs preserve the retained spelling, and missing-mirror repairs do not normalize
 other entries in that field. Batch repair may perform combined normalization.
 If inputs changed, obtain and review a fresh preview.

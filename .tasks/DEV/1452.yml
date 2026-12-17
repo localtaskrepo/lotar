@@ -1,0 +1,19 @@
+title: Rule set of a type the project doesn't configure is dropped silently
+status: Todo
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-18T15:34:53.035109+00:00
+modified: 2026-12-18T15:34:53.651761+00:00
+effort: 2.24pt
+description: 'Found (STD-932 review): a rule with `set: { type: Task }` on an `assigned` event in a project whose issue.types lack Task (GLIT) leaves the type unchanged, prints no error, and the rule''s `comment` still posts as if it worked. `lotar config validate` passes. Check: scratch .tasks with GLIT''s config, rule set type Task on assigned, `lotar assignee <ID> bob`: type stays Research, no warning. Done: such a set fails visibly (an error on the run, a note on the ticket or in validate/simulate), as an unknown type in a question''s set is already refused.'
+tags:
+- health
+custom_fields:
+  finding: automation:set-unknown-type
+history:
+- at: 2026-12-18T15:34:53.651761+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt

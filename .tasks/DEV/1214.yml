@@ -4,7 +4,7 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-08T10:26:40.993040+00:00
-modified: 2026-12-09T20:27:53.562294+00:00
+modified: 2026-12-18T10:31:16.283601+00:00
 due_date: 2027-02-15
 relationships:
   related:
@@ -80,6 +80,7 @@ description: |-
 tags:
 - backend
 - agent
+- spare
 history:
 - at: 2026-12-08T16:29:14.975156+00:00
   actor: claude
@@ -148,3 +149,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1292"]}'
+- at: 2026-12-18T10:31:16.283601+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare

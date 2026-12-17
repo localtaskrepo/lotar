@@ -1,0 +1,28 @@
+title: 'Usage fallback review fails: lotar serve still holds the review-after-claude session'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-18T14:02:49.138296+00:00
+modified: 2026-12-18T14:02:49.961665+00:00
+effort: 3.88pt
+description: |-
+  Found by the standards communication review (STD-17), 2026-12-18.
+
+  - When a codex review pauses at its usage limit, the claude fallback review starts a minute later and fails with "the session <repo>-<hash>-<ID>-review-after-claude is in use by process 41041". Process 41041 is `lotar serve` itself (triage's correction on STD-1002, 2026-12-16), not an older review.
+  - Seen 2026-12-16 on STD-1002, and 2026-12-17 18:48Z on STD-1017, STD-989 and QIS-415 at once (jobs job-...review, `lotar agent list-jobs` in standards and quarter-inch-studio).
+  - Each failure files an owner question that a triage run answers "fix" under the retry rule (about $0.18 each: INBOX-3905, 3906, 3907), and a fix turn re-checks a branch that needed nothing. The work was fine; only the start failed.
+
+  Check: after a codex usage-limit pause hands a review to claude, the fallback job starts without "in use by process"; `lotar agent list-jobs` shows no failed review-after-claude job with that error over a day with a codex limit.
+
+  Done: lotar serve releases (or reuses) the session before the fallback starts, or a start that fails only on its own lock retries once without asking the owner; with a test.
+tags:
+- health
+custom_fields:
+  finding: comms:fallback-session-in-use
+history:
+- at: 2026-12-18T14:02:49.961665+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt

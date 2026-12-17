@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: mallox
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-17T21:16:24.201065+00:00
+modified: 2026-12-18T17:24:36.799773+00:00
 relationships:
   depends_on:
   - standards:STD-1007
@@ -854,7 +854,6 @@ description: |-
   - [ ] Switch this Mac from `lotar` to `lotar-next` (owner OK given 2026-12-15 with the decision above).
   - [ ] A merged ticket with After-the-install checks goes Done on a next build, with no stable release.
 tags:
-- automation-limit-reached
 - live-pending
 - triage-start
 history:
@@ -1373,4 +1372,10 @@ history:
   - field: tags
     old: automation-limit-reached, live-pending
     new: automation-limit-reached, live-pending, triage-start
+- at: 2026-12-18T17:24:36.799773+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: automation-limit-reached, live-pending, triage-start
+    new: live-pending, triage-start
 fix_provider: claude

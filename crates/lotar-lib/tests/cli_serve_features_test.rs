@@ -813,6 +813,25 @@ fn hub_exclusion_counts_for_a_folder_the_positive_filters_skip() {
     assert!(serve.stop().success());
 }
 
+/// `?folder=` routes only an unscoped relationship repair: sprints and
+/// releases created with it stay the hub's own (DEV-1425).
+#[test]
+fn hub_folder_selector_leaves_sprint_and_release_writes_on_the_hub() {
+    let (_temp, primary, second) = hub_workspace();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let folder = second.join(".tasks").canonicalize().unwrap();
+    let selector = format!("?folder={}", folder.display());
+    hub_json(&serve, "POST", &format!("/api/sprints/create{selector}"), Some(r#"{"label":"One"}"#), 200);
+    hub_json(&serve, "POST", &format!("/api/releases/create{selector}"), Some(r#"{"version":"1.0.0"}"#), 200);
+    for dir in ["@sprints", "@releases"] {
+        assert!(!second.join(".tasks").join(dir).exists(), "{dir} written in the served folder");
+        assert!(primary.join(".tasks").join(dir).read_dir().is_ok_and(|mut entries| entries.next().is_some()), "{dir} missing on the hub");
+    }
+    let sprints = hub_json(&serve, "GET", "/api/sprints/list", None, 200);
+    assert_eq!(sprints["data"]["sprints"].as_array().map(Vec::len), Some(1), "{sprints}");
+    assert!(serve.stop().success());
+}
+
 /// A ticket's trace on a hub follows a child into another served folder, and a ticket it can't read is an
 /// error the page can retry, not an empty trace (DEV-1360).
 #[test]

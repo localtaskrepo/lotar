@@ -1,0 +1,22 @@
+title: 'npm 12 blocks fsevents'' install script: list it in allowScripts'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-18T11:05:08.098602+00:00
+modified: 2026-12-18T11:05:08.784127+00:00
+effort: 3.88pt
+description: |-
+  Found (STD-776, 2026-12-18): on npm 12.2.3 `npm ci` warns 'fsevents@2.3.3 (install scripts present)... blocked because they are not covered by allowScripts'. fsevents comes via vite and ships a prebuilt fsevents.node, so the implicit node-gyp build is not needed; lint:frontend, lint:js, fmt:js:check, lint:gates:js, test:ui and test:release pass with it blocked.
+  Check: `npm ci` on npm 12 prints no install-scripts warning; `npm install-scripts ls` shows nothing unreviewed.
+  Done: package.json has "allowScripts": { "fsevents": false }, as gairola does; `npm ci` and the JS checks pass.
+tags:
+- health
+custom_fields:
+  finding: npm:install-scripts
+history:
+- at: 2026-12-18T11:05:08.784127+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
