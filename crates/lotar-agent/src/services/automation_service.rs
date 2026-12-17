@@ -342,6 +342,63 @@ struct AutomationActionContext {
     vars: Vec<(String, String)>,
 }
 
+impl AutomationActionContext {
+    /// The context of `rule` firing on `event`, with no job, previous
+    /// ticket, comment, prerequisites or variables.
+    fn for_rule(event: AutomationEvent, rule: String) -> Self {
+        Self { event, job: None, previous: None, comment: None, unblocked_by: Vec::new(), rule, vars: Vec::new() }
+    }
+}
+
+/// Fire the rules that match `task` for `events`, in rule order (DEV-1430):
+/// each rule that matches and whose cooldown allows runs its action for
+/// every event it handles, then its legacy `on.start` when `legacy_start`
+/// (on the first event), and records its cooldown when any action ran.
+/// `context` adds the event's own fields to [`AutomationActionContext::for_rule`].
+/// Returns the failures; later rules still run after one fails.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "each event path passes its own ticket, changes, match mode and events; a struct for them would only rename the call"
+)]
+fn fire_rules(
+    storage: &mut Storage,
+    rules: &[AutomationRule],
+    task: &TaskDTO,
+    changes: &ChangeSet,
+    mode: MatchMode,
+    config: &ResolvedConfig,
+    events: &[AutomationEvent],
+    legacy_start: bool,
+    context: impl Fn(AutomationActionContext) -> AutomationActionContext,
+) -> Vec<String> {
+    let tasks_dir = storage.root_path.clone();
+    let active_sprints = compute_active_sprint_ids(storage);
+    let mut failures = Vec::new();
+    for (rule_idx, rule) in rules.iter().enumerate() {
+        // The actions come first: matching may ask git (`work` conditions).
+        let mut actions: Vec<(AutomationEvent, &AutomationAction)> =
+            events.iter().filter_map(|&event| resolve_action_for_event(&rule.on, event).map(|action| (event, action))).collect();
+        if legacy_start && let Some(action) = rule.on.start.as_ref() {
+            actions.push((events.first().copied().unwrap_or(AutomationEvent::Updated), action));
+        }
+        if actions.is_empty() || !matches_rule(rule, task, changes, mode, config, &active_sprints) {
+            continue;
+        }
+        let rk = rule_identity(rule, rule_idx);
+        if !cooldown_allows(rule, &rk, &task.id, &tasks_dir) {
+            continue;
+        }
+        for &(event, action) in &actions {
+            let action_context = context(AutomationActionContext::for_rule(event, rule_label(rule, &rk)));
+            if let Err(err) = apply_action(storage, task, config, action, &action_context) {
+                failures.push(rule_failure(rule, &rk, &task.id, &err));
+            }
+        }
+        cooldown_record(rule, &rk, &task.id, &tasks_dir);
+    }
+    failures
+}
+
 #[derive(Debug, Clone)]
 pub struct AutomationInspectResult {
     pub scope: AutomationScope,
@@ -576,62 +633,9 @@ impl AutomationService {
             evts
         };
 
-        let match_mode = MatchMode::OnChange;
-        let active_sprints = compute_active_sprint_ids(storage);
-        let mut failures: Vec<String> = Vec::new();
-
-        for (rule_idx, rule) in automation.automation.rules().iter().enumerate() {
-            if !matches_rule(rule, current, &changes, match_mode, config, &active_sprints) {
-                continue;
-            }
-            let rk = rule_identity(rule, rule_idx);
-            if !cooldown_allows(rule, &rk, &current.id, &tasks_dir) {
-                continue;
-            }
-
-            let mut fired = false;
-
-            // Fire event-specific hooks
-            for &event in &events {
-                if let Some(action) = resolve_action_for_event(&rule.on, event) {
-                    let action_context = AutomationActionContext {
-                        event,
-                        job: None,
-                        previous: previous.cloned(),
-                        comment: None,
-                        unblocked_by: Vec::new(),
-                        rule: rule_label(rule, &rk),
-                        vars: Vec::new(),
-                    };
-                    if let Err(err) = apply_action(storage, current, config, action, &action_context) {
-                        failures.push(rule_failure(rule, &rk, &current.id, &err));
-                    }
-                    fired = true;
-                }
-            }
-
-            // Fire legacy catch-all `start` hook (backward compat)
-            if let Some(action) = rule.on.start.as_ref() {
-                let primary_event = events.first().copied().unwrap_or(AutomationEvent::Updated);
-                let action_context = AutomationActionContext {
-                    event: primary_event,
-                    job: None,
-                    previous: previous.cloned(),
-                    comment: None,
-                    unblocked_by: Vec::new(),
-                    rule: rule_label(rule, &rk),
-                    vars: Vec::new(),
-                };
-                if let Err(err) = apply_action(storage, current, config, action, &action_context) {
-                    failures.push(rule_failure(rule, &rk, &current.id, &err));
-                }
-                fired = true;
-            }
-
-            if fired {
-                cooldown_record(rule, &rk, &current.id, &tasks_dir);
-            }
-        }
+        let failures = fire_rules(storage, automation.automation.rules(), current, &changes, MatchMode::OnChange, config, &events, true, |context| {
+            AutomationActionContext { previous: previous.cloned(), ..context }
+        });
         failures_result(&failures)
     }
 
@@ -641,34 +645,10 @@ impl AutomationService {
         let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
         let (automation, _) = load_effective_automation(&tasks_dir, if project.is_empty() { None } else { Some(project.as_str()) }, Some(config))?;
         let changes = ChangeSet::commented(task, Some(comment));
-        let active_sprints = compute_active_sprint_ids(storage);
-        let event = AutomationEvent::Commented;
-        let mut failures: Vec<String> = Vec::new();
-
-        for (rule_idx, rule) in automation.automation.rules().iter().enumerate() {
-            if !matches_rule(rule, task, &changes, MatchMode::Current, config, &active_sprints) {
-                continue;
-            }
-            let rk = rule_identity(rule, rule_idx);
-            if !cooldown_allows(rule, &rk, &task.id, &tasks_dir) {
-                continue;
-            }
-            if let Some(action) = resolve_action_for_event(&rule.on, event) {
-                let action_context = AutomationActionContext {
-                    event,
-                    job: None,
-                    previous: None,
-                    comment: Some(comment.clone()),
-                    unblocked_by: Vec::new(),
-                    rule: rule_label(rule, &rk),
-                    vars: Vec::new(),
-                };
-                if let Err(err) = apply_action(storage, task, config, action, &action_context) {
-                    failures.push(rule_failure(rule, &rk, &task.id, &err));
-                }
-                cooldown_record(rule, &rk, &task.id, &tasks_dir);
-            }
-        }
+        let failures =
+            fire_rules(storage, automation.automation.rules(), task, &changes, MatchMode::Current, config, &[AutomationEvent::Commented], false, |context| {
+                AutomationActionContext { comment: Some(comment.clone()), ..context }
+            });
         failures_result(&failures)
     }
 
@@ -772,35 +752,17 @@ impl AutomationService {
         let config = resolve_config_for_project(&tasks_dir, Some(&project))?;
         let task = TaskService::get(storage, dependent_id, None)?;
         let (automation, _) = load_effective_automation(&tasks_dir, Some(project.as_str()), Some(&config))?;
-        let active_sprints = compute_active_sprint_ids(storage);
-        let event = AutomationEvent::Unblocked;
-        let mut failures: Vec<String> = Vec::new();
-
-        for (rule_idx, rule) in automation.automation.rules().iter().enumerate() {
-            let Some(action) = resolve_action_for_event(&rule.on, event) else {
-                continue;
-            };
-            if !matches_rule(rule, &task, &ChangeSet::empty(&task), MatchMode::Current, &config, &active_sprints) {
-                continue;
-            }
-            let rk = rule_identity(rule, rule_idx);
-            if !cooldown_allows(rule, &rk, &task.id, &tasks_dir) {
-                continue;
-            }
-            let action_context = AutomationActionContext {
-                event,
-                job: None,
-                previous: None,
-                comment: None,
-                unblocked_by: by.to_vec(),
-                rule: rule_label(rule, &rk),
-                vars: Vec::new(),
-            };
-            if let Err(err) = apply_action(storage, &task, &config, action, &action_context) {
-                failures.push(rule_failure(rule, &rk, &task.id, &err));
-            }
-            cooldown_record(rule, &rk, &task.id, &tasks_dir);
-        }
+        let failures = fire_rules(
+            storage,
+            automation.automation.rules(),
+            &task,
+            &ChangeSet::empty(&task),
+            MatchMode::Current,
+            &config,
+            &[AutomationEvent::Unblocked],
+            false,
+            |context| AutomationActionContext { unblocked_by: by.to_vec(), ..context },
+        );
         failures_result(&failures)
     }
 
@@ -818,34 +780,14 @@ impl AutomationService {
         let project = crate::storage::TaskId::parse(&task.id).map(|parsed| parsed.project).unwrap_or_default();
         let config = resolve_config_for_project(&tasks_dir, Some(&project))?;
         let (automation, _) = load_effective_automation(&tasks_dir, Some(project.as_str()), Some(&config))?;
-        let active_sprints = compute_active_sprint_ids(storage);
-        let mut failures: Vec<String> = Vec::new();
-
-        for (rule_idx, rule) in automation.automation.rules().iter().enumerate() {
-            let Some(action) = resolve_action_for_event(&rule.on, event) else {
-                continue;
-            };
-            if !matches_rule(rule, task, &ChangeSet::empty(task), MatchMode::Current, &config, &active_sprints) {
-                continue;
-            }
-            let rk = rule_identity(rule, rule_idx);
-            if !cooldown_allows(rule, &rk, &task.id, &tasks_dir) {
-                continue;
-            }
-            let action_context = AutomationActionContext {
-                event,
-                job: None,
-                previous: previous.cloned(),
-                comment: None,
-                unblocked_by: Vec::new(),
-                rule: rule_label(rule, &rk),
-                vars: vars.iter().map(|(key, value)| ((*key).to_string(), value.clone())).collect(),
-            };
-            if let Err(err) = apply_action(storage, task, &config, action, &action_context) {
-                failures.push(rule_failure(rule, &rk, &task.id, &err));
-            }
-            cooldown_record(rule, &rk, &task.id, &tasks_dir);
-        }
+        let failures =
+            fire_rules(storage, automation.automation.rules(), task, &ChangeSet::empty(task), MatchMode::Current, &config, &[event], false, |context| {
+                AutomationActionContext {
+                    previous: previous.cloned(),
+                    vars: vars.iter().map(|(key, value)| ((*key).to_string(), value.clone())).collect(),
+                    ..context
+                }
+            });
         failures_result(&failures)
     }
 
@@ -876,8 +818,7 @@ impl AutomationService {
         // A status/assignee set while the job ran is the job's outcome
         // (DEV-320): it replaces those fields of the end rules' `set`.
         let ending_job = job_context.as_ref().filter(|_| is_job_end(event)).map(|job| job.job_id.clone());
-        let mut action_context =
-            AutomationActionContext { event, job: job_context, previous: None, comment: None, unblocked_by: Vec::new(), rule: String::new(), vars: Vec::new() };
+        let mut action_context = AutomationActionContext { job: job_context, ..AutomationActionContext::for_rule(event, String::new()) };
         let mut failures: Vec<String> = Vec::new();
 
         // A ticket reassigned while the job ran (a rule the agent ran, such

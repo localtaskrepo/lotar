@@ -1345,6 +1345,68 @@ automation:
     assert!(after3.tags.iter().any(|t| t == "short-cd"), "update after cooldown expiry should add tag again, got: {:?}", after3.tags);
 }
 
+/// DEV-1430: a `commented` rule with a cooldown fires once within the window.
+#[test]
+fn cooldown_skips_commented_rule_within_window() {
+    let fixtures = TestFixtures::new();
+    lotar::services::automation_service::cooldown_reset();
+    let yaml = r#"
+automation:
+  rules:
+    - name: Tag on comment
+      cooldown: "60s"
+      on:
+        commented:
+          add:
+            tags: [commented-tag]
+"#;
+    AutomationService::set(&fixtures.tasks_root, None, yaml).expect("set automation");
+
+    let mut storage = fixtures.create_storage();
+    let created = TaskService::create(&mut storage, TaskCreate { title: "Comment cooldown".into(), project: Some("COOLC".into()), ..Default::default() })
+        .expect("create task");
+
+    TaskService::add_comment(&mut storage, &created.id, "first").expect("comment 1");
+    let after1 = TaskService::get(&storage, &created.id, None).expect("get after comment 1");
+    assert!(after1.tags.iter().any(|t| t == "commented-tag"), "first comment should add tag, got: {:?}", after1.tags);
+
+    TaskService::update(&mut storage, &created.id, TaskUpdate { tags: Some(vec![]), ..Default::default() }).expect("remove tag");
+    TaskService::add_comment(&mut storage, &created.id, "second").expect("comment 2");
+    let after2 = TaskService::get(&storage, &created.id, None).expect("get after comment 2");
+    assert!(!after2.tags.iter().any(|t| t == "commented-tag"), "second comment within cooldown should NOT add tag, got: {:?}", after2.tags);
+}
+
+/// DEV-1430: an `unblocked` rule with a cooldown fires once within the window.
+#[test]
+fn cooldown_skips_unblocked_rule_within_window() {
+    let fixtures = TestFixtures::new();
+    lotar::services::automation_service::cooldown_reset();
+    let yaml = r#"
+automation:
+  rules:
+    - name: Tag on unblock
+      cooldown: "60s"
+      on:
+        unblocked:
+          add:
+            tags: [unblocked-tag]
+"#;
+    AutomationService::set(&fixtures.tasks_root, None, yaml).expect("set automation");
+
+    let mut storage = fixtures.create_storage();
+    let created = TaskService::create(&mut storage, TaskCreate { title: "Unblocked cooldown".into(), project: Some("COOLU".into()), ..Default::default() })
+        .expect("create task");
+
+    AutomationService::apply_unblocked_event(&mut storage, &created.id, &[]).expect("unblocked 1");
+    let after1 = TaskService::get(&storage, &created.id, None).expect("get after unblocked 1");
+    assert!(after1.tags.iter().any(|t| t == "unblocked-tag"), "first unblocked should add tag, got: {:?}", after1.tags);
+
+    TaskService::update(&mut storage, &created.id, TaskUpdate { tags: Some(vec![]), ..Default::default() }).expect("remove tag");
+    AutomationService::apply_unblocked_event(&mut storage, &created.id, &[]).expect("unblocked 2");
+    let after2 = TaskService::get(&storage, &created.id, None).expect("get after unblocked 2");
+    assert!(!after2.tags.iter().any(|t| t == "unblocked-tag"), "second unblocked within cooldown should NOT add tag, got: {:?}", after2.tags);
+}
+
 /// Simulation returns matching rule and actions without modifying the task.
 #[test]
 fn simulate_returns_actions_without_side_effects() {

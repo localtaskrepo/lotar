@@ -1,17 +1,18 @@
 title: 'Relationship repair without --project: its preview revision is always refused by --apply'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-17T14:31:43.637337+00:00
-modified: 2026-12-17T15:36:29.709836+00:00
+modified: 2026-12-17T16:36:48.881306+00:00
 relationships:
   blocks:
   - DEV-1426
   related:
   - DEV-1424
   - DEV-1171
+  - DEV-1427
 comments:
 - date: 2026-12-17T14:36:10.617694+00:00
   author: claude
@@ -424,6 +425,29 @@ comments:
 - date: 2026-12-17T15:36:29.709836+00:00
   author: claude
   text: 'Stalled since 2026-12-17T15:01Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-17T16:36:43.227807+00:00
+  author: claude
+  text: |-
+    Stalled twice at the same step: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review") at 2026-12-17T15:36Z, and it stalled again. Retry with @fix-fable, take it over, or WontDo?
+
+    Options:
+    - fix-fable: Retry with @fix-fable (recommended)
+    - owner: I take it over
+    - wontdo: WontDo
+  question:
+    options:
+    - key: fix-fable
+      label: Retry with @fix-fable
+      set:
+        assignee: '@fix-fable'
+    - key: owner
+      label: I take it over
+    - key: wontdo
+      label: WontDo
+      set:
+        status: WontDo
+        assignee: ''
+    recommended: fix-fable
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95aba340adb8926899690706c3558f748f5cb97e672d213e58bcac184301ec50
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8adbb61e6cba72d7c702b6deeb6e8a251f6521b9e435ff96332fbbbc6680896
@@ -671,4 +695,21 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-17T15:40:19.696496+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1427"]}'
+- at: 2026-12-17T16:36:43.849068+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-17T16:36:48.881306+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
 fix_provider: claude

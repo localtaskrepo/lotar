@@ -1,0 +1,147 @@
+title: 'Refactor: one rule-firing helper in automation_service.rs'
+status: Merging
+priority: Medium
+type: Feature
+reporter: claude
+assignee: '@merge'
+created: 2026-12-17T17:08:15.510459+00:00
+modified: 2026-12-17T17:35:46.419479+00:00
+relationships:
+  related:
+  - DEV-1038
+  - DEV-1193
+  - DEV-1205
+  - DEV-385
+comments:
+- date: 2026-12-17T17:25:00.786621+00:00
+  author: claude
+  text: |-
+    One helper now fires the rules for the comment, unblocked, task-event and task-update paths.
+
+    - New `fire_rules(...)` in `crates/lotar-agent/src/services/automation_service.rs`: resolve actions, match, cooldown check, `apply_action`, `rule_failure`, `cooldown_record`, in rule order. `apply_task_update` passes its events plus `legacy_start` for the `on.start` fallback, still fired on the first event.
+    - `AutomationActionContext::for_rule(event, rule)` plus a struct-update closure per path replaces the copied 7-field context. `apply_job_event_with` uses it too. That function, `run_manual` and `run_unblocked` keep their own loops.
+    - The helper resolves actions before matching, as the unblocked and task-event loops already did, so rules without an action for the event never reach `matches_rule`, which can ask git. Results don't change: matching has no side effects.
+    - First step, the test gap: added `cooldown_skips_commented_rule_within_window` and `cooldown_skips_unblocked_rule_within_window`. Both passed before the refactor and still pass. No existing test changed.
+    - Commit `303114e3b`, diff +146/-143. `git merge-tree` with main merges cleanly. There are no agent/DEV-1193 or DEV-1205 branches yet.
+    - Test note: the worktree's `target/debug/lotar` carried a `.d` file pointing at the main checkout, so `git_required` and the dev241/dev278 tests failed as "stale". Running without `-p` didn't fix it; `cargo build` did.
+  report:
+    commits:
+    - hash: 303114e3b
+      what: fire_rules helper + AutomationActionContext::for_rule; cooldown tests for commented and unblocked
+    checks:
+    - command: cargo nextest run (agent_automation_integration_test, dev1038_lifecycle_automation_events_test, dev241_automation_test, dev16_dev7_relationship_automation_test, dev278_automation_runner_test, dev102_automation_noop_test, automation_service unit tests)
+      result: passed
+      reason: 157 of 157
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261217T170816.645Z-107
+- date: 2026-12-17T17:35:37.650594+00:00
+  author: codex
+  text: |-
+    Review: passed
+
+    - Reviewed `303114e3b` against `main` (`4ddb1e2fb`), the fix comment, DEV-1038, DEV-385, DEV-1193, DEV-1205 and the documented automation contract. `git merge-tree --write-tree main HEAD` found no conflicts.
+    - In `crates/lotar-agent/src/services/automation_service.rs`, the four event paths share `fire_rules`. Rule order, action order, failure handling, cooldown recording and the legacy `on.start` fallback hold. The job, manual and scheduled-unblocked paths still own their loops.
+    - `crates/lotar-lib/tests/agent_automation_integration_test.rs` adds commented and unblocked cooldown coverage without changing existing tests. All 157 targeted Nextest tests passed, including all four required modules. Worktree setup and `npm run lint:agent` passed.
+    - No findings or follow-up tickets. Full suites are left to merge CI.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --cargo-profile dev (targeted automation filter)
+      result: passed
+      reason: 157 of 157
+    - command: npm test
+      result: not_run
+      reason: merge CI runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge CI runs smoke
+    next: Merge checks on CI
+  job: job-20261217T172517.648Z-108
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A078ada9816d1f4340a05a25aa391bfc449d464556bbc122dd3e01cb2d1c93cf0
+description: |-
+  Found: crates/lotar-agent/src/services/automation_service.rs is 6279 lines (code up to about line 2915, then tests) with 117 commits in 90 days. It has 7 loops over automation.rules().iter().enumerate(). Each one checks matches_rule and cooldown_allows, resolves the action, builds a 7-field AutomationActionContext, calls apply_action, collects rule_failure and calls cooldown_record.
+  - Near copies: apply_comment_event (639-677), apply_unblocked_event (769-806) and apply_task_event (810-850).
+  - apply_task_update (541-637, 97 lines, about 6 levels deep) builds the same context twice inside its loop (597, 616).
+  - The context literal is written 8 times: 597, 616, 657, 790, 835, 880, 1293, 1436.
+
+  Why: every new event type (DEV-1038, DEV-385) copied the loop again, so a change to cooldown or failure handling has to be made 4 to 7 times.
+
+  Done when:
+  - One private helper fires the matching rules for one event, with the context built by an AutomationActionContext::for_rule(...) constructor or a closure.
+  - The comment, unblocked and task-event paths and the event loop of apply_task_update use it.
+  - apply_job_event_with, run_manual and run_unblocked keep their own loops (dry run, entries, deferred end actions). At most they share the match-and-cooldown filter.
+  - The legacy on.start fallback and the rule order are unchanged, and no existing test changes.
+  - Tests pass: dev1038_lifecycle_automation_events_test.rs, agent_automation_integration_test.rs, dev241_automation_test.rs, dev16_dev7_relationship_automation_test.rs.
+  - First step, the test gap: cooldowns are tested only for updated and manual. Add a cooldown test for a commented rule and for an unblocked or sprint-event rule.
+
+  Watch for: DEV-1193 and DEV-1205 (Todo) edit other parts of this file (run_and_wait, build_shell_command, agent_profiles checks). They are separate code, but rebase on whichever lands first.
+tags:
+- health
+custom_fields:
+  finding: code-health:2026-W51
+history:
+- at: 2026-12-17T17:08:16.269336+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1038","DEV-1193","DEV-1205","DEV-385"]}'
+- at: 2026-12-17T17:08:16.493282+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-17T17:08:25.523316+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-17T17:08:27.035964+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A078ada9816d1f4340a05a25aa391bfc449d464556bbc122dd3e01cb2d1c93cf0
+- at: 2026-12-17T17:25:17.493759+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-17T17:35:41.542110+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-17T17:35:46.419479+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude
