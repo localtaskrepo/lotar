@@ -1,16 +1,16 @@
 title: 'lotar comment: link an attachment by name'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T22:10:20.122070+00:00
-modified: 2026-12-17T22:40:20.457617+00:00
+modified: 2026-12-17T22:42:00.721806+00:00
 effort: 3.96pt
 relationships:
   related:
   - standards:STD-1048
   - DEV-1360
+  - DEV-1410
 comments:
 - date: 2026-12-17T22:19:50.717314+00:00
   author: claude
@@ -101,6 +101,16 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50173062314, on `0585d84e1e15` before a clean rebase'
+- date: 2026-12-17T22:41:51.984980+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 8636575f4d5180bc306072c991602be30823bc44
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9cd7ea398ac5dd38a224b8beb5371164d7bcc41a0f71181709235ba6cfef737e
 - attachment: after-board-question-dark-1440.286fe4a50111c61c170c3894f0858b64.png
@@ -139,10 +149,11 @@ references:
 - attachment: before-list-question-light-1440.69a21c6891cfa6ebcc72f7129be82967.png
 - attachment: before-list-question-light-1920.c74355fa28b5d12bb0cde78f55258faf.png
 - attachment: before-list-question-light-390.00553eee92d76f41e5439ea74ededb0d.png
+releases:
+- 21
 description: 'Retro STD-1048: DEV-1360 proposed; the chief of staff and STD-989 agreed. DEV-1360''s hand-off named uploaded screenshots in backticks (rework-agents-*), and the owner couldn''t open them (''the image links in this thread are not working''). Give lotar comment a way to write an attachment link by name, or document the link form in the lotar-workflow skill.'
 tags:
 - ui
-- live-pending
 history:
 - at: 2026-12-17T22:10:20.574331+00:00
   actor: claude
@@ -384,4 +395,37 @@ history:
   - field: tags
     old: ui
     new: ui, live-pending
+- at: 2026-12-17T22:41:50.598233+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T22:41:52.131814+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T22:41:53.560193+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui, live-closing
+- at: 2026-12-17T22:41:54.499057+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T22:42:00.221117+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T22:42:00.721806+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, live-closing
+    new: ui
 fix_provider: claude

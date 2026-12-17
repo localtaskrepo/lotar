@@ -114,9 +114,10 @@ fn malformed_terms_fail_even_when_the_workspace_is_empty() {
 }
 
 #[test]
-fn unsupported_search_flag_is_not_a_silent_filter() {
+fn search_flag_filters_like_positional_words() {
+    // DEV-1441: --search is the query, not an ignored flag.
     let fixtures = fixture();
-    common::cargo_bin_in(&fixtures).args(["list", "--search=TitleQuartz"]).assert().failure();
+    assert_eq!(ids(&list_json(&fixtures, &["--search=TitleQuartz"])), vec!["LIST-1"]);
 }
 
 #[test]
