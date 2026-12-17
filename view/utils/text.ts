@@ -27,20 +27,29 @@ export function titleCase(value: string): string {
     return value ? value.charAt(0).toUpperCase() + value.slice(1) : value
 }
 
-/** A custom field key as a label: `source_repo` reads `Source repo`; a key with no words (`__`) stays raw (DEV-1401). */
+/** Text as a native `<option>` renders it: runs of ASCII whitespace read as one space, none at the ends (DEV-1420). */
+function optionText(value: string): string {
+    return value.replace(/[\t\n\f\r ]+/g, ' ').trim()
+}
+
+/**
+ * A custom field key as a label: `source_repo` reads `Source repo`; a key with no words (`__`) stays raw (DEV-1401), its
+ * whitespace collapsed like the rest (DEV-1420).
+ */
 export function fieldLabel(name: string): string {
-    return titleCase(name.replace(/[_-]+/g, ' ').trim()) || name
+    return titleCase(optionText(name.replace(/[_-]+/g, ' '))) || optionText(name) || name
 }
 
 /**
  * Labels for a set of custom field keys that stay distinct, also from the `reserved` built-in labels (case-insensitive).
  * A label shared with another choice adds the raw key, so `source_repo` and `source repo` read
  * `Source repo (source_repo)` and `Source repo (source repo)`; that repeats until no unsuffixed label collides, and a
- * suffixed label that still collides gets a number.
+ * suffixed label that still collides gets a number. Labels come out with whitespace collapsed, as an `<option>` shows
+ * them, so `sample_key` and `sample-  key` never read the same (DEV-1420).
  */
 export function fieldLabels(names: Iterable<string>, reserved: Iterable<string> = []): Map<string, string> {
     const keys = [...new Set(names)]
-    const taken = [...reserved].map((label) => label.toLowerCase())
+    const taken = [...reserved].map((label) => optionText(label).toLowerCase())
     const labels = new Map(keys.map((name) => [name, fieldLabel(name)]))
     const suffixed = new Set<string>()
     for (;;) {
@@ -53,7 +62,7 @@ export function fieldLabels(names: Iterable<string>, reserved: Iterable<string> 
         )
         if (clashing.length === 0) break
         for (const name of clashing) {
-            labels.set(name, `${fieldLabel(name)} (${name})`)
+            labels.set(name, optionText(`${fieldLabel(name)} (${name})`))
             suffixed.add(name)
         }
     }

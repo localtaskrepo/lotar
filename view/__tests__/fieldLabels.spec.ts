@@ -34,4 +34,17 @@ describe('field labels (DEV-1401)', () => {
         expect(fieldLabel('__')).toBe('__')
         expect(fieldLabels(['__', '-']).get('-')).toBe('-')
     })
+
+    it('keeps labels distinct once whitespace collapses as in an option (DEV-1420)', () => {
+        const keys = ['sample_key', 'sample- key', 'a  b', 'a b', '- -', '-  -']
+        const labels = fieldLabels(keys)
+        const values = keys.map((key) => labels.get(key) ?? '')
+        expect(values.every((label) => !/\s{2}/.test(label))).toBe(true)
+        expect(new Set(values.map((label) => label.toLowerCase())).size).toBe(keys.length)
+        expect(labels.get('sample_key')).toBe('Sample key (sample_key)')
+        expect(labels.get('sample- key')).toBe('Sample key (sample- key)')
+        expect(labels.get('- -')).toBe('- - (- -)')
+        expect(labels.get('-  -')).toBe('- - (- -) 2')
+        expect(fieldLabels(['owner  name'], ['Owner name']).get('owner  name')).toBe('Owner name (owner name)')
+    })
 })

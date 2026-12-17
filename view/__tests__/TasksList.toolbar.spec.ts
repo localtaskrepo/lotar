@@ -366,4 +366,26 @@ describe('TasksList toolbar actions', () => {
         configStore.customFields.value = []
         wrapper.unmount()
     })
+
+    it('keeps bulk Set field choices distinct as rendered when keys differ only in spaces (DEV-1420)', async () => {
+        configStore.customFields.value = ['sample_key', 'sample- key', '- -', '-  -']
+        _tasksItems.value = [baseTask({ id: 'PRJ-1' })]
+        const wrapper = await mountSettled()
+        await wrapper.find('button[aria-label="Bulk select"]').trigger('click')
+        const vm = wrapper.vm as any
+        vm.setSelectedIds(['PRJ-1'])
+        vm.openFieldDialog()
+        await flushPromises()
+
+        const options = wrapper.findAll('[data-testid="bulk-field-name"] option')
+        expect(options.map((o) => o.attributes('value'))).toEqual(['sample_key', 'sample- key', '- -', '-  -'])
+        expect(options.map((o) => (o.element as HTMLOptionElement).text)).toEqual([
+            'Sample key (sample_key)',
+            'Sample key (sample- key)',
+            '- - (- -)',
+            '- - (- -) 2',
+        ])
+        configStore.customFields.value = []
+        wrapper.unmount()
+    })
 })
