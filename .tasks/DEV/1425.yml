@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-17T14:31:43.637337+00:00
-modified: 2026-12-17T15:01:19.849639+00:00
+modified: 2026-12-17T15:36:29.709836+00:00
 relationships:
   blocks:
   - DEV-1426
@@ -421,6 +421,9 @@ comments:
       reason: merge CI
     next: Run the merge gates and verify the CLI command against the live staff hub with the updated build.
   job: job-20261217T145924.361Z-100
+- date: 2026-12-17T15:36:29.709836+00:00
+  author: claude
+  text: 'Stalled since 2026-12-17T15:01Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A95aba340adb8926899690706c3558f748f5cb97e672d213e58bcac184301ec50
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac8adbb61e6cba72d7c702b6deeb6e8a251f6521b9e435ff96332fbbbc6680896
@@ -658,4 +661,14 @@ history:
   - field: tags
     old: health, review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed
     new: health, review-returned, review-returned-twice, review-returned-thrice, follow-ups-filed, automation-limit-reached
+- at: 2026-12-17T15:36:24.301844+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T15:36:25.472504+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
 fix_provider: claude

@@ -1,11 +1,10 @@
 title: Remove the stale aggregate Rust test count from the automation tracker
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: codex
-assignee: '@merge'
 created: 2026-12-17T15:13:45.548327+00:00
-modified: 2026-12-17T15:26:18.266667+00:00
+modified: 2026-12-17T15:31:35.985833+00:00
 relationships:
   related:
   - DEV-1427
@@ -70,6 +69,35 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50085704922'
     next: The merge agent takes over in a new session
+- date: 2026-12-17T15:28:37.350840+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `2e3f78cfe` on origin.
+
+    - LoTaR fast-forwarded `main`; I amended the remaining `.tasks` changes (this ticket's comments) into the merge commit, `f676b1fc6` → `2e3f78cfe`
+    - `git push` worked this time (`0079a297a..2e3f78cfe`); the earlier refusal was a transient ssh-agent/network error
+    - Deleted `merge/DEV-1429` on origin
+    - No rule or config files changed: `lotar trust` not needed
+    - Checks: not rerun, CI passed on the same commit (rebase changed nothing)
+    - Health check: `2134` no longer in `docs/developers/agent-automation-tracker.md`; the ticket's `git grep … | wc -l` gives `2271`
+  report:
+    commits:
+    - hash: 2e3f78cfe
+      what: tracker points at the test source paths and count command instead of the stale 2134
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50085704922 on fdd9f60997c9
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50085704922 on fdd9f60997c9
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50085704922 on fdd9f60997c9
+  job: job-20261217T151428.479Z-106
+- date: 2026-12-17T15:31:28.399215+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aefca8ec7c15fb19f7f0162d943d5564359c199c12f788c526fea3de3606e593d
 description: |-
@@ -132,5 +160,34 @@ history:
     new: '@merge'
   - field: tags
     old: health, small-diff, docs-only, review-passed
+    new: health, small-diff
+- at: 2026-12-17T15:28:44.138993+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, small-diff
+    new: health, small-diff, live-pending
+- at: 2026-12-17T15:31:28.859527+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-pending
+    new: health, small-diff, live-closing
+- at: 2026-12-17T15:31:30.213429+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T15:31:35.519312+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T15:31:35.985833+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, small-diff, live-closing
     new: health, small-diff
 fix_provider: claude

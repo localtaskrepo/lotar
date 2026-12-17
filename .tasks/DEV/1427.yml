@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-17T15:11:14.865706+00:00
-modified: 2026-12-17T15:14:09.269859+00:00
+modified: 2026-12-17T15:28:46.528013+00:00
 relationships:
   blocks:
   - DEV-1428
@@ -84,6 +84,28 @@ comments:
       reason: post-merge DEV-1428
     next: Merge through CI, then verify the next weekly doc-drift run in DEV-1428.
   job: job-20261217T151214.239Z-102
+- date: 2026-12-17T15:28:46.528013+00:00
+  author: automation
+  text: |-
+    lotar's merge needs the merge agent: rebasing `agent/DEV-1427` onto `main` conflicts in `docs/developers/agent-automation-tracker.md`; lotar aborted the rebase, `agent/DEV-1427` is unchanged.
+
+    - Rebase onto `main` changed nothing (`26950746acfb`)
+    - Deleting `merge/DEV-1427` on `origin` could not run: did not finish within 30s
+    - Waited 4 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `26950746acfb`: https://github.com/localtaskrepo/lotar/actions/runs/50085638322
+    - `main` moved on during the checks: rebasing again
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50085638322'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50085638322'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50085638322'
+    next: The merge agent takes over in a new session
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3c0a4f1f51206319a9786128b6d55ac22e6629813891abfecff7aa387ae2c8dd
 description: |-

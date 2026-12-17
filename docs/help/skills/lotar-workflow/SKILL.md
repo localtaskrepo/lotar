@@ -48,7 +48,7 @@ Do not call both transports for each operation or repeatedly dump every schema.
 | Progress | `task_comment_add` with `id`, `text` | `comment "$TASK_ID" -m "Outcome; evidence; next step"` |
 | Report a review | `task_comment_add` with `id`, `text`, `review.verdict`, `review.commit` | `comment "$TASK_ID" --review block --commit "$SHA" --blocker "path:12: what breaks" "Summary"` |
 | Ask a choice | `task_comment_add` with `id`, `text`, `question.options` | `comment "$TASK_ID" --question "Which?" --option "a: First" --option "b: Second" --recommend a` |
-| Hand off | `task_comment_add` with `report` | `comment "$TASK_ID" -m "Outcome" --commit "<sha>: <what>" --check "<cmd>=passed\|failed\|not_run: <why>" --next "<step>"` |
+| Hand off | `task_comment_add` with `report` | `comment "$TASK_ID" -m "Outcome" --commit "<sha>: <what>" --dropped "<sha>: <why>" --check "<cmd>=passed\|failed\|not_run: <why>" --next "<step>"` |
 | State | `task_update` with `id`, `patch.status` | `status "$TASK_ID" "$STATUS"` |
 | Values/schema | `config_show`; `schema_discover` filtered by `tool` | `config show --project "$PROJECT"`; command `--help` |
 
