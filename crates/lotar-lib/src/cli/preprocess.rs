@@ -53,7 +53,9 @@ fn route_query_exclusions(args: &[String]) -> Vec<String> {
         if arg == "--" {
             after_separator = true;
         }
-        if !after_separator && is_excluded_filter(arg) && takes_query(idx) {
+        // `--search -status:done` keeps its value: the option takes the query.
+        let option_value = idx > 0 && matches!(args[idx - 1].as_str(), "--search" | "-q");
+        if !after_separator && !option_value && is_excluded_filter(arg) && takes_query(idx) {
             out.push("--query-term".to_string());
         }
         out.push(arg.clone());

@@ -191,3 +191,13 @@ fn excluded_filters_work_everywhere() {
     let mcp: Vec<String> = payload["tasks"].as_array().unwrap().iter().map(|t| t["id"].as_str().unwrap().to_string()).collect();
     assert_eq!(mcp, ids(&[2, 1]));
 }
+
+/// DEV-1441: agents guess `lotar list --search`; it takes the same query.
+#[test]
+fn search_flag_takes_the_query() {
+    let ws = workspace();
+    assert_eq!(run(&ws, &["--search", "login"]).unwrap(), ids(&[1]));
+    assert_eq!(run(&ws, &["-q", "billing -status:done"]).unwrap(), ids(&[2]));
+    assert_eq!(run(&ws, &["login", "--search", "-status:done"]).unwrap(), ids(&[1]));
+    assert_eq!(run(&ws, &["--search=-status:done", "--search", "tag:auth"]).unwrap(), ids(&[1]));
+}

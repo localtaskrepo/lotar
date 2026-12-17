@@ -812,6 +812,12 @@ pub struct TaskSearchArgs {
     #[serde(default)]
     pub query_terms: Vec<String>,
 
+    /// Same as the query, for those who look for a flag (repeatable):
+    /// `--search 'login -status:done'`
+    #[arg(long, short = 'q', value_name = "QUERY", allow_hyphen_values = true)]
+    #[serde(default)]
+    pub search: Vec<String>,
+
     /// Filter by assignee (@me for current user, __none__ for unassigned)
     #[arg(long, short = 'a')]
     pub assignee: Option<String>,

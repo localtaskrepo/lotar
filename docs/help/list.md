@@ -15,11 +15,14 @@ lotar list mine:true status:inprogress
 # Search text plus filters
 lotar list login priority:high --project AUTH --page-size 50
 
+# The same query as a flag: open tickets that mention "login redirect"
+lotar list --search '"login redirect" -status:done'
+
 # Pipe JSON into tools
 lotar --format json list due_within:7 tag:release
 ```
 
-There is no separate `search` command: `list` with search text is the search. Quote the whole query when it contains shell characters such as `"`, `|`, `(` or `*`: `lotar list 'status:todo "login redirect"'`.
+There is no separate `search` command: `list` with search text is the search. `--search <QUERY>` (`-q`) takes the same query as a flag; search text matches every status, so add `-status:done` to leave out finished tickets. Quote the whole query when it contains shell characters such as `"`, `|`, `(` or `*`: `lotar list 'status:todo "login redirect"'`.
 
 `lotar list`, the web UI, the REST `/api/tasks/list` and `/api/tasks/export` endpoints and the MCP `task_list` tool share one query: the same filter finds the same tasks in the same order everywhere.
 
@@ -109,6 +112,7 @@ Flags set the same filters as the query and combine with it: list filters add up
 
 | Category | Flags |
 | --- | --- |
+| Query | `--search/-q '<query>'`: the query as a flag (repeatable) |
 | Project or workspace | `--project/-p`, `--tasks-dir` |
 | Values | `--status/-s`, `--priority/-P`, `--type/-t`, `--tag/-i`, `--sprint` (repeat a flag for several values), `--assignee/-a` (`@me`, `__none__`) |
 | Dates | `--due <bucket>`, `--due-within <days>`, `--recent 7d` (any days or weeks) |

@@ -71,7 +71,7 @@ impl SearchHandler {
             sort_by: args.sort_by.as_deref().map(|key| Self::sort_key(key, config)).transpose()?,
             ..TaskQueryInput::default()
         };
-        let terms: Vec<&str> = args.query.iter().chain(&args.query_terms).map(String::as_str).collect();
+        let terms: Vec<&str> = args.query.iter().chain(&args.query_terms).chain(&args.search).map(String::as_str).collect();
         let search = crate::utils::search_syntax::parse(&terms.join(" "));
         input.add_search(&search).map_err(|e| e.to_string())?;
         if input.order.is_none() {
