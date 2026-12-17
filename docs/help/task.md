@@ -497,7 +497,7 @@ lotar task reference add upload <TASK_ID> <LOCAL_FILE> [--replace <STORED_NAME>]
 lotar task reference remove <link|file|code|attachment> <TASK_ID> <VALUE>
 ```
 
-- `upload` copies a local file into the attachments store and attaches it, with the same checks as the web UI: `attachments.max_upload_mb`, photo metadata stripping, and one stored copy per identical file. It prints the stored name (`Stored as <name>`); link it from a description or comment as `![caption](attachment:<name>)`. The task is checked before anything is stored.
+- `upload` copies a local file into the attachments store and attaches it, with the same checks as the web UI: `attachments.max_upload_mb`, photo metadata stripping, and one stored copy per identical file. It prints the stored name (`Stored as <name>`) and the Markdown to paste into a description or comment (`![caption](attachment:<name>)` for an image, `[caption](attachment:<name>)` otherwise; see [comment](./comment.md#attachments)). The task is checked before anything is stored.
 - `attachment` attaches a file already in the store by its stored name.
 - `upload --replace <STORED_NAME>` replaces an attachment, such as a screenshot redone in a rework: the upload takes the old attachment's place (a replaced cover image stays the cover) and the old reference is detached, so the ticket shows only the current file. Repeat `--replace` to retire several with one upload. A name the task doesn't carry is refused before anything is stored.
 - `remove attachment` retires an attachment without a replacement. Both detach the reference only; the stored file stays in the store.

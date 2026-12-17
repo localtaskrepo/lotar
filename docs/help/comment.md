@@ -160,6 +160,25 @@ EOF
 - A chart in a question comment shows above its options.
 - The spec is data only: labels and names show as text, and no HTML or script from it runs.
 
+## Attachments
+
+Show a screenshot or file in a comment by linking it by its stored name: `![caption](attachment:<name>)` shows a picture, `[caption](attachment:<name>)` a link. Upload the file first; `lotar task reference add upload <ID> <file>` prints the link to paste. A file name in backticks or prose is no link.
+
+```bash
+lotar task reference add upload DEV-12 after-dark-390.png
+# Stored as after-dark-390.1ec66dc98d4906101d309711d6bbfb29.png
+# Link it in a comment or description: ![after-dark-390](attachment:after-dark-390.1ec66dc98d4906101d309711d6bbfb29.png)
+
+lotar comment DEV-12 -F - <<'TEXT'
+The waits line stays on one line at 390 px:
+
+![after-dark-390](attachment:after-dark-390.1ec66dc98d4906101d309711d6bbfb29.png)
+TEXT
+```
+
+- The web UI resolves the link against the ticket's own attachments, in comments, questions, answers and reviews as in the description. Name an attachment of the same ticket.
+- Text views (`lotar show`, `lotar comment`, MCP, REST) keep the Markdown as written.
+
 ## Edit, delete and restore
 
 Each comment in `lotar comment <ID>` and `lotar show` starts with its number, `#N`, counted from 1 in the order stored. In JSON output each comment carries it as `number`; with deleted comments left out, counting the items would name the wrong one. `--edit`, `--delete` and `--restore` take that number or the comment's date (exact, or a unique start of it).

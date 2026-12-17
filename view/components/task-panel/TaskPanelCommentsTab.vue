@@ -101,7 +101,7 @@
             </div>
           </div>
           <template v-if="editingCommentIndex !== commentIndex && comment.question">
-            <MarkdownContent :source="questionPrompt(comment)" />
+            <MarkdownContent :attachment-task-id="task.id" :source="questionPrompt(comment)" />
             <div
               v-if="answerOf(comment) && isAnswerVisible(comment)"
               class="task-panel__answer"
@@ -126,7 +126,11 @@
               <ul v-if="answerChoice(comment).length" class="task-panel__answer-choice">
                 <li v-for="label in answerChoice(comment)" :key="label">{{ label }}</li>
               </ul>
-              <MarkdownContent v-if="answerOf(comment)?.answer?.note" :source="answerOf(comment)?.answer?.note || ''" />
+              <MarkdownContent
+                v-if="answerOf(comment)?.answer?.note"
+                :attachment-task-id="task.id"
+                :source="answerOf(comment)?.answer?.note || ''"
+              />
             </div>
             <p v-else-if="answerOf(comment)" class="muted">Answer hidden by filter</p>
             <QuestionPrompt
@@ -138,7 +142,11 @@
             />
           </template>
           <template v-else-if="editingCommentIndex !== commentIndex && comment.review">
-            <MarkdownContent v-if="reviewSummary(comment)" :source="reviewSummary(comment)" />
+            <MarkdownContent
+              v-if="reviewSummary(comment)"
+              :attachment-task-id="task.id"
+              :source="reviewSummary(comment)"
+            />
             <ul v-if="comment.review.findings?.length" class="task-panel__review-findings">
               <li
                 v-for="(finding, findingIndex) in sortedFindings(comment.review)"
@@ -154,7 +162,11 @@
               </li>
             </ul>
           </template>
-          <MarkdownContent v-else-if="editingCommentIndex !== commentIndex" :source="comment.text" />
+          <MarkdownContent
+            v-else-if="editingCommentIndex !== commentIndex"
+            :attachment-task-id="task.id"
+            :source="comment.text"
+          />
           <CommentReport
             v-if="comment.report && editingCommentIndex !== commentIndex"
             :report="comment.report"
@@ -208,7 +220,10 @@
                 >
               </div>
             </div>
-            <MarkdownContent :source="comment.question ? questionPrompt(comment) : comment.text" />
+            <MarkdownContent
+              :attachment-task-id="task.id"
+              :source="comment.question ? questionPrompt(comment) : comment.text"
+            />
           </li>
         </ul>
       </div>
@@ -249,7 +264,7 @@ import TaskPanelActivityFilter, { type ActivityFilterGroup } from './TaskPanelAc
 
 const props = defineProps<{
   mode: 'create' | 'edit'
-  task: { comments?: TaskComment[] | null }
+  task: { id?: string; comments?: TaskComment[] | null }
   newComment: string
   submitting: boolean
   editingCommentIndex: number | null

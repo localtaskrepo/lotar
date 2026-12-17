@@ -183,6 +183,10 @@ fn task_reference_upload_stores_and_attaches_a_local_file() {
     let stored: Vec<String> =
         std::fs::read_dir(&store).unwrap().filter_map(|entry| entry.ok()?.file_name().into_string().ok()).filter(|name| !name.starts_with('.')).collect();
     assert_eq!(stored.len(), 1, "one stored file: {stored:?}");
+    // The output carries the link to paste into a comment (DEV-1442).
+    let output = upload(&created.id).output().unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains(&format!("Link it in a comment or description: [board header](attachment:{})", stored[0])), "{stdout}");
     let task = Storage::new(&tasks_dir.clone()).get(&created.id, "TEST").expect("task should exist");
     assert!(task.references.iter().any(|r| r.attachment.as_deref() == Some(stored[0].as_str())), "the task references the stored file: {:?}", task.references);
 

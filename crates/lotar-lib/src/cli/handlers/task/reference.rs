@@ -156,11 +156,20 @@ fn handle_upload_attachment(
         renderer.emit_warning(format_args!("{warning}"));
     }
     if !matches!(renderer.format, OutputFormat::Json) {
-        // The stored name is what descriptions and comments link to:
-        // ![caption](attachment:<name>).
+        // The stored name is what descriptions and comments link to (DEV-1442).
         renderer.emit_info(format_args!("Stored as {}", upload.stored));
+        renderer.emit_info(format_args!("Link it in a comment or description: {}", attachment_markdown(&filename, &upload.stored)));
     }
     emit_reference_result(renderer, "add", "attachment", &loaded.full_id, &upload.stored, attach.changed, &attach.task)
+}
+
+/// Markdown that shows a stored attachment in the web UI: a picture for
+/// images, else a link, captioned with the uploaded file's name.
+fn attachment_markdown(filename: &str, stored: &str) -> String {
+    let stem = std::path::Path::new(filename).file_stem().and_then(|stem| stem.to_str()).unwrap_or(filename);
+    let caption: String = stem.chars().filter(|c| !matches!(c, '[' | ']')).collect();
+    let picture = if crate::services::task_query::is_image_name(stored) { "!" } else { "" };
+    format!("{picture}[{caption}](attachment:{stored})")
 }
 
 fn handle_add_attachment(task_id: &str, name: &str, project: Option<&str>, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {

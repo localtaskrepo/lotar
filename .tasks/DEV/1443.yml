@@ -1,11 +1,10 @@
 title: 'Help: one section of rule and job-end gotchas'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T22:10:22.080068+00:00
-modified: 2026-12-17T22:17:32.592115+00:00
+modified: 2026-12-17T22:32:00.628705+00:00
 effort: 3.96pt
 relationships:
   related:
@@ -49,6 +48,38 @@ comments:
     - Link from standards' `configs/lotar/README.md` is filed as STD-1053 (waits on this merge), so it is out of scope here.
     - No code changed; I didn't rerun lint, tests or smoke (merge runs them). No stray files.
   job: job-20261217T221536.423Z-131
+- date: 2026-12-17T22:29:59.839250+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1443` is in `main`.
+
+    - Rebase onto `main` changed nothing (`d7f18dd6c7da`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `d7f18dd6c7da`: https://github.com/localtaskrepo/lotar/actions/runs/50171270940
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1443` onto `main` (`7730e7e318b8`): `aa9cab0192df`
+    - The CI run passed on `d7f18dd6c7da`, and the rebase onto `main` was clean: `aa9cab0192df` landed without a new run
+    - Fast-forwarded `main` to `aa9cab0192df`
+    - Amended the pending `.tasks` changes into the merged commit: `dab3912b64b4`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7730e7e31
+      what: 'DEV-1445 testing-strategy: how tests map to code, and the grep for tests that depend on a change through behaviour'
+    - hash: dab3912b6
+      what: 'DEV-1443 Help: one section of rule and job-end gotchas'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50171270940, on `d7f18dd6c7da` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50171270940, on `d7f18dd6c7da` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50171270940, on `d7f18dd6c7da` before a clean rebase'
+- date: 2026-12-17T22:31:51.192841+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7d8f898c30f6c4e386d4ca396eadfcb7315fb05d9970cc0b8a6e1fd98455a48d
 description: 'Retro STD-1048: STD-989 proposed, DEV-1360 agreed. One short section in docs/help/automation.md, linked from standards'' configs/lotar/README.md: a rule''s own change fires no other rule; a rule starts an agent only when the assignee changes, so it is cleared first (DEV-701); running a rule by hand needs its gating tag; YAML aliases break when a test takes one rule out of the file; a job''s lotar status and assignee changes take effect when the job ends.'
@@ -108,5 +139,34 @@ history:
     new: '@merge'
   - field: tags
     old: small-diff, review-passed
+    new: small-diff
+- at: 2026-12-17T22:30:00.658725+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: small-diff
+    new: small-diff, live-pending
+- at: 2026-12-17T22:31:51.578516+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-pending
+    new: small-diff, live-closing
+- at: 2026-12-17T22:31:52.664035+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T22:32:00.227371+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T22:32:00.628705+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: small-diff, live-closing
     new: small-diff
 fix_provider: claude

@@ -762,7 +762,8 @@ fn task_matches_needs<T: TaskQueryView>(task: &T, needs: &BTreeSet<NeedsFlag>) -
     true
 }
 
-fn is_image_name(name: &str) -> bool {
+/// Whether a file name has an image extension, so Markdown shows it as a picture.
+pub fn is_image_name(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, ext)| IMAGE_EXTENSIONS.iter().any(|known| known.eq_ignore_ascii_case(ext)))
 }
 

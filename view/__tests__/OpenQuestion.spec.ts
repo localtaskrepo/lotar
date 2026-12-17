@@ -20,3 +20,15 @@ describe('OpenQuestion (DEV-692)', () => {
         expect(wrapper.text()).not.toContain('Ship it?')
     })
 })
+
+describe('OpenQuestion (DEV-1442)', () => {
+    it("shows a picture the question links as attachment:<name> from the ticket's attachments", async () => {
+        const stored = 'mark-a.0123456789abcdef0123456789abcdef.png'
+        const withPicture = { ...question, text: `Which mark?\n\n![Mark A](attachment:${stored})` }
+        const wrapper = mount(OpenQuestion, { props: { task: { id: 'A-1', open_question: withPicture } } })
+        await wrapper.get('[data-testid="open-question-toggle"]').trigger('click')
+        expect(wrapper.find('img').attributes('src')).toContain(
+            '/api/attachments/h/0123456789abcdef0123456789abcdef/mark-a.png',
+        )
+    })
+})

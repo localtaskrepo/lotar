@@ -1,16 +1,17 @@
 title: 'lotar list: text search, or a --search that points to the query syntax'
-status: Merging
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@review-after-claude'
 created: 2026-12-17T22:10:18.193565+00:00
-modified: 2026-12-17T22:17:23.967528+00:00
+modified: 2026-12-17T22:39:54.648868+00:00
 effort: 3.96pt
 relationships:
   related:
   - standards:STD-1048
   - DEV-1360
+  - DEV-75
 comments:
 - date: 2026-12-17T22:14:57.919447+00:00
   author: claude
@@ -53,9 +54,67 @@ comments:
     - Not rerun: `npm run lint` (the fix agent ran it), and `npm test` and smoke, which the merge runs.
     - No findings, no tickets filed.
   job: job-20261217T221513.361Z-130
+- date: 2026-12-17T22:38:14.548365+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: the CI run https://github.com/localtaskrepo/lotar/actions/runs/50171231511 failed on `86db585996b0`, and again when its failed jobs reran. Its failed jobs' log (`gh run view 50171231511 --log-failed`):\n```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5721996Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5722113Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5722400Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5722891Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5723362Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5724089Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5724681Z        2: core::panicking::panic_display::<assert_cmd::assert::AssertError>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5725196Z        3: <assert_cmd::assert::AssertError>::panic::<assert_cmd::assert::Assert>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5725647Z        4: <assert_cmd::assert::Assert>::failure\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5726375Z        5: <integration::dev75_cli_list_contract_test::unsupported_search_flag_is_not_a_silent_filter::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5727203Z        6: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5727881Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5728610Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5728946Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:12.5729297Z ^[[31;1m  Cancelling^[[0m due to ^[[31;1mtest failure^[[0m: ^[[1m3^[[0m tests still running\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5739938Z ────────────\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5741546Z ^[[31;1m     Summary^[[0m [ 233.830s] ^[[1m2615^[[0m/^[[1m3400^[[0m tests run: ^[[1m2614^[[0m ^[[32;1mpassed^[[0m (^[[1m1^[[0m ^[[33;1mslow^[[0m, ^[[1m2^[[0m ^[[33;1mleaky^[[0m), ^[[1m1^[[0m ^[[31;1mfailed^[[0m, ^[[1m0^[[0m ^[[33;1mskipped^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5743864Z ^[[31;1m        FAIL^[[0m [   0.026s] (2612/3400) ^[[35;1mlotar-lib::integration^[[0m ^[[36mdev75_cli_list_contract_test^[[0m^[[36m::^[[0m^[[34;1munsupported_search_flag_is_not_a_silent_filter^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5745134Z ^[[31;1m ^[[0m ^[[31;1mstdout^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5745488Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5745647Z     running 1 test\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5746271Z     test dev75_cli_list_contract_test::unsupported_search_flag_is_not_a_silent_filter ... FAILED\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5746636Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5746752Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5746896Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5746998Z     failures:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5747407Z         dev75_cli_list_contract_test::unsupported_search_flag_is_not_a_silent_filter\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5747725Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5748062Z     test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1956 filtered out; finished in 0.02s\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5748545Z     ^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5748909Z ^[[31;1m ^[[0m ^[[31;1mstderr^[[0m ^[[31;1m───^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5749136Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5750129Z     ^[[0m^[[31;1mthread 'dev75_cli_list_contract_test::unsupported_search_flag_is_not_a_silent_filter' (93199) panicked at crates/lotar-lib/tests/dev75_cli_list_contract_test.rs:119:85:^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5750969Z     ^[[31;1mUnexpected success^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5752311Z     command=`cd \"/tmp/.lotar-test-scratch/93198-1797547032548135487/.tmpzNYipl\" && env -u RUST_TEST_THREADS LOTAR_IGNORE_HOME_CONFIG=\"1\" LOTAR_TEST_SILENT=\"1\" \"/home/runner/work/lotar/lotar/target/ci/lotar\" \"list\" \"--search=TitleQuartz\"`\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5753182Z     code=0\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5753417Z     stdout=```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5753993Z     ✅ Found 1 task(s):\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5754523Z       (showing 1–1 of 1, page 1 of 1, offset 0, page-size 20)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5755335Z       LIST-1 - TitleQuartz [Todo] (High) | type: Bug | assignee: Alice\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5755792Z     ```\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5755951Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5756075Z     stderr=\"\"\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5756245Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5756385Z     stack backtrace:\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5756762Z        0: __rustc::rust_begin_unwind\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5757415Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std/src/panicking.rs:676:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5758056Z        1: core::panicking::panic_fmt\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5758707Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/panicking.rs:80:14\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5759464Z        2: core::panicking::panic_display::<assert_cmd::assert::AssertError>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5760302Z        3: <assert_cmd::assert::AssertError>::panic::<assert_cmd::assert::Assert>\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5760752Z        4: <assert_cmd::assert::Assert>::failure\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5761471Z        5: <integration::dev75_cli_list_contract_test::unsupported_search_flag_is_not_a_silent_filter::{closure#0} as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5762317Z        6: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5762991Z                  at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/core/src/ops/function.rs:250:5\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5764082Z     note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.^[[0m\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5764466Z \nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5765332Z ^[[33;1mwarning^[[0m: ^[[1m785^[[0m/^[[1m3400^[[0m tests were not run due to ^[[33;1mtest failure^[[0m (run with ^[[1m--no-fail-fast^[[0m to run all tests, or run with ^[[1m--max-fail^[[0m)\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5872301Z ^[[31;1merror^[[0m: test run failed\nRust Quality Checks\tRun tests (nextest, ci profile)\t2026-12-17T22:37:45.5926713Z ##[error]Process completed with exit code 100.\n```.\n\n- Rebase onto `main` changed nothing (`86db585996b0`)"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50171231511'
+    - command: npm run -s test:agent
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50171231511'
+    - command: npm run -s smoke
+      result: failed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50171231511'
+    next: The merge agent takes over in a new session
+- date: 2026-12-17T22:38:28.680211+00:00
+  author: claude
+  text: |-
+    Merge stopped: CI fails on a test that this branch's change makes outdated. Not merged.
+
+    - CI run https://github.com/localtaskrepo/lotar/actions/runs/50171231511 on `86db585996b0` (failed twice): `dev75_cli_list_contract_test::unsupported_search_flag_is_not_a_silent_filter` (`crates/lotar-lib/tests/dev75_cli_list_contract_test.rs:116`).
+    - Cause: that DEV-75 test asserts `lotar list --search=TitleQuartz` **fails**. This ticket makes `--search` work, so the command now finds `LIST-1` and exits 0. On main the test passes because `--search` is still rejected there.
+    - Fix: replace the test with one that checks `--search=TitleQuartz` returns only `LIST-1`, so it is still not a silent no-op filter (or fold it into the DEV-1441 test), then run `cargo nextest run -p lotar-lib --test integration -E 'test(dev75_cli_list_contract)'`.
+    - Rebase onto `main`: nothing changed (`86db585996b0`). The other CI suites were cancelled when this test failed, so they still need a run.
+  job: job-20261217T221724.150Z-133
+- date: 2026-12-17T22:39:40.677284+00:00
+  author: claude
+  text: |-
+    Fixed the CI failure: the old DEV-75 test now expects `--search` to work.
+
+    - `crates/lotar-lib/tests/dev75_cli_list_contract_test.rs`: `unsupported_search_flag_is_not_a_silent_filter` became `search_flag_filters_like_positional_words`; `--search=TitleQuartz` returns only `LIST-1`.
+    - No other test or smoke spec expects `--search` to fail (`grep -rn -- "--search"`).
+    - No overlap with main: `git merge-tree` clean, the test file unchanged on main.
+    - Diff is 28 lines, so no small-diff tag.
+  report:
+    commits:
+    - hash: 86db58599
+      what: --search/-q as the query, help example
+    - hash: a1353c977
+      what: DEV-75 test expects --search to filter, not fail
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev75/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: rustfmt --check dev75 test
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge reruns CI
+  job: job-20261217T223835.492Z-140
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03ae08169fa747a5e369a3900d5abf5f5b306891d5144903fb439327345fcb11
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff15dd676c25ee9c3f6b47fded7bec238495a608ca14b4075282cdb8821bdd89
 description: 'Retro STD-1048: the chief of staff proposed; STD-989, DEV-1360 and LOCA-819 agreed. All four guessed `lotar list --search`, which fails; positional queries mixed in Done tickets, so agents grepped .tasks/*/*.yml or filtered JSON. Check whether a text search exists; then make --search work (an alias for the query) or have the error name the query syntax, and put a working example in `lotar list --help`.'
+tags:
+- live-pending
 history:
 - at: 2026-12-17T22:10:18.674577+00:00
   actor: claude
@@ -105,4 +164,38 @@ history:
   - field: tags
     old: review-passed
     new: ''
+- at: 2026-12-17T22:38:28.958985+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-75"]}'
+- at: 2026-12-17T22:38:35.214840+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ''
+    new: live-pending
+- at: 2026-12-17T22:38:35.319580+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: InProgress
+  - field: assignee
+    old: '@merge'
+    new: '@fix'
+- at: 2026-12-17T22:38:40.802030+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff15dd676c25ee9c3f6b47fded7bec238495a608ca14b4075282cdb8821bdd89
+- at: 2026-12-17T22:39:54.648868+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
 fix_provider: claude

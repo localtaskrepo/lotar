@@ -155,3 +155,43 @@ describe('TaskPanelCommentsTab (DEV-1055)', () => {
         expect(wrapper.get('[data-testid="question-progress"]').text()).toBe('1 of 2 questions answered')
     })
 })
+
+describe('TaskPanelCommentsTab (DEV-1442)', () => {
+    it("resolves attachment: links in every comment against the ticket's attachments", () => {
+        const wrapper = mount(TaskPanelCommentsTab, {
+            props: {
+                mode: 'edit',
+                task: {
+                    id: 'DEV-7',
+                    comments: [
+                        { date: '2026-12-17', author: 'claude', text: '![after](attachment:after.abc.png)' },
+                        {
+                            date: '2026-12-17T01',
+                            author: 'claude',
+                            text: 'Which?',
+                            question: { options: [{ key: 'a', label: 'A' }] },
+                        },
+                    ],
+                },
+                newComment: '',
+                submitting: false,
+                editingCommentIndex: null,
+                editingCommentText: '',
+                editingCommentSubmitting: false,
+                formatDate: (input: string) => input,
+                setEditingTextarea: () => {},
+            },
+            global: {
+                stubs: {
+                    MarkdownContent: {
+                        props: ['source', 'attachmentTaskId'],
+                        template: '<p class="md" :data-task="attachmentTaskId">{{ source }}</p>',
+                    },
+                },
+            },
+        })
+        const tasks = wrapper.findAll('.md').map((md) => md.attributes('data-task'))
+        expect(tasks.length).toBeGreaterThan(1)
+        expect(tasks.every((task) => task === 'DEV-7')).toBe(true)
+    })
+})

@@ -13,7 +13,7 @@
       <span class="open-question__summary">{{ summary }}</span>
     </UiButton>
     <div v-if="expanded" class="open-question__body">
-      <MarkdownContent :source="prompt" class="open-question__prompt" />
+      <MarkdownContent :source="prompt" :attachment-task-id="task.id" class="open-question__prompt" />
       <QuestionPrompt
         v-if="question.question"
         :spec="question.question"
