@@ -539,7 +539,7 @@
 </template>
 
 <script setup lang="ts">
-import { OVERLAY_QUERY_KEYS, overlayQuery } from '../utils/overlayQuery'
+import { OVERLAY_QUERY_KEYS, filtersFromQuery, overlayQuery } from '../utils/overlayQuery'
 import { errorMessage } from '../utils/errors'
 import PageHeader from '../components/PageHeader.vue'
 import {
@@ -1876,11 +1876,7 @@ function registerSseHandlers() {
 onMounted(async () => {
   pageLimit.value = clampPageLimit(readTasksPageSizePreference())
   pageOffset.value = clampOffset(queryInt(route.query.offset, 0))
-  const initialFilter = Object.fromEntries(
-    Object.entries(route.query)
-      .filter(([key]) => key !== 'offset' && !OVERLAY_QUERY_KEYS.has(key))
-      .map(([k, v]) => [k, queryString(v)]),
-  )
+  const initialFilter = filtersFromQuery(route.query, ['offset'])
   // An explicit ?sort_by= wins for this visit; otherwise restore the sort
   // saved for the routed project (or the global default).
   if (!normalizeSortBy(initialFilter.sort_by)) {
@@ -1987,11 +1983,7 @@ watch(
 
     const query = route.query
     const nextOffset = clampOffset(queryInt(query.offset, 0))
-    const nextFilter = Object.fromEntries(
-      Object.entries(query)
-        .filter(([key]) => key !== 'offset' && !OVERLAY_QUERY_KEYS.has(key))
-        .map(([k, v]) => [k, queryString(v)]),
-    )
+    const nextFilter = filtersFromQuery(query, ['offset'])
 
     suppressFilterWatch = true
     try {

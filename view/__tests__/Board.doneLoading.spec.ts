@@ -301,6 +301,20 @@ describe('All-projects board config requests (DEV-1355)', () => {
         wrapper.unmount()
     })
 
+    it('applies the URL filters: /boards?status=Doing&assignee=@me asks only for them (DEV-1448)', async () => {
+        route.state.query = { status: 'Doing', assignee: '@me', taskPanel: 'ACME-1' }
+        const wrapper = mount(Board)
+        await flushPromises()
+        expect((wrapper.vm as any).project).toBe('')
+        expect((wrapper.vm as any).filter).toEqual({ status: 'Doing', assignee: '@me' })
+        // One open query across every project, no done status asked: Doing isn't one.
+        expect(filtersOf(calls())).toEqual([
+            expect.objectContaining({ status: ['Doing'], assignee: '@me', query: '-status=Done' }),
+        ])
+        expect(filtersOf(calls())[0]).not.toHaveProperty('project')
+        wrapper.unmount()
+    })
+
     it("fetches each project's config once and excludes the union of done statuses", async () => {
         showConfigMock.mockImplementation(async (prefix?: string) =>
             policyConfig(

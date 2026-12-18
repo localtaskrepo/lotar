@@ -1,0 +1,331 @@
+title: 'Boards: with no project selected, the HelpNeeded column shows 2 of 14 tickets and the URL filters are ignored'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-18T07:46:04.246585+00:00
+modified: 2026-12-18T08:11:25.683823+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1449
+comments:
+- date: 2026-12-18T07:56:03.626424+00:00
+  author: claude
+  text: |-
+    Fixed: the all-projects board shows every served folder's tickets and applies `?status=` / `?assignee=` from the URL.
+
+    - **Cause 1 (server):** on a multi-folder server, `query_tasks_with` in `crates/lotar-lib/src/routes/tasks.rs` skipped any folder whose config rejected a filter value. The board's open query excludes `-status=Superseded`, which only QIS configures, so every other folder dropped out. Seen live: `query=-status=Superseded` on standards returns 453 tickets, all QIS.
+    - **Fix:** `TaskQueryInput::resolve_in_folder` in `crates/lotar-tasks/src/services/task_list.rs`: an exclusion a folder doesn't know excludes nothing in that folder. An exclusion that no folder knows is still a 400.
+    - **Cause 2 (UI):** `view/pages/Board.vue` seeded its filter only from `?q=`. It now reads every URL key except `project` and overlay keys, through the new shared `filtersFromQuery` helper in `view/utils/overlayQuery.ts`, which the Tasks list now uses too.
+    - **Tests:** `hub_exclusion_of_a_status_one_folder_lacks_keeps_that_folders_tickets` in `cli_serve_features_test.rs`, and a Board spec in `Board.doneLoading.spec.ts`. Both failed before the fix: the hub test got total 0, the spec's filter was `{}`.
+    - **Browser:** on a local two-folder hub (FIRST, and SECOND with Superseded), `/boards?status=HelpNeeded&assignee=@me` shows FIRST-1, SECOND-1 and SECOND-2, the same as `/api/tasks/list`. Every other column is empty.
+    - **Screenshots** (ui-review set, attached): `board-{before,after}-{light,dark}-{1920,1440,390}.png`. "Before" is the server fix plus `Board.vue` from main; it shows all columns and other assignees' cards.
+    - **Not changed:** the board doesn't write filter changes back to the URL. Clearing a chip leaves `?status=` in the address, so a reload applies it again.
+    - **Overlap:** `git merge-tree` with main is clean; nothing touched these files on main meanwhile.
+    - **Guidance:** no correction needed.
+  report:
+    commits:
+    - hash: cb71a1bbb
+      what: hub list keeps a folder an exclusion doesn't apply to; Board reads URL filters
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/hub_|exclu|task_list|search_syntax/)'
+      result: passed
+      reason: 50 tests
+    - command: npx vitest run view/__tests__/Board* TasksList* useProjectFilterSync*
+      result: passed
+      reason: 156 tests
+    - command: browser check on a local two-folder hub (debug build + vite, agent-browser)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261218T074604.887Z-143
+- date: 2026-12-18T07:59:14.887193+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/src/routes/tasks.rs:1147–1167` counts an exclusion as known only in folders that accept the entire query. With `HelpNeeded` only in FIRST and `Superseded` only in SECOND, `/api/tasks/list?status=HelpNeeded&assignee=@me` returns `FIRST-1`. Chrome showed “We couldn't load board tasks” because adding `query=-status=Done -status=Superseded` returns 400. Validate each exclusion across all served folders independently of positive filters. Add this two-folder regression and keep the unknown-everywhere 400.
+    - `view/pages/TasksList.vue:1879,1986` changed too. Only Board screenshots are attached. Attach and link Tasks before/after in light and dark at 1920, 1440 and 390 px. Identify any identical pairs.
+    - Reviewed `cb71a1bbb`, ticket, history, both pre-fix failures and all 12 Board images. Fresh captures of both pages looked good with shared HelpNeeded. URL beat saved Todo. At 390 px, tapped HelpNeeded and opened the filter funnel. Page width stayed 390.
+    - Setup, `npm run lint`, targeted `cargo nextest` (50) and `vitest` (156) passed. Full suites deferred to merge. No follow-ups filed.
+  job: job-20261218T075621.369Z-144
+- date: 2026-12-18T08:06:30.873793+00:00
+  author: claude
+  text: |-
+    Both review findings fixed, amended as `73fdd9b98`.
+
+    - **400 when folders know different statuses:** `query_tasks_with` in `crates/lotar-lib/src/routes/tasks.rs` now checks the exclusions on their own in a folder where the positive filters fail, so a folder that knows an exclusion counts even when it rejects the status asked for. If even that check fails, the folder counts for nothing. An exclusion no folder knows is still a 400.
+    - **New test:** `hub_exclusion_counts_for_a_folder_the_positive_filters_skip`. HelpNeeded only in FIRST, Shipped only in SECOND: `status=HelpNeeded&query=-status:Done -status:Shipped` gives FIRST-2, and `-status:Bogus` gives 400. It failed on `cb71a1bbb`, at the 200 assert (got 400).
+    - **Tasks screenshots:** attached `tasks-after-{light,dark}-{1920,1440,390}.png` for `/?status=HelpNeeded&assignee=@me` on the local hub. All 6 before/after pairs are byte-identical (`cmp`): the `TasksList.vue` change only moves URL parsing into `filtersFromQuery`. The before files were uploaded too, but lotar stored them as the same attachments, so each `tasks-after-*` file is also its before shot.
+    - The Board shots are unchanged: their fixture doesn't hit this case.
+    - **Overlap:** `git merge-tree` with main is clean. Diff is 116+/22-, tags `ui`, no `small-diff`.
+  report:
+    commits:
+    - hash: 73fdd9b98
+      what: amended cb71a1bbb; an exclusion counts as known in a folder whose positive filters fail
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/hub_|exclu|task_list|search_syntax/)'
+      result: passed
+      reason: 51 tests
+    - command: npx vitest run view/__tests__/Board* TasksList* useProjectFilterSync*
+      result: not_run
+      reason: no view change this round; passed (156) on cb71a1bbb
+    - command: Tasks screenshots, local two-folder hub (agent-browser)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review again, then merge
+  job: job-20261218T075921.588Z-145
+- date: 2026-12-18T08:11:16.348283+00:00
+  author: claude
+  text: |-
+    Review: passed. Reviewed HEAD `73fdd9b98`. Every "Done when" holds, and the earlier blocking 400 is fixed.
+
+    - **Read:** the diff from main, all 3 comments, and the Board and Tasks attachments. The recent main commits to the touched files change nothing this fix relies on. The branch is based on main.
+    - **Server:** `query_tasks_with` in `crates/lotar-lib/src/routes/tasks.rs:1139` counts an exclusion as known in a folder even when that folder rejects the positive filters. A single-folder server still returns 400 as before.
+    - **Pre-fix failure:** with `routes/tasks.rs` from `cb71a1bbb` and a fresh `cargo build`, `hub_exclusion_counts_for_a_folder_the_positive_filters_skip` got 400 where it expects 200. The Board spec fails when `Board.vue` comes from main.
+    - **Reran:** worktree setup, `npm run lint` passed. `cargo nextest run -p lotar-lib --test integration -E 'test(/hub_|exclu|task_list|search_syntax/)'` passed (51). `vitest --config view/vitest.config.ts Board TasksList useProjectFilterSync overlayQuery` passed (175). Full suites are left to the merge.
+    - **Live hub (reviewer's case):** HelpNeeded only in FIRST, Superseded only in SECOND. `/boards?status=HelpNeeded&assignee=@me` shows the same ticket as `/api/tasks/list` (FIRST-2), and every other column is empty. The Tasks page agrees. `-status=Superseded` keeps FIRST, and `-status=Bogus` returns 400.
+    - **Screenshots:** my own Board captures (light and dark at 1920, 1440 and 390 px) and the attached sets look right.
+    - **Minor, filed:** [DEV-1449](https://lotar.pyxzl.net/task/DEV-1449): on a phone the filtered board opens on the empty Todo tab, not on HelpNeeded.
+  job: job-20261218T080644.307Z-146
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98eb50c0239d61b7b9be8dd9431e2027c393021ac2eb14f3471b81913ff02a33
+- attachment: board-after-dark-1440.1f796c7ce7ed51db62700761e0cac56b.png
+- attachment: board-after-dark-1920.e2b43f64b06087965b99959e9764350c.png
+- attachment: board-after-dark-390.09c0c7dfd26565edd3b41ba52f7a8f3c.png
+- attachment: board-after-light-1440.0c4eb2c8e9933a54102a7ac51e08e0b6.png
+- attachment: board-after-light-1920.02e9130684eaa43939da8a67ae23129c.png
+- attachment: board-after-light-390.394496f8b321effd33a1a55d35df2791.png
+- attachment: board-before-dark-1440.8b8fe2ab1d7eba526cfcdcb61dec3e80.png
+- attachment: board-before-dark-1920.635646c80bb48fa908dde8f290dfe072.png
+- attachment: board-before-dark-390.6300c57ef38d49fb1d9d128a030efd5e.png
+- attachment: board-before-light-1440.31578764d5e2bf1915063c8bba694172.png
+- attachment: board-before-light-1920.cf88fafc283008156936ed8482ff88a1.png
+- attachment: board-before-light-390.136936cb300d0d6e3fe09afd363e05a8.png
+- attachment: tasks-after-dark-1440.ad562a9b0a004cb7fae363a82a18db00.png
+- attachment: tasks-after-dark-1920.0dce173d24f2f489f9b144e4082de406.png
+- attachment: tasks-after-dark-390.3241afa82733ce5564e6b1da76bde8e9.png
+- attachment: tasks-after-light-1440.499fa3fcfa648716a4c6bf0c7bb2e6f0.png
+- attachment: tasks-after-light-1920.10f2a069aded55e552ae50bd97c03bd8.png
+- attachment: tasks-after-light-390.2ad22f811b808c4310ed08803f65ec03.png
+description: |-
+  Found 2026-12-17 (owner, staff chief of staff): on the standards instance (standards.pyxzl.net, serves 13 folders, default project STD), /boards with no project selected and ?status=HelpNeeded&assignee=@me shows QIS-414 and QIS-269 in the HelpNeeded column. The Tasks list with the same filters shows 14 (QIS, STD, G, STAF, FND, LOCA), and so does /api/tasks/list?project=&status=HelpNeeded&assignee=@me.
+
+  Seen in headless Chrome (agent-browser):
+  - The board ignores status and assignee from the URL: it shows every column, and cards assigned to claude and @triage.
+  - The first five columns (Todo to Blocked) hold only QIS tickets; the later columns mix projects (LOCA, STD, G, FND, STAF, GLIT). Columns stop at 30 cards.
+
+  Expected: with no project selected the board shows every served folder's tickets and applies the filters, like the Tasks list.
+
+  Check: open /boards?status=HelpNeeded&assignee=@me on a multi-folder instance with no project selected. The HelpNeeded column lists the same tickets as /api/tasks/list with those filters, and no other column has cards.
+
+  ## Done when
+  - [ ] Board, no project selected, multi-folder instance: `/boards?status=HelpNeeded&assignee=@me` shows in the HelpNeeded column the same tickets as `/api/tasks/list?status=HelpNeeded&assignee=@me`; every other column is empty.
+  - [ ] Board reads every URL filter key (as the Tasks list does), not only `q`; `project` and overlay keys (`taskPanel`, `file`) stay out of the filter. URL filters win over the saved board filter.
+  - [ ] `/api/tasks/list` on a multi-folder server: an exclusion (`query=-status:Superseded`) whose value one folder doesn't know excludes nothing in that folder, instead of dropping the folder's tickets. An exclusion no folder knows stays a 400.
+  - [ ] A Rust test (hub, two folders) and a Board spec cover both; each fails without the fix.
+tags:
+- ui
+- review-returned
+history:
+- at: 2026-12-18T07:46:04.713457+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T07:46:04.956732+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-18T07:46:11.024612+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T07:46:12.100406+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A98eb50c0239d61b7b9be8dd9431e2027c393021ac2eb14f3471b81913ff02a33
+- at: 2026-12-18T07:55:41.751674+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -1 lines
+- at: 2026-12-18T07:55:50.583626+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-18T07:55:50.744070+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.1f796c7ce7ed51db62700761e0cac56b.png
+- at: 2026-12-18T07:55:50.827027+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.e2b43f64b06087965b99959e9764350c.png
+- at: 2026-12-18T07:55:50.913561+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.09c0c7dfd26565edd3b41ba52f7a8f3c.png
+- at: 2026-12-18T07:55:51.002315+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.0c4eb2c8e9933a54102a7ac51e08e0b6.png
+- at: 2026-12-18T07:55:51.084944+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.02e9130684eaa43939da8a67ae23129c.png
+- at: 2026-12-18T07:55:51.166634+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.394496f8b321effd33a1a55d35df2791.png
+- at: 2026-12-18T07:55:51.249157+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.8b8fe2ab1d7eba526cfcdcb61dec3e80.png
+- at: 2026-12-18T07:55:51.334309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.635646c80bb48fa908dde8f290dfe072.png
+- at: 2026-12-18T07:55:51.419896+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.6300c57ef38d49fb1d9d128a030efd5e.png
+- at: 2026-12-18T07:55:51.502795+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.31578764d5e2bf1915063c8bba694172.png
+- at: 2026-12-18T07:55:51.586213+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.cf88fafc283008156936ed8482ff88a1.png
+- at: 2026-12-18T07:55:51.675550+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.136936cb300d0d6e3fe09afd363e05a8.png
+- at: 2026-12-18T07:56:21.176800+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-18T07:59:15.049195+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-blocked
+- at: 2026-12-18T07:59:21.257026+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@fix'
+  - field: tags
+    old: ui, review-blocked
+    new: ui, review-returned
+- at: 2026-12-18T07:59:26.419910+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-18T08:06:20.174711+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.ad562a9b0a004cb7fae363a82a18db00.png
+- at: 2026-12-18T08:06:20.266189+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.0dce173d24f2f489f9b144e4082de406.png
+- at: 2026-12-18T08:06:20.352658+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.3241afa82733ce5564e6b1da76bde8e9.png
+- at: 2026-12-18T08:06:20.441347+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.499fa3fcfa648716a4c6bf0c7bb2e6f0.png
+- at: 2026-12-18T08:06:20.531950+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.10f2a069aded55e552ae50bd97c03bd8.png
+- at: 2026-12-18T08:06:20.623864+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.2ad22f811b808c4310ed08803f65ec03.png
+- at: 2026-12-18T08:06:44.142831+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-after-claude'
+- at: 2026-12-18T08:11:07.022036+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1449"]}'
+- at: 2026-12-18T08:11:16.730017+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, review-returned
+    new: ui, review-returned, review-passed
+- at: 2026-12-18T08:11:25.683823+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-after-claude'
+    new: '@merge'
+  - field: tags
+    old: ui, review-returned, review-passed
+    new: ui, review-returned
+fix_provider: claude

@@ -782,6 +782,37 @@ fn hub_routes_reads_and_refuses_writes_across_folders() {
     assert!(serve.stop().success());
 }
 
+/// An exclusion one served folder doesn't know excludes nothing there: the board's open query
+/// (`-status:Shipped`, a done status only SECOND has) keeps FIRST's tickets (DEV-1448).
+#[test]
+fn hub_exclusion_of_a_status_one_folder_lacks_keeps_that_folders_tickets() {
+    let (_temp, primary, _second) = hub_workspace();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let open = hub_json(&serve, "GET", "/api/tasks/list?query=-status%3AShipped", None, 200);
+    assert_eq!(open["data"]["total"], 1, "{open}");
+    assert_eq!(open["data"]["tasks"][0]["id"], "FIRST-1");
+    let not_todo = hub_json(&serve, "GET", "/api/tasks/list?query=-status%3ATodo", None, 200);
+    assert_eq!(not_todo["data"]["tasks"][0]["id"], "SECOND-1");
+    assert_eq!(not_todo["data"]["total"], 1, "{not_todo}");
+    hub_json(&serve, "GET", "/api/tasks/list?query=-status%3ABogus", None, 400);
+    assert!(serve.stop().success());
+}
+
+/// A status only FIRST knows, excluding a done status only SECOND knows: SECOND's refusal of the status doesn't
+/// hide that it knows the exclusion, so FIRST still answers instead of a 400 (DEV-1448 review).
+#[test]
+fn hub_exclusion_counts_for_a_folder_the_positive_filters_skip() {
+    let (_temp, primary, _second) = hub_workspace();
+    std::fs::write(primary.join(".tasks/FIRST/config.yml"), "issue:\n  states: [Todo, HelpNeeded, Done]\n  done_states: [Done]\n").unwrap();
+    write_hub_task(&primary.join(".tasks/FIRST/2.yml"), "Help local", "HelpNeeded");
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let help = hub_json(&serve, "GET", "/api/tasks/list?status=HelpNeeded&query=-status%3ADone%20-status%3AShipped", None, 200);
+    assert_eq!(help["data"]["total"], 1, "{help}");
+    assert_eq!(help["data"]["tasks"][0]["id"], "FIRST-2");
+    hub_json(&serve, "GET", "/api/tasks/list?status=HelpNeeded&query=-status%3ABogus", None, 400);
+    assert!(serve.stop().success());
+}
+
 /// A ticket's trace on a hub follows a child into another served folder, and a ticket it can't read is an
 /// error the page can retry, not an empty trace (DEV-1360).
 #[test]

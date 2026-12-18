@@ -1136,10 +1136,30 @@ fn query_tasks_with<T: crate::services::task_query::TaskQueryView>(
     let mut tasks = Vec::new();
     let mut order = None;
     let mut first_error = None;
+    // An exclusion a folder doesn't know excludes nothing there (DEV-1448); one no folder knows is an error.
+    let exclusions = input.exclude.len();
+    let mut excluded_somewhere = vec![false; exclusions];
+    let mut exclusion_errors: Vec<Option<crate::services::task_list::TaskQueryError>> = vec![None; exclusions];
     for root in hub.roots() {
         let resolver = hub::resolver(root.to_path_buf());
         let config = load_merged_config(&resolver)?;
-        match input.clone().resolve(&config, root) {
+        let mut refused = vec![None; exclusions];
+        let resolved = input.clone().resolve_in_folder(&config, root, &mut refused);
+        // A folder the positive filters skip still knows the exclusions it knows.
+        let checked = resolved.is_ok() || {
+            let alone = TaskQueryInput { project: input.project.clone(), exclude: input.exclude.clone(), ..TaskQueryInput::default() };
+            refused = vec![None; exclusions];
+            alone.resolve_in_folder(&config, root, &mut refused).is_ok()
+        };
+        for (index, refusal) in refused.into_iter().enumerate().filter(|_| checked) {
+            match refusal {
+                None => excluded_somewhere[index] = true,
+                Some(err) => {
+                    exclusion_errors[index].get_or_insert(err);
+                }
+            }
+        }
+        match resolved {
             Ok(query) => {
                 tasks.extend(run(&read_storage(&resolver), &query, now).into_iter().filter(|(id, _)| hub.owns_task(root, id)));
                 order.get_or_insert(query);
@@ -1148,6 +1168,10 @@ fn query_tasks_with<T: crate::services::task_query::TaskQueryView>(
                 first_error.get_or_insert(err);
             }
         }
+    }
+    let unknown = excluded_somewhere.into_iter().zip(exclusion_errors).find_map(|(known, err)| if known { None } else { err });
+    if let Some(err) = unknown {
+        return Err(bad_request(err.to_string()));
     }
     if let Some(order) = order {
         order.order_results(&mut tasks);

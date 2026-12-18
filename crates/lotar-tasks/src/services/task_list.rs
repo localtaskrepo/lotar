@@ -304,6 +304,18 @@ impl TaskQueryInput {
     /// project-only values work. Explicit invalid values are errors; nothing
     /// is silently dropped.
     pub fn resolve(self, base: &ResolvedConfig, tasks_root: &Path) -> Result<TaskQuery, TaskQueryError> {
+        self.resolve_with(base, tasks_root, None)
+    }
+
+    /// Like [`Self::resolve`], for one of several served folders (DEV-1448):
+    /// an exclusion whose value this folder doesn't know can match none of
+    /// its tasks, so it excludes nothing here instead of failing the folder's
+    /// whole query. Its error goes into `refused`, at the exclusion's index.
+    pub fn resolve_in_folder(self, base: &ResolvedConfig, tasks_root: &Path, refused: &mut [Option<TaskQueryError>]) -> Result<TaskQuery, TaskQueryError> {
+        self.resolve_with(base, tasks_root, Some(refused))
+    }
+
+    fn resolve_with(self, base: &ResolvedConfig, tasks_root: &Path, mut refused: Option<&mut [Option<TaskQueryError>]>) -> Result<TaskQuery, TaskQueryError> {
         if let Some(text) = self.text.as_deref() {
             crate::utils::text_search::SearchQuery::validate(text)?;
         }
@@ -427,15 +439,20 @@ impl TaskQueryInput {
         // Exclusions look at every task, deleted ones included, so they can
         // remove whatever the main query found. Their values validate against
         // the requested project's configuration, as the main query's do.
-        let exclude = self
-            .exclude
-            .into_iter()
-            .map(|mut exclusion| {
-                exclusion.deletion = DeletionFilter::All;
-                exclusion.archived = filter.archived;
-                exclusion.resolve(&config, tasks_root)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut exclude = Vec::with_capacity(self.exclude.len());
+        for (index, mut exclusion) in self.exclude.into_iter().enumerate() {
+            exclusion.deletion = DeletionFilter::All;
+            exclusion.archived = filter.archived;
+            match (exclusion.resolve(&config, tasks_root), refused.as_deref_mut()) {
+                (Ok(resolved), _) => exclude.push(resolved),
+                (Err(err), Some(refused)) => {
+                    if let Some(slot) = refused.get_mut(index) {
+                        *slot = Some(err);
+                    }
+                }
+                (Err(err), None) => return Err(err),
+            }
+        }
 
         let releases = if self.releases.is_empty() {
             None

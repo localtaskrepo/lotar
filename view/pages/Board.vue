@@ -701,6 +701,7 @@ import { useTaskStore, type TaskQueryHandle } from '../composables/useTaskStore'
 import { parseTaskDate, startOfLocalDay } from '../utils/date'
 import { memberColor, memberInitials } from '../utils/member'
 import { statusEnteredAt } from '../utils/taskHistory'
+import { filtersFromQuery } from '../utils/overlayQuery'
 import { customFieldValues } from '../utils/customFields'
 import { compareVersionText } from '../utils/versions'
 import { fieldLabels, projectOf } from '../utils/text'
@@ -805,7 +806,8 @@ const filterOptions = useFilterOptions(
   },
 )
 const draggingId = ref<string>('')
-const filter = ref<Record<string, string>>(typeof route.query.q === 'string' ? { q: route.query.q } : {})
+// The URL's filters apply, as on the Tasks list (DEV-1448).
+const filter = ref<Record<string, string>>(filtersFromQuery(route.query, ['project']))
 const filterBarRef = ref<{ clear?: () => void } | null>(null)
 const columnsDialogOpen = ref(false)
 const fieldsMenuOpen = ref(false)

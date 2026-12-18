@@ -1,0 +1,25 @@
+title: Board on a phone opens on an empty Todo tab when the URL filters to one status
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-18T08:11:06.794508+00:00
+modified: 2026-12-18T08:11:07.641406+00:00
+effort: 2.22pt
+relationships:
+  related:
+  - DEV-1448
+description: |-
+  Found 2026-12-18 in the DEV-1448 review: at 390 px, `/boards?status=HelpNeeded&assignee=@me` applies the filter, but the phone board opens on the first column tab (`Todo 0`, "No tasks"). The tickets the link asks for are one tap away under `HelpNeeded`. Seen in the fix agent's `board-after-*-390.png` and a fresh capture.
+
+  ## Done when
+  - [ ] On a phone, a board URL whose `status` filter names one column opens on that column's tab.
+  - [ ] A Board spec covers it and fails without the fix.
+tags:
+- ui
+history:
+- at: 2026-12-18T08:11:07.641406+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt

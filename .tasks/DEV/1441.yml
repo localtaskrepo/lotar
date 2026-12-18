@@ -1,17 +1,17 @@
 title: 'lotar list: text search, or a --search that points to the query syntax'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T22:10:18.193565+00:00
-modified: 2026-12-17T22:40:24.322323+00:00
+modified: 2026-12-17T22:56:40.815050+00:00
 effort: 3.96pt
 relationships:
   related:
   - standards:STD-1048
   - DEV-1360
   - DEV-75
+  - DEV-1410
 comments:
 - date: 2026-12-17T22:14:57.919447+00:00
   author: claude
@@ -122,12 +122,53 @@ comments:
     - Not rerun: `npm run lint` (the fix agent ran it). `npm test` and smoke run at the merge.
     - No UI change. No findings, no tickets filed. There are 2 commits with the same message: squashing them is up to the merge.
   job: job-20261217T223954.814Z-141
+- date: 2026-12-17T22:51:51.444448+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1441` is in `main`.
+
+    - Rebased `agent/DEV-1441` onto `main` (`8636575f4d51`): `c8c23c5fae11`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `c8c23c5fae11`: https://github.com/localtaskrepo/lotar/actions/runs/50175252823
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1441` onto `main` (`62d8ef9c1e4f`): `b6e2d6f01b81`
+    - The CI run passed on `c8c23c5fae11`, and the rebase onto `main` was clean: `b6e2d6f01b81` landed without a new run
+    - Fast-forwarded `main` to `b6e2d6f01b81`
+    - Amended the pending `.tasks` changes into the merged commit: `2d4af637db86`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 62d8ef9c1
+      what: DEV-1444 Relayed answers show where they came from
+    - hash: dc02068e5
+      what: 'DEV-1441 lotar list: text search, or a --search that points to the query syntax'
+    - hash: 2d4af637d
+      what: 'DEV-1441 lotar list: text search, or a --search that points to the query syntax'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50175252823, on `c8c23c5fae11` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50175252823, on `c8c23c5fae11` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50175252823, on `c8c23c5fae11` before a clean rebase'
+- date: 2026-12-17T22:56:31.723543+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 2d4af637db8649c9a8fb0a96408eba9c9d4926d1
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03ae08169fa747a5e369a3900d5abf5f5b306891d5144903fb439327345fcb11
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aff15dd676c25ee9c3f6b47fded7bec238495a608ca14b4075282cdb8821bdd89
+releases:
+- 21
 description: 'Retro STD-1048: the chief of staff proposed; STD-989, DEV-1360 and LOCA-819 agreed. All four guessed `lotar list --search`, which fails; positional queries mixed in Done tickets, so agents grepped .tasks/*/*.yml or filtered JSON. Check whether a text search exists; then make --search work (an alias for the query) or have the error name the query syntax, and put a working example in `lotar list --help`.'
-tags:
-- live-pending
 history:
 - at: 2026-12-17T22:10:18.674577+00:00
   actor: claude
@@ -229,4 +270,37 @@ history:
   - field: tags
     old: live-pending, review-passed
     new: live-pending
+- at: 2026-12-17T22:56:31.203924+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-17T22:56:31.853870+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-17T22:56:32.777196+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-closing
+- at: 2026-12-17T22:56:34.022348+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-17T22:56:40.491569+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-17T22:56:40.815050+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-closing
+    new: ''
 fix_provider: claude
