@@ -1,0 +1,21 @@
+title: 'Check DEV-1440: do merges still stop on CI for an existing spec the fix or review job didn''t run?'
+status: Blocked
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-18T23:01:51.785672+00:00
+due_date: 2027-01-08
+relationships:
+  depends_on:
+  - DEV-1440
+description: |-
+  DEV-1440 added `npm run test:changed` and told fix, rework and review jobs to run it before hand-off.
+
+  ## Done when
+
+  - [ ] Merges since DEV-1440 landed that failed on CI are listed with the failing spec.
+  - [ ] For each: did the job's hand-off show `test:changed` ran, and would `node scripts/changed-tests.mjs --commit <sha>` have picked the spec? A miss gets a rule fix with a case in `scripts/tests/changed-tests.test.mjs`.
+  - [ ] Count compared with DEV-1440's 5 misses in 2 days.
+tags:
+- waits
+- agents

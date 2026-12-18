@@ -1,0 +1,37 @@
+title: openapi.json doesn't describe the ?folder= selector on sprint and release writes (DEV-1460)
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-18T23:17:44.773326+00:00
+modified: 2026-12-18T23:17:54.140807+00:00
+effort: 2.24pt
+relationships:
+  depends_on:
+  - DEV-1460
+  related:
+  - DEV-1460
+description: |-
+  ## Found
+  Review of DEV-1460 (commit `8965df990`): the hub now reads `?folder=<.tasks path>` on every `/api/sprints/*` and `/api/releases/*` write (`crates/lotar-lib/src/routes/hub.rs`), and the CLI and MCP send it (`instance_writes::send`). `docs/help/serve.md` says so, but `docs/openapi.json` describes `folder` only on `/api/relationships/repair` (AGENTS.md: REST shape changes keep openapi in agreement).
+
+  ## Done when
+  - [ ] `docs/openapi.json` lists the `folder` query parameter on the sprint and release write operations, worded as serve.md: on a hub, the served folder whose records change; omitted, the server's own; unserved path: 400; outside a hub ignored.
+tags:
+- health
+history:
+- at: 2026-12-18T23:17:45.354017+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1460"]}'
+- at: 2026-12-18T23:17:45.930949+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-18T23:17:54.140807+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1460"]}'

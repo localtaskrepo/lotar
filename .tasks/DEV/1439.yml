@@ -1,10 +1,11 @@
 title: Uploading a byte-identical attachment under a new name drops that name, so reviewers count screenshots as missing
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-17T20:44:35.297388+00:00
-modified: 2026-12-17T20:44:36.256203+00:00
+modified: 2026-12-18T22:53:17.803336+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -15,6 +16,51 @@ relationships:
   - DEV-1364
   - DEV-1365
   - DEV-1366
+comments:
+- date: 2026-12-18T22:49:37.738361+00:00
+  author: claude
+  text: |-
+    Fixed: an upload with content already stored under another name now keeps its own name; the content stays on disk once.
+
+    - `AttachmentService::alias_for` in `crates/lotar-tasks/src/services/attachment_service.rs`: the second name is `<its stem>.<same hash>.<ext>`, so the ticket lists both (CLI `show`, REST `/api/tasks/get`, web UI, which keys attachments by name).
+    - An alias has no file of its own. `find_stored_file` resolves it to the blob by hash, and `/api/attachments/get` downloads it under its own name. Task moves (`task_move.rs`) copy the shared blob.
+    - Removal still counts references by hash, so removing one name keeps the file while the other name refers to it; the last removal deletes it. Re-uploading under the same name is still "already in desired state".
+    - Tests: `identical_content_under_two_names_lists_both_and_shares_one_blob` (REST) and `task_reference_upload_of_identical_content_keeps_each_name` (CLI: show, no-op, `--replace`, `remove attachment`). The old test that expected both uploads to get the first name now expects two names sharing one blob.
+    - Docs: `docs/help/task.md` upload paragraph. REST shape is unchanged.
+    - No overlap with main (`git log HEAD..main` over the changed files is empty; `git merge-tree` is clean).
+  report:
+    commits:
+    - hash: f5dc1b990
+      what: identical uploads keep their own name, sharing one stored file
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/task_reference_upload|task_reference_add_and_remove_attachment|dev61_reference_kinds|upload_noop_attach|dev56_task_identity|attachment|task_move/)'
+      result: passed
+      reason: 76 tests
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: 'After this ships: drop the ''stores a byte-identical file once, under the first name'' paragraph from standards skills/ui-review/SKILL.md'
+  job: job-20261218T224352.911Z-168
+- date: 2026-12-18T22:53:11.740392+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `f5dc1b990` (only commit on `main..HEAD`, no newer ticket branch), the ticket's "Done when", the fix comment and AGENTS.md. Main's latest commits to the touched files are already in the branch.
+    - All four Done-when points hold. A second name is stored as `<stem>.<same hash>.<ext>` and has no file of its own. `AttachmentService::find_stored_file` finds the stored file by hash, and `resolve_attachment_path` uses it for `/api/attachments/get`, CLI `reference add attachment` and MCP. The web UI already builds `/api/attachments/h/<hash>/<name>` URLs (`view/utils/taskAttachments.ts:58`), so it shows the new name with no change.
+    - Removal: REST remove checks `is_hash_referenced` by hash, so the file stays while the other name still uses it. `--replace` and `remove attachment` only detach the reference and never delete files.
+    - Task move (`task_move.rs` `carry_attachments`) copies the shared file under the stored file's name, which the second name finds by hash in the target store.
+    - Test that failed before the fix: on main the second upload returned the first name, so the new `starts_with("before-1440.")` and `assert_ne!(first, second)` assertions fail there.
+    - Reran: `cargo nextest run -p lotar-lib --test integration -E 'test(/cli_task_references_test|dev61_reference_kinds_test|dev183_move_test|dev216_attachments_test|attachment/)'` 46/46 passed (after a `cargo build` so the CLI binary isn't stale), `cargo nextest run -p lotar-tasks attachment` 23/23 passed, `cargo clippy -p lotar-tasks -p lotar-lib --all-targets` clean, `rustfmt --check` and `prettier --check docs/help/task.md` clean. `worktree.ts create` ran without errors.
+    - No UI change, so no screenshots were needed. No stray files. No minor findings filed.
+  job: job-20261218T224958.912Z-174
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8de384489bc4f642c3abef1a8719850867427163a4b441fee19ae72ebcae830
 description: |-
   Found by standards STD-965 (budget alarm on DEV-1366).
 
@@ -29,6 +75,7 @@ description: |-
   - [ ] A test covers both names being listed, and removal of one keeping the other.
 tags:
 - agents
+- spare
 history:
 - at: 2026-12-17T20:44:35.677703+00:00
   actor: claude
@@ -40,3 +87,53 @@ history:
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-18T22:43:52.547042+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agents, spare
+- at: 2026-12-18T22:43:52.689999+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T22:44:00.465179+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T22:44:01.506066+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8de384489bc4f642c3abef1a8719850867427163a4b441fee19ae72ebcae830
+- at: 2026-12-18T22:49:56.187403+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-18T22:53:17.600541+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, review-passed
+- at: 2026-12-18T22:53:17.803336+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agents, spare, review-passed
+    new: agents, spare
+fix_provider: claude

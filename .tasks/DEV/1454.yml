@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: mallox
 created: 2026-12-18T21:07:55.567264+00:00
-modified: 2026-12-18T21:32:18.933743+00:00
+modified: 2026-12-18T23:35:02.419182+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -15,6 +15,8 @@ relationships:
   - DEV-1318
   - DEV-1455
   - DEV-1188
+  - DEV-1460
+  - DEV-1426
 comments:
 - date: 2026-12-18T21:13:45.916349+00:00
   author: claude
@@ -122,6 +124,37 @@ comments:
     - No open ticket covers it (searched DEV, STD, LOCA).
     - Not retried by me: no recorded decision of yours covers a live retry here.
   job: job-20261218T213158.044Z-1
+- date: 2026-12-18T23:03:59.622149+00:00
+  author: claude
+  text: The CROSS_FOLDER live-step failure is filed as [DEV-1460](https://lotar.pyxzl.net/task/DEV-1460) (High). live-retry fails the same way until it is installed.
+- date: 2026-12-18T23:19:48.925188+00:00
+  author: mallox
+  text: 'Answer: live-retry (Retry the live step)'
+  answer:
+    to: 2026-12-18T21:31:50.062340+00:00
+    choice:
+    - live-retry
+- date: 2026-12-18T23:22:01.751993+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `0fe4c2bee`, `step lotar` at `bf4ab097c`.'
+- date: 2026-12-18T23:22:01.988814+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8de0cf6623bbb63709c50e61bb89f01cc8b9a47bf296e056ca82140fea29d94
 description: |-
@@ -256,4 +289,26 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-18T23:03:42.149457+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1460"]}'
+- at: 2026-12-18T23:19:49.042361+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-18T23:22:02.755883+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-18T23:35:02.419182+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1426"]}'
 fix_provider: claude

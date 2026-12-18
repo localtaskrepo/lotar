@@ -1,12 +1,15 @@
 title: 'Fix and review jobs don''t run the existing tests their change breaks: 5 merges in 2 days stopped on CI'
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-17T20:46:37.989209+00:00
-modified: 2026-12-17T20:46:39.321772+00:00
+modified: 2026-12-18T23:05:30.133175+00:00
 effort: 4.03pt
 relationships:
+  blocks:
+  - DEV-1459
   related:
   - DEV-1357
   - DEV-1362
@@ -14,6 +17,99 @@ relationships:
   - DEV-1364
   - DEV-1365
   - DEV-797
+  - DEV-1079
+  - DEV-1412
+  - DEV-1445
+comments:
+- date: 2026-12-18T22:52:55.156852+00:00
+  author: claude
+  text: |-
+    Picker written: `npm run test:changed` (`scripts/changed-tests.mjs`); replays pick all 5 failing specs; build, lint and a timed run still going.
+
+    - `--commit da7646770`: picks `ui.filter-autocomplete` (15 smoke specs); `--commit f38fd7ea7`: `ui.live-update-requests` (18)
+    - `--commit 2acfad1ad` (DEV-1364): `ui.advanced` (opens `/insights`; watches `/api/tasks/list`)
+    - `--commit dee927e33` (DEV-1362): `TaskTable.spec`, `Calendar.spec`, `perf.budgets`
+    - `--commit e5a4e890e` (DEV-1357): `ui.agent-jobs` (via `ACP_AGENT_SCRIPT` and `agent_job_service/session.rs`)
+  job: job-20261218T224509.743Z-171
+- date: 2026-12-18T23:02:05.788492+00:00
+  author: claude
+  text: |-
+    Done: `npm run test:changed` runs the existing UI unit and smoke specs that reach a branch's changes, with reasons, and lists unmapped files.
+
+    - Rules: unit specs importing a changed file (import graph); smoke: changed spec; helper exports a change touches (`ACP_AGENT_SCRIPT` → `ui.agent-jobs` only); a page's route if ≤3 pages reach the file; API paths changed view lines call → specs that watch those requests, plus those counting every `/api/` request; paths a changed `routes/*.rs` handler serves; `agent_job_service/*.rs` → fake-agent specs; `perf.budgets` for any `view/` (not `__tests__`) or HTTP route change
+    - Options: `--list`, `--no-build`, `--base <ref>`, `--commit <sha>` (replay on that commit's tree), `--files <paths>`
+    - All 5 cases picked, no unmapped case: DEV-1363 `da7646770` → `ui.filter-autocomplete`, `f38fd7ea7` → `ui.live-update-requests`; DEV-1364 `2acfad1ad` → `ui.advanced`; DEV-1362 `dee927e33` → `TaskTable.spec`, `Calendar.spec`, `perf.budgets`; DEV-1357 `e5a4e890e` → `ui.agent-jobs`. Also tested on today's tree in `scripts/tests/changed-tests.test.mjs` (CI step added)
+    - Size: DEV-1363's diff picks 15 of ~135 smoke specs, 82 s. A `client.ts` change picks most unit specs (they all import it); that's what `vitest related` would do too
+    - Overlap with main: none (`git log HEAD..main` on the files empty, merge-tree clean)
+
+    Predicts: merges stop failing on CI for an existing spec the fix/review job skipped; DEV-1459 counts them on 2027-01-08 (was 5 in 2 days).
+    Must not change: the merge still runs lint, `test:agent` and smoke once on CI (DEV-797, DEV-1079); jobs still run lint and their own targeted tests.
+    Check on: 2027-01-08, DEV-1459.
+  report:
+    commits:
+    - hash: abf990b58
+      what: npm run test:changed (scripts/changed-tests.mjs), its tests, CI step, AGENTS.md and testing-strategy
+    checks:
+    - command: node --test scripts/tests/changed-tests.test.mjs
+      result: passed
+      reason: 8 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run build:smoke
+      result: passed
+    - command: replay --commit da7646770 f38fd7ea7 2acfad1ad dee927e33 e5a4e890e
+      result: passed
+      reason: each picks its failing spec
+    - command: DEV-1363 picks (15 smoke specs) run
+      result: passed
+      reason: 82 s
+    - command: npm run test:changed -- --no-build --files view/composables/useAgentActivity.ts
+      result: passed
+      reason: 50 unit + 7 smoke specs
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+    next: Review, then merge; DEV-1459 checks on 2027-01-08 whether CI misses dropped
+  job: job-20261218T224509.743Z-171
+- date: 2026-12-18T23:05:17.954585+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    `abf990b58` does what "Done when" asks. I found no blocking or minor findings.
+
+    - **Read:** the ticket, both fix comments, the diff (`scripts/changed-tests.mjs`, its test, the CI step, `package.json`, AGENTS.md and testing-strategy) and the recent commits on main to those files (DEV-1445, DEV-1412). None of them conflicts with the change.
+    - **Five cases:** I replayed `--commit` on `da7646770`, `f38fd7ea7`, `2acfad1ad`, `dee927e33` and `e5a4e890e`. Each picks its failing spec: `ui.filter-autocomplete`, `ui.live-update-requests`, `ui.advanced`, `TaskTable`/`Calendar` with `perf.budgets`, and `ui.agent-jobs`.
+    - **Unmapped:** files no spec reaches are listed, for example the Rust services and docs in DEV-1364.
+    - **`perf.budgets`:** picked for `view/` (except `__tests__`) and for `routes/` plus `web_server.rs`. All `register_handler` calls are in `routes/`.
+    - **Size:** DEV-1363's diff picks 15 or 18 of 128 smoke specs.
+    - **End to end:** `npm run test:changed -- --no-build --files smoke/helpers/acp-agent.mjs` picked only `ui.agent-jobs`, the only user of the fake agent (checked with `git grep`). It ran 20/20 in 18 s. It runs vitest the same way `test:smoke` does.
+    - **Must not change:** still holds. `.tasks/config.yml` and the merge checks are unchanged, and AGENTS.md still says the merge runs the full suites once. The Predicts, Must not change and Check on lines are all present.
+    - Setup: `worktree.ts create` exit 0. Tree clean after the checks.
+    - No UI change, so I took no screenshots.
+  job: job-20261218T230227.833Z-190
+- date: 2026-12-18T23:05:18.605247+00:00
+  author: claude
+  text: Review checks for `abf990b58`.
+  report:
+    checks:
+    - command: node --test scripts/tests/changed-tests.test.mjs
+      result: passed
+      reason: 8/8
+    - command: node scripts/changed-tests.mjs --commit <5 cases>
+      result: passed
+      reason: each picks its failing spec
+    - command: npm run test:changed -- --no-build --files smoke/helpers/acp-agent.mjs
+      result: passed
+      reason: 20/20
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites (DEV-797)
+  job: job-20261218T230227.833Z-190
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f98f4882b1778002ba3a5792abd3546d601fa82fb3e1375e0a2767e49c25485
 description: |-
   Found by standards STD-966 (budget alarm on DEV-1363).
 
@@ -37,6 +133,7 @@ description: |-
   - [ ] The run time stays a targeted run's: on DEV-1363's diff it runs a handful of specs, not the suite.
 tags:
 - agents
+- spare
 history:
 - at: 2026-12-17T20:46:38.705024+00:00
   actor: claude
@@ -48,3 +145,68 @@ history:
   changes:
   - field: effort
     new: 4.03pt
+- at: 2026-12-18T22:45:08.792485+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents
+    new: agents, spare
+- at: 2026-12-18T22:45:09.048948+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T22:45:16.625421+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T22:45:17.928852+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f98f4882b1778002ba3a5792abd3546d601fa82fb3e1375e0a2767e49c25485
+- at: 2026-12-18T23:01:52.102096+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1459"]}'
+- at: 2026-12-18T23:02:06.052928+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1079"]}'
+- at: 2026-12-18T23:02:27.628082+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-18T23:05:18.334152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412","DEV-1445"]}'
+- at: 2026-12-18T23:05:21.192761+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: agents, spare
+    new: agents, spare, review-passed
+- at: 2026-12-18T23:05:30.133175+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: agents, spare, review-passed
+    new: agents, spare
+fix_provider: claude

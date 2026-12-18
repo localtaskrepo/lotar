@@ -1,11 +1,65 @@
 title: 'Usage fallback review fails: lotar serve still holds the review-after-claude session'
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-18T14:02:49.138296+00:00
-modified: 2026-12-18T14:02:49.961665+00:00
+modified: 2026-12-18T23:44:44.874504+00:00
 effort: 3.88pt
+relationships:
+  related:
+  - DEV-1195
+  - DEV-832
+comments:
+- date: 2026-12-18T23:41:24.605704+00:00
+  author: claude
+  text: |-
+    Fixed: a job paused on a usage limit now closes its session, so the fallback review can open it.
+
+    - Cause: the codex review (job `...-182`) ran in `lotar serve` (pid 41041) and paused. A pause isn't a failure, so `end_session` never ran and serve kept owning the session. The claude fallback (`job-...Z-2`, a new process: the queue worker) then refused it in `open_session` (`agent_runner.rs`).
+    - Fix: `finalize.rs` closes the paused job's session via new `agent_runner::end_owned_session` (same close as DEV-1195; the session stays resumable). t3 sessions stay open, as their retry continues the thread (DEV-832).
+    - Test: `a_typed_rate_limit_pauses_the_job_until_its_resets_at` now checks the session record has no `owner_pid` after the pause.
+    - Docs: `docs/help/agent.md` usage limits, "The job".
+  report:
+    commits:
+    - hash: 165a9d26
+      what: a job paused on a usage limit closes its session
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev584
+      result: passed
+      reason: 13 tests; the new check failed before the fix (owner_pid still set)
+    - command: cargo nextest run -p lotar-agent agent_runner
+      result: passed
+      reason: 19 tests
+    - command: cargo nextest run -p lotar-lib --test integration dev503 dev626
+      result: passed
+      reason: 119 tests
+    - command: npm run lint
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+      reason: no overlap
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs them
+    next: Review, then merge; check list-jobs for in-use review-after-claude failures after the next codex limit
+  job: job-20261218T233020.256Z-223
+- date: 2026-12-18T23:44:39.067125+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: commit `165a9d260` (`finalize.rs`, `agent_runner.rs`, the test, `docs/help/agent.md`), the ticket, DEV-1195's `end_session` path in `session.rs`, `open_session`'s owner check.
+    - Cause holds: a limit-failed turn ends as `RunEnd::Exited(Some(1))`, which skips `end_session` (only `Failed`/`Stopped` close it), so the process that ran the job kept `owner_pid`. The `review-after-claude` fallback uses the same profile, so it opens the same session name.
+    - Fix meets "Done": the paused job's session closes before the retry or fallback is queued. It's the same close as DEV-1195, the record goes back to `Idle` so the session can resume, and t3 sessions are left open (DEV-832).
+    - The test failed before the fix: with main's `finalize.rs`, `a_typed_rate_limit_pauses_the_job_until_its_resets_at` failed on `owner_pid: 69610`. With the branch code it passes (file restored, tree clean).
+    - Reran: `cargo nextest run --test integration dev584` (13/13 passed, after `npm run build:web` + `cargo build`, because the binary was stale), `cargo clippy --workspace --all-targets -D warnings`, `rustfmt --check` and `prettier --check` on the changed files: all clean.
+    - Not run: the full suites and smoke (the merge runs them). The ticket's live check (no failed `review-after-claude` job over a day with a codex limit) can only run after the merge.
+    - No UI changes, no stray files. No tickets filed.
+  job: job-20261218T234143.421Z-237
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A612a75417791373751f2f85b567828a7c6f99a862c3034c25cee208ee7338a5d
 description: |-
   Found by the standards communication review (STD-17), 2026-12-18.
 
@@ -18,6 +72,7 @@ description: |-
   Done: lotar serve releases (or reuses) the session before the fallback starts, or a start that fails only on its own lock retries once without asking the owner; with a test.
 tags:
 - health
+- spare
 custom_fields:
   finding: comms:fallback-session-in-use
 history:
@@ -26,3 +81,58 @@ history:
   changes:
   - field: effort
     new: 3.88pt
+- at: 2026-12-18T23:30:19.969765+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-18T23:30:20.087375+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T23:35:41.689834+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T23:35:43.145522+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A612a75417791373751f2f85b567828a7c6f99a862c3034c25cee208ee7338a5d
+- at: 2026-12-18T23:41:25.748414+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1195","DEV-832"]}'
+- at: 2026-12-18T23:41:43.213102+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-18T23:44:44.677189+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-18T23:44:44.874504+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

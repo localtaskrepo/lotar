@@ -1,16 +1,18 @@
 title: 'Hub: a project-scoped relationship repair with an unused ?folder= returns HTTP 400'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-17T14:58:51.393031+00:00
-modified: 2026-12-18T22:07:02.370259+00:00
+modified: 2026-12-18T23:35:23.769985+00:00
 relationships:
   depends_on:
   - DEV-1425
   related:
   - DEV-1424
+  - DEV-1460
+  - DEV-1454
 comments:
 - date: 2026-12-18T21:59:24.374603+00:00
   author: claude
@@ -52,8 +54,123 @@ comments:
     - `rustfmt --check`, `prettier --check` on the changed files: clean; `npm run lint`, `npm test`, smoke not rerun (merge runs them)
     - No stray files, no owner decision touched; no findings, no tickets filed
   job: job-20261218T220008.972Z-79
+- date: 2026-12-18T22:44:03.189924+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1426` is in `main`.
+
+    - Rebase onto `main` changed nothing (`99b76f8de737`)
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `99b76f8de737`: https://github.com/localtaskrepo/lotar/actions/runs/50402091699
+    - Fast-forwarded `main` to `99b76f8de737`
+    - Amended the pending `.tasks` changes into the merged commit: `bf4ab097c521`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[review:DEV-1425-scoped-folder]`
+  report:
+    commits:
+    - hash: bf4ab097c
+      what: 'DEV-1426 Hub: a project-scoped relationship repair with an unused ?folder= returns HTTP 400'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50402091699'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50402091699'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50402091699'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-18T22:46:26.721925+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `bf4ab097c`, `step lotar` at `bf4ab097c`.'
+- date: 2026-12-18T22:46:27.034730+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-18T22:46:53.679214+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed with 'This change spans served folders'; first failure, retried once
+  answer:
+    to: 2026-12-18T22:46:27.034730+00:00
+    choice:
+    - live-retry
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the live step failed with ''This change spans served folders''; first failure, retried once'
+- date: 2026-12-18T22:52:02.314590+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `bf4ab097c`, `step lotar` at `bf4ab097c`.'
+- date: 2026-12-18T22:52:02.686896+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-wait: Leave it open (recommended)
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-wait
+      label: Leave it open
+    recommended: live-wait
+- date: 2026-12-18T23:04:00.091445+00:00
+  author: claude
+  text: The CROSS_FOLDER live-step failure is filed as [DEV-1460](https://lotar.pyxzl.net/task/DEV-1460) (High). live-retry fails the same way until it is installed.
+- date: 2026-12-18T23:21:44.201485+00:00
+  author: mallox
+  text: Try again, use cua if necessary
+  answer:
+    to: 2026-12-18T22:52:02.686896+00:00
+    note: Try again, use cua if necessary
+- date: 2026-12-18T23:35:01.416800+00:00
+  author: claude
+  text: |-
+    Retry not run: it can't pass until DEV-1460's fix is in the installed lotar, and cua can't help with that.
+
+    - The failure isn't in the GUI. It's the hub refusing `lotar release add <version> DEV-1426` (`CROSS_FOLDER`, `routes/hub.rs`), which `scripts/live.ts` runs for the release record.
+    - The fix is [DEV-1460](https://lotar.pyxzl.net/task/DEV-1460) (`8965df990`, review passed, now Merging). It changes both the CLI and the hub.
+    - This Mac runs stable `lotar 0.16.19` (`/opt/homebrew/bin/lotar`, last release 2026-12-15). `lotar-next` isn't installed, and no `next` prerelease has been published. The hub (`serve --exit-on-upgrade`) picks up the fix only after a release plus `brew upgrade`.
+    - Done when item 4 of DEV-1460 covers the retry of DEV-1426 and DEV-1454 after the install.
+    - The work itself is on `main` (`bf4ab097c`), and CI passed: https://github.com/localtaskrepo/lotar/actions/runs/50402091699
+  job: job-20261218T232144.729Z-219
+- date: 2026-12-18T23:35:06.582541+00:00
+  author: claude
+  text: |-
+    Retry DEV-1426's live step now, which fails with CROSS_FOLDER again until DEV-1460 is installed, or wait for DEV-1460's after-install retry?
+
+    Options:
+    - live-wait: Wait for DEV-1460's install, which retries it (recommended) (recommended)
+    - live-retry: Retry the live step now
+  question:
+    options:
+    - key: live-wait
+      label: Wait for DEV-1460's install, which retries it (recommended)
+    - key: live-retry
+      label: Retry the live step now
+    recommended: live-wait
+  job: job-20261218T232144.729Z-219
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2598c2b7a57208a62b80daa765b1a9b000d8f8f7883cbc2f2ca38e0161ca9ee7
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A789bad522d63708d2147730b263386031acf12b0b4f9140f79c0d330b7e97a90
 description: |-
   ## Found
   Review #11 on DEV-1425 (commit `5c424fa91`): `crates/lotar-lib/src/routes/hub.rs` resolves and validates `?folder=` on `POST /api/relationships/repair` also when the request names a project. In an isolated hub a valid APP-scoped apply returned HTTP 200; the same request and revision with `?folder=unused` returned HTTP 400. Before DEV-1425 the hub ignored that parameter. `docs/openapi.json` (repair operation) doesn't describe `folder`, while `docs/help/serve.md` does. Landed with this follow-up by the owner's answer on DEV-1425 (land, 2026-12-17).
@@ -68,6 +185,8 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
+- retry-fix
 custom_fields:
   finding: review:DEV-1425-scoped-folder
 history:
@@ -126,4 +245,109 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-18T22:44:04.426917+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-18T22:46:27.602311+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-18T22:46:28.036379+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-18T22:46:28.457240+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-pending, triage-start
+- at: 2026-12-18T22:46:28.699238+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, spare, live-pending, triage-start
+    new: health, spare, live-pending
+- at: 2026-12-18T22:46:39.749845+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-pending, triaged
+- at: 2026-12-18T22:46:54.799057+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-18T22:46:55.757620+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, spare, live-pending, triaged
+    new: health, spare, live-pending, triaged, retry-fix
+- at: 2026-12-18T22:46:59.722434+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-18T22:52:03.977076+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-18T23:03:42.148762+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1460"]}'
+- at: 2026-12-18T23:21:44.552508+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-18T23:22:05.426632+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending, triaged, retry-fix
+    new: health, spare, live-pending, retry-fix
+- at: 2026-12-18T23:33:43.394830+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-18T23:33:47.281538+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A789bad522d63708d2147730b263386031acf12b0b4f9140f79c0d330b7e97a90
+- at: 2026-12-18T23:35:02.418136+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1454"]}'
+- at: 2026-12-18T23:35:23.769985+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
 fix_provider: claude

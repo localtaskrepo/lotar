@@ -1,14 +1,73 @@
 title: Rule set of a type the project doesn't configure is dropped silently
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-18T15:34:53.035109+00:00
-modified: 2026-12-18T15:34:53.651761+00:00
+modified: 2026-12-18T23:43:30.221434+00:00
 effort: 2.24pt
+comments:
+- date: 2026-12-18T23:42:02.611982+00:00
+  author: claude
+  text: |-
+    A rule's `set` value the project doesn't configure now leaves a comment on the ticket instead of vanishing.
+
+    - Runtime: `apply_set_action` returns the rejected values; `apply_action_steps` comments `Automation rule 'typer' didn't set type 'Task' on GLIT-1: the project doesn't configure it.` before the rule's own comment (`crates/lotar-agent/src/services/automation_service.rs`)
+    - `lotar config validate --project GLIT` already warns `Automation action sets unknown type 'Task'.` (exit 0, warning not error): unchanged
+    - Test: `dev118_automation_set_plan_test.rs` asserts the comments; `docs/help/automation.md` says so
+    - Overlap with main: none (`git log HEAD..main` on the files empty, merge-tree clean)
+  report:
+    commits:
+    - hash: dbb0f092f
+      what: rule set of an unconfigured status/priority/type comments on the ticket
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(automation)'
+      result: passed
+      reason: 108 tests
+    - command: cargo nextest run -p lotar-agent --test integration dev118
+      result: passed
+    - command: scratch GLIT repro (lotar assignee GLIT-1 bob)
+      result: passed
+      reason: comment posted, type stays Research
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261218T233023.446Z-225
+- date: 2026-12-18T23:43:25.727778+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `dbb0f092f` (only commit on `main..HEAD`), the ticket and fix comment, last 5 main commits on `automation_service.rs`; no newer rework branch.
+    - Done-when met: a rejected `set` status/priority/type now posts `Automation rule '<name>' didn't set type 'Task' on <ID>: ...` on the ticket, before the rule's own comment (`crates/lotar-agent/src/services/automation_service.rs:3318`). Other `set` values still apply.
+    - Uses the existing `SetPlan.rejected`, the same naming as `rule_failure` and `append_automation_comment` (it doesn't re-fire `on.commented` rules, so no loop). Simulate/preview already warned: unchanged.
+    - Test: `dev118_automation_set_plan_test.rs` asserts the new comments; it would fail without the fix. Docs updated in `docs/help/automation.md`.
+    - No owner decisions touched, no stray files; `worktree.ts create` ran fine.
+  report:
+    checks:
+    - command: cargo nextest run -p lotar-agent --test integration -E 'test(/dev118|automation/)'
+      result: passed
+      reason: 32 tests
+    - command: cargo nextest run -p lotar-agent --lib -E 'test(automation)'
+      result: passed
+      reason: 73 tests
+    - command: npm run lint
+      result: not_run
+      reason: fix agent ran it; no further edits
+  job: job-20261218T234217.202Z-238
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d62bf2bc1cab68d69c4bdad95a1f1cd90ee74f2287eeaeb7ee436bdb58bb6f9
 description: 'Found (STD-932 review): a rule with `set: { type: Task }` on an `assigned` event in a project whose issue.types lack Task (GLIT) leaves the type unchanged, prints no error, and the rule''s `comment` still posts as if it worked. `lotar config validate` passes. Check: scratch .tasks with GLIT''s config, rule set type Task on assigned, `lotar assignee <ID> bob`: type stays Research, no warning. Done: such a set fails visibly (an error on the run, a note on the ticket or in validate/simulate), as an unknown type in a question''s set is already refused.'
 tags:
 - health
+- spare
 custom_fields:
   finding: automation:set-unknown-type
 history:
@@ -17,3 +76,53 @@ history:
   changes:
   - field: effort
     new: 2.24pt
+- at: 2026-12-18T23:30:23.156158+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-18T23:30:23.276841+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T23:38:07.543352+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T23:38:08.866638+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d62bf2bc1cab68d69c4bdad95a1f1cd90ee74f2287eeaeb7ee436bdb58bb6f9
+- at: 2026-12-18T23:42:16.922009+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-18T23:43:30.039072+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-18T23:43:30.221434+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

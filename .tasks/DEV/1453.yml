@@ -1,15 +1,28 @@
 title: 'Tickets out of date: tickets'
-status: Todo
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-18T18:19:42.592047+00:00
-modified: 2026-12-18T18:24:05.470567+00:00
+modified: 2026-12-18T23:42:12.140224+00:00
 effort: 1.38pt
 relationships:
   related:
   - DEV-1414
   - DEV-1431
+  - DEV-1412
+comments:
+- date: 2026-12-18T23:42:02.786972+00:00
+  author: claude
+  text: |-
+    DEV-1414 now has an honest due date; no file change needed.
+
+    - Why DEV-1431 didn't hold: it set a date that passed while the dependency (DEV-1412, live step stuck on STD-1086) was still Blocked, so the ticket went stale again.
+    - DEV-1414 stays Blocked (depends-on DEV-1412, tag waits), due `2026-12-24`, with a comment on what it waits for.
+    - Check `repos.ts localtaskrepo/lotar` not rerun in this job; ticket edits live in the main checkout.
+  job: job-20261218T233415.947Z-230
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19915ab68770874e24afd54bdb8389c012585ba11ebfb493df15259133b58aaa
 description: |-
   1 tickets whose status may be out of date: DEV-1414 (due 2026-12-17) (lotar show <id>)
 
@@ -28,6 +41,7 @@ tags:
 - health
 - light
 - recurring-fix
+- spare
 custom_fields:
   finding: stale:tickets
 history:
@@ -41,3 +55,39 @@ history:
   changes:
   - field: effort
     new: 1.38pt
+- at: 2026-12-18T23:34:15.476189+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, light, recurring-fix
+    new: health, light, recurring-fix, spare
+- at: 2026-12-18T23:34:15.644498+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix-light'
+- at: 2026-12-18T23:41:43.409389+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T23:41:44.584128+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A19915ab68770874e24afd54bdb8389c012585ba11ebfb493df15259133b58aaa
+- at: 2026-12-18T23:42:03.074540+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412"]}'
+- at: 2026-12-18T23:42:12.140224+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done
+  - field: assignee
+    old: '@fix-light'
+fix_provider: claude

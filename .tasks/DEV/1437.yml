@@ -1,12 +1,15 @@
 title: A new job on a ticket whose merge landed reworked starts from the stale pre-merge branch
-status: Reviewing
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-17T20:39:47.562533+00:00
-modified: 2026-12-18T22:37:38.568504+00:00
+modified: 2026-12-18T22:43:53.384555+00:00
 effort: 2.22pt
+relationships:
+  related:
+  - DEV-1255
 comments:
 - date: 2026-12-18T22:37:21.187996+00:00
   author: claude
@@ -36,6 +39,21 @@ comments:
       reason: no UI change; the merge runs it
     next: Review, then merge
   job: job-20261218T223125.855Z-156
+- date: 2026-12-18T22:43:46.902624+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `36477669c` (only commit on `agent/DEV-1437`, based on main `0fe4c2bee`, no newer ticket-branch copy)
+    - All 5 "Done when" points are met: `leave_superseded_tip` archives the tip under `refs/archive/<ticket>/<branch>/<commit>`, then moves the branch to main (`reset --keep` in a clean, finished worktree, otherwise `branch --force`) and logs `Moved …`. It stays, with the reason in the log, when the worktree has uncommitted changes, when an agent may be at work there, or when git refuses a step. `superseded_under` names the superseded commits and gives the `git rebase --onto` command. The docs paragraph names the case.
+    - The ticket asked for this, and `superseded_removal` already recognises it. Callers only log the new notes (`run.rs:144`, `:161`, `:378`), and a git error never fails the job.
+    - Reran: `cargo nextest run --cargo-profile dev --workspace -E 'test(/reworked|superseded|supersedes|dev503_harness_jobs_test/)'`: 106 passed
+    - Failed before the fix: in a scratch worktree with main's `orphans.rs`, all 3 new tests fail on their assertions (the job starts at the old tip). Scratch removed.
+    - Lint for the changed files: `rustfmt --check` passed, `prettier --check docs/help/agent.md` passed, `cargo clippy --workspace --all-targets -D warnings` is clean
+    - Setup: `worktree.ts create` passed. The first nextest run with `-p lotar-lib` hit a stale binary (DEV-1255). That came from how I ran it, not from the change.
+    - Note, not blocking: the test fakes the reworked landing with a later commit on main instead of a real conflicting merge. The branch state it reaches is the same.
+    - No tickets filed, no UI change, no instruction change
+  job: job-20261218T223740.114Z-165
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10111b6d5e4b89ec51655f7b378f10ed55839d5d5f8afcfaaf81b501b10f62d2
 description: |-
@@ -89,4 +107,27 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-18T22:43:47.189407+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1255"]}'
+- at: 2026-12-18T22:43:53.179363+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-18T22:43:53.384555+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
 fix_provider: claude

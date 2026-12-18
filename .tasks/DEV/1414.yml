@@ -4,14 +4,24 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-15T20:50:52.719882+00:00
-modified: 2026-12-18T18:19:43.206588+00:00
-due_date: 2026-12-17
+modified: 2026-12-18T23:42:02.488306+00:00
+due_date: 2026-12-24
 relationships:
   depends_on:
   - DEV-1412
   related:
   - DEV-1412
   - DEV-1453
+  - DEV-1410
+comments:
+- date: 2026-12-18T23:42:02.176034+00:00
+  author: claude
+  text: |-
+    Still Blocked on DEV-1412; due moved 2026-12-17 → 2026-12-24.
+
+    - The next channel isn't live: `gh run list --workflow next.yml` is empty, latest release is `v0.16.19`, npm has only `latest`.
+    - DEV-1412 merged as `3ceb70c04` but its live step fails (self-link with DEV-1410, STD-1086), so no `-next.N` build exists to check.
+    - Recheck on the new date; if DEV-1412 is still stuck, move the date again.
 description: |-
   ## Found
   DEV-1412 adds `.github/workflows/next.yml` (hourly tag `vX.Y.Z-next.N` + dispatch of release.yml) and the `lotar-next` formula. Nothing of it can run before the merge.
@@ -33,3 +43,14 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1453"]}'
+- at: 2026-12-18T23:42:02.020458+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-17
+    new: 2026-12-24
+- at: 2026-12-18T23:42:02.488306+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'

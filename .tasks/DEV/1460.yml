@@ -1,0 +1,177 @@
+title: 'Hub: lotar release add for a served folder''s ticket fails with CROSS_FOLDER, so merged DEV tickets can''t enter a release'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-18T23:03:41.135260+00:00
+modified: 2026-12-18T23:18:11.030732+00:00
+effort: 2.22pt
+relationships:
+  blocks:
+  - DEV-1461
+  related:
+  - DEV-1426
+  - DEV-1454
+  - DEV-1425
+  - DEV-1461
+  - DEV-997
+comments:
+- date: 2026-12-18T23:12:49.410138+00:00
+  author: claude
+  text: |-
+    Fixed: `lotar release …` (and `lotar sprint …`) in a served folder now writes that folder's records through the hub.
+
+    - Cause: the CLI forwarded release writes to the hub without saying which folder they were for. The hub only allowed the server's own folder's tickets in sprints and releases, so any DEV ticket got `CROSS_FOLDER`.
+    - Fix: `instance_writes::send` adds `?folder=<tasks dir>` to every `/api/sprints/*` and `/api/releases/*` write (CLI and MCP). The hub now sends those writes to the named folder and refuses any ticket from another folder. In `crates/lotar-lib/src/routes/hub.rs` and `crates/lotar-lib/src/services/instance_writes.rs`.
+    - Still refused with `CROSS_FOLDER`: tickets of two folders in one change, a ticket from another folder, and a hub-UI write (no `?folder=`) with a served folder's ticket, as before.
+    - Why not route by the tickets' folder alone: the hub UI posts sprint numbers from its own list, so its "sprint 3" plus a DEV ticket would land in lotar's sprint 3.
+    - Reversed from DEV-1425: `?folder=` was limited to relationship repair after its review found it moved sprint writes. Moving them is now the intent; the hub's own lists still show only its own records. The test is renamed to `hub_folder_selector_sends_sprint_and_release_writes_to_that_folder`.
+    - Tests: `dev1460_release_through_hub_test.rs` runs the CLI end to end against a hub (`release create`/`add`, a mixed add, a foreign ticket, `sprint create`). It also has REST route cases. Both fail on main's code.
+    - Docs: hub paragraph in `docs/help/serve.md`.
+    - Done-when item 4, the live retry of DEV-1454 and DEV-1426, waits for the release and the hub restart. Note: no open release record exists yet (33 is released). The release ticket's `release create` from lotar's folder now lands in lotar's `@releases` as well.
+  report:
+    commits:
+    - hash: 8965df990
+      what: sprint and release writes from a served folder go to its own records through the hub
+    checks:
+    - command: cargo nextest run (sprint, release, hub, instance, dev1425, dev1460 filters; 272 tests)
+      result: passed
+    - command: new tests on main's hub.rs and instance_writes.rs
+      result: failed
+      reason: as expected, both fail before the fix
+    - command: npm run lint
+      result: passed
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: 'After the install and hub restart: live-retry DEV-1454 and DEV-1426; each lands in the planned patch release'
+  job: job-20261218T230343.580Z-195
+- date: 2026-12-18T23:18:04.273480+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: diff of `8965df990` (`routes/hub.rs`, `services/instance_writes.rs`, tests, `docs/help/serve.md`), DEV-1425 review #6 and rework #9, DEV-1426, DEV-997, AGENTS.md.
+    - Done when 1–3 hold: `release create/add` from a served folder land in its `.tasks/@releases` (end-to-end CLI test); mixed or foreign tickets still get `CROSS_FOLDER`, also a hub-UI write without `?folder=`. Both new tests fail on main with the ticket's exact error, pass on the branch.
+    - All CLI and MCP sprint/release writes go through `instance_writes::send` (`cli/handlers/release.rs:281`, `mcp/.../releases.rs:53`, sprint handlers), so the `?folder=` add covers them all.
+    - Reversing DEV-1425's limit was a reviewer's finding, not an owner decision; this ticket asks for exactly that routing.
+    - Done when 4 (live-retry after install) can only be checked after the merge.
+    - Minor, filed: [DEV-1461](https://lotar.pyxzl.net/task/DEV-1461): `docs/openapi.json` doesn't list `folder` on sprint/release writes (depends on DEV-1460).
+  report:
+    commits:
+    - hash: 8965df990
+      what: 'reviewed: hub routes ?folder= sprint/release writes; CLI and MCP send it'
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: git diff --check main...HEAD
+      result: passed
+    - command: npm run lint:agent
+      result: passed
+    - command: cargo nextest run --workspace --cargo-profile dev -E '(binary(integration) & test(/dev1460|dev1425|dev1426|dev1171|hub_folder|hub_|release|sprint/)) | (package(lotar-lib) & kind(lib) & test(/hub|instance_writes/))'
+      result: passed
+      reason: 178 tests
+    - command: new tests on main's code (scratch worktree at main plus the branch's tests)
+      result: failed
+      reason: as expected, CROSS_FOLDER
+    - command: Live retry of DEV-1454/DEV-1426
+      result: not_run
+      reason: needs the installed build
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge CI
+    next: Merge; after install, live-retry DEV-1454 and DEV-1426 (Done-when 4)
+  job: job-20261218T231309.407Z-209
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1320cb9a85ca8747813b82ebc74cf828497fc7ea36aea79775821d8917bfe8ac
+description: |-
+  Found 2026-12-18 by standards STD-1057 (DEV automation check after LOCA-1255 made the standards hub serve lotar's tickets).
+
+  - DEV-1454 (`0fe4c2bee`) and DEV-1426 (`bf4ab097c`) merged fine. Then standards' `scripts/live.ts` release step ran `lotar --tasks-dir ~/Development/@localtaskrepo/lotar/.tasks release add <version> DEV-N` (live.ts, `if (record)` branch) and got: "This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder's tickets separately; sprints and releases hold only the server's own folder's tickets." (`CROSS_FOLDER`, `crates/lotar-lib/src/routes/hub.rs` `cross_folder`).
+  - Both tickets went live-pending -> HelpNeeded to mallox with a live-retry question; a retry fails the same way.
+  - `lotar release list` with the same --tasks-dir reads lotar's own records fine, so only the write is refused.
+  - Every merged DEV ticket in release mode hits this until it is fixed.
+
+  ## Done when
+  - [ ] `lotar --tasks-dir <served folder>/.tasks release add <version> <ID>` with a ticket of that folder, while the hub serves it, adds the ticket to that folder's release record (`.tasks/@releases`), as it did before the hub.
+  - [ ] A release change that really mixes folders (tickets of two folders in one record) is still refused with CROSS_FOLDER.
+  - [ ] A test covers both cases through the hub route; it fails on main's code.
+  - [ ] After the install: DEV-1454 and DEV-1426's live step passes on retry (`live-retry`), and each lands in the planned patch release.
+tags:
+- health
+history:
+- at: 2026-12-18T23:03:42.149909+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1426","DEV-1454"]}'
+- at: 2026-12-18T23:03:43.012452+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T23:03:43.653925+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-18T23:05:03.249820+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T23:05:04.337499+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1320cb9a85ca8747813b82ebc74cf828497fc7ea36aea79775821d8917bfe8ac
+- at: 2026-12-18T23:12:49.598137+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1425"]}'
+- at: 2026-12-18T23:13:09.227835+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-18T23:17:45.353838+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1461"]}'
+- at: 2026-12-18T23:17:54.140624+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1461"]}'
+- at: 2026-12-18T23:18:04.444238+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-997"]}'
+- at: 2026-12-18T23:18:10.857885+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-18T23:18:11.030732+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude

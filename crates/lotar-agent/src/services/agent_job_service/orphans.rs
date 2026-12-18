@@ -88,8 +88,11 @@ pub(super) fn holds_logged_work(repo_root: &std::path::Path, branch: &str, ticke
 /// start from nothing. The ticket's branch stays when it has work of its
 /// own that the newer branch doesn't build on and no branch outside the
 /// ticket's thread branches keeps (DEV-687: a thread rebased it and kept
-/// the old commit on a backup branch; DEV-689). `Ok(Some(note))` when it
-/// moved; `Err` when git refused to move it.
+/// the old commit on a backup branch; DEV-689). With no other holder, a
+/// ticket branch main supersedes moves to main (`leave_superseded_tip`), and
+/// one that builds on superseded commits gets them named
+/// (`superseded_under`, DEV-1437). `Ok(Some(note))` when it moved or for the
+/// job log; `Err` when git refused to move it to a holder.
 pub(super) fn follow_ticket_work(tasks_dir: &std::path::Path, ticket_id: &str, config: &ResolvedConfig) -> Result<Option<String>, String> {
     if !config.agent_worktree.enabled {
         return Ok(None);
@@ -99,9 +102,12 @@ pub(super) fn follow_ticket_work(tasks_dir: &std::path::Path, ticket_id: &str, c
     };
     let prefix = &config.agent_worktree.branch_prefix;
     let ticket_branch = build_worktree_branch(prefix, &sanitize_worktree_token(ticket_id));
-    let Some(holder) = unlanded_ticket_branch(tasks_dir, ticket_id, prefix, None).filter(|holder| *holder != ticket_branch) else {
-        return Ok(None);
+    let Some(holder) = unlanded_ticket_branch(tasks_dir, ticket_id, prefix, None) else {
+        return Ok(leave_superseded_tip(tasks_dir, &repo_root, ticket_id, &ticket_branch));
     };
+    if holder == ticket_branch {
+        return Ok(superseded_under(&repo_root, ticket_id, &ticket_branch));
+    }
     if let Some(ticket_tip) = rev_parse(&repo_root, &format!("refs/heads/{ticket_branch}")) {
         let builds_on = git_command(&repo_root).args(["merge-base", "--is-ancestor", &ticket_tip, &format!("refs/heads/{holder}")]).status();
         if !builds_on.is_ok_and(|status| status.success())
@@ -123,6 +129,89 @@ pub(super) fn follow_ticket_work(tasks_dir: &std::path::Path, ticket_id: &str, c
         )),
         BranchMove::Stayed(why) => Some(why),
     })
+}
+
+/// The main checkout's branch, for the job log.
+fn main_branch_name(repo_root: &std::path::Path) -> String {
+    git_stdout(repo_root, &["symbolic-ref", "--quiet", "--short", "HEAD"]).map_or_else(|_| "HEAD".to_string(), |branch| branch.trim().to_string())
+}
+
+fn short_commit(commit: &str) -> &str {
+    commit.get(..12).unwrap_or(commit)
+}
+
+/// Move `ticket_branch` to the main checkout's commit when main supersedes
+/// its tip (`superseded_removal`: the merge landed the ticket's work
+/// reworked, and the branch holds no commit made after that), so a new job
+/// doesn't build on the pre-merge copy (DEV-1437). The old tip is kept as
+/// `refs/archive/<ticket>/<branch>/<commit>` first. A finished job's
+/// worktree on the branch moves with it when clean; with uncommitted
+/// changes, or with an agent possibly at work there, the branch stays, as
+/// does it when git refuses a step. The note says which, for the job log.
+fn leave_superseded_tip(tasks_dir: &std::path::Path, repo_root: &std::path::Path, ticket_id: &str, ticket_branch: &str) -> Option<String> {
+    let tip = rev_parse(repo_root, &format!("refs/heads/{ticket_branch}"))?;
+    if branch_landed(repo_root, ticket_branch).unwrap_or(true) {
+        return None;
+    }
+    let removal = superseded_removal(repo_root, &tip, ticket_id, ticket_branch)?;
+    let Removal::Superseded { reference, .. } = &removal else {
+        return None;
+    };
+    let main = rev_parse(repo_root, "HEAD")?;
+    let main_branch = main_branch_name(repo_root);
+    let stays = |why: String| {
+        Some(format!(
+            "{ticket_branch} stays at {}, which {main_branch} supersedes ({ticket_id} landed reworked): {why}. This job runs on it as it is.",
+            short_commit(&tip)
+        ))
+    };
+    let worktree = match linked_worktrees(repo_root) {
+        Ok(worktrees) => worktrees.into_iter().find(|(_, on)| on.as_deref() == Some(ticket_branch)).map(|(path, _)| path),
+        Err(err) => return stays(format!("git can't list the worktrees: {err}")),
+    };
+    if let Some(path) = worktree.as_deref() {
+        match git_stdout(path, &["status", "--porcelain"]) {
+            Ok(status) if !status.trim().is_empty() => return stays(format!("its worktree {} has uncommitted changes", path.display())),
+            Err(err) => return stays(format!("git can't read its worktree {}: {err}", path.display())),
+            Ok(_) => {}
+        }
+        if !finished_job_worktree(tasks_dir, path, None) {
+            return stays(format!("its worktree {} may have an agent at work", path.display()));
+        }
+    }
+    if let Err(err) = removal.archive(repo_root) {
+        return stays(format!("git can't keep its tip as {reference}: {err}"));
+    }
+    let moved = match worktree.as_deref() {
+        Some(path) => git_stdout(path, &["reset", "--quiet", "--keep", &main]),
+        None => git_stdout(repo_root, &["branch", "--force", ticket_branch, &main]),
+    };
+    if let Err(err) = moved {
+        return stays(format!("git refused to move it: {err}"));
+    }
+    Some(format!(
+        "Moved {ticket_branch} from {} to {main_branch} ({}): {main_branch} holds {ticket_id}'s work landed reworked, which supersedes that tip, so this job starts from {main_branch}. The old tip stays as {reference}.",
+        short_commit(&tip),
+        short_commit(&main)
+    ))
+}
+
+/// The commits of `ticket_branch` missing from main that main supersedes
+/// (`superseded_removal`), named for the job log so the agent rebases the
+/// work after them off: the branch itself stays, as it has commits made
+/// after the landing commit (DEV-1437). `None` when there are none.
+fn superseded_under(repo_root: &std::path::Path, ticket_id: &str, ticket_branch: &str) -> Option<String> {
+    let commits = git_stdout(repo_root, &["rev-list", &format!("HEAD..refs/heads/{ticket_branch}")]).ok()?;
+    let superseded: Vec<&str> =
+        commits.lines().map(str::trim).filter(|commit| superseded_removal(repo_root, commit, ticket_id, ticket_branch).is_some()).collect();
+    let newest = superseded.first()?;
+    let main_branch = main_branch_name(repo_root);
+    let names: Vec<&str> = superseded.iter().map(|commit| short_commit(commit)).collect();
+    Some(format!(
+        "{ticket_branch} builds on {}, which {main_branch} supersedes ({ticket_id} landed reworked); it stays, as it holds commits made after that. Rebase those onto {main_branch} without the superseded ones: `git rebase --onto {main_branch} {}`.",
+        names.join(", "),
+        short_commit(newest)
+    ))
 }
 
 /// What `move_ticket_branch` did with the ticket's branch.

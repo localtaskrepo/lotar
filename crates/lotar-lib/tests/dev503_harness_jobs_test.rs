@@ -3397,6 +3397,74 @@ fn a_leftover_copy_of_a_fix_that_main_supersedes_is_not_unlanded_work() {
     assert_eq!(rev(root, "main"), main);
 }
 
+/// DEV-1437: a fix commits `TEST-1 fix` on the ticket's branch; the merge lands it reworked on main (the rebase
+/// conflicted), later, and the ticket stays open. `then` runs in the ticket's worktree before the next fix job, which
+/// runs a thread that commits nothing. Returns the fix's commit, main's and the job logs.
+fn landed_reworked_then(then: impl FnOnce(&Path)) -> (String, String, String, String) {
+    let (fixtures, _env) = t3_harness_with(&[("fix", "echo fix > fix.txt && git add fix.txt && git commit -qm 'TEST-1 fix'", ""), ("rework", "", "")]);
+    let root = fixtures.get_temp_path();
+    run_t3(&fixtures, "fix").success();
+    let fix = rev(root, "agent/TEST-1");
+    std::fs::write(root.join("fix.txt"), "fix, reworked in the merge\n").unwrap();
+    git(root, &["add", "fix.txt"]);
+    let status = std::process::Command::new("git")
+        .args(["commit", "-qm", "TEST-1 fix"])
+        .env("GIT_COMMITTER_DATE", "2099-01-01T00:00:00Z")
+        .current_dir(root)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let main = rev(root, "main");
+    then(&ticket_worktree(&fixtures));
+    run_t3(&fixtures, "rework").success();
+    let log = std::fs::read_to_string(root.join("t3.log")).unwrap();
+    let started = log.lines().last().unwrap_or_default().to_string();
+    let archived = std::process::Command::new("git").args(["for-each-ref", "--format=%(refname)", "refs/archive/"]).current_dir(root).output().unwrap();
+    (fix, main, started, format!("{}\n{}", String::from_utf8_lossy(&archived.stdout), job_logs(&fixtures)))
+}
+
+/// DEV-1437 (standards STD-914): the next fix job reused the worktree at the pre-merge fix and committed on it, so the
+/// branch carried a duplicate of the landed fix that conflicts with main. It now starts from main, and the old tip is
+/// kept under `refs/archive/`.
+#[test]
+fn a_job_after_a_reworked_landing_starts_from_main() {
+    let (fix, main, started, logs) = landed_reworked_then(|_| {});
+    assert_eq!(started, format!("thread-1 agent/TEST-1 {main}"), "the job starts at main's commit, not the old tip");
+    assert!(logs.contains(&format!("refs/archive/TEST-1/agent/TEST-1/{fix}")), "the old tip is kept: {logs}");
+    assert!(logs.contains(&format!("Moved agent/TEST-1 from {} to main", &fix[..12])), "the job log says so: {logs}");
+}
+
+/// DEV-1437: a branch with a commit made after the landing commit stays, and the job log names the superseded commit
+/// under it.
+#[test]
+fn a_branch_with_work_after_a_reworked_landing_stays_and_names_the_superseded_commits() {
+    let mut note = String::new();
+    let (fix, _, started, logs) = landed_reworked_then(|tree| {
+        std::fs::write(tree.join("README.md"), "note\n").unwrap();
+        git(tree, &["add", "README.md"]);
+        let status = std::process::Command::new("git")
+            .args(["commit", "-qm", "TEST-1 note"])
+            .env("GIT_COMMITTER_DATE", "2099-01-02T00:00:00Z")
+            .current_dir(tree)
+            .status()
+            .unwrap();
+        assert!(status.success());
+        note = rev(tree, "HEAD");
+    });
+    assert_eq!(started, format!("thread-1 agent/TEST-1 {note}"), "the branch stays at its newer work");
+    assert!(logs.contains(&format!("agent/TEST-1 builds on {}, which main supersedes", &fix[..12])), "{logs}");
+    assert!(!logs.contains("refs/archive/"), "nothing is archived: {logs}");
+}
+
+/// DEV-1437: a reused worktree with uncommitted changes keeps the branch at its old tip, and the job log says why.
+#[test]
+fn a_worktree_with_uncommitted_changes_keeps_the_superseded_tip() {
+    let (fix, _, started, logs) = landed_reworked_then(|tree| std::fs::write(tree.join("notes.txt"), "draft\n").unwrap());
+    assert_eq!(started, format!("thread-1 agent/TEST-1 {fix}"), "the job runs as before");
+    assert!(logs.contains("has uncommitted changes. This job runs on it as it is."), "{logs}");
+    assert!(!logs.contains("refs/archive/"), "nothing is archived: {logs}");
+}
+
 /// DEV-612: a fix job before DEV-652 logged its thread's `t3/topic-0`, which landed, and cleanup at Done removed it;
 /// T3 Code gave the name to another ticket's thread. The reopened ticket's job log still names it, but it holds none
 /// of the ticket's work: a merge leaves the ticket's branch where it is and passes.

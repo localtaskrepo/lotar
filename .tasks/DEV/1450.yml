@@ -1,17 +1,63 @@
 title: 'npm 12 blocks fsevents'' install script: list it in allowScripts'
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-18T11:05:08.098602+00:00
-modified: 2026-12-18T11:05:08.784127+00:00
+modified: 2026-12-18T23:10:55.885551+00:00
 effort: 3.88pt
+comments:
+- date: 2026-12-18T23:10:25.174966+00:00
+  author: claude
+  text: |-
+    fsevents' install script is now denied in `allowScripts`; `npm ci` is quiet on npm 12.
+
+    - Reproduced: `npm ci` warned `fsevents@2.3.3 ... not covered by allowScripts`
+    - `package.json` gets `"allowScripts": { "fsevents": false }`, as gairola has; `package-lock.json` unchanged
+    - After: `npm ci` no warning, `npm install-scripts ls` → nothing unreviewed, `npm run lint` passes
+    - No overlap with main on `package.json`
+  report:
+    commits:
+    - hash: a8367292d
+      what: package.json allowScripts denies fsevents' install script
+    checks:
+    - command: npm ci
+      result: passed
+      reason: no install-scripts warning on npm 12.2.3
+    - command: npm install-scripts ls
+      result: passed
+      reason: No packages with unreviewed install scripts
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge
+  job: job-20261218T230851.679Z-205
+- date: 2026-12-18T23:10:52.792718+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Diff is `package.json` only: `"allowScripts": { "fsevents": false }` (`a8367292d`), matching the ticket's "Done"; valid JSON, no lockfile change, no stray files
+    - Reran on npm 12.2.3: `npm install-scripts ls` → "No packages with unreviewed install scripts."
+    - Not rerun: `npm ci` (would rewrite `node_modules`) and `npm run lint`; the fix comment reports both passed
+    - No UI change; no instruction/skill change, so no Predicts/Must-not-change lines needed
+  job: job-20261218T231038.259Z-207
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab02db31690f7d8b0c2e86a8494a21e964391a523342957280a96d5664e5cd556
 description: |-
   Found (STD-776, 2026-12-18): on npm 12.2.3 `npm ci` warns 'fsevents@2.3.3 (install scripts present)... blocked because they are not covered by allowScripts'. fsevents comes via vite and ships a prebuilt fsevents.node, so the implicit node-gyp build is not needed; lint:frontend, lint:js, fmt:js:check, lint:gates:js, test:ui and test:release pass with it blocked.
   Check: `npm ci` on npm 12 prints no install-scripts warning; `npm install-scripts ls` shows nothing unreviewed.
   Done: package.json has "allowScripts": { "fsevents": false }, as gairola does; `npm ci` and the JS checks pass.
 tags:
 - health
+- spare
+- small-diff
 custom_fields:
   finding: npm:install-scripts
 history:
@@ -20,3 +66,59 @@ history:
   changes:
   - field: effort
     new: 3.88pt
+- at: 2026-12-18T23:08:51.143210+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-18T23:08:51.267259+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T23:09:01.034083+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T23:09:02.566840+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab02db31690f7d8b0c2e86a8494a21e964391a523342957280a96d5664e5cd556
+- at: 2026-12-18T23:10:25.040670+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-18T23:10:37.747375+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-18T23:10:52.967462+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, review-passed
+- at: 2026-12-18T23:10:55.885551+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: health, spare, small-diff, review-passed
+    new: health, spare, small-diff
+fix_provider: claude
