@@ -103,7 +103,7 @@ automation:
               set the status to HelpNeeded and assign the ticket to mallox: tag waits alone gets it restarted as
               stalled again and again (STD-948); anything else, lotar task edit ${{ticket.id}} --tag waits. Then stop.
               1. Read the ticket: what was found, how to check it, what done looks like. Run its check command (a
-                 day's bundle, finding health:<date>, names one per finding: fix them all). After
+                 cause ticket, finding health:cause:<check>, names one per finding: fix them all). After
                  a failed merge your branch may hold earlier commits (git log <main>..HEAD): build on them.
                  A finding that "Recurs after <ID>": read that ticket and its commit first; fix why it didn't hold.
               2. Fix it the way this repo's AGENTS.md says: the smallest change, with targeted tests and checks for
@@ -154,6 +154,10 @@ automation:
                  Only scripts/live.ts carries out a live step, also on a live-carry, live-retry or live-verify answer
                  and on a live-pending ticket: never run a step's command (deploy.sh, deploy.ts production, wrangler
                  deploy), apply its migrations or remove its live tags; a failed step waits for live-retry (STD-865).
+                 A deploy he approves in any question (also one an agent wrote, also a ticket filed only to deploy)
+                 goes through live.ts --request: do only the one-off production writes his answer approves (such as a
+                 migration), then queue the step. A question that offers a deploy or its retry names live.ts as the
+                 one that runs it (STD-1024).
               6. Otherwise comment the outcome: what you changed, the commit hash, the checks that ran, and any
                  overlap found (ticket, hash). When your job ends, an agent on another model reviews it, then the merge agent takes over. A small change gets the
                  light review: 20 changed lines or fewer (git diff --shortstat <main>...HEAD -- . ':!.tasks') and no
@@ -168,8 +172,9 @@ automation:
                  add upload ${{ticket.id}} <file>), linked in that comment: every changed page or view (a list, board
                  and panel each), before and after, light and dark, at 1920, 1440 and 390 px wide; a native app's
                  window, sheet or panel (macOS, iOS) at its smallest and default size, and the largest if it resizes
-                 (iOS: the smallest and largest supported device). The reviewer blocks on any one missing (STD-814,
-                 STD-1038).
+                 (iOS: the smallest and largest supported device). Name each
+                 <view>-<before|after|new>-<light|dark>-<1920|1440|390|smallest|default|largest>: a check counts them
+                 before the review and sends a partial set back (STD-1041); the reviewer blocks on any one missing (STD-814, STD-1038).
                  Changed instructions, skills, rules, automation rules (configs/lotar/*.yml) or health checks
                  (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
                  fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
@@ -252,6 +257,11 @@ automation:
                  and you continue in this thread when <ID> is done; tag waits keeps the review away until then.
                  The job end moves only a ticket you left as it was: a status or assignee you set wins over the
                  rules', and your tags pick the rules that run (lotar docs/help/agent.md, STD-1049).
+                 A repos.json live step (deploy.sh, deploy.ts production, wrangler deploy) runs only through
+                 node ~/Development/standards/scripts/live.ts --request <repo directory> ${{ticket.id}} <step>, also
+                 on a ticket filed only to deploy and after his yes to a question you wrote: do only the one-off
+                 production writes he approved (such as a migration), then queue the step and stop. A question that
+                 offers a deploy or its retry names live.ts as the one that runs it (STD-1024).
                  Never ask what he decided already (STD-156): a push of finished work where
                  ~/Development/standards/repos.json says "push": true ("On private repos you can decide to push in
                  general", docs/decisions/2026-11-11-formatting.md, docs/decisions/2026-11-12-push-finished-work.md),
@@ -290,8 +300,9 @@ automation:
                  add upload ${{ticket.id}} <file>), linked in that comment: every changed page or view (a list, board
                  and panel each), before and after, light and dark, at 1920, 1440 and 390 px wide; a native app's
                  window, sheet or panel (macOS, iOS) at its smallest and default size, and the largest if it resizes
-                 (iOS: the smallest and largest supported device). The reviewer blocks on any one missing (STD-814,
-                 STD-1038).
+                 (iOS: the smallest and largest supported device). Name each
+                 <view>-<before|after|new>-<light|dark>-<1920|1440|390|smallest|default|largest>: a check counts them
+                 before the review and sends a partial set back (STD-1041); the reviewer blocks on any one missing (STD-814, STD-1038).
                  Changed instructions, skills, rules, automation rules (configs/lotar/*.yml) or health checks
                  (~/Development/standards/scripts/repos.ts): that comment adds three lines (STD-390). Predicts: what it
                  fixes and how we'll see it (a finding stops, a count drops). Must not change: what must stay (who still
@@ -301,10 +312,10 @@ automation:
                  starts it.
     # The start gate opens for a waiting ticket (STD-873): its priority goes to High or Critical, it gets tag urgent, or
     # it joins the cycle (tag goal:<root ID>; scripts/cycle.ts --start tags the picked goals' waiting tickets, also the
-    # owner's own), or it gets tag spare (scripts/cycle.ts --spare, every 30 minutes while Claude's used % is under the
-    # elapsed %: 2 waiting tickets, the goals' first; any agent's ticket, also antigravity's; STD-1034, STD-1058). Only
-    # an unassigned Todo ticket: one an agent or person holds, or one that waits Blocked, keeps its path. Raising the
-    # priority of a person's own ticket starts nothing, as before the gate.
+    # owner's own), or it gets tag spare (scripts/planner.ts, STD-1099: on each job's end and each new Claude reading,
+    # as many waiting tickets as the budget's burn rate allows, the goals' first; any agent's ticket, also
+    # antigravity's). Only an unassigned Todo ticket: one an agent or person holds, or one that waits Blocked, keeps its
+    # path. Raising the priority of a person's own ticket starts nothing, as before the gate.
     - name: "Gate: start the waiting agent ticket"
       when:
         all:
@@ -529,7 +540,7 @@ automation:
           - any:
               - assignee: "@fix"
               - assignee: "@fix-fable"
-          - not: { tags: { any: [waits, small-diff] } }
+          - not: { tags: { any: [waits, small-diff, ui] } }
           - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
           - not: { work: { landed: true } }
       on:
@@ -594,7 +605,9 @@ automation:
                  tickets are left out, and only new minor findings go to step 6 (STD-556). A finding that something
                  is missing (a record, comment, file or state the ticket or a related ticket should hold): right
                  before you post it, read the ticket and its related tickets again (lotar show <ID>) and drop the
-                 finding if it has appeared since you first read them (STD-819).
+                 finding if it has appeared since you first read them (STD-819). A bug only an input no real user or
+                 config makes can reach (a field named __, two keys that differ only in spaces) is minor, step 6: it
+                 cost DEV-1401 three extra rounds (STD-1011).
               6. Minor (real, but the merge can go ahead): file each as a ticket in its repo, related to
                  ${{ticket.id}} (skill lotar-workflow). Noise and taste: leave out. A finding on code this branch
                  adds or changes: no assignee, and lotar task relationships add --kind depends-on <new ID>
@@ -608,7 +621,7 @@ automation:
       when:
         all:
           - assignee: "@fix-retry"
-          - not: { tags: { any: [waits, small-diff] } }
+          - not: { tags: { any: [waits, small-diff, ui] } }
           - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
           - not: { work: { landed: true } }
       on:
@@ -616,6 +629,137 @@ automation:
           set:
             assignee: "@review-retry"
             status: Reviewing
+          agent: *review
+    # A ui-tagged fix gets the screenshot check before its review (STD-1041): the set was still missed after STD-814 put
+    # it into the fix prompt (QIS-330: three review rounds; GLIT-102 to 149), each miss a review round and a rework job.
+    # scripts/shots.ts runs as a command profile, like @review-docs, and tags shots-missing on a partial set: the fix
+    # agent gets it back with the list once per round (shots-returned), then the review starts with what is attached.
+    # A check that can't read the ticket, or fails, starts the review as before and says so in a comment.
+    - name: "Fix done: screenshot check"
+      when:
+        all:
+          - any:
+              - assignee: "@fix"
+              - assignee: "@fix-fable"
+          - tags: { any: [ui] }
+          - not: { tags: { any: [waits, small-diff] } }
+          - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
+          - not: { work: { landed: true } }
+      on:
+        job_completed:
+          set:
+            assignee: "@review-shots"
+            status: Reviewing
+    - name: "Fix retry done: screenshot check"
+      when:
+        all:
+          - assignee: "@fix-retry"
+          - tags: { any: [ui] }
+          - not: { tags: { any: [waits, small-diff] } }
+          - not: { all: [{ tags: { any: [docs-only] } }, { not: { tags: { any: [review-returned] } } }] }
+          - not: { work: { landed: true } }
+      on:
+        job_completed:
+          set:
+            assignee: "@review-shots-retry"
+            status: Reviewing
+    - name: "Screenshot check lifecycle"
+      when:
+        assignee: { matches: '^@review-shots(-retry)?$' }
+      on:
+        job_started:
+          set:
+            status: Reviewing
+          remove:
+            tags: [shots-missing]
+    - name: "Screenshot check: back to @fix"
+      when:
+        all:
+          - assignee: "@review-shots"
+          - tags: { any: [shots-missing] }
+          - not: { tags: { any: [shots-returned] } }
+      on:
+        job_completed:
+          set:
+            assignee: "@fix"
+          add: &shots-returned
+            tags: [shots-returned]
+          remove: &shots-missing
+            tags: [shots-missing]
+          agent: &shots-rework
+            # As the review's rework: the fix agent's own thread, these pick the model of a new one when it is gone.
+            session: continue
+            thread_name: "${{ticket.id}} screenshots: ${{ticket.title}}"
+            model: "${{ticket.field:model}}"
+            provider: "${{ticket.field:provider}}"
+            prompt: |
+              The screenshot check of ticket ${{ticket.id}} ("${{ticket.title}}") found skill ui-review's set
+              incomplete: its last comment lists the missing shots. Your branch keeps its commits; this round changes
+              no code. Take each missing shot as skill ui-review says and upload it with lotar task reference add
+              upload ${{ticket.id}} <file> (a redone shot: --replace <old stored name>), named
+              <view>-<before|after|new>-<light|dark>-<1920|1440|390>, a native window or panel smallest, default or
+              largest in place of the width; a view this change adds has no before: name its shots new. A shot that
+              can't exist: say why. Comment the outcome in short markdown with the shots linked. When your job ends
+              the review starts (STD-1041).
+    - name: "Screenshot check: back to @fix-retry"
+      when:
+        all:
+          - assignee: "@review-shots-retry"
+          - tags: { any: [shots-missing] }
+          - not: { tags: { any: [shots-returned] } }
+      on:
+        job_completed:
+          set:
+            assignee: "@fix-retry"
+          add: *shots-returned
+          remove: *shots-missing
+          agent: *shots-rework
+    - name: "Screenshot check done: review"
+      when:
+        all:
+          - assignee: "@review-shots"
+          - any: [{ not: { tags: { any: [shots-missing] } } }, { tags: { any: [shots-returned] } }]
+      on:
+        job_completed:
+          set:
+            assignee: "@review"
+            status: Reviewing
+          remove: &shots-done
+            tags: [shots-missing, shots-returned]
+          agent: *review
+    - name: "Screenshot check done: review the retry"
+      when:
+        all:
+          - assignee: "@review-shots-retry"
+          - any: [{ not: { tags: { any: [shots-missing] } } }, { tags: { any: [shots-returned] } }]
+      on:
+        job_completed:
+          set:
+            assignee: "@review-retry"
+            status: Reviewing
+          remove: *shots-done
+          agent: *review
+    - name: "Screenshot check failed: review"
+      when:
+        assignee: "@review-shots"
+      on:
+        job_failed:
+          set:
+            assignee: "@review"
+            status: Reviewing
+          remove: *shots-done
+          comment: &shots-failed "Screenshot check didn't run: its job failed; the review starts as before (STD-1041)."
+          agent: *review
+    - name: "Screenshot check failed: review the retry"
+      when:
+        assignee: "@review-shots-retry"
+      on:
+        job_failed:
+          set:
+            assignee: "@review-retry"
+            status: Reviewing
+          remove: *shots-done
+          comment: *shots-failed
           agent: *review
     # A small diff (tag small-diff, which the fix prompts set) gets the light review too (owner 2026-11-25: all of
     # STD-359's proposals A-F, STD-362): reviews took 21% of tokens, review-light a tenth of review's per job.
@@ -1644,13 +1788,15 @@ automation:
     # Work not on main (agent/<ID> ahead, or a hand-off commit) means it had a job: triage clears the assignee of a
     # retry it blocks on another ticket, and G-60 and HARN-75, branches ready for review, sat as unassigned Todo once
     # lotar DEV-1232 and DEV-1231 were done (STD-933). It continues instead. When git fails, work matches neither: held.
+    # So does a tag only a job leaves (fix-retried, retry-fix, review-*): work misses uncommitted changes, and STD-1006
+    # and FND-135, whose fix jobs failed at the commit hook (STD-1007), sat as unassigned Todo with staged work (STD-1016).
     - name: "Prerequisites done: hold the gated ticket"
       when:
         all:
           - status: Blocked
           - not: { assignee: "@any" }
-          - not: { tags: { any: [proposal, owner, live-pending, urgent] } }
-          - not: { tags: { matches: '^goal:' } }
+          - not: { tags: { any: [proposal, owner, live-pending, urgent, fix-retried, retry-fix] } }
+          - not: { tags: { matches: '^(goal:|review-)' } }
           - not: { priority: { matches: '^(High|Critical)$' } }
           - due_date: { exists: false }
           - not: { work: { landed: false } }
@@ -1670,8 +1816,8 @@ automation:
               - due_date: { older_than: 0d }
           - any:
               - assignee: "@any"
-              - tags: { any: [urgent] }
-              - tags: { matches: '^goal:' }
+              - tags: { any: [urgent, fix-retried, retry-fix] }
+              - tags: { matches: '^(goal:|review-)' }
               - priority: { matches: '^(High|Critical)$' }
               - due_date: { exists: true }
               - work: { landed: false }
@@ -1789,6 +1935,10 @@ automation:
                 merge or push: the merge agent does that when your job ends. Don't end your turn while tests still
                 run. Comment the outcome: what you changed, the commit hash, the checks that ran, with that rule's
                 step 6 tags and lines (small-diff, ui and its screenshot set, STD-390's three lines).
+              - It approves a deploy or its retry (also in a question you wrote): only scripts/live.ts runs a
+                repos.json live step. Do only the one-off production writes he approved (such as a migration), then
+                node ~/Development/standards/scripts/live.ts --request <repo directory> ${{ticket.id}} <step>; never
+                run deploy.sh, deploy.ts production or wrangler deploy yourself (STD-1024).
               - It approves a proposal (tag proposal): lotar task edit ${{ticket.id}} --untag proposal, then do the
                 work as above; a proposal with the tag waits for him.
               - It answers land to a blocking review: change no code. File each remaining blocking finding as a
@@ -1830,6 +1980,25 @@ automation:
     # (2026-11-12 to 2026-12-15, STD-54); INBOX stays for history. A status an agent sets during its job fires these
     # rules when the job ends; the live check (repos.ts --live --report, every 5 minutes) starts what a rule's own
     # change set or a skipped rule missed.
+    # A question to him left Blocked asks nobody: a job's recorded Blocked replaces a failed-job rule's HelpNeeded but not
+    # its assignee mallox and question (lotar docs/help/agent.md, "Status and assignee during a job"). GLIT-182, GLIT-184
+    # and QIS-415 waited so a day on "Retry with which agent, or WontDo?" (STD-1018). His question wins over the
+    # agent's wait, so waits goes too: a retry he or the triage picks ends in review, not Blocked again. live.ts keeps a
+    # live-pending ticket Blocked on him on purpose.
+    - name: "Owner: a question left Blocked asks him"
+      when:
+        all:
+          - changes:
+              status: { to: Blocked }
+          - current: { assignee: mallox, questions: { open: { gt: 0 } } }
+          - not: { current: { tags: { any: [live-pending] } } }
+      on:
+        updated:
+          set:
+            status: HelpNeeded
+          remove:
+            tags: [waits]
+          run: *owner
     - name: "Owner: triage what asks him"
       when:
         any:
@@ -1934,6 +2103,10 @@ automation:
               the signing or disk ticket where it is one of those, else one tag owner ticket for that action, on
               mallox in HelpNeeded, in the repo it concerns with the command that shows it done in its "Done when",
               one for every ticket that waits on it. Then this ticket is Blocked on it and goes on by itself.
+              A recheck (the newest comment starts "Recheck:" and names what changed since the triage looked, owner
+              2026-12-16, STD-1006): it was triaged before and asks him already. Read what changed. Where 1 or 3 now
+              applies, do it; a newer question than the open ones: 4 for that one only. Otherwise leave the ticket as
+              it is: no question again, no thread asked (2), and comment nothing.
               Then do one of these:
               1. Answered already: a recorded decision of his, his earlier answer on a ticket, or done criteria that
                  are met (run the check). Always these: a push of finished work where repos.json says "push": true
@@ -2318,6 +2491,21 @@ automation:
             command: lotar
             args: [agent, worktree, run, "${{ticket.id}}", --if-exists, Cargo.toml, --, cargo, clean, --workspace]
             ignore_failure: true
+    # A job's end frees budget and a slot: the planner starts the next waiting tickets (STD-1099; schedule planner runs
+    # it on new readings). Every repo's job, also a failed or cancelled one. Last, so the other rules' runs come first.
+    # A run its lock turns away leaves a mark, and the next scheduled run plans again.
+    - name: "Planner: a job ended"
+      on:
+        job_completed:
+          run: &planner
+            command: sh
+            args: [-c, 'node "$HOME/Development/standards/scripts/planner.ts"']
+            wait: false
+            ignore_failure: true
+        job_failed:
+          run: *planner
+        job_cancelled:
+          run: *planner
     # lotar's own rules follow.
     # Note on "Prerequisites done: continue the waiting ticket" above: a ticket whose job the dependency check held
     # back gets that job instead, as it was (DEV-530).
