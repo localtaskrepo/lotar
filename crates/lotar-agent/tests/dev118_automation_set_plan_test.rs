@@ -80,6 +80,11 @@ fn apply_prefers_tags_over_labels_and_skips_unknown_enums() {
     assert_eq!(after.priority.to_string(), task.priority.to_string());
     assert_eq!(after.task_type.to_string(), task.task_type.to_string());
     assert_eq!(after.status.to_string(), "InProgress");
+    // The ticket says what didn't change (DEV-1452).
+    let comments: Vec<&str> = after.comments.iter().map(|c| c.text.as_str()).collect();
+    for expected in ["didn't set priority 'urgent'", "didn't set type 'epic'"] {
+        assert!(comments.iter().any(|c| c.contains(expected) && c.contains("'mixed'")), "missing {expected:?} in {comments:?}");
+    }
 }
 
 #[test]

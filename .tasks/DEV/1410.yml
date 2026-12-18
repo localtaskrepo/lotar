@@ -4,13 +4,14 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-18T23:42:02.487953+00:00
+modified: 2026-12-19T00:06:36.206129+00:00
 relationships:
   depends_on:
   - DEV-1412
   - DEV-1435
   blocks:
   - DEV-1423
+  - DEV-1460
   related:
   - DEV-1406
   - DEV-1142
@@ -302,3 +303,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1414"]}'
+- at: 2026-12-19T00:06:36.206129+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1460"]}'

@@ -3247,8 +3247,9 @@ fn apply_action_steps(
         .flatten()
         .any(|action| action.depends_on.is_some() || action.blocks.is_some() || action.related.is_some());
 
+    let mut rejected = Vec::new();
     if let Some(set) = action.set.as_ref() {
-        apply_set_action(set, current, config, storage, &mut patch, &mut updated_tags, &mut custom_fields, |value| tmpl.expand(value))?;
+        rejected = apply_set_action(set, current, config, storage, &mut patch, &mut updated_tags, &mut custom_fields, |value| tmpl.expand(value))?;
     }
 
     let mut releases = base.releases.clone();
@@ -3312,6 +3313,19 @@ fn apply_action_steps(
             config,
             run.unwrap_or_default(),
         ));
+    }
+
+    // A value the project doesn't configure changes nothing: the ticket
+    // says so before the rule's comment reads as if it had (DEV-1452).
+    for (field, value) in rejected {
+        let text = format!(
+            "Automation rule '{}' didn't set {} '{value}' on {}: the project doesn't configure it. `lotar config validate` lists the rule.",
+            action_context.rule,
+            set_enum_label(field),
+            current.id
+        );
+        note_run(text.clone());
+        append_automation_comment(storage, &current.id, &text)?;
     }
 
     let task_for_env = next_task.as_ref().unwrap_or(&base);
@@ -3554,7 +3568,7 @@ fn apply_set_action(
     updated_tags: &mut Vec<String>,
     custom_fields: &mut crate::types::CustomFields,
     expand: impl FnMut(&str) -> String,
-) -> LoTaRResult<()> {
+) -> LoTaRResult<Vec<(SetEnumField, String)>> {
     let tasks_dir = storage.root_path.as_path();
     let plan = SetPlan::parse(set, config, expand);
     if let Some(status) = plan.status {
@@ -3596,7 +3610,7 @@ fn apply_set_action(
         }
     }
 
-    Ok(())
+    Ok(plan.rejected)
 }
 
 /// The automation `set:` an answer's option makes (DEV-488).

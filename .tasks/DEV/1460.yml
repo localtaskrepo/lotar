@@ -5,20 +5,24 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-18T23:03:41.135260+00:00
-modified: 2026-12-19T00:00:46.232006+00:00
+modified: 2026-12-19T00:06:36.467490+00:00
 effort: 2.22pt
 relationships:
+  depends_on:
+  - DEV-1410
   blocks:
   - DEV-1461
   - DEV-1439
   - DEV-1437
   - DEV-1440
+  - DEV-1450
   related:
   - DEV-1426
   - DEV-1454
   - DEV-1425
   - DEV-1461
   - DEV-997
+  - DEV-1450
 comments:
 - date: 2026-12-18T23:12:49.410138+00:00
   author: claude
@@ -86,6 +90,42 @@ comments:
       reason: merge CI
     next: Merge; after install, live-retry DEV-1454 and DEV-1426 (Done-when 4)
   job: job-20261218T231309.407Z-209
+- date: 2026-12-19T00:04:31.477005+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1460` is in `main`.
+
+    - Rebased `agent/DEV-1460` onto `main` (`fcfd39f12da0`): `6cbf8b905667`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `6cbf8b905667`: https://github.com/localtaskrepo/lotar/actions/runs/50413197452
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1460` onto `main` (`18bc731a2533`): `6ef1887061bd`
+    - The CI run passed on `6cbf8b905667`, and the rebase onto `main` was clean: `6ef1887061bd` landed without a new run
+    - Fast-forwarded `main` to `6ef1887061bd`
+    - Amended the pending `.tasks` changes into the merged commit: `1bc50dcffb09`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 61c2131a7
+      what: DEV-1439 Uploading a byte-identical attachment under a new name drops that name, so reviewers count screenshots as missing
+    - hash: cfa090d56
+      what: 'DEV-1440 Fix and review jobs don''t run the existing tests their change breaks: 5 merges in 2 days stopped on CI'
+    - hash: 18bc731a2
+      what: 'DEV-1450 npm 12 blocks fsevents'' install script: list it in allowScripts'
+    - hash: 1bc50dcff
+      what: 'DEV-1460 Hub: lotar release add for a served folder''s ticket fails with CROSS_FOLDER, so merged DEV tickets can''t enter a release'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50413197452, on `6cbf8b905667` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50413197452, on `6cbf8b905667` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50413197452, on `6cbf8b905667` before a clean rebase'
+- date: 2026-12-19T00:06:36.467490+00:00
+  author: automation
+  text: Merged. Waiting for DEV-1410 to ship the patch release and install it with `brew upgrade lotar`.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1320cb9a85ca8747813b82ebc74cf828497fc7ea36aea79775821d8917bfe8ac
 description: |-
@@ -103,6 +143,7 @@ description: |-
   - [ ] After the install: DEV-1454 and DEV-1426's live step passes on retry (`live-retry`), and each lands in the planned patch release.
 tags:
 - health
+- live-pending
 history:
 - at: 2026-12-18T23:03:42.149909+00:00
   actor: claude
@@ -192,4 +233,25 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1440"]}'
+- at: 2026-12-19T00:04:32.505015+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1450"]}'
+- at: 2026-12-19T00:04:32.649420+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-19T00:04:32.972680+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1450"]}'
+- at: 2026-12-19T00:06:36.206463+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1410"]}'
 fix_provider: claude

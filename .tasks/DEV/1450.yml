@@ -1,12 +1,18 @@
 title: 'npm 12 blocks fsevents'' install script: list it in allowScripts'
-status: HelpNeeded
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@triage'
 created: 2026-12-18T11:05:08.098602+00:00
-modified: 2026-12-19T00:04:16.568440+00:00
+modified: 2026-12-19T00:04:38.943525+00:00
 effort: 3.88pt
+relationships:
+  depends_on:
+  - DEV-1460
+  related:
+  - DEV-1426
+  - DEV-1454
+  - DEV-1460
 comments:
 - date: 2026-12-18T23:10:25.174966+00:00
   author: claude
@@ -104,6 +110,16 @@ comments:
     - key: live-wait
       label: Leave it open
     recommended: live-retry
+- date: 2026-12-19T00:04:32.324523+00:00
+  author: triage
+  text: |-
+    Waits for DEV-1460: the live step can't pass until its fix is installed.
+
+    - The code is merged and reviewed (`6b2b3778a`); only the live step failed: `This change spans served folders` (CROSS_FOLDER), the fault [DEV-1460](https://lotar.pyxzl.net/task/DEV-1460) fixes.
+    - The work itself checks out: `npm install-scripts ls` on npm 12.2.3 → "No packages with unreviewed install scripts."
+    - A retry now fails the same way (seen on DEV-1426 and DEV-1454), so no retry and no question for you.
+    - DEV-1460 is now this ticket's prerequisite. It continues when that is done ("Prerequisites done").
+  job: job-20261219T000414.171Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab02db31690f7d8b0c2e86a8494a21e964391a523342957280a96d5664e5cd556
 description: |-
@@ -115,7 +131,6 @@ tags:
 - spare
 - small-diff
 - live-pending
-- triaged
 custom_fields:
   finding: npm:install-scripts
 history:
@@ -218,4 +233,28 @@ history:
   - field: tags
     old: health, spare, small-diff, live-pending
     new: health, spare, small-diff, live-pending, triaged
+- at: 2026-12-19T00:04:32.504171+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1426","DEV-1454","DEV-1460"]}'
+- at: 2026-12-19T00:04:32.972317+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1460"]}'
+- at: 2026-12-19T00:04:38.513656+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-19T00:04:38.943525+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending, triaged
+    new: health, spare, small-diff, live-pending
 fix_provider: claude
