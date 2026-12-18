@@ -1,15 +1,59 @@
 title: 'Hub: a project-scoped relationship repair with an unused ?folder= returns HTTP 400'
-status: Todo
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-17T14:58:51.393031+00:00
-modified: 2026-12-18T17:48:00.514988+00:00
+modified: 2026-12-18T22:07:02.370259+00:00
 relationships:
   depends_on:
   - DEV-1425
   related:
   - DEV-1424
+comments:
+- date: 2026-12-18T21:59:24.374603+00:00
+  author: claude
+  text: |-
+    Fixed: a repair naming a project ignores `?folder=` on the hub again.
+
+    - `crates/lotar-lib/src/routes/hub.rs`: the `folder` selector applies only when the request has no `project`
+    - New test `hub_scoped_relationship_repair_ignores_an_unused_folder_selector` (`cli_serve_features_test.rs`): scoped apply with `?folder=unused` got 400 before, 200 now
+    - `docs/openapi.json`: repair operation documents the `folder` query parameter; `docs/help/serve.md` says a scoped repair ignores it
+    - No overlap with main (`git log HEAD..main` on the changed files empty, merge-tree clean)
+  report:
+    commits:
+    - hash: 99b76f8de
+      what: hub reads ?folder= only for an unscoped repair; test; openapi folder param
+    checks:
+    - command: cargo nextest run --test integration hub_scoped_relationship_repair hub_folder_selector dev1425
+      result: passed
+    - command: cargo nextest run --test integration openapi
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261218T215324.222Z-56
+- date: 2026-12-18T22:06:56.261065+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `99b76f8de` (only commit on `main..HEAD`; ticket branch = HEAD): `hub.rs` reads `?folder=` only when the repair has no `project` (body or query), matching the CLI, which sends `?folder=` only for an unscoped apply (`cli/handlers/relationships.rs:126`)
+    - All three "Done when" met: scoped repair keeps routing; regression test added; `docs/openapi.json` documents `folder`, consistent with `docs/help/serve.md`
+    - Test fails before the fix: with main's `hub.rs` the new test got `400 INVALID_ARGUMENT "unused is not a folder this server serves"`; with the fix it passes (file restored, tree clean)
+    - Reran `cargo nextest run --test integration -E 'test(/hub_.*(folder|repair)/) | test(/openapi/)'`: 21 passed
+    - `rustfmt --check`, `prettier --check` on the changed files: clean; `npm run lint`, `npm test`, smoke not rerun (merge runs them)
+    - No stray files, no owner decision touched; no findings, no tickets filed
+  job: job-20261218T220008.972Z-79
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2598c2b7a57208a62b80daa765b1a9b000d8f8f7883cbc2f2ca38e0161ca9ee7
 description: |-
   ## Found
   Review #11 on DEV-1425 (commit `5c424fa91`): `crates/lotar-lib/src/routes/hub.rs` resolves and validates `?folder=` on `POST /api/relationships/repair` also when the request names a project. In an isolated hub a valid APP-scoped apply returned HTTP 200; the same request and revision with `?folder=unused` returned HTTP 400. Before DEV-1425 the hub ignored that parameter. `docs/openapi.json` (repair operation) doesn't describe `folder`, while `docs/help/serve.md` does. Landed with this follow-up by the owner's answer on DEV-1425 (land, 2026-12-17).
@@ -23,6 +67,7 @@ description: |-
   - [ ] `docs/openapi.json` describes the `folder` selector on the repair operation, matching `docs/help/serve.md`.
 tags:
 - health
+- spare
 custom_fields:
   finding: review:DEV-1425-scoped-folder
 history:
@@ -32,3 +77,53 @@ history:
   - field: status
     old: Blocked
     new: Todo
+- at: 2026-12-18T21:53:23.874378+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-18T21:53:24.022356+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T21:55:28.210448+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T21:55:29.407646+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2598c2b7a57208a62b80daa765b1a9b000d8f8f7883cbc2f2ca38e0161ca9ee7
+- at: 2026-12-18T22:00:06.107667+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-18T22:07:01.229920+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-18T22:07:02.370259+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

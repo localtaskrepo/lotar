@@ -1,0 +1,35 @@
+title: Usage readings history per provider (Claude, Codex, Antigravity)
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-18T21:43:12.538568+00:00
+modified: 2026-12-18T21:43:24.617061+00:00
+effort: 3.88pt
+relationships:
+  blocks:
+  - DEV-1457
+  related:
+  - standards:STD-1099
+description: |-
+  Found (standards STD-1099, the capacity planner): `lotar usage` keeps only the newest reading per provider. A planner that paces starts by a provider's budget needs the history of its used % in the window: the rate it burns, the cost per 1% it calibrates, and a drift alarm. standards now reconstructs Claude's from T3 Code's provider logs and Codex's from ~/.codex/sessions (scripts/capacity.ts, STD-1098); Antigravity has none, so it can't be paced (docs/evidence/capacity.md in standards).
+
+  Change: keep every distinct reading (provider, window, used %, reset, time) lotar's usage reads, in an append-only file per instance (as usage-history.jsonl does for jobs), with `lotar usage --history [--provider P] [--since T] --format json`. Only changes are stored (a new whole percent or a new window), so it stays small.
+
+  Check: after a day, `lotar usage --history --provider antigravity --format json` lists readings with rising used %; Claude's history matches T3's rate_limit_event readings within one point.
+
+  Done when:
+  - [ ] Readings stored per provider on each usage read, only on change, with the window's reset
+  - [ ] `lotar usage --history` with --provider, --since and json output; documented in the usage help
+  - [ ] Antigravity and Codex readings recorded on this Mac for a day
+history:
+- at: 2026-12-18T21:43:13.216584+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-18T21:43:24.617061+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1457"]}'

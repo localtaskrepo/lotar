@@ -1,11 +1,43 @@
 title: A new job on a ticket whose merge landed reworked starts from the stale pre-merge branch
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-17T20:39:47.562533+00:00
-modified: 2026-12-17T20:39:48.414797+00:00
+modified: 2026-12-18T22:37:38.568504+00:00
 effort: 2.22pt
+comments:
+- date: 2026-12-18T22:37:21.187996+00:00
+  author: claude
+  text: |-
+    A job now starts from main when main supersedes the ticket branch's tip (landed reworked); work made after the landing stays.
+
+    - `follow_ticket_work` (`crates/lotar-agent/src/services/agent_job_service/orphans.rs`): with no other holder, `leave_superseded_tip` archives the tip as `refs/archive/<ticket>/<branch>/<commit>` and moves the branch (and a clean finished worktree, `reset --keep`) to main; log: `Moved agent/X from <tip> to main …`
+    - Stays, with the reason in the log: worktree has uncommitted changes, may have an agent at work, or git refuses a step (job never fails for it)
+    - Branch with commits after the landing: `superseded_under` names the superseded commits and the `git rebase --onto main <commit>` to drop them
+    - Tests in `crates/lotar-lib/tests/dev503_harness_jobs_test.rs`: start at main, newer work stays, dirty worktree stays; all 3 failed before the fix
+    - Docs: `docs/help/agent.md` "Every job starts from the ticket's newest work"
+    - No overlap with main for the changed files; no other running threads
+  report:
+    commits:
+    - hash: 36477669c
+      what: move a superseded ticket branch to main at job start, name superseded commits otherwise
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --cargo-profile dev --workspace --test integration (7 branch-follow tests, 3 new)
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: no UI change; the merge runs it
+    next: Review, then merge
+  job: job-20261218T223125.855Z-156
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10111b6d5e4b89ec51655f7b378f10ed55839d5d5f8afcfaaf81b501b10f62d2
 description: |-
   Found by standards STD-914 (budget alarm on QIS-347). The merge agent landed QIS-347 reworked as `20335f9` (lotar's rebase conflicted in `portal/ops/src/jobs.ts`), but `agent/QIS-347` stayed at the pre-merge `e5ffa0c8`. The ticket stayed open for its live step, and the next fix job (a README note, 2026-12-11) reused that worktree and committed on top of `e5ffa0c8`. The review then blocked (QIS-347 #46): the branch carried a duplicate of the landed fix that conflicts with main (QIS-330 changed the same query), and would revert it if resolved the wrong way. That cost one blocking review, one rework job and one more review.
 
@@ -18,9 +50,43 @@ description: |-
   - [ ] A reused worktree on that branch is reset only when it has no uncommitted changes; otherwise the job runs as today and the log says why.
   - [ ] Test: merge lands a ticket reworked (conflicting rebase), the ticket stays open, a new fix job starts at main's commit, not the old tip.
   - [ ] docs/help/agent.md "Every job starts from the ticket's newest work" names the case.
+tags:
+- spare
 history:
 - at: 2026-12-17T20:39:48.414797+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-18T22:31:25.518069+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-18T22:31:25.661417+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T22:31:32.903601+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T22:31:35.041520+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10111b6d5e4b89ec51655f7b378f10ed55839d5d5f8afcfaaf81b501b10f62d2
+- at: 2026-12-18T22:37:38.568504+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude

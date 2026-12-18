@@ -1,0 +1,31 @@
+title: 'lint:agent skips zizmor: a workflow change passes locally and fails CI''s Workflow Lint'
+status: Todo
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-18T21:54:53.082261+00:00
+modified: 2026-12-18T21:54:54.112170+00:00
+effort: 1.38pt
+relationships:
+  related:
+  - DEV-1412
+description: |-
+  ## Found
+  DEV-1412's merge failed on CI (run 50130192280, comment #33): zizmor's cache-poisoning audit flagged ci.yml after the branch added a release/** push trigger. The fix agent and three reviews had run npm run lint:agent and actionlint, both green; zizmor is not installed on this Mac and no npm script runs it, although docs/developers/testing.md lists it as the workflow check. One extra fix job and a full CI run (standards STD-1015, budget alarm).
+
+  ## Do
+  - Run zizmor (pinned 1.33.1, as ci.yml installs it, e.g. uvx zizmor@1.33.1 --offline .github/workflows) and actionlint from npm run lint and lint:agent when .github/workflows or .github/zizmor.yml changed, or always if it takes seconds.
+  - docs/developers/testing.md names the npm script.
+
+  ## Done when
+  - [ ] A branch that reintroduces the release/** push trigger in ci.yml fails npm run lint:agent locally with zizmor's cache-poisoning error.
+  - [ ] main passes npm run lint:agent unchanged.
+  - [ ] When uvx or zizmor is missing, lint:agent fails with a message naming the install command, not a silent skip.
+tags:
+- health
+history:
+- at: 2026-12-18T21:54:54.112170+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 1.38pt

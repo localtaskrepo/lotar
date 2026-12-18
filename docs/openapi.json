@@ -92,6 +92,15 @@
       "post": {
         "summary": "Preview or explicitly apply conservative relationship repairs",
         "description": "Preview is the default. Explicit apply requires the unchanged preview revision. Repairs only proven duplicates/aliases and unambiguous reciprocal assertions on writable active tasks. Batch repair (omitted or empty issue_ids) also compacts legacy relationship history on writable active tasks in the local tasks root and project scope, so changed_tasks can list tasks without any diagnostic; history-only changes keep the task modification time and the entries' timestamps and authors. Selected repair (issue_ids given) never compacts history. Restoring a mirror can undo an intentional manual one-sided deletion; review the preview. Never guesses missing targets, deletes edges, chooses parents, breaks cycles or restores tombstones. Repair is maintenance, not a request to change task statuses or launch agent jobs.",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "On a hub, the served folder (its .tasks path) an unscoped repair (no project) applies to; omitted, the server's own folder. A path the server doesn't serve is refused with 400. Ignored when the request names a project, and outside a hub."
+          }
+        ],
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RelationshipRepairRequest" } } } },
         "responses": {
           "200": {

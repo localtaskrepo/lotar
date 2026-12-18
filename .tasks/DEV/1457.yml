@@ -1,0 +1,41 @@
+title: 'Budget planner in the queue worker: provider budgets, cost estimates, event-driven starts and a forecast'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-18T21:43:24.466174+00:00
+modified: 2026-12-18T21:43:25.265266+00:00
+effort: 3.88pt
+relationships:
+  depends_on:
+  - DEV-1456
+  related:
+  - standards:STD-1099
+description: |-
+  Owner 2026-12-18 (standards STD-1099): "Yeah I like that design. Let's switch to that and then iterate on it ... Consider if any other processes can make use of this functionality AMD if it makes sense to generalize the implementation"; the generic planner belongs in lotar (owner 2026-12-02: separate lotar functionality from what's specific to the swarm).
+
+  standards runs the first version as a script (scripts/planner.ts, docs/decisions/2026-12-18-capacity-planner.md in standards): for Claude only, it tags waiting tickets so lotar's start gate rule starts them. This ticket moves the generic part into lotar, so any lotar user gets it and standards keeps only its settings.
+
+  Model (as in planner.ts):
+  - A capacity per provider: used %, reset, a reserve (end at 100 - reserve %, 100% in the last day). Target rate = (end - used) / hours to the reset.
+  - Background burn: what the provider spends outside the planner's starts, from the readings and the planner's own jobs' cost (DEV-1456's history).
+  - Cost per ticket: its effort (or the median of its class) over the cost per 1%, recalibrated on each new reading.
+  - Admission on events (a job ends, a reading arrives): in order (priority, then age; a project hook or a sprint can put items first), start while cost in flight <= (target - background) x mean hours a ticket holds a job. The first start always goes when nothing is in flight. Holds (provider, load, memory, disk) stop starts; budgets never stop running or owner-facing work.
+  - Forecast: per waiting ticket an ETA and whether it lands before the reset; due dates at risk; projected used % at the reset and a drift event when it leaves the band.
+
+  Settings: which tickets are eligible (a query), the start action (set a tag, assign a profile), the reserve, per provider. Later: pick the provider per ticket by headroom (standards' review routing ticket), sprint capacity from the same estimates.
+
+  Check: on this Mac, with standards' planner.ts switched off, the queue worker starts waiting tickets in standards' order and `lotar agent plan --format json` matches planner.ts --json within one start and 5 points.
+
+  Done when:
+  - [ ] Planner settings per provider in the instance config, documented
+  - [ ] Starts on job end and on new readings, never on a timer; holds respected
+  - [ ] `lotar agent plan` (text, json): rate, background, in flight, next starts, ETAs, landing, due-date risk, drift
+  - [ ] A drift event automation rules can hook (job-like event, e.g. `plan_drift`)
+  - [ ] standards' planner.ts retired in favour of it (a standards ticket)
+history:
+- at: 2026-12-18T21:43:25.265266+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt

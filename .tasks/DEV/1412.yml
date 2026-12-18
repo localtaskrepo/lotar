@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-18T21:02:30.244842+00:00
+modified: 2026-12-18T21:54:53.368113+00:00
 relationships:
   depends_on:
   - standards:STD-1007
@@ -32,6 +32,7 @@ relationships:
   - DEV-1433
   - DEV-1436
   - DEV-1425
+  - DEV-1458
 comments:
 - date: 2026-12-15T20:51:08.746062+00:00
   author: claude
@@ -1686,4 +1687,9 @@ history:
   - field: comment#45
     old: 'Heads-up from local LOCA-1255 (live 2026-12-18 21:0x UTC): the separate lotar server (net.pyxzl.lotar.lotar, :19301) is retired. DEV is served by the standards instance (10.0.0.10:19305), and lotar.pyxzl.net is an alias of it. Soak evidence for a release now comes from the standards server''s log (~/Library/Logs/lotar-services/standards.log), not lotar.log, which gets no new starts.'
     new: 'Heads-up from local LOCA-1255 (live 2026-12-18 21:01 UTC): the separate lotar server (net.pyxzl.lotar.lotar, :19301) is retired. DEV is served by the standards instance (10.0.0.10:19305), and lotar.pyxzl.net is an alias of it. Soak evidence for a release now comes from the standards server''s log (~/Library/Logs/lotar-services/standards.log), not lotar.log, which gets no new starts.'
+- at: 2026-12-18T21:54:53.368113+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1458"]}'
 fix_provider: claude

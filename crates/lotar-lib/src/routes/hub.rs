@@ -157,8 +157,9 @@ impl Hub {
                 return cross_folder(&owners.iter().map(|index| self.folders[*index].path.display().to_string()).collect::<Vec<_>>().join(", "));
             }
             // An unscoped relationship repair, a change for every project of
-            // a folder, names the folder; other writes keep their routing (DEV-1425).
-            let folder = match query("folder").filter(|_| path == "/api/relationships/repair") {
+            // a folder, names the folder; other writes, a project-scoped repair
+            // included, keep their routing (DEV-1425, DEV-1426).
+            let folder = match query("folder").filter(|_| path == "/api/relationships/repair" && project.is_none()) {
                 Some(folder) => {
                     let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
                     let wanted = canonical(Path::new(folder));

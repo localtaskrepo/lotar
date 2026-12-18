@@ -832,6 +832,20 @@ fn hub_folder_selector_leaves_sprint_and_release_writes_on_the_hub() {
     assert!(serve.stop().success());
 }
 
+/// A project-scoped relationship repair keeps its routing: an unrelated
+/// `?folder=` doesn't make the hub refuse it (DEV-1426).
+#[test]
+fn hub_scoped_relationship_repair_ignores_an_unused_folder_selector() {
+    let (_temp, primary, _second) = hub_workspace();
+    let mut serve = spawn_serve(&primary, HUB_ARGS);
+    let preview = hub_json(&serve, "POST", "/api/relationships/repair?project=SECOND", Some(r#"{"project":"SECOND"}"#), 200);
+    let revision = preview["data"]["revision"].as_str().expect("a revision");
+    let apply = format!(r#"{{"project":"SECOND","apply":true,"revision":"{revision}"}}"#);
+    let applied = hub_json(&serve, "POST", "/api/relationships/repair?project=SECOND&folder=unused", Some(&apply), 200);
+    assert_eq!(applied["data"]["applied"], true, "{applied}");
+    assert!(serve.stop().success());
+}
+
 /// A ticket's trace on a hub follows a child into another served folder, and a ticket it can't read is an
 /// error the page can retry, not an empty trace (DEV-1360).
 #[test]

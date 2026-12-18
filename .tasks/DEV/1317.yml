@@ -4,7 +4,7 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-10T20:53:24.909187+00:00
-modified: 2026-12-11T01:01:35.343582+00:00
+modified: 2026-12-18T22:22:31.871815+00:00
 relationships:
   related:
   - DEV-1316
@@ -144,7 +144,6 @@ description: |-
   - [ ] These paths wrap their ticket update and queue call in `step(&task.id, ...)` as the main path does, so a stall over 10 s names the ticket and the step.
 tags:
 - small-diff
-- live-closing
 history:
 - at: 2026-12-10T20:53:27.670659+00:00
   actor: claude
@@ -238,3 +237,9 @@ history:
   changes:
   - field: assignee
     old: '@merge'
+- at: 2026-12-18T22:22:31.871815+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: small-diff, live-closing
+    new: small-diff

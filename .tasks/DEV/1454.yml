@@ -1,11 +1,11 @@
 title: 'A hub stopped by SIGTERM loses the agent job a CLI change just queued: no job, no log, no note'
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-18T21:07:55.567264+00:00
-modified: 2026-12-18T21:16:50.567051+00:00
+modified: 2026-12-18T21:32:18.933743+00:00
 effort: 2.22pt
 relationships:
   blocks:
@@ -64,6 +64,64 @@ comments:
     - Minor, filed: [DEV-1455](https://lotar.pyxzl.net/task/DEV-1455). The handler stays installed while the hand-back waits on the registry and queue locks, so a second Ctrl+C or SIGTERM does nothing until it finishes. It depends on DEV-1454 and has no assignee.
     - Not run: the full suites and smoke tests (the merge runs them). No UI changes.
   job: job-20261218T211404.318Z-12
+- date: 2026-12-18T21:29:01.114836+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1454` is in `main`.
+
+    - Rebase onto `main` changed nothing (`8374310d843f`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `8374310d843f`: https://github.com/localtaskrepo/lotar/actions/runs/50390251453
+    - Fast-forwarded `main` to `8374310d843f`
+    - Amended the pending `.tasks` changes into the merged commit: `0fe4c2bee03e`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[jobs:sigterm-drops-queued]`
+  report:
+    commits:
+    - hash: 0fe4c2bee
+      what: 'DEV-1454 A hub stopped by SIGTERM loses the agent job a CLI change just queued: no job, no log, no note'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50390251453'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50390251453'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50390251453'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-18T21:31:49.740067+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `0fe4c2bee`, `step lotar` at `0fe4c2bee`.'
+- date: 2026-12-18T21:31:50.062340+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-18T21:32:16.153627+00:00
+  author: triage
+  text: |-
+    the code is merged and reviewed; only the live step failed, and it needs your pick.
+
+    - Fix is in `main` (`8374310d8`), review passed (comment 2).
+    - The live step stopped with `CROSS_FOLDER` ("This change spans served folders", `crates/lotar-lib/src/routes/hub.rs:213`). That is a fixed refusal of the hub, not a load or timing error, so `live-retry` will probably fail the same way.
+    - No open ticket covers it (searched DEV, STD, LOCA).
+    - Not retried by me: no recorded decision of yours covers a live retry here.
+  job: job-20261218T213158.044Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8de0cf6623bbb63709c50e61bb89f01cc8b9a47bf296e056ca82140fea29d94
 description: |-
@@ -80,6 +138,8 @@ description: |-
   A SIGTERMed `lotar serve` puts the jobs it held but hadn't started back in the agent queue (as an upgrade exit does), or comments on each ticket that its job was dropped. standards' cycle.ts --spare restarts such stranded spare starts after an hour meanwhile (STD-1095).
 tags:
 - health
+- live-pending
+- triaged
 custom_fields:
   finding: jobs:sigterm-drops-queued
 history:
@@ -151,4 +211,49 @@ history:
   - field: tags
     old: health, review-passed
     new: health
+- at: 2026-12-18T21:29:02.429604+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health
+    new: health, live-pending
+- at: 2026-12-18T21:31:50.419555+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-18T21:31:50.966839+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-18T21:31:51.350764+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, triage-start
+- at: 2026-12-18T21:31:51.539358+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, live-pending, triage-start
+    new: health, live-pending
+- at: 2026-12-18T21:32:00.321518+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, triaged
+- at: 2026-12-18T21:32:18.933743+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
 fix_provider: claude
