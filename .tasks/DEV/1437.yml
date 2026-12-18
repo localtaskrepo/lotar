@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-17T20:39:47.562533+00:00
-modified: 2026-12-18T22:43:53.384555+00:00
+modified: 2026-12-18T23:46:42.888982+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -54,6 +54,36 @@ comments:
     - Note, not blocking: the test fakes the reworked landing with a later commit on main instead of a real conflicting merge. The branch state it reaches is the same.
     - No tickets filed, no UI change, no instruction change
   job: job-20261218T223740.114Z-165
+- date: 2026-12-18T23:46:41.783107+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1437` is in `main`.
+
+    - Rebased `agent/DEV-1437` onto `main` (`bf4ab097c521`): `20acfabc3233`
+    - Waited 5 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `20acfabc3233`: https://github.com/localtaskrepo/lotar/actions/runs/50410756656
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1437` onto `main` (`b1b51cf3460b`): `ca4956cb0939`
+    - The CI run passed on `20acfabc3233`, and the rebase onto `main` was clean: `ca4956cb0939` landed without a new run
+    - Fast-forwarded `main` to `ca4956cb0939`
+    - Amended the pending `.tasks` changes into the merged commit: `fcfd39f12da0`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: b1b51cf34
+      what: Copy configs/lotar/automation.yml from standards (repo health, STD-1081)
+    - hash: fcfd39f12
+      what: DEV-1437 A new job on a ticket whose merge landed reworked starts from the stale pre-merge branch
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50410756656, on `20acfabc3233` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50410756656, on `20acfabc3233` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50410756656, on `20acfabc3233` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10111b6d5e4b89ec51655f7b378f10ed55839d5d5f8afcfaaf81b501b10f62d2
 description: |-
@@ -70,6 +100,7 @@ description: |-
   - [ ] docs/help/agent.md "Every job starts from the ticket's newest work" names the case.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-17T20:39:48.414797+00:00
   actor: claude
@@ -130,4 +161,10 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-18T23:46:42.888982+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
 fix_provider: claude

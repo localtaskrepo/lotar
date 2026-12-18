@@ -117,15 +117,7 @@ impl AttachmentService {
             return Ok((name, false));
         }
 
-        let base_stem = if stem.is_empty() { "file" } else { stem.as_str() };
-        let base_stem = truncate_component(base_stem, 80);
-
-        let mut filename = format!("{}.{}", base_stem, hash_tag);
-        if let Some(ext) = ext {
-            filename.push('.');
-            filename.push_str(&truncate_component(&ext, 10));
-        }
-
+        let filename = stored_name(&stem, ext.as_deref(), hash_tag);
         let target = root.join(&filename);
         if target.exists() {
             return Ok((filename, false));
@@ -409,7 +401,10 @@ impl AttachmentService {
         // guard drops with this block, before any post-commit hook runs.
         let (outcome, stored) = {
             let _store_guard = Self::lock_store(&root).map_err(UploadFailure::Failed)?;
-            let (stored, created) = Self::store_bytes(&root, filename, &bytes).map_err(|e| UploadFailure::Store(e.to_string()))?;
+            let (blob, created) = Self::store_bytes(&root, filename, &bytes).map_err(|e| UploadFailure::Store(e.to_string()))?;
+            // Content already stored under another name keeps the requested
+            // name as its own reference to the same blob (DEV-1439).
+            let stored = Self::alias_for(&blob, filename);
 
             upload_fault::park_after_store_if_armed();
 
@@ -425,12 +420,39 @@ impl AttachmentService {
             // created, still under the store lock. Deduped pre-existing
             // content (created == false) stays.
             if outcome.is_err() && created {
-                Self::remove_created_file(&root, &stored);
+                Self::remove_created_file(&root, &blob);
             }
             (outcome, stored)
         };
 
         Ok(UploadOutcome { stored, attach: outcome.map_err(UploadFailure::Failed)?, metadata_removed, warnings })
+    }
+
+    /// The name to reference an upload of `filename` by, given the `blob`
+    /// its content is stored in: the blob's own name when it shows the same
+    /// file name, else `filename` with the blob's hash. Such an alias has no
+    /// file of its own; it resolves to the blob by hash (DEV-1439).
+    pub fn alias_for(blob: &str, filename: &str) -> String {
+        let Some(hash) = Self::extract_hash_tag(blob) else {
+            return blob.to_string();
+        };
+        let (stem, ext) = split_stem_ext(&sanitize_original_filename(filename));
+        let requested = stored_name(&stem, ext.as_deref(), &hash);
+        if Self::download_filename(&requested) == Self::download_filename(blob) { blob.to_string() } else { requested }
+    }
+
+    /// The file holding a stored attachment: the file of that name, else, for
+    /// a name another upload of the same content gave (DEV-1439), the blob
+    /// with the same content hash.
+    pub fn find_stored_file(root: &Path, stored_name: &str) -> Option<PathBuf> {
+        let exact = root.join(stored_name);
+        if exact.is_file() {
+            return Some(exact);
+        }
+        if stored_name.contains(['/', '\\']) {
+            return None;
+        }
+        crate::services::attachment_previews::find_by_hash(root, &Self::extract_hash_tag(stored_name)?)
     }
 
     /// Attach a MANAGED attachment reference (typed `attachment` entry
@@ -560,7 +582,7 @@ impl AttachmentService {
         }
 
         let root_canon = fs::canonicalize(root).map_err(|e| AttachmentPathError::RootUnavailable(e.to_string()))?;
-        let joined = root.join(rel);
+        let joined = Self::find_stored_file(root, rel_path).unwrap_or_else(|| root.join(rel));
         let joined_canon = fs::canonicalize(&joined).map_err(|_| AttachmentPathError::Missing)?;
         if !joined_canon.starts_with(&root_canon) {
             return Err(AttachmentPathError::Invalid("Invalid attachment path"));
@@ -608,6 +630,17 @@ fn strip_hash_suffix(stem: &str) -> Option<&str> {
         return None;
     }
     Some(&stem[..stem.len() - 33])
+}
+
+/// Store name for a file with this stem, extension and content hash.
+fn stored_name(stem: &str, ext: Option<&str>, hash_tag: &str) -> String {
+    let base_stem = if stem.is_empty() { "file" } else { stem };
+    let mut filename = format!("{}.{}", truncate_component(base_stem, 80), hash_tag);
+    if let Some(ext) = ext {
+        filename.push('.');
+        filename.push_str(&truncate_component(ext, 10));
+    }
+    filename
 }
 
 fn sanitize_original_filename(input: &str) -> String {

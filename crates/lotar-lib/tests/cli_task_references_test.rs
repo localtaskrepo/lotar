@@ -205,6 +205,78 @@ fn task_reference_upload_stores_and_attaches_a_local_file() {
         .stderr(predicate::str::contains("Cannot read"));
 }
 
+/// A byte-identical file uploaded under another name keeps that name
+/// (DEV-1439): `show` lists both, the content is stored once, and
+/// `--replace` or `reference remove attachment` on one name leaves the
+/// other name and its file in place.
+#[test]
+fn task_reference_upload_of_identical_content_keeps_each_name() {
+    let temp = TempDir::new().unwrap();
+    let tasks_dir = temp.path().join(".tasks");
+    std::fs::create_dir_all(&tasks_dir).unwrap();
+    write_minimal_config(&tasks_dir);
+    let _guard = EnvVarGuard::set("LOTAR_TASKS_DIR", &tasks_dir.to_string_lossy());
+
+    let mut storage = Storage::new(&tasks_dir.clone());
+    let created =
+        TaskService::create(&mut storage, TaskCreate { title: "Identical shots".to_string(), project: Some("TEST".to_string()), ..TaskCreate::default() })
+            .expect("create task");
+
+    let lotar = || {
+        let mut cmd = crate::common::lotar_cmd().unwrap();
+        cmd.current_dir(temp.path());
+        cmd
+    };
+    let upload = |file: &str, bytes: &[u8], replace: &[&str]| {
+        let path = temp.path().join(file);
+        std::fs::write(&path, bytes).unwrap();
+        let mut cmd = lotar();
+        cmd.args(["task", "reference", "add", "upload", &created.id, path.to_str().unwrap()]);
+        for name in replace {
+            cmd.args(["--replace", name]);
+        }
+        cmd
+    };
+    let attachments = || -> Vec<String> {
+        let task = Storage::new(&tasks_dir.clone()).get(&created.id, "TEST").expect("task should exist");
+        task.references.iter().filter_map(|r| r.attachment.clone()).collect()
+    };
+    let store = tasks_dir.join("@attachments");
+    let blobs = || -> Vec<String> {
+        std::fs::read_dir(&store).unwrap().filter_map(|entry| entry.ok()?.file_name().into_string().ok()).filter(|name| !name.starts_with('.')).collect()
+    };
+
+    upload("before-1920.txt", b"same-view", &[]).assert().success();
+    upload("before-1440.txt", b"same-view", &[])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Stored as before-1440."))
+        .stdout(predicate::str::contains("reference updated"));
+    let names = attachments();
+    assert_eq!(names.len(), 2, "both names are listed: {names:?}");
+    assert!(names[0].starts_with("before-1920.") && names[1].starts_with("before-1440."), "{names:?}");
+    assert_eq!(blobs().len(), 1, "the content is stored once: {:?}", blobs());
+
+    // The same file under the same name again is a no-op.
+    upload("before-1440.txt", b"same-view", &[]).assert().success().stdout(predicate::str::contains("already in desired state"));
+    assert_eq!(attachments(), names);
+
+    let show = lotar().args(["show", &created.id]).output().unwrap();
+    let shown = String::from_utf8_lossy(&show.stdout);
+    assert!(shown.contains(&names[0]) && shown.contains(&names[1]), "show lists both names: {shown}");
+
+    // Replacing the name that owns the file keeps that file for the other.
+    upload("after-1920.txt", b"new-view", &[&names[0]]).assert().success();
+    let after = attachments();
+    assert_eq!(after.len(), 2);
+    assert!(after[0].starts_with("after-1920.") && after[1] == names[1], "{after:?}");
+    assert_eq!(blobs().len(), 2, "{:?}", blobs());
+    let resp = lotar().args(["task", "reference", "remove", "attachment", &created.id, &names[1]]).assert().success();
+    resp.stdout(predicate::str::contains("reference updated"));
+    assert_eq!(attachments(), vec![after[0].clone()]);
+    assert!(blobs().iter().any(|blob| blob.starts_with("before-1920.")), "remove only detaches: {:?}", blobs());
+}
+
 /// `reference add upload --replace` swaps a reworked screenshot in place of
 /// the one it supersedes (DEV-1285): the new file takes the old one's slot,
 /// so a replaced cover stays the cover, the old reference is detached, and a

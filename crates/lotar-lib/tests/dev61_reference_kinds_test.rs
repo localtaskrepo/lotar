@@ -389,8 +389,12 @@ fn attachment_dedup_and_refcount_preserved() {
 
     let first = upload(&api, &a, "first.txt", b"dedupe-me");
     let second = upload(&api, &b, "second.txt", b"dedupe-me");
-    assert_eq!(first, second, "identical content dedups to one blob");
-    assert_eq!(fx.blob_count(), 1);
+    assert_ne!(first, second, "each upload keeps its own name (DEV-1439)");
+    assert_eq!(
+        lotar::services::attachment_service::AttachmentService::extract_hash_tag(&first),
+        lotar::services::attachment_service::AttachmentService::extract_hash_tag(&second)
+    );
+    assert_eq!(fx.blob_count(), 1, "identical content dedups to one blob");
 
     // Remove from A: B still holds a managed reference -> no deletion.
     let resp = api.handle_request(&mk_req("POST", "/api/tasks/attachments/remove", json!({"id": a, "stored_path": first})));
@@ -405,6 +409,47 @@ fn attachment_dedup_and_refcount_preserved() {
     assert_eq!(resp.status, 200);
     let data = body_of(&resp)["data"].clone();
     assert_eq!(data["deleted"], true);
+    assert_eq!(fx.blob_count(), 0);
+}
+
+/// A byte-identical upload under another name keeps that name (DEV-1439):
+/// the task lists both, the content is stored once, each name downloads
+/// under its own file name, and removing one keeps the blob for the other.
+#[test]
+fn identical_content_under_two_names_lists_both_and_shares_one_blob() {
+    let fx = isolated_workspace();
+    let api = server();
+    let id = rest_create(&api, "TP", "Screenshots");
+
+    let wide = upload(&api, &id, "config-1920.png", b"same-pixels");
+    let narrow = upload(&api, &id, "config-1440.png", b"same-pixels");
+    assert!(wide.starts_with("config-1920.") && narrow.starts_with("config-1440."), "{wide} {narrow}");
+    assert_eq!(fx.blob_count(), 1, "the content is stored once");
+
+    let resp = api.handle_request(&mk_req_query("GET", "/api/tasks/get", &[("id", id.as_str())], json!({})));
+    let names: Vec<String> =
+        body_of(&resp)["data"]["references"].as_array().unwrap().iter().filter_map(|r| r["attachment"].as_str().map(str::to_string)).collect();
+    assert_eq!(names, vec![wide.clone(), narrow.clone()]);
+
+    // The second name has no file of its own, yet downloads as itself.
+    let resp = api.handle_request(&mk_req_query("GET", "/api/attachments/get", &[("path", narrow.as_str()), ("download", "1")], json!({})));
+    assert_eq!(resp.status, 200);
+    assert_eq!(resp.body, b"same-pixels");
+    let disposition = resp.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case("content-disposition")).map(|(_, v)| v.clone()).unwrap_or_default();
+    assert!(disposition.contains("config-1440.png"), "{disposition}");
+
+    // Removing the name that owns the file keeps it for the other name.
+    let resp = api.handle_request(&mk_req("POST", "/api/tasks/attachments/remove", json!({"id": id, "stored_path": wide})));
+    assert_eq!(resp.status, 200);
+    assert_eq!(body_of(&resp)["data"]["still_referenced"], true);
+    assert_eq!(fx.blob_count(), 1);
+    let resp = api.handle_request(&mk_req_query("GET", "/api/attachments/get", &[("path", narrow.as_str())], json!({})));
+    assert_eq!(resp.status, 200, "the remaining name still resolves");
+
+    // Removing the last name reclaims the blob.
+    let resp = api.handle_request(&mk_req("POST", "/api/tasks/attachments/remove", json!({"id": id, "stored_path": narrow})));
+    assert_eq!(resp.status, 200);
+    assert_eq!(body_of(&resp)["data"]["deleted"], true);
     assert_eq!(fx.blob_count(), 0);
 }
 

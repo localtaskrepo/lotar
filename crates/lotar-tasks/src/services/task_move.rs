@@ -359,9 +359,16 @@ impl TaskService {
             if name.contains('/') || name.contains('\\') || name.contains("..") {
                 continue;
             }
-            let (src, dst) = (from.join(name), to.join(name));
-            if src.is_file()
-                && !dst.exists()
+            // A name sharing another upload's content has no file of its
+            // own: copy that blob, under its name (DEV-1439).
+            let Some(src) = AttachmentService::find_stored_file(&from, name) else {
+                continue;
+            };
+            let Some(leaf) = src.file_name() else {
+                continue;
+            };
+            let dst = to.join(leaf);
+            if !dst.exists()
                 && let Err(err) = fs::create_dir_all(&to).and_then(|_| fs::copy(&src, &dst))
             {
                 eprintln!("Warning: could not copy attachment {} to {}: {err}", src.display(), dst.display());

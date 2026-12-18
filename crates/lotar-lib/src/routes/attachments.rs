@@ -32,7 +32,9 @@ pub(super) fn register(api_server: &mut ApiServer) {
             Err(_) => return not_found("Attachment not found".into()),
         };
 
-        let stored_filename = resolved.file_name().and_then(|s| s.to_str()).unwrap_or("attachment");
+        // The requested name, not the blob's: another upload of the same
+        // content may have stored it under its own name (DEV-1439).
+        let stored_filename = std::path::Path::new(&rel).file_name().and_then(|s| s.to_str()).unwrap_or("attachment");
         let filename = AttachmentService::download_filename(stored_filename);
         apply_range(req, attachment_response(&resolved, bytes, &filename, download))
     });
