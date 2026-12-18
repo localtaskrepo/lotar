@@ -404,6 +404,9 @@ impl CommandHandler for ServeHandler {
             }
         }
 
+        // A service manager's stop leaves the jobs this server held for the
+        // next process, as an upgrade exit does (DEV-1454).
+        crate::services::agent_job_service::AgentJobService::hand_jobs_back_on_termination();
         // DEV-305: let launchd/systemd start the upgraded binary.
         if exit_on_upgrade {
             // Same watcher and exit as lotar mcp's default autoreload.

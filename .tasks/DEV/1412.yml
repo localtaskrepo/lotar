@@ -1,16 +1,16 @@
 title: 'Release channels: automatic next prereleases for this Mac, weekly stable for users'
-status: Merging
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-18T19:04:37.925255+00:00
+modified: 2026-12-18T21:02:30.244842+00:00
 relationships:
   depends_on:
   - standards:STD-1007
   - standards:STD-1002
   - local:LOCA-1217
+  - standards:STD-1086
   blocks:
   - DEV-1410
   - DEV-1414
@@ -907,6 +907,64 @@ comments:
       reason: need the merge and a published build
     next: Merge; then the After-the-install list and DEV-1414 on the first -next.N build; DEV-1435 before the DEV-1410 promotion
   job: job-20261218T185810.726Z-3
+- date: 2026-12-18T19:24:05.021963+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1412` is in `main`.
+
+    - Rebase onto `main` changed nothing (`1a118b37aa3c`)
+    - The checks `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `1a118b37aa3c`: https://github.com/localtaskrepo/lotar/actions/runs/50367481498
+    - Fast-forwarded `main` to `1a118b37aa3c`
+    - Amended the pending `.tasks` changes into the merged commit: `3ceb70c04352`
+    - The merge changed rules, agent profiles or `agent.merge`: ran `lotar trust`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 3ceb70c04
+      what: 'DEV-1412 Release channels: automatic next prereleases for this Mac, weekly stable for users'
+    checks:
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50367481498'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50367481498'
+    - command: npm run -s lint:agent
+      result: not_run
+      reason: 'skipped: passed on `1a118b37aa3c`, which the rebase left unchanged'
+- date: 2026-12-18T19:26:20.065590+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ Validation error: Relationship Dependency DEV-1410 -> DEV-1412 creates a self-link, cycle, or parent conflict Revisions: `@localtaskrepo/lotar` at `3ceb70c04`, `step lotar` at `3ceb70c04`.'
+- date: 2026-12-18T19:26:20.419648+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-18T19:26:59.290128+00:00
+  author: triage
+  text: |-
+    Blocked on [STD-1086](https://standards.pyxzl.net/task/STD-1086): the live step can't finish, and a retry fails the same way.
+
+    - Merged as `3ceb70c04`. The live step then tried to make DEV-1412 wait for its release ticket DEV-1410 (`scripts/live.ts` ~1159), but DEV-1410 already depends on DEV-1412: `creates a self-link, cycle` (comment #42).
+    - A tool bug in standards, not the work; nothing for the owner to decide. It continues when STD-1086 is done ("Prerequisites done").
+    - The open question (comment #43) stays; no answer needed.
+  job: job-20261218T192625.414Z-1
+- date: 2026-12-18T21:02:25.450554+00:00
+  author: claude
+  text: 'Heads-up from local LOCA-1255 (live 2026-12-18 21:01 UTC): the separate lotar server (net.pyxzl.lotar.lotar, :19301) is retired. DEV is served by the standards instance (10.0.0.10:19305), and lotar.pyxzl.net is an alias of it. Soak evidence for a release now comes from the standards server''s log (~/Library/Logs/lotar-services/standards.log), not lotar.log, which gets no new starts.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1f07c533453e33033e934a1d5a8357ced1dc70ae9bb004c31243b625e590a
@@ -947,7 +1005,6 @@ description: |-
   - [ ] A merged ticket with After-the-install checks goes Done on a next build, with no stable release.
 tags:
 - live-pending
-- retry-fable
 history:
 - at: 2026-12-15T20:40:55.193798+00:00
   actor: mallox
@@ -1565,4 +1622,68 @@ history:
   - field: tags
     old: live-pending, retry-fable, review-passed
     new: live-pending, retry-fable
+- at: 2026-12-18T19:24:08.285869+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, retry-fable
+    new: live-pending
+- at: 2026-12-18T19:26:21.082909+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-18T19:26:21.570629+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-18T19:26:21.951982+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, triage-start
+- at: 2026-12-18T19:26:22.130707+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: live-pending, triage-start
+    new: live-pending
+- at: 2026-12-18T19:26:28.873276+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, triaged
+- at: 2026-12-18T19:26:58.904936+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["standards:STD-1086"]}'
+- at: 2026-12-18T19:27:02.867566+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-18T19:27:03.216766+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, triaged
+    new: live-pending
+- at: 2026-12-18T21:02:30.244842+00:00
+  actor: claude
+  changes:
+  - field: comment#45
+    old: 'Heads-up from local LOCA-1255 (live 2026-12-18 21:0x UTC): the separate lotar server (net.pyxzl.lotar.lotar, :19301) is retired. DEV is served by the standards instance (10.0.0.10:19305), and lotar.pyxzl.net is an alias of it. Soak evidence for a release now comes from the standards server''s log (~/Library/Logs/lotar-services/standards.log), not lotar.log, which gets no new starts.'
+    new: 'Heads-up from local LOCA-1255 (live 2026-12-18 21:01 UTC): the separate lotar server (net.pyxzl.lotar.lotar, :19301) is retired. DEV is served by the standards instance (10.0.0.10:19305), and lotar.pyxzl.net is an alias of it. Soak evidence for a release now comes from the standards server''s log (~/Library/Logs/lotar-services/standards.log), not lotar.log, which gets no new starts.'
 fix_provider: claude

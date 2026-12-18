@@ -1,0 +1,154 @@
+title: 'A hub stopped by SIGTERM loses the agent job a CLI change just queued: no job, no log, no note'
+status: Merging
+priority: High
+type: Bug
+reporter: claude
+assignee: '@merge'
+created: 2026-12-18T21:07:55.567264+00:00
+modified: 2026-12-18T21:16:50.567051+00:00
+effort: 2.22pt
+relationships:
+  blocks:
+  - DEV-1455
+  related:
+  - standards:STD-1095
+  - DEV-1318
+  - DEV-1455
+  - DEV-1188
+comments:
+- date: 2026-12-18T21:13:45.916349+00:00
+  author: claude
+  text: |-
+    Fixed: a SIGTERMed `lotar serve` puts the jobs it held back in the agent queue instead of losing them.
+
+    - Cause: in a hub, automation starts jobs in memory (`AgentJobService::start_job_with_tasks_dir`, server mode). With no free slot the job waits only in the server's `pending_queue`, with no queue file entry, and `lotar serve` had no signal handler. SIGTERM killed it with the job.
+    - `lotar serve` now catches SIGTERM, SIGINT and SIGHUP. It hands its jobs on as an upgrade exit does, then dies of the same signal, so launchd sees the same exit. The new code is `hand_jobs_back_on_termination` in `crates/lotar-agent/src/services/agent_job_service/api.rs`.
+    - The shared `leave_jobs_for_exit` (it was `leave_jobs_for_upgrade`) now moves a job the process held into the queue file, keeping its `queued_at`, instead of cancelling it. That applies to upgrade exits too. Started jobs still go to the orphan takeover with a log note. A job the queue refuses is cancelled as before.
+    - End to end: a scratch `lotar serve` with `max_parallel_jobs: 0` and a queued `POST /api/jobs` showed "queued in a lotar process's memory". After `kill -TERM` the server logged `went back to the agent queue`, and `lotar agent queue` listed AJB-1.
+    - Docs: `docs/help/serve.md` and `docs/help/agent.md`.
+    - No overlap with main; `git merge-tree` is clean.
+  report:
+    commits:
+    - hash: 8374310d8
+      what: lotar serve hands its jobs on at SIGTERM/SIGINT/SIGHUP; held jobs go to the agent queue
+    checks:
+    - command: cargo nextest run -p lotar-agent agent_job_service::tests::jobs
+      result: passed
+      reason: 58 tests
+    - command: npm run lint
+      result: passed
+    - command: SIGTERM a scratch lotar serve holding a queued job
+      result: passed
+      reason: entry in lotar agent queue with its queued_at
+    - command: npm test
+      result: not_run
+      reason: the merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs it
+    next: Review, then merge; after the install a launchctl bootout of a hub holding a waiting job leaves it in lotar agent queue
+  job: job-20261218T210756.399Z-6
+- date: 2026-12-18T21:16:41.613719+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `8374310d8` (only commit in `main..HEAD`; the branch has no newer commits). Main hasn't touched these files since.
+    - It does what "Done when" asks: a SIGTERMed `lotar serve` puts the jobs it held for a slot into the agent queue file, keeping `queued_at`. The restarted server's `AgentQueueService::resume` starts them. Started jobs still go to the orphan takeover. The cycle.ts part is STD-1095 in standards, not this repo.
+    - The request comes from `unrouted_request`, falling back to `request`, as `pause.rs` builds it. The `.queued` marker is removed, so no job record is left for the takeover to run a second time.
+    - The signal handler follows the existing `check_lock.rs` pattern (DEV-1188): it only stores to an atomic, then restores `SIG_DFL` and raises the signal, so launchd sees the same exit as before.
+    - The test changed from `cancelled` to queued, so it fails on main's code.
+    - Upgrade exits now queue held jobs instead of cancelling them. The ticket asks for "as an upgrade exit does", and no owner decision says otherwise.
+    - Reran: `cargo nextest run -p lotar-agent -E 'test(/exit|upgrade|queued_elsewhere|own_queued/)'` (9 passed), `cargo clippy -p lotar-agent -p lotar-lib --all-targets -- -D warnings` (clean) and `rustfmt --edition 2024 --check` on the changed files (clean). `worktree.ts create` ran OK.
+    - End to end in a scratch repo (`max_parallel_jobs: 0`, command agent, `LOTAR_TRUST_ALL=1`): `POST /api/jobs` gave "queued in a lotar process's memory". After `kill -TERM`, the server logged `went back to the agent queue` and exited. `lotar agent queue` then listed AJB-1 with its original `queued_at`. I removed the scratch folder and stopped its worker afterwards.
+    - Minor, filed: [DEV-1455](https://lotar.pyxzl.net/task/DEV-1455). The handler stays installed while the hand-back waits on the registry and queue locks, so a second Ctrl+C or SIGTERM does nothing until it finishes. It depends on DEV-1454 and has no assignee.
+    - Not run: the full suites and smoke tests (the merge runs them). No UI changes.
+  job: job-20261218T211404.318Z-12
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8de0cf6623bbb63709c50e61bb89f01cc8b9a47bf296e056ca82140fea29d94
+description: |-
+  Found 2026-12-18 (STD-1095 in standards): cycle-spare's `lotar --tasks-dir ~/Development/gairola/.tasks task edit G-134 --tag spare` at 21:00:53Z fired the gate rule, which set assignee @fix-light and queued the fix-light job. At 21:01:42Z local's `scripts/lotar_services.py` (run by a Claude session) did `launchctl bootout` of net.pyxzl.lotar.standards, the hub serving gairola (SIGTERM, pid 41041; restarted as 48680). The job never ran: no job log, `lotar agent queue` empty and idle, no event note, ticket left Todo and assigned. STD-999, queued earlier in the same run, had started and ran on.
+
+  Upgrade exits hand held jobs back (DEV-1318); a SIGTERM seemingly does not, and says nothing on the ticket.
+
+  ## Check
+
+  Queue a job while slots are full (or right after a change in a served folder), SIGTERM the `lotar serve` hub, start it again: the job runs, or its ticket says it was dropped.
+
+  ## Done when
+
+  A SIGTERMed `lotar serve` puts the jobs it held but hadn't started back in the agent queue (as an upgrade exit does), or comments on each ticket that its job was dropped. standards' cycle.ts --spare restarts such stranded spare starts after an hour meanwhile (STD-1095).
+tags:
+- health
+custom_fields:
+  finding: jobs:sigterm-drops-queued
+history:
+- at: 2026-12-18T21:07:56.005638+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1318"]}'
+- at: 2026-12-18T21:07:56.233191+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-18T21:07:56.431320+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.22pt
+- at: 2026-12-18T21:08:02.318186+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-18T21:08:04.184625+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab8de0cf6623bbb63709c50e61bb89f01cc8b9a47bf296e056ca82140fea29d94
+- at: 2026-12-18T21:14:03.985263+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-18T21:16:27.553323+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1455"]}'
+- at: 2026-12-18T21:16:30.501684+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1455"]}'
+- at: 2026-12-18T21:16:41.936525+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1188"]}'
+- at: 2026-12-18T21:16:42.237413+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, review-passed
+- at: 2026-12-18T21:16:50.567051+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, review-passed
+    new: health
+fix_provider: claude

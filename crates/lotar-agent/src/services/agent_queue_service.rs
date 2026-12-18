@@ -734,6 +734,12 @@ impl AgentQueueService {
         Self::enqueue_entry(tasks_dir, entry)
     }
 
+    /// Queue a job an exiting process held in its own queue (DEV-1454), as
+    /// any other entry: the next worker starts it.
+    pub(crate) fn hand_back(tasks_dir: &Path, entry: AgentQueueEntry) -> LoTaRResult<bool> {
+        Self::enqueue_entry(tasks_dir, entry)
+    }
+
     fn enqueue_entry(tasks_dir: &Path, mut entry: AgentQueueEntry) -> LoTaRResult<bool> {
         entry.priority = ticket_priority(tasks_dir, &entry.ticket_id);
         entry.ticket_created = ticket_created(tasks_dir, &entry.ticket_id);

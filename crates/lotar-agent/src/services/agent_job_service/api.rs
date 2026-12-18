@@ -915,32 +915,90 @@ impl AgentJobService {
 
     /// The one upgrade reaction for long-running commands (`lotar mcp`, `lotar
     /// serve --exit-on-upgrade`): once the binary is replaced, hand the agent
-    /// jobs to the next lotar process ([`Self::leave_jobs_for_upgrade`]) and
+    /// jobs to the next lotar process ([`Self::leave_jobs_for_exit`]) and
     /// exit with status 0, so whatever started this process runs the new
     /// version. The note goes to stderr; stdout may carry a protocol.
     /// Returns false when there is nothing to watch.
     pub fn exit_when_binary_replaced() -> bool {
         crate::utils::binary_watch::spawn_watcher(|| {
             eprintln!("The lotar binary changed; exiting so the new version can start");
-            Self::leave_jobs_for_upgrade();
+            Self::leave_jobs_for_exit("exits for an upgrade");
             std::process::exit(0);
         })
     }
 
-    /// Before an upgrade exit: started jobs keep running for the next lotar
-    /// process to take over as orphans (DEV-378), which follows a `t3`
-    /// thread's run and resumes other sessions, instead of being cancelled:
-    /// a release job runs the `brew upgrade` that triggers the exit
-    /// (DEV-1318). A job waiting in this process's queue goes back to the
-    /// agent queue when it came from there (DEV-964); one that only this
-    /// process held is cancelled, as nothing else would start it.
-    pub fn leave_jobs_for_upgrade() {
+    /// `lotar serve`'s reaction to SIGTERM, SIGINT and SIGHUP (a service
+    /// manager's stop, Ctrl-C, a closed terminal): hand the agent jobs to the
+    /// next lotar process as an upgrade exit does, then die of the signal as
+    /// before. Without it, a job the server held for a free slot was lost
+    /// with the process, with no log and no note (DEV-1454).
+    pub fn hand_jobs_back_on_termination() {
+        #[cfg(unix)]
+        {
+            static SIGNALLED: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+            extern "C" fn on_signal(signal: libc::c_int) {
+                SIGNALLED.store(signal, std::sync::atomic::Ordering::SeqCst);
+            }
+            const SIGNALS: [libc::c_int; 3] = [libc::SIGTERM, libc::SIGINT, libc::SIGHUP];
+            for signal in SIGNALS {
+                let handler: extern "C" fn(libc::c_int) = on_signal;
+                // SAFETY: the handler only stores to an atomic, which is async-signal-safe.
+                unsafe { libc::signal(signal, handler as libc::sighandler_t) };
+            }
+            thread::spawn(|| {
+                let signal = loop {
+                    let signal = SIGNALLED.load(std::sync::atomic::Ordering::SeqCst);
+                    if signal != 0 {
+                        break signal;
+                    }
+                    thread::sleep(Duration::from_millis(100));
+                };
+                eprintln!("lotar got signal {signal}; handing its agent jobs to the next lotar process");
+                Self::leave_jobs_for_exit(&format!("stops on signal {signal}"));
+                // SAFETY: restores the default action and raises the signal
+                // again, so the process ends as it did without the handler.
+                unsafe {
+                    libc::signal(signal, libc::SIG_DFL);
+                    libc::raise(signal);
+                }
+            });
+        }
+    }
+
+    /// Before this process exits (`why`, as in "lotar (pid 1) exits for an
+    /// upgrade"): started jobs keep running for the next lotar process to
+    /// take over as orphans (DEV-378), which follows a `t3` thread's run and
+    /// resumes other sessions, instead of being cancelled: a release job runs
+    /// the `brew upgrade` that triggers an upgrade exit (DEV-1318). A job
+    /// waiting in this process's queue that came from the agent queue stays
+    /// there (DEV-964); one that only this process held, such as an
+    /// automation's start in `lotar serve`, goes to the agent queue, which
+    /// the next worker or server runs (DEV-1454). One the agent queue
+    /// refuses is cancelled, so its `job_cancelled` rules still run.
+    pub fn leave_jobs_for_exit(why: &str) {
         let (unqueued, started) = {
-            let Ok(registry) = JOB_REGISTRY.lock() else {
+            let Ok(mut registry) = JOB_REGISTRY.lock() else {
                 return;
             };
             let pending: Vec<String> = registry.pending_queue.iter().map(|pending| pending.job_id.clone()).collect();
-            let unqueued = pending.iter().filter(|id| registry.jobs.get(*id).is_some_and(|state| state.queue_entry.is_none())).cloned().collect::<Vec<_>>();
+            // Out of this process's queue first, so no freed slot starts it meanwhile.
+            let mut unqueued = Vec::new();
+            for id in &pending {
+                let Some(entry) = registry.jobs.get(id).filter(|state| state.queue_entry.is_none()).and_then(|state| {
+                    let request = state.unrouted_request.clone().or_else(|| state.request.clone())?;
+                    let mut entry = AgentQueueEntry::retry_of(&request, state.commit_retry.clone(), state.carried_outcome.clone());
+                    entry.ticket_id.clone_from(&state.record.ticket_id);
+                    entry.queued_at = state.record.queued_at.clone().unwrap_or_else(|| state.record.created_at.clone());
+                    Some(entry)
+                }) else {
+                    continue;
+                };
+                if let Some(index) = registry.pending_queue.iter().position(|pending| &pending.job_id == id)
+                    && let Some(job) = registry.pending_queue.remove(index)
+                {
+                    unqueued.push((job, entry));
+                }
+            }
             let started = registry
                 .jobs
                 .iter()
@@ -949,10 +1007,21 @@ impl AgentJobService {
                 .collect::<Vec<_>>();
             (unqueued, started)
         };
-        for id in &unqueued {
-            let _ = Self::cancel_job(id);
+        for (job, entry) in unqueued {
+            crate::services::agent_active_jobs::unregister_queued(&job.tasks_dir, &job.job_id);
+            match AgentQueueService::hand_back(&job.tasks_dir, entry) {
+                Ok(_) => eprintln!("Agent job {} on {} went back to the agent queue", job.job_id, job.ticket_id),
+                Err(err) => {
+                    eprintln!("Cannot put agent job {} on {} back in the agent queue: {err}", job.job_id, job.ticket_id);
+                    let id = job.job_id.clone();
+                    if let Ok(mut registry) = JOB_REGISTRY.lock() {
+                        registry.pending_queue.push_back(job);
+                    }
+                    let _ = Self::cancel_job(&id);
+                }
+            }
         }
-        let note = format!("lotar (pid {}) exits for an upgrade; the next lotar process takes this job over.", std::process::id());
+        let note = format!("lotar (pid {}) {why}; the next lotar process takes this job over.", std::process::id());
         for id in &started {
             update_job(id, |state| {
                 record_and_emit(state, "agent_job_progress", Some(note.clone()));

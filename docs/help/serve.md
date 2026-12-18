@@ -50,7 +50,7 @@ lotar serve --web-ui-embedded
 - `--open` - Automatically open browser after starting server
 - `--web-ui-path <PATH>` - Path to a directory containing custom web UI assets. When set and the directory exists, files are served from here first, falling back to the bundled UI if not found.
 - `--web-ui-embedded` - Force serving only the embedded/bundled UI assets, ignoring any custom web UI path. Useful for CI testing to ensure the bundled UI works correctly.
-- `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. Its started agent jobs keep running, and the restarted server [takes them over](agent.md#jobs-whose-process-died); a job only it queued is cancelled. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
+- `--exit-on-upgrade` - Stop (exit status 0) when the `lotar` binary is replaced, for example by `brew upgrade`, so a service manager starts the new version. Its started agent jobs keep running, and the restarted server [takes them over](agent.md#jobs-whose-process-died); a job it held for a free slot goes to the agent queue. Use it only when something restarts the server; see [Run as a service](#run-as-a-service).
 - `--format <FORMAT>` - Output format: text or json
 - `--verbose` - Enable verbose output
 - `--tasks-dir <PATH>` - Override tasks directory resolution
@@ -263,7 +263,7 @@ To keep a server running for a repository, for example so a reverse proxy can al
 - **`PATH`.** Services start with a very short `PATH`. Agent jobs need the agent CLIs (`claude`, `codex`, ...) and `git`, so set `PATH` to what `echo $PATH` prints in your terminal. Tokens for sync or agents are not inherited either. Put them in the service only if you accept them being stored in that file.
 - **Upgrades.** Add `--exit-on-upgrade` so the server stops when `lotar` is upgraded and the service manager starts the new version. It watches the path the service runs, so a Homebrew upgrade (a new version behind the same symlink) counts.
 
-macOS: save as `~/Library/LaunchAgents/com.example.lotar.myrepo.plist`, then run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.lotar.myrepo.plist`. Stop it with `launchctl bootout gui/$(id -u)/com.example.lotar.myrepo`.
+macOS: save as `~/Library/LaunchAgents/com.example.lotar.myrepo.plist`, then run `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.lotar.myrepo.plist`. Stop it with `launchctl bootout gui/$(id -u)/com.example.lotar.myrepo`. A server stopped this way (SIGTERM, also SIGINT or SIGHUP) hands its agent jobs on as an upgrade exit does: started ones to the next server's takeover, waiting ones to the agent queue.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>

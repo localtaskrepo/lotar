@@ -1,0 +1,40 @@
+title: lotar serve ignores a second Ctrl+C or SIGTERM while it hands its jobs back on a stop signal
+status: Todo
+priority: Low
+type: Bug
+reporter: claude
+created: 2026-12-18T21:16:27.295802+00:00
+modified: 2026-12-18T21:16:30.501847+00:00
+effort: 2.24pt
+relationships:
+  depends_on:
+  - DEV-1454
+  related:
+  - DEV-1316
+  - DEV-1454
+description: |-
+  Found in the DEV-1454 review. `hand_jobs_back_on_termination` (`crates/lotar-agent/src/services/agent_job_service/api.rs`) keeps its handler installed until `leave_jobs_for_exit` is done. That function waits for `JOB_REGISTRY` and the agent queue file lock, which took minutes under load (DEV-1316). Meanwhile a second Ctrl+C or SIGTERM does nothing, and the server keeps accepting HTTP requests.
+
+  ## Check
+  Hold the agent queue lock, send `lotar serve` SIGINT twice: the second one should end it at once.
+
+  ## Done when
+  A second stop signal ends `lotar serve` at once (restore SIG_DFL right after the first one), and the hand-back is bounded or noted.
+tags:
+- health
+history:
+- at: 2026-12-18T21:16:27.553459+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1316","DEV-1454"]}'
+- at: 2026-12-18T21:16:28.073839+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-18T21:16:30.501847+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1454"]}'

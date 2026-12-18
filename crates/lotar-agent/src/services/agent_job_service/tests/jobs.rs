@@ -1238,10 +1238,11 @@ fn push_event_sequences_start_positive_and_stay_strictly_monotonic() {
 /// DEV-1318: an upgrade exit leaves a started job running for the next
 /// lotar process to take over (DEV-378), noting why in its log, instead of
 /// cancelling it: a release job runs the `brew upgrade` that triggers the
-/// exit. A job only this process queued, which nothing else would start,
-/// is cancelled.
+/// exit. DEV-1454: a job only this process queued, such as an automation's
+/// start in `lotar serve` while the slots are full, goes to the agent queue
+/// for the next worker or server; a SIGTERM takes the same path.
 #[test]
-fn an_upgrade_exit_leaves_started_jobs_for_the_next_process() {
+fn an_exit_leaves_started_jobs_for_the_next_process_and_queues_held_ones() {
     let (tmp, tasks_dir) = dev56_workspace();
     // SAFETY: nextest runs each test in its own process.
     unsafe {
@@ -1252,13 +1253,19 @@ fn an_upgrade_exit_leaves_started_jobs_for_the_next_process() {
     assert_eq!(queued.status, "queued");
     JOB_REGISTRY.lock().unwrap().jobs.insert("job-release".to_string(), super::unit_job_state("job-release"));
 
-    AgentJobService::leave_jobs_for_upgrade();
+    AgentJobService::leave_jobs_for_exit("stops on signal 15");
 
-    assert_eq!(AgentJobService::get_job(&queued.id).unwrap().status, "cancelled");
+    assert_ne!(AgentJobService::get_job(&queued.id).unwrap().status, "cancelled");
+    assert!(JOB_REGISTRY.lock().unwrap().pending_queue.is_empty(), "no freed slot starts it here meanwhile");
+    let entries = AgentQueueService::list_pending(&tasks_dir).unwrap();
+    assert_eq!(entries.iter().map(|entry| entry.ticket_id.as_str()).collect::<Vec<_>>(), ["AJB-1"]);
+    assert_eq!(entries[0].prompt, "do the thing");
     assert_eq!(AgentJobService::get_job("job-release").unwrap().status, "running");
     let events = AgentJobService::events_for("job-release");
     assert!(
-        events.iter().any(|event| event.message.as_deref().is_some_and(|message| message.contains("the next lotar process takes this job over"))),
+        events
+            .iter()
+            .any(|event| event.message.as_deref().is_some_and(|message| message.contains("stops on signal 15; the next lotar process takes this job over"))),
         "{events:?}"
     );
 }
