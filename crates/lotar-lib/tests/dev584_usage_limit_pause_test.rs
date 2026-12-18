@@ -525,6 +525,17 @@ fn a_typed_rate_limit_pauses_the_job_until_its_resets_at() {
     wait_for("the job_paused rule's comment", || comments(&ws).iter().any(|text| text == "paused: claude"));
     assert!(!comments(&ws).iter().any(|text| text == "failed"), "no failure rule ran: {:?}", comments(&ws));
     assert_eq!(starts(&ws.t3), 1, "the retry waits for the reset");
+    // DEV-1451: the paused job's process lets go of its session, so its usage fallback, started by another process
+    // (`lotar serve` and the queue worker), doesn't fail with "the session ... is in use by process".
+    let sessions = ws.root.join("harnessmux/state/sessions");
+    let records: Vec<serde_json::Value> = std::fs::read_dir(&sessions)
+        .unwrap()
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .map(|path| serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap())
+        .collect();
+    assert_eq!(records.len(), 1, "{records:?}");
+    assert!(records[0]["owner_pid"].is_null(), "no process owns the paused job's session: {}", records[0]);
 }
 
 /// DEV-986 with DEV-963: a headless codex review held for a week runs on its claude fallback; when claude's limit

@@ -1,12 +1,14 @@
 title: Rule set of a type the project doesn't configure is dropped silently
-status: Merging
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-18T15:34:53.035109+00:00
-modified: 2026-12-18T23:43:30.221434+00:00
+modified: 2026-12-19T00:18:30.839062+00:00
 effort: 2.24pt
+relationships:
+  depends_on:
+  - DEV-1460
 comments:
 - date: 2026-12-18T23:42:02.611982+00:00
   author: claude
@@ -62,12 +64,78 @@ comments:
       result: not_run
       reason: fix agent ran it; no further edits
   job: job-20261218T234217.202Z-238
+- date: 2026-12-19T00:12:18.803034+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1452` is in `main`.
+
+    - Rebased `agent/DEV-1452` onto `main` (`cfa090d56f6d`): `67349f838419`
+    - Waited 46 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `67349f838419`: https://github.com/localtaskrepo/lotar/actions/runs/50414606574
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1452` onto `main` (`1bc50dcffb09`): `cb3b82025449`
+    - The CI run passed on `67349f838419`, and the rebase onto `main` was clean: `cb3b82025449` landed without a new run
+    - Fast-forwarded `main` to `cb3b82025449`
+    - Amended the pending `.tasks` changes into the merged commit: `5a0d23922dc7`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[automation:set-unknown-type]`
+  report:
+    commits:
+    - hash: 18bc731a2
+      what: 'DEV-1450 npm 12 blocks fsevents'' install script: list it in allowScripts'
+    - hash: 1bc50dcff
+      what: 'DEV-1460 Hub: lotar release add for a served folder''s ticket fails with CROSS_FOLDER, so merged DEV tickets can''t enter a release'
+    - hash: 5a0d23922
+      what: DEV-1452 Rule set of a type the project doesn't configure is dropped silently
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50414606574, on `67349f838419` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50414606574, on `67349f838419` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50414606574, on `67349f838419` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-19T00:17:53.374190+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `5a0d23922`, `step lotar` at `5a0d23922`.'
+- date: 2026-12-19T00:17:53.892641+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-19T00:18:24.173856+00:00
+  author: triage
+  text: |-
+    Waits for DEV-1460: the live step fails on a hub fault, not on this work.
+
+    - The `release add` for this merged ticket (`5a0d23922`) was refused with `CROSS_FOLDER`; the live-retry would fail the same way until the fix is installed.
+    - DEV-1460 (`1bc50dcff`) fixes exactly this, is merged into `main`, and is in Merging with its own live step pending.
+    - This ticket continues when DEV-1460 is done; the live-retry question above then applies.
+  job: job-20261219T001807.696Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d62bf2bc1cab68d69c4bdad95a1f1cd90ee74f2287eeaeb7ee436bdb58bb6f9
 description: 'Found (STD-932 review): a rule with `set: { type: Task }` on an `assigned` event in a project whose issue.types lack Task (GLIT) leaves the type unchanged, prints no error, and the rule''s `comment` still posts as if it worked. `lotar config validate` passes. Check: scratch .tasks with GLIT''s config, rule set type Task on assigned, `lotar assignee <ID> bob`: type stays Research, no warning. Done: such a set fails visibly (an error on the run, a note on the ticket or in validate/simulate), as an unknown type in a question''s set is already refused.'
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: automation:set-unknown-type
 history:
@@ -125,4 +193,62 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-19T00:12:20.345836+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-19T00:17:56.134227+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-19T00:17:56.649057+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-19T00:17:57.114066+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-pending, triage-start
+- at: 2026-12-19T00:17:57.342748+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, spare, live-pending, triage-start
+    new: health, spare, live-pending
+- at: 2026-12-19T00:18:09.287320+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-pending, triaged
+- at: 2026-12-19T00:18:23.742550+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1460"]}'
+- at: 2026-12-19T00:18:30.426813+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-19T00:18:30.839062+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending, triaged
+    new: health, spare, live-pending
 fix_provider: claude

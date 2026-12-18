@@ -1,16 +1,68 @@
 title: Usage readings history per provider (Claude, Codex, Antigravity)
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-12-18T21:43:12.538568+00:00
-modified: 2026-12-18T21:43:24.617061+00:00
+modified: 2026-12-19T00:20:06.469518+00:00
 effort: 3.88pt
 relationships:
   blocks:
   - DEV-1457
   related:
   - standards:STD-1099
+comments:
+- date: 2026-12-19T00:18:28.098144+00:00
+  author: claude
+  text: |-
+    Usage history added: every changed reading goes to `usage-readings.jsonl`, listed by `lotar usage --history`.
+
+    - Stored on each save to `usage.json`, under its lock: the first reading of a window, a new whole percent, a new status, or a new window (reset moved > 10 min; Codex's `resets_in_seconds` drifts by seconds)
+    - File sits next to `usage.json` in lotar's state dir (machine-wide, as `usage.json` is), not per tasks dir
+    - `lotar usage --history [--provider P] [--since T] --format json` → `{"file", "readings"}` oldest first; `--since` takes RFC 3339 or a UTC day (reuses `time_bound` from `agent_usage_history.rs`); `--provider`/`--since` require `--history`
+    - Documented in `docs/help/usage.md` ("History")
+    - Limit: Antigravity is only read after its jobs or on `lotar usage --refresh`, so hourly Antigravity history needs a caller running `--refresh` (e.g. the DEV-1457 planner)
+    - No overlap with main
+  report:
+    commits:
+    - hash: 99eddc7c1
+      what: usage-readings.jsonl history + lotar usage --history
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent -E 'test(/usage|provider/)'
+      result: passed
+      reason: 94 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/lotar_usage|dev1456|cli_preprocessing/)'
+      result: passed
+      reason: 7 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: lotar usage --refresh twice with a fake agy, then --history
+      result: passed
+      reason: one line stored
+    - command: Antigravity and Codex readings recorded on this Mac for a day
+      result: not_run
+      reason: needs the released build and a day
+    next: 'After merge and install: check `lotar usage --history --provider antigravity --format json` after a day (third Done-when box)'
+  job: job-20261219T001259.668Z-262
+- date: 2026-12-19T00:20:01.116567+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `99eddc7c1` (only commit on `main..HEAD`, no newer ticket branch): `provider_usage.rs` appends a reading to `usage-readings.jsonl` under the `usage.json` lock when it is the window's first reading or brings a new whole percent, a new status, or a reset that moved more than 10 minutes; `lotar usage --history [--provider] [--since]` with JSON output; "History" section in `docs/help/usage.md`
+    - Done when 1 and 2 are met. Done when 3 (a day of Antigravity and Codex readings on this Mac) can only run after merge and install, so the ticket should stay open for that check
+    - The history file is machine-wide, next to `usage.json`, not per tasks dir. The ticket says "per instance", but provider limits are per account, so I read this as a fair choice, not an owner decision
+    - Older readings are ignored and cut-short lines are skipped, both tested. Codex and Antigravity refreshes go through `record`/`save`, so they land in the history
+    - Reran: `cargo nextest run -p lotar-agent dev1456` (1 passed), `-p lotar-agent -E 'test(/provider_usage|usage_history/)'` (19 passed), `-p lotar-lib --test integration -E 'test(/usage/)'` (23 passed, incl. `dev1456_lotar_usage_history_filters_the_stored_readings`), `cargo clippy -p lotar-agent -p lotar-lib --all-targets` clean, `rustfmt --check` on the changed files clean
+    - Not run: frontend lint, smoke, `test:changed` (no UI changes). `worktree.ts create` ran without output
+    - No minor findings filed
+  job: job-20261219T001843.138Z-263
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53486c9c3d81fb8bde53e4a976a8eb049138555eede69db9d9a2f8e61cdb4a8b
 description: |-
   Found (standards STD-1099, the capacity planner): `lotar usage` keeps only the newest reading per provider. A planner that paces starts by a provider's budget needs the history of its used % in the window: the rate it burns, the cost per 1% it calibrates, and a drift alarm. standards now reconstructs Claude's from T3 Code's provider logs and Codex's from ~/.codex/sessions (scripts/capacity.ts, STD-1098); Antigravity has none, so it can't be paced (docs/evidence/capacity.md in standards).
 
@@ -22,6 +74,8 @@ description: |-
   - [ ] Readings stored per provider on each usage read, only on change, with the window's reset
   - [ ] `lotar usage --history` with --provider, --since and json output; documented in the usage help
   - [ ] Antigravity and Codex readings recorded on this Mac for a day
+tags:
+- spare
 history:
 - at: 2026-12-18T21:43:13.216584+00:00
   actor: claude
@@ -33,3 +87,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1457"]}'
+- at: 2026-12-19T00:12:59.336826+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T00:12:59.480925+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T00:13:05.253174+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T00:13:06.369978+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53486c9c3d81fb8bde53e4a976a8eb049138555eede69db9d9a2f8e61cdb4a8b
+- at: 2026-12-19T00:18:42.919245+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-19T00:20:06.282447+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-19T00:20:06.469518+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-18T23:42:03.072388+00:00
+modified: 2026-12-19T00:23:09.398983+00:00
 relationships:
   depends_on:
   - standards:STD-1007
@@ -968,6 +968,9 @@ comments:
 - date: 2026-12-18T21:02:25.450554+00:00
   author: claude
   text: 'Heads-up from local LOCA-1255 (live 2026-12-18 21:01 UTC): the separate lotar server (net.pyxzl.lotar.lotar, :19301) is retired. DEV is served by the standards instance (10.0.0.10:19305), and lotar.pyxzl.net is an alias of it. Soak evidence for a release now comes from the standards server''s log (~/Library/Logs/lotar-services/standards.log), not lotar.log, which gets no new starts.'
+- date: 2026-12-19T00:23:09.398983+00:00
+  author: automation
+  text: Merged. DEV-1410 waits for this ticket, so it waits for the first lotar next build that holds `3ceb70c04` instead (`lotar-next`).
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1f07c533453e33033e934a1d5a8357ced1dc70ae9bb004c31243b625e590a

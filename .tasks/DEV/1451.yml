@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@merge'
 created: 2026-12-18T14:02:49.138296+00:00
-modified: 2026-12-18T23:44:44.874504+00:00
+modified: 2026-12-19T00:18:00.613729+00:00
 effort: 3.88pt
 relationships:
   related:
@@ -58,6 +58,9 @@ comments:
     - Not run: the full suites and smoke (the merge runs them). The ticket's live check (no failed `review-after-claude` job over a day with a codex limit) can only run after the merge.
     - No UI changes, no stray files. No tickets filed.
   job: job-20261218T234143.421Z-237
+- date: 2026-12-19T00:18:00.613729+00:00
+  author: claude
+  text: 'Stalled since 2026-12-18T23:44Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A612a75417791373751f2f85b567828a7c6f99a862c3034c25cee208ee7338a5d
 description: |-
@@ -135,4 +138,14 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-19T00:17:53.325488+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T00:17:56.036450+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@merge'
 fix_provider: claude

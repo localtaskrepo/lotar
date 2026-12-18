@@ -564,6 +564,14 @@ pub fn end_session(session: &harnessmux::Session) -> Option<String> {
     }
 }
 
+/// Ends the session `name` as [`end_session`] does, when this process owns it. A job paused on a usage limit lets go
+/// of its session this way (DEV-1451): its retry or usage fallback may start in another process, which a session this
+/// process still owned refused ("in use by process").
+pub fn end_owned_session(name: &str) -> Option<String> {
+    let session = OWNED.lock().ok().and_then(|owned| owned.get(name).cloned())?;
+    end_session(&session)
+}
+
 /// Whether a t3 launch on `a` runs on the same provider, model, effort and model options as one on `b`.
 fn same_launch(a: &harnessmux::Profile, b: &harnessmux::Profile) -> bool {
     (&a.provider, &a.model, a.effort, &a.options) == (&b.provider, &b.model, b.effort, &b.options)

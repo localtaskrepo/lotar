@@ -404,6 +404,18 @@ pub(super) fn finalize_job(
     let handed_back = JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| state.handed_back)).unwrap_or(false);
     let limit_pause = if success || handed_back { None } else { usage_limit_pause(job_id, tasks_dir, config) };
     let resumes_at = limit_pause.as_ref().map(|(_, at)| at.clone());
+    // The paused job's session closes, so its retry or usage fallback can open it from another process (DEV-1451). A
+    // t3 one stays: its retry continues the paused thread (DEV-832).
+    if limit_pause.is_some()
+        && let Some((runner, Some(name))) =
+            JOB_REGISTRY.lock().ok().and_then(|registry| registry.jobs.get(job_id).map(|state| (state.record.runner.clone(), state.record.session_id.clone())))
+        && runner != AgentRunnerKind::T3.as_str()
+        && let Some(note) = crate::services::agent_runner::end_owned_session(&name)
+    {
+        update_job(job_id, |state| {
+            record_and_emit(state, "agent_job_progress", Some(note.clone()));
+        });
+    }
     // A failure every job like this one would hit pauses the queue instead
     // of failing (DEV-604); a job that completes ends a pause it would have hit.
     // A login the runner reports failing pauses that provider's jobs
