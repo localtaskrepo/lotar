@@ -27,6 +27,7 @@
     "test:rust": "npm run build:web && node scripts/rust-test-runner.mjs --cargo-profile dev",
     "test:ui": "vitest run --config view/vitest.config.ts",
     "test:ui:only": "npm run test:ui",
+    "test:changed": "node scripts/changed-tests.mjs",
     "test:agent": "bash -lc 'set -euo pipefail; npm run test:rust:agent; npm run test:ui:agent; npm run test:release; npm run test:hooks; npm run test:seed'",
     "test:release": "node --test --test-reporter=spec scripts/tests/release-ticket-links.test.mjs scripts/tests/next-prerelease.test.mjs scripts/tests/next-channel.test.mjs scripts/tests/release-page.test.mjs scripts/tests/npm-packages.test.mjs scripts/tests/stage-crates.test.mjs scripts/tests/install-local.test.mjs",
     "test:rust:agent": "npm run build:web && node scripts/rust-test-runner.mjs --agent",

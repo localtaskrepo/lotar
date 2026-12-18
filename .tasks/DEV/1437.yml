@@ -1,15 +1,17 @@
 title: A new job on a ticket whose merge landed reworked starts from the stale pre-merge branch
-status: Merging
+status: Blocked
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T20:39:47.562533+00:00
-modified: 2026-12-18T23:46:42.888982+00:00
+modified: 2026-12-18T23:53:41.019630+00:00
 effort: 2.22pt
 relationships:
+  depends_on:
+  - DEV-1460
   related:
   - DEV-1255
+  - DEV-1439
 comments:
 - date: 2026-12-18T22:37:21.187996+00:00
   author: claude
@@ -84,6 +86,37 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50410756656, on `20acfabc3233` before a clean rebase'
+- date: 2026-12-18T23:53:03.990447+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `fcfd39f12`, `step lotar` at `61c2131a7`.'
+- date: 2026-12-18T23:53:04.189947+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-18T23:53:33.310831+00:00
+  author: triage
+  text: |-
+    Waits for DEV-1460: the live step failed on a bug already ticketed, not on this work.
+
+    - The live step's `lotar release add` failed with `CROSS_FOLDER` ("This change spans served folders", `crates/lotar-lib/src/routes/hub.rs:214`). A retry would fail the same way.
+    - [DEV-1460](https://lotar.pyxzl.net/task/DEV-1460) is that bug (release add for a served folder's ticket); it is in Merging. DEV-1439 failed the same way at 23:52Z.
+    - DEV-1437 is merged (`fcfd39f12`, pushed). Only the release/live step is open.
+    - It continues when DEV-1460 is done ("Prerequisites done"); then the live step needs a retry.
+  job: job-20261218T235306.984Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10111b6d5e4b89ec51655f7b378f10ed55839d5d5f8afcfaaf81b501b10f62d2
 description: |-
@@ -166,5 +199,62 @@ history:
   changes:
   - field: tags
     old: spare
+    new: spare, live-pending
+- at: 2026-12-18T23:53:04.627390+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-18T23:53:05.039968+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-18T23:53:05.453267+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, triage-start
+- at: 2026-12-18T23:53:05.685494+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, live-pending, triage-start
+    new: spare, live-pending
+- at: 2026-12-18T23:53:09.067650+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, triaged
+- at: 2026-12-18T23:53:32.692145+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1460"]}'
+- at: 2026-12-18T23:53:33.884503+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1439"]}'
+- at: 2026-12-18T23:53:40.155671+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-18T23:53:41.019630+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending, triaged
     new: spare, live-pending
 fix_provider: claude

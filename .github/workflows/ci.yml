@@ -439,6 +439,10 @@ jobs:
     - name: Run compress-web unit tests
       run: node --test scripts/tests/compress-web.test.mjs
 
+    # The test picker of fix and review jobs (DEV-1440): the specs a change breaks.
+    - name: Run changed-tests unit tests
+      run: node --test scripts/tests/changed-tests.test.mjs
+
     - name: Verify release ticket links and page rendering
       run: npm run test:release
 

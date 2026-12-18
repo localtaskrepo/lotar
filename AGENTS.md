@@ -31,8 +31,9 @@ and report without edits, task mutations, or implementation gates.
 
 ## Verification and contracts
 
-- Fix, rework and review jobs run targeted checks: `npm run lint` and the tests
-  for what changed. Only the merge runs the full suites (`.tasks/config.yml`
+- Fix, rework and review jobs run targeted checks: `npm run lint`, the tests
+  for what changed, and before hand-off `npm run test:changed` (the existing UI
+  unit and smoke specs that reach the branch's changes, DEV-1440). Only the merge runs the full suites (`.tasks/config.yml`
   `agent.merge` checks: lint, `test:agent`, smoke), once, on GitHub Actions
   (`agent.merge.ci`, owner 2026-12-05, DEV-1079). Work outside the agent pipeline runs
   `npm run lint`, `npm test`, and `npm run smoke` before handoff. Use the

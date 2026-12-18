@@ -10,6 +10,17 @@ description: Choose meaningful behavior checks and run targeted Rust, UI, or smo
   review job, lint and the tests for what changed (a filter, a file, the touched
   crate); the merge runs the full suites once (DEV-797). Repeat successful
   checks only for subsequent changes, failures, or unresolved risks.
+- Before hand-off, a fix, rework or review job runs `npm run test:changed`
+  (`scripts/changed-tests.mjs`, DEV-1440): it diffs the branch against main and
+  runs the existing specs that reach the change: UI unit specs that import a
+  changed file, smoke specs for a changed page's route, an API path a changed
+  file calls (specs that watch those requests) or serves, a changed smoke helper
+  or fake agent, agent job code, and `perf.budgets` for any UI or HTTP route
+  change. It prints each pick with its reason and lists the changed files it
+  could not map; cover those yourself (Rust: nextest). `--list` only prints;
+  `--no-build` skips `npm run build:smoke`. A spec it should have picked and
+  didn't is a bug in the script: fix its rule, with a case in
+  `scripts/tests/changed-tests.test.mjs`.
 - Find the tests for what changed: Vue specs are named after their components
   (`view/__tests__/<Component>.spec.ts`), smoke specs after the surface and page
   they drive (`smoke/tests/ui.<page>...`, `api.*`, `cli.*`, `mcp.*`). Tests also
