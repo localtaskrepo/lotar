@@ -151,15 +151,14 @@ impl Hub {
                 .collect::<Vec<_>>();
             owners.sort_unstable();
             owners.dedup();
-            // Sprints and releases are the server's own: hub reads list only its folder's (DEV-997).
-            let own_only = path.starts_with("/api/sprints/") || path.starts_with("/api/releases/");
-            if owners.len() > 1 || (own_only && owners.iter().any(|index| *index != 0)) {
-                return cross_folder(&owners.iter().map(|index| self.folders[*index].path.display().to_string()).collect::<Vec<_>>().join(", "));
-            }
+            // A folder's sprints and releases hold only its own tickets: their
+            // writes go to the server's own folder (DEV-997), or to the one
+            // `?folder=` names, as the CLI in a served folder does (DEV-1460).
             // An unscoped relationship repair, a change for every project of
-            // a folder, names the folder; other writes, a project-scoped repair
-            // included, keep their routing (DEV-1425, DEV-1426).
-            let folder = match query("folder").filter(|_| path == "/api/relationships/repair" && project.is_none()) {
+            // a folder, names the folder too; other writes, a project-scoped
+            // repair included, keep their routing (DEV-1425, DEV-1426).
+            let own_only = path.starts_with("/api/sprints/") || path.starts_with("/api/releases/");
+            let folder = match query("folder").filter(|_| own_only || (path == "/api/relationships/repair" && project.is_none())) {
                 Some(folder) => {
                     let canonical = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
                     let wanted = canonical(Path::new(folder));
@@ -170,7 +169,15 @@ impl Hub {
                 }
                 None => None,
             };
-            write_owner = owners.first().copied().or(folder).unwrap_or(0);
+            let own_folder = own_only.then(|| folder.unwrap_or(0));
+            if owners.len() > 1 || own_folder.is_some_and(|own| owners.iter().any(|index| *index != own)) {
+                let mut spanned = owners.clone();
+                spanned.extend(own_folder);
+                spanned.sort_unstable();
+                spanned.dedup();
+                return cross_folder(&spanned.iter().map(|index| self.folders[*index].path.display().to_string()).collect::<Vec<_>>().join(", "));
+            }
+            write_owner = own_folder.or(owners.first().copied()).or(folder).unwrap_or(0);
         }
         if project.is_none() && ids.iter().any(|id| id.trim().parse::<u32>().is_ok()) {
             return bad_request("A hub request needs a fully qualified task ID or project prefix".into());
@@ -211,7 +218,7 @@ impl Hub {
 fn cross_folder(folders: &str) -> HttpResponse {
     ok_json(
         400,
-        json!({"error":{"code":"CROSS_FOLDER","message":format!("This change spans served folders ({folders}). Change each folder's tickets separately; sprints and releases hold only the server's own folder's tickets.")}}),
+        json!({"error":{"code":"CROSS_FOLDER","message":format!("This change spans served folders ({folders}). Change each folder's tickets separately; a folder's sprints and releases hold only its own tickets.")}}),
     )
 }
 

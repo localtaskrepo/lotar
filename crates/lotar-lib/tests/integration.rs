@@ -181,6 +181,7 @@ mod dev1360_jobs_trace_test;
 mod dev1364_insights_route_test;
 mod dev1412_release_channels_test;
 mod dev1425_unscoped_repair_through_hub_test;
+mod dev1460_release_through_hub_test;
 mod dev4_archive_test;
 mod dev503_harness_jobs_test;
 mod dev510_t3_session_test;

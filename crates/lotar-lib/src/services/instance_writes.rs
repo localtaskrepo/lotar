@@ -145,9 +145,15 @@ fn error_from(status: u16, message: String) -> LoTaRError {
 
 /// Send `body` to the running instance's `path` when one serves the folder
 /// at `root` and return its whole JSON answer; `None` when no instance
-/// answers, so the caller writes the files itself (DEV-1171).
+/// answers, so the caller writes the files itself (DEV-1171). A sprint or
+/// release change names the folder, whose records it changes, also on a hub
+/// (DEV-1460).
 pub fn send(root: &Path, project: Option<&str>, note: &dyn Fn(&str), path: &str, body: &serde_json::Value) -> Option<LoTaRResult<serde_json::Value>> {
-    instance_for(root, project, note).map(|instance| instance.post(path, body))
+    let instance = instance_for(root, project, note)?;
+    if path.starts_with("/api/sprints/") || path.starts_with("/api/releases/") {
+        return Some(instance.post(&with_folder(path, root), body));
+    }
+    Some(instance.post(path, body))
 }
 
 /// The `data` of the instance's answer to `body` at `path`, or what `local`
@@ -206,8 +212,9 @@ fn with_project(path: &str, project: Option<&str>) -> String {
     }
 }
 
-/// `?folder=<tasks_dir>`: a hub sends a change that names no ticket or
-/// project to the served folder at `tasks_dir`, not to its own (DEV-1425).
+/// `?folder=<tasks_dir>`: a hub sends an unscoped relationship repair and
+/// sprint and release changes to the served folder at `tasks_dir`, not to
+/// its own (DEV-1425, DEV-1460).
 pub(crate) fn with_folder(path: &str, tasks_dir: &Path) -> String {
     let folder = tasks_dir.canonicalize().unwrap_or_else(|_| tasks_dir.to_path_buf());
     let encoded: String = folder

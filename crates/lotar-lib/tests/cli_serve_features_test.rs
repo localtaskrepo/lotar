@@ -813,10 +813,11 @@ fn hub_exclusion_counts_for_a_folder_the_positive_filters_skip() {
     assert!(serve.stop().success());
 }
 
-/// `?folder=` routes only an unscoped relationship repair: sprints and
-/// releases created with it stay the hub's own (DEV-1425).
+/// `?folder=` sends sprint and release writes to that served folder's
+/// records, as the CLI there does; tickets of another folder are refused
+/// with or without it (DEV-1425, DEV-1460).
 #[test]
-fn hub_folder_selector_leaves_sprint_and_release_writes_on_the_hub() {
+fn hub_folder_selector_sends_sprint_and_release_writes_to_that_folder() {
     let (_temp, primary, second) = hub_workspace();
     let mut serve = spawn_serve(&primary, HUB_ARGS);
     let folder = second.join(".tasks").canonicalize().unwrap();
@@ -824,11 +825,24 @@ fn hub_folder_selector_leaves_sprint_and_release_writes_on_the_hub() {
     hub_json(&serve, "POST", &format!("/api/sprints/create{selector}"), Some(r#"{"label":"One"}"#), 200);
     hub_json(&serve, "POST", &format!("/api/releases/create{selector}"), Some(r#"{"version":"1.0.0"}"#), 200);
     for dir in ["@sprints", "@releases"] {
-        assert!(!second.join(".tasks").join(dir).exists(), "{dir} written in the served folder");
-        assert!(primary.join(".tasks").join(dir).read_dir().is_ok_and(|mut entries| entries.next().is_some()), "{dir} missing on the hub");
+        assert!(second.join(".tasks").join(dir).read_dir().is_ok_and(|mut entries| entries.next().is_some()), "{dir} missing in the served folder");
+        assert!(!primary.join(".tasks").join(dir).exists(), "{dir} written on the hub");
     }
+    let added = hub_json(&serve, "POST", &format!("/api/releases/add{selector}"), Some(r#"{"release":"1.0.0","tasks":["SECOND-1"]}"#), 200);
+    assert_eq!(added["data"]["modified"], serde_json::json!(["SECOND-1"]), "{added}");
+    let before = std::fs::read(second.join(".tasks/SECOND/1.yml")).unwrap();
+    for (route, payload) in [
+        (format!("/api/releases/add{selector}"), r#"{"release":"1.0.0","tasks":["FIRST-1","SECOND-1"]}"#),
+        (format!("/api/releases/add{selector}"), r#"{"release":"1.0.0","tasks":["FIRST-1"]}"#),
+        ("/api/releases/add".to_string(), r#"{"release":"1.0.0","tasks":["SECOND-1"]}"#),
+    ] {
+        let rejected = hub_json(&serve, "POST", &route, Some(payload), 400);
+        assert_eq!(rejected["error"]["code"], "CROSS_FOLDER", "{route} {payload}");
+    }
+    assert_eq!(std::fs::read(second.join(".tasks/SECOND/1.yml")).unwrap(), before);
+    assert!(!std::fs::read_to_string(primary.join(".tasks/FIRST/1.yml")).unwrap().contains("releases:"));
     let sprints = hub_json(&serve, "GET", "/api/sprints/list", None, 200);
-    assert_eq!(sprints["data"]["sprints"].as_array().map(Vec::len), Some(1), "{sprints}");
+    assert_eq!(sprints["data"]["total"], 0, "the hub lists its own sprints: {sprints}");
     assert!(serve.stop().success());
 }
 

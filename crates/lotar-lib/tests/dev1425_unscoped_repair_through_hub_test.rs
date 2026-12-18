@@ -11,7 +11,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
-fn lotar(dir: &Path, queue: &Path) -> Command {
+pub(crate) fn lotar(dir: &Path, queue: &Path) -> Command {
     let mut cmd = Command::new(common::lotar_bin());
     cmd.current_dir(dir)
         .env_remove("RUST_TEST_THREADS")
@@ -30,7 +30,7 @@ fn lotar(dir: &Path, queue: &Path) -> Command {
 }
 
 /// A running `lotar serve`, stopped on drop.
-struct Server(Child);
+pub(crate) struct Server(Child);
 
 impl Drop for Server {
     fn drop(&mut self) {
@@ -39,7 +39,7 @@ impl Drop for Server {
     }
 }
 
-fn serve(hub: &Path, queue: &Path) -> Server {
+pub(crate) fn serve(hub: &Path, queue: &Path) -> Server {
     let mut child = lotar(hub, queue).args(["serve", "--port", "0"]).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
     let stdout = child.stdout.take().unwrap();
     let (tx, rx) = mpsc::channel();
@@ -55,7 +55,7 @@ fn serve(hub: &Path, queue: &Path) -> Server {
     server
 }
 
-const NOTE: &str = "Writing through the running instance at";
+pub(crate) const NOTE: &str = "Writing through the running instance at";
 
 /// An unscoped repair preview in `dir`: its revision and the tasks it changes.
 fn preview(dir: &Path, queue: &Path) -> (String, Vec<String>) {

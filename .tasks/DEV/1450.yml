@@ -1,11 +1,11 @@
 title: 'npm 12 blocks fsevents'' install script: list it in allowScripts'
-status: Merging
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
+assignee: '@triage'
 created: 2026-12-18T11:05:08.098602+00:00
-modified: 2026-12-18T23:10:55.885551+00:00
+modified: 2026-12-19T00:04:16.568440+00:00
 effort: 3.88pt
 comments:
 - date: 2026-12-18T23:10:25.174966+00:00
@@ -48,6 +48,62 @@ comments:
     - Not rerun: `npm ci` (would rewrite `node_modules`) and `npm run lint`; the fix comment reports both passed
     - No UI change; no instruction/skill change, so no Predicts/Must-not-change lines needed
   job: job-20261218T231038.259Z-207
+- date: 2026-12-19T00:03:14.756982+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1450` is in `main`.
+
+    - Rebased `agent/DEV-1450` onto `main` (`fcfd39f12da0`): `89c15a4a9a02`
+    - Waited 2 min after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `89c15a4a9a02`: https://github.com/localtaskrepo/lotar/actions/runs/50413186472
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1450` onto `main` (`cfa090d56f6d`): `6b2b3778a241`
+    - The CI run passed on `89c15a4a9a02`, and the rebase onto `main` was clean: `6b2b3778a241` landed without a new run
+    - Fast-forwarded `main` to `6b2b3778a241`
+    - Amended the pending `.tasks` changes into the merged commit: `18bc731a2533`
+    - Pushed 3 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[npm:install-scripts]`
+  report:
+    commits:
+    - hash: 61c2131a7
+      what: DEV-1439 Uploading a byte-identical attachment under a new name drops that name, so reviewers count screenshots as missing
+    - hash: cfa090d56
+      what: 'DEV-1440 Fix and review jobs don''t run the existing tests their change breaks: 5 merges in 2 days stopped on CI'
+    - hash: 18bc731a2
+      what: 'DEV-1450 npm 12 blocks fsevents'' install script: list it in allowScripts'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50413186472, on `89c15a4a9a02` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50413186472, on `89c15a4a9a02` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50413186472, on `89c15a4a9a02` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-19T00:04:04.741036+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `18bc731a2`, `step lotar` at `18bc731a2`.'
+- date: 2026-12-19T00:04:05.405346+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab02db31690f7d8b0c2e86a8494a21e964391a523342957280a96d5664e5cd556
 description: |-
@@ -58,6 +114,8 @@ tags:
 - health
 - spare
 - small-diff
+- live-pending
+- triaged
 custom_fields:
   finding: npm:install-scripts
 history:
@@ -121,4 +179,43 @@ history:
   - field: tags
     old: health, spare, small-diff, review-passed
     new: health, spare, small-diff
+- at: 2026-12-19T00:03:16.072919+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, live-pending
+- at: 2026-12-19T00:04:05.863622+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-19T00:04:06.288971+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-19T00:04:06.720053+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-pending, triage-start
+- at: 2026-12-19T00:04:06.949038+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, spare, small-diff, live-pending, triage-start
+    new: health, spare, small-diff, live-pending
+- at: 2026-12-19T00:04:16.568440+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-pending, triaged
 fix_provider: claude
