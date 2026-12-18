@@ -15,3 +15,17 @@ export function overlayQuery(query: LocationQuery): Record<string, string> {
     }
     return kept
 }
+
+/**
+ * A page's filters from its URL, as `?status=HelpNeeded&assignee=@me` (DEV-1448):
+ * every key but the overlays and the page's own `skip` keys, first value of each.
+ */
+export function filtersFromQuery(query: LocationQuery, skip: readonly string[] = []): Record<string, string> {
+    const filters: Record<string, string> = {}
+    for (const [key, value] of Object.entries(query)) {
+        if (OVERLAY_QUERY_KEYS.has(key) || skip.includes(key)) continue
+        const first = Array.isArray(value) ? value[0] : value
+        filters[key] = first ?? ''
+    }
+    return filters
+}
