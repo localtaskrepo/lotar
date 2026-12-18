@@ -5,13 +5,14 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-18T23:03:41.135260+00:00
-modified: 2026-12-18T23:53:32.692873+00:00
+modified: 2026-12-19T00:00:46.232006+00:00
 effort: 2.22pt
 relationships:
   blocks:
   - DEV-1461
   - DEV-1439
   - DEV-1437
+  - DEV-1440
   related:
   - DEV-1426
   - DEV-1454
@@ -186,4 +187,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1437"]}'
+- at: 2026-12-19T00:00:46.232006+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1440"]}'
 fix_provider: claude
