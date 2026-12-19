@@ -1,11 +1,11 @@
 title: 'Budget planner in the queue worker: provider budgets, cost estimates, event-driven starts and a forecast'
-status: Reviewing
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@review'
+assignee: '@fix'
 created: 2026-12-18T21:43:24.466174+00:00
-modified: 2026-12-19T20:53:32.446360+00:00
+modified: 2026-12-19T20:55:48.322777+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -59,6 +59,22 @@ comments:
       reason: needs the merged build and the owner's config; DEV-1473 (Blocked, due 2026-12-23)
     next: Merge; then STD-1175 moves standards to agent.planner and DEV-1473 checks it live
   job: job-20261219T201932.601Z-72
+- date: 2026-12-19T20:55:31.079402+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    Reviewed `79e4bc5b0` (only commit on `agent/DEV-1457` over `main`). The model, admission, forecast, drift and docs match planner.ts and "Done when". Three problems block the merge:
+
+    1. **A bad planner entry quietly turns the planner off.** "Done when" (written by the fix agent) says: "A bad entry is refused at load with the key named". `AgentPlannerConfig` (`crates/lotar-core/src/config/types.rs:914`) uses `deny_unknown_fields`, so a typo or a wrong type makes the whole `agent.planner` map fail to parse, and the map is dropped. I reproduced it with the branch build in a scratch folder: with `reserv: 3` or `reserve: abc`, `lotar agent plan` prints "No budget planner is set up" and exits 0. Only `lotar config validate` reports "Invalid type for config field 'agent.planner'". `reserve: 150` is refused correctly. **Fix:** refuse these at load too: a config load error that names `agent.planner.<provider>.<key>`, as `validate_agent_planner` (`types.rs:957`) does for empty values. Add a test with a typo'd key.
+    2. **`lotar agent plan` without `--start` can start tickets, and so can any short-lived process.** `plan()` calls `provider_usage::readings()` (`budget_planner.rs:461`), which calls `refresh_codex()` (`provider_usage.rs:161`). A new Codex reading goes to `record()` and then `on_reading()` (`budget_planner.rs:373`), which starts a detached thread that runs `replan()` with apply on. That thread runs in any process: the read-only `plan`, `lotar usage`, the provider gate in CLI commands, `lotar serve`. Without the queue worker's `HOME`, it falls back to the instance root. A CLI process that exits mid-plan can leave a ticket's start tag removed but not re-added, or skip saving `planner.json`, so the ticket is started twice later. This happens with a real `agent.planner.codex` setting, and it contradicts "`lotar agent plan` (read only)" and the docs' "in the queue worker". **Fix:** re-plan on a reading only in the queue worker (`HOME` set; drop the instance-root fallback). A read-only plan must never apply. Add a test: `agent plan` with a codex planner and a new codex session file starts nothing.
+    3. **No screenshots for the UI change.** The diff changes a page (`view/pages/AutomationView.vue:148`, a new "Budget plan drifts" simulate option), and the fix comment says the change wasn't checked in a browser. The review rules need before/after screenshots of changed pages. **Fix:** attach them for the Automation page's simulate select (light/dark, 1920/1440/390).
+
+    Also noted:
+    - `--start` on `lotar agent plan` goes beyond what the ticket asked. The fix comment says so and the docs cover it. It's left to the owner, not blocking.
+    - Reran: `cargo nextest run -p lotar-agent --lib budget_planner` passed (11 tests). `cargo nextest run --test integration -E 'test(/dev1457|config_validation/)'` passed (31 tests). `worktree.ts create` passed.
+    - Not rerun: `npm run lint`, `npm run test:changed`. I didn't start the app, since the review blocks on (1) and (2).
+  job: job-20261219T205324.783Z-87
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe3ba821ae8f56322b25206ddc42480142fe270bcc08baeec04a4127991f21e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36242a21dda672c0e2f2b3e7b52974cb13a7504be246548160af640ed5b08778
@@ -99,6 +115,7 @@ description: |-
   - [ ] A standards ticket retires planner.ts in favour of `agent.planner` (settings and order only kept there), and a Blocked live-check ticket for the check above.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-18T21:43:25.265266+00:00
   actor: claude
@@ -156,4 +173,25 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36242a21dda672c0e2f2b3e7b52974cb13a7504be246548160af640ed5b08778
+- at: 2026-12-19T20:55:31.323279+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-19T20:55:41.956049+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-19T20:55:48.322777+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
 fix_provider: claude

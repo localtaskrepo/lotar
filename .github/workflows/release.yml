@@ -730,6 +730,7 @@ jobs:
         run: node scripts/npm-packages.mjs --tag "$TAG" --archives downloads --out npm-dist
 
       - name: Publish packages
+        id: publish
         if: ${{ steps.channel.outputs.move == 'true' }}
         shell: bash
         run: |
@@ -744,13 +745,15 @@ jobs:
                 continue
               fi
               (cd "$dir" && npm publish --access public --provenance --tag "$dist_tag")
+              echo "published=true" >> "$GITHUB_OUTPUT"
             done
 
       # The registry's metadata lags a publish by up to minutes. The next run's
       # check reads it, so this job keeps the channel's concurrency slot until
-      # `next` shows its own version (DEV-1412).
+      # `next` shows its own version (DEV-1412). A rerun that publishes nothing
+      # skips it: `latest` stays on a newer stable after an older one's rerun (DEV-1436).
       - name: Wait until the registry shows the dist-tag
-        if: ${{ steps.channel.outputs.move == 'true' }}
+        if: ${{ steps.publish.outputs.published == 'true' }}
         shell: bash
         run: |
           set -euo pipefail

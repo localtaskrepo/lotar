@@ -413,6 +413,79 @@ test('only a next build newer than the published one moves npm, Docker and Homeb
 });
 
 test(
+    'npm waits for its dist-tag only after publishing; a rerun of an older stable passes (DEV-1436)',
+    { skip: process.platform === 'win32' && 'runs the workflow steps with bash' },
+    () => {
+        const jobSteps = workflow.jobs['publish-npm'].steps;
+        const publish = jobSteps.find((step) => step.name === 'Publish packages');
+        const wait = jobSteps.find((step) => step.name === 'Wait until the registry shows the dist-tag');
+        assert.equal(wait.if, `\${{ steps.publish.outputs.published == 'true' }}`);
+        assert.equal(publish.id, 'publish');
+        const dir = mkdtempSync(path.join(os.tmpdir(), 'lotar-npm-publish-'));
+        try {
+            const bin = path.join(dir, 'bin');
+            mkdirSync(bin);
+            // `npm view <name>@<version>` succeeds for versions in $PUBLISHED; `npm view <pkg>@<tag>`
+            // prints $SHOWN; `npm publish` is logged.
+            writeFileSync(
+                path.join(bin, 'npm'),
+                [
+                    '#!/bin/sh',
+                    'if [ "$1" = publish ]; then echo "publish $PWD" >> "$LOG"; exit 0; fi',
+                    'case "$2" in',
+                    '  *@latest|*@next) echo "$SHOWN" ;;',
+                    '  *) for v in $PUBLISHED; do [ "$2" = "$v" ] && { echo ok; exit 0; }; done; exit 1 ;;',
+                    'esac',
+                ].join('\n'),
+                { mode: 0o755 },
+            );
+            const runStep = (step, env) =>
+                spawnSync('bash', ['-c', step.run], {
+                    cwd: dir,
+                    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG: path.join(dir, 'log'), ...env },
+                    encoding: 'utf8',
+                });
+            const order = (version, tag) =>
+                writeFileSync(
+                    path.join(dir, 'npm-dist', 'publish-order.json'),
+                    JSON.stringify({
+                        version,
+                        distTag: tag,
+                        packages: [
+                            { name: '@localtaskrepo/lotar-linux-x64', dir: 'linux' },
+                            { name: '@localtaskrepo/lotar', dir: 'main' },
+                        ],
+                    }),
+                );
+            for (const sub of ['npm-dist', 'linux', 'main']) mkdirSync(path.join(dir, sub));
+
+            // Rerun of 0.17.0 after 0.18.0: nothing to publish, `latest` stays 0.18.0, no wait.
+            order('0.17.0', 'latest');
+            const rerunOut = path.join(dir, 'rerun.out');
+            const rerun = runStep(publish, {
+                GITHUB_OUTPUT: rerunOut,
+                PUBLISHED: '@localtaskrepo/lotar-linux-x64@0.17.0 @localtaskrepo/lotar@0.17.0',
+                SHOWN: '0.18.0',
+            });
+            assert.equal(rerun.status, 0, rerun.stderr);
+            assert.doesNotMatch(readFileSync(rerunOut, { encoding: 'utf8', flag: 'a+' }), /published=true/);
+
+            // A new next build publishes, then waits until `next` shows it.
+            order('0.19.0-next.3', 'next');
+            const nextOut = path.join(dir, 'next.out');
+            const next = runStep(publish, { GITHUB_OUTPUT: nextOut, PUBLISHED: '', SHOWN: '0.19.0-next.2' });
+            assert.equal(next.status, 0, next.stderr);
+            assert.match(readFileSync(nextOut, 'utf8'), /^published=true$/m);
+            assert.equal(readFileSync(path.join(dir, 'log'), 'utf8').trim().split('\n').length, 2);
+            const waited = runStep(wait, { SHOWN: '0.19.0-next.3' });
+            assert.equal(waited.status, 0, waited.stderr);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    },
+);
+
+test(
     'the Docker channel matches the npm dist-tag for stable and prerelease tags',
     { skip: process.platform === 'win32' && 'runs the workflow step with a POSIX shell' },
     () => {

@@ -1,14 +1,17 @@
 title: 'Insights: due today missing, server-day due buckets, created 0, and add waiting, net flow, flow efficiency, reopen and WontDo rates'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-19T19:28:05.398530+00:00
-modified: 2026-12-19T19:28:15.030995+00:00
+modified: 2026-12-19T20:56:21.469413+00:00
 effort: 3.88pt
 relationships:
   depends_on:
   - DEV-1466
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A976a1326cd6adae9b664a8b22b363e7fbdcfca4a2c26964f65853eaf416479d8
 description: |-
   Found in a review of the Insights pages on 2026-12-19. These are smaller fixes plus insights worth adding.
 
@@ -25,8 +28,17 @@ description: |-
   - Reopen rate and WontDo rate as shares of closed tickets.
 
   ## Done when
-  - [ ] The fixes above, each with a test.
-  - [ ] The new insights are on the page, built on the waiting statuses from the status and attribution ticket.
+  - [ ] My Work: a ticket due today counts in "Due in the next 7 days" (today through 7 days out, caption "From today"); Overdue stays before today. UI unit test.
+  - [ ] Open rows' `due_bucket` is computed from the request's `tz` (default the server's zone): a date-only due is its calendar day, a timestamp due its day in `tz`, against today in `tz`. `server_day_end` becomes `day_end`: when today ends in `tz`, the page reloads then. Rust test with a zone whose day differs from UTC.
+  - [ ] An open row whose `created` doesn't parse has `created: null`; Quality's "Oldest open bugs" shows "—" for its age and sorts it last. Rust and UI tests.
+  - [ ] "Time to clear open work" leaves waiting tickets out (owner: "leave waiting tickets out" was one of the two options); its caption says how many waiting tickets it left out. UI test.
+  - [ ] Waiting: open rows carry `waiting_since` (the last move into a waiting status from a non-waiting one, or creation when created waiting); Delivery's Waiting tile shows the median wait, and a "Longest waiting" table lists status, assignee and time waiting. Rust test.
+  - [ ] Net flow: Overview shows a "Net flow" tile (period created minus completed; above 0 the open work grows) and the Created vs completed table gains a Net flow row per bucket. UI test.
+  - [ ] Flow efficiency: `flow_efficiency` per period = summed time in active statuses (not starting, waiting or done) over summed lead time of the completed tickets, null without any; Delivery tile with the previous-period delta. Rust test.
+  - [ ] Reopen rate and WontDo rate: shares of closed tickets (completed + won't do) in the period, "—" with none closed; shown on Quality's Reopened tile and Overview's Won't do tile. UI test.
+  - [ ] api_types.rs, view/api/types.ts, docs/openapi.json and docs/help (serve.md, api-quick-reference.md) agree.
+tags:
+- spare
 history:
 - at: 2026-12-19T19:28:06.195097+00:00
   actor: claude
@@ -38,3 +50,30 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1466"]}'
+- at: 2026-12-19T20:54:34.093486+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T20:54:34.215835+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T20:54:38.301871+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:54:39.214682+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A976a1326cd6adae9b664a8b22b363e7fbdcfca4a2c26964f65853eaf416479d8
+- at: 2026-12-19T20:56:21.469413+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +9 -2 lines

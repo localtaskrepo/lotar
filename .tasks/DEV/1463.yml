@@ -1,11 +1,10 @@
 title: 'Refusal rules don''t check a new ticket: lotar add --status Done skips required fields'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-19T15:18:28.875572+00:00
-modified: 2026-12-19T20:41:37.687836+00:00
+modified: 2026-12-19T20:56:49.564350+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -13,6 +12,7 @@ relationships:
   related:
   - DEV-296
   - DEV-955
+  - DEV-1410
 comments:
 - date: 2026-12-19T15:29:07.171403+00:00
   author: claude
@@ -62,9 +62,56 @@ comments:
     - `node ~/Development/standards/scripts/worktree.ts create` ran fine. Not run: full `npm run lint`, `test:changed` and smoke. The merge runs them; the change touches no UI files.
     - No stray files and nothing only the owner decides. No minor findings filed.
   job: job-20261219T203425.625Z-8
+- date: 2026-12-19T20:54:37.751677+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1463` is in `main`.
+
+    - Rebased `agent/DEV-1463` onto `main` (`f45c3fa41190`): `898481202f2b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `898481202f2b`: https://github.com/localtaskrepo/lotar/actions/runs/50537291656
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1463` onto `main` (`72b7bd79cf16`): `b91a9fdfc1bb`
+    - The CI run passed on `898481202f2b`, and the rebase onto `main` was clean: `b91a9fdfc1bb` landed without a new run
+    - Fast-forwarded `main` to `b91a9fdfc1bb`
+    - Amended the pending `.tasks` changes into the merged commit: `9ed029a3b30e`
+    - Pushed 5 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7d22ebc6e
+      what: 'DEV-1415 Release skill: release harnessmux before a stable, lotar uses it from git between (HARN-98)'
+    - hash: a4655c768
+      what: 'DEV-1435 Release skill: the 24-hour soak check finds no lotar service (pgrep -f ''lotar serve'' misses ''lotar --tasks-dir … serve'')'
+    - hash: 686fb4584
+      what: 'DEV-1466 Insights: in progress counts Blocked tickets, cycle start, completions credited to assignee, bots as people, time in status and WontDo'
+    - hash: 72b7bd79c
+      what: DEV-1432 Release guide opens the next release ticket Todo on mallox, so repo health lists it as parked
+    - hash: 9ed029a3b
+      what: 'DEV-1463 Refusal rules don''t check a new ticket: lotar add --status Done skips required fields'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50537291656, on `898481202f2b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50537291656, on `898481202f2b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50537291656, on `898481202f2b` before a clean rebase'
+- date: 2026-12-19T20:56:42.896976+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 9ed029a3b30ea93314c0afb6f38395b8b2e97534
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6a426e7cba37803ce4ae5fdfe21de3be9efea579489798ac66ff23e4f785caf
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2714a3b8c9faa274e302f8f079cc7bccce807fc1f69935e1ca80089141b0a3a3
+releases:
+- 21
 description: |-
   Found in DEV-296: `updating` rules with `refuse` run in `TaskService::update` only. `TaskService::create_with` (`crates/lotar-tasks/src/services/task_service.rs`) never asks `prepare_update_check`, so `lotar add --type Change --status Done` (or REST/MCP create) makes a Done Change ticket without `rollback`/`validation`, and a ticket created Done with tag `live-pending` skips DEV-955's live-step rule.
 
@@ -77,7 +124,6 @@ description: |-
   - [ ] `docs/help/automation.md` drops the "not its creation" note; a test in `crates/lotar-lib/tests/dev296_required_fields_test.rs` covers the create.
 tags:
 - spare
-- job-paused
 history:
 - at: 2026-12-19T15:18:30.256021+00:00
   actor: claude
@@ -170,4 +216,43 @@ history:
   - field: tags
     old: spare, job-paused, review-passed
     new: spare, job-paused
+- at: 2026-12-19T20:54:38.842874+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-19T20:56:42.422805+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:56:43.041583+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:56:43.453967+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-19T20:56:44.544956+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T20:56:49.157588+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T20:56:49.564350+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude
