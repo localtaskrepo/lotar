@@ -1,11 +1,10 @@
 title: lotar serve ignores a second Ctrl+C or SIGTERM while it hands its jobs back on a stop signal
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-18T21:16:27.295802+00:00
-modified: 2026-12-19T20:18:21.742320+00:00
+modified: 2026-12-19T20:31:41.287622+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1454
   - DEV-1464
   - DEV-1466
+  - DEV-1410
 comments:
 - date: 2026-12-19T20:08:07.287046+00:00
   author: claude
@@ -55,8 +55,51 @@ comments:
     - `worktree.ts create` ran. No stray files. Recent main commits to the touched files don't affect the fix.
     - No findings and no tickets filed. Not covered here and not asked for: serve still accepts HTTP requests while it hands its jobs back.
   job: job-20261219T200826.450Z-51
+- date: 2026-12-19T20:30:56.925216+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1455` is in `main`.
+
+    - Rebased `agent/DEV-1455` onto `main` (`ebcb494731df`): `3ce885e0ec85`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `3ce885e0ec85`: https://github.com/localtaskrepo/lotar/actions/runs/50534944373
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1455` onto `main` (`683717d60f40`): `340a35812db3`
+    - The CI run passed on `3ce885e0ec85`, and the rebase onto `main` was clean: `340a35812db3` landed without a new run
+    - Fast-forwarded `main` to `340a35812db3`
+    - Amended the pending `.tasks` changes into the merged commit: `f45c3fa41190`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: f29e44a25
+      what: 'DEV-1469 lotar-next shows a release version: web UI says v0.17.0, --version doesn''t say prerelease'
+    - hash: 683717d60
+      what: DEV-1461 openapi.json doesn't describe the ?folder= selector on sprint and release writes (DEV-1460)
+    - hash: f45c3fa41
+      what: DEV-1455 lotar serve ignores a second Ctrl+C or SIGTERM while it hands its jobs back on a stop signal
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50534944373, on `3ce885e0ec85` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50534944373, on `3ce885e0ec85` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50534944373, on `3ce885e0ec85` before a clean rebase'
+- date: 2026-12-19T20:31:28.838822+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: f45c3fa41190ec3ff1962bd38e9c3c0da238d257
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc4d40f71298cab082a8486f200def4ebc55284f69be6c88c89051e73a2b82e9
+releases:
+- 21
 description: |-
   Found in the DEV-1454 review. `hand_jobs_back_on_termination` (`crates/lotar-agent/src/services/agent_job_service/api.rs`) keeps its handler installed until `leave_jobs_for_exit` is done. That function waits for `JOB_REGISTRY` and the agent queue file lock, which took minutes under load (DEV-1316). Meanwhile a second Ctrl+C or SIGTERM does nothing, and the server keeps accepting HTTP requests.
 
@@ -137,5 +180,44 @@ history:
     new: '@merge'
   - field: tags
     old: health, spare, review-passed
+    new: health, spare
+- at: 2026-12-19T20:30:57.774691+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-19T20:31:28.377046+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:31:29.071103+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:31:29.554546+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-19T20:31:30.403580+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T20:31:38.561858+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T20:31:41.287622+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
     new: health, spare
 fix_provider: claude

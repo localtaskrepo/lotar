@@ -1,11 +1,10 @@
 title: openapi.json doesn't describe the ?folder= selector on sprint and release writes (DEV-1460)
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-18T23:17:44.773326+00:00
-modified: 2026-12-19T20:30:14.598963+00:00
+modified: 2026-12-19T20:32:32.070698+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -15,6 +14,7 @@ relationships:
   - DEV-1470
   - DEV-1464
   - DEV-1255
+  - DEV-1466
 comments:
 - date: 2026-12-19T20:09:46.995061+00:00
   author: claude
@@ -85,6 +85,9 @@ comments:
     - command: npm run -s smoke
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50534932857, on `d6e8b924df6f` before a clean rebase'
+- date: 2026-12-19T20:31:42.907102+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0e503afc1e9cda06159fce5dfaa6aa6dec192bf79d98e481834aa05be33432e
 description: |-
@@ -96,7 +99,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 history:
 - at: 2026-12-18T23:17:45.354017+00:00
   actor: claude
@@ -183,4 +185,32 @@ history:
   - field: tags
     old: health, spare
     new: health, spare, live-pending
+- at: 2026-12-19T20:31:43.323795+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-19T20:31:44.924694+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T20:31:50.128789+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T20:31:50.493936+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
+- at: 2026-12-19T20:32:32.070698+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1466"]}'
 fix_provider: claude

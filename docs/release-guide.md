@@ -93,6 +93,14 @@ Two channels, so a fix reaches this Mac within the hour and users once a week (o
   `gh workflow run ci.yml --ref release/X.Y`, and tag the branch's head once that run is green.
   Main keeps its version.
 
+harnessmux, lotar's agent runner, has its own releases, made only when a lotar stable needs a change
+from its main (owner 2026-12-15, "Rule + harnessmux ticket", HARN-98). Between stables, main and the
+next builds may take it from git: a `[patch.crates-io]` entry in the root `Cargo.toml`,
+`harnessmux = { git = "https://github.com/localtaskrepo/harnessmux", rev = "<sha>" }`, with that URL
+in `deny.toml`'s `allow-git` in the same commit (`unknown-git = "deny"` fails CI's `cargo deny check`
+without it; left in without a patch it only warns). Next builds don't publish to crates.io, so the
+patch never ships there. Before a stable, the release skill releases harnessmux and puts the crates.io version back.
+
 This Mac runs `lotar-next`. It conflicts with `lotar` (both install the `lotar` binary), so
 switching is `brew uninstall lotar && brew install lotar-next`. The lotar services' `binary`
 (local `mac/lotar-services/projects.json`) names `/opt/homebrew/bin/lotar`, which follows whichever

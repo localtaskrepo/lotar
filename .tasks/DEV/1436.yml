@@ -1,11 +1,11 @@
 title: Historical stable release reruns fail waiting for npm latest
-status: Reviewing
+status: Merging
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@review'
+assignee: '@merge'
 created: 2026-12-17T18:46:36.722482+00:00
-modified: 2026-12-19T20:26:48.364795+00:00
+modified: 2026-12-19T20:32:22.464454+00:00
 relationships:
   depends_on:
   - DEV-1412
@@ -36,6 +36,20 @@ comments:
       reason: no UI or smoke-reachable change (workflow + script test only)
     next: Review, then merge
   job: job-20261219T202016.786Z-75
+- date: 2026-12-19T20:32:16.919203+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `1b4ae1593` (only commit on `main..HEAD`): `.github/workflows/release.yml` (`Publish packages` gets `id: publish` and writes `published=true` after each `npm publish`; the wait runs only on that), plus a test in `scripts/tests/release-page.test.mjs`
+    - Done when 1: a rerun of `0.17.0` where everything is already published writes no output, so the wait is skipped and `latest` can stay on `0.18.0`
+    - Done when 2: a real `next` publish sets `published=true`, and the wait still polls until `next` shows the version
+    - `$GITHUB_OUTPUT` is a file, so the write inside the piped `while` subshell still reaches it. Platform packages publish first and `set -e` stops on a failure, so a partial rerun always publishes the main package too, and the wait then sees its own version
+    - `node --test scripts/tests/release-page.test.mjs`: 22/22 pass. The DEV-1436 test fails on main's `release.yml` (checked in a scratch worktree, since removed)
+    - `actionlint` is clean, and `prettier --check` / `oxlint` pass on the test file. Prettier flags `release.yml`, but it flags main's copy the same way and YAML is outside `fmt:js`
+    - `worktree.ts create` ran. No UI change, no owner decision touched, no stray files
+    - Not rerun: full suites (the merge runs them)
+  job: job-20261219T203137.298Z-2
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66574637c36ee7acd29732e5b2955a3801c7ab1bf08cb4b2a28363ed44ef29e5
 description: |-
@@ -49,6 +63,7 @@ description: |-
   - [ ] An actual next-channel npm publish still waits for registry propagation before releasing its concurrency slot.
 tags:
 - spare
+- job-paused
 custom_fields:
   finding: release:npm-historical-rerun
 history:
@@ -89,4 +104,28 @@ history:
   - field: assignee
     old: '@fix'
     new: '@review'
+- at: 2026-12-19T20:31:31.553149+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, job-paused
+- at: 2026-12-19T20:32:22.265051+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, job-paused, review-passed
+- at: 2026-12-19T20:32:22.464454+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, job-paused, review-passed
+    new: spare, job-paused
 fix_provider: claude

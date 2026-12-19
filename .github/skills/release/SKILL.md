@@ -13,6 +13,16 @@ main's `Cargo.toml` already carries X.Y.Z, and `next.yml` has tagged green main 
 That decision is the OK for the minor bump each stable makes; nothing is built for the
 promotion that did not already run as a next build.
 
+0. **harnessmux from crates.io**: between stables, main may take harnessmux from git, a
+   `[patch.crates-io]` harnessmux entry with a `rev` in the root `Cargo.toml` (owner 2026-12-15,
+   "Rule + harnessmux ticket", HARN-98); a stable ships only crates.io versions. With that entry,
+   release harnessmux first, without asking (owner 2026-11-22, STD-311): at the `rev`, as its
+   AGENTS.md Release line says. Once its Release run is green and crates.io lists the version,
+   set `harnessmux = "X.Y.Z"` under `[workspace.dependencies]`, drop the patch and its
+   `deny.toml` `allow-git` entry, `cargo build` (updates `Cargo.lock`), and commit on the
+   release ticket's branch; its merge lands it on main. The stable then promotes a next build
+   holding that commit, so step 1's 24 hours start with it. A harnessmux
+   release that fails: the lotar stable waits; comment the failing job.
 1. **Pick the build**: the `vX.Y.Z-next.N` serving on this Mac now, if it has served for 24 hours
    without a break and without a new finding. Only the running process proves an unbroken
    stretch: a log line shows when a build started, not when it stopped, so a build no longer
@@ -24,7 +34,9 @@ promotion that did not already run as a next build.
    process has run. Every one must show 24 hours or more (`1-00:00:00`); any restart, also of
    the same build, starts the count again. Quote the line and the `ps` output in the comment.
    `lotar list --tag health` shows the findings filed since it started; one against the build
-   rules it out. None qualifies (a new next build replaces it every few hours on busy days):
+   rules it out, and so does a `[patch.crates-io]` entry in its `Cargo.toml`
+   (`git show <commit>:Cargo.toml`, step 0). None qualifies (a new next build replaces it every
+   few hours on busy days):
    `brew pin lotar-next` keeps the running build, comment why and wait a day;
    `brew unpin lotar-next` once the tag is pushed (step 3) or the build is ruled out.
 2. **What it ships**: `lotar release show X.Y.Z` lists the record; add the tickets merged since

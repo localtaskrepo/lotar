@@ -5,11 +5,12 @@ type: Bug
 reporter: claude
 assignee: '@review'
 created: 2026-12-19T20:05:52.758479+00:00
-modified: 2026-12-19T20:24:45.654798+00:00
+modified: 2026-12-19T20:32:32.071703+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1415
+  - DEV-1466
 comments:
 - date: 2026-12-19T20:12:19.174292+00:00
   author: claude
@@ -213,4 +214,9 @@ history:
   - field: status
     old: Reviewing
     new: Done
+- at: 2026-12-19T20:32:32.071703+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1466"]}'
 fix_provider: claude
