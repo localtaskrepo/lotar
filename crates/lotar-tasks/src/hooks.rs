@@ -20,11 +20,11 @@ use std::sync::OnceLock;
 /// An update's check, prepared before the task locks (DEV-955).
 pub trait UpdateCheck {
     /// The update would turn the task into the second DTO
-    /// `before_and_after` builds: `Err` when an automation rule refuses it,
-    /// before anything is saved. Runs under the locks, without git: when a
-    /// rule's answer depends on git (DEV-1112), it fails and
-    /// [`Self::ask_git`] says so.
-    fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (TaskDTO, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()>;
+    /// `before_and_after` builds (the first is `None` for a new ticket,
+    /// DEV-1463): `Err` when an automation rule refuses it, before anything
+    /// is saved. Runs under the locks, without git: when a rule's answer
+    /// depends on git (DEV-1112), it fails and [`Self::ask_git`] says so.
+    fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (Option<TaskDTO>, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()>;
     /// After `check` failed, outside the locks: ask git what the check
     /// needed and return `true`, so the update tries again; `false` when
     /// the failure didn't come from that.
@@ -91,6 +91,9 @@ pub trait TaskHooks: Sync {
     /// are taken (DEV-955): what it needs from git it finds out now, as git
     /// must not run under them (DEV-815). `None`: nothing can refuse it.
     fn prepare_update_check(&self, storage: &Storage, task_id: &str) -> Option<Box<dyn UpdateCheck>>;
+    /// [`Self::prepare_update_check`] for a new ticket in `project`
+    /// (DEV-1463): it has no work yet, so the check never asks git.
+    fn prepare_create_check(&self, storage: &Storage, project: &str) -> Option<Box<dyn UpdateCheck>>;
     /// A task was created (`previous` is `None`) or updated: run automation.
     fn task_saved(&self, storage: &mut Storage, previous: Option<&TaskDTO>, task: &TaskDTO, config: &ResolvedConfig);
     /// A comment was added: fire `on.commented`.
@@ -125,6 +128,9 @@ struct NoHooks;
 
 impl TaskHooks for NoHooks {
     fn prepare_update_check(&self, _: &Storage, _: &str) -> Option<Box<dyn UpdateCheck>> {
+        None
+    }
+    fn prepare_create_check(&self, _: &Storage, _: &str) -> Option<Box<dyn UpdateCheck>> {
         None
     }
     fn task_saved(&self, _: &mut Storage, _: Option<&TaskDTO>, _: &TaskDTO, _: &ResolvedConfig) {}

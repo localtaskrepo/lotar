@@ -1,19 +1,67 @@
 title: 'Budget planner in the queue worker: provider budgets, cost estimates, event-driven starts and a forecast'
-status: InProgress
+status: Reviewing
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-18T21:43:24.466174+00:00
-modified: 2026-12-19T20:22:39.931316+00:00
+modified: 2026-12-19T20:53:32.446360+00:00
 effort: 3.88pt
 relationships:
   depends_on:
   - DEV-1456
+  blocks:
+  - DEV-1473
   related:
   - standards:STD-1099
+  - DEV-1455
+  - DEV-1461
+  - DEV-1466
+comments:
+- date: 2026-12-19T20:53:07.931398+00:00
+  author: claude
+  text: |-
+    The budget planner is in lotar: `agent.planner.<provider>` in the global config, plans on job ends and changed usage readings, `lotar agent plan` shows the plan and forecast, `plan_drift` rules fire on drift.
+
+    - Model as planner.ts: budget end, rate, background, $ per 1% fitted from the window's readings (5 points, else last window), cost factor from done planner tickets, flight from last week's fix tickets, 6 h pace, holds; strict-order admission, first start always goes. New module crates/lotar-agent/src/services/budget_planner.rs, state in `planner.json` next to the queue file, one plan at a time per machine (file lock) and in-process re-plan when a trigger lands during a plan.
+    - Starts go through the normal task update (tag removed and re-added, assign), so start-gate rules run; a failed start reports `automation_failed`, shows in the plan and stops further starts. A ticket the planner started is never started again (its pipeline owns it).
+    - Beyond the spec: `lotar agent plan --start` plans and starts by hand, since nothing runs on a timer (with nothing running and no reading change, nothing starts).
+    - Left out: planner.ts's restart of stranded tickets (standards-specific, noted on STD-1175).
+    - Config: `eligible` and `start` missing or empty are refused at load naming the key; a wrongly typed value (e.g. `reserve: abc`) is, like every other setting, dropped at runtime and reported by `lotar config validate`.
+    - UI: the rule editor knows `plan_drift` (label, simulate option, `plan.*` variables); one `<option>` on AutomationView.vue, covered by the existing UI unit and smoke specs in test:changed, not checked by hand in a browser. No `ui` tag added for that.
+    - Follow-ups: [STD-1175](https://standards.pyxzl.net/task/STD-1175) retires planner.ts; [DEV-1473](https://lotar.pyxzl.net/task/DEV-1473) is the live check.
+    - Main moved (DEV-1466, DEV-1455, DEV-1461 touch shared files, all landed); `git merge-tree` against main is clean.
+
+    New automation event plan_drift (STD-390):
+    Predicts: one plan_drift rule run per provider, window and direction, on the next waiting ticket, when the projected use at the reset leaves the band.
+    Must not change: other events' rules, starts, running jobs (drift stops nothing).
+    Check on: DEV-1473, 2026-12-23.
+
+    Guidance: no durable finding.
+  report:
+    commits:
+    - hash: 79e4bc5b0
+      what: budget planner (agent.planner), lotar agent plan, plan_drift event, docs and tests
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-agent --lib
+      result: passed
+      reason: 924 tests, incl. 11 planner model tests
+    - command: cargo nextest run --test integration -E 'test(/automation|config|usage|dev1457|agent_plan/)'
+      result: passed
+      reason: 500 tests, incl. 3 new dev1457 CLI tests
+    - command: npm run test:changed
+      result: passed
+      reason: 26 files, 122 tests
+    - command: live check on the Mac's queue worker
+      result: not_run
+      reason: needs the merged build and the owner's config; DEV-1473 (Blocked, due 2026-12-23)
+    next: Merge; then STD-1175 moves standards to agent.planner and DEV-1473 checks it live
+  job: job-20261219T201932.601Z-72
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe3ba821ae8f56322b25206ddc42480142fe270bcc08baeec04a4127991f21e
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36242a21dda672c0e2f2b3e7b52974cb13a7504be246548160af640ed5b08778
 description: |-
   Owner 2026-12-18 (standards STD-1099): "Yeah I like that design. Let's switch to that and then iterate on it ... Consider if any other processes can make use of this functionality AMD if it makes sense to generalize the implementation"; the generic planner belongs in lotar (owner 2026-12-02: separate lotar functionality from what's specific to the swarm).
 
@@ -84,3 +132,28 @@ history:
   changes:
   - field: description
     new: +19 -6 lines
+- at: 2026-12-19T20:52:48.365132+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1473"]}'
+- at: 2026-12-19T20:53:08.349108+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1455","DEV-1461","DEV-1466"]}'
+- at: 2026-12-19T20:53:24.613324+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-19T20:53:32.446360+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36242a21dda672c0e2f2b3e7b52974cb13a7504be246548160af640ed5b08778
+fix_provider: claude

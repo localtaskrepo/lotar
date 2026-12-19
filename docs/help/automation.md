@@ -283,7 +283,7 @@ Actions define what happens at different points in the automation lifecycle:
 
 - `created`: when the task is created
 - `updated`: when the task changes
-- `updating`: before a change is saved; its only action is `refuse` (see [Refusing a change](#refusing-a-change))
+- `updating`: before a change or a new ticket is saved; its only action is `refuse` (see [Refusing a change](#refusing-a-change))
 - `assigned`: when the task's assignee changes
 - `commented`: when a comment is added to the task
 - `sprint_changed`: when the task's sprint memberships change
@@ -614,7 +614,7 @@ automation:
 
 ## Refusing a change
 
-An `updating` rule runs before a change is saved. When it matches, `refuse` turns the change down: nothing is saved, and the caller gets the rule's text with its name, such as `DEV-12's work isn't on main yet (automation rule 'Work on main first')`. Every change goes through it: the CLI, the web UI, REST, MCP, a rule's own `set`, and the status an agent job ends with. Its conditions see the change like an `updated` rule does: `status: Done` matches a change to Done, and `${{previous.*}}` is the ticket before it. A refusal rule takes no other action, and `refuse` works on no other hook; saving the rules or `lotar config validate` says so.
+An `updating` rule runs before a change is saved. When it matches, `refuse` turns the change down: nothing is saved, and the caller gets the rule's text with its name, such as `DEV-12's work isn't on main yet (automation rule 'Work on main first')`. Every change goes through it: the CLI, the web UI, REST, MCP, a rule's own `set`, and the status an agent job ends with. Its conditions see the change like an `updated` rule does: `status: Done` matches a change to Done, and `${{previous.*}}` is the ticket before it. A new ticket goes through it too (`lotar add`, the web UI, REST, MCP, a finding report): every field it is created with counts as changed, so `lotar add --status Done` matches `status: Done`, `${{previous.*}}` is empty, and `${{ticket.id}}` is the ID the ticket would get; a refused ticket isn't created and its ID stays free. A new ticket has no work yet, so `work: { landed: true }` matches it. A refusal rule takes no other action, and `refuse` works on no other hook; saving the rules or `lotar config validate` says so.
 
 A person's change (CLI, web UI, REST, MCP) that is refused gets the error back and leaves nothing on the ticket. A change automation made (a rule's `set`, a job's end rules, the status and assignee an agent job ends with) has no one to tell, so the ticket keeps its status and gets an `automation` comment that names the change, the rule and its text: `Automation couldn't set status to Done: DEV-12's work isn't on main yet (automation rule 'Work on main first')`. At a job's end the comment names the job (`Automation couldn't set status to Done at the end of job job-…: …`), so every job whose end is refused says so on the ticket. The refusal also goes to stderr and into an `automation_failed` event, as other failed actions do. A refusal is final: the job's end rules aren't tried again, and the same comment repeats at most once a day (a rule's `set`, or the same job end processed again). A comment that can't be written goes to stderr and the event only.
 
@@ -666,7 +666,7 @@ automation:
           refuse: "Fill validation before closing ${{ticket.id}}"
 ```
 
-Refusal rules check changes to a ticket, not its creation: `lotar add --type Change --status Done` creates the ticket without the fields.
+A new ticket is checked too: `lotar add "Move DNS" --type Change --status Done` is refused until it also gets `--field rollback=… --field validation=…`.
 
 `lotar automation simulate` and **Run now** don't run refusal rules; `lotar automation run` doesn't either, but the changes it makes are checked like any other.
 

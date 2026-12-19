@@ -742,11 +742,14 @@ impl TaskService {
         if !desired_set.is_empty() {
             Self::warm_sprint_moves(storage, &cache, None);
         }
+        // Automation's refusal rules, read before the locks (DEV-1463).
+        let create_check = crate::hooks::get().prepare_create_check(storage, &project);
         let (id, config, config_populated, counterparts) = crate::services::relationships::with_cache(&cache, |cache| {
             let relationship_context = if t.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
             let mut txn = crate::services::relationships::begin_create(&storage.root_path, &project, &t.relationships)?;
             let (id, config, config_populated) =
                 Self::stage_create(&mut txn, storage, &project_path, &config_path, &project, &t, &desired_set, config.clone(), cache)?;
+            Self::check_create(storage, create_check.as_deref(), &id, &t, &config)?;
             let counterparts = crate::services::relationships::stage_task_change(
                 &mut txn,
                 storage,
@@ -778,6 +781,19 @@ impl TaskService {
         // Re-fetch after automation may have mutated the task
         let dto = Self::get(storage, &id, Some(&project)).unwrap_or(dto);
         Ok(dto)
+    }
+
+    /// Automation may refuse a new ticket before it is saved, as it may an
+    /// update (DEV-1463): `id` is the ID the ticket gets.
+    fn check_create(storage: &Storage, check: Option<&dyn crate::hooks::UpdateCheck>, id: &str, task: &Task, config: &ResolvedConfig) -> LoTaRResult<()> {
+        let Some(check) = check else {
+            return Ok(());
+        };
+        let before_and_after = || {
+            let sprint_lookup = Self::load_sprint_lookup(storage);
+            (None, Self::to_dto(id, task.clone(), Some(&sprint_lookup), config, Timestamp::now()))
+        };
+        check.check(storage, &before_and_after, config)
     }
 
     /// Stage every write a task creation needs under the coordinated
@@ -840,6 +856,8 @@ impl TaskService {
         let config_path = crate::utils::paths::project_config_path(&storage.root_path, project);
 
         let cache = crate::services::relationships::RelationshipCache::for_change(storage, &task.relationships);
+        // Automation's refusal rules, read before the locks (DEV-1463).
+        let create_check = crate::hooks::get().prepare_create_check(storage, project);
         let (id, counterparts, config_staged) = crate::services::relationships::with_cache(&cache, |cache| {
             let relationship_context = if task.relationships.is_empty() { None } else { Some(crate::services::relationships::external_locks(storage, cache)?) };
             let mut txn = crate::services::relationships::begin_create(&storage.root_path, project, &task.relationships)?;
@@ -859,6 +877,7 @@ impl TaskService {
             // ID allocation rechecked under the lock, tombstones included.
             let next_numeric_id = StorageOperations::get_current_id(&project_path) + 1;
             let id = format!("{}-{}", project, next_numeric_id);
+            Self::check_create(storage, create_check.as_deref(), &id, task, &enforcement_config)?;
 
             if let Some(yaml) = config_yaml {
                 txn.stage(&config_path, yaml)?;
@@ -1854,7 +1873,7 @@ impl TaskService {
                 let sprint_lookup = Self::load_sprint_lookup(storage);
                 let now = Timestamp::now();
                 (
-                    Self::to_dto(&canonical, existing.clone(), Some(&sprint_lookup), &config, now),
+                    Some(Self::to_dto(&canonical, existing.clone(), Some(&sprint_lookup), &config, now)),
                     Self::to_dto(&canonical, t.clone(), Some(&sprint_lookup), &config, now),
                 )
             };

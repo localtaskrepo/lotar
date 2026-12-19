@@ -4,13 +4,14 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-19T20:24:02.552483+00:00
-modified: 2026-12-19T20:24:16.223321+00:00
+modified: 2026-12-19T20:54:14.437236+00:00
 due_date: 2026-12-30
 relationships:
   depends_on:
   - DEV-1432
   related:
   - DEV-1432
+  - DEV-1410
 description: 'Found: DEV-1432 changed the release guide and skill to open the next release ticket Blocked, tag waits, with a due date. Check: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar lists no Release v ticket under [parked:tickets], and the ticket opened after v0.17.0 (Release v0.18.0) is Blocked with a due date. Done when both hold.'
 tags:
 - waits
@@ -21,3 +22,8 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1432"]}'
+- at: 2026-12-19T20:54:14.437236+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'

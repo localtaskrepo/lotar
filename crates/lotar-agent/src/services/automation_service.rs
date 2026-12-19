@@ -575,12 +575,23 @@ impl AutomationService {
     /// depends on whether the ticket's work landed (DEV-1112), outside the
     /// task locks (DEV-815). `None` when no rule can refuse.
     pub fn prepare_update_check(storage: &Storage, task_id: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
-        let tasks_dir = storage.root_path.clone();
         let project = crate::storage::TaskId::parse(task_id).map(|parsed| parsed.project).unwrap_or_default();
-        let project = (!project.is_empty()).then_some(project.as_str());
+        Self::prepare_refusal_check(storage, &project, Some(task_id))
+    }
+
+    /// [`Self::prepare_update_check`] for a ticket created in `project`
+    /// (DEV-1463): its conditions see every set field as changed, and a new
+    /// ticket has no work, so `work: { landed: true }` matches without git.
+    pub fn prepare_create_check(storage: &Storage, project: &str) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        Self::prepare_refusal_check(storage, project, None)
+    }
+
+    /// The refusal check of an update of `task_id`, or of a new ticket.
+    fn prepare_refusal_check(storage: &Storage, project: &str, task_id: Option<&str>) -> Option<Box<dyn crate::hooks::UpdateCheck>> {
+        let project = (!project.is_empty()).then_some(project);
         // A configuration or automation file that can't be read fails the
         // update under the locks, as before.
-        let rules = match load_effective_automation(&tasks_dir, project, None) {
+        let rules = match load_effective_automation(&storage.root_path, project, None) {
             Ok((automation, _)) => automation
                 .automation
                 .rules()
@@ -592,7 +603,8 @@ impl AutomationService {
         if rules.is_empty() {
             return None;
         }
-        Some(Box::new(RefusalCheck::Rules { task_id: task_id.to_string(), rules, work_landed: RefCell::new(None), wants_git: Cell::new(false) }))
+        let work_landed = RefCell::new(task_id.is_none().then_some(Some(true)));
+        Some(Box::new(RefusalCheck::Rules { task_id: task_id.map(str::to_string), rules, work_landed, wants_git: Cell::new(false) }))
     }
 
     pub fn apply_task_update(storage: &mut Storage, previous: Option<&TaskDTO>, current: &TaskDTO, config: &ResolvedConfig) -> LoTaRResult<()> {
@@ -1836,7 +1848,8 @@ fn resolve_config_strict(tasks_dir: &Path, project: &str) -> LoTaRResult<Resolve
 enum RefusalCheck {
     Failed(String),
     Rules {
-        task_id: String,
+        /// `None` for a new ticket (DEV-1463).
+        task_id: Option<String>,
         rules: Vec<(AutomationRule, String)>,
         /// Whether the ticket's work landed, once git was asked.
         work_landed: RefCell<Option<Option<bool>>>,
@@ -1846,13 +1859,14 @@ enum RefusalCheck {
 }
 
 impl crate::hooks::UpdateCheck for RefusalCheck {
-    fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (TaskDTO, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()> {
-        let (task_id, rules, work_landed, wants_git) = match self {
+    fn check(&self, storage: &Storage, before_and_after: &dyn Fn() -> (Option<TaskDTO>, TaskDTO), config: &ResolvedConfig) -> LoTaRResult<()> {
+        let (rules, work_landed, wants_git) = match self {
             Self::Failed(err) => return Err(LoTaRError::ValidationError(format!("Failed to read the automation that checks this update: {err}"))),
-            Self::Rules { task_id, rules, work_landed, wants_git } => (task_id, rules, work_landed, wants_git),
+            Self::Rules { rules, work_landed, wants_git, .. } => (rules, work_landed, wants_git),
         };
         let (previous, next) = before_and_after();
-        let changes = ChangeSet::new(Some(&previous), &next);
+        let task_id = &next.id;
+        let changes = ChangeSet::new(previous.as_ref(), &next);
         let state = compute_active_sprint_ids(storage);
         let matches = |rule: &AutomationRule, landed: Option<bool>| {
             let state = MatchState { work_landed: WorkLanded::Known(landed), ..state.clone() };
@@ -1883,16 +1897,22 @@ impl crate::hooks::UpdateCheck for RefusalCheck {
         let Some((rule, text)) = refusing else {
             return Ok(());
         };
-        let message = TemplateContext::from_task(&next).with_previous(Some(&previous)).expand(text);
+        let message = TemplateContext::from_task(&next).with_previous(previous.as_ref()).expand(text);
         let message = message.trim();
         let rule_name = rule.name.as_deref().map(|name| format!("automation rule '{name}'")).unwrap_or_else(|| "an automation rule".to_string());
-        let error = if message.is_empty() { format!("{rule_name} refused the change to {task_id}") } else { format!("{message} ({rule_name})") };
-        LAST_REFUSAL.with(|last| *last.borrow_mut() = Some(Refusal { error: error.clone(), change: describe_change(&previous, &next) }));
+        let error = match (message.is_empty(), &previous) {
+            (false, _) => format!("{message} ({rule_name})"),
+            (true, Some(_)) => format!("{rule_name} refused the change to {task_id}"),
+            (true, None) => format!("{rule_name} refused to create {task_id}"),
+        };
+        if let Some(previous) = &previous {
+            LAST_REFUSAL.with(|last| *last.borrow_mut() = Some(Refusal { error: error.clone(), change: describe_change(previous, &next) }));
+        }
         Err(LoTaRError::ValidationError(error))
     }
 
     fn ask_git(&self, storage: &Storage) -> bool {
-        let Self::Rules { task_id, work_landed, wants_git, .. } = self else {
+        let Self::Rules { task_id: Some(task_id), work_landed, wants_git, .. } = self else {
             return false;
         };
         if !wants_git.replace(false) {

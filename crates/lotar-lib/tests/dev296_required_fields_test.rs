@@ -176,3 +176,23 @@ fn one_update_of_status_and_fields_is_checked_as_a_whole() {
     assert_eq!(task.status.as_str(), "Done");
     assert_eq!(status(dir, &id), "Done");
 }
+
+/// DEV-1463: a ticket created Done is checked like one changed to Done.
+#[test]
+fn a_change_created_done_needs_the_fields_too() {
+    let tf = workspace();
+    let dir = tf.get_temp_path();
+    let out = lotar(dir, &["add", "Move DNS", "--type", "Change", "--status", "Done", "--field", "rollback=git revert"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "the create should be refused: {}", String::from_utf8_lossy(&out.stdout));
+    assert!(stderr.contains("Fill validation before closing QA-1 (automation rule 'Change needs validation')"), "{stderr}");
+    assert!(!tf.tasks_root.join("QA").join("1.yml").exists(), "a refused create writes nothing");
+
+    let created: Value = serde_json::from_str(&run(
+        dir,
+        &["--format", "json", "add", "Move DNS", "--type", "Change", "--status", "Done", "--field", "rollback=git revert", "--field", "validation=ping ok"],
+    ))
+    .unwrap();
+    assert_eq!(created["task"]["id"], "QA-1");
+    assert_eq!(status(dir, "QA-1"), "Done");
+}

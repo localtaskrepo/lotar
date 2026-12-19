@@ -3,8 +3,10 @@ status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-19T20:31:29.070328+00:00
+modified: 2026-12-19T20:54:24.065871+00:00
+due_date: 2026-12-20
 relationships:
   depends_on:
   - DEV-1412
@@ -58,6 +60,11 @@ relationships:
   - DEV-1439
   - DEV-1471
   - DEV-1455
+  - DEV-1466
+  - DEV-1387
+  - DEV-1423
+  - DEV-1434
+  - DEV-1472
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -72,8 +79,21 @@ comments:
 
     - It sat in Todo on mallox with no question, so repo health listed it as parked (DEV-1431)
     - DEV-1412 waits on the owner's answer to its review question; "Prerequisites done" continues this ticket on `@fix` once it is Done
+- date: 2026-12-19T20:54:14.180710+00:00
+  author: claude
+  text: |-
+    Waits for the soak: `0.17.0-next.3` has served 1h29m, needs 24h; due 2026-12-20 after 19:25 UTC.
+
+    - DEV-1412 is Done and this Mac runs lotar-next (`/opt/homebrew/bin/lotar -> lotar-next/0.17.0-next.3`)
+    - Log: `Build: lotar 0.17.0-next.3, serving since 2026-12-19T19:25:18Z`
+    - `ps -o etime=` on `net.pyxzl.lotar.standards`: `01:28:47`
+    - `v0.17.0-next.3` (`aa3484d58`) has no `[patch.crates-io]` in `Cargo.toml`, so step 0 needs nothing
+    - No health finding against next.3 yet (open: DEV-1423, DEV-1386, DEV-1387 are older memory tickets; DEV-1434, DEV-1472 are checks)
+    - Ran `brew pin lotar-next` so a new next build doesn't restart the 24h count; unpin after the tag is pushed or the build is ruled out
+  job: job-20261219T205338.512Z-88
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0415414d4fe7082f1c28ecfe1d1d720bbeeb76c0525ada4dc5b6e926c4cc1991
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6014c54301d9bbcca26df1469e2c4a0a007fa9d91f88e5bb3376bfafba70a81
 releases:
 - 21
 description: |-
@@ -87,6 +107,7 @@ description: |-
 
   Tickets that need this installed version are Blocked and depend on this ticket (`lotar task relationships add DEV-N <this> --kind depends-on`); closing it hands them back for their check.
 tags:
+- spare
 - waits
 history:
 - at: 2026-12-15T18:03:30.325642+00:00
@@ -417,3 +438,59 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1455"]}'
+- at: 2026-12-19T20:51:44.031234+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1466"]}'
+- at: 2026-12-19T20:51:59.927210+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-19T20:53:38.234687+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T20:53:38.352461+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T20:53:44.324725+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:53:45.429062+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6014c54301d9bbcca26df1469e2c4a0a007fa9d91f88e5bb3376bfafba70a81
+- at: 2026-12-19T20:54:14.436325+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1387","DEV-1423","DEV-1434","DEV-1472"]}'
+- at: 2026-12-19T20:54:14.745182+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-20
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-19T20:54:24.065871+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

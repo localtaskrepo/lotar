@@ -1,11 +1,10 @@
 title: Release guide opens the next release ticket Todo on mallox, so repo health lists it as parked
-status: Merging
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T18:13:58.404857+00:00
-modified: 2026-12-19T20:32:17.089561+00:00
+modified: 2026-12-19T20:51:41.573671+00:00
 relationships:
   depends_on:
   - DEV-1412
@@ -60,6 +59,42 @@ comments:
     - Did not rerun lint or prettier: the diff is docs and skill text only. The `repos.ts` parked check is not run and needs the next release ticket, tracked in DEV-1472.
     - Minor, not blocking: the rule's prompt says the ticket "waited for ${{unblocked.by}}", which is blank for a release ticket with no prerequisite. I filed no ticket for it.
   job: job-20261219T203152.072Z-4
+- date: 2026-12-19T20:50:57.404842+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1432` is in `main`.
+
+    - Rebased `agent/DEV-1432` onto `main` (`f45c3fa41190`): `b52059941e98`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 19 min on `b52059941e98`: https://github.com/localtaskrepo/lotar/actions/runs/50536369004
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1432` onto `main` (`686fb4584edf`): `dabdb6d3a115`
+    - The CI run passed on `b52059941e98`, and the rebase onto `main` was clean: `dabdb6d3a115` landed without a new run
+    - Fast-forwarded `main` to `dabdb6d3a115`
+    - Amended the pending `.tasks` changes into the merged commit: `72b7bd79cf16`
+    - Pushed 4 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7d22ebc6e
+      what: 'DEV-1415 Release skill: release harnessmux before a stable, lotar uses it from git between (HARN-98)'
+    - hash: a4655c768
+      what: 'DEV-1435 Release skill: the 24-hour soak check finds no lotar service (pgrep -f ''lotar serve'' misses ''lotar --tasks-dir … serve'')'
+    - hash: 686fb4584
+      what: 'DEV-1466 Insights: in progress counts Blocked tickets, cycle start, completions credited to assignee, bots as people, time in status and WontDo'
+    - hash: 72b7bd79c
+      what: DEV-1432 Release guide opens the next release ticket Todo on mallox, so repo health lists it as parked
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50536369004, on `b52059941e98` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50536369004, on `b52059941e98` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50536369004, on `b52059941e98` before a clean rebase'
+- date: 2026-12-19T20:51:34.280132+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0196fc66ac3d218f4a51e1ec71060756543109f4bc545f535b877473da227a3
 description: |-
@@ -84,7 +119,6 @@ tags:
 - health
 - spare
 - small-diff
-- job-paused
 history:
 - at: 2026-12-17T18:13:58.925232+00:00
   actor: claude
@@ -176,4 +210,33 @@ history:
   - field: tags
     old: health, spare, small-diff, job-paused, review-passed
     new: health, spare, small-diff, job-paused
+- at: 2026-12-19T20:50:58.880569+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare, small-diff, job-paused
+    new: health, spare, small-diff, live-pending
+- at: 2026-12-19T20:51:34.914480+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-19T20:51:36.510664+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T20:51:41.279665+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T20:51:41.573671+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

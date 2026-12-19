@@ -1,11 +1,10 @@
 title: 'Release skill: the 24-hour soak check finds no lotar service (pgrep -f ''lotar serve'' misses ''lotar --tasks-dir … serve'')'
-status: Merging
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T18:43:58.069114+00:00
-modified: 2026-12-19T20:47:08.936373+00:00
+modified: 2026-12-19T20:52:01.199846+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -138,6 +137,9 @@ comments:
       result: passed
       reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50536360477 on d1af194b3c56; clean rebase to 68e13ec97
   job: job-20261219T203217.789Z-5
+- date: 2026-12-19T20:51:53.533226+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78d5470b4dbee84176acbc1f483e01aacc989b500c7aaa6bbd4b4e1661ce8610
 description: |-
@@ -156,7 +158,6 @@ description: |-
 tags:
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-17T18:43:58.473728+00:00
   actor: claude
@@ -288,4 +289,27 @@ history:
   - field: tags
     old: spare, small-diff, job-paused
     new: spare, small-diff, live-pending
+- at: 2026-12-19T20:51:53.991855+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-pending
+    new: spare, small-diff, live-closing
+- at: 2026-12-19T20:51:55.504191+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T20:52:00.652392+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T20:52:01.199846+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, small-diff, live-closing
+    new: spare, small-diff
 fix_provider: claude

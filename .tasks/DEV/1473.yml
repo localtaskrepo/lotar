@@ -1,0 +1,22 @@
+title: 'Check on DEV-1457: the budget planner starts standards'' waiting tickets as planner.ts did'
+status: Blocked
+priority: Medium
+type: Chore
+reporter: claude
+created: 2026-12-19T20:52:48.066046+00:00
+due_date: 2026-12-23
+relationships:
+  depends_on:
+  - DEV-1457
+  related:
+  - standards:STD-1175
+description: |-
+  Live check of DEV-1457 that its job could not run (it needs the merged build on the Mac's queue worker and the owner's global config).
+
+  Check: on this Mac, with agent.planner.claude set as standards' planner.ts uses it (STD-1175) and planner.ts switched off, the queue worker starts waiting tickets in standards' order on job ends and changed Claude readings, and `lotar agent plan --format json` matches `planner.ts --json` (run once before switching it off) within one start and 5 points of used/projected.
+
+  Predicts: a start on each job end while spare > 0; none while a hold or pause holds Claude; a plan_drift rule fires at most once per window and direction.
+  Must not change: tickets outside eligible, running jobs, owner-facing work.
+  Check on: 2026-12-23, after a few days of jobs in one window.
+tags:
+- waits

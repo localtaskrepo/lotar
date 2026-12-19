@@ -5,7 +5,7 @@ type: Bug
 reporter: triage
 assignee: mallox
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-19T19:54:31.753992+00:00
+modified: 2026-12-19T20:54:14.436761+00:00
 relationships:
   blocks:
   - DEV-1386
@@ -16,6 +16,7 @@ relationships:
   - DEV-1340
   - DEV-1431
   - DEV-1412
+  - DEV-1410
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -393,4 +394,9 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1412"]}'
+- at: 2026-12-19T20:54:14.436761+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
 fix_provider: claude

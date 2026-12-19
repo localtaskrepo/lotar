@@ -539,3 +539,38 @@ fn a_dropped_deletion_next_to_a_kept_edit_does_not_hold_done_back() {
     run(dir, &["status", &id, "Done"]);
     assert_eq!(status(dir, &id), "Done");
 }
+
+/// DEV-1463: a new ticket goes through the refusal rules too, every set
+/// field counting as changed. A refused create writes nothing, its text
+/// names the ID the ticket would get, and the ID stays free. A new ticket
+/// has no work, so `work: { landed: false }` lets it close.
+#[test]
+fn creating_a_ticket_runs_the_refusal_rules() {
+    let tf = repo();
+    let dir = tf.get_temp_path();
+    let seed = add(dir, "Seed");
+    let next = seed.replace("-1", "-2");
+    // A leftover branch of that name isn't the new ticket's work.
+    commit_on(dir, &format!("agent/{next}"), "stale.txt");
+
+    let out = lotar(dir, &["add", "Live change", "--status", "Done", "--tag", "live-pending"]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "the create should be refused: {}", String::from_utf8_lossy(&out.stdout));
+    assert!(stderr.contains(&format!("{next} waits for its live step (automation rule 'Live step first')")), "{stderr}");
+    assert!(!tf.tasks_root.join("QA").join("2.yml").exists());
+
+    // REST and MCP create through the same service.
+    let refused = lotar::services::task_service::TaskService::create(
+        &mut tf.create_storage(),
+        lotar::api_types::TaskCreate { title: "Live change".into(), status: Some("Done".into()), tags: vec!["live-pending".into()], ..Default::default() },
+    )
+    .expect_err("the create should be refused");
+    assert!(refused.to_string().contains(&format!("{next} waits for its live step")), "{refused}");
+    assert!(!tf.tasks_root.join("QA").join("2.yml").exists());
+
+    // Not Done, or Done without the tag: created.
+    let pending: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Pending", "--tag", "live-pending"])).unwrap();
+    assert_eq!(pending["task"]["id"], next.as_str());
+    let done: Value = serde_json::from_str(&run(dir, &["--format", "json", "add", "Closed", "--status", "Done"])).unwrap();
+    assert_eq!(status(dir, done["task"]["id"].as_str().unwrap()), "Done");
+}
