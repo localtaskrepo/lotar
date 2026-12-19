@@ -1,10 +1,10 @@
 title: Usage readings history per provider (Claude, Codex, Antigravity)
-status: Blocked
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-18T21:43:12.538568+00:00
-modified: 2026-12-19T02:03:28.700641+00:00
+modified: 2026-12-19T20:19:08.116255+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   related:
   - standards:STD-1099
   - DEV-1449
+  - DEV-1410
 comments:
 - date: 2026-12-19T00:18:28.098144+00:00
   author: claude
@@ -123,8 +124,20 @@ comments:
     - DEV-1456 is now Blocked on DEV-1460 and continues when that ticket is done ("Prerequisites done"). Then the live retry runs again.
     - Done when 3 (a day of Antigravity and Codex readings on this Mac) still needs the build installed; Antigravity needs `lotar usage --refresh` calls to fill hourly.
   job: job-20261219T003705.810Z-1
+- date: 2026-12-19T20:19:01.529607+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 472e0a9c163e62ccf5075ad0aa645ad727891ec8
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A53486c9c3d81fb8bde53e4a976a8eb049138555eede69db9d9a2f8e61cdb4a8b
+releases:
+- 21
 description: |-
   Found (standards STD-1099, the capacity planner): `lotar usage` keeps only the newest reading per provider. A planner that paces starts by a provider's budget needs the history of its used % in the window: the rate it burns, the cost per 1% it calibrates, and a drift alarm. standards now reconstructs Claude's from T3 Code's provider logs and Codex's from ~/.codex/sessions (scripts/capacity.ts, STD-1098); Antigravity has none, so it can't be paced (docs/evidence/capacity.md in standards).
 
@@ -138,7 +151,6 @@ description: |-
   - [ ] Antigravity and Codex readings recorded on this Mac for a day
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-18T21:43:13.216584+00:00
   actor: claude
@@ -262,4 +274,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1449"]}'
+- at: 2026-12-19T20:19:01.030187+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:19:01.682890+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:19:02.194868+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-19T20:19:03.291805+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:19:08.116255+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

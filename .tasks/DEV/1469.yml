@@ -1,0 +1,183 @@
+title: 'lotar-next shows a release version: web UI says v0.17.0, --version doesn''t say prerelease'
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@review-shots'
+created: 2026-12-19T20:05:52.758479+00:00
+modified: 2026-12-19T20:20:00.376765+00:00
+effort: 2.24pt
+comments:
+- date: 2026-12-19T20:12:19.174292+00:00
+  author: claude
+  text: 'Fixed, uncommitted, in worktree ~/.t3/worktrees/lotar/next-version-label (branch next-version-label). lotar_core::version_line adds ''(prerelease from main, not a release)'' to -next. versions and ''(prerelease, not a release)'' to other prereleases; vite takes LOTAR_BUILD_VERSION (set in release.yml before Build Web UI) over Cargo.toml and App.vue shows ''LoTaR v<version> · prerelease'' (view/utils/appVersion.ts); homebrew-verify compares the text before '' (''; install.md says so. MCP serverInfo and the serve ''Build:'' line keep the bare version. Checks: new Rust and UI tests failed first, then pass; LOTAR_BUILD_VERSION=0.17.0-next.3 cargo build prints the new line; build:web embeds 0.17.0-next.3; npm run test:changed exit 0. npm run lint: 5 TS errors in untouched spec files (TaskTable.spec.ts etc.). Waiting for the owner''s OK to commit and merge.'
+- date: 2026-12-19T20:19:43.871081+00:00
+  author: claude
+  text: |-
+    Main already had the fix (`ebcb49473`, landed while I worked); this branch adds two follow-ups on top of it.
+
+    - **Duplicate dropped:** my own version of the fix duplicated `ebcb49473`. I reset onto main and kept only what main lacked (copy kept at scratchpad `my-wip-commit.patch`).
+    - **Sidebar wrap:** at 1440 px the 208 px sidebar wrapped `LoTaR v0.17.0-next.3 ·` / `prerelease`, leaving the dot dangling. A no-break space in `view/utils/appVersion.ts` now wraps before the `·`. See `tasks-before-light-1440` vs `tasks-after-light-1440`.
+    - **Docs:** `docs/release-guide.md` still said `--version` prints a bare `lotar X.Y.Z-next.N`. It now gives the label, the UI line and what the Homebrew check compares.
+    - **Breaks in standards: STD-1173 (High).** `scripts/live.ts` `binaryTag` matches the version with `…(?:-next\.\d+)?$`. With the label at the end it finds nothing, so `lotarOnNext()` turns false. Fix it before a labelled lotar-next is installed.
+    - **Other callers checked:** `homebrew-verify.yml` (main cuts the line at ` (`), and `install-verify`/`scoop-verify` (substring match) both read the labelled line. Standards `repos.ts` reads only the first number.
+    - **Done when** is updated to what landed: `-rc` prints `(prerelease, not a release)`.
+    - **Screenshots:** Tasks page, 12 shots, named `tasks-<before|after>-<light|dark>-<1920|1440|390>`. "Before" is main with `ebcb49473`, built with `LOTAR_BUILD_VERSION=0.17.0-next.3`.
+  report:
+    commits:
+    - hash: 92984c73a
+      what: sidebar keeps '· prerelease' together; release guide says what --version prints
+    checks:
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/appVersion.spec.ts view/__tests__/App.spec.ts
+      result: passed
+    - command: npm run test:changed
+      result: passed
+      reason: 77 UI specs, 1092 tests (on my first version of the fix)
+    - command: npm run lint
+      result: failed
+      reason: vue-tsc errors in view/__tests__/TaskTable.spec.ts from main's e264fde1d (DEV-1464), not this branch; the other lint steps passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/dev281|cli_commands_integration|dev1412|version/)'
+      result: passed
+      reason: 96 tests, on my first version
+    - command: LOTAR_BUILD_VERSION=0.17.0-next.3 cargo build; lotar --version / version / -V
+      result: passed
+    - command: UI screenshots before/after, light/dark, 1920/1440/390
+      result: passed
+      reason: 12 attached
+    next: Review 92984c73a; STD-1173 (standards live.ts) must land before a labelled lotar-next is installed
+  job: job-20261219T200640.044Z-46
+- date: 2026-12-19T20:20:00.376765+00:00
+  author: automation
+  text: 'Automation couldn''t set status to Done at the end of job job-20261219T200640.044Z-46: DEV-1469''s work isn''t on main yet: merge it first. (automation rule ''Work on main first'')'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b104626cb5b44cc47b34c34a8dff2c38625dd6d740eb1fbdae5ef23f62aea2d
+- attachment: tasks-after-dark-1440.b295ee5982b71de7558d5d02ed117002.png
+- attachment: tasks-after-dark-1920.b70e572c5408a6cc285f206079d237df.png
+- attachment: tasks-after-dark-390.3fa1e9cda452bc21a192c010f05966df.png
+- attachment: tasks-after-light-1440.7a2927d650a3454e8518bbcd3611b06e.png
+- attachment: tasks-after-light-1920.9fa5bfa1a5aa62016ff7d913f951fc14.png
+- attachment: tasks-after-light-390.815ea4e3641e6e1505cd9f8e322a895a.png
+- attachment: tasks-before-dark-1440.35ce5ddfefc40855364e3fbe02295285.png
+- attachment: tasks-before-dark-1920.f4fec0935ea5f38a196f4c1e0cf099ee.png
+- attachment: tasks-before-dark-390.3fa1e9cda452bc21a192c010f05966df.png
+- attachment: tasks-before-light-1440.00748fb6e2ac7cbe2ff0171a305ea5c1.png
+- attachment: tasks-before-light-1920.f56afd667ba5a067eddd79d9caf91906.png
+- attachment: tasks-before-light-390.815ea4e3641e6e1505cd9f8e322a895a.png
+description: |-
+  Owner 2026-12-19: the lotar-next version shows the next release; it should say it's not a release binary. Web UI reads Cargo.toml (vite VITE_CARGO_VERSION) so it shows v0.17.0; --version shows 0.17.0-next.3 without a label. Owner chose: CLI 'lotar 0.17.0-next.3 (prerelease from main, not a release)', UI 'LoTaR v0.17.0-next.3 · prerelease'.
+
+  ## Done when
+  - [ ] `lotar --version` (also `lotar version`, `-V`) on a next build (`LOTAR_BUILD_VERSION=0.17.0-next.3`) prints exactly `lotar 0.17.0-next.3 (prerelease from main, not a release)`; another prerelease (`0.17.0-rc.1`) prints `lotar 0.17.0-rc.1 (prerelease, not a release)`.
+  - [ ] A stable build (`0.17.0`, or no `LOTAR_BUILD_VERSION`) still prints exactly `lotar 0.17.0`: no label.
+  - [ ] The web UI's version line (sidebar and page footer) shows `LoTaR v0.17.0-next.3 · prerelease` (the narrow sidebar wraps before `·`, never leaving it dangling) when built with `LOTAR_BUILD_VERSION=0.17.0-next.3`; `LOTAR_BUILD_VERSION` wins over `Cargo.toml`, which stays the fallback (`LoTaR v0.17.0`, no label).
+  - [ ] Other places that report the version (serve's `Build:` line, MCP `serverInfo.version`, the task index) keep the bare version.
+  - [ ] Callers that read `lotar --version` still work with the label: `homebrew-verify.yml` (exact match), the other install-verify workflows (substring), standards `scripts/live.ts` `binaryTag` (filed in standards if it can't be changed here), docs say what it prints.
+tags:
+- spare
+- ui
+history:
+- at: 2026-12-19T20:05:54.013192+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-19T20:06:39.623861+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T20:06:39.863120+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T20:06:47.522680+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:06:48.686080+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A4b104626cb5b44cc47b34c34a8dff2c38625dd6d740eb1fbdae5ef23f62aea2d
+- at: 2026-12-19T20:08:09.788348+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-19T20:19:24.391934+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1440.b295ee5982b71de7558d5d02ed117002.png
+- at: 2026-12-19T20:19:24.517600+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-1920.b70e572c5408a6cc285f206079d237df.png
+- at: 2026-12-19T20:19:24.650081+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-dark-390.3fa1e9cda452bc21a192c010f05966df.png
+- at: 2026-12-19T20:19:24.790620+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1440.7a2927d650a3454e8518bbcd3611b06e.png
+- at: 2026-12-19T20:19:24.957819+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-1920.9fa5bfa1a5aa62016ff7d913f951fc14.png
+- at: 2026-12-19T20:19:25.134309+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-after-light-390.815ea4e3641e6e1505cd9f8e322a895a.png
+- at: 2026-12-19T20:19:25.293560+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1440.35ce5ddfefc40855364e3fbe02295285.png
+- at: 2026-12-19T20:19:25.432650+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-1920.f4fec0935ea5f38a196f4c1e0cf099ee.png
+- at: 2026-12-19T20:19:25.570039+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-dark-390.3fa1e9cda452bc21a192c010f05966df.png
+- at: 2026-12-19T20:19:25.722890+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1440.00748fb6e2ac7cbe2ff0171a305ea5c1.png
+- at: 2026-12-19T20:19:25.882963+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-1920.f56afd667ba5a067eddd79d9caf91906.png
+- at: 2026-12-19T20:19:26.047269+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:tasks-before-light-390.815ea4e3641e6e1505cd9f8e322a895a.png
+- at: 2026-12-19T20:19:26.331739+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-19T20:19:58.769031+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+fix_provider: claude

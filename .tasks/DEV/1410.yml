@@ -4,14 +4,11 @@ priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-15T18:03:29.610618+00:00
-modified: 2026-12-19T00:32:35.790751+00:00
+modified: 2026-12-19T20:20:35.419603+00:00
 relationships:
   depends_on:
   - DEV-1412
   - DEV-1435
-  blocks:
-  - DEV-1423
-  - DEV-1460
   related:
   - DEV-1406
   - DEV-1142
@@ -45,6 +42,17 @@ relationships:
   - DEV-1425
   - DEV-1414
   - DEV-1451
+  - DEV-1454
+  - DEV-1426
+  - DEV-296
+  - DEV-1449
+  - DEV-1462
+  - DEV-1456
+  - DEV-1450
+  - DEV-1408
+  - DEV-1458
+  - DEV-1452
+  - DEV-1440
 comments:
 - date: 2026-12-15T18:04:03.131009+00:00
   author: claude
@@ -314,3 +322,68 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1451"]}'
+- at: 2026-12-19T19:33:21.261293+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1460"]}'
+- at: 2026-12-19T19:33:42.292069+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: 'removed: {"blocks":["DEV-1423"]}'
+- at: 2026-12-19T20:01:33.895137+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1454"]}'
+- at: 2026-12-19T20:02:20.840755+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1426"]}'
+- at: 2026-12-19T20:18:23.933947+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-296"]}'
+- at: 2026-12-19T20:18:40.546959+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1449"]}'
+- at: 2026-12-19T20:18:51.821028+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1462"]}'
+- at: 2026-12-19T20:19:01.682448+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1456"]}'
+- at: 2026-12-19T20:19:38.772299+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1450"]}'
+- at: 2026-12-19T20:19:54.274524+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1408"]}'
+- at: 2026-12-19T20:20:10.494759+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1458"]}'
+- at: 2026-12-19T20:20:23.517834+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1452"]}'
+- at: 2026-12-19T20:20:35.419603+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1440"]}'

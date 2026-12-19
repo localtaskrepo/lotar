@@ -1,15 +1,12 @@
 title: 'Hub: lotar release add for a served folder''s ticket fails with CROSS_FOLDER, so merged DEV tickets can''t enter a release'
-status: Merging
+status: Done
 priority: High
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-18T23:03:41.135260+00:00
-modified: 2026-12-19T02:03:28.850168+00:00
+modified: 2026-12-19T20:06:45.464049+00:00
 effort: 2.22pt
 relationships:
-  depends_on:
-  - DEV-1410
   blocks:
   - DEV-1461
   - DEV-1439
@@ -23,6 +20,7 @@ relationships:
   - DEV-1408
   - DEV-1449
   - DEV-1462
+  - DEV-296
   related:
   - DEV-1426
   - DEV-1454
@@ -30,6 +28,7 @@ relationships:
   - DEV-1461
   - DEV-997
   - DEV-1450
+  - DEV-1412
 comments:
 - date: 2026-12-18T23:12:49.410138+00:00
   author: claude
@@ -133,8 +132,93 @@ comments:
 - date: 2026-12-19T00:06:36.467490+00:00
   author: automation
   text: Merged. Waiting for DEV-1410 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-19T19:33:22.054228+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `1bc50dcff`, `step lotar` at `e264fde1d`.'
+- date: 2026-12-19T19:33:22.305254+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-19T19:33:54.702670+00:00
+  author: triage
+  text: |-
+    Answer: live-retry (Retry the live step)
+
+    Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the fix (`1bc50dcff`, merged 2026-12-18) is in the installed lotar 0.17.0-next.3 (built 2026-12-19 09:53), so the live step can run again.
+  answer:
+    to: 2026-12-19T19:33:22.305254+00:00
+    choice:
+    - live-retry
+    note: 'Retry rule, owner 2026-11-15 (docs/decisions/2026-11-15-inbox-triage.md): the fix (`1bc50dcff`, merged 2026-12-18) is in the installed lotar 0.17.0-next.3 (built 2026-12-19 09:53), so the live step can run again.'
+- date: 2026-12-19T19:38:18.467146+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `1bc50dcff`, `step lotar` at `e264fde1d`.'
+- date: 2026-12-19T19:38:21.179564+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-wait: Leave it open (recommended)
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-wait
+      label: Leave it open
+    recommended: live-wait
+- date: 2026-12-19T19:56:58.734798+00:00
+  author: mallox
+  text: Try again
+  answer:
+    to: 2026-12-19T19:38:21.179564+00:00
+    note: Try again
+- date: 2026-12-19T20:04:44.205220+00:00
+  author: claude
+  text: |-
+    Retry passed: DEV-1454 and DEV-1426 are in release 0.17.0 and Done.
+
+    - Earlier retries (DEV-1454 19:06 UTC) ran before the install: the hub (`lotar serve`, pid 76395) restarted on 0.17.0-next.3 with `1bc50dcff` at 19:25 UTC.
+    - Per mallox's "Try again", I set DEV-1454 and DEV-1426 back to the live queue (Blocked). `scripts/live.ts` recorded both in v0.17.0 at 20:01–20:02 UTC ("Verified on main"); `lotar release show 0.17.0` lists both Done.
+    - Ticked the four Done-when items (the after-install one now has its evidence), so DEV-1460's next live check finds none remaining.
+  report:
+    checks:
+    - command: lotar release show 0.17.0 (DEV-1454, DEV-1426 listed)
+      result: passed
+    - command: live.ts retry of DEV-1454 and DEV-1426
+      result: passed
+    - command: code/tests
+      result: not_run
+      reason: no code change in this round; fix 1bc50dcff merged and reviewed earlier
+    next: live.ts reruns DEV-1460's live step with all after-install items checked, then closes it
+  job: job-20261219T195659.451Z-34
+- date: 2026-12-19T20:06:35.931325+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 1bc50dcffb0962a7726995dbe8d6d60db72160c7
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1320cb9a85ca8747813b82ebc74cf828497fc7ea36aea79775821d8917bfe8ac
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6aa5d309260f1cd237ceaab093dd422d882f6c34789b98bd30a55eabc2618af2
 description: |-
   Found 2026-12-18 by standards STD-1057 (DEV automation check after LOCA-1255 made the standards hub serve lotar's tickets).
 
@@ -144,13 +228,12 @@ description: |-
   - Every merged DEV ticket in release mode hits this until it is fixed.
 
   ## Done when
-  - [ ] `lotar --tasks-dir <served folder>/.tasks release add <version> <ID>` with a ticket of that folder, while the hub serves it, adds the ticket to that folder's release record (`.tasks/@releases`), as it did before the hub.
-  - [ ] A release change that really mixes folders (tickets of two folders in one record) is still refused with CROSS_FOLDER.
-  - [ ] A test covers both cases through the hub route; it fails on main's code.
-  - [ ] After the install: DEV-1454 and DEV-1426's live step passes on retry (`live-retry`), and each lands in the planned patch release.
+  - [x] `lotar --tasks-dir <served folder>/.tasks release add <version> <ID>` with a ticket of that folder, while the hub serves it, adds the ticket to that folder's release record (`.tasks/@releases`), as it did before the hub.
+  - [x] A release change that really mixes folders (tickets of two folders in one record) is still refused with CROSS_FOLDER.
+  - [x] A test covers both cases through the hub route; it fails on main's code.
+  - [x] After the install: DEV-1454 and DEV-1426's live step passes on retry (`live-retry`), and each lands in the planned patch release.
 tags:
 - health
-- live-pending
 history:
 - at: 2026-12-18T23:03:42.149909+00:00
   actor: claude
@@ -296,4 +379,142 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1462"]}'
+- at: 2026-12-19T15:37:38.004264+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-296"]}'
+- at: 2026-12-19T19:33:21.261678+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1410"]}'
+- at: 2026-12-19T19:33:22.749143+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-19T19:33:23.112180+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-19T19:33:23.502081+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, triage-start
+- at: 2026-12-19T19:33:23.726376+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, live-pending, triage-start
+    new: health, live-pending
+- at: 2026-12-19T19:33:33.876410+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending
+    new: health, live-pending, triaged
+- at: 2026-12-19T19:33:55.160378+00:00
+  actor: triage
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-19T19:33:55.397698+00:00
+  actor: triage
+  changes:
+  - field: tags
+    old: health, live-pending, triaged
+    new: health, live-pending, triaged, retry-fix
+- at: 2026-12-19T19:33:57.871633+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-19T19:39:01.294906+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-19T19:54:31.754477+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412"]}'
+- at: 2026-12-19T19:56:59.264073+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-19T19:57:04.558615+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-19T19:57:04.978756+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, live-pending, triaged, retry-fix
+    new: health, live-pending, retry-fix
+- at: 2026-12-19T19:57:06.000042+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6aa5d309260f1cd237ceaab093dd422d882f6c34789b98bd30a55eabc2618af2
+- at: 2026-12-19T20:04:44.067172+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +4 -4 lines
+- at: 2026-12-19T20:05:00.652728+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-19T20:06:36.308886+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-pending, retry-fix
+    new: health, retry-fix, live-closing
+- at: 2026-12-19T20:06:37.739356+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:06:37.895073+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, retry-fix, live-closing
+    new: health, live-closing
+- at: 2026-12-19T20:06:44.520375+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-19T20:06:45.464049+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, live-closing
+    new: health
 fix_provider: claude

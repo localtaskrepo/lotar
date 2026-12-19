@@ -1,16 +1,19 @@
 title: 'Budget planner in the queue worker: provider budgets, cost estimates, event-driven starts and a forecast'
-status: Todo
+status: InProgress
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-18T21:43:24.466174+00:00
-modified: 2026-12-18T21:43:25.265266+00:00
+modified: 2026-12-19T20:19:40.182259+00:00
 effort: 3.88pt
 relationships:
   depends_on:
   - DEV-1456
   related:
   - standards:STD-1099
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe3ba821ae8f56322b25206ddc42480142fe270bcc08baeec04a4127991f21e
 description: |-
   Owner 2026-12-18 (standards STD-1099): "Yeah I like that design. Let's switch to that and then iterate on it ... Consider if any other processes can make use of this functionality AMD if it makes sense to generalize the implementation"; the generic planner belongs in lotar (owner 2026-12-02: separate lotar functionality from what's specific to the swarm).
 
@@ -33,9 +36,33 @@ description: |-
   - [ ] `lotar agent plan` (text, json): rate, background, in flight, next starts, ETAs, landing, due-date risk, drift
   - [ ] A drift event automation rules can hook (job-like event, e.g. `plan_drift`)
   - [ ] standards' planner.ts retired in favour of it (a standards ticket)
+tags:
+- spare
 history:
 - at: 2026-12-18T21:43:25.265266+00:00
   actor: claude
   changes:
   - field: effort
     new: 3.88pt
+- at: 2026-12-19T20:19:32.209869+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T20:19:32.356596+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T20:19:39.021020+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:19:40.182259+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe3ba821ae8f56322b25206ddc42480142fe270bcc08baeec04a4127991f21e

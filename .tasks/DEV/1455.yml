@@ -1,10 +1,11 @@
 title: lotar serve ignores a second Ctrl+C or SIGTERM while it hands its jobs back on a stop signal
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-18T21:16:27.295802+00:00
-modified: 2026-12-18T21:16:30.501847+00:00
+modified: 2026-12-19T20:18:21.742320+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -12,6 +13,50 @@ relationships:
   related:
   - DEV-1316
   - DEV-1454
+  - DEV-1464
+  - DEV-1466
+comments:
+- date: 2026-12-19T20:08:07.287046+00:00
+  author: claude
+  text: |-
+    A second Ctrl+C or SIGTERM now ends `lotar serve` at once while it hands its jobs back.
+
+    - Fix: the signal handler in `hand_jobs_back_on_termination` (`crates/lotar-agent/src/services/agent_job_service/api.rs`) restores `SIG_DFL` for SIGTERM, SIGINT and SIGHUP as soon as the first one arrives (`signal()` is async-signal-safe).
+    - Noted, not bounded: stderr now says `... (send it again to stop at once)`, and `docs/help/agent.md` says the hand-back waits for the queue lock and that a second signal drops a job the server still held.
+    - Test: `crates/lotar-lib/tests/dev1455_serve_second_stop_signal_test.rs` holds a job in serve for a free slot, holds the agent queue file lock, then sends SIGINT twice and expects serve to die of SIGINT within 5 s.
+    - No overlap with main (`git log HEAD..main` empty for the changed files).
+    - Main's `lint:frontend` break (`TaskTable.spec.ts`, DEV-1464) is already fixed on DEV-1466's branch, so I didn't file a ticket.
+  report:
+    commits:
+    - hash: 8b3fed9f3
+      what: the first stop signal restores the default action, so a second one ends lotar serve at once; test and docs
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev1455
+      result: passed
+      reason: failed on the old code (serve still ran 5 s after the second SIGINT), passes 3 of 3 with the fix
+    - command: cargo nextest run -p lotar-lib --test integration dev305
+      result: passed
+    - command: npm run lint
+      result: failed
+      reason: only lint:frontend, in view/__tests__/TaskTable.spec.ts from DEV-1464 on main, fixed on DEV-1466's branch; lint:js, fmt:js:check, clippy, cargo fmt, workflows and gates passed
+    - command: npm run test:changed
+      result: passed
+    next: Review, then merge
+  job: job-20261219T200159.335Z-45
+- date: 2026-12-19T20:18:15.072163+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `8b3fed9f3`, the only commit on `main..HEAD`. The ticket branch has no newer commits. Read the ticket, the comments and DEV-1454's commit `0fe4c2bee`.
+    - Done when: met. The handler in `crates/lotar-agent/src/services/agent_job_service/api.rs:943` puts back `SIG_DFL` for SIGTERM, SIGINT and SIGHUP when the first stop signal arrives, so a second one ends serve at once. The hand-back has no time limit, but this is documented: the stderr note and `docs/help/agent.md:305` say a second signal drops a job serve still held.
+    - The new test fails on the old code: run in a scratch copy with `api.rs` from main, `cargo nextest run --workspace -E 'test(dev1455)'` stopped with "lotar serve kept running after a second SIGINT". I removed the test's check of the note text first so the run reached that point. Scratch copy removed.
+    - Reran here: `cargo nextest run --workspace -E 'test(dev1455) | test(exit_on_upgrade)'` passed 3 times out of 3. `cargo clippy --workspace --all-targets` is clean, `rustfmt --check` passes on both changed Rust files, and `prettier --check docs/help/agent.md` passes.
+    - `worktree.ts create` ran. No stray files. Recent main commits to the touched files don't affect the fix.
+    - No findings and no tickets filed. Not covered here and not asked for: serve still accepts HTTP requests while it hands its jobs back.
+  job: job-20261219T200826.450Z-51
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc4d40f71298cab082a8486f200def4ebc55284f69be6c88c89051e73a2b82e9
 description: |-
   Found in the DEV-1454 review. `hand_jobs_back_on_termination` (`crates/lotar-agent/src/services/agent_job_service/api.rs`) keeps its handler installed until `leave_jobs_for_exit` is done. That function waits for `JOB_REGISTRY` and the agent queue file lock, which took minutes under load (DEV-1316). Meanwhile a second Ctrl+C or SIGTERM does nothing, and the server keeps accepting HTTP requests.
 
@@ -22,6 +67,7 @@ description: |-
   A second stop signal ends `lotar serve` at once (restore SIG_DFL right after the first one), and the hand-back is bounded or noted.
 tags:
 - health
+- spare
 history:
 - at: 2026-12-18T21:16:27.553459+00:00
   actor: claude
@@ -38,3 +84,58 @@ history:
   changes:
   - field: relationships
     new: 'added: {"depends_on":["DEV-1454"]}'
+- at: 2026-12-19T20:01:58.300447+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-19T20:01:58.680899+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T20:02:11.885337+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:02:14.359573+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Adc4d40f71298cab082a8486f200def4ebc55284f69be6c88c89051e73a2b82e9
+- at: 2026-12-19T20:08:07.972278+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1464","DEV-1466"]}'
+- at: 2026-12-19T20:08:26.250676+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-19T20:18:21.516713+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, review-passed
+- at: 2026-12-19T20:18:21.742320+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: health, spare, review-passed
+    new: health, spare
+fix_provider: claude

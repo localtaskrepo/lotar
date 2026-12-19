@@ -1,0 +1,532 @@
+title: 'Insights: in progress counts Blocked tickets, cycle start, completions credited to assignee, bots as people, time in status and WontDo'
+status: InProgress
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-19T19:28:03.720319+00:00
+modified: 2026-12-19T20:18:37.305282+00:00
+effort: 2.19pt
+relationships:
+  blocks:
+  - DEV-1467
+  related:
+  - DEV-1465
+  - DEV-1464
+  - DEV-1455
+comments:
+- date: 2026-12-19T19:45:17.882264+00:00
+  author: claude
+  text: |-
+    Insights now keeps waiting work apart, starts cycle time at the first active status, credits completions to whoever made the done move, tells people from agents/automation/queues, and counts WontDo apart.
+
+    - **Waiting**: a status whose name has a word starting with block/help/wait (same rule as `view/utils/statusKind.ts`, no new config key). Not In progress, not a cycle start; new Delivery tile **Waiting** (opens Tasks list) and a Team **Waiting** column.
+    - **Cycle start**: first move into a status that is not a project's first/not-started status, not done, not waiting.
+    - **Completed by**: `closed_by` = actor of the last move into done; Team **Completed per person**, new **Completed by** chart (People/Agents/Automation), Delivery split **Completed by** (assignee split renamed **Current assignee**).
+    - **Actor kinds**: `actor_kinds` in the response (`human`/`agent`/`automation`/`queue`; agents = built-in runners + each project's `agent_profiles`). People counts (people with open work, active contributors, open per person) count humans only; agents/queues listed after people with a badge, muted in bar lists.
+    - **Time in status**: averaged over the completed tasks that visited the status, not all completed tasks.
+    - **WontDo** (and wontfix/cancelled/rejected/declined): closed but not completed, out of throughput, cycle time and time in status; new Overview tile **Won't do** (`wont_do`).
+    - REST: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/serve.md`, `docs/help/api-quick-reference.md` agree.
+    - Also fixed: `view/__tests__/TaskTable.spec.ts` lines 146-152 failed typecheck on main since DEV-1464 (`tasks[0]` possibly undefined), so `npm run lint` failed on main; 4 non-null assertions.
+    - Overlap: none, main has no commits on these files since the branch point; `git merge-tree` clean. DEV-1465 (Agents lens) runs in parallel and touches `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` in other structs; told it which parts I changed.
+    - Screenshots: 36 attached, `insights-<overview|delivery|team>-<before|after>-<light|dark>-<1920|1440|390>.png`, Atlas demo (`npm run seed:test-tasks -- --demo`) plus one ticket closed by `claude`; before = main build, after = this branch. No duplicate files; no sideways scroll at 390 px.
+    - No durable guidance finding.
+  report:
+    commits:
+    - hash: c4b3cb211
+      what: DEV-1466 Insights waiting split, cycle start, closer credit, actor kinds, time in status, WontDo
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --lib insights
+      result: passed
+      reason: 20 tests, 5 new
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/insight|openapi|conformance/)'
+      result: passed
+      reason: 6 tests
+    - command: vitest view/__tests__/ProjectInsights.spec.ts
+      result: passed
+      reason: 23 tests, 3 new
+    - command: npm run test:changed
+      result: passed
+      reason: 140 UI spec files (1732 tests), 9 smoke specs incl. ui.insights
+    - command: new Rust tests fail on the old code
+      result: not_run
+      reason: build_timeline/compute signatures changed, so they don't compile against main
+    next: review agent checks the Insights changes and the 36 screenshots
+  job: job-20261219T192804.371Z-4
+- date: 2026-12-19T19:45:41.717182+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261219T194538.848Z-24
+- date: 2026-12-19T19:49:05.340652+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Read `git diff main..HEAD` (`c4b3cb211`, the only commit; main has no newer commits on these files), the ticket, both comments and the 36 screenshots. Checked each "Done when" against the code:
+    - **Waiting**: `is_waiting_status` (`crates/lotar-lib/src/services/insights.rs:101`) uses the same word split as `view/utils/statusKind.ts`. Waiting tickets are neither active nor a cycle start. There is a Delivery tile and a Team column.
+    - **Cycle start**: "not started" is the inferred starting status plus the first configured one. Work started at creation when it was created in an active status, which covers a first change of InProgress→Done.
+    - **Closer**: `closed_by` is the actor of the last move into done. `completed_by.closer` and `actor_kinds` are in place (runners and `agent_profiles` count as agents). Team's Completed column, cycle time and "Completed per person" use the closer. The "Completed by" chart and the Delivery split are there, and the assignee split is now labelled "Current assignee".
+    - **People counts** count humans only; agents and queues get a badge and are listed after people.
+    - **Time in status** is divided by the tasks that passed through each status; the share is still over all completed tasks.
+    - **WontDo**: closed (not open) but left out of completed, the series, durations, On time and groups; counted in `wont_do`.
+    - The REST shape matches across `api_types.rs`, `view/api/types.ts`, `docs/openapi.json` and `docs/help`.
+
+    Reran:
+    - `cargo nextest run -p lotar-lib --lib insights`: 20 passed
+    - integration `insight|openapi|conformance`: 6 passed
+    - vitest on `ProjectInsights.spec.ts` and `TaskTable.spec.ts`: 28 passed
+    - `worktree.ts create`: ok
+
+    UI: the fix agent's screenshots look right. I took my own of Overview, Delivery and Team (seeded Atlas demo, this branch's build). They match: no overflow, and the Waiting tile, Waiting column and Completed by chart all render.
+
+    Notes (not blocking, no tickets filed):
+    - The ticket asked for `wont_do` on Overview's Completed tile. The branch shows it as its own "Won't do" tile next to Completed instead: same data, same place.
+    - Nobody ran the new Rust tests against main, because the signatures changed. Each one asserts behaviour the old code gets wrong (time in status 1.0→2.0, `waiting`, cycle start, `closed_by`, `wont_do`), so they would have failed.
+  job: job-20261219T194543.248Z-25
+- date: 2026-12-19T20:06:51.560722+00:00
+  author: automation
+  text: "lotar's merge needs the merge agent: `git merge --ff-only agent/DEV-1466` in the main checkout refused: error: Your local changes to the following files would be overwritten by merge:\n\tview/__tests__/TaskTable.spec.ts\nPlease commit your changes or stash them before you merge.\nAborting.\n\n- Rebase onto `main` changed nothing (`c4b3cb211dfb`)\n- Waited 2 min after CI for the other merge job to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 14 min on `c4b3cb211dfb`: https://github.com/localtaskrepo/lotar/actions/runs/50532219530"
+  report:
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50532219530'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50532219530'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50532219530'
+    next: The merge agent takes over in a new session
+- date: 2026-12-19T20:07:14.503745+00:00
+  author: claude
+  text: |-
+    Merge blocked: the main checkout has uncommitted changes to a file this branch also changes.
+
+    - `git -C <root> merge --ff-only agent/DEV-1466` refuses: `view/__tests__/TaskTable.spec.ts` is modified, uncommitted, in the main checkout, along with 17 other files (`TaskPanelHost.vue`, `useTaskPanelController.ts`, `Calendar.vue`, `SprintsList.vue`, `.tasks/DEV/*.yml`, ...): another session's work in progress.
+    - Both sides fix the same typecheck problem in DEV-1464's test (lines 146-153): the branch adds `!` to `tasks[0]`/`tasks[1]`; the main checkout's version destructures `const [bravo, alpha] = tasks as unknown as TaskDTO[]`. They conflict textually.
+    - Branch is still `c4b3cb211` on `main` (`e264fde1d`); CI passed on it: https://github.com/localtaskrepo/lotar/actions/runs/50532219530
+    - I touched nothing in the main checkout.
+  job: job-20261219T194915.777Z-31
+- date: 2026-12-19T20:07:18.502465+00:00
+  author: claude
+  text: |-
+    Main checkout has uncommitted edits to view/__tests__/TaskTable.spec.ts that clash with this branch's same-purpose fix. How should DEV-1466 land?
+
+    Options:
+    - wait: Wait until that session commits, then rerun the merge (recommended)
+    - drop: Drop the branch's TaskTable.spec.ts hunk, recheck CI and land
+  question:
+    options:
+    - key: wait
+      label: Wait until that session commits, then rerun the merge
+    - key: drop
+      label: Drop the branch's TaskTable.spec.ts hunk, recheck CI and land
+    recommended: wait
+  job: job-20261219T194915.777Z-31
+- date: 2026-12-19T20:18:25.979546+00:00
+  author: mallox
+  text: 'Answer: wait (Wait until that session commits, then rerun the merge)'
+  answer:
+    to: 2026-12-19T20:07:18.502465+00:00
+    choice:
+    - wait
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0a963e0847e372cbef562844f69a70eab478cfc372908ed14285416dcac66d6
+- attachment: insights-delivery-after-dark-1440.6bd1ff15c48a6bb6dd059a16de670b23.png
+- attachment: insights-delivery-after-dark-1920.d4dfd7992f459d327b934a73d37df8ce.png
+- attachment: insights-delivery-after-dark-390.267cc7b9c005549ba0b4f054b458daac.png
+- attachment: insights-delivery-after-light-1440.0697c9af0c1d32a3e30e9779ae135c3c.png
+- attachment: insights-delivery-after-light-1920.377a5909bb9d24558b485582578b87cf.png
+- attachment: insights-delivery-after-light-390.7c2d646359265a21ca21b3e0f70e4fd0.png
+- attachment: insights-delivery-before-dark-1440.255480fb3c5e3ed4d76cc6557fafc6d4.png
+- attachment: insights-delivery-before-dark-1920.d066b0107083fb5028141a9966aa6508.png
+- attachment: insights-delivery-before-dark-390.77bd02bea2816fe49868a936d2f667d5.png
+- attachment: insights-delivery-before-light-1440.f08a8762ebbc7743a4d374299e298743.png
+- attachment: insights-delivery-before-light-1920.b1d9c218228fd0dee70ed21f0a22bd14.png
+- attachment: insights-delivery-before-light-390.30e52ed4c19758491df400dd9b5768b9.png
+- attachment: insights-overview-after-dark-1440.82b5d6f3a8fa359b32bb20987baa217a.png
+- attachment: insights-overview-after-dark-1920.621c0c03a971a937613de8c56c23934d.png
+- attachment: insights-overview-after-dark-390.98d58b9b6f388a14f6497d21924bd365.png
+- attachment: insights-overview-after-light-1440.145ccaef6a0a428f4c4fb72eee04a074.png
+- attachment: insights-overview-after-light-1920.9ec08061c83cbf401208a3f0a1718bae.png
+- attachment: insights-overview-after-light-390.639242d7964a7f7f66bf59a70abb2781.png
+- attachment: insights-overview-before-dark-1440.bb4c0da1228d87c4d8fc7829cf74daad.png
+- attachment: insights-overview-before-dark-1920.500b30c2efe739a3b2c77456a3ee4572.png
+- attachment: insights-overview-before-dark-390.1be6b3957d6a1a1ca10a7287de938073.png
+- attachment: insights-overview-before-light-1440.3a7f71657e2271e11a57c6fe727f273a.png
+- attachment: insights-overview-before-light-1920.8839f45aba16dfbd34305790262b275e.png
+- attachment: insights-overview-before-light-390.db75aa681c39df8644a007640f77687a.png
+- attachment: insights-team-after-dark-1440.c97ffe49780cff6c3f09abf594da6e13.png
+- attachment: insights-team-after-dark-1920.66d75c367772f20a64911ab25231f77b.png
+- attachment: insights-team-after-dark-390.3f9a58e3dddd942c030bccddcc27eeff.png
+- attachment: insights-team-after-light-1440.3fa6d7df83d9195dd1756ec73063355e.png
+- attachment: insights-team-after-light-1920.1057a3cb9a9e612b3d6f0dbdb0f9fa69.png
+- attachment: insights-team-after-light-390.66325c17ee2ee054434091d4c63f7b95.png
+- attachment: insights-team-before-dark-1440.87ab8ea26ce3313983d377ab08212e16.png
+- attachment: insights-team-before-dark-1920.7c47bfd4de17bd2bf52b49f64343788c.png
+- attachment: insights-team-before-dark-390.cb94a010d4d8d6f2c6876bd25edf1aa8.png
+- attachment: insights-team-before-light-1440.1a6209a5f5b898d4408e8286dd0e3418.png
+- attachment: insights-team-before-light-1920.23f7b25a13ab87f48a139c4661ec950b.png
+- attachment: insights-team-before-light-390.4626917eb5a42a34e5c7c2b2390a147b.png
+description: |-
+  Found in a review of the Insights pages on 2026-12-19, checked against the real tickets in STD (1167) and DEV (1464) with a copy of `build_timeline`, 30 days as of 2026-12-19.
+
+  ## Problems
+  1. **"In progress" counts waiting tickets.** crates/lotar-lib/src/services/insights.rs:183 treats every status that isn't the first one or a done one as active. STD: 82 of 86 "in progress" are Blocked (3 HelpNeeded); DEV: 34 of 38 are Blocked. This feeds the Delivery tile, "Aging work in progress", Team's "In progress"/"Oldest in progress" and My Work's "In progress".
+  2. **Cycle start is wrong.** The "not started" status is the ticket's first status (insights.rs:179), so a ticket created Blocked "starts" at Blocked→Todo. STD: 63 of 822 completed tickets start at a Todo/Blocked/HelpNeeded move. Another 32 get no cycle time, among them tickets created InProgress whose first change is InProgress→Done.
+  3. **Completions are credited to the current assignee** (insights.rs:568, view/components/insights/lenses/TeamLens.vue:140,173). STD: 656 of 822 are Unassigned and 133 are on `@merge`. Whoever made the done move: automation 395, claude 287, mallox 139.
+  4. **Team counts bots and queues as people.** "Active contributors" includes automation, triage and lotar; "People with open work" and "Open per person" include `@fix`, `@merge` and `@fix-fable` (TeamLens.vue:167-183).
+  5. **"Time in status" divides by every completed ticket** (insights.rs:447): Blocked shows 1.07d, tickets that were actually blocked averaged 2.92d (36% of them); HelpNeeded shows 0.15d against 0.59d.
+  6. **WontDo counts as completed** in throughput, lead and cycle time, On time and Investment mix (insights.rs:212,358).
+
+  ## Done when
+  - [ ] Waiting statuses are neither active nor a cycle start. A status is waiting when a word of its name starts with block, help or wait (Blocked, HelpNeeded, Waiting for review), the same rule as the board's status marks (view/utils/statusKind.ts), so a project sets them through its status names. Open waiting tickets show as "Waiting" (Delivery tile, Team "Waiting" column), apart from "In progress".
+  - [ ] "Not started" is the project's starting status (inferred from history, and the first configured one), not each ticket's first status. Cycle time starts at the first move into an active status (not started, waiting and done statuses are not active), or at creation when the ticket was created in one (also when its first change is InProgress→Done).
+  - [ ] Each completion records who made the last move into done (history actor) as `closed_by`; `completed_by.closer` groups by it; the response's `actor_kinds` names each actor and assignee `agent` (agent runners and configured agent profiles), `automation` (automation, lotar), `queue` (`@` assignees) or `human`. Team's Completed column, cycle time per person and "Completed per person" use the closer; a "Completed by" chart splits agents, automation and people. Delivery's split offers "Completed by" and labels the assignee split "Current assignee".
+  - [ ] Team's "People with open work", "Open per person" and "Active contributors" count humans only; agents, automation and queues stay in the tables, marked and listed after the people.
+  - [ ] Time in status is averaged over the completed tickets that passed through the status; the share stays over all completed.
+  - [ ] WontDo (won't-do names: WontDo, Won't fix, Cancelled, Rejected, Declined) is left out of completed, throughput, lead and cycle time, On time, the completed list and groups, and time in status; `wont_do` counts it per period, shown on Overview's Completed tile. It still closes the ticket (not open).
+  - [ ] Rust tests in insights_tests.rs reproduce each case and fail before the fix; UI unit tests cover Waiting, the closer and the human-only counts.
+tags:
+- ui
+history:
+- at: 2026-12-19T19:28:04.183881+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T19:28:04.460404+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-19T19:28:12.201565+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T19:28:13.514617+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0a963e0847e372cbef562844f69a70eab478cfc372908ed14285416dcac66d6
+- at: 2026-12-19T19:28:15.097312+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1467"]}'
+- at: 2026-12-19T19:28:15.497661+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1465"]}'
+- at: 2026-12-19T19:30:36.475109+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +0 -18 lines
+- at: 2026-12-19T19:30:52.975967+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +18 -0 lines
+- at: 2026-12-19T19:44:55.282566+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-1440.6bd1ff15c48a6bb6dd059a16de670b23.png
+- at: 2026-12-19T19:44:55.388484+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-1920.d4dfd7992f459d327b934a73d37df8ce.png
+- at: 2026-12-19T19:44:55.488141+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-390.267cc7b9c005549ba0b4f054b458daac.png
+- at: 2026-12-19T19:44:55.597867+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-1440.0697c9af0c1d32a3e30e9779ae135c3c.png
+- at: 2026-12-19T19:44:55.703112+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-1920.377a5909bb9d24558b485582578b87cf.png
+- at: 2026-12-19T19:44:55.802667+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-390.7c2d646359265a21ca21b3e0f70e4fd0.png
+- at: 2026-12-19T19:44:55.903270+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-dark-1440.255480fb3c5e3ed4d76cc6557fafc6d4.png
+- at: 2026-12-19T19:44:56.013040+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-dark-1920.d066b0107083fb5028141a9966aa6508.png
+- at: 2026-12-19T19:44:56.134587+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-dark-390.77bd02bea2816fe49868a936d2f667d5.png
+- at: 2026-12-19T19:44:56.249079+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-light-1440.f08a8762ebbc7743a4d374299e298743.png
+- at: 2026-12-19T19:44:56.350935+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-light-1920.b1d9c218228fd0dee70ed21f0a22bd14.png
+- at: 2026-12-19T19:44:56.445745+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-light-390.30e52ed4c19758491df400dd9b5768b9.png
+- at: 2026-12-19T19:44:56.539055+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-1440.82b5d6f3a8fa359b32bb20987baa217a.png
+- at: 2026-12-19T19:44:56.633622+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-1920.621c0c03a971a937613de8c56c23934d.png
+- at: 2026-12-19T19:44:56.729923+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-390.98d58b9b6f388a14f6497d21924bd365.png
+- at: 2026-12-19T19:44:56.825255+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-1440.145ccaef6a0a428f4c4fb72eee04a074.png
+- at: 2026-12-19T19:44:56.922734+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-1920.9ec08061c83cbf401208a3f0a1718bae.png
+- at: 2026-12-19T19:44:57.017903+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-390.639242d7964a7f7f66bf59a70abb2781.png
+- at: 2026-12-19T19:44:57.119043+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-dark-1440.bb4c0da1228d87c4d8fc7829cf74daad.png
+- at: 2026-12-19T19:44:57.217391+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-dark-1920.500b30c2efe739a3b2c77456a3ee4572.png
+- at: 2026-12-19T19:44:57.317403+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-dark-390.1be6b3957d6a1a1ca10a7287de938073.png
+- at: 2026-12-19T19:44:57.413688+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-light-1440.3a7f71657e2271e11a57c6fe727f273a.png
+- at: 2026-12-19T19:44:57.510822+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-light-1920.8839f45aba16dfbd34305790262b275e.png
+- at: 2026-12-19T19:44:57.606764+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-light-390.db75aa681c39df8644a007640f77687a.png
+- at: 2026-12-19T19:44:57.703467+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-1440.c97ffe49780cff6c3f09abf594da6e13.png
+- at: 2026-12-19T19:44:57.803339+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-1920.66d75c367772f20a64911ab25231f77b.png
+- at: 2026-12-19T19:44:57.897425+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-dark-390.3f9a58e3dddd942c030bccddcc27eeff.png
+- at: 2026-12-19T19:44:57.996767+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-1440.3fa6d7df83d9195dd1756ec73063355e.png
+- at: 2026-12-19T19:44:58.096897+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-1920.1057a3cb9a9e612b3d6f0dbdb0f9fa69.png
+- at: 2026-12-19T19:44:58.193573+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-after-light-390.66325c17ee2ee054434091d4c63f7b95.png
+- at: 2026-12-19T19:44:58.287697+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-dark-1440.87ab8ea26ce3313983d377ab08212e16.png
+- at: 2026-12-19T19:44:58.385117+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-dark-1920.7c47bfd4de17bd2bf52b49f64343788c.png
+- at: 2026-12-19T19:44:58.483432+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-dark-390.cb94a010d4d8d6f2c6876bd25edf1aa8.png
+- at: 2026-12-19T19:44:58.580577+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-light-1440.1a6209a5f5b898d4408e8286dd0e3418.png
+- at: 2026-12-19T19:44:58.680078+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-light-1920.23f7b25a13ab87f48a139c4661ec950b.png
+- at: 2026-12-19T19:44:58.781856+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-team-before-light-390.4626917eb5a42a34e5c7c2b2390a147b.png
+- at: 2026-12-19T19:44:58.972663+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-19T19:45:18.321152+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1464"]}'
+- at: 2026-12-19T19:45:38.665774+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-19T19:45:43.047220+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-19T19:49:05.540715+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-19T19:49:15.438694+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui
+- at: 2026-12-19T20:07:27.739612+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui
+    new: ui, live-pending
+- at: 2026-12-19T20:07:29.465454+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-19T20:07:29.968175+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, live-pending
+    new: ui
+- at: 2026-12-19T20:07:31.044971+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triage-start
+- at: 2026-12-19T20:07:31.756065+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, triage-start
+    new: ui
+- at: 2026-12-19T20:07:54.881795+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triaged
+- at: 2026-12-19T20:08:07.972530+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1455"]}'
+- at: 2026-12-19T20:08:19.234373+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-19T20:18:26.559250+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-19T20:18:36.772938+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-19T20:18:37.305282+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, triaged
+    new: ui
+fix_provider: claude

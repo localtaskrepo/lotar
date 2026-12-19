@@ -1,10 +1,11 @@
 title: 'Release channels: automatic next prereleases for this Mac, weekly stable for users'
-status: Blocked
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-15T20:24:10.407664+00:00
-modified: 2026-12-19T00:23:09.398983+00:00
+modified: 2026-12-19T20:18:20.153607+00:00
+due_date: 2026-12-21
 relationships:
   depends_on:
   - standards:STD-1007
@@ -35,6 +36,8 @@ relationships:
   - DEV-1458
   - DEV-1440
   - DEV-1453
+  - DEV-1423
+  - DEV-1460
 comments:
 - date: 2026-12-15T20:51:08.746062+00:00
   author: claude
@@ -971,6 +974,92 @@ comments:
 - date: 2026-12-19T00:23:09.398983+00:00
   author: automation
   text: Merged. DEV-1410 waits for this ticket, so it waits for the first lotar next build that holds `3ceb70c04` instead (`lotar-next`).
+- date: 2026-12-19T19:33:31.244555+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `3ceb70c04`, `step lotar` at `e264fde1d`.'
+- date: 2026-12-19T19:34:16.393005+00:00
+  author: triage
+  text: |-
+    Nothing here needs the owner: the remaining after-install checks are machine checks, so @fix runs them.
+
+    - Prerequisites are done: STD-1086, STD-1002, STD-1007, LOCA-1217 (all Done).
+    - Seen on this Mac: `lotar --version` is `0.17.0-next.3`; `/opt/homebrew/bin/lotar` links to `Cellar/lotar-next/0.17.0-next.3`; `3ceb70c04` is in `v0.17.0-next.3`; launchd job `net.pyxzl.schedule.lotar-next-upgrade` exists.
+    - Decision already given: switch from `lotar` to `lotar-next` (owner 2026-12-15, in the ticket). Stable `lotar 0.16.19` is still in the Cellar, unlinked.
+    - For @fix: tick each "After the install" item with its evidence (the upgrade job really ran hourly, a merged ticket went Done on a next build with no stable release), then confirm the live step (`live-verify`); leave a check that fails open with the exact gap.
+    - Open question #43 is the old cycle error (STD-1086, fixed); no answer needed.
+  job: job-20261219T193337.050Z-2
+- date: 2026-12-19T19:54:31.127131+00:00
+  author: claude
+  text: |-
+    After-install checks 1–3 pass; item 4 waits for a waiting ticket to close on a next build.
+
+    - LOCA-1217: `net.pyxzl.lotar.standards` runs `/opt/homebrew/bin/lotar … serve --exit-on-upgrade` (PID 76395, started 19:25Z with the switch).
+    - STD-1002: `live.ts` waits on next builds (comment #46). The hourly job `net.pyxzl.schedule.lotar-next-upgrade` failed until 19:25Z (Homebrew refused the untrusted `lotar-next` formula; fixed and reported in STD-1168, LOCA-1234). Its 19:53Z run exited 0 (`~/Library/Logs/schedules/lotar-next-upgrade.log`).
+    - Switch: `/opt/homebrew/bin/lotar` → `Cellar/lotar-next/0.17.0-next.3`, `lotar --version` = `0.17.0-next.3`, which holds `3ceb70c04`. Stable `lotar 0.16.19` is unlinked.
+    - Item 4 is still open: no merged ticket has gone Done on a next build yet. Candidates: DEV-1460 (live-retry on next.3), DEV-1423 (24 h check, 2026-12-20 ~19:30Z). Recheck on 2026-12-21.
+    - No file changes and no new commits from this job.
+  job: job-20261219T193505.961Z-5
+- date: 2026-12-19T19:56:43.712721+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `3ceb70c04`, `step lotar` at `e264fde1d`.'
+- date: 2026-12-19T19:57:11.781096+00:00
+  author: triage
+  text: |-
+    Nothing needs the owner: the last after-install check waits for an event, not for him.
+
+    - Checks 1–3 pass (comment #49). Check 4 needs a merged ticket with after-install checks to go Done on a next build.
+    - First candidates: DEV-1460 (live retry on `0.17.0-next.3`) and DEV-1423 (24 h check, due about 2026-12-20 19:30Z).
+    - The ticket waits (tag `waits`, due 2026-12-21) and is Blocked with no assignee. The live check reruns it then.
+  job: job-20261219T195653.912Z-1
+- date: 2026-12-19T20:02:37.575574+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `3ceb70c04`, `step lotar` at `e264fde1d`.'
+- date: 2026-12-19T20:03:10.547399+00:00
+  author: triage
+  text: |-
+    Still nothing for the owner: the live check reran at 20:02Z and found the same open item as #51.
+
+    - Check 4 needs a merged ticket with after-install checks to go Done on a next build; DEV-1460 is `InProgress` and DEV-1423 is due 2026-12-21.
+    - The ticket stays Blocked with tag `waits`; the live check reruns it then.
+  job: job-20261219T200247.479Z-1
+- date: 2026-12-19T20:06:47.649723+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `3ceb70c04`, `step lotar` at `e264fde1d`.'
+- date: 2026-12-19T20:07:44.317168+00:00
+  author: triage
+  text: |-
+    Last after-install check is met: DEV-1460 went Done on a next build, so nothing waits for the owner.
+
+    - DEV-1460 (merged, had an after-install check) went Done at 2026-12-19 20:06Z via `live.ts` ("Verified on main"). The Mac runs `lotar 0.17.0-next.3` (`lotar-next`), no stable release involved (DEV-1460 comment #11).
+    - That is item 4's text: a merged ticket with After-the-install checks goes Done on a next build. Items 1–3 passed in #49.
+    - Handing to @fix to tick item 4 with this evidence and let the live check close the ticket.
+  job: job-20261219T200659.208Z-1
+- date: 2026-12-19T20:08:39.231548+00:00
+  author: claude
+  text: |-
+    After-install item 4 ticked: every after-install check is now done, so the live check can close the ticket.
+
+    - Evidence: DEV-1460 (merged, had an after-install check) went Done at 2026-12-19 20:06Z through `live.ts` on `lotar 0.17.0-next.3` (`lotar-next`). No stable release was involved (DEV-1460 comment #11).
+    - I changed only the ticket description. No code change and no commit: the branch work is already on main (`3ceb70c04`).
+    - I left the live tags and status for `scripts/live.ts`, as STD-865 requires.
+    - Side note: `brew list` still shows the old `lotar 0.16.19` formula next to `lotar-next`. `/opt/homebrew/bin/lotar` runs the next build, so item 3 holds.
+  report:
+    checks:
+    - command: 'lotar show DEV-1460 (Done 2026-12-19 20:06Z, comment #11)'
+      result: passed
+    - command: lotar --version (0.17.0-next.3, lotar-next)
+      result: passed
+    next: live.ts reruns the live step, finds no open after-install item and closes the ticket
+  job: job-20261219T200759.485Z-4
+- date: 2026-12-19T20:18:02.585651+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
+  report:
+    commits:
+    - hash: 3ceb70c043525d5b80eb1261b2223e351184c34d
+    checks:
+    - command: live:lotar
+      result: passed
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6f2897bf4187bc97862833f32b663006ab5a7aea7ceecf0f9d871ce9dd92bf3d
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A85a1f07c533453e33033e934a1d5a8357ced1dc70ae9bb004c31243b625e590a
@@ -981,6 +1070,8 @@ references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A40cf8cccbfce4732f4fd22c9cf0ddc8df454551f747a1cfc212d3ff33c5a06c8
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A1cc50fe1a92ab846c253f72550e0736c09d0de1283b4909ed9c035a9d898ee82
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad5518bc50e058e9bc1610339a983297aac8c43aa3fccb0cefae5c225202f9697
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d1ca9a8e5e8b55578078b9518a1dc850e8ab84f11541d078bff47a8df3933fb
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04b8e92bc479886082ce1ba05b91e7fa4c8682904a72f85ed2fa51072b6cbe8b
 releases:
 - 21
 description: |-
@@ -1005,12 +1096,12 @@ description: |-
 
   ## After the install
   In this order, after the merge and the first published `-next.N` build:
-  - [ ] LOCA-1217: the lotar services run `/opt/homebrew/bin/lotar`, not the stable formula path.
-  - [ ] STD-1002: `live.ts` accepts `vX.Y.Z-next.N` and waits for the next build; `lotar-next` upgrades hourly.
-  - [ ] Switch this Mac from `lotar` to `lotar-next` (owner OK given 2026-12-15 with the decision above).
-  - [ ] A merged ticket with After-the-install checks goes Done on a next build, with no stable release.
+  - [x] LOCA-1217: the lotar services run `/opt/homebrew/bin/lotar`, not the stable formula path.
+  - [x] STD-1002: `live.ts` accepts `vX.Y.Z-next.N` and waits for the next build; `lotar-next` upgrades hourly.
+  - [x] Switch this Mac from `lotar` to `lotar-next` (owner OK given 2026-12-15 with the decision above).
+  - [x] A merged ticket with After-the-install checks goes Done on a next build, with no stable release (DEV-1460 Done 2026-12-19 20:06Z on 0.17.0-next.3).
 tags:
-- live-pending
+- waits
 history:
 - at: 2026-12-15T20:40:55.193798+00:00
   actor: mallox
@@ -1707,4 +1798,271 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1453"]}'
+- at: 2026-12-19T19:33:32.856116+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-19T19:33:33.441055+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-19T19:33:34.247969+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, triage-start
+- at: 2026-12-19T19:33:35.614405+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: live-pending, triage-start
+    new: live-pending
+- at: 2026-12-19T19:33:43.878233+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending
+    new: live-pending, triaged
+- at: 2026-12-19T19:34:21.904907+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-19T19:34:22.966640+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, triaged
+    new: live-pending
+- at: 2026-12-19T19:35:15.590397+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T19:35:16.946801+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9d1ca9a8e5e8b55578078b9518a1dc850e8ab84f11541d078bff47a8df3933fb
+- at: 2026-12-19T19:54:30.953384+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -3 lines
+- at: 2026-12-19T19:54:31.751478+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1423","DEV-1460"]}'
+- at: 2026-12-19T19:54:32.136234+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    new: 2026-12-21
+  - field: tags
+    old: live-pending
+    new: live-pending, waits
+- at: 2026-12-19T19:54:41.307621+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-19T19:56:44.886297+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-19T19:56:46.011846+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-19T19:56:46.739949+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits
+    new: live-pending, waits, triage-start
+- at: 2026-12-19T19:56:46.989591+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: live-pending, waits, triage-start
+    new: live-pending, waits
+- at: 2026-12-19T19:57:01.003471+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits
+    new: live-pending, waits, triaged
+- at: 2026-12-19T19:57:18.264829+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-19T19:57:18.740575+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits, triaged
+    new: live-pending, waits
+- at: 2026-12-19T20:02:38.297201+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-19T20:02:38.727324+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-19T20:02:39.349913+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits
+    new: live-pending, waits, triage-start
+- at: 2026-12-19T20:02:39.799197+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: live-pending, waits, triage-start
+    new: live-pending, waits
+- at: 2026-12-19T20:02:52.599306+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits
+    new: live-pending, waits, triaged
+- at: 2026-12-19T20:03:16.858452+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-19T20:03:18.117889+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits, triaged
+    new: live-pending, waits
+- at: 2026-12-19T20:06:48.282940+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    new: mallox
+- at: 2026-12-19T20:06:48.775860+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: HelpNeeded
+- at: 2026-12-19T20:06:49.340608+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits
+    new: live-pending, waits, triage-start
+- at: 2026-12-19T20:06:49.606605+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: live-pending, waits, triage-start
+    new: live-pending, waits
+- at: 2026-12-19T20:07:04.532162+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits
+    new: live-pending, waits, triaged
+- at: 2026-12-19T20:07:51.889025+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-19T20:07:58.853756+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: live-pending, waits, triaged
+    new: live-pending, waits
+- at: 2026-12-19T20:08:15.082238+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:08:18.593262+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A04b8e92bc479886082ce1ba05b91e7fa4c8682904a72f85ed2fa51072b6cbe8b
+- at: 2026-12-19T20:08:32.219052+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +1 -1 lines
+- at: 2026-12-19T20:08:48.587843+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+- at: 2026-12-19T20:18:03.621322+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: live-pending, waits
+    new: waits, live-closing
+- at: 2026-12-19T20:18:06.216803+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:18:19.759708+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@fix'
+- at: 2026-12-19T20:18:20.153607+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: waits, live-closing
+    new: waits
 fix_provider: claude

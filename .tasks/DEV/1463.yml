@@ -1,11 +1,11 @@
 title: 'Refusal rules don''t check a new ticket: lotar add --status Done skips required fields'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Bug
 reporter: claude
 assignee: '@fix'
 created: 2026-12-19T15:18:28.875572+00:00
-modified: 2026-12-19T15:29:21.615899+00:00
+modified: 2026-12-19T20:18:32.617137+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -40,7 +40,6 @@ description: |-
   - [ ] `docs/help/automation.md` drops the "not its creation" note; a test in `crates/lotar-lib/tests/dev296_required_fields_test.rs` covers the create.
 tags:
 - spare
-- waits
 history:
 - at: 2026-12-19T15:18:30.256021+00:00
   actor: claude
@@ -86,4 +85,13 @@ history:
   - field: status
     old: InProgress
     new: Blocked
+- at: 2026-12-19T20:18:32.617137+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: spare, waits
+    new: spare
 fix_provider: claude

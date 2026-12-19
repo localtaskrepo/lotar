@@ -1,10 +1,10 @@
 title: 'Fix and review jobs don''t run the existing tests their change breaks: 5 merges in 2 days stopped on CI'
-status: Blocked
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-17T20:46:37.989209+00:00
-modified: 2026-12-19T00:02:02.950539+00:00
+modified: 2026-12-19T20:20:37.842557+00:00
 effort: 4.03pt
 relationships:
   depends_on:
@@ -21,6 +21,7 @@ relationships:
   - DEV-1079
   - DEV-1412
   - DEV-1445
+  - DEV-1410
 comments:
 - date: 2026-12-18T22:52:55.156852+00:00
   author: claude
@@ -173,8 +174,20 @@ comments:
     - [DEV-1460](https://lotar.pyxzl.net/task/DEV-1460) (in `Merging`) fixes `lotar release add` for served folders; retrying now fails the same way (as on `DEV-1426`, `DEV-1454`, `DEV-1439`, `DEV-1437`).
     - Added `DEV-1460` as a prerequisite, set `Blocked`, and cleared the assignee; this ticket continues once `DEV-1460` is done ("Prerequisites done").
   job: job-20261218T235904.201Z-1
+- date: 2026-12-19T20:20:35.229828+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: cfa090d56f6d89389e99e9a7c74c9b8dd6724d88
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3f98f4882b1778002ba3a5792abd3546d601fa82fb3e1375e0a2767e49c25485
+releases:
+- 21
 description: |-
   Found by standards STD-966 (budget alarm on DEV-1363).
 
@@ -199,7 +212,7 @@ description: |-
 tags:
 - agents
 - spare
-- live-pending
+- live-closing
 history:
 - at: 2026-12-17T20:46:38.705024+00:00
   actor: claude
@@ -333,4 +346,26 @@ history:
   - field: tags
     old: agents, spare, live-pending, triaged
     new: agents, spare, live-pending
+- at: 2026-12-19T20:20:34.709649+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:20:35.420037+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:20:35.996866+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-pending
+    new: agents, spare, live-closing
+- at: 2026-12-19T20:20:37.842557+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
 fix_provider: claude

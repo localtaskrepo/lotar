@@ -1,0 +1,40 @@
+title: 'Insights: due today missing, server-day due buckets, created 0, and add waiting, net flow, flow efficiency, reopen and WontDo rates'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-19T19:28:05.398530+00:00
+modified: 2026-12-19T19:28:15.030995+00:00
+effort: 3.88pt
+relationships:
+  depends_on:
+  - DEV-1466
+description: |-
+  Found in a review of the Insights pages on 2026-12-19. These are smaller fixes plus insights worth adding.
+
+  ## Fixes
+  - My Work never shows a ticket due today: "Overdue" ends yesterday and "Due in the next 7 days" starts tomorrow (view/components/insights/lenses/MyWorkLens.vue:61-62, insightsContext.ts:217-218).
+  - `due_bucket` uses the server's day (completion.rs:131), while the range, buckets and On time use the browser's `tz`. Compute it with the request's `tz`.
+  - An unparsable `created` is sent as 0 (insights.rs:517), so Quality's "Oldest open bugs" shows about 680 months. Send null and show "—".
+  - "Time to clear open work" divides all open tickets, waiting ones included (90 Blocked on STD), by throughput. Use net flow, or leave waiting tickets out.
+
+  ## New insights
+  - Waiting: how many tickets are in HelpNeeded/Blocked now, and how long they wait (waiting for the owner is the main holdup).
+  - Net flow: created minus completed per bucket.
+  - Flow efficiency: time in active statuses divided by lead time.
+  - Reopen rate and WontDo rate as shares of closed tickets.
+
+  ## Done when
+  - [ ] The fixes above, each with a test.
+  - [ ] The new insights are on the page, built on the waiting statuses from the status and attribution ticket.
+history:
+- at: 2026-12-19T19:28:06.195097+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-19T19:28:15.030995+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1466"]}'

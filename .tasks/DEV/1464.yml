@@ -4,8 +4,15 @@ priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-19T19:02:24.089838+00:00
-modified: 2026-12-19T19:02:29.232531+00:00
+modified: 2026-12-19T20:09:49.462725+00:00
 effort: 2.24pt
+relationships:
+  related:
+  - DEV-1466
+  - DEV-1465
+  - DEV-1455
+  - DEV-1470
+  - DEV-1461
 description: |-
   Owner report 2026-12-19: on mobile, typing a quick reply to an open question on the tasks page, any incoming change resets the UI and discards the text.
 
@@ -24,3 +31,28 @@ history:
   - field: status
     old: Todo
     new: Done
+- at: 2026-12-19T19:45:18.321042+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1466"]}'
+- at: 2026-12-19T19:46:07.998085+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1465"]}'
+- at: 2026-12-19T20:08:07.972449+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1455"]}'
+- at: 2026-12-19T20:09:24.774615+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1470"]}'
+- at: 2026-12-19T20:09:49.462725+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1461"]}'

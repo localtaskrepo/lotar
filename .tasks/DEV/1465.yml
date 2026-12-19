@@ -1,0 +1,455 @@
+title: 'Insights Agents lens: cached input over 100% (Gemini input), cost empty outside lotar (prices per project, frozen at job end), coverage unclear'
+status: HelpNeeded
+priority: High
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-19T19:28:01.607105+00:00
+modified: 2026-12-19T20:19:10.988773+00:00
+effort: 2.19pt
+relationships:
+  related:
+  - DEV-1466
+  - DEV-1464
+comments:
+- date: 2026-12-19T19:46:07.733575+00:00
+  author: claude
+  text: |-
+    Done in `315229409`, except moving the prices into `~/.lotar` (question follows).
+
+    - Cached input: `antigravity` input now includes cached tokens (`turn_usage`); old history lines are corrected on read. Scenario: 131% → 84%.
+    - Prices: reports price every job at today's rates for its project (home config included) from its tokens; saved price as fallback. Earlier jobs get priced.
+    - Cost shows `—` when nothing is priced (tile, done tickets, task panel). New **Reported cost** tile = the CLI-reported `cost_usd`.
+    - Coverage: captions say `n of M agent jobs (p%)`; jobs with no turns/tokens/cost (e.g. merge-only) count as "ran no agent", not unmetered.
+    - New tables: **Cost by provider and model**, **Cost by round** (list price, reported, jobs, tokens). `lotar agent usage` got a REPORTED column.
+    - REST: `agent_jobs`, `reported_cost_jobs` in `AgentUsageTotals` (api_types.rs, types.ts, openapi.json).
+    - Also fixed main's lint break in `view/__tests__/TaskTable.spec.ts` (DEV-1464, `tasks[0]!`).
+    - Screenshots (24, attached): `insights-agents-<before|after>-<light|dark>-<1920|1440|390>`, `task-agent-cost-…` (SCN-3, unpriced: `$0.00` → `—`). Before = Homebrew `0.17.0-next.3` (main build). At 390 px the cost tables scroll sideways like the done-ticket table.
+    - No guidance finding.
+  report:
+    commits:
+    - hash: '315229409'
+      what: Gemini input counts cached tokens (old lines fixed on read), read-time pricing, coverage, reported cost, cost by model/round
+    checks:
+    - command: RUSTC_WRAPPER= cargo nextest run -p lotar-agent -E 'test(agent_usage_history) | test(turn_usage)'
+      result: passed
+    - command: RUSTC_WRAPPER= cargo nextest run --test integration -E 'test(/dev503|dev82_get|dev584|dev281|config_normalization_safety|dev881/)'
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs the full suites; test:changed ran the reached smoke specs
+    next: 'Owner: answer whether lotar''s agent.model_prices move into ~/.lotar (question below); then review and merge'
+  job: job-20261219T192802.711Z-3
+- date: 2026-12-19T19:46:12.392970+00:00
+  author: claude
+  text: 'Background: `agent.model_prices` is only in lotar''s `.tasks/config.yml`, so other folders (standards etc.) show no list price. Reports now read prices from any layer, home `~/.lotar` included. Copying the block there prices every folder''s jobs, past ones too; lotar''s repo copy can stay or go.'
+  job: job-20261219T192802.711Z-3
+- date: 2026-12-19T19:46:12.763276+00:00
+  author: claude
+  text: |-
+    Move agent.model_prices from lotar's .tasks/config.yml into your home config ~/.lotar, so every folder's jobs get a list price?
+
+    Options:
+    - move: copy to ~/.lotar, remove from repo (recommended)
+    - copy: copy to ~/.lotar, keep repo copy
+    - keep: leave per repo
+  question:
+    options:
+    - key: move
+      label: copy to ~/.lotar, remove from repo
+    - key: copy
+      label: copy to ~/.lotar, keep repo copy
+    - key: keep
+      label: leave per repo
+    recommended: move
+  job: job-20261219T192802.711Z-3
+- date: 2026-12-19T19:57:16.761852+00:00
+  author: mallox
+  text: 'Answer: move (copy to ~/.lotar, remove from repo)'
+  answer:
+    to: 2026-12-19T19:46:12.763276+00:00
+    choice:
+    - move
+- date: 2026-12-19T19:58:39.276464+00:00
+  author: claude
+  text: |-
+    Repo side of "move" done in `3dbd7b60d`; the copy into `~/.lotar` needs you.
+
+    - `3dbd7b60d`: removed `agent.model_prices` (and its source links) from `.tasks/config.yml`; `lotar config validate` passes.
+    - A hook refuses agents any access to `~/.lotar` (credential file), so I can't write it.
+    - Paste this into `~/.lotar` (merge it into an existing `agent:` key if there is one), before the branch merges, or lotar's new jobs go unpriced:
+
+    ```yaml
+    agent:
+      # USD per million tokens at standard list prices, using 1h Claude and 30m OpenAI cache writes.
+      # https://platform.claude.com/docs/en/about-claude/pricing
+      # https://developers.openai.com/api/docs/models/gpt-6.1-sol
+      # https://developers.openai.com/api/docs/models/gpt-6.2-sol
+      model_prices:
+        opus: &opus-5-5 {input: 4, cache_read: 0.20, cache_write: 8, output: 20}
+        claude-opus-5-5: *opus-5-5
+        sonnet: &sonnet-5-5 {input: 2, cache_read: 0.10, cache_write: 4, output: 10}
+        claude-sonnet-5-5: *sonnet-5-5
+        gpt-6.1-sol: &gpt-sol {input: 2, cache_read: 0.10, cache_write: 2.50, output: 10}
+        gpt-6.2-sol: *gpt-sol
+    ```
+  report:
+    commits:
+    - hash: 3dbd7b60d
+      what: 'agent.model_prices removed from lotar''s .tasks/config.yml (owner: move)'
+    checks:
+    - command: lotar config validate
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: config-only change
+    - command: npm run test:changed
+      result: not_run
+      reason: no code changed since 315229409, where it passed
+    next: Owner pastes the block into the home config, then answers done
+  job: job-20261219T195717.397Z-35
+- date: 2026-12-19T19:58:40.064006+00:00
+  author: claude
+  text: |-
+    Have you pasted the agent.model_prices block (previous comment) into ~/.lotar? The repo removal in 3dbd7b60d merges only after that.
+
+    Options:
+    - done: pasted, merge (recommended)
+    - keep: keep the repo copy too (drop 3dbd7b60d)
+  question:
+    options:
+    - key: done
+      label: pasted, merge
+    - key: keep
+      label: keep the repo copy too (drop 3dbd7b60d)
+    recommended: done
+  job: job-20261219T195717.397Z-35
+- date: 2026-12-19T20:19:10.546172+00:00
+  author: mallox
+  text: Why are you waiting on me to do it? Sol can do it
+  answer:
+    to: 2026-12-19T19:58:40.064006+00:00
+    note: Why are you waiting on me to do it? Sol can do it
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A185dcbe758cc16542d5b361b933df35f26a53eb16f96d51cf79aef47a67aecc3
+- attachment: insights-agents-after-dark-1440.f4beffc2b9b9365640ac9a2886f76de1.webp
+- attachment: insights-agents-after-dark-1920.65d76ece5f8f7595922b7b28c3de6fd3.webp
+- attachment: insights-agents-after-dark-390.ae717eb33035bdfa885ffaf375263ccd.webp
+- attachment: insights-agents-after-light-1440.7e773e437c9a658277518f5b30a97e81.webp
+- attachment: insights-agents-after-light-1920.fdbc599a15feab99c29e7845f06640ae.webp
+- attachment: insights-agents-after-light-390.0044b1f023733b59172372a47575423e.webp
+- attachment: insights-agents-before-dark-1440.a4bdebfe317c430dccbb0eadec11e353.webp
+- attachment: insights-agents-before-dark-1920.bddc3dd71a1c75851e1d377d656be4c6.webp
+- attachment: insights-agents-before-dark-390.c034036bb654bbbe35411c0eb6989f00.webp
+- attachment: insights-agents-before-light-1440.d58a5231beefffc17b4c34f74d213624.webp
+- attachment: insights-agents-before-light-1920.4a150ed75a0961db584b79fd2b21777e.webp
+- attachment: insights-agents-before-light-390.e716b84dd4bf4f6212071d8f3ae69133.webp
+- attachment: task-agent-cost-after-dark-1440.86d18d09c46f7cea6349373ead6653d7.webp
+- attachment: task-agent-cost-after-dark-1920.86d18d09c46f7cea6349373ead6653d7.webp
+- attachment: task-agent-cost-after-dark-390.f848b9c45c73040bc35b52d941d3c0a4.webp
+- attachment: task-agent-cost-after-light-1440.6add829fc450999a35a119ba071f58c4.webp
+- attachment: task-agent-cost-after-light-1920.6add829fc450999a35a119ba071f58c4.webp
+- attachment: task-agent-cost-after-light-390.b44e11d4df97b1a61f72caf5c933fe7f.webp
+- attachment: task-agent-cost-before-dark-1440.c624b8a9ab88ea73dc928dd3c8b4bf00.webp
+- attachment: task-agent-cost-before-dark-1920.c624b8a9ab88ea73dc928dd3c8b4bf00.webp
+- attachment: task-agent-cost-before-dark-390.f4e13bc79d8ba4faf9f4501676091073.webp
+- attachment: task-agent-cost-before-light-1440.a05352140534378d91f5abb005675741.webp
+- attachment: task-agent-cost-before-light-1920.a05352140534378d91f5abb005675741.webp
+- attachment: task-agent-cost-before-light-390.e1f1347aa3c21dad0ef983aa7789308a.webp
+description: |-
+  Found in a review of the Insights pages on 2026-12-19, using the usage-history.jsonl files in every tasks folder.
+
+  ## Problems
+  1. **Cached input over 100%** (standards: 102.3% all time, 109.5% over the last 7 days). `turn_usage` (crates/lotar-agent/src/services/agent_job_service/session.rs) adds cache reads and writes back to `input_tokens` only for `claude` and `codex`. Antigravity/Gemini also reports uncached input separately: all 167 metered Gemini jobs on standards have cached > input (74.5M cached against 11.7M input). Without Gemini the share is about 91%.
+  2. **Cost $0.00, "0 of N jobs priced"** in every folder except lotar. `agent.model_prices` sits only in lotar's project `.tasks/config.yml`, while docs/help/config-reference.md says to set it in global YAML. A price is also frozen at job end (`price_usage` in finalize.rs), so adding prices later prices no earlier job. The CLI-reported `cost_usd` (about $406 on standards, nearly all claude-runner jobs) is never shown.
+  3. **Coverage isn't visible.** T3 jobs report no tokens. That is by the owner's decision of 2026-11-21 (HARN-17: "For sources we don't have we just don't show the data"), and since Dec 12 it is about 1,100 of 2,600 jobs. Merge jobs where no agent ran (about 400 claude-runner `merge` jobs, model `opus`) count as unmetered jobs.
+
+  ## Done when
+  - [ ] Antigravity input counts cached tokens (disjoint like claude/codex), with a test; existing history lines are corrected (on read, or by a one-time rewrite), so cached input is never over 100%.
+  - [x] Reports price jobs from their tokens at read time, so earlier jobs get priced too.
+  - [ ] Prices apply to every folder (owner 2026-12-19: "move (copy to ~/.lotar, remove from repo)"): the `agent.model_prices` block, with its source links, is gone from lotar's `.tasks/config.yml` and sits in the home config `~/.lotar` with the same rates. Allowed: every model the repo listed keeps the same list price after the move, in every tasks folder. Refused: the repo change merging before `~/.lotar` holds the block (lotar's new jobs would go unpriced).
+  - [ ] Cost shows "—" (not $0.00) when no job is priced; CLI-reported cost is shown where no list price applies, or next to it, labelled as such.
+  - [ ] Tiles say what share of jobs the tokens and cost cover; merge jobs without an agent turn don't count as unmetered jobs.
+  - [ ] Agents lens: cost by provider/model and by round (fix/review/merge) is visible, e.g. as a table.
+
+  ## Decisions (agent, 2026-12-19)
+  - Old lines are corrected on read (no rewrite): an `antigravity`-runner line whose input is below cached reads + writes gets them added. The job logs stay as they are.
+  - Read-time price wins: a job whose model has all four rates in the current config (resolved for its project, home `~/.lotar` included) is priced from its tokens (missing cache buckets count 0); otherwise the price saved at job end counts; neither: unpriced. A config that fails to load prices nothing at read time and keeps the saved prices.
+  - "Without an agent turn" means no turns, no tokens and no reported cost, in any round (not only merge). Coverage is "N of M agent jobs" over jobs with a turn.
+  - CLI-reported cost gets its own tile next to the list-price cost, and a column in the tables.
+  - Moving the prices into `~/.lotar`: owner chose move on 2026-12-19. Agents can't write `~/.lotar` (a hook guards it as a credential file), so the owner pastes the block; the repo removal merges after that.
+tags:
+- ui
+- triaged
+history:
+- at: 2026-12-19T19:28:02.540597+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T19:28:02.734675+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.19pt
+- at: 2026-12-19T19:28:08.963769+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T19:28:10.068782+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A185dcbe758cc16542d5b361b933df35f26a53eb16f96d51cf79aef47a67aecc3
+- at: 2026-12-19T19:28:15.433359+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1466"]}'
+- at: 2026-12-19T19:30:18.950926+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -0 lines
+- at: 2026-12-19T19:43:58.332131+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-dark-1440.f4beffc2b9b9365640ac9a2886f76de1.webp
+- at: 2026-12-19T19:43:58.443780+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-dark-1920.65d76ece5f8f7595922b7b28c3de6fd3.webp
+- at: 2026-12-19T19:43:58.541117+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-dark-390.ae717eb33035bdfa885ffaf375263ccd.webp
+- at: 2026-12-19T19:43:58.660974+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-light-1440.7e773e437c9a658277518f5b30a97e81.webp
+- at: 2026-12-19T19:43:58.779688+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-light-1920.fdbc599a15feab99c29e7845f06640ae.webp
+- at: 2026-12-19T19:43:58.892952+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-after-light-390.0044b1f023733b59172372a47575423e.webp
+- at: 2026-12-19T19:43:58.998041+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-before-dark-1440.a4bdebfe317c430dccbb0eadec11e353.webp
+- at: 2026-12-19T19:43:59.111348+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-before-dark-1920.bddc3dd71a1c75851e1d377d656be4c6.webp
+- at: 2026-12-19T19:43:59.230455+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-before-dark-390.c034036bb654bbbe35411c0eb6989f00.webp
+- at: 2026-12-19T19:43:59.345926+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-before-light-1440.d58a5231beefffc17b4c34f74d213624.webp
+- at: 2026-12-19T19:43:59.463167+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-before-light-1920.4a150ed75a0961db584b79fd2b21777e.webp
+- at: 2026-12-19T19:43:59.577187+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-agents-before-light-390.e716b84dd4bf4f6212071d8f3ae69133.webp
+- at: 2026-12-19T19:43:59.689749+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-after-dark-1440.86d18d09c46f7cea6349373ead6653d7.webp
+- at: 2026-12-19T19:43:59.796771+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-after-dark-1920.86d18d09c46f7cea6349373ead6653d7.webp
+- at: 2026-12-19T19:43:59.918458+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-after-dark-390.f848b9c45c73040bc35b52d941d3c0a4.webp
+- at: 2026-12-19T19:44:00.029033+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-after-light-1440.6add829fc450999a35a119ba071f58c4.webp
+- at: 2026-12-19T19:44:00.136989+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-after-light-1920.6add829fc450999a35a119ba071f58c4.webp
+- at: 2026-12-19T19:44:00.250736+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-after-light-390.b44e11d4df97b1a61f72caf5c933fe7f.webp
+- at: 2026-12-19T19:44:00.366282+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-before-dark-1440.c624b8a9ab88ea73dc928dd3c8b4bf00.webp
+- at: 2026-12-19T19:44:00.477823+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-before-dark-1920.c624b8a9ab88ea73dc928dd3c8b4bf00.webp
+- at: 2026-12-19T19:44:00.596504+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-before-dark-390.f4e13bc79d8ba4faf9f4501676091073.webp
+- at: 2026-12-19T19:44:00.714804+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-before-light-1440.a05352140534378d91f5abb005675741.webp
+- at: 2026-12-19T19:44:00.832022+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-before-light-1920.a05352140534378d91f5abb005675741.webp
+- at: 2026-12-19T19:44:00.956937+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:task-agent-cost-before-light-390.e1f1347aa3c21dad0ef983aa7789308a.webp
+- at: 2026-12-19T19:44:01.303489+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: ui
+- at: 2026-12-19T19:46:07.998166+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1464"]}'
+- at: 2026-12-19T19:46:30.213222+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-19T19:46:30.621446+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triage-start
+- at: 2026-12-19T19:46:30.861808+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, triage-start
+    new: ui
+- at: 2026-12-19T19:46:36.845829+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triaged
+- at: 2026-12-19T19:46:48.894730+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-19T19:57:17.219311+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-19T19:57:21.770095+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-19T19:57:22.128313+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, triaged
+    new: ui
+- at: 2026-12-19T19:58:12.471201+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +3 -2 lines
+- at: 2026-12-19T19:58:53.183514+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-19T19:58:53.706034+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triage-start
+- at: 2026-12-19T19:58:54.004468+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, triage-start
+    new: ui
+- at: 2026-12-19T19:59:06.989266+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triaged
+- at: 2026-12-19T19:59:21.074583+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-19T20:19:10.988773+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+fix_provider: claude

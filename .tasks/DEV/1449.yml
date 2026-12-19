@@ -1,10 +1,10 @@
 title: Board on a phone opens on an empty Todo tab when the URL filters to one status
-status: Blocked
+status: Done
 priority: Low
 type: Bug
 reporter: claude
 created: 2026-12-18T08:11:06.794508+00:00
-modified: 2026-12-19T02:03:35.378918+00:00
+modified: 2026-12-19T20:18:47.359866+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1450
   - DEV-1451
   - DEV-1456
+  - DEV-1410
 comments:
 - date: 2026-12-19T01:24:54.329330+00:00
   author: claude
@@ -125,6 +126,16 @@ comments:
     - The failure is `CROSS_FOLDER` on `lotar release add` for a served folder's ticket: the open bug DEV-1460, which already blocks DEV-1450, DEV-1451, DEV-1456 and others.
     - A retry fails the same way, so no retry and no question for you. This ticket continues when DEV-1460 is done ("Prerequisites done").
   job: job-20261219T020313.421Z-2
+- date: 2026-12-19T20:18:40.359608+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: f3b1f835ba8f51a188d5f1cb64d4637cff57e3b4
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f0763f59a9eec315884cbab606ef812b81e6dcb06b72005a3f2f0f5e9589d7
 - attachment: board-after-dark-1440.0d85eef2e0ed1c7c1f7bfc02d15565ef.webp
@@ -139,6 +150,8 @@ references:
 - attachment: board-before-dark-1440.3508394fab3d50d96b1a5c54a5ced36a.webp
 - attachment: board-before-dark-1920.bccf3ef6407c838ff413b9dd0f833739.webp
 - attachment: board-before-light-1920.90408795a54013bef63757f78651778f.webp
+releases:
+- 21
 description: |-
   Found 2026-12-18 in the DEV-1448 review: at 390 px, `/boards?status=HelpNeeded&assignee=@me` applies the filter, but the phone board opens on the first column tab (`Todo 0`, "No tasks"). The tickets the link asks for are one tap away under `HelpNeeded`. Seen in the fix agent's `board-after-*-390.png` and a fresh capture.
 
@@ -148,7 +161,6 @@ description: |-
 tags:
 - ui
 - spare
-- live-pending
 history:
 - at: 2026-12-18T08:11:07.641406+00:00
   actor: claude
@@ -333,4 +345,32 @@ history:
   - field: tags
     old: ui, spare, live-pending, triaged
     new: ui, spare, live-pending
+- at: 2026-12-19T20:18:39.764764+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:18:40.547369+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:18:41.195360+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-pending
+    new: ui, spare, live-closing
+- at: 2026-12-19T20:18:42.491900+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:18:47.359866+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: ui, spare, live-closing
+    new: ui, spare
 fix_provider: claude

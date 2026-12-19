@@ -1,16 +1,17 @@
 title: 'lint:agent skips zizmor: a workflow change passes locally and fails CI''s Workflow Lint'
-status: Blocked
+status: Done
 priority: Medium
 type: Chore
 reporter: claude
 created: 2026-12-18T21:54:53.082261+00:00
-modified: 2026-12-19T00:58:36.856102+00:00
+modified: 2026-12-19T20:20:19.565923+00:00
 effort: 1.38pt
 relationships:
   depends_on:
   - DEV-1460
   related:
   - DEV-1412
+  - DEV-1410
 comments:
 - date: 2026-12-19T00:36:37.310310+00:00
   author: claude
@@ -109,8 +110,20 @@ comments:
     - The error is the one in DEV-1460's title; its fix is in `Merging`, not installed yet.
     - Blocked on DEV-1460: it continues when that is done. Then the live step can be retried.
   job: job-20261219T005811.471Z-1
+- date: 2026-12-19T20:20:10.209869+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 1c167c6d09ab3c8a149af899f4e57574557ed26d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fff861e2520be606d5abad01f521e7b03087d7092e9c9f4370f348a1a99fb2b
+releases:
+- 21
 description: |-
   ## Found
   DEV-1412's merge failed on CI (run 50130192280, comment #33): zizmor's cache-poisoning audit flagged ci.yml after the branch added a release/** push trigger. The fix agent and three reviews had run npm run lint:agent and actionlint, both green; zizmor is not installed on this Mac and no npm script runs it, although docs/developers/testing.md lists it as the workflow check. One extra fix job and a full CI run (standards STD-1015, budget alarm).
@@ -127,7 +140,6 @@ tags:
 - health
 - spare
 - small-diff
-- live-pending
 history:
 - at: 2026-12-18T21:54:54.112170+00:00
   actor: claude
@@ -247,4 +259,32 @@ history:
   - field: tags
     old: health, spare, small-diff, live-pending, triaged
     new: health, spare, small-diff, live-pending
+- at: 2026-12-19T20:20:08.916972+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:20:10.495645+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:20:11.835622+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-19T20:20:13.680115+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:20:19.565923+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

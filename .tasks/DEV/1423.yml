@@ -1,14 +1,12 @@
 title: Standards server still exceeds 400 MB after a day on LoTaR v0.16.19
-status: Merging
+status: HelpNeeded
 priority: High
 type: Bug
 reporter: triage
-assignee: '@merge'
+assignee: mallox
 created: 2026-12-17T08:02:30.974353+00:00
-modified: 2026-12-17T18:14:36.198421+00:00
+modified: 2026-12-19T19:54:31.753992+00:00
 relationships:
-  depends_on:
-  - DEV-1410
   blocks:
   - DEV-1386
   - DEV-1387
@@ -17,6 +15,7 @@ relationships:
   - DEV-1387
   - DEV-1340
   - DEV-1431
+  - DEV-1412
 comments:
 - date: 2026-12-17T08:19:23.018977+00:00
   author: claude
@@ -181,6 +180,38 @@ comments:
 - date: 2026-12-17T08:41:33.207266+00:00
   author: automation
   text: Merged. Waiting for DEV-1410 to ship the patch release and install it with `brew upgrade lotar`.
+- date: 2026-12-19T19:33:43.037728+00:00
+  author: automation
+  text: 'Live step incomplete. Run the remaining after-install checks in the ticket and confirm their results Revisions: `@localtaskrepo/lotar` at `ae5883e15`, `step lotar` at `e264fde1d`.'
+- date: 2026-12-19T19:33:43.242120+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-19T19:34:07.842494+00:00
+  author: triage
+  text: |-
+    Answer: live-wait (Leave it open)
+
+    The 24 h checks cannot run yet: listener PID 76395 on 0.17.0-next.3 (has the fix) is up 8 min (checked 2026-12-19). Earliest check 2026-12-20 ~19:30 UTC. Early signal: footprint is already 540 MB at 8 min, so the 400 MB check may miss; diagnose then.
+  answer:
+    to: 2026-12-19T19:33:43.242120+00:00
+    choice:
+    - live-wait
+    note: 'The 24 h checks cannot run yet: listener PID 76395 on 0.17.0-next.3 (has the fix) is up 8 min (checked 2026-12-19). Earliest check 2026-12-20 ~19:30 UTC. Early signal: footprint is already 540 MB at 8 min, so the 400 MB check may miss; diagnose then.'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa18385e26cb92cf1dc8d54839313082fae77a3753899c9a70762bbb186bedc7b
 description: |-
@@ -200,6 +231,7 @@ tags:
 - health
 - backend
 - live-pending
+- triaged
 custom_fields:
   finding: live:DEV-1386-v0.16.19
 history:
@@ -312,4 +344,53 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1431"]}'
+- at: 2026-12-19T19:33:42.292482+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    old: 'removed: {"depends_on":["DEV-1410"]}'
+- at: 2026-12-19T19:33:43.554144+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-19T19:33:43.963002+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-19T19:33:44.532145+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, triage-start
+- at: 2026-12-19T19:33:44.796680+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, backend, live-pending, triage-start
+    new: health, backend, live-pending
+- at: 2026-12-19T19:33:52.867498+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, backend, live-pending
+    new: health, backend, live-pending, triaged
+- at: 2026-12-19T19:34:11.052917+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+- at: 2026-12-19T19:54:31.753992+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1412"]}'
 fix_provider: claude

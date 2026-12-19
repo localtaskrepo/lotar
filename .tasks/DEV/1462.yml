@@ -1,10 +1,10 @@
 title: Research jobs record fix_provider, so avoid_author keeps Gemini off its own research's source check
-status: Blocked
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-19T01:25:21.631300+00:00
-modified: 2026-12-19T02:03:34.792820+00:00
+modified: 2026-12-19T20:18:57.814802+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -12,6 +12,7 @@ relationships:
   related:
   - DEV-1208
   - DEV-1426
+  - DEV-1410
 comments:
 - date: 2026-12-19T01:29:58.928395+00:00
   author: claude
@@ -117,8 +118,20 @@ comments:
     - DEV-1460 fixes exactly that and retries the live step after install (same as DEV-1426's question).
     - This ticket continues when DEV-1460 is done.
   job: job-20261219T020304.889Z-1
+- date: 2026-12-19T20:18:51.666906+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 93ee40aa4c3141a02da38b83dd374347f5f4468e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0016a02ab254ea909484d1ac7890d43099a84b7303403677378305bff499b01c
+releases:
+- 21
 description: |-
   From standards STD-1080 (found in the STD-955 review). record_fix_author (crates/lotar-agent/src/services/agent_job_service/finalize.rs) writes the ticket's fix_provider only when round_kind is fix (profile fix or fix-<...>, saved.rs round_kind). A job on standards' @research profile records nothing. Its end rule "Research done: source check" assigns @review-light, whose avoid_author: [antigravity] then reads no fix_provider (or a stale one from an earlier fix on the same ticket): a research write-up made on Gemini (the T3 usage fallback, STD-661) gets its source check on Gemini. Against STD-666: "Gemini never reviews its own work".
 
@@ -132,7 +145,6 @@ description: |-
 tags:
 - avoid_author
 - spare
-- live-pending
 history:
 - at: 2026-12-19T01:25:22.980143+00:00
   actor: claude
@@ -256,4 +268,32 @@ history:
   - field: tags
     old: avoid_author, spare, live-pending, triaged
     new: avoid_author, spare, live-pending
+- at: 2026-12-19T20:18:51.196122+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:18:51.821420+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:18:52.344467+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: avoid_author, spare, live-pending
+    new: avoid_author, spare, live-closing
+- at: 2026-12-19T20:18:53.397142+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:18:57.814802+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: avoid_author, spare, live-closing
+    new: avoid_author, spare
 fix_provider: claude

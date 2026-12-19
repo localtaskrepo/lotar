@@ -70,8 +70,9 @@ Two channels, so a fix reaches this Mac within the hour and users once a week (o
   the tag. The tag is created with the workflow token, which starts no workflow by itself. A next
   tag whose Release run never started (a failed dispatch) is dispatched again by the next hourly
   run. The build is a [prerelease](#prereleases): `brew install lotar-next`, npm and Docker
-  `next`. It reports its tag: `lotar --version` prints `lotar X.Y.Z-next.N` (the build sets
-  `LOTAR_BUILD_VERSION`), and each start of `lotar serve` logs it with the time it started
+  `next`. It reports its tag: `lotar --version` prints `lotar X.Y.Z-next.N (prerelease from
+  main, not a release)` and the web UI `LoTaR vX.Y.Z-next.N · prerelease` (the build sets
+  `LOTAR_BUILD_VERSION`; DEV-1469), and each start of `lotar serve` logs it with the time it started
   serving (`Build: lotar X.Y.Z-next.N, serving since <UTC>`, once the socket is bound), which
   the release skill reads with the process's uptime (`ps -o etime`) to see that a build has
   served a day without a restart. Release runs overlap (one takes
@@ -435,7 +436,7 @@ Inputs:
 - `tap_branch` (defaults to `main`).
 - `formula` (defaults to `lotar`; `lotar-next` for a next build).
 - `lotar_version` (optional): `lotar --version` must print exactly `lotar <lotar_version>`,
-  e.g. `0.17.0-next.3`.
+  e.g. `0.17.0-next.3`, before its prerelease note (` (prerelease from main, not a release)`).
 
 What it does:
 1. Runs on `macos-15-intel` (Intel), `macos-15` (Apple Silicon), and `ubuntu-latest`

@@ -1,12 +1,16 @@
 title: 'Release skill: release harnessmux before a stable, lotar uses it from git between (HARN-98)'
-status: Blocked
+status: InProgress
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-16T00:51:14.047275+00:00
+modified: 2026-12-19T20:20:15.461785+00:00
 relationships:
   depends_on:
   - DEV-1412
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0d1fb945e3616ca2b1d244b6117a4004bb94b71aeae53ea5767a29769562d5b
 description: |-
   ## Why
   Owner 2026-12-15 ("Rule + harnessmux ticket"; standards docs/decisions/2026-12-15-release-channels.md): harnessmux is released when a lotar stable release needs it, not per change. harnessmux AGENTS.md says so since HARN-98 (commit 13907ef on agent/HARN-98).
@@ -19,4 +23,36 @@ description: |-
   - The release skill names that step.
   - The next lotar stable goes out with a crates.io harnessmux and no git dependency.
 tags:
-- waits
+- spare
+history:
+- at: 2026-12-19T20:18:10.988203+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-19T20:18:27.992546+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T20:18:28.274818+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T20:20:13.834218+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:20:15.461785+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0d1fb945e3616ca2b1d244b6117a4004bb94b71aeae53ea5767a29769562d5b

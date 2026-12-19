@@ -1,11 +1,10 @@
 title: 'Hub: a project-scoped relationship repair with an unused ?folder= returns HTTP 400'
-status: HelpNeeded
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
-assignee: mallox
 created: 2026-12-17T14:58:51.393031+00:00
-modified: 2026-12-19T02:03:29.251515+00:00
+modified: 2026-12-19T20:02:35.614814+00:00
 relationships:
   depends_on:
   - DEV-1425
@@ -17,6 +16,8 @@ relationships:
   - DEV-1450
   - DEV-1408
   - DEV-1462
+  - DEV-296
+  - DEV-1410
 comments:
 - date: 2026-12-18T21:59:24.374603+00:00
   author: claude
@@ -172,9 +173,36 @@ comments:
       label: Retry the live step now
     recommended: live-wait
   job: job-20261218T232144.729Z-219
+- date: 2026-12-19T18:51:13.717119+00:00
+  author: mallox
+  text: 'Answer: live-wait (Wait for DEV-1460''s install, which retries it (recommended))'
+  answer:
+    to: 2026-12-18T23:35:06.582541+00:00
+    choice:
+    - live-wait
+- date: 2026-12-19T19:58:08.050728+00:00
+  author: claude
+  text: |-
+    Retrying the live step: DEV-1460's fix is now installed and serving.
+
+    - mallox on DEV-1460 (2026-12-19 19:56 UTC): "Try again"; its after-install check is this ticket's retry.
+    - The hub (`lotar serve`, pid 76395) restarted at 19:25 UTC on 0.17.0-next.3, which contains `1bc50dcff`. The failed retries ran before that.
+    - Status Blocked puts it back in the live queue, as a live-retry answer does.
+- date: 2026-12-19T20:02:20.450001+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: bf4ab097c52149cd36991a09e0b51a8ffec47607
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A2598c2b7a57208a62b80daa765b1a9b000d8f8f7883cbc2f2ca38e0161ca9ee7
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A789bad522d63708d2147730b263386031acf12b0b4f9140f79c0d330b7e97a90
+releases:
+- 21
 description: |-
   ## Found
   Review #11 on DEV-1425 (commit `5c424fa91`): `crates/lotar-lib/src/routes/hub.rs` resolves and validates `?folder=` on `POST /api/relationships/repair` also when the request names a project. In an isolated hub a valid APP-scoped apply returned HTTP 200; the same request and revision with `?folder=unused` returned HTTP 400. Before DEV-1425 the hub ignored that parameter. `docs/openapi.json` (repair operation) doesn't describe `folder`, while `docs/help/serve.md` does. Landed with this follow-up by the owner's answer on DEV-1425 (land, 2026-12-17).
@@ -189,8 +217,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
-- retry-fix
 custom_fields:
   finding: review:DEV-1425-scoped-folder
 history:
@@ -374,4 +400,54 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1462"]}'
+- at: 2026-12-19T15:37:38.333305+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-296"]}'
+- at: 2026-12-19T19:58:08.543012+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+- at: 2026-12-19T20:02:17.719782+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:02:20.841162+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:02:22.829361+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending, retry-fix
+    new: health, spare, retry-fix, live-closing
+- at: 2026-12-19T20:02:25.713515+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:02:26.061592+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, retry-fix, live-closing
+    new: health, spare, live-closing
+- at: 2026-12-19T20:02:34.771219+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: mallox
+- at: 2026-12-19T20:02:35.614814+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

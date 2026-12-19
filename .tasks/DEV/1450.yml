@@ -1,10 +1,10 @@
 title: 'npm 12 blocks fsevents'' install script: list it in allowScripts'
-status: Blocked
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-18T11:05:08.098602+00:00
-modified: 2026-12-19T02:03:28.700010+00:00
+modified: 2026-12-19T20:19:45.865690+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1454
   - DEV-1460
   - DEV-1449
+  - DEV-1410
 comments:
 - date: 2026-12-18T23:10:25.174966+00:00
   author: claude
@@ -121,8 +122,20 @@ comments:
     - A retry now fails the same way (seen on DEV-1426 and DEV-1454), so no retry and no question for you.
     - DEV-1460 is now this ticket's prerequisite. It continues when that is done ("Prerequisites done").
   job: job-20261219T000414.171Z-1
+- date: 2026-12-19T20:19:38.570720+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 18bc731a253351d572eb1b0911fc0a3fd01f08a5
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab02db31690f7d8b0c2e86a8494a21e964391a523342957280a96d5664e5cd556
+releases:
+- 21
 description: |-
   Found (STD-776, 2026-12-18): on npm 12.2.3 `npm ci` warns 'fsevents@2.3.3 (install scripts present)... blocked because they are not covered by allowScripts'. fsevents comes via vite and ships a prebuilt fsevents.node, so the implicit node-gyp build is not needed; lint:frontend, lint:js, fmt:js:check, lint:gates:js, test:ui and test:release pass with it blocked.
   Check: `npm ci` on npm 12 prints no install-scripts warning; `npm install-scripts ls` shows nothing unreviewed.
@@ -131,7 +144,6 @@ tags:
 - health
 - spare
 - small-diff
-- live-pending
 custom_fields:
   finding: npm:install-scripts
 history:
@@ -263,4 +275,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1449"]}'
+- at: 2026-12-19T20:19:37.965186+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:19:38.772709+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:19:39.302061+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-pending
+    new: health, spare, small-diff, live-closing
+- at: 2026-12-19T20:19:40.764580+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:19:45.865690+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, small-diff, live-closing
+    new: health, spare, small-diff
 fix_provider: claude

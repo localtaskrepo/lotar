@@ -1,10 +1,11 @@
 title: 'Release skill: the 24-hour soak check finds no lotar service (pgrep -f ''lotar serve'' misses ''lotar --tasks-dir … serve'')'
-status: Blocked
+status: Todo
 priority: Medium
 type: Bug
 reporter: claude
+assignee: '@fix'
 created: 2026-12-17T18:43:58.069114+00:00
-modified: 2026-12-17T18:44:10.145412+00:00
+modified: 2026-12-19T20:18:34.288840+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -24,7 +25,7 @@ description: |-
   ## Done when
   The skill's step 1 commands, run as written on this Mac, show both services' uptime and command.
 tags:
-- waits
+- spare
 history:
 - at: 2026-12-17T18:43:58.473728+00:00
   actor: claude
@@ -58,3 +59,23 @@ history:
   - field: tags
     old: ''
     new: waits
+- at: 2026-12-19T20:18:12.471044+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-19T20:18:34.132477+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T20:18:34.288840+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

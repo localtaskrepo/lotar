@@ -1,10 +1,11 @@
 title: Release guide opens the next release ticket Todo on mallox, so repo health lists it as parked
-status: Blocked
+status: Todo
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-17T18:13:58.404857+00:00
-modified: 2026-12-17T18:13:58.925232+00:00
+modified: 2026-12-19T20:18:32.444979+00:00
 relationships:
   depends_on:
   - DEV-1412
@@ -33,10 +34,30 @@ description: |-
   - [ ] The guide and the release skill open the next release ticket with a due date or Blocked, never Todo on mallox.
 tags:
 - health
-- waits
+- spare
 history:
 - at: 2026-12-17T18:13:58.925232+00:00
   actor: claude
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1347","DEV-1385"]}'
+- at: 2026-12-19T20:18:11.755653+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+  - field: tags
+    old: health, waits
+    new: health
+- at: 2026-12-19T20:18:32.118227+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-19T20:18:32.444979+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'

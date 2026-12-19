@@ -1,16 +1,17 @@
 title: Waiting T3 thread hand-back asks in prose without options, tripping repos.ts ask check
-status: Blocked
+status: Done
 priority: Low
 type: Bug
 reporter: antigravity
 created: 2026-12-15T14:19:14.295972+00:00
-modified: 2026-12-19T01:33:20.836542+00:00
+modified: 2026-12-19T20:20:01.763260+00:00
 relationships:
   depends_on:
   - DEV-1460
   related:
   - DEV-1407
   - DEV-1426
+  - DEV-1410
 comments:
 - date: 2026-12-19T01:01:04.701345+00:00
   author: claude
@@ -96,8 +97,20 @@ comments:
     - DEV-1426 asks the same question; DEV-1460 fixes the cause and retries the live step after its install.
     - Blocked on DEV-1460: this continues when it is done. Nothing to answer.
   job: job-20261219T013248.165Z-1
+- date: 2026-12-19T20:19:54.086357+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 4712d8251b444942c36f0112ad7687132d9287ba
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32f555b3c530db8d6120900df37379ec49ca768a516012273fb4d6c0aebd1532
+releases:
+- 21
 description: |-
   Found during review of DEV-1407.
 
@@ -107,7 +120,6 @@ description: |-
   - `hand_back_waiting_job` posts a structured question comment (with clickable options, e.g. answered in T3 vs restart) when handing a waiting ticket to the owner, or `repos.ts`'s `ask` check explicitly allows the T3 waiting-thread hand-back comment; with a test.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-19T00:56:18.775166+00:00
   actor: claude
@@ -221,4 +233,32 @@ history:
   - field: tags
     old: spare, live-pending, triaged
     new: spare, live-pending
+- at: 2026-12-19T20:19:52.476326+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:19:54.274088+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:19:54.906742+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-19T20:19:56.157759+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:20:01.763260+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

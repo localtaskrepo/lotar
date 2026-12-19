@@ -1,14 +1,16 @@
 title: Rule set of a type the project doesn't configure is dropped silently
-status: Blocked
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-18T15:34:53.035109+00:00
-modified: 2026-12-19T00:18:30.839062+00:00
+modified: 2026-12-19T20:20:30.973450+00:00
 effort: 2.24pt
 relationships:
   depends_on:
   - DEV-1460
+  related:
+  - DEV-1410
 comments:
 - date: 2026-12-18T23:42:02.611982+00:00
   author: claude
@@ -129,13 +131,24 @@ comments:
     - DEV-1460 (`1bc50dcff`) fixes exactly this, is merged into `main`, and is in Merging with its own live step pending.
     - This ticket continues when DEV-1460 is done; the live-retry question above then applies.
   job: job-20261219T001807.696Z-1
+- date: 2026-12-19T20:20:23.328200+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 5a0d23922dc75299bcb4fa7a16fb92457b3ef880
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A6d62bf2bc1cab68d69c4bdad95a1f1cd90ee74f2287eeaeb7ee436bdb58bb6f9
+releases:
+- 21
 description: 'Found (STD-932 review): a rule with `set: { type: Task }` on an `assigned` event in a project whose issue.types lack Task (GLIT) leaves the type unchanged, prints no error, and the rule''s `comment` still posts as if it worked. `lotar config validate` passes. Check: scratch .tasks with GLIT''s config, rule set type Task on assigned, `lotar assignee <ID> bob`: type stays Research, no warning. Done: such a set fails visibly (an error on the run, a note on the ticket or in validate/simulate), as an unknown type in a question''s set is already refused.'
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: automation:set-unknown-type
 history:
@@ -251,4 +264,32 @@ history:
   - field: tags
     old: health, spare, live-pending, triaged
     new: health, spare, live-pending
+- at: 2026-12-19T20:20:22.788363+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:20:23.518299+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:20:24.067566+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-19T20:20:25.937528+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:20:30.973450+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

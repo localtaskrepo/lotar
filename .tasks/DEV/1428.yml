@@ -3,14 +3,27 @@ status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@fix'
 created: 2026-12-17T15:11:51.597763+00:00
-modified: 2026-12-17T15:11:59.789746+00:00
-due_date: 2026-12-19
+modified: 2026-12-19T18:15:04.651952+00:00
+due_date: 2026-12-24
 relationships:
   depends_on:
   - DEV-1427
   related:
   - DEV-1427
+comments:
+- date: 2026-12-19T18:14:54.009135+00:00
+  author: claude
+  text: |-
+    Waiting: the next weekly doc drift run (2026-12-24) hasn't happened yet.
+
+    - Runs so far: 2026-12-10 (`DEV-1312`) and 2026-12-17 (`DEV-1427`); none since DEV-1427 landed (`4ddb1e2fb`, on this branch's base `aa3484d58`).
+    - Pre-check on main: `docs/help/skills/lotar-workflow/SKILL.md:51` now has `--dropped "<sha>: <why>"`. Finding 1 is fixed.
+    - Heads-up: `docs/developers/agent-automation-tracker.md:72` says 67 tests, but `crates/lotar-lib/tests/agent_automation_integration_test.rs` now has 69 (`grep -cE '^[[:space:]]*#\[(tokio::)?test' …`). The 66 is gone, but the next run will probably report the count again (new drift, not this one).
+  job: job-20261219T181400.703Z-2
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3541833fc86540a51e98960ed9d5147598e352c9859c062fdba8d48ed0a7b69f
 description: 'DEV-1427 added `--dropped` to the Hand off line in docs/help/skills/lotar-workflow/SKILL.md. Check: the next doc drift run after DEV-1427 lands (STD-669 style) no longer reports SKILL.md:51 or the 66-test count in docs/developers/agent-automation-tracker.md. Done when that run is clean on both.'
 tags:
 - waits
@@ -20,3 +33,38 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1427"]}'
+- at: 2026-12-19T18:13:08.383300+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Blocked
+    new: InProgress
+  - field: tags
+    old: waits
+    new: ''
+- at: 2026-12-19T18:13:08.809176+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T18:14:27.385815+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A3541833fc86540a51e98960ed9d5147598e352c9859c062fdba8d48ed0a7b69f
+- at: 2026-12-19T18:14:55.065813+00:00
+  actor: claude
+  changes:
+  - field: due_date
+    old: 2026-12-19
+    new: 2026-12-24
+  - field: tags
+    old: ''
+    new: waits
+- at: 2026-12-19T18:15:04.651952+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

@@ -1,18 +1,21 @@
 title: Required fields before a status (transition guards)
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-11-03T21:12:54.095410+00:00
-modified: 2026-12-19T15:29:07.476718+00:00
+modified: 2026-12-19T20:18:35.734273+00:00
 relationships:
+  depends_on:
+  - DEV-1460
   blocks:
   - DEV-1463
   related:
   - DEV-955
   - DEV-1419
   - DEV-1463
+  - DEV-1426
+  - DEV-1410
 comments:
 - date: 2026-12-01T16:15:32.680388+00:00
   author: claude
@@ -122,8 +125,74 @@ comments:
 
     - Your note "Refusal rules check changes to a ticket, not its creation" in `docs/help/automation.md` becomes wrong then. Merge this as it is: DEV-1463 waits for it, drops the note and adds the create case to `dev296_required_fields_test.rs`.
     - `git merge-tree` of both branches is clean.
+- date: 2026-12-19T15:35:06.776085+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-296` is in `main`.
+
+    - Rebase onto `main` changed nothing (`0fedec2e71fc`)
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 11 min on `0fedec2e71fc`: https://github.com/localtaskrepo/lotar/actions/runs/50504578365
+    - Fast-forwarded `main` to `0fedec2e71fc`
+    - Amended the pending `.tasks` changes into the merged commit: `aa3484d585fa`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: aa3484d58
+      what: DEV-296 Required fields before a status (transition guards)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50504578365'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50504578365'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50504578365'
+- date: 2026-12-19T15:37:06.925375+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `aa3484d58`, `step lotar` at `aa3484d58`.'
+- date: 2026-12-19T15:37:07.160285+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-19T15:37:38.200617+00:00
+  author: triage
+  text: |-
+    Waits for DEV-1460: the live step can't pass until it is installed.
+
+    - DEV-296 is merged (`aa3484d58` on `main`). Only the live step failed: `lotar release add` returns `CROSS_FOLDER` for a served folder's ticket.
+    - [DEV-1460](https://lotar.pyxzl.net/task/DEV-1460) (High, Merging) fixes exactly this; DEV-1426 and 10 other DEV tickets wait on it the same way.
+    - Blocked, assignee cleared. It continues when DEV-1460 is done ("Prerequisites done"), then the live step retries. No question for you.
+  job: job-20261219T153717.553Z-1
+- date: 2026-12-19T20:18:23.676412+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: aa3484d585fad43befbf78605915720c5bd064ae
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9944d72f44a05b2e53042beb8e0a489a1be3d2578d998315036d075f5bf0ba5d
+releases:
+- 21
 description: |-
   Use case (home-network repo, change tickets): a ticket of type Change must not reach Done while its rollback and validation custom fields are empty, so the change-recording habit becomes a rule agents can't skip.
 
@@ -149,7 +218,6 @@ description: |-
   - [ ] An integration test covers these cases.
 tags:
 - spare
-- review-returned
 history:
 - at: 2026-12-01T16:15:32.626203+00:00
   actor: claude
@@ -282,4 +350,95 @@ history:
   changes:
   - field: relationships
     new: 'added: {"blocks":["DEV-1463"]}'
+- at: 2026-12-19T15:35:08.030515+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, live-pending
+- at: 2026-12-19T15:37:07.828996+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-19T15:37:08.398039+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-19T15:37:08.788746+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, triage-start
+- at: 2026-12-19T15:37:08.997112+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, live-pending, triage-start
+    new: spare, live-pending
+- at: 2026-12-19T15:37:19.234591+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, triaged
+- at: 2026-12-19T15:37:38.004648+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1460"]}'
+- at: 2026-12-19T15:37:38.333748+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1426"]}'
+- at: 2026-12-19T15:37:45.555125+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-19T15:37:45.943187+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending, triaged
+    new: spare, live-pending
+- at: 2026-12-19T20:18:23.111438+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:18:23.934391+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:18:24.915673+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-19T20:18:26.182175+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:18:35.734273+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

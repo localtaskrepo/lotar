@@ -1,10 +1,10 @@
 title: 'Usage fallback review fails: lotar serve still holds the review-after-claude session'
-status: Blocked
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-18T14:02:49.138296+00:00
-modified: 2026-12-19T02:03:28.700319+00:00
+modified: 2026-12-19T20:19:32.132441+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -122,8 +122,20 @@ comments:
     - DEV-1451's own work is merged (`5158d129`) and its review passed. Only the live check remains.
     - This ticket continues when DEV-1460 is done (Prerequisites done); then the live step retries.
   job: job-20261219T003220.123Z-1
+- date: 2026-12-19T20:19:24.205218+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 5158d12900c624a259afc596682985cfef7068a0
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A612a75417791373751f2f85b567828a7c6f99a862c3034c25cee208ee7338a5d
+releases:
+- 21
 description: |-
   Found by the standards communication review (STD-17), 2026-12-18.
 
@@ -137,7 +149,6 @@ description: |-
 tags:
 - health
 - spare
-- live-pending
 custom_fields:
   finding: comms:fallback-session-in-use
 history:
@@ -278,4 +289,27 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1449"]}'
+- at: 2026-12-19T20:19:19.818299+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:19:25.209741+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-closing
+- at: 2026-12-19T20:19:26.709789+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:19:32.132441+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: health, spare, live-closing
+    new: health, spare
 fix_provider: claude

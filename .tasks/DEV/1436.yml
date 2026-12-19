@@ -1,9 +1,11 @@
 title: Historical stable release reruns fail waiting for npm latest
-status: Blocked
+status: Todo
 priority: Low
 type: Bug
 reporter: codex
+assignee: '@fix'
 created: 2026-12-17T18:46:36.722482+00:00
+modified: 2026-12-19T20:20:16.029582+00:00
 relationships:
   depends_on:
   - DEV-1412
@@ -18,5 +20,25 @@ description: |-
 
   - [ ] An already-published stable rerun succeeds with `latest` still on the newer stable.
   - [ ] An actual next-channel npm publish still waits for registry propagation before releasing its concurrency slot.
+tags:
+- spare
 custom_fields:
   finding: release:npm-historical-rerun
+history:
+- at: 2026-12-19T20:18:13.099260+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Todo
+- at: 2026-12-19T20:20:15.751314+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T20:20:16.029582+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
