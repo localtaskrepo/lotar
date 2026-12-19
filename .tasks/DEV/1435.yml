@@ -1,11 +1,11 @@
 title: 'Release skill: the 24-hour soak check finds no lotar service (pgrep -f ''lotar serve'' misses ''lotar --tasks-dir … serve'')'
-status: Todo
+status: Reviewing
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light'
 created: 2026-12-17T18:43:58.069114+00:00
-modified: 2026-12-19T20:18:34.288840+00:00
+modified: 2026-12-19T20:24:20.800890+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -15,17 +15,55 @@ relationships:
   related:
   - DEV-1410
   - DEV-1412
+  - DEV-1415
+comments:
+- date: 2026-12-19T20:24:05.455236+00:00
+  author: claude
+  text: |-
+    Soak check fixed: it reads the one lotar service from launchd instead of `pgrep`.
+
+    - Since STD-1056 (standards `7ed45e26`) only `net.pyxzl.lotar.standards` runs; `net.pyxzl.lotar.lotar` is gone and the build line goes to `standards.log`, not `lotar.log`. Description updated to match.
+    - `.github/skills/release/SKILL.md` step 1: `ps -o etime=,command= -p "$(launchctl print gui/$(id -u)/net.pyxzl.lotar.standards | awk '$1 == "pid" {print $3}')"`; no PID or failing `ps` means no build qualifies.
+    - `docs/release-guide.md` names the same service and log.
+    - Predicts: the weekly promotion (DEV-1410) quotes uptime and command instead of `Invalid (zero-length) process id`.
+    - Must not change: 24 h rule, restart resets the count, pin/unpin steps.
+    - Check on: the next DEV-1410 promotion run (already tracked there).
+  report:
+    commits:
+    - hash: d197c2408
+      what: soak check reads the PID from launchd net.pyxzl.lotar.standards and the build line from standards.log
+    checks:
+    - command: step 1 commands run as written on this Mac
+      result: passed
+      reason: 58:18 uptime + command, Build 0.17.0-next.3 line
+    - command: npx prettier --check on both files
+      result: passed
+    - command: git merge-tree main HEAD
+      result: passed
+      reason: no overlap
+    - command: npm run lint
+      result: not_run
+      reason: docs/skill text only, no code
+    next: Review, then merge
+  job: job-20261219T201834.591Z-70
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78d5470b4dbee84176acbc1f483e01aacc989b500c7aaa6bbd4b4e1661ce8610
 description: |-
   ## Found
-  Review of DEV-1412 (comment #26), reproduced 2026-12-17: `.github/skills/release/SKILL.md` step 1 (Pick the build) runs `ps -o etime=,command= -p "$(pgrep -d, -f 'lotar serve')"`. Both launchd services start as `lotar --tasks-dir <dir> serve …`, so `pgrep` matches nothing (exit 1) and `ps` fails with `Invalid (zero-length) process id`. The weekly promotion (DEV-1410) cannot prove the 24-hour soak.
+  Review of DEV-1412 (comment #26), reproduced 2026-12-17: `.github/skills/release/SKILL.md` step 1 (Pick the build) runs `ps -o etime=,command= -p "$(pgrep -d, -f 'lotar serve')"`. The service starts as `lotar --tasks-dir <dir> serve …`, so `pgrep` matches nothing (exit 1) and `ps` fails with `Invalid (zero-length) process id`. The weekly promotion (DEV-1410) cannot prove the 24-hour soak.
+
+  Since STD-1056 (standards `7ed45e26`, decision 2026-12-17-lotar-on-the-board) one service serves every board, lotar.pyxzl.net included: `net.pyxzl.lotar.standards`; `net.pyxzl.lotar.lotar` is gone, and the build line is in `~/Library/Logs/lotar-services/standards.log`, not `lotar.log`.
 
   ## Fix
-  Read the PIDs from the launchd labels `net.pyxzl.lotar.lotar` and `net.pyxzl.lotar.standards` (`launchctl print gui/<uid>/<label>` → `pid = N`), require both, then `ps -o etime=,command= -p <pid1>,<pid2>` and check each runs the next build for 24 h or more. Keep `docs/release-guide.md` in step.
+  Read the PID from the launchd label `net.pyxzl.lotar.standards` (`launchctl print gui/<uid>/<label>` → `pid = N`), then `ps -o etime=,command= -p <pid>` and check it runs the next build for 24 h or more. Keep `docs/release-guide.md` in step.
 
   ## Done when
-  The skill's step 1 commands, run as written on this Mac, show both services' uptime and command.
+  - [ ] The skill's step 1 commands, run as written on this Mac, show the service's uptime and command, and the build line from the log it really writes (`standards.log`).
+  - [ ] No PID (service not running) or `ps` failing: the skill says no build qualifies (the run is broken), not that the check passed.
+  - [ ] `docs/release-guide.md` names the same service and log.
 tags:
 - spare
+- small-diff
 history:
 - at: 2026-12-17T18:43:58.473728+00:00
   actor: claude
@@ -79,3 +117,40 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-19T20:21:51.680273+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1415"]}'
+- at: 2026-12-19T20:22:56.233777+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:22:57.489757+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78d5470b4dbee84176acbc1f483e01aacc989b500c7aaa6bbd4b4e1661ce8610
+- at: 2026-12-19T20:23:24.638685+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +7 -3 lines
+- at: 2026-12-19T20:24:05.275330+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, small-diff
+- at: 2026-12-19T20:24:20.800890+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

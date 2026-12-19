@@ -1,14 +1,74 @@
 title: 'Release skill: release harnessmux before a stable, lotar uses it from git between (HARN-98)'
-status: InProgress
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-16T00:51:14.047275+00:00
-modified: 2026-12-19T20:20:15.461785+00:00
+modified: 2026-12-19T20:29:47.543308+00:00
 relationships:
   depends_on:
   - DEV-1412
+  blocks:
+  - DEV-1471
+  related:
+  - DEV-1410
+  - DEV-1432
+  - DEV-1435
+  - DEV-1469
+comments:
+- date: 2026-12-19T20:21:51.289888+00:00
+  author: claude
+  text: |-
+    Release skill now releases harnessmux before a stable when main takes it from git.
+
+    - `.github/skills/release/SKILL.md`: new step 0. With a `[patch.crates-io]` harnessmux entry: release harnessmux (its AGENTS.md Release line, no asking), set `harnessmux = "X.Y.Z"`, drop the patch and its `allow-git`, `cargo build`, commit and merge. The stable then promotes a next build holding that commit, since tags go on next builds.
+    - Step 1 rules out a build whose `Cargo.toml` still has the patch. A failed harnessmux release: the stable waits.
+    - `docs/release-guide.md` Release channels: how main takes harnessmux from git. `deny.toml` has `unknown-git = "deny"`, so the commit that adds the patch also adds `allow-git`. I left `deny.toml` unchanged because an unused entry warns.
+    - Overlap: `f29e44a25` (DEV-1469) changed `docs/release-guide.md` on main, but the merge is clean. DEV-1435 and DEV-1432 also edit the release skill, in other steps.
+    - Main has no harnessmux patch today (`harnessmux = "0.6.3"`).
+
+    Predicts: the next stable ships with no git dependency, so `publish-crates` doesn't build against an older crates.io harnessmux.
+    Must not change: when stables happen, the 24-hour soak, and lotar releases still needing the owner's OK.
+    Check on: the v0.17.0 release (DEV-1410). Its ticket checks the last "Done when" item.
+  report:
+    commits:
+    - hash: cdb8d10db
+      what: release skill step 0 + guide note on harnessmux from git
+    checks:
+    - command: npx prettier --check (changed files)
+      result: passed
+    - command: cargo deny check sources with a trial allow-git
+      result: passed
+      reason: unused entry only warns
+    - command: git merge-tree main HEAD
+      result: passed
+    - command: npm run lint
+      result: not_run
+      reason: docs/skill text only, no code
+    next: Review, then DEV-1410 (v0.17.0) runs step 0 if main has a harnessmux patch
+  job: job-20261219T201828.741Z-66
+- date: 2026-12-19T20:29:36.184498+00:00
+  author: antigravity
+  text: |-
+    Review: passed
+
+    - Checked `cdb8d10db` on `agent/DEV-1415` against `DEV-1415`, `DEV-1412`, `DEV-1410`, `DEV-1471`, `standards/docs/decisions/2026-12-15-release-channels.md`, `harnessmux/AGENTS.md` (HARN-98), `Cargo.toml`, `deny.toml` and `.github/workflows/release.yml`.
+    - `.github/skills/release/SKILL.md`: step 0 covers releasing harnessmux at the patched `rev` without asking (STD-311), bumping `harnessmux` under `[workspace.dependencies]`, dropping the patch and `deny.toml` `allow-git`, running `cargo build`, committing on the release ticket's branch, waiting on a failed harnessmux release, and promoting a next build holding that commit so the 24-hour soak starts with it; step 1 rules out commits with `[patch.crates-io]` via `git show <commit>:Cargo.toml`.
+    - `docs/release-guide.md`: Release channels documents taking harnessmux from git between stables and adding `allow-git` in `deny.toml` in the same commit. Verified `release.yml` skips `publish-crates` on prereleases (`!contains(github.ref_name, '-')`).
+    - `deny.toml`: leaving it unchanged is sound; verified with a scratch `deny.toml` that an unused `allow-git` prints `warning[unmatched-source]` on every `cargo deny check sources` run (ran outside sandbox after `sccache` returned `Operation not permitted`).
+    - `Predicts` / `Must not change` / `Check on` lines are present and hold; `DEV-1471` tracks the next stable check. Merge with `main` (`f29e44a25`, DEV-1469) is clean; no stray files or duplicate branches.
+  report:
+    checks:
+    - command: node ~/Development/standards/scripts/worktree.ts create
+      result: passed
+    - command: npx prettier --check .github/skills/release/SKILL.md docs/release-guide.md
+      result: passed
+    - command: git merge-tree --write-tree main HEAD
+      result: passed
+    - command: cargo deny check sources (plus trial allow-git in scratch config)
+      result: passed
+  job: job-20261219T202214.402Z-76
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0d1fb945e3616ca2b1d244b6117a4004bb94b71aeae53ea5767a29769562d5b
 description: |-
@@ -20,8 +80,12 @@ description: |-
   - `.github/skills/release/SKILL.md` (as rewritten by DEV-1412) gets a step before the tag: a `[patch.crates-io]` harnessmux entry means release harnessmux first (its AGENTS.md Release line; agents release it without asking), then set `harnessmux = "X.Y.Z"` and drop the patch, `cargo build`, commit.
 
   ## Done when
-  - The release skill names that step.
-  - The next lotar stable goes out with a crates.io harnessmux and no git dependency.
+  - [ ] The release skill has a step before "Pick the build": main's `Cargo.toml` has a `[patch.crates-io]` harnessmux entry → release harnessmux (its AGENTS.md Release line, without asking), set `harnessmux = "X.Y.Z"`, drop the patch, `cargo build`, commit and merge to main. The stable then promotes a next build holding that commit (the tag goes on a next build's commit, DEV-1412), so its 24 hours start with that build.
+  - [ ] Step 1 rules out a build whose commit still has the patch (`git show <commit>:Cargo.toml`).
+  - [ ] A harnessmux release that fails (its Release run red): the lotar stable waits; the skill says so.
+  - [ ] `docs/release-guide.md` Release channels describes harnessmux from git between stables.
+  - [ ] `deny.toml` allows the harnessmux git source, so a patch on main passes CI's `cargo deny check` (`unknown-git = "deny"` would fail it otherwise).
+  - [ ] The next lotar stable goes out with a crates.io harnessmux and no git dependency (checked by the release ticket, DEV-1410).
 tags:
 - spare
 history:
@@ -56,3 +120,51 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ab0d1fb945e3616ca2b1d244b6117a4004bb94b71aeae53ea5767a29769562d5b
+- at: 2026-12-19T20:20:55.807157+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +6 -2 lines
+- at: 2026-12-19T20:20:56.027658+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:21:51.679991+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1432","DEV-1435","DEV-1469"]}'
+- at: 2026-12-19T20:21:58.489986+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1471"]}'
+- at: 2026-12-19T20:22:14.192840+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-19T20:29:47.231057+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-19T20:29:47.543308+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

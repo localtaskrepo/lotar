@@ -1,19 +1,55 @@
 title: Release guide opens the next release ticket Todo on mallox, so repo health lists it as parked
-status: Todo
+status: Reviewing
 priority: Medium
 type: Chore
 reporter: claude
-assignee: '@fix'
+assignee: '@review-light'
 created: 2026-12-17T18:13:58.404857+00:00
-modified: 2026-12-19T20:18:32.444979+00:00
+modified: 2026-12-19T20:24:30.727414+00:00
 relationships:
   depends_on:
   - DEV-1412
+  blocks:
+  - DEV-1472
   related:
   - DEV-1431
   - DEV-1410
   - DEV-1347
   - DEV-1385
+  - DEV-1415
+  - DEV-1472
+comments:
+- date: 2026-12-19T20:24:09.611194+00:00
+  author: claude
+  text: |-
+    Next release ticket now opens Blocked with a due date, not Todo on mallox.
+
+    - `docs/release-guide.md` step 1: `lotar add "Release vX.Y.Z" --type Chore --status Blocked --tag waits --due <date>` (planned release day, a week later); after the date the live check runs "Prerequisites done: continue the waiting ticket", which starts it on `@fix`
+    - `.github/skills/release/SKILL.md` step 8 says the same
+    - DEV-1412 landed (`3ceb70c04`), no overlap with main; tagged `small-diff` (8+/4-)
+    - Predicts: no `Release v` ticket under `[parked:tickets]` in `repos.ts`; the next release starts on its own after its date
+    - Must not change: tickets that need a release still depend on it and go on when it closes
+    - Check on: 2026-12-30, DEV-1432
+  report:
+    commits:
+    - hash: 6e4d83ad2
+      what: guide and release skill open the next release ticket Blocked, tag waits, due a week later
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: npx prettier --check (changed files)
+      result: passed
+    - command: repos.ts parked check
+      result: not_run
+      reason: needs the next release ticket opened after v0.17.0; follow-up DEV-1432
+    next: Review, then merge
+  job: job-20261219T201832.807Z-68
+- date: 2026-12-19T20:24:16.624943+00:00
+  author: claude
+  text: 'Correction: the follow-up check is DEV-1472 (due 2026-12-30), not DEV-1432.'
+  job: job-20261219T201832.807Z-68
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0196fc66ac3d218f4a51e1ec71060756543109f4bc545f535b877473da227a3
 description: |-
   ## Found
 
@@ -35,6 +71,7 @@ description: |-
 tags:
 - health
 - spare
+- small-diff
 history:
 - at: 2026-12-17T18:13:58.925232+00:00
   actor: claude
@@ -61,3 +98,45 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-19T20:21:46.233193+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:21:47.444256+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ad0196fc66ac3d218f4a51e1ec71060756543109f4bc545f535b877473da227a3
+- at: 2026-12-19T20:21:51.680169+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1415"]}'
+- at: 2026-12-19T20:24:02.276332+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-19T20:24:02.894800+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1472"]}'
+- at: 2026-12-19T20:24:16.222873+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1472"]}'
+- at: 2026-12-19T20:24:30.727414+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+fix_provider: claude

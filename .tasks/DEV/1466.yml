@@ -1,11 +1,11 @@
 title: 'Insights: in progress counts Blocked tickets, cycle start, completions credited to assignee, bots as people, time in status and WontDo'
-status: InProgress
+status: Reviewing
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-19T19:28:03.720319+00:00
-modified: 2026-12-19T20:18:37.305282+00:00
+modified: 2026-12-19T20:28:25.729836+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -14,6 +14,7 @@ relationships:
   - DEV-1465
   - DEV-1464
   - DEV-1455
+  - DEV-1468
 comments:
 - date: 2026-12-19T19:45:17.882264+00:00
   author: claude
@@ -133,6 +134,39 @@ comments:
     to: 2026-12-19T20:07:18.502465+00:00
     choice:
     - wait
+- date: 2026-12-19T20:22:36.477181+00:00
+  author: claude
+  text: |-
+    The session committed its `TaskTable.spec.ts` fix, so I rebased the branch onto main. It now lands without a conflict.
+
+    - The main checkout's edit landed in `4df5d8be6` (DEV-1468). It fixes the same type error, so I took main's version of `view/__tests__/TaskTable.spec.ts` and dropped this branch's change to it.
+    - The branch is one signed commit, `ea9bf397e`, on main `ebcb49473`. `git merge-tree` against main is clean, and 13 files change.
+    - The UI is unchanged since the 36 screenshots already on the ticket, so they still apply.
+  report:
+    commits:
+    - hash: ea9bf397e
+      what: DEV-1466 Insights fixes, rebased onto main ebcb49473 (replaces c4b3cb211)
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-lib --lib insights
+      result: passed
+      reason: 20 tests
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/insight|openapi|conformance/)'
+      result: passed
+      reason: 6 tests
+    - command: vitest ProjectInsights.spec.ts TaskTable.spec.ts
+      result: passed
+      reason: 28 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 140 UI spec files (1735 tests), 9 smoke specs
+    next: merge agent lands ea9bf397e
+  job: job-20261219T201826.912Z-64
+- date: 2026-12-19T20:28:23.597907+00:00
+  author: automation
+  text: 'Screenshot check passed: 36 shots, 3 views; the review starts (STD-1041)'
+  job: job-20261219T202246.969Z-77
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0a963e0847e372cbef562844f69a70eab478cfc372908ed14285416dcac66d6
 - attachment: insights-delivery-after-dark-1440.6bd1ff15c48a6bb6dd059a16de670b23.png
@@ -529,4 +563,24 @@ history:
   - field: tags
     old: ui, triaged
     new: ui
+- at: 2026-12-19T20:22:36.794106+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1468"]}'
+- at: 2026-12-19T20:22:46.693229+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-19T20:28:25.729836+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
 fix_provider: claude

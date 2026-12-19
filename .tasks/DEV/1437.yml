@@ -1,10 +1,10 @@
 title: A new job on a ticket whose merge landed reworked starts from the stale pre-merge branch
-status: Blocked
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-17T20:39:47.562533+00:00
-modified: 2026-12-18T23:53:41.019630+00:00
+modified: 2026-12-19T20:21:00.418852+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -12,6 +12,7 @@ relationships:
   related:
   - DEV-1255
   - DEV-1439
+  - DEV-1410
 comments:
 - date: 2026-12-18T22:37:21.187996+00:00
   author: claude
@@ -117,8 +118,20 @@ comments:
     - DEV-1437 is merged (`fcfd39f12`, pushed). Only the release/live step is open.
     - It continues when DEV-1460 is done ("Prerequisites done"); then the live step needs a retry.
   job: job-20261218T235306.984Z-2
+- date: 2026-12-19T20:20:52.707037+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: fcfd39f12da06e4ffcadf10e758d73ee2068b08d
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A10111b6d5e4b89ec51655f7b378f10ed55839d5d5f8afcfaaf81b501b10f62d2
+releases:
+- 21
 description: |-
   Found by standards STD-914 (budget alarm on QIS-347). The merge agent landed QIS-347 reworked as `20335f9` (lotar's rebase conflicted in `portal/ops/src/jobs.ts`), but `agent/QIS-347` stayed at the pre-merge `e5ffa0c8`. The ticket stayed open for its live step, and the next fix job (a README note, 2026-12-11) reused that worktree and committed on top of `e5ffa0c8`. The review then blocked (QIS-347 #46): the branch carried a duplicate of the landed fix that conflicts with main (QIS-330 changed the same query), and would revert it if resolved the wrong way. That cost one blocking review, one rework job and one more review.
 
@@ -133,7 +146,6 @@ description: |-
   - [ ] docs/help/agent.md "Every job starts from the ticket's newest work" names the case.
 tags:
 - spare
-- live-pending
 history:
 - at: 2026-12-17T20:39:48.414797+00:00
   actor: claude
@@ -257,4 +269,32 @@ history:
   - field: tags
     old: spare, live-pending, triaged
     new: spare, live-pending
+- at: 2026-12-19T20:20:52.342474+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:20:52.873529+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:20:53.420470+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-19T20:20:54.758755+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:21:00.418852+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

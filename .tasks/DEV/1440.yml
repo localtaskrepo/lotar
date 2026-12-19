@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-17T20:46:37.989209+00:00
-modified: 2026-12-19T20:20:37.842557+00:00
+modified: 2026-12-19T20:20:48.914656+00:00
 effort: 4.03pt
 relationships:
   depends_on:
@@ -212,7 +212,6 @@ description: |-
 tags:
 - agents
 - spare
-- live-closing
 history:
 - at: 2026-12-17T20:46:38.705024+00:00
   actor: claude
@@ -368,4 +367,10 @@ history:
   - field: status
     old: Blocked
     new: Done
+- at: 2026-12-19T20:20:48.914656+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-closing
+    new: agents, spare
 fix_provider: claude

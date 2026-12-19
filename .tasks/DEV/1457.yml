@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-18T21:43:24.466174+00:00
-modified: 2026-12-19T20:19:40.182259+00:00
+modified: 2026-12-19T20:22:39.931316+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -30,12 +30,25 @@ description: |-
 
   Check: on this Mac, with standards' planner.ts switched off, the queue worker starts waiting tickets in standards' order and `lotar agent plan --format json` matches planner.ts --json within one start and 5 points.
 
-  Done when:
-  - [ ] Planner settings per provider in the instance config, documented
-  - [ ] Starts on job end and on new readings, never on a timer; holds respected
-  - [ ] `lotar agent plan` (text, json): rate, background, in flight, next starts, ETAs, landing, due-date risk, drift
-  - [ ] A drift event automation rules can hook (job-like event, e.g. `plan_drift`)
-  - [ ] standards' planner.ts retired in favour of it (a standards ticket)
+  ## Done when
+
+  Settings (`agent.planner` in the instance's / global `config.yml`, global only like `agent.provider_gate`; none set: the planner is off and nothing changes):
+  - [ ] `agent.planner.<provider>` with `eligible` (a `lotar list` query, required), `start` (`tag` and/or `assign`, at least one), `reserve` (default 5), `window` (default `seven_day`), `first` (queries put first, in order), `dollars_per_percent` (optional), documented in config-reference and agent.md. A bad entry is refused at load with the key named.
+  - [ ] `dollars_per_percent`: the setting wins; unset, this window's jobs on the provider (list-price $) over its used %, once 5 points are used; before that the previous window's fit from the planner state; with none, costs are unknown and only the first start goes (one in flight).
+
+  Admission:
+  - [ ] Order: tickets matching `first` queries in their order, then active sprint members, then priority (the project's order), then oldest. Left out: a job running, queued or parked; an open prerequisite; done statuses.
+  - [ ] Start: `tag` added (taken off and put back when the ticket has it, so tag rules see a change), `assign` set; through the normal update, so automation rules (start gates) run. A failed edit is reported in the plan output and the next ticket is not tried.
+  - [ ] Runs on a job end (in the queue worker, after the end rules) and on a changed usage reading of a configured provider; never on a timer. One plan at a time per machine; an event that finds one running plans again after it.
+  - [ ] A provider hold or pause for the provider, a load pause, a memory or disk hold: nothing starts, the plan says why. Running jobs and tickets outside `eligible` are never held by the planner.
+  - [ ] Ahead: the provider's pace over the last 6 h of readings (>= 2 h of them) above the target rate starts nothing.
+
+  Forecast and drift:
+  - [ ] `lotar agent plan [--provider P] [--format json]` (read only): used, reset, end, rate, background, pace, $ per 1%, cost factor, flight, in flight, next starts or why none, waiting count, landing count, per-ticket cost and ETA (first 10), due dates at risk, projected used % at the reset and drift kind. No `agent.planner`: says so and exits 0.
+  - [ ] Drift (`ahead`: projected over 100%; `behind`: more than 10 points under the end while tickets wait) fires `on.plan_drift` rules once per provider, window and direction, on the next waiting ticket (else the first in flight; else no event), with `${{plan.provider}}`, `${{plan.drift}}`, `${{plan.projected}}`, `${{plan.used}}`, `${{plan.end}}`, `${{plan.reset}}`, `${{plan.waiting}}`. It stops nothing.
+
+  Follow-ups:
+  - [ ] A standards ticket retires planner.ts in favour of `agent.planner` (settings and order only kept there), and a Blocked live-check ticket for the check above.
 tags:
 - spare
 history:
@@ -66,3 +79,8 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe3ba821ae8f56322b25206ddc42480142fe270bcc08baeec04a4127991f21e
+- at: 2026-12-19T20:22:39.931316+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +19 -6 lines

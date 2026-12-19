@@ -2542,6 +2542,7 @@
       "post": {
         "summary": "Create a release",
         "description": "Creates a release for a version. The version is stored without a leading v and must be unique among releases.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -2581,6 +2582,7 @@
       "post": {
         "summary": "Update a release",
         "description": "Changes the fields given; an empty string clears label, notes, planned_date or released_at (clearing released_at marks the release planned again). changed is false when nothing changed.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -2622,6 +2624,7 @@
       "post": {
         "summary": "Mark a release released",
         "description": "Sets released_at to at (RFC 3339 or YYYY-MM-DD), or now.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -2662,6 +2665,7 @@
       "post": {
         "summary": "Reopen a release",
         "description": "Clears released_at, so the release is planned again.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -2702,6 +2706,7 @@
       "post": {
         "summary": "Delete a release",
         "description": "Deletes the release file and takes the release off every ticket in it; removed_from lists them.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -2742,6 +2747,7 @@
       "post": {
         "summary": "Add tickets to a release",
         "description": "Adds the tickets named in tasks and those query selects. A ticket keeps its other releases: releases are not exclusive.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -2786,6 +2792,7 @@
       "post": {
         "summary": "Move tickets to a release",
         "description": "Like add, but replaces each ticket's other releases with this one.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -2829,6 +2836,7 @@
       "post": {
         "summary": "Remove tickets from a release",
         "description": "Takes the release off the tickets named in tasks and those query selects.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -3313,6 +3321,7 @@
       "post": {
         "summary": "Assign tasks to a sprint",
         "description": "Assigns the provided task IDs, plus any tasks `query` selects, to the selected sprint. Enforces single-sprint membership unless force_single is set. Returns reassignment details including explanatory messages for replaced memberships.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -3347,6 +3356,7 @@
       "post": {
         "summary": "Remove tasks from a sprint",
         "description": "Detaches the provided task IDs, plus any tasks `query` selects, from the selected sprint. Returns the same reassignment payload as the assignment endpoint including any cleanup diagnostics.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -4105,6 +4115,7 @@
       "post": {
         "summary": "Move a backlog or sprint task before/after a current anchor",
         "description": "Fresh relative order mutation under the coordinated sprint lock. Updates only backlog.yml or the selected numeric sprint file, never task files or membership. No-ops preserve bytes and timestamps. Closed sprint changes require allow_closed. Emits task_order_changed for genuine changes.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TaskOrderRequest"}}}},
         "responses": {
           "200": {"description": "Authoritative full current order and changed flag", "content": {"application/json": {"schema": {"type": "object", "properties": {"data": {"$ref": "#/components/schemas/TaskOrderResponse"}}, "required": ["data"]}}}},
@@ -4692,6 +4703,7 @@
       "post": {
         "summary": "Create a sprint",
         "description": "Creates a sprint from the provided fields. Unless skip_defaults is true, configured sprint defaults (capacity_points, capacity_hours, length, overdue_after) fill unset fields; applied_defaults lists every default that fired. A new sprint without dates starts in the pending state.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -4767,6 +4779,7 @@
       "post": {
         "summary": "Delete a sprint",
         "description": "Deletes the sprint record; tasks keep their data (sprint membership is removed). With cleanup_missing true, dangling sprint references on tasks are cleaned up and the response reports the removed references. Returns 404 for an unknown sprint id.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -4841,6 +4854,7 @@
       "post": {
         "summary": "Update sprint fields",
         "description": "Updates the sprint identified by the required sprint id. Omitted fields are unchanged; null clears the nullable capacity/actual-timestamp fields. Returns 404 for an unknown sprint id; sprint 0 or an invalid body returns 400.",
+        "parameters": [{ "$ref": "#/components/parameters/HubFolder" }],
         "requestBody": {
           "required": true,
           "content": {
@@ -13326,6 +13340,15 @@
         "required": [
           "error"
         ]
+      }
+    },
+    "parameters": {
+      "HubFolder": {
+        "name": "folder",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "string" },
+        "description": "On a hub, the served folder (its .tasks path) whose sprint or release records change, as `lotar sprint` and `lotar release` in a served folder send it; omitted, the server's own folder. A path the server doesn't serve is refused with 400. Ignored outside a hub."
       }
     },
     "responses": {

@@ -1,10 +1,10 @@
 title: Uploading a byte-identical attachment under a new name drops that name, so reviewers count screenshots as missing
-status: Blocked
+status: Done
 priority: Medium
 type: Bug
 reporter: claude
 created: 2026-12-17T20:44:35.297388+00:00
-modified: 2026-12-18T23:53:33.885323+00:00
+modified: 2026-12-19T20:21:14.699976+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -20,6 +20,7 @@ relationships:
   - DEV-1426
   - DEV-1454
   - DEV-1437
+  - DEV-1410
 comments:
 - date: 2026-12-18T22:49:37.738361+00:00
   author: claude
@@ -125,8 +126,20 @@ comments:
     - A retry now fails the same way (seen on DEV-1426 and DEV-1454), so no retry and no question for you.
     - DEV-1460 is now this ticket's prerequisite. It continues when that is done ("Prerequisites done").
   job: job-20261218T235301.657Z-1
+- date: 2026-12-19T20:21:05.289725+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: 61c2131a759f98f1fa7c76019f575496afbbdb2e
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa8de384489bc4f642c3abef1a8719850867427163a4b441fee19ae72ebcae830
+releases:
+- 21
 description: |-
   Found by standards STD-965 (budget alarm on DEV-1366).
 
@@ -142,7 +155,6 @@ description: |-
 tags:
 - agents
 - spare
-- live-pending
 history:
 - at: 2026-12-17T20:44:35.677703+00:00
   actor: claude
@@ -271,4 +283,32 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1437"]}'
+- at: 2026-12-19T20:21:04.743403+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T20:21:05.465260+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T20:21:05.976789+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-pending
+    new: agents, spare, live-closing
+- at: 2026-12-19T20:21:07.714142+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Blocked
+    new: Done
+- at: 2026-12-19T20:21:14.699976+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: agents, spare, live-closing
+    new: agents, spare
 fix_provider: claude

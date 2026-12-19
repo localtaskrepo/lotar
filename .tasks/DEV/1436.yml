@@ -1,16 +1,43 @@
 title: Historical stable release reruns fail waiting for npm latest
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@fix'
+assignee: '@review'
 created: 2026-12-17T18:46:36.722482+00:00
-modified: 2026-12-19T20:20:16.029582+00:00
+modified: 2026-12-19T20:26:48.364795+00:00
 relationships:
   depends_on:
   - DEV-1412
   related:
   - DEV-1412
+comments:
+- date: 2026-12-19T20:26:35.665997+00:00
+  author: claude
+  text: |-
+    npm's dist-tag wait now runs only when the job actually published a package.
+
+    - `.github/workflows/release.yml`: `Publish packages` gets `id: publish` and writes `published=true` per `npm publish`; `Wait until the registry shows the dist-tag` runs on `steps.publish.outputs.published == 'true'`
+    - A rerun of `0.17.0` with everything published skips the wait, so `latest` on `0.18.0` no longer fails it
+    - A real `next` publish still polls until `next` shows its version, holding the concurrency slot
+    - New test in `scripts/tests/release-page.test.mjs` runs both steps with a stubbed `npm`; failed before the fix, passes now
+    - No overlap with main (`git merge-tree` clean)
+  report:
+    commits:
+    - hash: 1b4ae1593
+      what: npm waits for its dist-tag only after it published
+    checks:
+    - command: node --test scripts/tests/release-page.test.mjs
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: not_run
+      reason: no UI or smoke-reachable change (workflow + script test only)
+    next: Review, then merge
+  job: job-20261219T202016.786Z-75
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66574637c36ee7acd29732e5b2955a3801c7ab1bf08cb4b2a28363ed44ef29e5
 description: |-
   ## Found
 
@@ -42,3 +69,24 @@ history:
   changes:
   - field: assignee
     new: '@fix'
+- at: 2026-12-19T20:24:58.756879+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T20:24:59.982109+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66574637c36ee7acd29732e5b2955a3801c7ab1bf08cb4b2a28363ed44ef29e5
+- at: 2026-12-19T20:26:48.364795+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+fix_provider: claude
