@@ -1,14 +1,18 @@
 title: Required fields before a status (transition guards)
-status: Todo
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
+assignee: '@merge'
 created: 2026-11-03T21:12:54.095410+00:00
-modified: 2026-12-18T10:01:10.524205+00:00
+modified: 2026-12-19T15:29:07.476718+00:00
 relationships:
+  blocks:
+  - DEV-1463
   related:
   - DEV-955
   - DEV-1419
+  - DEV-1463
 comments:
 - date: 2026-12-01T16:15:32.680388+00:00
   author: claude
@@ -20,10 +24,110 @@ comments:
 
     - DEV-955 (status guard) is Done, so the follow-up check this ticket waited on can start: whether per-project required fields can reuse that mechanism.
     - Stays Todo, no owner, no date, until someone picks it up.
+- date: 2026-12-19T15:18:42.021128+00:00
+  author: claude
+  text: |-
+    Done with no new config key: DEV-955's `updating` + `refuse` rules already make fields required, as the owner chose on DEV-955 ("automation already has a dedicated section").
+
+    - Checked in a scratch workspace with the installed lotar: a Change ticket is refused Done while `rollback` or `validation` is empty; filled, it closes. Other types and other edits go through.
+    - `docs/help/automation.md`: new "Fields a status requires" section with the two rules (one per field, so the error names the missing one). No `--force`: fill the field or turn the rule off.
+    - `crates/lotar-lib/tests/dev296_required_fields_test.rs`: refusal per missing field, empty `--field validation=` counts as missing, Feature closes, a rule's `set: { status: Done }` is refused with the automation comment, a rule that fills both fields and sets Done in one update closes.
+    - Gap found: refusal rules don't run on creation, so `lotar add --type Change --status Done` skips them. Documented, and filed [DEV-1463](https://lotar.pyxzl.net/task/DEV-1463).
+    - No overlap with main (`git merge-tree` clean). The job's `target/debug/lotar` was built in the main checkout, so tests called it stale; `touch src/main.rs && cargo build` fixed it. No guidance change.
+    - The home-network repo still needs these rules in its own `.tasks/<PROJECT>/automation.yml`. Not done here.
+  report:
+    commits:
+    - hash: 149fd6e1c
+      what: required-fields recipe in automation docs, integration test
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/dev296|dev955|help|docs|automation_validation/)'
+      result: passed
+      reason: 59 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no UI or smoke spec reaches the change
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge; creation gap is DEV-1463
+  job: job-20261219T151205.739Z-527
+- date: 2026-12-19T15:20:21.687723+00:00
+  author: codex
+  text: |-
+    Review: blocking
+
+    - `crates/lotar-lib/tests/dev296_required_fields_test.rs:83` tests refusal only via `status`. `TaskEditArgs` at `crates/lotar-lib/src/cli/args/task.rs:726` has no `--status`. Both installed and branch CLIs reject `lotar task edit QA-1 --status Done` with `unexpected argument '--status'`, even with both fields supplied. The rule never runs.
+    - To meet Done when, pass status and fields through one guarded update and test both the named refusal and successful combined edit. If the checklist assumed a nonexistent command, correct that scope explicitly and test the supported CLI path.
+    - Reviewed `93ee40aa4..149fd6e1c`, main history, DEV-955 #8, DEV-1419 and DEV-1463. With the docs recipe, `status` named rollback and succeeded after both fields were filled. Creation is tracked in DEV-1463. No new tickets.
+  report:
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/dev296|dev955|help|docs|automation_validation/)'
+      result: passed
+      reason: 59 tests
+    - command: npm run test:changed
+      result: passed
+      reason: no matching UI or smoke specs
+    - command: lotar task edit QA-1 --status Done
+      result: failed
+      reason: unexpected argument --status
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: merge only
+    next: Resolve the task edit criterion and add integration coverage before re-review.
+  job: job-20261219T151857.378Z-539
+- date: 2026-12-19T15:22:11.033215+00:00
+  author: claude
+  text: |-
+    Fixed the review finding: one update that sets Done and the fields together is now tested through the shared service; the checklist no longer names `task edit --status`.
+
+    - The finding was right: the CLI has no `task edit --status` (`TaskEditArgs`), so my checklist named a command that doesn't exist. Corrected in the "Done when": the CLI path is `lotar status` (tested); a combined update comes from REST, MCP, the web UI or a rule's `set`.
+    - New test `one_update_of_status_and_fields_is_checked_as_a_whole` in `crates/lotar-lib/tests/dev296_required_fields_test.rs`: one `TaskService::update` (the path REST/MCP/web use) with Done + `rollback` only is refused with "Fill validation before closing … (automation rule 'Change needs validation')" and saves nothing; Done + both fields closes the ticket.
+    - The rule-path combined update (`set` with status and both fields) was already tested.
+    - `docs/help/automation.md` now names which callers can send status and fields in one update.
+    - Amended the commit: `149fd6e1c` → `0fedec2e7`. `git merge-tree` with main is clean.
+  report:
+    commits:
+    - hash: 0fedec2e7
+      what: required-fields recipe in automation docs, integration tests incl. one combined status+fields update
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(/dev296|dev955|help|docs/)'
+      result: passed
+      reason: 53 tests
+    - command: npm test, npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review again
+  job: job-20261219T152029.259Z-542
+- date: 2026-12-19T15:24:03.581457+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `0fedec2e7` (HEAD, the only commit on `main..HEAD`; the ticket branch has nothing newer): the new "Fields a status requires" section in `docs/help/automation.md`, `crates/lotar-lib/tests/dev296_required_fields_test.rs` and its `mod` line in `integration.rs`.
+    - Last round's finding is fixed: `one_update_of_status_and_fields_is_checked_as_a_whole` sends one `TaskService::update` with Done and only `rollback`. It is refused naming `validation` and saves nothing; with both fields the ticket closes. The checklist fix (the CLI path is `lotar status`, since there is no `task edit --status`) matches the code.
+    - Every "Done when" item is covered: refusal per missing field, title, field and status edits that don't reach Done go through, Feature closes, `--field validation=` counts as missing, a rule's `set` is refused and leaves the automation comment, and a rule's `set` that fills both fields closes. `lotar status` has no `--force`.
+    - It follows the owner's DEV-955 decision (automation, no `issue.require` key) and adds no product code. The creation gap is already filed as DEV-1463.
+    - Reran: `cargo nextest run --workspace -E 'test(/dev296|dev955|help|docs/)'` passed (53 tests), and `npm run lint` passed. The tree is unchanged. No UI change, so no screenshots are needed. No new tickets.
+  job: job-20261219T152223.700Z-543
+- date: 2026-12-19T15:29:07.476718+00:00
+  author: claude
+  text: |-
+    Overlap: DEV-1463 makes refusal rules check a new ticket (`9b5e33da0` on `agent/DEV-1463`).
+
+    - Your note "Refusal rules check changes to a ticket, not its creation" in `docs/help/automation.md` becomes wrong then. Merge this as it is: DEV-1463 waits for it, drops the note and adds the create case to `dev296_required_fields_test.rs`.
+    - `git merge-tree` of both branches is clean.
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9944d72f44a05b2e53042beb8e0a489a1be3d2578d998315036d075f5bf0ba5d
 description: |-
   Use case (home-network repo, change tickets): a ticket of type Change must not reach Done while its rollback and validation custom fields are empty, so the change-recording habit becomes a rule agents can't skip.
 
-  Proposal: per-project config, e.g.
+  Proposal (2026-11-03, before DEV-955): per-project config, e.g.
     issue.require:
       - when: { type: Change, to: Done }
         fields: [rollback, validation]
@@ -31,8 +135,21 @@ description: |-
   Enforced in the shared mutation service, so CLI, REST, MCP and the web UI refuse the transition the same way (clear error naming the missing fields; --force only for the reporter/reviewers, like the existing review guard).
 
   Related: the NeedsReview review guard (enforce_review_owner_transition, review.reviewers) is the existing special case; this generalises it to field requirements. Automation 'set' actions should obey the same guard.
+
+  Settled since: on DEV-955 the owner chose automation over a guard config (2026-12-03): "I would prefer we allow automation to handle this somehow through a new trigger if must be. If that's not an option we can add a done_guard config, but to me automation already has a dedicated section". DEV-955 added the `updating` hook with `refuse`, run in `TaskService::update` for CLI, web UI, REST, MCP, rules' `set` and job ends. So required fields are an `updating` rule with `current: { custom_fields: { <field>: { exists: false } } }`, not an `issue.require` key.
+
+  ## Done when
+
+  - [ ] `docs/help/automation.md` shows a required-fields rule: a Change ticket can't go to Done while `rollback` or `validation` is empty, one rule per field so the error names the missing field.
+  - [ ] The refusal applies to a change to Done (CLI `lotar status`; the CLI has no `task edit --status`), not to other edits of the ticket, and not to other types.
+  - [ ] One update that sets Done and the fields (REST, MCP and the web UI through `TaskService::update`, or a rule's `set`) is checked as a whole: missing one, it is refused naming it and saves nothing; with both it goes through.
+  - [ ] An empty value (`--field validation=`) counts as missing.
+  - [ ] A rule's `set: { status: Done }` on such a ticket is refused too and leaves the automation comment DEV-955 documents.
+  - [ ] No `--force` override: a person fills the field or turns the rule off (a refusal is final, as for DEV-955's rules).
+  - [ ] An integration test covers these cases.
 tags:
 - spare
+- review-returned
 history:
 - at: 2026-12-01T16:15:32.626203+00:00
   actor: claude
@@ -60,3 +177,109 @@ history:
   - field: tags
     old: ''
     new: spare
+- at: 2026-12-19T15:12:05.241739+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: ''
+- at: 2026-12-19T15:12:05.459375+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T15:12:05.573776+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T15:12:12.492839+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T15:12:13.926955+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A9944d72f44a05b2e53042beb8e0a489a1be3d2578d998315036d075f5bf0ba5d
+- at: 2026-12-19T15:13:26.949008+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +13 -1 lines
+- at: 2026-12-19T15:18:29.573280+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1463"]}'
+- at: 2026-12-19T15:18:57.083803+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-19T15:20:22.774814+00:00
+  actor: codex
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-blocked
+- at: 2026-12-19T15:20:28.534400+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-blocked
+    new: spare, review-returned
+- at: 2026-12-19T15:20:38.030964+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-19T15:22:03.801703+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +2 -2 lines
+- at: 2026-12-19T15:22:23.460215+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-19T15:24:03.908840+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, review-passed
+- at: 2026-12-19T15:24:09.346272+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, review-passed
+    new: spare, review-returned
+- at: 2026-12-19T15:29:06.785619+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1463"]}'
+fix_provider: claude

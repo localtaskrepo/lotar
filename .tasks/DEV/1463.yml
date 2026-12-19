@@ -1,0 +1,89 @@
+title: 'Refusal rules don''t check a new ticket: lotar add --status Done skips required fields'
+status: Blocked
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-19T15:18:28.875572+00:00
+modified: 2026-12-19T15:29:21.615899+00:00
+effort: 2.24pt
+relationships:
+  depends_on:
+  - DEV-296
+  related:
+  - DEV-296
+  - DEV-955
+comments:
+- date: 2026-12-19T15:29:07.171403+00:00
+  author: claude
+  text: |-
+    Creating a ticket now runs the refusal rules; waits for DEV-296 to land for the last two checkboxes.
+
+    - `9b5e33da0`: `TaskService::create_with` and the CLI's `commit_prepared_create` ask `prepare_create_check` (new hook) and check the ticket under the locks, before anything is staged: CLI, REST, MCP and finding reports alike. A refused create writes nothing, and the ID stays free.
+    - No previous: every set field counts as changed (`ChangeSet::new(None, …)`); `${{ticket.id}}` is the ID the ticket would get. A new ticket has no work, so `work: { landed: false }` never blocks it and asks no git.
+    - Scratch check: `lotar add c3 --status Done --tag live-pending` → `CHG-2 waits for its live step. (automation rule 'Live step first')`, nothing written; the next add got CHG-2.
+    - `docs/help/automation.md` "Refusing a change" says creation is checked; test `creating_a_ticket_runs_the_refusal_rules` in `dev955_refuse_done_test.rs` (CLI and in-process create).
+    - Checks: `npm run lint` passed; `cargo nextest run --workspace -E 'test(/dev955|dev1070|refus|finding|automation|help|docs|create/)'` 480 passed; `npm run test:changed` no UI or smoke spec reaches it.
+    - Waits for DEV-296 (Merging): its branch adds `dev296_required_fields_test.rs` and the note "Refusal rules check changes to a ticket, not its creation". Once it is on main: rebase, drop that note, add the create case to its test, amend.
+  job: job-20261219T151914.070Z-541
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6a426e7cba37803ce4ae5fdfe21de3be9efea579489798ac66ff23e4f785caf
+description: |-
+  Found in DEV-296: `updating` rules with `refuse` run in `TaskService::update` only. `TaskService::create_with` (`crates/lotar-tasks/src/services/task_service.rs`) never asks `prepare_update_check`, so `lotar add --type Change --status Done` (or REST/MCP create) makes a Done Change ticket without `rollback`/`validation`, and a ticket created Done with tag `live-pending` skips DEV-955's live-step rule.
+
+  Check: scratch workspace with DEV-296's rules from `docs/help/automation.md` ("Fields a status requires"), then `lotar add c --type Change --status Done` succeeds.
+
+  ## Done when
+
+  - [ ] Creating a ticket runs the `updating` refusal rules against the new ticket (no previous; every set field counts as changed), from CLI, REST, MCP and rules alike; a refused create writes nothing and returns the rule's text.
+  - [ ] `${{ticket.id}}` in the text names the ID the ticket would get, or the docs say what it shows.
+  - [ ] `docs/help/automation.md` drops the "not its creation" note; a test in `crates/lotar-lib/tests/dev296_required_fields_test.rs` covers the create.
+tags:
+- spare
+- waits
+history:
+- at: 2026-12-19T15:18:30.256021+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-19T15:19:13.733045+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T15:19:13.868966+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T15:19:20.992354+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T15:19:22.317213+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ae6a426e7cba37803ce4ae5fdfe21de3be9efea579489798ac66ff23e4f785caf
+- at: 2026-12-19T15:29:06.785514+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-296"]}'
+- at: 2026-12-19T15:29:07.061765+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, waits
+- at: 2026-12-19T15:29:21.615899+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

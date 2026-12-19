@@ -1,12 +1,17 @@
 title: 'Refactor 11: agent features register themselves in the server, CLI and MCP, and the server reports its capabilities'
-status: Todo
+status: Blocked
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@fix'
 created: 2026-12-08T10:26:40.993040+00:00
-modified: 2026-12-18T10:31:16.283601+00:00
+modified: 2026-12-19T15:13:39.189022+00:00
 due_date: 2027-02-15
 relationships:
+  depends_on:
+  - DEV-1210
+  - DEV-1212
+  - DEV-1213
   related:
   - DEV-1174
   - DEV-1145
@@ -61,8 +66,20 @@ comments:
     - Owner answer (INBOX-3177): approve, start by 2027-02-15 after the earlier steps.
     - Its prerequisites are still open: Refactor 7 DEV-1210 (HelpNeeded), 9 DEV-1212 (InProgress), 10 DEV-1213 (Todo, due 2027-02-15). Starting now would conflict with them.
     - Set like DEV-1213: tag `proposal` removed, due `2027-02-15`, status `Todo`. No code, no commit.
+- date: 2026-12-19T15:13:26.354583+00:00
+  author: claude
+  text: |-
+    Not started: waits for Refactor 7, 9 and 10, as the owner approved ("start by 2027-02-15 after the earlier steps", INBOX-3177).
+
+    - [DEV-1210](https://lotar.pyxzl.net/task/DEV-1210) Refactor 7: Todo, due 2027-01-15
+    - [DEV-1212](https://lotar.pyxzl.net/task/DEV-1212) Refactor 9: Todo, due 2027-01-15
+    - [DEV-1213](https://lotar.pyxzl.net/task/DEV-1213) Refactor 10: Todo, due 2027-02-15
+    - Added `depends-on` to all three and tag `waits`; the ticket continues once they are Done.
+    - No code, no commit, no checks run.
+  job: job-20261219T151207.183Z-528
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Afac0a946633c52781438cc254ca8ff2a108c35feb2b36b226707b7150281fcdf
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73a051fc32862cb9c03f2ed40cb0b2dc0c69ef58039b275fc1ea7ae12295debf
 description: |-
   Step 11 of the refactor plan in `docs/research/architecture-review.md` (DEV-1174). After steps 7, 9, 10. Waits for the owner's go-ahead (tag proposal). Coordinates with the single instance (DEV-1145, DEV-1030).
 
@@ -81,6 +98,7 @@ tags:
 - backend
 - agent
 - spare
+- waits
 history:
 - at: 2026-12-08T16:29:14.975156+00:00
   actor: claude
@@ -155,3 +173,59 @@ history:
   - field: tags
     old: backend, agent
     new: backend, agent, spare
+- at: 2026-12-19T15:12:06.674030+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent
+- at: 2026-12-19T15:12:06.908365+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent
+    new: backend, agent, spare
+- at: 2026-12-19T15:12:07.019361+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T15:13:13.124471+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T15:13:14.188666+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73a051fc32862cb9c03f2ed40cb0b2dc0c69ef58039b275fc1ea7ae12295debf
+- at: 2026-12-19T15:13:25.209163+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1210"]}'
+- at: 2026-12-19T15:13:25.559564+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1212"]}'
+- at: 2026-12-19T15:13:25.883424+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1213"]}'
+- at: 2026-12-19T15:13:26.222625+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: backend, agent, spare
+    new: backend, agent, spare, waits
+- at: 2026-12-19T15:13:39.189022+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Blocked
+fix_provider: claude

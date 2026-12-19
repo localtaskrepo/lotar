@@ -641,6 +641,33 @@ automation:
           refuse: "${{ticket.id}} waits for its live step."
 ```
 
+### Fields a status requires
+
+A refusal rule also makes fields required before a status. These rules keep a Change ticket from Done while its `rollback` or `validation` [custom field](add.md#custom-fields) is empty, one rule per field, so the error names the one that's missing. `current` sees the ticket as the change would leave it, so one update that fills the fields and sets Done (REST, MCP, the web UI or a rule's `set`; the CLI sets them with separate commands) goes through; the type isn't changed, so it stands under `current` too. An empty value counts as missing. There is no override: fill the field, or turn the rule off.
+
+```yaml
+automation:
+  rules:
+    - name: Change needs rollback
+      when:
+        all:
+          - status: Done
+          - current: { type: Change, custom_fields: { rollback: { exists: false } } }
+      on:
+        updating:
+          refuse: "Fill rollback before closing ${{ticket.id}}"
+    - name: Change needs validation
+      when:
+        all:
+          - status: Done
+          - current: { type: Change, custom_fields: { validation: { exists: false } } }
+      on:
+        updating:
+          refuse: "Fill validation before closing ${{ticket.id}}"
+```
+
+Refusal rules check changes to a ticket, not its creation: `lotar add --type Change --status Done` creates the ticket without the fields.
+
 `lotar automation simulate` and **Run now** don't run refusal rules; `lotar automation run` doesn't either, but the changes it makes are checked like any other.
 
 ## Execution and composition semantics

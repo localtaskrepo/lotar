@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-18T14:02:49.138296+00:00
-modified: 2026-12-19T00:32:42.740137+00:00
+modified: 2026-12-19T02:03:28.700319+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -13,6 +13,7 @@ relationships:
   - DEV-1195
   - DEV-832
   - DEV-1410
+  - DEV-1449
 comments:
 - date: 2026-12-18T23:41:24.605704+00:00
   author: claude
@@ -272,4 +273,9 @@ history:
   - field: tags
     old: health, spare, live-pending, triaged
     new: health, spare, live-pending
+- at: 2026-12-19T02:03:28.700319+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1449"]}'
 fix_provider: claude
