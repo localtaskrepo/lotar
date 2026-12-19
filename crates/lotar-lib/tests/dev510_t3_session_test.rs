@@ -196,6 +196,9 @@ fn a_thread_that_waits_for_an_answer_hands_the_ticket_back_with_its_link() {
     assert_eq!(task.assignee.as_deref(), Some("owner"));
     let message = format!("The t3 session waits for an answer: {LINK}");
     assert!(task.comments.iter().any(|comment| comment.text == message), "{:?}", task.comments);
+    let last = task.comments.last().expect("a comment");
+    assert!(last.text.starts_with("Will you answer the thread in T3 Code?"), "{}", last.text);
+    assert_waiting_question(last);
     assert!(harness.linked());
 }
 
@@ -211,8 +214,20 @@ fn a_waiting_thread_on_an_agent_filed_ticket_goes_to_the_person_running_lotar() 
     let task = harness.task();
     assert_eq!(task.status.as_str(), "HelpNeeded");
     assert_eq!(task.assignee.as_deref(), Some("person"));
-    let last = task.comments.last().map(|comment| comment.text.as_str()).unwrap_or_default();
-    assert!(last.starts_with(&format!("The t3 session waits for an answer: {LINK}")) && last.ends_with('?'), "{last}");
+    let message = format!("The t3 session waits for an answer: {LINK}");
+    assert!(task.comments.iter().any(|comment| comment.text == message), "{:?}", task.comments);
+    let last = task.comments.last().expect("a comment");
+    assert!(last.text.starts_with("Its reporter claude is an agent, so the ticket comes to you: will you answer the thread in T3 Code?"), "{}", last.text);
+    assert_waiting_question(last);
+}
+
+/// DEV-1408: the hand-back asks with options the owner clicks, recommending one, not in prose (standards
+/// `repos.ts` check `ask`).
+fn assert_waiting_question(comment: &lotar::types::TaskComment) {
+    let question = comment.question.as_ref().unwrap_or_else(|| panic!("not a question comment: {}", comment.text));
+    let keys: Vec<&str> = question.options.iter().map(|option| option.key.as_str()).collect();
+    assert_eq!(keys, ["thread", "restart"]);
+    assert_eq!(question.recommended.as_deref(), Some("thread"));
 }
 
 #[test]

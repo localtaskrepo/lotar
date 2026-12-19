@@ -1,14 +1,56 @@
 title: 'Relayed answers: docs say the author stays the answerer, but the author is whoever runs the command'
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@merge'
 created: 2026-12-17T22:27:50.776240+00:00
-modified: 2026-12-17T22:27:51.762157+00:00
+modified: 2026-12-19T01:18:21.607629+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1444
+comments:
+- date: 2026-12-19T01:17:24.422193+00:00
+  author: claude
+  text: |-
+    Docs now say the author of a relayed answer is whoever runs the command, and how to make it the answerer.
+
+    - `docs/help/comment.md`: drops "the author stays the answerer"; run it as them: `LOTAR_DEFAULT_REPORTER=<them>` or `--config default.reporter=<them>` (wins over an agent job's name); example uses the prefix; option fields apply as the comment's author
+    - `docs/help/mcp-tools.md`: `set` applies as the caller, who is the author
+    - STAF-146: the staff side should prefix `LOTAR_DEFAULT_REPORTER=<answerer>` to make the answerer the author
+    - No code change; tagged `small-diff` (10 lines); no overlap with main
+  report:
+    commits:
+    - hash: a91048436
+      what: comment.md and mcp-tools.md say the author is whoever runs the command, and how to relay as the answerer
+    checks:
+    - command: npx prettier --check docs/help/comment.md docs/help/mcp-tools.md
+      result: passed
+    - command: manual relay with target/debug/lotar in a scratch workspace
+      result: passed
+      reason: own name → claude, LOTAR_DEFAULT_REPORTER=mallox → mallox, --config default.reporter=mallox → mallox
+    - command: npm run lint
+      result: not_run
+      reason: docs-only change, no code
+    - command: npm run test:changed
+      result: not_run
+      reason: no code or specs reach the change
+    next: Review, then merge
+  job: job-20261219T011544.275Z-382
+- date: 2026-12-19T01:18:17.172596+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `git diff main...HEAD` (`a91048436`): only `docs/help/comment.md` and `docs/help/mcp-tools.md`, no code change.
+    - All four "Done when" items hold: the claim "author stays the answerer" is gone; the author is whoever runs the command; `LOTAR_DEFAULT_REPORTER=<them>` or `--config default.reporter=<them>` makes the answerer the author and wins over an agent job's name; the example and the "update by" lines in both files match.
+    - Checked against `docs/help/identity.md` (line 9): `--config` override, then the env var, then project/home/global, and an agent job sets the env var to its name, so a prefix on the command wins. The link `./identity.md` exists.
+    - Docs-only: no tests needed; didn't rerun the fix agent's scratch-workspace check.
+    - Nothing to file.
+  job: job-20261219T011740.758Z-388
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A802697aa67a5a1988eaebeedbf9a6c37fcfe1b5e05f90cca2a5d466e2cda98d8
 description: |-
   Found in the review of DEV-1444.
 
@@ -16,12 +58,79 @@ description: |-
 
   Fix: say what makes the answerer the author, e.g. "run it as the answerer (`LOTAR_DEFAULT_REPORTER=<them>`)", or say that the author is whoever runs it. STAF-146, the staff side, needs to know which one.
 
-  Done when: comment.md says how a relayer makes the answerer the author, or no longer claims it.
+  ## Done when
+  - [ ] `docs/help/comment.md` no longer claims the author stays the answerer: it says the author is whoever runs the command
+  - [ ] It says how a relayer makes the answerer the author (`LOTAR_DEFAULT_REPORTER=<them>` or `--config default.reporter=<them>`), and that this wins over an agent job's name
+  - [ ] The relay example and the "update by the answerer" lines in `comment.md` and `docs/help/mcp-tools.md` match (the option fields are applied as the comment's author / caller)
+  - [ ] No code change: behaviour stays as is
 tags:
 - docs
+- spare
+- small-diff
 history:
 - at: 2026-12-17T22:27:51.762157+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-19T01:15:43.474146+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs
+    new: docs, spare
+- at: 2026-12-19T01:15:43.779877+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T01:15:51.301301+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T01:15:52.346325+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A802697aa67a5a1988eaebeedbf9a6c37fcfe1b5e05f90cca2a5d466e2cda98d8
+- at: 2026-12-19T01:16:33.059793+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +5 -1 lines
+- at: 2026-12-19T01:17:24.093756+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, spare
+    new: docs, spare, small-diff
+- at: 2026-12-19T01:17:40.293374+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-19T01:18:17.819241+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, review-passed
+- at: 2026-12-19T01:18:21.607629+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: docs, spare, small-diff, review-passed
+    new: docs, spare, small-diff
+fix_provider: claude

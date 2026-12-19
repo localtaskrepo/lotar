@@ -1,14 +1,67 @@
 title: Board on a phone opens on an empty Todo tab when the URL filters to one status
-status: Todo
+status: Reviewing
 priority: Low
 type: Bug
 reporter: claude
+assignee: '@review'
 created: 2026-12-18T08:11:06.794508+00:00
-modified: 2026-12-18T08:11:07.641406+00:00
+modified: 2026-12-19T01:25:16.745843+00:00
 effort: 2.22pt
 relationships:
   related:
   - DEV-1448
+comments:
+- date: 2026-12-19T01:24:54.329330+00:00
+  author: claude
+  text: |-
+    Phone board now opens on the tab of the one status the URL filters to.
+
+    - `view/pages/Board.vue`: `filteredLaneKey` finds the lane holding a single `status` filter; it wins over the stored tab, isn't stored, and a tab tap still wins. Several statuses or none: the stored tab, as before.
+    - The tab strip scrolls the active tab into view when it renders (Blocked was half off-screen at 390 px).
+    - `view/__tests__/Board.compactTab.spec.ts`: filtered tab, several statuses, a tap; the first fails without the fix.
+    - Screenshots `board-<before|after>-<light|dark>-<1920|1440|390>`, `/boards?project=DEMO&status=Blocked` on seeded data: only 390 px changes. The desktop before shots were byte-identical to after, so lotar's upload skipped them; recaptured at quality 0.81 so all 12 names are attached.
+    - No overlap with main (`git log HEAD..main` empty, `merge-tree` clean).
+  report:
+    commits:
+    - hash: 12eb0739c
+      what: phone board opens on the filtered status's tab
+    checks:
+    - command: npx vitest run __tests__/Board.compactTab.spec.ts
+      result: passed
+      reason: fails without the fix (1 of 3)
+    - command: npx vitest run __tests__/Board
+      result: passed
+      reason: 116 tests
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs full suites
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261219T011545.693Z-383
+- date: 2026-12-19T01:25:15.120716+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261219T012511.428Z-405
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f0763f59a9eec315884cbab606ef812b81e6dcb06b72005a3f2f0f5e9589d7
+- attachment: board-after-dark-1440.0d85eef2e0ed1c7c1f7bfc02d15565ef.webp
+- attachment: board-after-dark-1920.b54bdaeea44728ecf5f013f33f0a69c4.webp
+- attachment: board-after-dark-390.1441e4b632ae1d7e3d2948bae9b2c236.webp
+- attachment: board-after-light-1440.e7c4ea9774422ea67d4c2885c3e82209.webp
+- attachment: board-after-light-1920.37d8e17803452dc3f56b131629f7e947.webp
+- attachment: board-after-light-390.c1357b100d3e38979c42e58aa02dbc92.webp
+- attachment: board-before-dark-390.d8630073e6669676bff59b303206e8a1.webp
+- attachment: board-before-light-1440.e2269e6d36b260aa32cd1d5f821491e1.webp
+- attachment: board-before-light-390.a0f66c8ddb3ed484869dc7d3f5e21838.webp
+- attachment: board-before-dark-1440.3508394fab3d50d96b1a5c54a5ced36a.webp
+- attachment: board-before-dark-1920.bccf3ef6407c838ff413b9dd0f833739.webp
+- attachment: board-before-light-1920.90408795a54013bef63757f78651778f.webp
 description: |-
   Found 2026-12-18 in the DEV-1448 review: at 390 px, `/boards?status=HelpNeeded&assignee=@me` applies the filter, but the phone board opens on the first column tab (`Todo 0`, "No tasks"). The tickets the link asks for are one tap away under `HelpNeeded`. Seen in the fix agent's `board-after-*-390.png` and a fresh capture.
 
@@ -17,9 +70,108 @@ description: |-
   - [ ] A Board spec covers it and fails without the fix.
 tags:
 - ui
+- spare
 history:
 - at: 2026-12-18T08:11:07.641406+00:00
   actor: claude
   changes:
   - field: effort
     new: 2.22pt
+- at: 2026-12-19T01:15:45.302012+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, spare
+- at: 2026-12-19T01:15:45.465030+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T01:16:26.337886+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T01:16:27.484215+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f0763f59a9eec315884cbab606ef812b81e6dcb06b72005a3f2f0f5e9589d7
+- at: 2026-12-19T01:24:28.989396+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1440.0d85eef2e0ed1c7c1f7bfc02d15565ef.webp
+- at: 2026-12-19T01:24:29.113131+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-1920.b54bdaeea44728ecf5f013f33f0a69c4.webp
+- at: 2026-12-19T01:24:29.252951+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-dark-390.1441e4b632ae1d7e3d2948bae9b2c236.webp
+- at: 2026-12-19T01:24:29.383277+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1440.e7c4ea9774422ea67d4c2885c3e82209.webp
+- at: 2026-12-19T01:24:29.512614+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-1920.37d8e17803452dc3f56b131629f7e947.webp
+- at: 2026-12-19T01:24:29.633942+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-after-light-390.c1357b100d3e38979c42e58aa02dbc92.webp
+- at: 2026-12-19T01:24:29.927586+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-390.d8630073e6669676bff59b303206e8a1.webp
+- at: 2026-12-19T01:24:30.060261+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1440.e2269e6d36b260aa32cd1d5f821491e1.webp
+- at: 2026-12-19T01:24:30.259769+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-390.a0f66c8ddb3ed484869dc7d3f5e21838.webp
+- at: 2026-12-19T01:24:45.821448+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1440.3508394fab3d50d96b1a5c54a5ced36a.webp
+- at: 2026-12-19T01:24:46.946811+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-dark-1920.bccf3ef6407c838ff413b9dd0f833739.webp
+- at: 2026-12-19T01:24:48.076541+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:board-before-light-1920.90408795a54013bef63757f78651778f.webp
+- at: 2026-12-19T01:25:10.990876+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-19T01:25:16.745843+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+fix_provider: claude

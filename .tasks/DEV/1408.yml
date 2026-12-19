@@ -1,12 +1,54 @@
 title: Waiting T3 thread hand-back asks in prose without options, tripping repos.ts ask check
-status: Todo
+status: Merging
 priority: Low
 type: Bug
 reporter: antigravity
+assignee: '@merge'
 created: 2026-12-15T14:19:14.295972+00:00
+modified: 2026-12-19T01:03:56.009534+00:00
 relationships:
   related:
   - DEV-1407
+comments:
+- date: 2026-12-19T01:01:04.701345+00:00
+  author: claude
+  text: |-
+    Waiting T3 hand-back now asks with a question comment with options, so `repos.ts` check `ask` passes.
+
+    - `hand_back_waiting_job` (`crates/lotar-agent/src/services/agent_job_service/run.rs`): the session message stays a plain comment; then a question comment "…will you answer the thread in T3 Code?" with options `thread` (recommended) and `restart`, for both an agent-filed ticket (DEV-1407's wording) and a person reporter
+    - Tests: both waiting-thread tests in `crates/lotar-lib/tests/dev510_t3_session_test.rs` check the last comment is that question with the options and recommendation
+    - No overlap with main (`git log HEAD..main` on both files empty, `git merge-tree` clean)
+  report:
+    commits:
+    - hash: f71534b18
+      what: hand-back asks with a question comment with options
+    checks:
+    - command: cargo nextest run -p lotar-lib --test integration dev510
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    next: Review, then merge
+  job: job-20261219T005619.971Z-323
+- date: 2026-12-19T01:03:50.221388+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `f71534b18` (only commit on `main..HEAD`, no newer ticket branch), DEV-1407, standards `scripts/repos.ts` checks `ask`/`question` and `askFlaws`
+    - Done when: `hand_back_waiting_job` (`run.rs:880-902`) now ends with a question comment, options `thread`/`restart`, `--recommend thread`, for an agent and a person reporter
+    - `ask` check: it reads open question comments, so this one passes: it recommends an option, has a single `?` and is under 300 characters. `question` check: skips tickets with an open question
+    - Test: both waiting-thread tests in `dev510_t3_session_test.rs` assert the question and its options. Before the fix there was no `question` on the last comment, so `assert_waiting_question` would panic (reasoned, not rerun on main)
+    - Note: the fix comment says `restart` changes nothing. In standards `automation.yml`, the owner's answer still goes to the fix agent ("Comments: the owner's comment reaches the agent"), so it acts on that answer. No ticket filed
+    - Reran: `cargo nextest run -p lotar-lib --test integration dev510` (13 passed), `npm run lint` (passed); `worktree.ts create` ran fine; worktree clean
+    - Not UI work: no screenshots needed
+  job: job-20261219T010119.101Z-331
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32f555b3c530db8d6120900df37379ec49ca768a516012273fb4d6c0aebd1532
 description: |-
   Found during review of DEV-1407.
 
@@ -14,3 +56,56 @@ description: |-
 
   Done when:
   - `hand_back_waiting_job` posts a structured question comment (with clickable options, e.g. answered in T3 vs restart) when handing a waiting ticket to the owner, or `repos.ts`'s `ask` check explicitly allows the T3 waiting-thread hand-back comment; with a test.
+tags:
+- spare
+history:
+- at: 2026-12-19T00:56:18.775166+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T00:56:19.062867+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T00:56:53.384345+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T00:56:55.089277+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32f555b3c530db8d6120900df37379ec49ca768a516012273fb4d6c0aebd1532
+- at: 2026-12-19T01:01:18.887476+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-19T01:03:55.765939+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, review-passed
+- at: 2026-12-19T01:03:56.009534+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-passed
+    new: spare
+fix_provider: claude

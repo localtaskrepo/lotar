@@ -1,0 +1,60 @@
+title: Research jobs record fix_provider, so avoid_author keeps Gemini off its own research's source check
+status: InProgress
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-19T01:25:21.631300+00:00
+modified: 2026-12-19T01:26:37.676837+00:00
+effort: 2.24pt
+relationships:
+  related:
+  - DEV-1208
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0016a02ab254ea909484d1ac7890d43099a84b7303403677378305bff499b01c
+description: |-
+  From standards STD-1080 (found in the STD-955 review). record_fix_author (crates/lotar-agent/src/services/agent_job_service/finalize.rs) writes the ticket's fix_provider only when round_kind is fix (profile fix or fix-<...>, saved.rs round_kind). A job on standards' @research profile records nothing. Its end rule "Research done: source check" assigns @review-light, whose avoid_author: [antigravity] then reads no fix_provider (or a stale one from an earlier fix on the same ticket): a research write-up made on Gemini (the T3 usage fallback, STD-661) gets its source check on Gemini. Against STD-666: "Gemini never reviews its own work".
+
+  ## Done when
+  - [ ] A job that ended (not cancelled) on a profile named research or research-<...> records its provider as the ticket's fix_provider, as a fix job does; a later fix or research job overwrites it.
+  - [ ] A research job on antigravity, then a review profile with avoid_author: [antigravity]: the review runs on its usage_fallback (Codex, then Claude), never antigravity; a test covers it (next to dev1368_avoid_author_tests.rs).
+  - [ ] A research job on claude or codex replaces a stale antigravity fix_provider, so the review may run on Gemini again; a test covers it.
+  - [ ] Review, merge and triage jobs still record nothing; round_kind and the round counts stay as they are.
+  - [ ] docs/help names research jobs where it says which jobs record fix_provider.
+  - If DEV-1208 (workflow roles in config) lands first: a role or profile key that marks author jobs replaces the name match.
+tags:
+- avoid_author
+- spare
+history:
+- at: 2026-12-19T01:25:22.980143+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1208"]}'
+- at: 2026-12-19T01:25:23.819258+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-19T01:26:28.543820+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: avoid_author
+    new: avoid_author, spare
+- at: 2026-12-19T01:26:28.791210+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T01:26:36.292425+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T01:26:37.676837+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0016a02ab254ea909484d1ac7890d43099a84b7303403677378305bff499b01c

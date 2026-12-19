@@ -870,7 +870,8 @@ pub(super) const WAITS_FOR_ANSWER: i32 = 2;
 /// with where to answer, and let the job fail, so `job_completed` rules
 /// don't treat it as done. A reporter that is an agent (`claude`,
 /// `automation`, a profile) picks nothing up: the ticket goes to the person
-/// whose lotar runs the job instead, with a question (DEV-1407).
+/// whose lotar runs the job instead (DEV-1407). Either way the hand-back
+/// ends with a question comment with options (DEV-1408).
 pub(super) fn hand_back_waiting_job(job_id: &str, ticket_id: &str, message: &str, tasks_dir: &std::path::Path, config: &ResolvedConfig) {
     let mut storage = Storage::new(tasks_dir);
     if let Ok(task) = TaskService::get(&storage, ticket_id, None) {
@@ -886,19 +887,37 @@ pub(super) fn hand_back_waiting_job(job_id: &str, ticket_id: &str, message: &str
             _ => None,
         };
         patch.assignee = person.as_ref().map(|(_, user)| user.clone()).or_else(|| task.reporter.clone());
-        let comment = match &person {
-            Some((reporter, _)) => {
-                format!("{message}\n\nIts reporter {reporter} is an agent, so the ticket comes to you: will you answer the thread in T3 Code?")
-            }
-            None => message.to_string(),
+        let prompt = match &person {
+            Some((reporter, _)) => format!("Its reporter {reporter} is an agent, so the ticket comes to you: will you answer the thread in T3 Code?"),
+            None => "Will you answer the thread in T3 Code?".to_string(),
         };
         let _ = TaskService::update_with_context(&mut storage, ticket_id, patch, crate::services::task_service::TaskUpdateContext::automation_disabled());
-        let _ = TaskService::add_comment_with_context(&mut storage, ticket_id, &comment, crate::services::task_service::CommentContext::automation());
+        let _ = TaskService::add_comment_with_context(&mut storage, ticket_id, message, crate::services::task_service::CommentContext::automation());
+        let _ = TaskService::ask_question_with_context(
+            &mut storage,
+            ticket_id,
+            &prompt,
+            waiting_thread_question(),
+            crate::services::task_service::CommentContext::automation(),
+        );
     }
     update_job(job_id, |state| {
         state.record.last_message = Some(message.to_string());
         record_and_emit(state, "agent_job_progress", Some(message.to_string()));
     });
+}
+
+/// The hand-back's options: the owner answers in a click, not in prose
+/// (standards `repos.ts` check `ask`, DEV-1408).
+fn waiting_thread_question() -> crate::types::CommentQuestion {
+    let option = |key: &str, label: &str| crate::types::QuestionOption { key: key.to_string(), label: label.to_string(), set: None, extra: Default::default() };
+    crate::types::CommentQuestion {
+        options: vec![option("thread", "I answer in the T3 Code thread"), option("restart", "Restart the agent job instead")],
+        recommended: Some("thread".to_string()),
+        multiple: false,
+        other: true,
+        extra: Default::default(),
+    }
 }
 
 /// An agent's name, not a person's: a runner (`claude`, `codex`), lotar's
