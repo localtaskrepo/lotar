@@ -1,0 +1,46 @@
+title: 'Agents page: provider usage windows (left %, status, reset), as lotar usage has them'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-19T21:24:30.914146+00:00
+modified: 2026-12-19T21:24:42.421161+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - DEV-1456
+  - staff:STAF-155
+description: |-
+  The Agents page doesn't show the providers' usage windows, so the owner reads them on the staff status page (staff src/health.rs, the Usage tile). lotar already has the data: `lotar usage` lists each provider's newest reading per window (used %, status, reset), and `--history` its changes (DEV-1456). Only the web UI lacks it.
+
+  Owner 2026-12-19 (staff thread, STAF-155): "The status page we're running right now shows a lot of info that is now centralized in lotar. Rather than duplicate we should retire this page for what's actually not there and useful to understand the status. And then if it's not in lotar we should think about whether it's something that belongs in there or is specific to our use case only." Picker, same day: "All three" (retire what lotar shows now, file lotar tickets for the generic rest, keep what is ours).
+
+  ## Want
+  - On the Agents page, a usage panel: one row per provider and window (Claude five_hour and seven_day, Codex, Antigravity), with a meter of what's **left**, the status (ok, warning, out) and when it resets.
+  - A provider that is out shows as one line at the top: "Claude out until <reset>".
+  - A reading that couldn't be taken says so ("not read"); it's never shown as full.
+  - On a phone (390 px), it fits without breaking words.
+
+  ## Done when
+  - [ ] The panel is on the Agents page, fed by the same readings as `lotar usage`, and updates live through `/api/events`.
+  - [ ] Before and after screenshots at 390 px and on desktop (skill ui-review). Show a mockup first and wait for the OK.
+  - [ ] Then the staff status page drops its Usage tile (the STAF follow-up linked below).
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-19T21:24:31.339542+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1456"]}'
+- at: 2026-12-19T21:24:31.931202+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-19T21:24:42.421161+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["staff:STAF-155"]}'

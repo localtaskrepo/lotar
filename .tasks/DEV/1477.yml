@@ -1,0 +1,37 @@
+title: 'Agents page: a hosts panel (reachable, within hours, running jobs, load/memory/disk gates)'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-19T21:24:32.318550+00:00
+modified: 2026-12-19T21:24:46.031249+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - staff:STAF-155
+description: |-
+  `/api/status` lists agent hosts (their hours, timezone, whether they're within hours and reachable, and the jobs running there), but the web UI only shows a job's host. The staff status page fills the gap with a Machines tile: this Mac's load against its cores, and the T3 environments that are off (staff src/health.rs, `hosts`).
+
+  Owner 2026-12-19 (staff thread, STAF-155): "The status page we're running right now shows a lot of info that is now centralized in lotar. Rather than duplicate we should retire this page for what's actually not there and useful to understand the status. And then if it's not in lotar we should think about whether it's something that belongs in there or is specific to our use case only." Picker, same day: "All three" (retire what lotar shows now, file lotar tickets for the generic rest, keep what is ours).
+
+  ## Want
+  - On the Agents page, a hosts panel: each host, reachable or not, within hours or not, its running jobs, and the machine gates that hold it (load, memory, disk) with their current values against their limits.
+  - A host that is off or unreachable shows as a warning, with when it was last seen.
+
+  ## Done when
+  - [ ] The panel is on the Agents page, from `/api/status` `hosts` and the load supervisor's state.
+  - [ ] Before and after screenshots at 390 px and on desktop (skill ui-review). Show a mockup first and wait for the OK.
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-19T21:24:33.086761+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-19T21:24:46.031249+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["staff:STAF-155"]}'

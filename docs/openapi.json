@@ -11451,8 +11451,11 @@
             "type": "string"
           },
           "created": {
-            "type": "integer",
-            "description": "Epoch ms"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Epoch ms; null when the stored creation time doesn't parse."
           },
           "due_date": {
             "type": "string"
@@ -11465,7 +11468,7 @@
               "soon",
               "later"
             ],
-            "description": "From the server's day when it answered; absent without a (parseable) due date."
+            "description": "From today in the request's time zone; absent without a (parseable) due date."
           },
           "effort": {
             "type": "string"
@@ -11484,6 +11487,10 @@
           "waiting": {
             "type": "boolean",
             "description": "In a waiting status: a word of its name starts with block, help or wait (Blocked, HelpNeeded). Absent when false."
+          },
+          "waiting_since": {
+            "type": "integer",
+            "description": "Waiting work only: its last move into a waiting status from one that isn't, or its creation when created waiting, epoch ms."
           }
         },
         "required": [
@@ -11580,6 +11587,13 @@
           },
           "reopened": {
             "type": "integer"
+          },
+          "flow_efficiency": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Time the completed tasks spent in active statuses (not the starting one, waiting or done) over their summed lead time, 0 to 1; null without completed time."
           }
         },
         "required": [
@@ -11774,9 +11788,9 @@
             "type": "integer",
             "description": "Tasks the filters match."
           },
-          "server_day_end": {
+          "day_end": {
             "type": "integer",
-            "description": "When the server's local day ends (epoch ms): the open tasks' due buckets change then."
+            "description": "When today ends in the request's time zone (epoch ms): the open tasks' due buckets change then."
           },
           "range": {
             "$ref": "#/components/schemas/InsightsRange"
@@ -11863,7 +11877,7 @@
         },
         "required": [
           "total",
-          "server_day_end",
+          "day_end",
           "range",
           "unit",
           "buckets",

@@ -21,6 +21,12 @@
       hint="Tasks of any type moved from done back to an open status in the period"
       :delta="delta(reopened, reopenedPrev, 'down')"
     />
+    <StatTile
+      label="Reopen rate"
+      :value="reopenRate === null ? '—' : pct(reopenRate)"
+      caption="Of tasks closed in the period"
+      hint="Reopened tasks over the tasks closed in the period (completed or won't do)"
+    />
   </div>
   <div class="chart-grid">
     <ChartCard
@@ -65,7 +71,7 @@ import { DAY_MS, formatDays, isBugType } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
 import ChartCard from '../ChartCard.vue'
 import ColumnChart from '../ColumnChart.vue'
-import { fmt, pct, useInsights, type OpenTask } from '../insightsContext'
+import { fmt, pct, share, useInsights, type OpenTask } from '../insightsContext'
 import SeriesTable from '../SeriesTable.vue'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
@@ -100,6 +106,7 @@ const bugFixP50 = computed(() => stats.value.bug_fix_p50)
 const bugShare = computed(() => (stats.value.created ? bugsReported.value / stats.value.created : null))
 const reopened = computed(() => stats.value.reopened)
 const reopenedPrev = computed(() => prevStats.value.reopened)
+const reopenRate = computed(() => share(reopened.value, stats.value.completed + stats.value.wont_do))
 
 const bugSeries = computed(() => [
   { label: 'Reported', values: series.value.bugs_reported },
@@ -114,8 +121,9 @@ const OLDEST_BUG_COLUMNS = [
 ]
 const oldestBugRows = computed<TaskTableRow[]>(() =>
   openBugs.value
-    .map((task) => ({ task, age: (now.value - task.created) / DAY_MS }))
-    .sort((a, b) => b.age - a.age)
+    // An unknown creation time has no age: "—", listed last (DEV-1467).
+    .map((task) => ({ task, age: task.created == null ? null : (now.value - task.created) / DAY_MS }))
+    .sort((a, b) => (b.age ?? -1) - (a.age ?? -1))
     .map(({ task, age }) => ({
       id: task.id,
       title: task.title,

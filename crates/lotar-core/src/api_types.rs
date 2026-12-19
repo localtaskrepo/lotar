@@ -3223,8 +3223,8 @@ pub struct ReferenceSnippetDTO {
 pub struct InsightsResponse {
     /// Tasks the filters match (deleted ones only when `deletion` asks for them).
     pub total: usize,
-    /// When the server's local day ends, in ms: the open tasks' due buckets change then.
-    pub server_day_end: i64,
+    /// When today ends in the request's time zone, in ms: the open tasks' due buckets change then.
+    pub day_end: i64,
     pub range: InsightsRange,
     /// The equally long range just before `range`; none for all time.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -3294,10 +3294,11 @@ pub struct InsightsOpenTask {
     pub task_type: crate::types::TaskType,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub assignee: Option<String>,
-    pub created: i64,
+    /// None when the stored creation time doesn't parse (DEV-1467).
+    pub created: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub due_date: Option<String>,
-    /// From the server's day when it answered; none without a (parseable) due date.
+    /// From today in the request's time zone (DEV-1467); none without a (parseable) due date.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub due_bucket: Option<TaskDueBucketDTO>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -3312,6 +3313,10 @@ pub struct InsightsOpenTask {
     /// progress nor waiting to start (DEV-1466).
     #[serde(skip_serializing_if = "std::ops::Not::not", default)]
     pub waiting: bool,
+    /// For waiting work: its last move into a waiting status from one that isn't, or its creation when created
+    /// waiting (DEV-1467).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub waiting_since: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -3352,6 +3357,10 @@ pub struct InsightsPeriodStats {
     pub bug_fix_p50: Option<f64>,
     /// Tasks moved from a done status back to an open one.
     pub reopened: usize,
+    /// Time the completed tasks spent in active statuses (not the starting one, waiting or done) over their summed
+    /// lead time, 0 to 1; none without completed time (DEV-1467).
+    #[serde(default)]
+    pub flow_efficiency: Option<f64>,
 }
 
 /// Per-bucket counts in the current range.

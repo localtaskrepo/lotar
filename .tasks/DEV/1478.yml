@@ -1,0 +1,42 @@
+title: 'Detect runaway agent work: a profile looping, a ticket with 6+ jobs in 24 h (status, Agents page, event)'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-19T21:24:32.947090+00:00
+modified: 2026-12-19T21:24:46.312336+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - staff:STAF-155
+description: |-
+  lotar doesn't notice its own jobs running away. Today the staff status page does it (staff src/health.rs, `odd`):
+  - A profile (worker group) loops: at least 10 runs in the last hour, and over 3 times its usual hourly rate.
+  - A ticket ran 6 or more jobs in 24 hours.
+
+  These are lotar's jobs, so lotar should see it and say it where every lotar user looks.
+
+  Owner 2026-12-19 (staff thread, STAF-155): "The status page we're running right now shows a lot of info that is now centralized in lotar. Rather than duplicate we should retire this page for what's actually not there and useful to understand the status. And then if it's not in lotar we should think about whether it's something that belongs in there or is specific to our use case only." Picker, same day: "All three" (retire what lotar shows now, file lotar tickets for the generic rest, keep what is ours).
+
+  ## Want
+  - lotar works out both conditions (the thresholds are settings, defaulting to the values above) and adds them to `/api/status` as `odd`, each with its profile or ticket, the count and a link.
+  - The Agents page shows them in its "Needs attention" area.
+  - An automation event (for example `on.agent_anomaly`), once per profile or ticket per window, so a rule can comment or hold.
+
+  ## Done when
+  - [ ] `/api/status` `odd` and the Agents page show both kinds; tests cover the thresholds.
+  - [ ] The event fires once per condition and window, documented in agent.md.
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-19T21:24:33.732934+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-19T21:24:46.312336+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["staff:STAF-155"]}'

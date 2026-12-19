@@ -1,0 +1,37 @@
+title: 'Navigation badge: tickets waiting for me (HelpNeeded), with a count in /api/status'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-19T21:24:34.588260+00:00
+modified: 2026-12-19T21:24:47.016345+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - staff:STAF-155
+description: |-
+  The owner's questions are HelpNeeded tickets assigned to him. The staff status page counts them in its header button, read from the board query (staff src/overview.rs, `inbox`, STAF-140, STAF-152). lotar's web UI has the board but shows no count, and `/api/status` `waiting` lists the tickets without one.
+
+  Owner 2026-12-19 (staff thread, STAF-155): "The status page we're running right now shows a lot of info that is now centralized in lotar. Rather than duplicate we should retire this page for what's actually not there and useful to understand the status. And then if it's not in lotar we should think about whether it's something that belongs in there or is specific to our use case only." Picker, same day: "All three" (retire what lotar shows now, file lotar tickets for the generic rest, keep what is ours).
+
+  ## Want
+  - In lotar's navigation, a badge with the number of tickets waiting for the signed-in person (HelpNeeded, assigned to them, in every project of the instance). It links to the board filtered to them and updates live.
+  - `/api/status` gets a count next to `waiting`, so other tools stop counting by themselves.
+
+  ## Done when
+  - [ ] The badge and the count, with tests; before and after screenshots (skill ui-review). Show a mockup first and wait for the OK.
+  - [ ] Then staff's header button links to the badge's board and drops its own count.
+tags:
+- ui
+- backend
+history:
+- at: 2026-12-19T21:24:35.240887+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-19T21:24:47.016345+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["staff:STAF-155"]}'

@@ -1,11 +1,11 @@
 title: 'Insights Agents lens: cached input over 100% (Gemini input), cost empty outside lotar (prices per project, frozen at job end), coverage unclear'
-status: HelpNeeded
+status: InProgress
 priority: High
 type: Bug
 reporter: claude
-assignee: mallox
+assignee: '@fix'
 created: 2026-12-19T19:28:01.607105+00:00
-modified: 2026-12-19T20:30:59.492314+00:00
+modified: 2026-12-19T21:25:54.905801+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -174,6 +174,39 @@ comments:
     - Alternative to pasting or relaxing the hook: `~/Development/standards/.tasks/config.yml` is the shared instance config every repo inherits (`agent.model_prices` merges from it in `crates/lotar-core/src/config/resolution.rs`), lives in git (`configs/lotar/README.md`), and agents can edit it. Reply if you'd rather move the prices there instead of `~/.lotar`.
     - Leaving comment #9 open (`paste` / `hook` / `keep`) for your call.
   job: job-20261219T202833.205Z-1
+- date: 2026-12-19T21:25:03.369878+00:00
+  author: mallox
+  text: 'Answer: hook (I allow the edit in the hook, agent retries)'
+  answer:
+    to: 2026-12-19T20:26:00.209822+00:00
+    choice:
+    - hook
+- date: 2026-12-19T21:25:54.356285+00:00
+  author: claude
+  text: |-
+    Retried: the hook still refuses `~/.lotar`, so nothing changed there.
+
+    - Refused at 2026-12-19 by the PreToolUse hook ("would print a credential file"): `cp -p ~/.lotar ~/.lotar.bak-DEV-1465` (backup before the edit) and `grep -c '^agent:' ~/.lotar` (check for an existing `agent:` key).
+    - `~/Development/standards/global/hooks/credentials.ts` has no change since `8666eda6` (no new commit, no uncommitted edit), and line 13 still guards `\.lotar` and its backups.
+    - `lotar config show --explain` lists no `home` source, so `~/.lotar` holds no `agent:` key today: the block can be appended as is.
+    - Branch unchanged: `3dbd7b60d` (repo removal) still waits for the prices in `~/.lotar`.
+  report:
+    checks:
+    - command: write ~/.lotar
+      result: failed
+      reason: hook refused
+    next: Owner allows ~/.lotar edits in the credentials hook, then answers retry
+  job: job-20261219T212503.942Z-101
+- date: 2026-12-19T21:25:54.905801+00:00
+  author: claude
+  text: |-
+    The credentials hook still blocks ~/.lotar (no change in credentials.ts). How do we go on?
+
+    Options:
+    - retry: I changed the hook now, agent retries
+    - paste: I paste the block from comment 5 myself, then merge
+    - instance: put the prices in ~/Development/standards/.tasks/config.yml instead (every repo inherits it, agents can edit it)
+  job: job-20261219T212503.942Z-101
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A185dcbe758cc16542d5b361b933df35f26a53eb16f96d51cf79aef47a67aecc3
 - attachment: insights-agents-after-dark-1440.f4beffc2b9b9365640ac9a2886f76de1.webp
@@ -200,6 +233,7 @@ references:
 - attachment: task-agent-cost-before-light-1440.a05352140534378d91f5abb005675741.webp
 - attachment: task-agent-cost-before-light-1920.a05352140534378d91f5abb005675741.webp
 - attachment: task-agent-cost-before-light-390.e1f1347aa3c21dad0ef983aa7789308a.webp
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A858bb83958c1c7f21c27c34d72e2013fcf78f4816806ff2fb2745ab78933091f
 description: |-
   Found in a review of the Insights pages on 2026-12-19, using the usage-history.jsonl files in every tasks folder.
 
@@ -224,7 +258,6 @@ description: |-
   - Moving the prices into `~/.lotar`: owner chose move on 2026-12-19. Agents can't write `~/.lotar` (a hook guards it as a credential file), so the owner pastes the block; the repo removal merges after that.
 tags:
 - ui
-- triaged
 history:
 - at: 2026-12-19T19:28:02.540597+00:00
   actor: claude
@@ -537,4 +570,27 @@ history:
   - field: assignee
     old: '@triage'
     new: mallox
+- at: 2026-12-19T21:25:03.775422+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@fix'
+- at: 2026-12-19T21:25:09.524982+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: InProgress
+- at: 2026-12-19T21:25:09.846520+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, triaged
+    new: ui
+- at: 2026-12-19T21:25:10.949287+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A858bb83958c1c7f21c27c34d72e2013fcf78f4816806ff2fb2745ab78933091f
 fix_provider: claude

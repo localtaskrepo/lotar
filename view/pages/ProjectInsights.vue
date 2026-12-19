@@ -523,8 +523,8 @@ const subtitle = computed(() => {
 onMounted(async () => {
   clock = setInterval(() => {
     now.value = Date.now()
-    // The server's day ended: the due buckets moved.
-    if (data.value && now.value >= data.value.server_day_end) scheduleReload()
+    // The day ended: the due buckets moved.
+    if (data.value && now.value >= data.value.day_end) scheduleReload()
   }, 60_000)
   void api
     .whoami()

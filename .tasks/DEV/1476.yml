@@ -1,0 +1,38 @@
+title: 'Agents page: finished runs per hour over 24 h per profile, merges first'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-19T21:24:31.743518+00:00
+modified: 2026-12-19T21:24:45.713757+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - staff:STAF-155
+description: |-
+  The staff status page charts merges per hour for the last 24 hours (staff src/health.rs, `merges`): the owner's quickest sign that work flows. lotar's `/api/status` already has `runs_per_hour` per profile, but the web UI has no chart.
+
+  Owner 2026-12-19 (staff thread, STAF-155): "The status page we're running right now shows a lot of info that is now centralized in lotar. Rather than duplicate we should retire this page for what's actually not there and useful to understand the status. And then if it's not in lotar we should think about whether it's something that belongs in there or is specific to our use case only." Picker, same day: "All three" (retire what lotar shows now, file lotar tickets for the generic rest, keep what is ours).
+
+  ## Want
+  - On the Agents page: finished runs per hour for the last 24 h, as small bars per profile (merge first), with "N in the last hour, M in 24 h".
+  - Below it, failed runs in 24 h and how many merges wait.
+  - Slow: the merge profile under 2 an hour while merges wait shows a warning.
+
+  ## Done when
+  - [ ] The chart is on the Agents page, from the same data as `/api/status` `runs_per_hour`.
+  - [ ] Before and after screenshots at 390 px and on desktop (skill ui-review). Show a mockup first and wait for the OK.
+tags:
+- ui
+- agent
+history:
+- at: 2026-12-19T21:24:32.435393+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-19T21:24:45.713757+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["staff:STAF-155"]}'

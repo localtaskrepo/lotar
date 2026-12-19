@@ -1,16 +1,16 @@
 title: Historical stable release reruns fail waiting for npm latest
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: codex
-assignee: '@merge'
 created: 2026-12-17T18:46:36.722482+00:00
-modified: 2026-12-19T20:32:22.464454+00:00
+modified: 2026-12-19T21:01:54.861111+00:00
 relationships:
   depends_on:
   - DEV-1412
   related:
   - DEV-1412
+  - DEV-1410
 comments:
 - date: 2026-12-19T20:26:35.665997+00:00
   author: claude
@@ -50,8 +50,58 @@ comments:
     - `worktree.ts create` ran. No UI change, no owner decision touched, no stray files
     - Not rerun: full suites (the merge runs them)
   job: job-20261219T203137.298Z-2
+- date: 2026-12-19T20:58:28.893841+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1436` is in `main`.
+
+    - Rebased `agent/DEV-1436` onto `main` (`7d22ebc6e656`): `3017770484f8`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 15 min on `3017770484f8`: https://github.com/localtaskrepo/lotar/actions/runs/50537457886
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1436` onto `main` (`9ed029a3b30e`): `126587d60134`
+    - The CI run passed on `3017770484f8`, and the rebase onto `main` was clean: `126587d60134` landed without a new run
+    - Fast-forwarded `main` to `126587d60134`
+    - Amended the pending `.tasks` changes into the merged commit: `aac4480d2430`
+    - Pushed 5 commits to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[release:npm-historical-rerun]`
+  report:
+    commits:
+    - hash: a4655c768
+      what: 'DEV-1435 Release skill: the 24-hour soak check finds no lotar service (pgrep -f ''lotar serve'' misses ''lotar --tasks-dir … serve'')'
+    - hash: 686fb4584
+      what: 'DEV-1466 Insights: in progress counts Blocked tickets, cycle start, completions credited to assignee, bots as people, time in status and WontDo'
+    - hash: 72b7bd79c
+      what: DEV-1432 Release guide opens the next release ticket Todo on mallox, so repo health lists it as parked
+    - hash: 9ed029a3b
+      what: 'DEV-1463 Refusal rules don''t check a new ticket: lotar add --status Done skips required fields'
+    - hash: aac4480d2
+      what: DEV-1436 Historical stable release reruns fail waiting for npm latest
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50537457886, on `3017770484f8` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50537457886, on `3017770484f8` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50537457886, on `3017770484f8` before a clean rebase'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-19T21:01:46.984432+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: aac4480d243046278d075188521204fee131543a
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A66574637c36ee7acd29732e5b2955a3801c7ab1bf08cb4b2a28363ed44ef29e5
+releases:
+- 21
 description: |-
   ## Found
 
@@ -63,7 +113,6 @@ description: |-
   - [ ] An actual next-channel npm publish still waits for registry propagation before releasing its concurrency slot.
 tags:
 - spare
-- job-paused
 custom_fields:
   finding: release:npm-historical-rerun
 history:
@@ -128,4 +177,43 @@ history:
   - field: tags
     old: spare, job-paused, review-passed
     new: spare, job-paused
+- at: 2026-12-19T20:58:30.276013+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, job-paused
+    new: spare, live-pending
+- at: 2026-12-19T21:01:46.285292+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T21:01:47.147686+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T21:01:47.696799+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-closing
+- at: 2026-12-19T21:01:49.116349+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T21:01:54.403627+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T21:01:54.861111+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, live-closing
+    new: spare
 fix_provider: claude

@@ -1,17 +1,137 @@
 title: 'Insights: due today missing, server-day due buckets, created 0, and add waiting, net flow, flow efficiency, reopen and WontDo rates'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-19T19:28:05.398530+00:00
-modified: 2026-12-19T20:56:21.469413+00:00
+modified: 2026-12-19T21:13:05.283746+00:00
 effort: 3.88pt
 relationships:
   depends_on:
   - DEV-1466
+  blocks:
+  - DEV-1474
+  related:
+  - DEV-1474
+comments:
+- date: 2026-12-19T21:06:59.535822+00:00
+  author: claude
+  text: |-
+    Done: Insights due buckets and day end now follow the request's time zone, and the new waiting, net flow, flow efficiency, reopen and WontDo figures are in. Commit `db68aa8e1`.
+
+    - Server: `crates/lotar-lib/src/services/insights.rs` buckets due dates by the request day (due today showed as overdue or soon before). `server_day_end` is renamed `day_end`. An unparsable `created` is sent as `null`, not `0`. Rows get `waiting_since`. Period stats get `flow_efficiency`.
+    - Contract: `api_types.rs`, `view/api/types.ts`, `docs/openapi.json`, `docs/help/api-quick-reference.md` and `docs/help/serve.md` agree.
+    - My work: "Due in the next 7 days" includes due today.
+    - Quality: bugs with unknown age show "—" and sort last. New "Reopen rate" tile.
+    - Planning: time to clear leaves waiting tasks out and says how many.
+    - Overview: "Net flow" tile and table column. The Won't do caption gives the share of closed tasks.
+    - Delivery: the Waiting tile shows the median wait. New "Flow efficiency" tile with a delta in points, and a "Longest waiting" table.
+    - Overlap: `git log HEAD..main` on the changed files is empty and `git merge-tree` with main is clean.
+    - Screenshots: Atlas demo seed, `insights-<overview|delivery|planning|quality|mine>-<before|after>-<light|dark>-<1920|1440|390>.png`, 60 files attached to this ticket, e.g. `insights-delivery-after-light-1920.png`, `insights-quality-after-dark-390.png`.
+    - No guidance correction found.
+  report:
+    commits:
+    - hash: db68aa8e1
+      what: request-zone due buckets and day end, created null, waiting since, flow efficiency, net flow, reopen and WontDo rates
+    checks:
+    - command: cargo nextest run -p lotar-lib --lib insights
+      result: passed
+    - command: cargo nextest run -p lotar-lib --test integration -E 'test(/openapi|contract|conformance|insights/)'
+      result: passed
+    - command: npx vitest run --config view/vitest.config.ts view/__tests__/ProjectInsights.spec.ts
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: the merge runs the full suites
+    - command: npm run smoke
+      result: not_run
+      reason: the merge runs the full suites
+    next: Merge db68aa8e1; the merge's full suites are the remaining check
+  job: job-20261219T205434.390Z-89
+- date: 2026-12-19T21:07:16.298116+00:00
+  author: automation
+  text: 'Screenshot check passed: 60 shots, 5 views; the review starts (STD-1041)'
+  job: job-20261219T210713.956Z-95
+- date: 2026-12-19T21:12:55.165329+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read: `db68aa8e1` (only commit on `main..HEAD`, no newer ticket branch), the ticket, DEV-1466, AGENTS.md. All 9 "Done when" items are covered; the contract files and help docs agree.
+    - `worktree.ts create`: ok.
+    - Reran: `cargo nextest run -p lotar-lib insights` 25 passed; `vitest --config view/vitest.config.ts ProjectInsights.spec.ts` 28 passed; `npm run lint` passed; `npm run test:changed` 8 files / 25 tests passed. Working tree left clean.
+    - Live check: Atlas demo on a worktree build; `/api/insights?tz=America/New_York` returns `day_end` at that zone's midnight. My own screenshots: 5 lenses, light and dark, 1920/1440/390. No layout problems; the fix agent's 60 shots match.
+    - Deviation, accepted: the reopen rate is its own "Reopen rate" tile next to Reopened, not part of the Reopened tile. The Net flow shows as a column because buckets are rows.
+    - Minor, filed: [DEV-1474](https://lotar.pyxzl.net/task/DEV-1474). Planning's "Due in the next 7 days" still starts tomorrow, while My Work's tile with the same name now starts today. DEV-1474 depends on DEV-1467.
+  job: job-20261219T210717.676Z-96
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A976a1326cd6adae9b664a8b22b363e7fbdcfca4a2c26964f65853eaf416479d8
+- attachment: insights-delivery-after-dark-1440.86763df1a988126b191338b3f3c6f94f.png
+- attachment: insights-delivery-after-dark-1920.2cf52689524fcc8905293960dcd85cf0.png
+- attachment: insights-delivery-after-dark-390.34e45569ab93a3b71ca4b29e5422eb44.png
+- attachment: insights-delivery-after-light-1440.b8842e0af8edebebf113fb4a9581a75e.png
+- attachment: insights-delivery-after-light-1920.7f6e11bcb97e2ced30927c77736d115e.png
+- attachment: insights-delivery-after-light-390.2f8eec506700b0732707419e881cf75f.png
+- attachment: insights-delivery-before-dark-1440.dca39ba85b8f0cb02e45d2ad101b9d5f.png
+- attachment: insights-delivery-before-dark-1920.6574cb297b4274d0d36acb237fccba00.png
+- attachment: insights-delivery-before-dark-390.b911a1a97383f8713337ecfb12e3e395.png
+- attachment: insights-delivery-before-light-1440.d76ee0864547631697e5090f65910af7.png
+- attachment: insights-delivery-before-light-1920.a380f83872577f9eb9f58a3421e738a0.png
+- attachment: insights-delivery-before-light-390.0febbdf01e347a680c2a5222730b0166.png
+- attachment: insights-mine-after-dark-1440.31865710c91101623c2d4d9c916862e3.png
+- attachment: insights-mine-after-dark-1920.4f54ad6bde9290b59ed1d71a9c71afc9.png
+- attachment: insights-mine-after-dark-390.110288ef092d6326e102aeff4826f2bd.png
+- attachment: insights-mine-after-light-1440.d7b9f4d25001da05716f018a90440387.png
+- attachment: insights-mine-after-light-1920.4b85f156b7b59e6706bb7baceebcc424.png
+- attachment: insights-mine-after-light-390.e756a31d132670cdbe7e3cd23b873c0e.png
+- attachment: insights-mine-before-dark-1440.cff47de561a317d2d94cd3abac22f682.png
+- attachment: insights-mine-before-dark-1920.326095abf368611b5d2800e4e40521e2.png
+- attachment: insights-mine-before-dark-390.567fe84ac063667f3896a19a0432ba26.png
+- attachment: insights-mine-before-light-1440.168bf3d44e19569de200c39334a63ae6.png
+- attachment: insights-mine-before-light-1920.89a184e161b5f567edf35ae8ad8732d3.png
+- attachment: insights-mine-before-light-390.1bfcf4d762b5b6199e37e88c39a6be00.png
+- attachment: insights-overview-after-dark-1440.730a220f15dc2fd67a61e492bcd437af.png
+- attachment: insights-overview-after-dark-1920.12e840176b4e748fdea21d3362277c28.png
+- attachment: insights-overview-after-dark-390.ae1800548af475387f8d52cbbd6a96cb.png
+- attachment: insights-overview-after-light-1440.a946c98e90b79a97833f3544f93076a2.png
+- attachment: insights-overview-after-light-1920.59e1d367ee91c5725f6d2dd3c1e01ca0.png
+- attachment: insights-overview-after-light-390.41766e88dd96e73f70cbc3ddd7144e1b.png
+- attachment: insights-overview-before-dark-1440.e9c308f2057068d4f8088749ab1966b3.png
+- attachment: insights-overview-before-dark-1920.530571908cad38566106148641041344.png
+- attachment: insights-overview-before-dark-390.435f532d9f886addcb0f72e2ec1e19c8.png
+- attachment: insights-overview-before-light-1440.d4ce3c0d60d76f74a5eb561748fdb606.png
+- attachment: insights-overview-before-light-1920.e40dcbb5b71b6c535204472fe0188265.png
+- attachment: insights-overview-before-light-390.41af512af82299aa1d4b3055c30660ef.png
+- attachment: insights-planning-after-dark-1440.1f083138567acd9386adfebaf77c77ad.png
+- attachment: insights-planning-after-dark-1920.39ca3fcf8f60793fc7808299c48053a0.png
+- attachment: insights-planning-after-dark-390.d0b400f231d52ed005c004035da0d103.png
+- attachment: insights-planning-after-light-1440.63e349976c9015d98fb86b491bcd20e3.png
+- attachment: insights-planning-after-light-1920.43b83d284f7e51456ac4c02806022687.png
+- attachment: insights-planning-after-light-390.48a9c15c42e72e7867c3d6117cb8de7d.png
+- attachment: insights-planning-before-dark-1440.e590dca4a55533e2724af30950c7a0b6.png
+- attachment: insights-planning-before-dark-1920.ec6e829c765da4c208fa887615d41f4e.png
+- attachment: insights-planning-before-dark-390.2abdf337cb7b4707f431da2927582cc7.png
+- attachment: insights-planning-before-light-1440.26986b17f4d8cf095e59da40e0320497.png
+- attachment: insights-planning-before-light-1920.bb08ba29ed504d00798a86aee9aa870f.png
+- attachment: insights-planning-before-light-390.659fd77b1c1b808d52ab99edac3150b1.png
+- attachment: insights-quality-after-dark-1440.81b0aacca85bc7917a64db34256f574d.png
+- attachment: insights-quality-after-dark-1920.ad0dc38f4922e79b5b65d4c2ad3010ae.png
+- attachment: insights-quality-after-dark-390.574244116fbbd02be625d867321b83a3.png
+- attachment: insights-quality-after-light-1440.f5ab2545f9e03582195a9834aa530943.png
+- attachment: insights-quality-after-light-1920.1f09e4a243e2de5f64da9d8e5664888f.png
+- attachment: insights-quality-after-light-390.99daf961ee7db9a49f87de6c631cc006.png
+- attachment: insights-quality-before-dark-1440.ccb4326377ace916509be3d261881892.png
+- attachment: insights-quality-before-dark-1920.04697f99ea0a5343918248bc98d02e6e.png
+- attachment: insights-quality-before-dark-390.a19a24932bf74a5c47fdf2456a982e60.png
+- attachment: insights-quality-before-light-1440.0dd0ae3c669b0377f3e9085b01eef449.png
+- attachment: insights-quality-before-light-1920.c5645aeddc3f1d84926d724ad7cb619a.png
+- attachment: insights-quality-before-light-390.3579b4f402a8243a84701c6b27853911.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13c0aecdebff4f76fd4587758c49ca4975be92772fb05bc95ff9d30b5dae55df
 description: |-
   Found in a review of the Insights pages on 2026-12-19. These are smaller fixes plus insights worth adding.
 
@@ -39,6 +159,7 @@ description: |-
   - [ ] api_types.rs, view/api/types.ts, docs/openapi.json and docs/help (serve.md, api-quick-reference.md) agree.
 tags:
 - spare
+- ui
 history:
 - at: 2026-12-19T19:28:06.195097+00:00
   actor: claude
@@ -77,3 +198,358 @@ history:
   changes:
   - field: description
     new: +9 -2 lines
+- at: 2026-12-19T21:06:39.918765+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare
+    new: spare, ui
+- at: 2026-12-19T21:06:40.142197+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-1440.86763df1a988126b191338b3f3c6f94f.png
+- at: 2026-12-19T21:06:40.237831+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-1920.2cf52689524fcc8905293960dcd85cf0.png
+- at: 2026-12-19T21:06:40.334491+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-dark-390.34e45569ab93a3b71ca4b29e5422eb44.png
+- at: 2026-12-19T21:06:40.436082+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-1440.b8842e0af8edebebf113fb4a9581a75e.png
+- at: 2026-12-19T21:06:40.539265+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-1920.7f6e11bcb97e2ced30927c77736d115e.png
+- at: 2026-12-19T21:06:40.633865+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-after-light-390.2f8eec506700b0732707419e881cf75f.png
+- at: 2026-12-19T21:06:40.728124+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-dark-1440.dca39ba85b8f0cb02e45d2ad101b9d5f.png
+- at: 2026-12-19T21:06:40.826199+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-dark-1920.6574cb297b4274d0d36acb237fccba00.png
+- at: 2026-12-19T21:06:40.922524+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-dark-390.b911a1a97383f8713337ecfb12e3e395.png
+- at: 2026-12-19T21:06:41.020788+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-light-1440.d76ee0864547631697e5090f65910af7.png
+- at: 2026-12-19T21:06:41.118794+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-light-1920.a380f83872577f9eb9f58a3421e738a0.png
+- at: 2026-12-19T21:06:41.220934+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-delivery-before-light-390.0febbdf01e347a680c2a5222730b0166.png
+- at: 2026-12-19T21:06:41.321067+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-dark-1440.31865710c91101623c2d4d9c916862e3.png
+- at: 2026-12-19T21:06:41.419847+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-dark-1920.4f54ad6bde9290b59ed1d71a9c71afc9.png
+- at: 2026-12-19T21:06:41.521993+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-dark-390.110288ef092d6326e102aeff4826f2bd.png
+- at: 2026-12-19T21:06:41.623513+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-light-1440.d7b9f4d25001da05716f018a90440387.png
+- at: 2026-12-19T21:06:41.718966+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-light-1920.4b85f156b7b59e6706bb7baceebcc424.png
+- at: 2026-12-19T21:06:41.816524+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-after-light-390.e756a31d132670cdbe7e3cd23b873c0e.png
+- at: 2026-12-19T21:06:41.915458+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-before-dark-1440.cff47de561a317d2d94cd3abac22f682.png
+- at: 2026-12-19T21:06:42.012612+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-before-dark-1920.326095abf368611b5d2800e4e40521e2.png
+- at: 2026-12-19T21:06:42.109282+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-before-dark-390.567fe84ac063667f3896a19a0432ba26.png
+- at: 2026-12-19T21:06:42.207746+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-before-light-1440.168bf3d44e19569de200c39334a63ae6.png
+- at: 2026-12-19T21:06:42.306932+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-before-light-1920.89a184e161b5f567edf35ae8ad8732d3.png
+- at: 2026-12-19T21:06:42.403652+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-mine-before-light-390.1bfcf4d762b5b6199e37e88c39a6be00.png
+- at: 2026-12-19T21:06:42.509965+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-1440.730a220f15dc2fd67a61e492bcd437af.png
+- at: 2026-12-19T21:06:42.607887+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-1920.12e840176b4e748fdea21d3362277c28.png
+- at: 2026-12-19T21:06:42.704580+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-dark-390.ae1800548af475387f8d52cbbd6a96cb.png
+- at: 2026-12-19T21:06:42.804262+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-1440.a946c98e90b79a97833f3544f93076a2.png
+- at: 2026-12-19T21:06:42.904153+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-1920.59e1d367ee91c5725f6d2dd3c1e01ca0.png
+- at: 2026-12-19T21:06:43.002519+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-after-light-390.41766e88dd96e73f70cbc3ddd7144e1b.png
+- at: 2026-12-19T21:06:43.100165+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-dark-1440.e9c308f2057068d4f8088749ab1966b3.png
+- at: 2026-12-19T21:06:43.194054+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-dark-1920.530571908cad38566106148641041344.png
+- at: 2026-12-19T21:06:43.290494+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-dark-390.435f532d9f886addcb0f72e2ec1e19c8.png
+- at: 2026-12-19T21:06:43.393282+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-light-1440.d4ce3c0d60d76f74a5eb561748fdb606.png
+- at: 2026-12-19T21:06:43.494821+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-light-1920.e40dcbb5b71b6c535204472fe0188265.png
+- at: 2026-12-19T21:06:43.591653+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-overview-before-light-390.41af512af82299aa1d4b3055c30660ef.png
+- at: 2026-12-19T21:06:43.688607+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-1440.1f083138567acd9386adfebaf77c77ad.png
+- at: 2026-12-19T21:06:43.794669+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-1920.39ca3fcf8f60793fc7808299c48053a0.png
+- at: 2026-12-19T21:06:43.892732+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-dark-390.d0b400f231d52ed005c004035da0d103.png
+- at: 2026-12-19T21:06:43.986130+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-1440.63e349976c9015d98fb86b491bcd20e3.png
+- at: 2026-12-19T21:06:44.080864+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-1920.43b83d284f7e51456ac4c02806022687.png
+- at: 2026-12-19T21:06:44.173911+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-after-light-390.48a9c15c42e72e7867c3d6117cb8de7d.png
+- at: 2026-12-19T21:06:44.277820+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-1440.e590dca4a55533e2724af30950c7a0b6.png
+- at: 2026-12-19T21:06:44.372576+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-1920.ec6e829c765da4c208fa887615d41f4e.png
+- at: 2026-12-19T21:06:44.471726+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-dark-390.2abdf337cb7b4707f431da2927582cc7.png
+- at: 2026-12-19T21:06:44.572700+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-1440.26986b17f4d8cf095e59da40e0320497.png
+- at: 2026-12-19T21:06:44.666104+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-1920.bb08ba29ed504d00798a86aee9aa870f.png
+- at: 2026-12-19T21:06:44.759018+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-planning-before-light-390.659fd77b1c1b808d52ab99edac3150b1.png
+- at: 2026-12-19T21:06:44.850828+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-dark-1440.81b0aacca85bc7917a64db34256f574d.png
+- at: 2026-12-19T21:06:44.945801+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-dark-1920.ad0dc38f4922e79b5b65d4c2ad3010ae.png
+- at: 2026-12-19T21:06:45.040462+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-dark-390.574244116fbbd02be625d867321b83a3.png
+- at: 2026-12-19T21:06:45.140838+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-light-1440.f5ab2545f9e03582195a9834aa530943.png
+- at: 2026-12-19T21:06:45.239494+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-light-1920.1f09e4a243e2de5f64da9d8e5664888f.png
+- at: 2026-12-19T21:06:45.340458+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-after-light-390.99daf961ee7db9a49f87de6c631cc006.png
+- at: 2026-12-19T21:06:45.451270+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-before-dark-1440.ccb4326377ace916509be3d261881892.png
+- at: 2026-12-19T21:06:45.557186+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-before-dark-1920.04697f99ea0a5343918248bc98d02e6e.png
+- at: 2026-12-19T21:06:45.656432+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-before-dark-390.a19a24932bf74a5c47fdf2456a982e60.png
+- at: 2026-12-19T21:06:45.755149+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-before-light-1440.0dd0ae3c669b0377f3e9085b01eef449.png
+- at: 2026-12-19T21:06:45.852425+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-before-light-1920.c5645aeddc3f1d84926d724ad7cb619a.png
+- at: 2026-12-19T21:06:45.951021+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:insights-quality-before-light-390.3579b4f402a8243a84701c6b27853911.png
+- at: 2026-12-19T21:07:13.597646+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-19T21:07:17.439215+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-19T21:07:22.177766+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13c0aecdebff4f76fd4587758c49ca4975be92772fb05bc95ff9d30b5dae55df
+- at: 2026-12-19T21:12:44.327841+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1474"]}'
+- at: 2026-12-19T21:12:48.741782+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"blocks":["DEV-1474"]}'
+- at: 2026-12-19T21:12:55.542591+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, review-passed
+- at: 2026-12-19T21:13:05.283746+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, ui, review-passed
+    new: spare, ui
+fix_provider: claude

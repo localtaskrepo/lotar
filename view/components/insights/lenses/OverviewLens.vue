@@ -9,10 +9,16 @@
     <StatTile
       label="Won't do"
       :value="fmt(stats.wont_do)"
-      caption="Closed undone, not counted as completed"
-      hint="Closed as WontDo, Won't fix, Cancelled, Rejected or Declined in the period"
+      :caption="wontDoRate === null ? 'Not counted as completed' : `${pct(wontDoRate)} of closed tasks`"
+      hint="Closed as WontDo, Won't fix, Cancelled, Rejected or Declined in the period; not counted as completed. The rate is over the tasks closed in the period (completed or won't do)"
     />
     <StatTile label="Created" :value="fmt(stats.created)" :delta="delta(stats.created, prevStats.created, null)" />
+    <StatTile
+      label="Net flow"
+      :value="signed(netFlow)"
+      :caption="netFlow > 0 ? 'Open work grows' : netFlow < 0 ? 'Open work shrinks' : 'Open work holds'"
+      hint="Created minus completed in the period; above 0 more came in than was completed"
+    />
     <StatTile
       label="Median lead time"
       :value="formatDays(stats.lead_p50)"
@@ -48,7 +54,7 @@
         :summary="`Created and completed tasks per ${bucketUnit}`"
       />
       <template #table>
-        <SeriesTable :labels="bucketLabels" :series="flowSeries" />
+        <SeriesTable :labels="bucketLabels" :series="flowTable" />
       </template>
     </ChartCard>
     <ChartCard
@@ -98,7 +104,7 @@ import BarList from '../BarList.vue'
 import type { BarRow } from '../insightsTypes'
 import ChartCard from '../ChartCard.vue'
 import ColumnChart from '../ColumnChart.vue'
-import { fmt, pct, rows, useInsights } from '../insightsContext'
+import { fmt, pct, rows, share, useInsights } from '../insightsContext'
 import SeriesTable from '../SeriesTable.vue'
 import StatTile from '../StatTile.vue'
 import TrendChart from '../TrendChart.vue'
@@ -133,6 +139,17 @@ const flowSeries = computed(() => [
   { label: 'Created', values: series.value.created },
   { label: 'Completed', values: series.value.completed },
 ])
+// Net flow (DEV-1467): created minus completed, per period and per bucket in the table.
+const netFlow = computed(() => stats.value.created - stats.value.completed)
+const signed = (value: number) => (value > 0 ? `+${fmt(value)}` : value < 0 ? `−${fmt(-value)}` : '0')
+const flowTable = computed(() => [
+  ...flowSeries.value,
+  {
+    label: 'Net flow',
+    values: series.value.created.map((created, index) => created - (series.value.completed[index] ?? 0)),
+  },
+])
+const wontDoRate = computed(() => share(stats.value.wont_do, stats.value.completed + stats.value.wont_do))
 const openTrendSeries = computed(() => [{ label: 'Open', values: series.value.open }])
 const total = computed(() => data.value?.total ?? 0)
 

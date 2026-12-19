@@ -30,6 +30,10 @@ export function fmt(value: number, digits = 0): string {
 export function pct(ratio: number): string {
     return `${Math.round(ratio * 100)}%`
 }
+/** `part` as a share of `whole`, or null when `whole` is 0. */
+export function share(part: number, whole: number): number | null {
+    return whole > 0 ? part / whole : null
+}
 export const dayFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 export function formatDue(value: string | null | undefined): string {
     const at = parseDue(value)
@@ -128,6 +132,8 @@ export interface InsightsContext extends InsightsInput {
     priorityRows(list: OpenTask[]): BarRow[]
     /** Days since work on an in-progress task started. */
     startedDays(task: OpenTask): number
+    /** Days a waiting task has waited. */
+    waitedDays(task: OpenTask): number
     /** Change vs the previous period; `goodWhen` says which direction is good news. */
     delta(current: number, previous: number, goodWhen: 'up' | 'down' | null, digits?: number): StatDelta | null
     /** Change in a duration vs the previous period (shorter is better). */
@@ -152,6 +158,7 @@ const NO_STATS: InsightsPeriodStats = {
     bugs_fixed: 0,
     bug_fix_p50: null,
     reopened: 0,
+    flow_efficiency: null,
 }
 const NO_SERIES: InsightsResponse['series'] = {
     created: [],
@@ -257,6 +264,9 @@ export function provideInsights(input: InsightsInput): InsightsContext {
     function startedDays(task: OpenTask): number {
         return task.started_at == null ? 0 : Math.max(0, (now.value - task.started_at) / DAY_MS)
     }
+    function waitedDays(task: OpenTask): number {
+        return task.waiting_since == null ? 0 : Math.max(0, (now.value - task.waiting_since) / DAY_MS)
+    }
 
     // -- Comparisons ---------------------------------------------------------------
     function delta(current: number, previous: number, goodWhen: 'up' | 'down' | null, digits = 0): StatDelta | null {
@@ -321,6 +331,7 @@ export function provideInsights(input: InsightsInput): InsightsContext {
         openByTag,
         priorityRows,
         startedDays,
+        waitedDays,
         delta,
         durationDelta,
         openTasks,

@@ -1,0 +1,45 @@
+title: 'Queue stall detection in lotar: status field, on.queue_stall events, Agents page'
+status: Todo
+priority: Medium
+type: Feature
+reporter: claude
+created: 2026-12-19T21:24:33.679637+00:00
+modified: 2026-12-19T21:24:46.635461+00:00
+effort: 3.88pt
+relationships:
+  related:
+  - DEV-1457
+  - staff:STAF-155
+description: |-
+  Queue stalls (work queued that could start, but the machine runs fewer than 2 jobs) ran unnoticed until the owner looked, every time from 11-22 on. staff now detects them (staff src/stall.rs, STAF-134 and STAF-136): it reads every lotar status feed every 5 minutes, and a stall that holds for 30 minutes pushes the owner and wakes the chief of staff. The condition is about lotar's own queue, so lotar should work it out, and staff should only deliver the alarm.
+
+  Owner 2026-12-19 (staff thread, STAF-155): "The status page we're running right now shows a lot of info that is now centralized in lotar. Rather than duplicate we should retire this page for what's actually not there and useful to understand the status. And then if it's not in lotar we should think about whether it's something that belongs in there or is specific to our use case only." Picker, same day: "All three" (retire what lotar shows now, file lotar tickets for the generic rest, keep what is ours).
+
+  ## Want
+  - lotar decides whether its queue is stalled: there is queued work, not counting jobs that wait for their own ticket's running job; fewer than N jobs are running (setting, default 2); and this has lasted M minutes (setting, default 30).
+  - `/api/status` gets `stall`: since when, how many jobs run, how many could start, and what the waiting jobs wait for.
+  - Automation events `on.queue_stall` and `on.queue_moving`, once per stall. Repeated provider holds that were already named don't fire again (as STAF-136 does).
+  - The Agents page shows a stall in red.
+
+  ## Done when
+  - [ ] `stall` in `/api/status`, the events and the Agents page, with tests that follow staff's tests/staff stall cases.
+  - [ ] A STAF follow-up switches staff's alarm to read lotar's `stall`; the push and the wake-up stay in staff.
+tags:
+- agent
+- backend
+history:
+- at: 2026-12-19T21:24:34.756603+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 3.88pt
+- at: 2026-12-19T21:24:35.934294+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1457"]}'
+- at: 2026-12-19T21:24:46.635461+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["staff:STAF-155"]}'

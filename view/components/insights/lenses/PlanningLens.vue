@@ -33,7 +33,7 @@
       label="Time to clear open work"
       :value="forecastText"
       :caption="forecastCaption"
-      hint="Open tasks divided by the completion rate in the period; ignores new work coming in"
+      hint="Open tasks that aren't waiting, divided by the completion rate in the period; ignores new work coming in"
     />
   </div>
   <div class="chart-grid">
@@ -83,8 +83,21 @@ import { effortText, fmt, formatDue, rows, useInsights } from '../insightsContex
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 
-const { data, now, range, periodLabel, open, stats, overdue, dueSoon, noDueDate, openByTag, openTasks, openTask } =
-  useInsights()
+const {
+  data,
+  now,
+  range,
+  periodLabel,
+  open,
+  stats,
+  overdue,
+  dueSoon,
+  noDueDate,
+  waiting,
+  openByTag,
+  openTasks,
+  openTask,
+} = useInsights()
 
 const openEffortCaption = computed(
   () => `${effortTotals(open.value).estimated} of ${open.value.length} open tasks estimated`,
@@ -93,18 +106,20 @@ const openEffortCaption = computed(
 const unestimated = computed(() => open.value.filter((task) => !(task.effort ?? '').trim()))
 
 const weeklyThroughput = computed(() => stats.value.completed / unitsIn(range.value, 'week'))
-const weeksToClear = computed(() => (weeklyThroughput.value > 0 ? open.value.length / weeklyThroughput.value : null))
+// Waiting work (Blocked, HelpNeeded) isn't cleared by working faster: left out (DEV-1467).
+const clearable = computed(() => open.value.length - waiting.value.length)
+const weeksToClear = computed(() => (weeklyThroughput.value > 0 ? clearable.value / weeklyThroughput.value : null))
 const forecastText = computed(() => {
   const weeks = weeksToClear.value
   if (weeks === null) return '—'
   if (weeks < 1) return '< 1 week'
   return weeks < 20 ? `~${Math.round(weeks)} weeks` : `~${Math.round(weeks / 4.35)} months`
 })
-const forecastCaption = computed(() =>
-  weeksToClear.value === null
-    ? 'Nothing completed in the period'
-    : `At ${fmt(weeklyThroughput.value, 1)} completed per week, with no new work`,
-)
+const forecastCaption = computed(() => {
+  if (weeksToClear.value === null) return 'Nothing completed in the period'
+  const pace = `At ${fmt(weeklyThroughput.value, 1)} completed per week, with no new work`
+  return waiting.value.length ? `${pace}; ${fmt(waiting.value.length)} waiting left out` : pace
+})
 
 const dueOutlook = computed<BarRow[]>(() => {
   const counts = { overdue: 0, today: 0, soon: 0, later: 0 }

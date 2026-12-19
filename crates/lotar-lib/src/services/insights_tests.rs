@@ -262,14 +262,13 @@ fn open_rows_carry_the_due_bucket_and_a_start_only_for_work_in_progress() {
         ])}),
         false,
     );
-    let mut working = task(&json!({"id": "P-3", "status": "InProgress", "modified": "2026-01-05T00:00:00Z"}), false);
-    working.task_state.as_mut().expect("state").due_bucket = Some(crate::api_types::TaskDueBucketDTO::Overdue);
+    let working = task(&json!({"id": "P-3", "status": "InProgress", "modified": "2026-01-05T00:00:00Z", "due_date": "2026-01-20"}), false);
     let answer = compute(&[back, working], &InsightsPeriod::Days(30), &UTC, ms("2026-02-01T00:00:00Z"), &todo_first(&["P"]), &agents());
     let row = |id: &str| answer.open.iter().find(|row| row.id == id).expect("open row");
     assert_eq!(row("P-2").started_at, None, "moved back to the starting status");
     assert_eq!(row("P-3").started_at, Some(ms("2026-01-01T00:00:00Z")));
     assert_eq!(row("P-3").due_bucket, Some(crate::api_types::TaskDueBucketDTO::Overdue));
-    assert_eq!(row("P-3").created, ms("2026-01-01T00:00:00Z"));
+    assert_eq!(row("P-3").created, Some(ms("2026-01-01T00:00:00Z")));
     assert_eq!(answer.stale_open, 2, "neither changed since 2026-01-18");
     let json = serde_json::to_value(row("P-2")).expect("json");
     assert!(json.get("tags").is_none() && json.get("task_state").is_none(), "{json}");
@@ -408,4 +407,79 @@ fn wont_do_is_closed_but_not_completed() {
     assert_eq!(answer.time_in_status.iter().find(|row| row.status == "InProgress").map(|row| row.days), Some(2.0));
     assert!(answer.open.is_empty(), "won't do still closes the ticket");
     assert_eq!(answer.series.open.last(), Some(&0));
+}
+
+#[test]
+fn due_buckets_and_the_day_end_follow_the_request_zone() {
+    // 03:00 UTC on Feb 1 is still Jan 31 at UTC-5 (DEV-1467: the bucket used the server's day).
+    let now = ms("2026-02-01T03:00:00Z");
+    let minus_five = TimeZone::fixed(jiff::tz::offset(-5));
+    let due = |id: &str, at: &str| task(&json!({"id": id, "due_date": at}), false);
+    let tasks = [due("P-1", "2026-01-31"), due("P-2", "2026-02-01T02:00:00Z"), due("P-3", "2026-01-30"), due("P-4", "2026-02-07"), due("P-5", "2026-02-08")];
+    let bucket_of = |answer: &InsightsResponse, id: &str| answer.open.iter().find(|row| row.id == id).expect("open row").due_bucket;
+    let west = compute(&tasks, &InsightsPeriod::Days(30), &minus_five, now, &todo_first(&["P"]), &agents());
+    assert_eq!(bucket_of(&west, "P-1"), Some(TaskDueBucketDTO::Today), "a date-only due on the zone's today");
+    assert_eq!(bucket_of(&west, "P-2"), Some(TaskDueBucketDTO::Today), "a timestamp due on the zone's today");
+    assert_eq!(bucket_of(&west, "P-3"), Some(TaskDueBucketDTO::Overdue));
+    assert_eq!(bucket_of(&west, "P-4"), Some(TaskDueBucketDTO::Soon), "seven days out");
+    assert_eq!(bucket_of(&west, "P-5"), Some(TaskDueBucketDTO::Later));
+    assert_eq!(west.day_end, ms("2026-02-01T05:00:00Z"), "midnight at UTC-5");
+    let utc = compute(&tasks, &InsightsPeriod::Days(30), &UTC, now, &todo_first(&["P"]), &agents());
+    assert_eq!(bucket_of(&utc, "P-1"), Some(TaskDueBucketDTO::Overdue));
+    assert_eq!(bucket_of(&utc, "P-2"), Some(TaskDueBucketDTO::Today));
+    assert_eq!(utc.day_end, ms("2026-02-02T00:00:00Z"));
+}
+
+#[test]
+fn an_unparsable_creation_time_is_sent_as_null() {
+    let broken = task(&json!({"created": "not a time"}), false);
+    let answer = compute(&[broken], &InsightsPeriod::Days(30), &UTC, ms("2026-02-01T00:00:00Z"), &todo_first(&["P"]), &agents());
+    assert_eq!(answer.open[0].created, None);
+    assert!(serde_json::to_value(&answer.open[0]).expect("json")["created"].is_null());
+}
+
+#[test]
+fn waiting_rows_say_since_when_they_wait() {
+    let blocked = task(
+        &json!({"id": "P-1", "status": "HelpNeeded", "history": moves(&[
+            ("2026-01-02T00:00:00Z", "Todo", "Blocked"),
+            ("2026-01-03T00:00:00Z", "Blocked", "InProgress"),
+            ("2026-01-05T00:00:00Z", "InProgress", "Blocked"),
+            ("2026-01-06T00:00:00Z", "Blocked", "HelpNeeded"),
+        ])}),
+        false,
+    );
+    let created_waiting = task(&json!({"id": "P-2", "status": "Blocked"}), false);
+    let working = task(&json!({"id": "P-3", "status": "InProgress"}), false);
+    let answer = compute(&[blocked, created_waiting, working], &InsightsPeriod::Days(30), &UTC, ms("2026-02-01T00:00:00Z"), &todo_first(&["P"]), &agents());
+    let since = |id: &str| answer.open.iter().find(|row| row.id == id).expect("open row").waiting_since;
+    assert_eq!(since("P-1"), Some(ms("2026-01-05T00:00:00Z")), "the last move into waiting; Blocked to HelpNeeded keeps waiting");
+    assert_eq!(since("P-2"), Some(ms("2026-01-01T00:00:00Z")), "created waiting");
+    assert_eq!(since("P-3"), None);
+}
+
+#[test]
+fn flow_efficiency_is_active_time_over_lead_time() {
+    // P-1: 4 days lead, 1 day InProgress before a 2-day block, then 1 more day active.
+    let first = task(
+        &json!({"id": "P-1", "status": "Done", "history": moves(&[
+            ("2026-01-01T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-02T00:00:00Z", "InProgress", "Blocked"),
+            ("2026-01-04T00:00:00Z", "Blocked", "InProgress"),
+            ("2026-01-05T00:00:00Z", "InProgress", "Done"),
+        ])}),
+        true,
+    );
+    // P-2: 4 days lead, waits 2 days in Todo, then 2 days InProgress.
+    let second = task(
+        &json!({"id": "P-2", "status": "Done", "history": moves(&[
+            ("2026-01-03T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-05T00:00:00Z", "InProgress", "Done"),
+        ])}),
+        true,
+    );
+    let answer = compute(&[first, second], &InsightsPeriod::Days(30), &UTC, ms("2026-01-20T00:00:00Z"), &todo_first(&["P"]), &agents());
+    assert_eq!(answer.current.flow_efficiency, Some(0.5), "4 active days over 8 lead days");
+    let none = compute(&[], &InsightsPeriod::Days(30), &UTC, ms("2026-01-20T00:00:00Z"), &todo_first(&["P"]), &agents());
+    assert_eq!(none.current.flow_efficiency, None);
 }

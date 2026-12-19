@@ -19,7 +19,7 @@
         clickable
         @select="openTasks({ assignee: '@me', due: 'overdue' })"
       />
-      <StatTile label="Due in the next 7 days" :value="fmt(myDueSoon.length)" caption="From tomorrow" />
+      <StatTile label="Due in the next 7 days" :value="fmt(myDueSoon.length)" caption="From today" />
       <StatTile label="Completed" :value="fmt(myCompleted.length)" :caption="periodLabel" />
     </div>
     <div class="chart-grid">
@@ -53,13 +53,16 @@ import { dayFormat, fmt, formatDue, useInsights } from '../insightsContext'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
 
-const { me, priorities, periodLabel, open, completed, overdue, dueSoon, wip, openTasks, openTask } = useInsights()
+const { me, priorities, periodLabel, open, completed, overdue, wip, openTasks, openTask } = useInsights()
 
 const isMine = (task: { assignee?: string }) => !!me.value && task.assignee === me.value
 const myOpen = computed(() => open.value.filter(isMine))
 const myWip = computed(() => wip.value.filter(isMine))
 const myOverdue = computed(() => overdue.value.filter(isMine))
-const myDueSoon = computed(() => dueSoon.value.filter(isMine))
+// Today through seven days out: Overdue ends yesterday (DEV-1467).
+const myDueSoon = computed(() =>
+  open.value.filter((task) => isMine(task) && (task.due_bucket === 'today' || task.due_bucket === 'soon')),
+)
 // The server lists completed work newest first.
 const myCompleted = computed(() => completed.value.filter(isMine))
 

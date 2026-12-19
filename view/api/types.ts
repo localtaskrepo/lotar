@@ -747,10 +747,10 @@ export interface InsightsOpenTask {
     priority: string
     task_type: string
     assignee?: string
-    /** Epoch ms. */
-    created: number
+    /** Epoch ms; null when the stored creation time doesn't parse. */
+    created: number | null
     due_date?: string
-    /** From the server's day when it answered; absent without a (parseable) due date. */
+    /** From today in the request's time zone; absent without a (parseable) due date. */
     due_bucket?: TaskDueBucket
     effort?: string
     /** Absent when empty. */
@@ -759,6 +759,8 @@ export interface InsightsOpenTask {
     started_at?: number
     /** In a waiting status (Blocked, HelpNeeded: a word starting with block, help or wait); absent when false. */
     waiting?: boolean
+    /** Waiting work only: its last move into a waiting status from one that isn't, or its creation. */
+    waiting_since?: number
 }
 
 export interface InsightsCompletedTask {
@@ -787,6 +789,8 @@ export interface InsightsPeriodStats {
     bugs_fixed: number
     bug_fix_p50: number | null
     reopened: number
+    /** Active time of the completed tasks over their lead time, 0 to 1; null without completed time. */
+    flow_efficiency: number | null
 }
 
 export interface InsightsSeries {
@@ -816,8 +820,8 @@ export interface InsightsCount {
 
 export interface InsightsResponse {
     total: number
-    /** When the server's local day ends (epoch ms): the open tasks' due buckets change then. */
-    server_day_end: number
+    /** When today ends in the request's time zone (epoch ms): the open tasks' due buckets change then. */
+    day_end: number
     range: InsightsRange
     /** None for all time. */
     previous?: InsightsRange

@@ -5,7 +5,7 @@ type: Feature
 reporter: claude
 assignee: '@fix'
 created: 2026-12-18T21:43:24.466174+00:00
-modified: 2026-12-19T20:55:48.322777+00:00
+modified: 2026-12-19T21:24:35.933840+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -17,6 +17,7 @@ relationships:
   - DEV-1455
   - DEV-1461
   - DEV-1466
+  - DEV-1479
 comments:
 - date: 2026-12-19T20:53:07.931398+00:00
   author: claude
@@ -75,9 +76,83 @@ comments:
     - Reran: `cargo nextest run -p lotar-agent --lib budget_planner` passed (11 tests). `cargo nextest run --test integration -E 'test(/dev1457|config_validation/)'` passed (31 tests). `worktree.ts create` passed.
     - Not rerun: `npm run lint`, `npm run test:changed`. I didn't start the app, since the review blocks on (1) and (2).
   job: job-20261219T205324.783Z-87
+- date: 2026-12-19T21:10:25.545791+00:00
+  author: claude
+  text: |-
+    Fixed the review's three findings in `13092b980` (amended, signed).
+
+    - **1. A bad entry turned the planner off.** `AgentPlannerConfig` now reads its entry leniently (`crates/lotar-core/src/config/types.rs`): an unknown key or a wrong type becomes a problem that `validate_agent_planner` refuses at load, so `lotar agent plan` and the worker fail with e.g. `agent.planner.claude.reserv: unknown key`, `agent.planner.claude.reserve: wrong type`, `agent.planner.claude.start.tags: unknown key`. Test: `a_bad_planner_entry_is_refused_with_its_key`. Documented in config-reference.
+    - **2. Readings re-planned in any process.** `on_reading` (`budget_planner.rs`) re-plans only when the queue worker called `serve`; the instance-root fallback is gone, so `lotar agent plan` (read only), `lotar usage` and `lotar serve` never apply a plan. Unit test `a_reading_re_plans_only_in_the_queue_worker` fails with the old fallback (TEST-1 started) and passes now. The CLI test `a_reading_found_by_a_read_only_plan_starts_nothing` (codex planner, new Codex session file) passed with the old code too, since the CLI exits before the background plan finishes, so the unit test is the regression test. agent.md says when it plans.
+    - **3. Screenshots.** Automation page, Simulator tab, the Event type select set to `Release shipped` (before) and `Budget plan drifts` (after), light and dark, 1920/1440/390: 12 `automations-<before|after>-<light|dark>-<width>` attachments, none stored twice. Built from this branch with the option line removed (before) and kept (after), served from a seeded scratch folder. Tagged `ui`.
+    - `--start` stays for the owner to decide, as the review left it.
+    - `main` moved 9 commits; `git merge-tree` against it is clean.
+  report:
+    commits:
+    - hash: 13092b980
+      what: budget planner, amended with the review's three fixes
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-core -p lotar-agent --lib
+      result: passed
+      reason: 925 tests, incl. the new reading test
+    - command: cargo nextest run --test integration -E 'test(/automation|config|usage|dev1457|agent_plan/)'
+      result: passed
+      reason: 501 tests, incl. 4 dev1457 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 26 files, 122 tests
+    - command: 'browser: Automation page simulator, before/after light/dark 1920/1440/390'
+      result: passed
+      reason: 12 shots attached, 390 px scrollWidth 390, Simulate with plan_drift answers 'No rules matched'
+    - command: live check on the Mac's queue worker
+      result: not_run
+      reason: DEV-1473 (Blocked, due 2026-12-23)
+    next: Review again
+  job: job-20261219T205542.163Z-92
+- date: 2026-12-19T21:11:31.375330+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261219T211128.194Z-97
+- date: 2026-12-19T21:20:45.300180+00:00
+  author: claude
+  text: |-
+    Review: blocking
+
+    Reviewed `13092b980` (only commit on `agent/DEV-1457` over `main`; `git merge-tree` against main is clean). The three earlier findings are fixed. One new bug blocks:
+
+    1. **A Codex drift alarm fires again on almost every plan.** "Done when" says `on.plan_drift` fires "once per provider, window and direction". The alarm key is `{kind}:{reset}` with the exact reset (`crates/lotar-agent/src/services/budget_planner.rs:820`), and the check is `state.alarms.contains(&key)`. Codex's `seven_day` window often has only `resets_in_seconds`, so its reset is the event time plus seconds (`provider_usage.rs:279`). The reset moves a few seconds with each reading, and `usage.json` keeps the newest. So every plan after a new Codex event makes a new key, and the drift rules run again, on each job end and each reading. The calibration already allows for this with `same_reset` (`SAME_WINDOW_SECS`), but the alarm doesn't. **Fix:** treat an alarm as sent when one of the same kind has a reset within `SAME_WINDOW_SECS` of this one (parse the stored key, or store kind and reset separately). Add a test with two plans whose resets are 30 s apart: the rule should run once.
+
+    Also noted (not blocking):
+    - The `dollars_per_percent` fit needs 5 readings with used > 0 (`fit_per_percent`). planner.ts and "Done when" ask for 5 used points. History keeps only whole-percent changes, so this works out to about 4–5 % used in practice. That's close enough, but the doc comment says "points".
+    - `--start` on `lotar agent plan` is still beyond the ticket. It's documented and left to the owner.
+    - Predicts / Must not change / Check on are in comment #1 for the new event.
+
+    Checked:
+    - Read the full diff, planner.ts in standards and the four earlier comments.
+    - `worktree.ts create` passed.
+    - `cargo nextest run -p lotar-agent --lib budget_planner`: 12 passed.
+    - `cargo nextest run -p lotar-core --lib`: 247 passed.
+    - `cargo nextest run --test integration -E 'test(/dev1457|config_validation|automation/)'`: 202 passed.
+    - Read the 12 attached screenshots (Automation simulator, before/after, light/dark, 1920/1440/390). They look right, and nothing overflows at 390 px.
+    - Not run: `npm run lint` and `test:changed`. I took no screenshots of my own and didn't start the app, since the review blocks on the code finding above.
+  job: job-20261219T211132.442Z-98
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe3ba821ae8f56322b25206ddc42480142fe270bcc08baeec04a4127991f21e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36242a21dda672c0e2f2b3e7b52974cb13a7504be246548160af640ed5b08778
+- attachment: automations-after-dark-1440.67c596e3b5cecd2a341e6093249b3e48.png
+- attachment: automations-after-dark-1920.2e97f062d6390829f4cb18933eb58c3e.png
+- attachment: automations-after-dark-390.349b0f92cc3e6925dd313c3a68fba5bc.png
+- attachment: automations-after-light-1440.3adc0ca889b5f9934632928d76b44a19.png
+- attachment: automations-after-light-1920.a4d717bac69d00e1f9e3c14feb99ffc0.png
+- attachment: automations-after-light-390.9f39aff5661e244f48dc53c59d56af03.png
+- attachment: automations-before-dark-1440.dac7b0db7b3ff4bb5400284874dd5396.png
+- attachment: automations-before-dark-1920.f4421560c4a6b75feadbb7cf8fe214eb.png
+- attachment: automations-before-dark-390.3f519aec5b56d461dc3d5d95d7b6a9a1.png
+- attachment: automations-before-light-1440.1128346c1cb06e58cf02efd53f83327f.png
+- attachment: automations-before-light-1920.649b0e6fc2dc066aeede664d890eb1de.png
+- attachment: automations-before-light-390.d43f38e7e41de79e933a375582710557.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac715c2c5a3549679425358b1bc2dd6dcaa65fe275bd4609b9e89fc05e6c3a686
 description: |-
   Owner 2026-12-18 (standards STD-1099): "Yeah I like that design. Let's switch to that and then iterate on it ... Consider if any other processes can make use of this functionality AMD if it makes sense to generalize the implementation"; the generic planner belongs in lotar (owner 2026-12-02: separate lotar functionality from what's specific to the swarm).
 
@@ -116,6 +191,8 @@ description: |-
 tags:
 - spare
 - review-returned
+- ui
+- review-returned-twice
 history:
 - at: 2026-12-18T21:43:25.265266+00:00
   actor: claude
@@ -194,4 +271,116 @@ history:
   - field: status
     old: Reviewing
     new: InProgress
+- at: 2026-12-19T21:02:30.715871+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-1440.67c596e3b5cecd2a341e6093249b3e48.png
+- at: 2026-12-19T21:02:30.811016+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-1920.2e97f062d6390829f4cb18933eb58c3e.png
+- at: 2026-12-19T21:02:30.903736+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-dark-390.349b0f92cc3e6925dd313c3a68fba5bc.png
+- at: 2026-12-19T21:02:30.996987+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-1440.3adc0ca889b5f9934632928d76b44a19.png
+- at: 2026-12-19T21:02:31.090408+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-1920.a4d717bac69d00e1f9e3c14feb99ffc0.png
+- at: 2026-12-19T21:02:31.182804+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-after-light-390.9f39aff5661e244f48dc53c59d56af03.png
+- at: 2026-12-19T21:02:31.286788+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-1440.dac7b0db7b3ff4bb5400284874dd5396.png
+- at: 2026-12-19T21:02:31.382809+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-1920.f4421560c4a6b75feadbb7cf8fe214eb.png
+- at: 2026-12-19T21:02:31.482561+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-dark-390.3f519aec5b56d461dc3d5d95d7b6a9a1.png
+- at: 2026-12-19T21:02:31.583201+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-1440.1128346c1cb06e58cf02efd53f83327f.png
+- at: 2026-12-19T21:02:31.681229+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-1920.649b0e6fc2dc066aeede664d890eb1de.png
+- at: 2026-12-19T21:02:31.776222+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:automations-before-light-390.d43f38e7e41de79e933a375582710557.png
+- at: 2026-12-19T21:10:25.338541+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, review-returned
+    new: spare, review-returned, ui
+- at: 2026-12-19T21:11:28.012359+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-19T21:11:32.272055+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-19T21:11:37.528367+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac715c2c5a3549679425358b1bc2dd6dcaa65fe275bd4609b9e89fc05e6c3a686
+- at: 2026-12-19T21:20:45.558243+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, review-returned, ui
+    new: spare, review-returned, ui, review-blocked
+- at: 2026-12-19T21:20:57.288765+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review'
+    new: '@fix'
+  - field: tags
+    old: spare, review-returned, ui, review-blocked
+    new: spare, review-returned, ui, review-returned-twice
+- at: 2026-12-19T21:21:03.101631+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: InProgress
+- at: 2026-12-19T21:24:35.933840+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1479"]}'
 fix_provider: claude

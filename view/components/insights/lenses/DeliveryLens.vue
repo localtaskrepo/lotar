@@ -9,7 +9,8 @@
     <StatTile
       label="Waiting"
       :value="fmt(waiting.length)"
-      caption="Blocked or waiting for an answer"
+      :caption="waiting.length ? `Median wait ${formatDays(medianWait)}` : 'Blocked or waiting for an answer'"
+      hint="Open tasks in a waiting status (Blocked, HelpNeeded); the wait runs from the last move into one"
       clickable
       @select="openWaiting"
     />
@@ -26,6 +27,13 @@
       hint="85% of work finished within this time"
     />
     <StatTile label="Lead time (median)" :value="formatDays(leadP50)" hint="Creation to done" />
+    <StatTile
+      label="Flow efficiency"
+      :value="flowEfficiency === null ? '—' : pct(flowEfficiency)"
+      caption="Of lead time spent in active work"
+      hint="Time the completed tasks spent in active statuses (not the starting one, waiting or done), over their lead time"
+      :delta="flowEfficiencyDelta"
+    />
   </div>
   <div class="chart-grid">
     <ChartCard
@@ -86,6 +94,15 @@
     >
       <TaskTable :rows="agingRows" :columns="AGING_COLUMNS" @open="openTask" />
     </ChartCard>
+    <ChartCard
+      class="span-2"
+      title="Longest waiting"
+      subtitle="Blocked or waiting for an answer, longest first"
+      :empty="!waiting.length"
+      empty-text="Nothing is waiting."
+    >
+      <TaskTable :rows="waitingRows" :columns="WAITING_COLUMNS" :limit="10" @open="openTask" />
+    </ChartCard>
   </div>
   <p class="insights-footnote muted">
     Sprint burndown, velocity and health live on the
@@ -98,10 +115,10 @@ import { computed, ref } from 'vue'
 import type { InsightsGroup } from '../../../api/types'
 import { DURATION_BIN_LABELS, formatDays, unitsIn } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
-import type { BarRow } from '../insightsTypes'
+import type { BarRow, StatDelta } from '../insightsTypes'
 import ChartCard from '../ChartCard.vue'
 import ColumnChart, { type ColumnSeries } from '../ColumnChart.vue'
-import { fmt, pct, useInsights } from '../insightsContext'
+import { fmt, median, pct, useInsights } from '../insightsContext'
 import SeriesTable from '../SeriesTable.vue'
 import StatTile from '../StatTile.vue'
 import TaskTable, { type TaskTableRow } from '../TaskTable.vue'
@@ -121,6 +138,7 @@ const {
   waiting,
   openTasks,
   startedDays,
+  waitedDays,
   delta,
   durationDelta,
   openTask,
@@ -131,6 +149,20 @@ const cycleP50 = computed(() => stats.value.cycle_p50)
 const cycleP50Prev = computed(() => prevStats.value.cycle_p50)
 const cycleP85 = computed(() => stats.value.cycle_p85)
 const leadP50 = computed(() => stats.value.lead_p50)
+const flowEfficiency = computed(() => stats.value.flow_efficiency)
+/** Change in whole percentage points, as the tile shows them; none without both periods measured. */
+const flowEfficiencyDelta = computed<StatDelta | null>(() => {
+  const current = stats.value.flow_efficiency
+  const previous = prevStats.value.flow_efficiency
+  if (current == null || previous == null) return null
+  const points = Math.round(current * 100) - Math.round(previous * 100)
+  if (!points) return { text: 'No change', direction: 'flat', tone: 'neutral' }
+  return {
+    text: `${points > 0 ? 'Up' : 'Down'} ${Math.abs(points)} points from ${pct(previous)}`,
+    direction: points > 0 ? 'up' : 'down',
+    tone: points > 0 ? 'good' : 'bad',
+  }
+})
 const cycleHistogram = computed(() => data.value?.cycle_histogram ?? [])
 const cycleMeasured = computed(() => cycleHistogram.value.some((count) => count > 0))
 const cycleBinLabels = DURATION_BIN_LABELS
@@ -175,6 +207,24 @@ const throughputSeries = computed<ColumnSeries[]>(() => {
   }
   return result
 })
+
+// -- Waiting (DEV-1467) ---------------------------------------------------------------
+const medianWait = computed(() => median(waiting.value.map(waitedDays)))
+const WAITING_COLUMNS = [
+  { key: 'status', label: 'Status' },
+  { key: 'assignee', label: 'Assignee' },
+  { key: 'age', label: 'Waiting for', numeric: true },
+]
+const waitingRows = computed<TaskTableRow[]>(() =>
+  waiting.value
+    .map((task) => ({ task, age: waitedDays(task) }))
+    .sort((a, b) => b.age - a.age)
+    .map(({ task, age }) => ({
+      id: task.id,
+      title: task.title,
+      cells: { status: task.status, assignee: task.assignee || '—', age: formatDays(age) },
+    })),
+)
 
 /** The Tasks list with the waiting statuses among the open ones. */
 function openWaiting() {

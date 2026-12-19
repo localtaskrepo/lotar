@@ -90,6 +90,7 @@ function stats(overrides: Partial<InsightsPeriodStats> = {}): InsightsPeriodStat
         bugs_fixed: 0,
         bug_fix_p50: null,
         reopened: 0,
+        flow_efficiency: null,
         ...overrides,
     }
 }
@@ -121,7 +122,7 @@ function answer(overrides: Partial<InsightsResponse> = {}): InsightsResponse {
     const zeros = [0, 0]
     return {
         total: 0,
-        server_day_end: NOW + DAY / 2,
+        day_end: NOW + DAY / 2,
         range: { start: NOW - 30 * DAY, end: NOW },
         previous: { start: NOW - 60 * DAY, end: NOW - 30 * DAY },
         unit: 'week',
@@ -202,6 +203,19 @@ describe('ProjectInsights', () => {
         const found = wrapper!.findAll('.stat-tile').find((el) => el.find('.stat-tile__label').text() === label)
         expect(found, `tile ${label}`).toBeTruthy()
         return found!.find('.stat-tile__value').text()
+    }
+
+    function caption(label: string): string {
+        const found = wrapper!.findAll('.stat-tile').find((el) => el.find('.stat-tile__label').text() === label)
+        expect(found, `tile ${label}`).toBeTruthy()
+        return found!.find('.stat-tile__caption').text()
+    }
+
+    /** The rows of the task table in the card titled `title`: each row's cells as text. */
+    function cardRows(title: string): string[][] {
+        const card = wrapper!.findAll('.chart-card').find((el) => el.find('.chart-card__title').text() === title)
+        expect(card, `card ${title}`).toBeTruthy()
+        return card!.findAll('tbody tr').map((row) => row.findAll('td').map((td) => td.text()))
     }
 
     async function openLens(key: string) {
@@ -306,7 +320,7 @@ describe('ProjectInsights', () => {
         expect(wrapper!.text()).toContain('last 12 months')
     })
 
-    it('reloads after a config change and when the server day ends', async () => {
+    it('reloads after a config change and when the day ends', async () => {
         vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
         vi.setSystemTime(NOW)
         await mountInsights()
@@ -316,7 +330,7 @@ describe('ProjectInsights', () => {
         await flushPromises()
         expect(api.insights).toHaveBeenCalledTimes(2)
         // The answer says the day ends in 12 h: the minute clock notices and reloads once.
-        api.insights.mockResolvedValue(answer({ server_day_end: NOW + DAY * 1.5 }))
+        api.insights.mockResolvedValue(answer({ day_end: NOW + DAY * 1.5 }))
         await vi.advanceTimersByTimeAsync(DAY / 2 + 60_000)
         await flushPromises()
         expect(api.insights).toHaveBeenCalledTimes(3)
@@ -426,6 +440,123 @@ describe('ProjectInsights', () => {
         expect(wrapper!.text()).toContain('A-4')
         await wrapper!.findAll('.task-table__link')[0]!.trigger('click')
         expect(openTaskPanel).toHaveBeenCalledWith({ taskId: 'A-1' })
+    })
+
+    it('counts my work due today among the next 7 days (DEV-1467)', async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                open: [
+                    open('A-1', { assignee: 'ana' }, 'today'),
+                    open('A-2', { assignee: 'ana' }, 'soon'),
+                    open('A-3', { assignee: 'ana' }, 'overdue'),
+                    open('A-4', { assignee: 'ana' }, 'later'),
+                ],
+            }),
+        )
+        await mountInsights()
+        await openLens('mine')
+        expect(tile('Due in the next 7 days')).toBe('2')
+        expect(caption('Due in the next 7 days')).toBe('From today')
+        expect(tile('Overdue')).toBe('1')
+    })
+
+    it('shows no age for an open bug whose creation time is unknown, and lists it last (DEV-1467)', async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                bug_types: ['Bug'],
+                open: [
+                    open('A-1', { task_type: 'Bug', created: null }),
+                    open('A-2', { task_type: 'Bug', created: Date.parse(iso(-3)) }),
+                ],
+            }),
+        )
+        await mountInsights()
+        await openLens('quality')
+        const rows = cardRows('Oldest open bugs')
+        expect(rows.map((row) => row[0]?.slice(0, 3))).toEqual(['A-2', 'A-1'])
+        expect(rows[0]![3]).toBe('3d')
+        expect(rows[1]![3]).toBe('—')
+    })
+
+    it('leaves waiting work out of the time to clear open work (DEV-1467)', async () => {
+        // 4 completed in 30 days: about 0.93 per week; 2 open tasks that aren't waiting take ~2 weeks.
+        api.insights.mockResolvedValue(
+            answer({
+                open: [
+                    open('A-1'),
+                    open('A-2'),
+                    ...['A-3', 'A-4', 'A-5', 'A-6'].map((id) => open(id, { status: 'Blocked', waiting: true })),
+                ],
+                current: stats({ completed: 4 }),
+            }),
+        )
+        await mountInsights()
+        await openLens('planning')
+        expect(tile('Time to clear open work')).toBe('~2 weeks')
+        expect(caption('Time to clear open work')).toContain('4 waiting left out')
+    })
+
+    it('shows how long waiting work waits, and flow efficiency (DEV-1467)', async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                open: [
+                    open('A-1', { status: 'Blocked', waiting: true, waiting_since: Date.parse(iso(-2)) }),
+                    open('A-2', {
+                        status: 'HelpNeeded',
+                        waiting: true,
+                        waiting_since: Date.parse(iso(-6)),
+                        assignee: 'mallox',
+                    }),
+                    open('A-3', { status: 'Blocked', waiting: true, waiting_since: Date.parse(iso(-4)) }),
+                ],
+                current: stats({ completed: 2, flow_efficiency: 0.25 }),
+                previous_stats: stats({ flow_efficiency: 0.2 }),
+            }),
+        )
+        await mountInsights()
+        await openLens('delivery')
+        expect(tile('Waiting')).toBe('3')
+        expect(caption('Waiting')).toBe('Median wait 4d')
+        expect(cardRows('Longest waiting').map((row) => row.slice(1))).toEqual([
+            ['HelpNeeded', 'mallox', '6d'],
+            ['Blocked', '—', '4d'],
+            ['Blocked', '—', '2d'],
+        ])
+        expect(tile('Flow efficiency')).toBe('25%')
+        const flowTile = wrapper!.findAll('.stat-tile').find((el) => el.text().startsWith('Flow efficiency'))!
+        expect(flowTile.find('.stat-tile__delta').text()).toContain('Up 5 points from 20%')
+    })
+
+    it("shows net flow, and the reopen and won't-do rates of closed work (DEV-1467)", async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                current: stats({ created: 7, completed: 4, wont_do: 1, reopened: 1 }),
+                series: {
+                    created: [5, 2],
+                    completed: [1, 3],
+                    bugs_reported: [0, 0],
+                    bugs_fixed: [0, 0],
+                    open: [0, 0],
+                    open_bugs: [0, 0],
+                },
+            }),
+        )
+        await mountInsights()
+        expect(tile('Net flow')).toBe('+3')
+        expect(caption('Net flow')).toBe('Open work grows')
+        expect(caption("Won't do")).toBe('20% of closed tasks')
+        const card = wrapper!.findAll('.chart-card').find((el) => el.text().includes('Created vs completed'))!
+        await card
+            .findAll('.chart-card__view')
+            .find((button) => button.text() === 'Table')!
+            .trigger('click')
+        expect(card.findAll('thead th').map((th) => th.text())).toEqual(['', 'Created', 'Completed', 'Net flow'])
+        expect(card.findAll('tbody tr').map((row) => row.findAll('td').map((td) => td.text()))).toEqual([
+            ['5', '1', '4'],
+            ['2', '3', '-1'],
+        ])
+        await openLens('quality')
+        expect(tile('Reopen rate')).toBe('20%')
     })
 
     it('records the chosen view and period in the URL while on the page', async () => {

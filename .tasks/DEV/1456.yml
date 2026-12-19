@@ -4,7 +4,7 @@ priority: Medium
 type: Feature
 reporter: claude
 created: 2026-12-18T21:43:12.538568+00:00
-modified: 2026-12-19T20:19:08.116255+00:00
+modified: 2026-12-19T21:24:31.339213+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -15,6 +15,7 @@ relationships:
   - standards:STD-1099
   - DEV-1449
   - DEV-1410
+  - DEV-1475
 comments:
 - date: 2026-12-19T00:18:28.098144+00:00
   author: claude
@@ -302,4 +303,9 @@ history:
   - field: tags
     old: spare, live-closing
     new: spare
+- at: 2026-12-19T21:24:31.339213+00:00
+  actor: claude
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1475"]}'
 fix_provider: claude

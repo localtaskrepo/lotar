@@ -4,9 +4,10 @@
 
 use crate::api_types::{
     InsightsActorKind, InsightsBucket, InsightsCompletedBy, InsightsCompletedTask, InsightsCount, InsightsGroup, InsightsOpenTask, InsightsPeriodStats,
-    InsightsRange, InsightsResponse, InsightsSeries, InsightsStatusTime, TaskDTO,
+    InsightsRange, InsightsResponse, InsightsSeries, InsightsStatusTime, TaskDTO, TaskDueBucketDTO,
 };
 use crate::services::epic::is_wont_do;
+use crate::services::task_query::{StoredDue, parse_stored_due};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
@@ -132,6 +133,24 @@ fn local_date(at: i64, tz: &TimeZone) -> Date {
     Timestamp::from_millisecond(at).unwrap_or(Timestamp::UNIX_EPOCH).to_zoned_datetime(tz.clone()).date()
 }
 
+/// An open task's due bucket against `today` in `tz` (DEV-1467): a date-only due is its calendar day, a timestamp its
+/// day in `tz`. Soon runs from tomorrow through seven days out, as the task list's `due=soon`.
+fn due_bucket(due: Option<&str>, today: Date, tz: &TimeZone) -> Option<TaskDueBucketDTO> {
+    let day = match parse_stored_due(due?)? {
+        StoredDue::Date(day) => day,
+        StoredDue::Instant(at) => at.to_zoned_datetime(tz.clone()).date(),
+    };
+    Some(if day < today {
+        TaskDueBucketDTO::Overdue
+    } else if day == today {
+        TaskDueBucketDTO::Today
+    } else if today.checked_add(7.days()).is_ok_and(|soon| day <= soon) {
+        TaskDueBucketDTO::Soon
+    } else {
+        TaskDueBucketDTO::Later
+    })
+}
+
 /// Bug-like task types (Bug, Defect, Incident, Regression, Hotfix, also plural).
 pub fn is_bug_type(value: &str) -> bool {
     value
@@ -164,6 +183,10 @@ struct Timeline<'a> {
     wont_do: bool,
     in_progress: bool,
     waiting: bool,
+    /// Open and waiting: since its last move into a waiting status from one that isn't (DEV-1467).
+    waiting_since: Option<i64>,
+    /// Completed: time in active statuses from creation to done, for flow efficiency (DEV-1467).
+    active_ms: i64,
 }
 
 fn project_of(id: &str) -> &str {
@@ -257,7 +280,14 @@ fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String]) -> Timeline<'a>
     };
     let mut done_candidate: Option<(i64, Option<&str>)> = if in_done { created.map(|at| (at, None)) } else { None };
     let mut reopened_at = Vec::new();
+    let mut waiting_since = if is_waiting_status(created_status) { created } else { None };
     for change in &changes {
+        let next_waiting = is_waiting_status(change.next.as_deref().unwrap_or(""));
+        if !next_waiting {
+            waiting_since = None;
+        } else if waiting_since.is_none() {
+            waiting_since = Some(change.at);
+        }
         let next = change.next.as_deref().unwrap_or("");
         if started_at.is_none() && is_active(next) {
             started_at = Some(change.at);
@@ -288,7 +318,39 @@ fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String]) -> Timeline<'a>
     let in_progress = !is_done && started_at.is_some() && is_active(current);
     let waiting = !is_done && is_waiting_status(current);
     let wont_do = is_done && is_wont_do(current);
-    Timeline { task, created, changes, entries, done_keys, started_at, done_at, closed_by, reopened_at, is_done, wont_do, in_progress, waiting }
+    let waiting_since = if waiting { waiting_since.or(created) } else { None };
+    // Replays the statuses from creation to done and sums the time spent in active ones.
+    let mut active_ms = 0;
+    if let (Some(created), Some(done_at)) = (created, done_at) {
+        let (mut status, mut cursor) = (created_status, created);
+        for change in changes.iter().take_while(|change| change.at <= done_at) {
+            if is_active(status) {
+                active_ms += (change.at - cursor).max(0);
+            }
+            status = change.next.as_deref().unwrap_or("");
+            cursor = change.at.max(cursor);
+        }
+        if is_active(status) {
+            active_ms += (done_at - cursor).max(0);
+        }
+    }
+    Timeline {
+        task,
+        created,
+        changes,
+        entries,
+        done_keys,
+        started_at,
+        done_at,
+        closed_by,
+        reopened_at,
+        is_done,
+        wont_do,
+        in_progress,
+        waiting,
+        waiting_since,
+        active_ms,
+    }
 }
 
 /// Closed in `range` as completed work (not won't do).
@@ -443,6 +505,14 @@ fn period_stats(timelines: &[Timeline], range: InsightsRange, tz: &TimeZone) -> 
     let cycle: Vec<f64> = completed.iter().filter_map(|t| cycle_days(t)).collect();
     let due_results: Vec<bool> = completed.iter().filter_map(|t| met_due_date(t, tz)).collect();
     let bug_lead: Vec<f64> = completed.iter().filter(|t| is_bug(t)).filter_map(|t| lead_days(t)).collect();
+    // Over the completed tasks with a lead time: their active time over their lead time, summed.
+    let (active_ms, lead_ms) = completed
+        .iter()
+        .filter_map(|t| match (t.created, t.done_at) {
+            (Some(created), Some(done)) if done >= created => Some((t.active_ms, done - created)),
+            _ => None,
+        })
+        .fold((0i64, 0i64), |(active, lead), (a, l)| (active + a, lead + l));
     InsightsPeriodStats {
         created: created.clone().count(),
         completed: completed.len(),
@@ -456,6 +526,7 @@ fn period_stats(timelines: &[Timeline], range: InsightsRange, tz: &TimeZone) -> 
         bugs_fixed: completed.iter().filter(|t| is_bug(t)).count(),
         bug_fix_p50: percentile(&bug_lead, 50.0),
         reopened: timelines.iter().filter(|t| t.reopened_at.iter().any(|at| in_range(Some(*at), range))).count(),
+        flow_efficiency: (lead_ms > 0).then(|| active_ms.min(lead_ms) as f64 / lead_ms as f64),
     }
 }
 
@@ -598,6 +669,7 @@ pub fn compute(
         }
     }
 
+    let today = local_date(now, tz);
     let stale_cutoff = now - STALE_DAYS * DAY_MS;
     let stale_open = timelines.iter().filter(|t| !t.is_done && parse_ms(&t.task.modified).or(t.created).is_some_and(|at| at < stale_cutoff)).count();
     let open: Vec<InsightsOpenTask> = timelines
@@ -610,13 +682,14 @@ pub fn compute(
             priority: t.task.priority.clone(),
             task_type: t.task.task_type.clone(),
             assignee: t.task.assignee.clone(),
-            created: t.created.unwrap_or_default(),
+            created: t.created,
             due_date: t.task.due_date.clone(),
-            due_bucket: t.task.task_state.as_ref().and_then(|state| state.due_bucket),
+            due_bucket: due_bucket(t.task.due_date.as_deref(), today, tz),
             effort: t.task.effort.clone(),
             tags: t.task.tags.clone(),
             started_at: t.started_at.filter(|_| t.in_progress),
             waiting: t.waiting,
+            waiting_since: t.waiting_since,
         })
         .collect();
     let mut completed_rows: Vec<InsightsCompletedTask> = completed
@@ -652,11 +725,10 @@ pub fn compute(
     let actor_kinds: BTreeMap<String, InsightsActorKind> =
         named.map(str::trim).filter(|name| !name.is_empty()).map(|name| (name.to_string(), actor_kind(name, agents))).collect();
     let text = |value: &str| value.trim().to_string();
-    let server_tz = crate::utils::time::local_tz();
-    let server_day_end = local_date(now, &server_tz).tomorrow().map_or(now + DAY_MS, |day| day_start(day, &server_tz));
+    let day_end = today.tomorrow().map_or(now + DAY_MS, |day| day_start(day, tz));
     InsightsResponse {
         total: live.len(),
-        server_day_end,
+        day_end,
         range,
         previous,
         unit: unit.to_string(),
