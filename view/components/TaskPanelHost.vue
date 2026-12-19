@@ -38,7 +38,7 @@
 import type { TaskDTO } from '../api/types'
 import { computed, defineAsyncComponent, inject, ref, shallowRef, watch } from 'vue'
 import { routerKey } from 'vue-router'
-import { useTaskPanelController } from '../composables/useTaskPanelController'
+import { panelEntries, useTaskPanelController } from '../composables/useTaskPanelController'
 import { useTaskStore } from '../composables/useTaskStore'
 import { loadWithInPlaceRecovery } from '../utils/chunkLoad'
 import { forgetRecentTask } from '../utils/recentTasks'
@@ -99,12 +99,24 @@ const store = useTaskStore()
 
 function handleClose() {
   closeTaskPanel()
-  const route = router?.currentRoute.value
-  if (router && route?.query.taskPanel) {
+}
+
+// However the panel closes, the URL stops naming it: back over the entries it added (DEV-1468), so Back
+// afterwards doesn't reopen it, or drop the key from a URL it was opened with.
+watch(
+  () => panelState.open,
+  (open) => {
+    const route = router?.currentRoute.value
+    if (open || !router || !route?.query.taskPanel) return
+    const entries = panelEntries(router)
+    if (entries) {
+      router.go(-entries)
+      return
+    }
     const { taskPanel: _, ...query } = route.query
     void router.replace({ path: route.path, query, hash: route.hash })
-  }
-}
+  },
+)
 
 // DEV-183: an old ID of a moved task opened; show it under its current ID
 // without adding a history entry, so Back still leaves the panel.

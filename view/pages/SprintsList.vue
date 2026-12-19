@@ -2908,10 +2908,11 @@ onMounted(() => {
   })()
 })
 
+// Only the project: opening or closing a task (DEV-1468) changes the query too.
 watch(
-  () => route.query,
-  async (q) => {
-    const nextProject = q.project ? String(q.project) : ''
+  () => route.query.project,
+  async (projectQuery) => {
+    const nextProject = projectQuery ? String(projectQuery) : ''
     if (nextProject !== project.value) {
       project.value = nextProject
       await refreshAll(true)

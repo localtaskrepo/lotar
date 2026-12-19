@@ -1,0 +1,72 @@
+title: Back on a page leaves the page instead of closing the task panel opened on it
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+assignee: '@fix'
+created: 2026-12-19T19:49:50.802189+00:00
+modified: 2026-12-19T20:02:04.954789+00:00
+effort: 2.24pt
+comments:
+- date: 2026-12-19T19:59:57.212943+00:00
+  author: claude
+  text: 'Done 2026-12-19. Also fixed: Calendar and Sprints reloaded on any query change, so a key the panel adds (also links inside the panel, before this change) closed it on those pages; they now ignore the overlay keys. Checks: view unit suite (1868), vue-tsc, eslint/oxlint/prettier, smoke ui.panel-back (390x844) plus all 47 smoke files touching the panel, calendar or sprints; a one-off browser pass opened a task from the palette on all 12 pages and Back closed it on each. Not run: full npm test (Rust) and full smoke.'
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A530b115c95bb7f122734f6304c91e5867813e7aa2193f92f838ecc40105a99a4
+description: |-
+  Owner report 2026-12-19 (mobile): opening a ticket's details pane adds no browser history entry, so Back navigates the page underneath instead of closing the ticket.
+
+  Cause: openTaskPanel only set panel state; only links inside the panel (navigateTask) and /task/ID pushed history.
+
+  Fix: opening an existing task from a page pushes ?taskPanel=<id> (the key pages already ignore, utils/overlayQuery.ts); Back pops it and the panel closes. The close button steps back over the entries the panel added (counted in the history state), so Back afterwards doesn't reopen it. Not changed: new-task form, /task/ID page, Dependencies page roots.
+
+  ## Done when
+  - [ ] Opening an existing task from any page (list, board, calendar, sprints, dependencies graph, activity, insights, palette) adds one history entry `?taskPanel=<id>`; page path, filters and hash stay.
+  - [ ] Back after that closes the panel and stays on the page with its filters.
+  - [ ] Opening another task from the page while the panel shows one (URL already has `taskPanel`) replaces that entry, no extra entry.
+  - [ ] Links inside the panel still push one entry each; Back walks back through them, then closes the panel.
+  - [ ] Close (button, Escape) steps back over every entry the panel added (count kept in the history state), so the next Back leaves the page as before the panel opened and never reopens it.
+  - [ ] A panel the history state doesn't count (opened from a pasted `?taskPanel=` link, or a Dependencies root change) closes as before: `taskPanel` is removed with a replace.
+  - [ ] Unchanged: the new-task form (no entry), the `/task/ID` page, Dependencies root navigation.
+  - [ ] No router (tests, embedded use): opening only sets panel state, as before.
+tags:
+- spare
+history:
+- at: 2026-12-19T19:49:53.846663+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-19T19:51:19.075789+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ''
+    new: spare
+- at: 2026-12-19T19:51:19.214677+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T19:51:28.450089+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T19:51:29.617393+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A530b115c95bb7f122734f6304c91e5867813e7aa2193f92f838ecc40105a99a4
+- at: 2026-12-19T19:52:30.409622+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +10 -0 lines
+- at: 2026-12-19T20:02:04.954789+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Done

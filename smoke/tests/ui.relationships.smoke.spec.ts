@@ -646,11 +646,11 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
                     });
                     const rowTitle = page.locator('tbody').getByText('Dependent fixture', { exact: true });
                     const row = await rowTitle.elementHandle();
+                    const listUrl = page.url();
                     await rowTitle.click();
                     await page.getByRole('dialog', { name: `Task ${source.id}`, exact: true }).waitFor();
                     await page.getByRole('tab', { name: 'Relationships', exact: true }).click();
-                    const original = page.url(),
-                        reads = listReads.length;
+                    const reads = listReads.length;
                     await page
                         .getByRole('region', { name: 'Related', exact: true })
                         .getByRole('link', { name: target.id, exact: true })
@@ -666,7 +666,7 @@ describe.concurrent('UI relationship integrity and dependencies (DEV-15/DEV-8/DE
                     expect(new URL(page.url()).searchParams.get('sort_by')).toBe('title');
                     await page.getByRole('button', { name: 'Close panel', exact: true }).click();
                     await page.waitForURL((url) => !url.searchParams.has('taskPanel'));
-                    expect(page.url()).toBe(original);
+                    expect(page.url()).toBe(listUrl);
                     expect(listReads.length).toBe(reads);
                     expect(listReads.some((url) => new URL(url).searchParams.has('taskPanel'))).toBe(false);
                     await page.locator('tbody').getByText('Dependent fixture', { exact: true }).waitFor();

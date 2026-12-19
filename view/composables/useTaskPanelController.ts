@@ -1,5 +1,5 @@
 import { hasInjectionContext, inject, reactive, readonly, shallowRef } from 'vue'
-import { routerKey } from 'vue-router'
+import { type Router, routerKey } from 'vue-router'
 import type { TaskDTO } from '../api/types'
 
 type TaskPanelCallback = (task: TaskDTO) => void
@@ -128,10 +128,44 @@ function notifyUpdated(task: TaskDTO) {
     }
 }
 
+// DEV-1468: each history entry the panel adds counts itself here, so Back closes the panel and the close
+// button can step back over all of them.
+const PANEL_ENTRIES = 'taskPanelEntries'
+
+/** How many history entries, up to the current one, the open panel added. */
+export function panelEntries(router: Router): number {
+    const count = Number((router.options.history.state as Record<string, unknown> | null)?.[PANEL_ENTRIES])
+    return Number.isInteger(count) && count > 0 ? count : 0
+}
+
+function nextEntryState(router: Router) {
+    const inPanel = !!router.currentRoute.value.query.taskPanel
+    return { [PANEL_ENTRIES]: (inPanel ? panelEntries(router) : 0) + 1 }
+}
+
+let opening: Promise<unknown> = Promise.resolve()
+
+/** Opening an existing task over a page adds `?taskPanel=` to the history, so Back closes it. */
+function recordOpen(router: Router | null, taskId: string) {
+    if (!router || taskId === 'new') return
+    const route = router.currentRoute.value
+    // The task page and the Dependencies page keep their own history of tasks.
+    if (route.path.startsWith('/task/') || route.path === '/dependencies' || route.query.taskPanel === taskId) return
+    opening = router
+        .push({
+            path: route.path,
+            query: { ...route.query, taskPanel: taskId },
+            hash: route.hash,
+            state: nextEntryState(router),
+        })
+        .catch(() => undefined)
+}
+
 export function useTaskPanelController() {
     const router = hasInjectionContext() ? inject(routerKey, null) : null
     async function navigateTask(taskId: string) {
         if (!router) return
+        await opening
         const route = router.currentRoute.value
         if (route.path === '/dependencies') {
             await router.push({
@@ -145,23 +179,20 @@ export function useTaskPanelController() {
             await router.push(`/task/${encodeURIComponent(taskId)}`)
             return
         }
-        if (state.open && state.taskId && state.taskId !== 'new' && !route.query.taskPanel) {
-            await router.replace({
-                path: route.path,
-                query: { ...route.query, taskPanel: state.taskId },
-                hash: route.hash,
-            })
-        }
         await router.push({
             path: route.path,
-            query: { ...router.currentRoute.value.query, taskPanel: taskId },
+            query: { ...route.query, taskPanel: taskId },
             hash: route.hash,
+            state: nextEntryState(router),
         })
     }
     return {
         state: readonly(state),
         panelCommands,
-        openTaskPanel,
+        openTaskPanel: (options: OpenTaskPanelOptions) => {
+            openTaskPanel(options)
+            recordOpen(router, options.taskId)
+        },
         navigateTask,
         setNavigatedTask: (taskId: string) => {
             state.taskId = taskId

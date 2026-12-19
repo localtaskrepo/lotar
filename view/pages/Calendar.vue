@@ -302,6 +302,7 @@ import { useReleaseFilterOptions, useReleases } from '../composables/useReleases
 import { useTaskPanelController } from '../composables/useTaskPanelController'
 import { useTaskStore, type TaskQueryHandle } from '../composables/useTaskStore'
 import { parseTaskDate, startOfLocalDay, toDateKey } from '../utils/date'
+import { filtersFromQuery } from '../utils/overlayQuery'
 import { buildSprintSchedule, type SprintCalendarDayEntry } from '../utils/sprintCalendar'
 
 const { projectName, projectLabel } = useProjectNames()
@@ -797,10 +798,11 @@ onMounted(async () => {
   recalcTaskListRowCapacities()
 })
 
+// The task panel's own keys (DEV-1468) aren't the calendar's: opening or closing a task leaves it alone.
 watch(
-  () => route.query,
-  async (q) => {
-    const r = q
+  () => JSON.stringify(filtersFromQuery(route.query)),
+  async () => {
+    const r = route.query
     const nextProject = r.project ? String(r.project) : ''
     if (nextProject !== project.value) {
       project.value = nextProject

@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { TaskDTO } from '../api/types'
 import TaskTable from '../components/TaskTable.vue'
 
 const tasks = [
@@ -143,13 +144,14 @@ describe('TaskTable', () => {
             text: 'Ship it?',
             question: { options: [{ key: 'y', label: 'Yes' }] },
         }
-        const asked = { ...tasks[1], comments: undefined, open_question: question }
-        const wrapper = mount(TaskTable, { props: { tasks: [tasks[0], asked] } })
+        const [bravo, alpha] = tasks as unknown as TaskDTO[]
+        const asked = { ...alpha, comments: undefined, open_question: question } as TaskDTO
+        const wrapper = mount(TaskTable, { props: { tasks: [bravo!, asked] } })
         await wrapper.get('[data-testid="open-question-toggle"]').trigger('click')
         await wrapper.get('[data-testid="question-other-input"]').setValue('half-written reply')
 
-        const added = { ...tasks[0], id: 'PRJ-3', title: 'Charlie' }
-        await wrapper.setProps({ tasks: [added, asked, tasks[0]] })
+        const added = { ...bravo!, id: 'PRJ-3', title: 'Charlie' }
+        await wrapper.setProps({ tasks: [added, asked, bravo!] })
 
         const input = wrapper.find('[data-testid="question-other-input"]')
         expect(input.exists()).toBe(true)
