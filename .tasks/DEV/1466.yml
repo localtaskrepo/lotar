@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-19T19:28:03.720319+00:00
-modified: 2026-12-19T20:32:37.662096+00:00
+modified: 2026-12-19T20:48:30.546174+00:00
 effort: 2.19pt
 relationships:
   blocks:
@@ -189,6 +189,37 @@ comments:
 
     No findings, no tickets filed.
   job: job-20261219T203136.377Z-1
+- date: 2026-12-19T20:48:29.328340+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1466` is in `main`.
+
+    - Rebased `agent/DEV-1466` onto `main` (`f45c3fa41190`): `984fa1435d4b`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 16 min on `984fa1435d4b`: https://github.com/localtaskrepo/lotar/actions/runs/50536396945
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1466` onto `main` (`a4655c7686bc`): `0d4d24a6536b`
+    - The CI run passed on `984fa1435d4b`, and the rebase onto `main` was clean: `0d4d24a6536b` landed without a new run
+    - Fast-forwarded `main` to `0d4d24a6536b`
+    - Amended the pending `.tasks` changes into the merged commit: `686fb4584edf`
+    - Pushed 3 commits to `origin/main`
+  report:
+    commits:
+    - hash: 7d22ebc6e
+      what: 'DEV-1415 Release skill: release harnessmux before a stable, lotar uses it from git between (HARN-98)'
+    - hash: a4655c768
+      what: 'DEV-1435 Release skill: the 24-hour soak check finds no lotar service (pgrep -f ''lotar serve'' misses ''lotar --tasks-dir … serve'')'
+    - hash: 686fb4584
+      what: 'DEV-1466 Insights: in progress counts Blocked tickets, cycle start, completions credited to assignee, bots as people, time in status and WontDo'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50536396945, on `984fa1435d4b` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50536396945, on `984fa1435d4b` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50536396945, on `984fa1435d4b` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa0a963e0847e372cbef562844f69a70eab478cfc372908ed14285416dcac66d6
 - attachment: insights-delivery-after-dark-1440.6bd1ff15c48a6bb6dd059a16de670b23.png
@@ -248,7 +279,7 @@ description: |-
   - [ ] Rust tests in insights_tests.rs reproduce each case and fail before the fix; UI unit tests cover Waiting, the closer and the human-only counts.
 tags:
 - ui
-- job-paused
+- live-pending
 history:
 - at: 2026-12-19T19:28:04.183881+00:00
   actor: claude
@@ -635,4 +666,10 @@ history:
   - field: tags
     old: ui, job-paused, review-passed
     new: ui, job-paused
+- at: 2026-12-19T20:48:30.546174+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, job-paused
+    new: ui, live-pending
 fix_provider: claude

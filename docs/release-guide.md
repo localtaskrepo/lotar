@@ -124,9 +124,12 @@ change to how the agent worker restarts after an upgrade): an "After the install
 the description keeps them waiting. The next release has a ticket,
 `Release vX.Y.Z` (for example DEV-369), and those tickets wait for it (owner 2026-11-11):
 
-1. After a release ships, create the next one's ticket: `lotar add "Release vX.Y.Z" --type
-   Chore --assignee mallox` with these steps as its description. Its title must start with
-   `Release v`.
+1. After a release ships, create the next one's ticket, due on the planned release day a week
+   later: `lotar add "Release vX.Y.Z" --type Chore --status Blocked --tag waits --due <date>` with
+   these steps as its description. Its title must start with `Release v`. Once the due date has
+   passed, the live check runs the rule "Prerequisites done: continue the waiting ticket", which
+   starts it on `@fix`; a ticket left in Todo on a person waits with nobody to start it, and repo
+   health lists it as parked (DEV-1432).
 2. A ticket that waits sets its status to `Blocked` and depends on that ticket:
    `lotar task relationships add DEV-N DEV-R --kind depends-on`. Its comments say what to check.
 3. The last step of a release, after the checks of [Cutting a Release](#cutting-a-release), step 4,

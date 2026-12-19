@@ -72,7 +72,8 @@ promotion that did not already run as a next build.
    check's next run has After-the-install checks beyond install, deploy, release or upgrade. Run
    them against the installed lotar and comment each result on it; mallox answers `live-verify`
    (tag `live-confirmed`) and the next run closes it. A failing one gets a finding as in step 5.
-8. **Open the next release ticket**, `Release vX.(Y+1).0`, as the guide says, so the next
+8. **Open the next release ticket**, `Release vX.(Y+1).0`, as the guide says (Blocked, tag
+   `waits`, due a week after this release; never Todo on mallox), so the next
    waiting ticket has one to depend on, and its record: `lotar release create X.(Y+1).0`,
    `lotar release add X.(Y+1).0 <ticket>`.
 
