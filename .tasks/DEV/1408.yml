@@ -1,14 +1,16 @@
 title: Waiting T3 thread hand-back asks in prose without options, tripping repos.ts ask check
-status: Merging
+status: Blocked
 priority: Low
 type: Bug
 reporter: antigravity
-assignee: '@merge'
 created: 2026-12-15T14:19:14.295972+00:00
-modified: 2026-12-19T01:03:56.009534+00:00
+modified: 2026-12-19T01:33:20.836542+00:00
 relationships:
+  depends_on:
+  - DEV-1460
   related:
   - DEV-1407
+  - DEV-1426
 comments:
 - date: 2026-12-19T01:01:04.701345+00:00
   author: claude
@@ -47,6 +49,53 @@ comments:
     - Reran: `cargo nextest run -p lotar-lib --test integration dev510` (13 passed), `npm run lint` (passed); `worktree.ts create` ran fine; worktree clean
     - Not UI work: no screenshots needed
   job: job-20261219T010119.101Z-331
+- date: 2026-12-19T01:29:44.487403+00:00
+  author: automation
+  text: "Merged without an agent: `agent/DEV-1408` is in `main`.\n\n- Rebase onto `main` changed nothing (`f71534b182f6`)\n- Waited 29 s after CI for the other merge job to land or hand off\n- The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 18 min on `f71534b182f6`: https://github.com/localtaskrepo/lotar/actions/runs/50423551913\nIts first attempt failed, then its failed jobs passed when rerun. The first attempt's log:\n```\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9361632Z [perf-budget] OK      board, all projects page, Done tickets           100 limit 100 (DEV-1355)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9363077Z [perf-budget] OK      board, all projects page, WontDo tickets         100 limit 100 (DEV-1355)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9364709Z [perf-budget] OK      board, all projects, swimlanes page, first data    1820ms limit 2000ms (DEV-1400)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9366348Z [perf-budget] OK      board, all projects, swimlanes page, requests        17 limit 17 (DEV-1400)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9368017Z [perf-budget] OK      board, all projects, swimlanes page, repeated requests         0 limit 0 (DEV-1400)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9369963Z [perf-budget] OK      board, all projects, swimlanes page, longest task     143ms limit 400ms (DEV-1400)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9371771Z [perf-budget] OK      board, all projects, swimlanes page, blocking time      97ms limit 1000ms (DEV-1400)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9373452Z [perf-budget] OK      board, all projects, swimlanes page, Done tickets       100 limit 100 (DEV-1400)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9375181Z [perf-budget] OK      board, all projects, swimlanes page, WontDo tickets       100 limit 100 (DEV-1400)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9376855Z [perf-budget] OK      sprints page, first data                       822ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9378323Z [perf-budget] OK      sprints page, requests                            12 limit 12 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9379937Z [perf-budget] OK      sprints page, repeated requests                    0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9381466Z [perf-budget] OK      releases page, first data                      406ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9382918Z [perf-budget] OK      releases page, requests                            7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9384724Z [perf-budget] OK      releases page, repeated requests                   0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9386225Z [perf-budget] OK      calendar page, first data                      875ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9387691Z [perf-budget] OK      calendar page, requests                            9 limit 9 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9389176Z [perf-budget] OK      calendar page, repeated requests                   0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9390864Z [perf-budget] OK      dependencies page, first data                  665ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9392370Z [perf-budget] OK      dependencies page, requests                        8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9394097Z [perf-budget] OK      dependencies page, repeated requests               0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9395573Z [perf-budget] OK      insights page, first data                      386ms limit 2000ms (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9397100Z [perf-budget] OK      insights page, requests                           10 limit 10 (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9398613Z [perf-budget] OK      insights page, repeated requests                   0 limit 0 (DEV-1364)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9400329Z [perf-budget] OK      agents page, first data                        237ms limit 2000ms (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9401896Z [perf-budget] OK      agents page, requests                              7 limit 7 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9403327Z [perf-budget] OK      agents page, repeated requests                     0 limit 0 (DEV-1335)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9404788Z [perf-budget] OK      automations page, first data                   328ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9406234Z [perf-budget] OK      automations page, requests                         7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9407901Z [perf-budget] OK      automations page, repeated requests                0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9409554Z [perf-budget] OK      sync page, first data                          167ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9410986Z [perf-budget] OK      sync page, requests                                8 limit 8 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9412366Z [perf-budget] OK      sync page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9413778Z [perf-budget] OK      scan page, first data                          169ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9415188Z [perf-budget] OK      scan page, requests                                5 limit 5 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9416566Z [perf-budget] OK      scan page, repeated requests                       0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9418027Z [perf-budget] OK      config page, first data                        225ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9419585Z [perf-budget] OK      config page, requests                              7 limit 7 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9421014Z [perf-budget] OK      config page, repeated requests                     0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9422447Z [perf-budget] OK      task panel page, first data                    456ms limit 2000ms (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9423863Z [perf-budget] OK      task panel page, requests                         15 limit 15 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9425258Z [perf-budget] OK      task panel page, repeated requests                 0 limit 0 (DEV-1359)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:54.9426087Z \nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:55.4828107Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/perf.budgets.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 54385^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:55.4830154Z    ^[[32m✓^[[39m perf budget on a standards-sized folder (DEV-1341) ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:55.4831060Z      ^[[33m^[[2m✓^[[22m^[[39m keeps the main endpoints and pages under their budgets^[[33m 54383^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6129637Z  ^[[32m✓^[[39m ^[[30m^[[42m wall-clock ^[[49m^[[39m tests/ui.agent-activity.smoke.spec.ts ^[[2m(^[[22m^[[2m1 test^[[22m^[[2m)^[[22m^[[33m 2678^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6131604Z    ^[[32m✓^[[39m UI agent activity indicator ^[[2m(1)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6132929Z      ^[[33m^[[2m✓^[[22m^[[39m shows while a job runs and disappears when it finishes^[[33m 2675^[[2mms^[[22m^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6202968Z \nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6212070Z ^[[2m Test Files ^[[22m ^[[1m^[[32m128 passed^[[39m^[[22m^[[90m (128)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6216705Z ^[[2m      Tests ^[[22m ^[[1m^[[32m443 passed^[[39m^[[22m^[[90m (443)^[[39m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6217573Z ^[[2m   Start at ^[[22m 01:16:29\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6224765Z ^[[2m   Duration ^[[22m 269.40s^[[2m (tests 83%, import 15%, setup 1%, transform 1%)^[[22m\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6240861Z \nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6311827Z error during close Error: Tests left 1 entries in the temp folder; remove them where they are created: lotar-smoke-mcp.agent-tools--3090-ItzlKMXAofJy [.agent-queue, .agent-queue/agent-queue, .tasks]\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6313411Z     at Object.teardown (/home/runner/work/lotar/lotar/scripts/vitest-temp-guard.mjs:48:19)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6314602Z     at TestProject._teardownGlobalSetup (file:///home/runner/work/lotar/lotar/node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6723:100)\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6315629Z     at file:///home/runner/work/lotar/lotar/node_modules/vitest/dist/chunks/cli-api.9v9AxcPO.js:14061:73\nSmoke Tests\tRun smoke suite\t2026-12-19T01:20:58.6930416Z ##[error]Process completed with exit code 1.\n```\n- Fast-forwarded `main` to `f71534b182f6`\n- Amended the pending `.tasks` changes into the merged commit: `4712d8251b44`\n- Pushed 1 commit to `origin/main`"
+  report:
+    commits:
+    - hash: 4712d8251
+      what: DEV-1408 Waiting T3 thread hand-back asks in prose without options, tripping repos.ts ask check
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50423551913'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50423551913'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50423551913'
+- date: 2026-12-19T01:32:37.711638+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `4712d8251`, `step lotar` at `4712d8251`.'
+- date: 2026-12-19T01:32:38.084003+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-19T01:33:13.609029+00:00
+  author: triage
+  text: |-
+    Waits for DEV-1460: the live step fails on the hub, not on this fix.
+
+    - The fix is merged (`f71534b18`, review passed). Only the release step failed: `release add` is refused with `CROSS_FOLDER` while the hub serves lotar's folder.
+    - DEV-1426 asks the same question; DEV-1460 fixes the cause and retries the live step after its install.
+    - Blocked on DEV-1460: this continues when it is done. Nothing to answer.
+  job: job-20261219T013248.165Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32f555b3c530db8d6120900df37379ec49ca768a516012273fb4d6c0aebd1532
 description: |-
@@ -58,6 +107,7 @@ description: |-
   - `hand_back_waiting_job` posts a structured question comment (with clickable options, e.g. answered in T3 vs restart) when handing a waiting ticket to the owner, or `repos.ts`'s `ask` check explicitly allows the T3 waiting-thread hand-back comment; with a test.
 tags:
 - spare
+- live-pending
 history:
 - at: 2026-12-19T00:56:18.775166+00:00
   actor: claude
@@ -108,4 +158,67 @@ history:
   - field: tags
     old: spare, review-passed
     new: spare
+- at: 2026-12-19T01:29:45.768650+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare
+    new: spare, live-pending
+- at: 2026-12-19T01:32:38.556952+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-19T01:32:38.934131+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-19T01:32:39.319841+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, triage-start
+- at: 2026-12-19T01:32:39.536751+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: spare, live-pending, triage-start
+    new: spare, live-pending
+- at: 2026-12-19T01:32:49.976552+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending
+    new: spare, live-pending, triaged
+- at: 2026-12-19T01:33:13.305291+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1460"]}'
+- at: 2026-12-19T01:33:13.815406+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1426"]}'
+- at: 2026-12-19T01:33:20.205250+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-19T01:33:20.836542+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: spare, live-pending, triaged
+    new: spare, live-pending
 fix_provider: claude

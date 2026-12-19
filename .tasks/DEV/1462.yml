@@ -1,15 +1,58 @@
 title: Research jobs record fix_provider, so avoid_author keeps Gemini off its own research's source check
-status: InProgress
+status: Merging
 priority: Medium
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-19T01:25:21.631300+00:00
-modified: 2026-12-19T01:26:37.676837+00:00
+modified: 2026-12-19T01:30:57.957948+00:00
 effort: 2.24pt
 relationships:
   related:
   - DEV-1208
+comments:
+- date: 2026-12-19T01:29:58.928395+00:00
+  author: claude
+  text: |-
+    Research jobs now record their provider as fix_provider, so a review with avoid_author skips it.
+
+    - `saved.rs` `records_author()`: true for fix jobs and for profiles named `research` or `research-<…>` (not merge jobs); `round_kind` and round counts are unchanged
+    - `finalize.rs` `record_fix_author` uses it: an ended (not cancelled) research job overwrites `fix_provider`
+    - Test `a_research_jobs_provider_is_the_author_a_review_avoids` (`dev1368_avoid_author_tests.rs`): research on antigravity → review runs on codex; research-light on claude replaces it → review on antigravity again; review, merge, triage and `researcher` jobs record nothing
+    - Docs: `docs/help/agent.md` and `config-reference.md` now name research jobs
+    - DEV-1208 hasn't landed, so the profile name still decides; once it lands, a role can replace the name match
+    - No overlap with main (`git log HEAD..main` empty, merge-tree clean)
+  report:
+    commits:
+    - hash: 0ef051957
+      what: research jobs record fix_provider
+    checks:
+    - command: cargo nextest run -p lotar-agent dev1368
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: npm run test:changed
+      result: passed
+    - command: npm test
+      result: not_run
+      reason: merge runs it
+    - command: npm run smoke
+      result: not_run
+      reason: merge runs it
+    next: Review, then merge
+  job: job-20261219T012629.127Z-407
+- date: 2026-12-19T01:30:51.793144+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Reviewed `0ef051957` (only commit on `main..HEAD`; the ticket branch has nothing newer); main's one newer commit `4712d8251` doesn't touch these files
+    - `saved.rs` `records_author()`: fix jobs, or a non-merge profile whose first `-` part is `research`; `researcher` is excluded, and `round_kind` and the round counts are unchanged. Both end paths in `finalize.rs` (finished `:488`, failed `:721`) use it, so cancelled jobs still record nothing, as before
+    - Done when: research overwrites `fix_provider` ✓; research on antigravity → review on codex ✓; research on claude clears a stale antigravity ✓; review/merge/triage record nothing ✓; `docs/help/agent.md` and `config-reference.md` name research jobs ✓. DEV-1208 hasn't landed, so the name match stays (allowed)
+    - The new test fails without the fix: `research` was round kind `other`, so the first `fix_provider` assert would read `None`
+    - Reran: `cargo nextest run -p lotar-agent dev1368` (13 passed), `cargo clippy -p lotar-agent --all-targets -- -D warnings` (clean), `rustfmt --check` on the 3 Rust files and `prettier --check` on the 2 docs (clean)
+    - Not UI work: no screenshots needed. No findings, no tickets filed
+  job: job-20261219T013012.827Z-409
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0016a02ab254ea909484d1ac7890d43099a84b7303403677378305bff499b01c
 description: |-
@@ -58,3 +101,31 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0016a02ab254ea909484d1ac7890d43099a84b7303403677378305bff499b01c
+- at: 2026-12-19T01:30:12.632056+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review'
+- at: 2026-12-19T01:30:57.738467+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: avoid_author, spare
+    new: avoid_author, spare, review-passed
+- at: 2026-12-19T01:30:57.957948+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: avoid_author, spare, review-passed
+    new: avoid_author, spare
+fix_provider: claude
