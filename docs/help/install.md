@@ -30,6 +30,8 @@ binaries are linked into Homebrew's `bin`. Upgrade with
 The `lotar-next` formula installs the newest prerelease (`vX.Y.Z-next.N`, built from `main` once its
 checks pass) instead; it replaces `lotar`, as both install the `lotar` binary:
 `brew uninstall lotar && brew install lotar-next`.
+A prerelease says so: `lotar --version` prints `lotar 0.17.0-next.3 (prerelease from main, not a release)`,
+and the web UI shows `LoTaR v0.17.0-next.3 · prerelease`.
 
 ## Linux and macOS: install script
 

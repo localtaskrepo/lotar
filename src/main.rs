@@ -53,7 +53,7 @@ fn main() {
     let command_word = command_idx.map(|idx| args[idx].as_str());
     if matches!(command_word, Some("version" | "--version" | "-V")) {
         let renderer = output::OutputRenderer::new(output::OutputFormat::Text, output::LogLevel::Warn);
-        renderer.emit_raw_stdout(format_args!("lotar {}", lotar::VERSION));
+        renderer.emit_raw_stdout(format_args!("{}", lotar::version_line(lotar::VERSION)));
         return;
     }
     if command_word == Some("help") {

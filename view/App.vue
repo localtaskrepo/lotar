@@ -90,7 +90,7 @@
             <IconGlyph name="activity" class="nav__icon" />
             <span class="nav__label">Activity</span>
           </button>
-          <small class="nav__version muted">LoTaR v{{ version }}</small>
+          <small class="nav__version muted">{{ versionLabel }}</small>
         </nav>
       </div>
     </header>
@@ -100,7 +100,7 @@
       </div>
       <!-- The top bar and the collapsed sidebar hide the version line: the page ends with it instead. -->
       <footer class="page-version muted">
-        <small>LoTaR v{{ version }}</small>
+        <small>{{ versionLabel }}</small>
       </footer>
     </main>
   </div>
@@ -160,6 +160,7 @@ import { readRecentTasks, type RecentTask } from './utils/recentTasks'
 import { applyThemePreference, storeThemePreference, type ThemePreference } from './utils/theme'
 import { useTaskStore } from './composables/useTaskStore'
 import { projectPrefixOfTaskId } from './utils/text'
+import { appVersionLabel } from './utils/appVersion'
 
 const store = useTaskStore()
 let unsubError: (() => void) | null = null
@@ -173,7 +174,7 @@ onUnmounted(() => {
   store.disconnectSse()
   unsubError?.()
 })
-const version = import.meta.env.VITE_CARGO_VERSION || ''
+const versionLabel = appVersionLabel(import.meta.env.VITE_CARGO_VERSION || '')
 const router = useRouter()
 // DEV-218: repository logo, name and theme default.
 const branding = useBranding()

@@ -169,8 +169,9 @@ jobs:
             echo "$wrapper_path is missing" >&2
             exit 1
           fi
-          # Exact: a next build reports its tag, 0.17.0-next.3, not 0.17.0 (DEV-1412).
-          if [ -n "${LOTAR_VERSION:-}" ] && [ "$lotar_output" != "lotar ${LOTAR_VERSION#v}" ]; then
+          # Exact: a next build reports its tag, 0.17.0-next.3, not 0.17.0 (DEV-1412),
+          # then a prerelease note in parentheses (DEV-1469).
+          if [ -n "${LOTAR_VERSION:-}" ] && [ "${lotar_output%% (*}" != "lotar ${LOTAR_VERSION#v}" ]; then
             echo "Expected lotar ${LOTAR_VERSION#v}, got: $lotar_output" >&2
             exit 1
           fi

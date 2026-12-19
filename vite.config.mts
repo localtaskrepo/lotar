@@ -7,8 +7,11 @@ import type { Plugin, UserConfig } from 'vite';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Read Cargo.toml version once and inject into import.meta.env
+// The version the UI shows: the release tag the release workflow builds
+// (LOTAR_BUILD_VERSION, 0.17.0-next.3), else Cargo.toml's. Read once and
+// injected into import.meta.env (DEV-1469).
 function readCargoVersion(): string {
+    if (process.env.LOTAR_BUILD_VERSION) return process.env.LOTAR_BUILD_VERSION;
     try {
         const cargoToml = readFileSync(resolve(__dirname, 'Cargo.toml'), 'utf8');
         // naive regex: first version = "x.y.z" occurrence
