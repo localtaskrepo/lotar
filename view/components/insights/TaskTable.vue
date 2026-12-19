@@ -4,7 +4,7 @@
     <table v-else>
       <thead>
         <tr>
-          <th scope="col">Task</th>
+          <th scope="col">{{ rowLabel }}</th>
           <th v-for="column in columns" :key="column.key" scope="col" :class="{ numeric: column.numeric }">
             {{ column.label }}
           </th>
@@ -13,10 +13,14 @@
       <tbody>
         <tr v-for="row in expanded ? rows : rows.slice(0, limit)" :key="row.id">
           <td class="task-table__task">
-            <button type="button" class="task-table__link" @click="emit('open', row.id)">
+            <button v-if="linked" type="button" class="task-table__link" @click="emit('open', row.id)">
               <span class="task-table__id">{{ row.id }}</span>
               <span class="task-table__title">{{ row.title }}</span>
             </button>
+            <span v-else class="task-table__plain">
+              <span class="task-table__title">{{ row.title }}</span>
+              <span v-if="row.detail" class="task-table__id">{{ row.detail }}</span>
+            </span>
           </td>
           <td
             v-for="column in columns"
@@ -43,6 +47,8 @@ import { ref } from 'vue'
 export interface TaskTableRow {
   id: string
   title: string
+  /** Muted text after the title of an unlinked row. */
+  detail?: string
   cells: Record<string, string>
   /** Column keys whose value needs attention (shown in the danger ink). */
   alert?: string[]
@@ -54,8 +60,12 @@ withDefaults(
     columns: Array<{ key: string; label: string; numeric?: boolean }>
     limit?: number
     emptyText?: string
+    /** The first column's heading. */
+    rowLabel?: string
+    /** Rows are tasks that open on click; false: plain labels. */
+    linked?: boolean
   }>(),
-  { limit: 8, emptyText: 'Nothing here.' },
+  { limit: 8, emptyText: 'Nothing here.', rowLabel: 'Task', linked: true },
 )
 
 const emit = defineEmits<{ (e: 'open', id: string): void }>()
@@ -118,6 +128,12 @@ td.alert {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+.task-table__plain {
+  display: flex;
+  gap: var(--space-2, 0.5rem);
+  min-width: 0;
 }
 
 .task-table__link:hover .task-table__title {

@@ -1,11 +1,11 @@
 title: 'Budget planner in the queue worker: provider budgets, cost estimates, event-driven starts and a forecast'
-status: InProgress
+status: Merging
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-18T21:43:24.466174+00:00
-modified: 2026-12-19T21:24:35.933840+00:00
+modified: 2026-12-19T21:40:55.868620+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -137,6 +137,61 @@ comments:
     - Read the 12 attached screenshots (Automation simulator, before/after, light/dark, 1920/1440/390). They look right, and nothing overflows at 390 px.
     - Not run: `npm run lint` and `test:changed`. I took no screenshots of my own and didn't start the app, since the review blocks on the code finding above.
   job: job-20261219T211132.442Z-98
+- date: 2026-12-19T21:28:25.432807+00:00
+  author: claude
+  text: |-
+    Fixed the review's drift-alarm finding in `96ab2e778` (amended, signed).
+
+    - **A Codex drift alarm fired again on almost every plan.** New `note_alarm` (`crates/lotar-agent/src/services/budget_planner.rs`) treats an alarm as sent when one of the same kind has a reset within `SAME_WINDOW_SECS` (10 min) of this one, the same tolerance the calibration uses. The plan calls it in place of the exact-key `contains`.
+    - Test `a_drift_alarm_goes_once_per_window_and_kind`: resets 30 s apart alarm once; the other kind and next week's window still alarm. With the old exact-key check it fails ("a Codex reset 30 s later is the same window"); it passes now.
+    - Note on `fit_per_percent`: the `MIN_POINTS` doc now says readings with use, about 5 points used since the history keeps whole-percent changes. No behaviour change.
+    - `--start` stays for the owner, as before. Diff vs `main`: 36 files, +1631/−16; `small-diff` not set (ui tag).
+  report:
+    commits:
+    - hash: 96ab2e778
+      what: 'budget planner, amended: a drift alarm goes once per window and kind'
+    checks:
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run -p lotar-agent --lib
+      result: passed
+      reason: 679, incl. the new alarm test
+    - command: cargo nextest run --test integration -E 'test(/dev1457|automation/)'
+      result: passed
+      reason: 174 (run before a behaviour-neutral clippy refactor of the same block)
+    - command: npm run test:changed
+      result: not_run
+      reason: only budget_planner.rs changed this round, no UI or smoke file
+    - command: live check on the Mac's queue worker
+      result: not_run
+      reason: DEV-1473 (Blocked)
+    next: Review again
+  job: job-20261219T212057.456Z-100
+- date: 2026-12-19T21:29:20.453564+00:00
+  author: automation
+  text: 'Screenshot check passed: 12 shots, 1 views; the review starts (STD-1041)'
+  job: job-20261219T212837.414Z-108
+- date: 2026-12-19T21:40:46.009597+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    Reviewed `96ab2e778`, the only commit on `agent/DEV-1457` over `main`. `git merge-tree` against main (`fcccfa168`) is clean. The last review's blocking finding is fixed, and I found nothing new that blocks.
+
+    - **Drift alarm fix:** `note_alarm` (`crates/lotar-agent/src/services/budget_planner.rs:356`) counts an alarm as already sent when one of the same kind has a reset within 10 minutes. Splitting the stored key on its first `:` keeps the whole timestamp. Test `a_drift_alarm_goes_once_per_window_and_kind` covers resets 30 s apart, the other kind and next week's window. The range-diff from `13092b980` changes only this and the `MIN_POINTS` doc comment.
+    - **Earlier findings:** still fixed. A bad entry is refused at load with its key, readings re-plan only in the queue worker, and the screenshots are attached.
+    - **Checks I reran:**
+      - `worktree.ts create`: passed
+      - `cargo nextest run -p lotar-agent --lib budget_planner`: 13 passed
+      - `cargo nextest run --test integration -E 'test(/dev1457|config_validation|automation/)'`: 202 passed. The first run failed 2 tests because `target/debug/lotar` was older than the amend. After a plain `cargo build`, all 202 passed with no change to how they run.
+      - `npm run lint`: passed
+      - `npm run test:changed`: 26 files, 122 tests passed
+    - **CLI:** `lotar agent plan` with no `agent.planner` set says so and exits 0. Run against a scratch folder.
+    - **UI:** I read the 12 attached shots. I also took my own after shots with the branch build (`npm run build:web`, `lotar serve` on a seeded scratch folder): the Automation simulator with "Budget plan drifts" selected, light and dark, 1920/1440/390. They look right, and `scrollWidth` equals the viewport width at every size.
+    - **Still for the owner (not blocking):** `--start` on `lotar agent plan` goes beyond what the ticket asked. It is documented.
+    - STD-390 lines (Predicts / Must not change / Check on) are in comment #1. The follow-ups STD-1175 and DEV-1473 exist.
+    - I filed no minor tickets.
+  job: job-20261219T212921.417Z-109
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abfe3ba821ae8f56322b25206ddc42480142fe270bcc08baeec04a4127991f21e
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A36242a21dda672c0e2f2b3e7b52974cb13a7504be246548160af640ed5b08778
@@ -153,6 +208,7 @@ references:
 - attachment: automations-before-light-1920.649b0e6fc2dc066aeede664d890eb1de.png
 - attachment: automations-before-light-390.d43f38e7e41de79e933a375582710557.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac715c2c5a3549679425358b1bc2dd6dcaa65fe275bd4609b9e89fc05e6c3a686
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f70121de37ebde656312e944f3efa6ce5f658f54e5879d77ab2808fb6f035b8
 description: |-
   Owner 2026-12-18 (standards STD-1099): "Yeah I like that design. Let's switch to that and then iterate on it ... Consider if any other processes can make use of this functionality AMD if it makes sense to generalize the implementation"; the generic planner belongs in lotar (owner 2026-12-02: separate lotar functionality from what's specific to the swarm).
 
@@ -383,4 +439,42 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["DEV-1479"]}'
+- at: 2026-12-19T21:28:37.239555+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-19T21:29:21.223256+00:00
+  actor: mallox
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-19T21:29:26.481102+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A8f70121de37ebde656312e944f3efa6ce5f658f54e5879d77ab2808fb6f035b8
+- at: 2026-12-19T21:40:55.651790+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, review-returned, ui, review-returned-twice
+    new: spare, review-returned, ui, review-returned-twice, review-passed
+- at: 2026-12-19T21:40:55.868620+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: spare, review-returned, ui, review-returned-twice, review-passed
+    new: spare, review-returned, ui, review-returned-twice
 fix_provider: claude

@@ -1,15 +1,54 @@
 title: 'Agents page: provider usage windows (left %, status, reset), as lotar usage has them'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
+assignee: mallox
 created: 2026-12-19T21:24:30.914146+00:00
-modified: 2026-12-19T21:24:42.421161+00:00
+modified: 2026-12-19T21:29:19.598408+00:00
 effort: 3.88pt
 relationships:
   related:
   - DEV-1456
   - staff:STAF-155
+comments:
+- date: 2026-12-19T21:28:56.301558+00:00
+  author: claude
+  text: |-
+    Mockup of the Usage panel, from today's real `lotar usage` readings; waiting for your OK before coding.
+
+    ![usage-panel-mockup](attachment:usage-panel-mockup.6f5ada45b6c39b5e66cea46f5e9674d8.png)
+
+    - Placement: first card on the Agents page, above "Running now".
+    - Meter = what's **left** (100 − used %); status ok / warning / out from `allowed` / `allowed_warning` / `rejected`.
+    - **not read** (hatched bar, never full): no % in the reading, or its reset has passed (Claude 5 hours: last reading was before the 3 Dec reset).
+    - Out line on top per provider: any window `rejected` with its reset still ahead, also a paused job's window-less reading; the latest reset wins.
+    - Phone (390 px): two lines per window, no word breaks.
+    - Data: a new `GET /api/usage` (same readings as `lotar usage`), refetched on a usage event on `/api/events`.
+  job: job-20261219T212638.876Z-104
+- date: 2026-12-19T21:28:56.669506+00:00
+  author: claude
+  text: |-
+    Build the Agents page Usage panel as in the mockup (first card, left % meter, not read for stale readings, out line on top)?
+
+    Options:
+    - go: Yes, build it as shown (recommended)
+    - below: Yes, but put it below Queue
+    - change: No, I'll say what to change
+  question:
+    options:
+    - key: go
+      label: Yes, build it as shown
+    - key: below
+      label: Yes, but put it below Queue
+    - key: change
+      label: No, I'll say what to change
+    recommended: go
+  job: job-20261219T212638.876Z-104
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03cbc4ac3177bcadf11f23bf592438e37ac8ee3698ee69239124d98e1a021ede
+- attachment: usage-panel-mockup.6f5ada45b6c39b5e66cea46f5e9674d8.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A612b064f7f5c66d5b0eb8a53e137bac32cbeaa027b7dbd1db72e8a7236248993
 description: |-
   The Agents page doesn't show the providers' usage windows, so the owner reads them on the staff status page (staff src/health.rs, the Usage tile). lotar already has the data: `lotar usage` lists each provider's newest reading per window (used %, status, reset), and `--history` its changes (DEV-1456). Only the web UI lacks it.
 
@@ -28,6 +67,8 @@ description: |-
 tags:
 - ui
 - agent
+- spare
+- triaged
 history:
 - at: 2026-12-19T21:24:31.339542+00:00
   actor: claude
@@ -44,3 +85,72 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["staff:STAF-155"]}'
+- at: 2026-12-19T21:26:38.569036+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, spare
+- at: 2026-12-19T21:26:38.697688+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T21:27:18.696148+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T21:27:19.640790+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A03cbc4ac3177bcadf11f23bf592438e37ac8ee3698ee69239124d98e1a021ede
+- at: 2026-12-19T21:28:50.246370+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:usage-panel-mockup.6f5ada45b6c39b5e66cea46f5e9674d8.png
+- at: 2026-12-19T21:29:05.452506+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-19T21:29:05.836778+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, triage-start
+- at: 2026-12-19T21:29:06.051831+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, agent, spare, triage-start
+    new: ui, agent, spare
+- at: 2026-12-19T21:29:09.618194+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, triaged
+- at: 2026-12-19T21:29:10.234663+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A612b064f7f5c66d5b0eb8a53e137bac32cbeaa027b7dbd1db72e8a7236248993
+- at: 2026-12-19T21:29:19.598408+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude

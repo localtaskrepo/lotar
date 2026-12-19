@@ -14,4 +14,7 @@ fn input_holds_the_whole_prompt_for_each_agent() {
     let codex = turn_usage("codex", &usage(12_919, 13_440, 5), Some(0));
     assert_eq!(codex.input_tokens, Some(26_359));
     assert_eq!(turn_usage("claude", &harnessmux::Usage::default(), None).input_tokens, None);
+    // DEV-1465: Antigravity (Gemini) reports cache reads apart from input too; cached input stays within input.
+    let antigravity = turn_usage("antigravity", &usage(70_000, 446_000, 900), None);
+    assert_eq!((antigravity.input_tokens, antigravity.cached_input_tokens), (Some(516_000), Some(446_000)));
 }

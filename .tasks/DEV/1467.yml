@@ -1,11 +1,10 @@
 title: 'Insights: due today missing, server-day due buckets, created 0, and add waiting, net flow, flow efficiency, reopen and WontDo rates'
-status: Merging
+status: Done
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-19T19:28:05.398530+00:00
-modified: 2026-12-19T21:13:05.283746+00:00
+modified: 2026-12-19T21:31:43.407702+00:00
 effort: 3.88pt
 relationships:
   depends_on:
@@ -14,6 +13,7 @@ relationships:
   - DEV-1474
   related:
   - DEV-1474
+  - DEV-1410
 comments:
 - date: 2026-12-19T21:06:59.535822+00:00
   author: claude
@@ -69,6 +69,40 @@ comments:
     - Deviation, accepted: the reopen rate is its own "Reopen rate" tile next to Reopened, not part of the Reopened tile. The Net flow shows as a column because buckets are rows.
     - Minor, filed: [DEV-1474](https://lotar.pyxzl.net/task/DEV-1474). Planning's "Due in the next 7 days" still starts tomorrow, while My Work's tile with the same name now starts today. DEV-1474 depends on DEV-1467.
   job: job-20261219T210717.676Z-96
+- date: 2026-12-19T21:26:27.221597+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1467` is in `main`.
+
+    - Rebased `agent/DEV-1467` onto `main` (`aac4480d2430`): `8d3e1ab5f386`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `8d3e1ab5f386`: https://github.com/localtaskrepo/lotar/actions/runs/50540421949
+    - Fast-forwarded `main` to `8d3e1ab5f386`
+    - Amended the pending `.tasks` changes into the merged commit: `fcccfa16858b`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: fcccfa168
+      what: 'DEV-1467 Insights: due today missing, server-day due buckets, created 0, and add waiting, net flow, flow efficiency, reopen and WontDo rates'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50540421949'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50540421949'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50540421949'
+- date: 2026-12-19T21:31:38.739444+00:00
+  author: automation
+  text: Verified on main. lotar ships in v0.17.0, whose release ticket DEV-1410 runs the live check.
+  report:
+    commits:
+    - hash: fcccfa16858b5d3b4ab1ea23594002807deabfb7
+    checks:
+    - command: live:lotar
+      result: not_run
+      reason: ships in v0.17.0 (DEV-1410)
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A976a1326cd6adae9b664a8b22b363e7fbdcfca4a2c26964f65853eaf416479d8
 - attachment: insights-delivery-after-dark-1440.86763df1a988126b191338b3f3c6f94f.png
@@ -132,6 +166,8 @@ references:
 - attachment: insights-quality-before-light-1920.c5645aeddc3f1d84926d724ad7cb619a.png
 - attachment: insights-quality-before-light-390.3579b4f402a8243a84701c6b27853911.png
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A13c0aecdebff4f76fd4587758c49ca4975be92772fb05bc95ff9d30b5dae55df
+releases:
+- 21
 description: |-
   Found in a review of the Insights pages on 2026-12-19. These are smaller fixes plus insights worth adding.
 
@@ -551,5 +587,44 @@ history:
     new: '@merge'
   - field: tags
     old: spare, ui, review-passed
+    new: spare, ui
+- at: 2026-12-19T21:26:27.944164+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, ui
+    new: spare, ui, live-pending
+- at: 2026-12-19T21:31:38.158560+00:00
+  actor: automation
+  changes:
+  - field: releases
+    new: '#21'
+- at: 2026-12-19T21:31:38.917511+00:00
+  actor: automation
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T21:31:39.650864+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-pending
+    new: spare, ui, live-closing
+- at: 2026-12-19T21:31:40.954821+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T21:31:43.012881+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T21:31:43.407702+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: spare, ui, live-closing
     new: spare, ui
 fix_provider: claude

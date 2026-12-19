@@ -2118,6 +2118,8 @@ export interface AgentUsageTotals {
     rework_jobs: number
     /** Distinct tickets. */
     tickets: number
+    /** Jobs where an agent ran: they reported a turn, tokens or a cost. A merge that needed no agent counts in `jobs` only. */
+    agent_jobs: number
     /** Jobs that reported token counts: the token sums cover only these. */
     metered_jobs: number
     /** All input tokens, including cached ones and cache writes. */
@@ -2126,9 +2128,10 @@ export interface AgentUsageTotals {
     cache_write_tokens: number
     output_tokens: number
     turns: number
-    /** USD as the agents reported it. */
+    /** USD as the agents reported it, of the `reported_cost_jobs` that reported one. */
     cost_usd: number
-    /** USD at the configured list prices, of the `priced_jobs` that had one. */
+    reported_cost_jobs: number
+    /** USD at the configured list prices, of the `priced_jobs` that had one: today's prices from the job's tokens, else the price saved when the job ended. */
     list_price_cost_usd: number
     priced_jobs: number
     /** Seconds jobs waited in the queue and ran. */

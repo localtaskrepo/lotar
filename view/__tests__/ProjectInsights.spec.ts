@@ -168,6 +168,7 @@ function usage(overrides: Partial<AgentUsageTotals> = {}): AgentUsageTotals {
         merge_jobs: 0,
         rework_jobs: 0,
         tickets: 0,
+        agent_jobs: 0,
         metered_jobs: 0,
         input_tokens: 0,
         cached_input_tokens: 0,
@@ -175,6 +176,7 @@ function usage(overrides: Partial<AgentUsageTotals> = {}): AgentUsageTotals {
         output_tokens: 0,
         turns: 0,
         cost_usd: 0,
+        reported_cost_jobs: 0,
         list_price_cost_usd: 0,
         priced_jobs: 0,
         queued_secs: 0,
@@ -722,6 +724,7 @@ describe('ProjectInsights', () => {
             failed: 1,
             completed: 3,
             tickets: 2,
+            agent_jobs: 4,
             metered_jobs: 2,
             input_tokens: 1000,
             cached_input_tokens: 750,
@@ -796,5 +799,69 @@ describe('ProjectInsights', () => {
         expect(rounds[1]).toContain('1')
         const row = wrapper!.findAll('tr').find((tr) => tr.text().includes('A-5'))
         expect(row?.text()).toContain('3')
+    })
+
+    it('shows coverage, reported cost and cost by model and round in the Agents view (DEV-1465)', async () => {
+        api.insights.mockResolvedValue(answer({ total: 0 }))
+        // Five jobs: one merge ran no agent; of the four that ran, one reported tokens and a cost, none had a price.
+        const totals = usage({
+            jobs: 5,
+            merge_jobs: 1,
+            agent_jobs: 4,
+            metered_jobs: 1,
+            reported_cost_jobs: 1,
+            cost_usd: 0.4,
+        })
+        const opus = usage({ jobs: 2, agent_jobs: 2, list_price_cost_usd: 1.5, priced_jobs: 2, metered_jobs: 2 })
+        const sol = usage({ jobs: 1, agent_jobs: 1, reported_cost_jobs: 1, cost_usd: 0.4 })
+        api.agentUsage.mockImplementation(async ({ group }: { group: string }) => {
+            if (group === 'provider') {
+                return {
+                    group,
+                    split: 'model',
+                    totals,
+                    rows: [
+                        { key: 'codex', split: 'gpt-6.2-sol', ...sol },
+                        { key: 'claude', split: 'opus', ...opus },
+                    ],
+                }
+            }
+            if (group === 'kind')
+                return {
+                    group,
+                    totals,
+                    rows: [
+                        { key: 'review', ...sol },
+                        { key: 'fix', ...opus },
+                    ],
+                }
+            return { group, totals, rows: group === 'day' ? [{ key: '2026-01-03', ...totals }] : [] }
+        })
+        await mountInsights()
+        await openLens('agents')
+        expect(api.agentUsage).toHaveBeenCalledWith(expect.objectContaining({ group: 'provider', split: 'model' }))
+        expect(api.agentUsage).toHaveBeenCalledWith(expect.objectContaining({ group: 'kind' }))
+        expect(tile('Cost')).toBe('—')
+        expect(tile('Reported cost')).toBe('$0.40')
+        const stats = wrapper!.get('[data-testid="insights-agents-stats"]').text()
+        expect(stats).toContain('0 of 4 agent jobs (0%) priced')
+        expect(stats).toContain('1 of 4 agent jobs (25%) reported tokens')
+        expect(stats).toContain('1 job ran no agent')
+
+        const models = wrapper!
+            .get('[data-testid="insights-agents-cost-by-model"]')
+            .findAll('tbody tr')
+            .map((tr) => tr.text())
+        expect(models[0]).toContain('opus')
+        expect(models[0]).toContain('claude')
+        expect(models[0]).toContain('$1.50')
+        expect(models[1]).toContain('gpt-6.2-sol')
+        expect(models[1]).toContain('$0.40')
+        const rounds = wrapper!
+            .get('[data-testid="insights-agents-cost-by-round"]')
+            .findAll('tbody tr')
+            .map((tr) => tr.text())
+        expect(rounds[0]).toContain('Fix')
+        expect(rounds[1]).toContain('Review')
     })
 })

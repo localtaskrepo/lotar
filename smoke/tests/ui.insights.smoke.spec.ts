@@ -235,7 +235,14 @@ describe.concurrent('UI Insights (DEV-91)', () => {
                     expect(await tileValue(page, 'Cost')).toBe('$1.50');
                     expect(await tileValue(page, 'Failed')).toBe('50%');
                     expect(await tileValue(page, 'Cached input')).toBe('80%');
-                    await expect.poll(() => page.locator('.task-table').textContent()).toContain(done.id);
+                    await expect
+                        .poll(() => page.getByTestId('insights-agents-done-tickets').textContent())
+                        .toContain(done.id);
+                    // DEV-1465: cost per round, the list price from the saved prices (no model price configured).
+                    const rounds = page.getByTestId('insights-agents-cost-by-round');
+                    await expect.poll(() => rounds.textContent()).toContain('Fix');
+                    expect(await rounds.textContent()).toContain('$1.25');
+                    expect(await page.getByTestId('insights-agents-cost-by-model').textContent()).toContain('$1.50');
 
                     await page.goto(`${server.url}/task/${done.id}`);
                     await expect

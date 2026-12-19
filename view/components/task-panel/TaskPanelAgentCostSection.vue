@@ -6,7 +6,9 @@
   >
     <legend>Agent cost</legend>
     <p class="task-panel-agent-cost__total">
-      <strong data-testid="task-panel-agent-cost-total">{{ money(report.totals.list_price_cost_usd) }}</strong>
+      <strong data-testid="task-panel-agent-cost-total">{{
+        report.totals.priced_jobs ? money(report.totals.list_price_cost_usd) : '—'
+      }}</strong>
       <span class="muted">{{ jobsText(report) }}</span>
     </p>
     <ul v-if="report.rows.length > 1" class="task-panel-agent-cost__rounds" aria-label="Agent cost by round">

@@ -6,15 +6,22 @@
   <div class="stat-row" data-testid="insights-agents-stats">
     <StatTile
       label="Cost"
-      :value="money(totals.list_price_cost_usd)"
-      :caption="`${fmt(totals.priced_jobs)} of ${fmt(totals.jobs)} jobs priced`"
-      hint="At the list prices in the agent settings, for the jobs whose model has one"
+      :value="cost(totals)"
+      :caption="`List price · ${coverage(totals.priced_jobs)} priced`"
+      hint="At today's list prices in the agent settings, from each job's tokens, for the jobs whose model has one"
     />
-    <StatTile label="Jobs" :value="fmt(totals.jobs)" :caption="`On ${fmt(totals.tickets)} tickets`" />
+    <StatTile
+      label="Reported cost"
+      :value="reported(totals)"
+      :caption="`${coverage(totals.reported_cost_jobs)} reported one`"
+      hint="The cost the agent CLIs reported themselves (Claude Code does), not a list price"
+    />
+    <StatTile label="Jobs" :value="fmt(totals.jobs)" :caption="jobsCaption" />
     <StatTile
       label="Tokens in"
-      :value="compact(totals.input_tokens)"
-      :caption="`${compact(totals.output_tokens)} out · ${fmt(totals.metered_jobs)} of ${fmt(totals.jobs)} jobs reported tokens`"
+      :value="totals.metered_jobs ? compact(totals.input_tokens) : '—'"
+      :caption="`${compact(totals.output_tokens)} out · ${coverage(totals.metered_jobs)} reported tokens`"
+      hint="T3 Code jobs report no tokens; the sums cover the jobs that did"
     />
     <StatTile
       label="Cached input"
@@ -87,6 +94,22 @@
         <SeriesTable :labels="bucketLabels" :series="usageSeries" />
       </template>
     </ChartCard>
+    <ChartCard
+      title="Cost by provider and model"
+      subtitle="Jobs that ended in the period"
+      :empty="!modelRows.length"
+      data-testid="insights-agents-cost-by-model"
+    >
+      <TaskTable :rows="modelRows" :columns="COST_COLUMNS" :linked="false" row-label="Provider · model" />
+    </ChartCard>
+    <ChartCard
+      title="Cost by round"
+      subtitle="Jobs that ended in the period"
+      :empty="!roundRows.length"
+      data-testid="insights-agents-cost-by-round"
+    >
+      <TaskTable :rows="roundRows" :columns="COST_COLUMNS" :linked="false" row-label="Round" />
+    </ChartCard>
     <ChartCard title="Outcomes" subtitle="Jobs that ended in the period" :empty="!totals.jobs">
       <BarList :rows="outcomeRows" label="Agent jobs by outcome" />
     </ChartCard>
@@ -101,6 +124,7 @@
     <ChartCard
       class="span-2"
       title="Cost per done ticket"
+      data-testid="insights-agents-done-tickets"
       :subtitle="doneTicketSubtitle"
       :empty="!doneTickets.length"
       empty-text="No ticket done in the period had agent jobs."
@@ -144,6 +168,7 @@ const EMPTY: AgentUsageTotals = {
   merge_jobs: 0,
   rework_jobs: 0,
   tickets: 0,
+  agent_jobs: 0,
   metered_jobs: 0,
   input_tokens: 0,
   cached_input_tokens: 0,
@@ -151,6 +176,7 @@ const EMPTY: AgentUsageTotals = {
   output_tokens: 0,
   turns: 0,
   cost_usd: 0,
+  reported_cost_jobs: 0,
   list_price_cost_usd: 0,
   priced_jobs: 0,
   queued_secs: 0,
@@ -163,6 +189,15 @@ const money = (value: number) => moneyFormat.format(value)
 const compact = (value: number) => compactFormat.format(value)
 const rate = (part: number, whole: number) => (whole ? pct(part / whole) : '—')
 const jobCount = (count: number) => `${fmt(count)} ${count === 1 ? 'job' : 'jobs'}`
+/** The list-price cost, or "—" when no job had a price. */
+const cost = (row: AgentUsageTotals) => (row.priced_jobs ? money(row.list_price_cost_usd) : '—')
+/** The cost the agents reported, or "—" when none did. */
+const reported = (row: AgentUsageTotals) => (row.reported_cost_jobs ? money(row.cost_usd) : '—')
+/** "12 of 40 agent jobs (30%)": the share of jobs where an agent ran that a sum covers. */
+const coverage = (count: number) => {
+  const whole = totals.value.agent_jobs
+  return `${fmt(count)} of ${fmt(whole)} agent jobs${whole ? ` (${rate(count, whole)})` : ''}`
+}
 function hours(secs: number): string {
   if (secs < 3600) return `${fmt(secs / 60)}m`
   return secs < 48 * 3600 ? `${fmt(secs / 3600, 1)}h` : `${fmt(secs / 86400, 1)}d`
@@ -204,6 +239,8 @@ watch(project, (value) => {
 
 // -- Loading ---------------------------------------------------------------------------------
 const report = ref<AgentUsageReport | null>(null)
+const modelReport = ref<AgentUsageReport | null>(null)
+const roundReport = ref<AgentUsageReport | null>(null)
 const ticketReport = ref<AgentUsageReport | null>(null)
 const error = ref('')
 const loaded = ref(false)
@@ -211,22 +248,24 @@ let generation = 0
 
 async function load() {
   const current = ++generation
-  const scope = project.value || undefined
+  const period = {
+    project: project.value || undefined,
+    since: new Date(range.value.start).toISOString(),
+    until: new Date(range.value.end).toISOString(),
+  }
   try {
-    const [byDay, byTicket] = await Promise.all([
-      api.agentUsage({
-        group: 'day',
-        split: split.value === 'none' ? undefined : split.value,
-        project: scope,
-        since: new Date(range.value.start).toISOString(),
-        until: new Date(range.value.end).toISOString(),
-      }),
+    const [byDay, byModel, byRound, byTicket] = await Promise.all([
+      api.agentUsage({ group: 'day', split: split.value === 'none' ? undefined : split.value, ...period }),
+      api.agentUsage({ group: 'provider', split: 'model', ...period }),
+      api.agentUsage({ group: 'kind', ...period }),
       // All of each ticket's jobs, whenever they ran: a ticket done this period may have started earlier. Keyed by
       // current ID and not limited to the project: a moved ticket's jobs under an earlier ID count (DEV-183).
       api.agentUsage({ group: 'ticket' }),
     ])
     if (current !== generation) return
     report.value = byDay
+    modelReport.value = byModel
+    roundReport.value = byRound
     ticketReport.value = byTicket
     error.value = ''
   } catch (err) {
@@ -239,6 +278,52 @@ async function load() {
 watch([project, () => range.value.start, () => range.value.end, split], load, { immediate: true })
 
 const totals = computed(() => report.value?.totals ?? EMPTY)
+const jobsCaption = computed(() => {
+  const t = totals.value
+  const idle = t.jobs - t.agent_jobs
+  return `On ${fmt(t.tickets)} tickets${idle ? ` · ${jobCount(idle)} ran no agent` : ''}`
+})
+
+// -- Cost tables -----------------------------------------------------------------------------
+const COST_COLUMNS = [
+  { key: 'cost', label: 'List price', numeric: true },
+  { key: 'reported', label: 'Reported', numeric: true },
+  { key: 'jobs', label: 'Jobs', numeric: true },
+  { key: 'tokens', label: 'Tokens', numeric: true },
+]
+const ROUND_LABELS: Record<string, string> = {
+  fix: 'Fix',
+  review: 'Review',
+  merge: 'Merge',
+  triage: 'Triage',
+  other: 'Implement and other',
+}
+function costRow(id: string, title: string, row: AgentUsageRow, detail?: string): TaskTableRow {
+  return {
+    id,
+    title,
+    detail,
+    cells: {
+      cost: cost(row),
+      reported: reported(row),
+      jobs: fmt(row.jobs),
+      tokens: row.metered_jobs ? compact(row.input_tokens + row.output_tokens) : '—',
+    },
+  }
+}
+/** Most expensive first: list price, then reported cost, then jobs. */
+const byCost = (a: AgentUsageRow, b: AgentUsageRow) =>
+  b.list_price_cost_usd - a.list_price_cost_usd || b.cost_usd - a.cost_usd || b.jobs - a.jobs
+const modelRows = computed<TaskTableRow[]>(() =>
+  [...(modelReport.value?.rows ?? [])]
+    .sort(byCost)
+    .map((row) => costRow(`${row.key}/${row.split ?? ''}`, row.split ?? '(none)', row, row.key)),
+)
+const roundRows = computed<TaskTableRow[]>(() =>
+  [...(roundReport.value?.rows ?? [])]
+    .sort(byCost)
+    .map((row) => costRow(row.key, ROUND_LABELS[row.key] ?? row.key, row)),
+)
 
 // -- Over time ------------------------------------------------------------------------------
 /** The bucket a UTC day key ("2026-12-09") falls in; noon UTC is that date in every zone within 12 hours. */
@@ -318,7 +403,7 @@ const doneTicketRows = computed<TaskTableRow[]>(() =>
     id: task.id,
     title: task.title,
     cells: {
-      cost: usage.priced_jobs ? money(usage.list_price_cost_usd) : '—',
+      cost: cost(usage),
       jobs: fmt(usage.jobs),
       fixes: fmt(usage.rework_jobs),
     },

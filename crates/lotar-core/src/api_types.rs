@@ -787,6 +787,10 @@ pub struct AgentUsageTotals {
     pub rework_jobs: u64,
     /// Distinct tickets.
     pub tickets: u64,
+    /// Jobs where an agent ran: they reported a turn, tokens or a cost (DEV-1465). A merge that needed no agent
+    /// counts in `jobs` only.
+    #[serde(default)]
+    pub agent_jobs: u64,
     /// Jobs that reported token counts: the token sums cover only these (T3 Code jobs often report turns only).
     pub metered_jobs: u64,
     /// All input tokens, including cached ones and cache writes.
@@ -795,9 +799,12 @@ pub struct AgentUsageTotals {
     pub cache_write_tokens: u64,
     pub output_tokens: u64,
     pub turns: u64,
-    /// USD as the agents reported it.
+    /// USD as the agents reported it, of the `reported_cost_jobs` that reported one.
     pub cost_usd: f64,
-    /// USD at the configured list prices, of the `priced_jobs` that had one.
+    #[serde(default)]
+    pub reported_cost_jobs: u64,
+    /// USD at the configured list prices, of the `priced_jobs` that had one: today's prices from the job's tokens, else
+    /// the price saved when the job ended (DEV-1465).
     pub list_price_cost_usd: f64,
     pub priced_jobs: u64,
     /// Seconds jobs waited in the queue and ran.

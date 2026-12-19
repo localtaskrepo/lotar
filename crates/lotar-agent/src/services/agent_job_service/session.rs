@@ -595,10 +595,10 @@ impl TurnControl for harnessmux::Session {
 }
 
 /// A finished turn's token counts, with `input_tokens` the whole prompt, cache reads and writes included.
-/// Claude and Codex report uncached input apart from the cache buckets; other agents, such as Copilot,
-/// report the whole prompt as input already (DEV-1006).
+/// Claude, Codex and Antigravity report uncached input apart from the cache buckets (Antigravity: DEV-1465); other
+/// agents, such as Copilot, report the whole prompt as input already (DEV-1006).
 pub(super) fn turn_usage(agent: &str, usage: &harnessmux::Usage, cache_write_tokens: Option<u64>) -> crate::api_types::AgentJobUsage {
-    let disjoint = matches!(agent, "claude" | "codex");
+    let disjoint = matches!(agent, "claude" | "codex" | "antigravity");
     crate::api_types::AgentJobUsage {
         input_tokens: match (usage.input_tokens, usage.cached_input_tokens, cache_write_tokens) {
             (None, None, None) => None,

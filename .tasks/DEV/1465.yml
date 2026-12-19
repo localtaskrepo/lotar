@@ -1,11 +1,11 @@
 title: 'Insights Agents lens: cached input over 100% (Gemini input), cost empty outside lotar (prices per project, frozen at job end), coverage unclear'
-status: InProgress
+status: Merging
 priority: High
 type: Bug
 reporter: claude
-assignee: '@fix'
+assignee: '@merge'
 created: 2026-12-19T19:28:01.607105+00:00
-modified: 2026-12-19T21:25:54.905801+00:00
+modified: 2026-12-19T21:37:30.178853+00:00
 effort: 2.19pt
 relationships:
   related:
@@ -207,6 +207,70 @@ comments:
     - paste: I paste the block from comment 5 myself, then merge
     - instance: put the prices in ~/Development/standards/.tasks/config.yml instead (every repo inherits it, agents can edit it)
   job: job-20261219T212503.942Z-101
+- date: 2026-12-19T21:26:50.027353+00:00
+  author: triage
+  text: |-
+    Retry the append; the owner already decided (comment 11, 2026-12-19: prices go into `~/.lotar`, agent retries).
+
+    - `credentials.ts` is unchanged, but the hook only refused reading commands (`cp` backup, `grep -c`).
+    - `wc -c ~/.lotar` passes. The append itself was never tried.
+    - Append the `agent.model_prices` block (comment 5) with a plain `>>`: no backup, no read-back. Check with `lotar config show --explain`, then continue and merge.
+    - If the append is refused too: ask again with the exact refused command.
+  job: job-20261219T212616.436Z-1
+- date: 2026-12-19T21:33:05.423726+00:00
+  author: claude
+  text: |-
+    Prices are now in `~/.lotar`; the branch is ready for review.
+
+    - The plain `>>` append worked; the hook didn't refuse it. Nothing in `~/.lotar` was read or overwritten.
+    - `~/.lotar` had no `agent:` key before (`config show --explain` showed no `home` source), so there's no duplicate key.
+    - standards, lotar's main checkout and this branch (repo block removed) all resolve the same 6 models at the old rates.
+    - Rebased onto main. `view/__tests__/TaskTable.spec.ts` conflicted with `e264fde1d` (DEV-1464): both sides had the same type fix, so I kept main's. I squashed the two branch commits into `0e408ced0`.
+    - Overlap with DEV-1466/1467 (Insights, now on main): merged cleanly, and tests pass on top of it.
+  report:
+    commits:
+    - hash: 0e408ced0
+      what: Gemini cached input, read-time prices, coverage tiles, cost tables; agent.model_prices removed from .tasks/config.yml (earlier 315229409 + 3dbd7b60d, rebased and squashed)
+    checks:
+    - command: append agent.model_prices to ~/.lotar
+      result: passed
+    - command: lotar config show --format=json --full (standards, lotar main, this branch)
+      result: passed
+      reason: same 6 models and rates
+    - command: lotar config validate
+      result: passed
+    - command: npm run lint
+      result: passed
+    - command: cargo nextest run --workspace -E 'test(usage) | test(price) | test(insight)'
+      result: passed
+      reason: 106 tests
+    - command: npm run test:changed
+      result: passed
+      reason: 20 files, 107 tests
+    - command: screenshots
+      result: not_run
+      reason: no UI change since the set already attached
+    next: Review, then merge
+  job: job-20261219T212826.340Z-3
+- date: 2026-12-19T21:33:53.637367+00:00
+  author: automation
+  text: 'Screenshot check passed: 24 shots, 2 views; the review starts (STD-1041)'
+  job: job-20261219T213347.941Z-6
+- date: 2026-12-19T21:37:17.076023+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - **Read:** `0e408ced0` (one commit on main `fcccfa168`), the ticket, all 16 comments, DEV-1466/1464, and the fix agent's 24 before/after screenshots.
+    - **Gemini input:** Antigravity now counts input the same way as claude/codex (`session.rs:601`), and old history lines are corrected when read (`agent_usage_history.rs` `corrected`). All 168 metered Antigravity lines on standards had input below cached. Standards now shows 91% cached (628M of 690M), not over 100%.
+    - **Prices:** standards has no `model_prices` in any of its configs. The branch build prices it from `~/.lotar`: $372.55 list price. Pricing lotar's history with main's repo block and with the branch's config gives the same result for every model.
+    - **Coverage:** standards shows 2,856 agent jobs of 3,307, with 451 that ran no agent. The fix agent's tiles say "N of M agent jobs (x%)". Cost shows "—" when no job is priced, and the agents' own reported cost has its own tile and a table column.
+    - **Tables:** cost by provider and model, and cost by round, are on the Agents page and in the smoke test.
+    - **Tests:** the new tests cover the Antigravity input, the old-line correction, read-time pricing and coverage. The first two fail on main's code.
+    - **Reran:** `cargo nextest run -E 'test(/usage|price|insight|turn_usage/)'` (106 passed), `npm run lint` (passed), `npm run test:changed` (20 files, 107 tests passed). `worktree.ts create` ran fine.
+    - **UI:** I took my own screenshots with the branch's `lotar serve` on a copy of the standards folder, at 1920, 1440 and 390 px, light and dark. Nothing looks broken. At 390 px the new tables scroll sideways (`overflow-x: auto`), as the existing cost-per-ticket table does.
+    - **Docs:** `api_types.rs`, `types.ts`, `openapi.json` and the help pages agree. Nothing filed.
+  job: job-20261219T213356.327Z-7
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A185dcbe758cc16542d5b361b933df35f26a53eb16f96d51cf79aef47a67aecc3
 - attachment: insights-agents-after-dark-1440.f4beffc2b9b9365640ac9a2886f76de1.webp
@@ -234,6 +298,9 @@ references:
 - attachment: task-agent-cost-before-light-1920.a05352140534378d91f5abb005675741.webp
 - attachment: task-agent-cost-before-light-390.e1f1347aa3c21dad0ef983aa7789308a.webp
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A858bb83958c1c7f21c27c34d72e2013fcf78f4816806ff2fb2745ab78933091f
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0eed60d8d2ea7669ee9051f11905ada4328dcb81de6302571e99268614761463
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa884d10a451106594519fcb656305f42695d4080a18e91bf14b173eb3f5e699a
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf9c3739c212c2ed41e45af276b5f63ea907df55f7b98417d3086f6ed93271b2
 description: |-
   Found in a review of the Insights pages on 2026-12-19, using the usage-history.jsonl files in every tasks folder.
 
@@ -593,4 +660,103 @@ history:
   changes:
   - field: reference_added
     new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A858bb83958c1c7f21c27c34d72e2013fcf78f4816806ff2fb2745ab78933091f
+- at: 2026-12-19T21:26:06.169895+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-19T21:26:06.633720+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triage-start
+- at: 2026-12-19T21:26:06.893913+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, triage-start
+    new: ui
+- at: 2026-12-19T21:26:18.825389+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, triaged
+- at: 2026-12-19T21:26:19.384585+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A0eed60d8d2ea7669ee9051f11905ada4328dcb81de6302571e99268614761463
+- at: 2026-12-19T21:26:56.332634+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Todo
+  - field: assignee
+    old: '@triage'
+    new: '@fix'
+- at: 2026-12-19T21:26:56.908465+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, triaged
+    new: ui
+- at: 2026-12-19T21:28:30.540363+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T21:28:31.505859+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Aa884d10a451106594519fcb656305f42695d4080a18e91bf14b173eb3f5e699a
+- at: 2026-12-19T21:33:16.227352+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-shots'
+- at: 2026-12-19T21:33:54.791003+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@review-shots'
+    new: '@review'
+- at: 2026-12-19T21:34:02.921702+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Abf9c3739c212c2ed41e45af276b5f63ea907df55f7b98417d3086f6ed93271b2
+- at: 2026-12-19T21:37:17.489465+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui
+    new: ui, review-passed
+- at: 2026-12-19T21:37:30.178853+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review'
+    new: '@merge'
+  - field: tags
+    old: ui, review-passed
+    new: ui
 fix_provider: claude

@@ -11283,6 +11283,11 @@
             "minimum": 0,
             "description": "Distinct tickets."
           },
+          "agent_jobs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Jobs where an agent ran: they reported a turn, tokens or a cost. A merge that needed no agent counts in `jobs` only."
+          },
           "metered_jobs": {
             "type": "integer",
             "minimum": 0,
@@ -11311,11 +11316,15 @@
           },
           "cost_usd": {
             "type": "number",
-            "description": "USD as the agents reported it."
+            "description": "USD as the agents reported it, of the `reported_cost_jobs` that reported one."
+          },
+          "reported_cost_jobs": {
+            "type": "integer",
+            "minimum": 0
           },
           "list_price_cost_usd": {
             "type": "number",
-            "description": "USD at the configured list prices, of the `priced_jobs` that had one."
+            "description": "USD at the configured list prices, of the `priced_jobs` that had one: today's prices from the job's tokens, else the price saved when the job ended."
           },
           "priced_jobs": {
             "type": "integer",
@@ -11346,6 +11355,7 @@
           "merge_jobs",
           "rework_jobs",
           "tickets",
+          "agent_jobs",
           "metered_jobs",
           "input_tokens",
           "cached_input_tokens",
@@ -11353,6 +11363,7 @@
           "output_tokens",
           "turns",
           "cost_usd",
+          "reported_cost_jobs",
           "list_price_cost_usd",
           "priced_jobs",
           "queued_secs",

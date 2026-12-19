@@ -233,6 +233,7 @@ pub fn load(dir: &Path) -> Vec<UsageRecord> {
     let mut records: Vec<UsageRecord> = Vec::new();
     for line in BufReader::new(file).lines().map_while(Result::ok) {
         let Ok(record) = serde_json::from_str::<UsageRecord>(&line) else { continue };
+        let record = corrected(record);
         match by_job.get(&record.job_id) {
             Some(&index) => records[index] = record,
             None => {
@@ -242,6 +243,50 @@ pub fn load(dir: &Path) -> Vec<UsageRecord> {
         }
     }
     records
+}
+
+/// A line from before DEV-1465 corrected: Antigravity reported uncached input apart from the cache buckets, and
+/// lotar saved it as the whole prompt, so its cache reads exceeded its input. Lines where the input already holds
+/// the cache buckets (written since) stay as they are.
+fn corrected(mut record: UsageRecord) -> UsageRecord {
+    let cached = record.cached_input_tokens.unwrap_or(0).saturating_add(record.cache_write_tokens.unwrap_or(0));
+    if record.runner == "antigravity"
+        && let Some(input) = record.input_tokens.filter(|input| *input < cached)
+    {
+        record.input_tokens = Some(input.saturating_add(cached));
+    }
+    record
+}
+
+/// The model prices per project: each record's project config, the home config included (DEV-1465).
+pub type ModelPrices = BTreeMap<Option<String>, BTreeMap<String, crate::config::types::AgentModelPrice>>;
+
+/// The prices that apply to the projects of `records`. A project whose config doesn't load has none.
+pub fn model_prices(tasks_dir: &Path, records: &[UsageRecord]) -> ModelPrices {
+    let mut prices = ModelPrices::new();
+    for record in records {
+        if !prices.contains_key(&record.project) {
+            let config = crate::config::resolution::config_for_project(tasks_dir, record.project.as_deref());
+            prices.insert(record.project.clone(), config.map(|config| config.agent_model_prices).unwrap_or_default());
+        }
+    }
+    prices
+}
+
+/// Price the record at today's prices from its tokens (DEV-1465), so jobs that ended before a price was set count
+/// too: its model needs all four rates and the record its input and output (a missing cache bucket counts 0).
+/// Otherwise the price saved when the job ended stays; neither: unpriced.
+pub fn price(record: &mut UsageRecord, prices: &ModelPrices) {
+    let today = (|| {
+        let price = prices.get(&record.project)?.get(record.model.as_deref()?)?;
+        let read = record.cached_input_tokens.unwrap_or(0);
+        let written = record.cache_write_tokens.unwrap_or(0);
+        let input = record.input_tokens?.checked_sub(read)?.checked_sub(written)?;
+        price.cost(input, read, written, record.output_tokens?)
+    })();
+    if today.is_some() {
+        record.list_price_cost_usd = today;
+    }
 }
 
 /// What a report groups by.
@@ -521,9 +566,11 @@ impl Sum {
             "merge" => totals.merge_jobs += 1,
             _ => {}
         }
-        if record.input_tokens.is_some() || record.output_tokens.is_some() {
-            totals.metered_jobs += 1;
-        }
+        let metered = record.input_tokens.is_some() || record.output_tokens.is_some();
+        totals.metered_jobs += u64::from(metered);
+        // A job without a turn, tokens or cost ran no agent (a merge that needed none, a run that failed to start).
+        totals.agent_jobs += u64::from(metered || record.turns.is_some() || record.cost_usd.is_some());
+        totals.reported_cost_jobs += u64::from(record.cost_usd.is_some());
         totals.input_tokens += record.input_tokens.unwrap_or(0);
         totals.cached_input_tokens += record.cached_input_tokens.unwrap_or(0);
         totals.cache_write_tokens += record.cache_write_tokens.unwrap_or(0);
@@ -608,13 +655,18 @@ pub fn ticket_and_earlier_ids(tasks_dir: &Path, ticket: &str) -> Vec<String> {
     std::iter::once(ticket.to_string()).chain(earlier).collect()
 }
 
-/// The records of every logs folder the tasks folder's projects write to.
+/// The records of every logs folder the tasks folder's projects write to, priced at today's prices ([`price`]).
 pub fn records_in(tasks_dir: &Path) -> Vec<UsageRecord> {
     let root = tasks_dir.parent().map(Path::to_path_buf).unwrap_or_else(|| tasks_dir.to_path_buf());
-    crate::services::agent_job_service::job_log_dirs(tasks_dir)
+    let mut records: Vec<UsageRecord> = crate::services::agent_job_service::job_log_dirs(tasks_dir)
         .iter()
         .flat_map(|dir| load(&crate::services::agent_log_service::resolve_logs_dir(&root, dir)))
-        .collect()
+        .collect();
+    let prices = model_prices(tasks_dir, &records);
+    for record in &mut records {
+        price(record, &prices);
+    }
+    records
 }
 
 /// [`report`] over [`records_in`], with tickets under their current IDs and the folder's sprints and releases
@@ -898,6 +950,57 @@ mod tests {
 
         let unresolved = report(&records, &UsageQuery::new(UsageDimension::Ticket), same_id, &Memberships::default());
         assert_eq!(unresolved.totals.rework_jobs, 0, "without the move they are two tickets");
+    }
+
+    /// DEV-1465: Antigravity lines from before the fix held uncached input only; they read back with the cache.
+    #[test]
+    fn old_antigravity_lines_read_back_with_their_cached_input() {
+        let dir = tempfile::tempdir().unwrap();
+        let line = |job: &str, runner: &str, input: u64, cached: u64| {
+            let record = UsageRecord {
+                job_id: job.to_string(),
+                runner: runner.to_string(),
+                input_tokens: Some(input),
+                cached_input_tokens: Some(cached),
+                cache_write_tokens: Some(0),
+                output_tokens: Some(10),
+                ..record(job, "DEV-1", "2026-12-01T10:00:00Z", "review", "completed", None)
+            };
+            serde_json::to_string(&record).unwrap() + "\n"
+        };
+        let text = line("old", "antigravity", 70, 446) + &line("new", "antigravity", 516, 446) + &line("copilot", "copilot", 70, 446);
+        fs::write(dir.path().join(HISTORY_FILE), text).unwrap();
+        let inputs: Vec<(String, Option<u64>)> = load(dir.path()).into_iter().map(|record| (record.job_id, record.input_tokens)).collect();
+        assert_eq!(inputs, [("old".to_string(), Some(516)), ("new".to_string(), Some(516)), ("copilot".to_string(), Some(70))]);
+    }
+
+    /// DEV-1465: reports price jobs at today's prices from their tokens; the saved price counts where none applies.
+    #[test]
+    fn jobs_are_priced_at_todays_prices() {
+        let rate = crate::config::types::AgentModelPrice { input: Some(1.0), cache_read: Some(0.1), cache_write: Some(2.0), output: Some(10.0) };
+        let prices: ModelPrices = [(Some("DEV".to_string()), [("opus".to_string(), rate)].into_iter().collect())].into_iter().collect();
+        // 40 uncached + 60 cached in, 10 out: 40 × 1 + 60 × 0.1 + 10 × 10 = 146 per million.
+        let mut unpriced = record("j1", "DEV-1", "2026-12-01T10:00:00Z", "fix", "completed", None);
+        price(&mut unpriced, &prices);
+        assert!((unpriced.list_price_cost_usd.unwrap() - 0.000_146).abs() < 1e-12, "{unpriced:?}");
+        let mut saved = record("j2", "OPS-1", "2026-12-01T10:00:00Z", "fix", "completed", Some(0.5));
+        price(&mut saved, &prices);
+        assert_eq!(saved.list_price_cost_usd, Some(0.5), "no price in OPS: the saved one stays");
+        let mut no_tokens = UsageRecord { input_tokens: None, ..record("j3", "DEV-1", "2026-12-01T10:00:00Z", "fix", "completed", None) };
+        price(&mut no_tokens, &prices);
+        assert_eq!(no_tokens.list_price_cost_usd, None);
+    }
+
+    /// DEV-1465: jobs without a turn ran no agent; coverage counts over the jobs that did.
+    #[test]
+    fn coverage_counts_jobs_where_an_agent_ran() {
+        let mut merge = record("merge", "DEV-1", "2026-12-01T10:00:00Z", "merge", "completed", None);
+        (merge.input_tokens, merge.cached_input_tokens, merge.output_tokens) = (None, None, None);
+        let mut t3 = merge.clone();
+        (t3.job_id, t3.round_kind, t3.turns) = ("t3".to_string(), "fix".to_string(), Some(2));
+        let claude = UsageRecord { cost_usd: Some(0.25), ..record("claude", "DEV-1", "2026-12-01T10:00:00Z", "review", "completed", None) };
+        let totals = report(&[merge, t3, claude], &UsageQuery::new(UsageDimension::Kind), same_id, &Memberships::default()).totals;
+        assert_eq!((totals.jobs, totals.agent_jobs, totals.metered_jobs, totals.reported_cost_jobs, totals.cost_usd), (3, 2, 1, 1, 0.25));
     }
 
     /// DEV-1297: a job counts toward its ticket's sprint that had started when it ended, and its ticket's release.

@@ -418,7 +418,9 @@ impl AgentHandler {
         if let Some(split) = &report.split {
             header.push(split.to_uppercase());
         }
-        header.extend(["JOBS", "FAILED", "TOKENS IN", "CACHED", "OUT", "LIST PRICE"].map(str::to_string));
+        header.extend(["JOBS", "FAILED", "TOKENS IN", "CACHED", "OUT", "LIST PRICE", "REPORTED"].map(str::to_string));
+        // "-" where no job had a price or reported a cost, not $0.00 (DEV-1465).
+        let money = |jobs: u64, usd: f64| if jobs == 0 { "-".to_string() } else { format!("${usd:.2}") };
         let cells = |key: &str, split: Option<&str>, totals: &crate::api_types::AgentUsageTotals| {
             let mut row = vec![key.to_string()];
             if report.split.is_some() {
@@ -430,7 +432,8 @@ impl AgentHandler {
                 totals.input_tokens.to_string(),
                 totals.cached_input_tokens.to_string(),
                 totals.output_tokens.to_string(),
-                format!("${:.2}", totals.list_price_cost_usd),
+                money(totals.priced_jobs, totals.list_price_cost_usd),
+                money(totals.reported_cost_jobs, totals.cost_usd),
             ]);
             row
         };

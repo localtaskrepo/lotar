@@ -1,14 +1,57 @@
 title: 'Agents page: finished runs per hour over 24 h per profile, merges first'
-status: Todo
+status: HelpNeeded
 priority: Medium
 type: Feature
 reporter: claude
+assignee: mallox
 created: 2026-12-19T21:24:31.743518+00:00
-modified: 2026-12-19T21:24:45.713757+00:00
+modified: 2026-12-19T21:30:28.346279+00:00
 effort: 3.88pt
 relationships:
   related:
   - staff:STAF-155
+comments:
+- date: 2026-12-19T21:29:56.115092+00:00
+  author: claude
+  text: |-
+    Mockup ready: a "Last 24 hours" card at the top of the Agents page. Waiting for your OK before I build it.
+
+    ![agents-mockup-light-1440](attachment:agents-mockup-light-1440.b1607210509576ffed20e609e507a375.png)
+    ![agents-mockup-light-390](attachment:agents-mockup-light-390.70f07edab2d56d66f917ce2d0a8d6d9d.png)
+    Dark: `agents-mockup-dark-1440`, `agents-mockup-dark-390` (attached).
+
+    - One row per profile, `@merge` first: 24 bars (oldest left) and "N in the last hour, M in 24 h".
+    - Below: failed runs in 24 h (linked to the job) and "N merges wait" from the queue.
+    - Warning line when merge did < 2 in the last hour while merges wait.
+    - Data caveat: `runs_per_hour` counts every run by the hour it was queued (finished, failed, cancelled and still running), not finished runs by end hour. The mockup labels it "runs per hour". Counting finished runs by end hour needs a backend change, and changes what `/api/status` means for the staff page.
+    - "Done when" now lists each case (order, warning, empty, failed load).
+  job: job-20261219T212706.788Z-105
+- date: 2026-12-19T21:29:56.867087+00:00
+  author: claude
+  text: |-
+    Agents page 'Last 24 hours' card (mockup attached): build it as shown?
+
+    Options:
+    - a: Yes, runs by queued hour (today's /api/status data) (recommended)
+    - b: Yes, but count finished runs by end hour (backend change)
+    - c: Change the layout first (say what in the thread)
+  question:
+    options:
+    - key: a
+      label: Yes, runs by queued hour (today's /api/status data)
+    - key: b
+      label: Yes, but count finished runs by end hour (backend change)
+    - key: c
+      label: Change the layout first (say what in the thread)
+    recommended: a
+  job: job-20261219T212706.788Z-105
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73122eee5ad58604e56867c0111dbdfbc728a525debd1d8d70365017373949a0
+- attachment: agents-mockup-dark-1440.0eb3d65e112433d505565ff90e43631a.png
+- attachment: agents-mockup-dark-390.870f093598d219c467bce1b1c7457c34.png
+- attachment: agents-mockup-light-1440.b1607210509576ffed20e609e507a375.png
+- attachment: agents-mockup-light-390.70f07edab2d56d66f917ce2d0a8d6d9d.png
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32e33c5d673413c2c22413c747390d7c313292064ce70f83451004e6e5fffb41
 description: |-
   The staff status page charts merges per hour for the last 24 hours (staff src/health.rs, `merges`): the owner's quickest sign that work flows. lotar's `/api/status` already has `runs_per_hour` per profile, but the web UI has no chart.
 
@@ -20,11 +63,19 @@ description: |-
   - Slow: the merge profile under 2 an hour while merges wait shows a warning.
 
   ## Done when
-  - [ ] The chart is on the Agents page, from the same data as `/api/status` `runs_per_hour`.
-  - [ ] Before and after screenshots at 390 px and on desktop (skill ui-review). Show a mockup first and wait for the OK.
+  - [ ] The owner OKs the mockup (attachments `agents-mockup-*`) before any code.
+  - [ ] A "Last 24 hours" card on the Agents page shows one row per profile with runs in the window: `@merge` first, then the others by 24 h count; each row has 24 bars (oldest left, newest right) and "N in the last hour, M in 24 h", from the same data as `/api/status` `jobs_24h.profiles[].runs_per_hour`.
+  - [ ] Below the rows: failed runs in 24 h, each linked to its job, and the number of queued merge entries ("N merges wait").
+  - [ ] Warning, in text with an icon, not colour alone: merge runs in the last hour < 2 and at least one merge waits. No merge profile or nothing waiting: no warning.
+  - [ ] No runs in 24 h: one line "No runs in the last 24 hours", not empty bars. The status request fails: the card shows the error with a retry; the rest of the page still works.
+  - [ ] The card refreshes with the page's reload and its live updates.
+  - [ ] Smoke test covers rows, order, warning and empty state; `npm run lint` and `npm run test:changed` pass.
+  - [ ] Before and after screenshots, light and dark, at 1920, 1440 and 390 px (skill ui-review); no sideways scroll at 390 px.
 tags:
 - ui
 - agent
+- spare
+- triaged
 history:
 - at: 2026-12-19T21:24:32.435393+00:00
   actor: claude
@@ -36,3 +87,92 @@ history:
   changes:
   - field: relationships
     new: 'added: {"related":["staff:STAF-155"]}'
+- at: 2026-12-19T21:27:06.516663+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent
+    new: ui, agent, spare
+- at: 2026-12-19T21:27:06.631757+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T21:28:17.521593+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T21:28:18.512404+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A73122eee5ad58604e56867c0111dbdfbc728a525debd1d8d70365017373949a0
+- at: 2026-12-19T21:29:41.136407+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-mockup-dark-1440.0eb3d65e112433d505565ff90e43631a.png
+- at: 2026-12-19T21:29:41.263211+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-mockup-dark-390.870f093598d219c467bce1b1c7457c34.png
+- at: 2026-12-19T21:29:41.379921+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-mockup-light-1440.b1607210509576ffed20e609e507a375.png
+- at: 2026-12-19T21:29:41.489332+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: attachment:agents-mockup-light-390.70f07edab2d56d66f917ce2d0a8d6d9d.png
+- at: 2026-12-19T21:29:55.970113+00:00
+  actor: claude
+  changes:
+  - field: description
+    new: +8 -2 lines
+- at: 2026-12-19T21:30:10.477665+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: HelpNeeded
+  - field: assignee
+    old: '@fix'
+    new: mallox
+- at: 2026-12-19T21:30:10.991982+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, triage-start
+- at: 2026-12-19T21:30:11.276565+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: ui, agent, spare, triage-start
+    new: ui, agent, spare
+- at: 2026-12-19T21:30:17.412466+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: ui, agent, spare
+    new: ui, agent, spare, triaged
+- at: 2026-12-19T21:30:18.015273+00:00
+  actor: claude
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A32e33c5d673413c2c22413c747390d7c313292064ce70f83451004e6e5fffb41
+- at: 2026-12-19T21:30:28.346279+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: '@triage'
+    new: mallox
+fix_provider: claude
