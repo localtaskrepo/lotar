@@ -6,6 +6,12 @@
       :value="fmt(stats.completed)"
       :delta="delta(stats.completed, prevStats.completed, 'up')"
     />
+    <StatTile
+      label="Won't do"
+      :value="fmt(stats.wont_do)"
+      caption="Closed undone, not counted as completed"
+      hint="Closed as WontDo, Won't fix, Cancelled, Rejected or Declined in the period"
+    />
     <StatTile label="Created" :value="fmt(stats.created)" :delta="delta(stats.created, prevStats.created, null)" />
     <StatTile
       label="Median lead time"

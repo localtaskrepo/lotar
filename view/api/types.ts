@@ -755,21 +755,28 @@ export interface InsightsOpenTask {
     effort?: string
     /** Absent when empty. */
     tags?: string[]
-    /** Work in progress only: its first move into a status that is neither the starting one nor done. */
+    /** Work in progress only (now in an active status): its first move into an active status, or its creation. */
     started_at?: number
+    /** In a waiting status (Blocked, HelpNeeded: a word starting with block, help or wait); absent when false. */
+    waiting?: boolean
 }
 
 export interface InsightsCompletedTask {
     id: string
     title: string
     assignee?: string
+    /** Who made the last move into done, from history. */
+    closed_by?: string
     done_at: number
     cycle_days?: number
 }
 
 export interface InsightsPeriodStats {
     created: number
+    /** Closed in a done status other than a won't-do one. */
     completed: number
+    /** Closed as won't do (WontDo, Won't fix, Cancelled, Rejected, Declined); not in `completed` or any duration. */
+    wont_do: number
     lead_p50: number | null
     cycle_p50: number | null
     /** From 5 completed tasks on. */
@@ -799,6 +806,9 @@ export interface InsightsGroup {
     cycle_p50: number | null
 }
 
+/** Only `human` counts as a person; `queue` is an `@` assignee. */
+export type InsightsActorKind = 'human' | 'agent' | 'automation' | 'queue'
+
 export interface InsightsCount {
     key: string
     count: number
@@ -827,12 +837,18 @@ export interface InsightsResponse {
     completed_by: {
         task_type: InsightsGroup[]
         priority: InsightsGroup[]
+        /** By current assignee. */
         assignee: InsightsGroup[]
         project: InsightsGroup[]
+        /** By who made the last move into done. */
+        closer: InsightsGroup[]
     }
+    /** `days`: average over the completed tasks that passed through the status; `share`: of all completed. */
     time_in_status: Array<{ status: string; days: number; share: number }>
     /** History entries and comments per actor in `range`; `""` for none. */
     activity: InsightsCount[]
+    /** What each named actor, closer and assignee is; a name not listed is a person. */
+    actor_kinds: Record<string, InsightsActorKind>
 }
 
 export interface SprintBacklogItem {

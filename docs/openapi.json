@@ -11479,7 +11479,11 @@
           },
           "started_at": {
             "type": "integer",
-            "description": "Work in progress only (started and not moved back to the starting status): its first move into a status that is neither the starting one nor done, epoch ms."
+            "description": "Work in progress only (now in an active status: not the starting one, not waiting, not done): its first move into an active status, or its creation when created in one, epoch ms."
+          },
+          "waiting": {
+            "type": "boolean",
+            "description": "In a waiting status: a word of its name starts with block, help or wait (Blocked, HelpNeeded). Absent when false."
           }
         },
         "required": [
@@ -11503,6 +11507,10 @@
           "assignee": {
             "type": "string"
           },
+          "closed_by": {
+            "type": "string",
+            "description": "Who made the last move into done, from history; absent when created done or the actor is unknown."
+          },
           "done_at": {
             "type": "integer"
           },
@@ -11524,7 +11532,12 @@
             "type": "integer"
           },
           "completed": {
-            "type": "integer"
+            "type": "integer",
+            "description": "Closed in a done status that isn't a won't-do one (WontDo, Won't fix, Cancelled, Rejected, Declined)."
+          },
+          "wont_do": {
+            "type": "integer",
+            "description": "Closed as won't do; not part of completed or any duration."
           },
           "lead_p50": {
             "type": [
@@ -11572,6 +11585,7 @@
         "required": [
           "created",
           "completed",
+          "wont_do",
           "lead_p50",
           "cycle_p50",
           "cycle_p85",
@@ -11689,13 +11703,21 @@
             "items": {
               "$ref": "#/components/schemas/InsightsGroup"
             }
+          },
+          "closer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InsightsGroup"
+            },
+            "description": "By who made the last move into done (closed_by); an empty key for unknown."
           }
         },
         "required": [
           "task_type",
           "priority",
           "assignee",
-          "project"
+          "project",
+          "closer"
         ]
       },
       "InsightsStatusTime": {
@@ -11705,7 +11727,8 @@
             "type": "string"
           },
           "days": {
-            "type": "number"
+            "type": "number",
+            "description": "Average days in the status over the completed tasks that passed through it."
           },
           "share": {
             "type": "number",
@@ -11716,6 +11739,16 @@
           "status",
           "days",
           "share"
+        ]
+      },
+      "InsightsActorKind": {
+        "description": "Who an actor or assignee is: human; agent (an agent runner or configured agent profile); automation (automation rules, lotar); queue (an @ assignee).",
+        "type": "string",
+        "enum": [
+          "human",
+          "agent",
+          "automation",
+          "queue"
         ]
       },
       "InsightsCount": {
@@ -11819,6 +11852,13 @@
               "$ref": "#/components/schemas/InsightsCount"
             },
             "description": "History entries and comments per actor in range."
+          },
+          "actor_kinds": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/InsightsActorKind"
+            },
+            "description": "What each named actor, closer and assignee in this answer is; only human counts as a person."
           }
         },
         "required": [
@@ -11836,7 +11876,8 @@
           "cycle_histogram",
           "completed_by",
           "time_in_status",
-          "activity"
+          "activity",
+          "actor_kinds"
         ]
       },
       "EnvelopeInsightsResponse": {

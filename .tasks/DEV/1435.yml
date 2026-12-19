@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-17T18:43:58.069114+00:00
-modified: 2026-12-19T20:46:41.273049+00:00
+modified: 2026-12-19T20:47:08.936373+00:00
 effort: 2.22pt
 relationships:
   depends_on:
@@ -113,6 +113,31 @@ comments:
       result: passed
       reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50536360477, on `d1af194b3c56` before a clean rebase'
     next: The merge agent takes over in a new session
+- date: 2026-12-19T20:47:02.685236+00:00
+  author: claude
+  text: |-
+    Merged and pushed: `main` is at `a4655c768` on origin.
+
+    - LoTaR had fast-forwarded `main` and amended `.tasks`; it stopped only because `.tasks/DEV/1415.yml` and `1435.yml` were modified again.
+    - Amended those ticket files into the merged commit (`87611e2a4` → `a4655c768`) and ran `git push` (`7d22ebc6e..a4655c768`); the main checkout is clean.
+    - No rule or config files changed: `lotar trust` not needed.
+    - Checks: CI run 50536360477 passed; no new run after the clean rebase.
+    - The follow-up (check on the next DEV-1410 promotion run) is already tracked in DEV-1410: no new ticket.
+  report:
+    commits:
+    - hash: a4655c768
+      what: soak check reads the lotar service PID from launchd (net.pyxzl.lotar.standards), release guide in step
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50536360477 on d1af194b3c56; clean rebase to 68e13ec97, landed without a new run
+    - command: npm run -s test:agent
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50536360477 on d1af194b3c56; clean rebase to 68e13ec97
+    - command: npm run -s smoke
+      result: passed
+      reason: CI https://github.com/localtaskrepo/lotar/actions/runs/50536360477 on d1af194b3c56; clean rebase to 68e13ec97
+  job: job-20261219T203217.789Z-5
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A78d5470b4dbee84176acbc1f483e01aacc989b500c7aaa6bbd4b4e1661ce8610
 description: |-
@@ -131,7 +156,7 @@ description: |-
 tags:
 - spare
 - small-diff
-- job-paused
+- live-pending
 history:
 - at: 2026-12-17T18:43:58.473728+00:00
   actor: claude
@@ -257,4 +282,10 @@ history:
   - field: tags
     old: spare, small-diff, job-paused, review-passed
     new: spare, small-diff, job-paused
+- at: 2026-12-19T20:47:08.936373+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: spare, small-diff, job-paused
+    new: spare, small-diff, live-pending
 fix_provider: claude

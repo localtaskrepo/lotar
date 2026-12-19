@@ -1,6 +1,6 @@
 use super::*;
 use crate::services::insights::{InsightsPeriod, compute, projects_of};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub(super) fn register(api_server: &mut ApiServer) {
     // GET /api/insights: the Insights page's numbers (DEV-1364). Takes the /api/tasks/list filters plus `period`
@@ -28,17 +28,19 @@ pub(super) fn register(api_server: &mut ApiServer) {
         let tasks: Vec<_> = try_response!(super::tasks::query_tasks(&params, &resolver)).into_iter().map(|(_, task)| task).collect();
         // Each matched project's first configured status, from the folder that owns it in a hub.
         let hub = super::hub::unscoped();
-        let configured_initial: HashMap<String, String> = projects_of(&tasks)
-            .into_iter()
-            .filter_map(|prefix| {
-                let root = hub.as_ref().and_then(|hub| hub.project_owner(&prefix)).unwrap_or(&resolver.path);
-                let config = crate::config::resolution::config_for_project(root, Some(&prefix)).ok()?;
-                let first = config.issue_states.values.first()?.as_str().to_string();
-                Some((prefix, first))
-            })
-            .collect();
+        // Agent runners and every matched project's agent profiles tell agents from people (DEV-1466).
+        let mut agents: HashSet<String> = crate::config::operations::AGENT_RUNNERS.iter().map(|runner| runner.to_string()).collect();
+        let mut configured_initial: HashMap<String, String> = HashMap::new();
+        for prefix in projects_of(&tasks) {
+            let root = hub.as_ref().and_then(|hub| hub.project_owner(&prefix)).unwrap_or(&resolver.path);
+            let Ok(config) = crate::config::resolution::config_for_project(root, Some(&prefix)) else { continue };
+            agents.extend(config.agent_profiles.keys().map(|name| name.to_lowercase()));
+            if let Some(first) = config.issue_states.values.first() {
+                configured_initial.insert(prefix, first.as_str().to_string());
+            }
+        }
         let now = jiff::Timestamp::now().as_millisecond();
-        let answer = compute(&tasks, &period, &tz, now, &configured_initial);
+        let answer = compute(&tasks, &period, &tz, now, &configured_initial, &agents);
         ok_json(200, json!({"data": answer}))
     });
 }

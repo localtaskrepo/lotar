@@ -3248,10 +3248,26 @@ pub struct InsightsResponse {
     pub cycle_histogram: Vec<usize>,
     /// Tasks completed in `range` by type, priority, assignee and project; `""` stands for none.
     pub completed_by: InsightsCompletedBy,
-    /// Average days per task completed in `range` in each status before done.
+    /// Average days in each status before done, over the tasks completed in `range` that passed through it.
     pub time_in_status: Vec<InsightsStatusTime>,
     /// History entries and comments per actor in `range`; `""` for none.
     pub activity: Vec<InsightsCount>,
+    /// What each named actor, closer and assignee in this answer is (DEV-1466); people are `human`.
+    #[serde(default)]
+    pub actor_kinds: std::collections::BTreeMap<String, InsightsActorKind>,
+}
+
+/// Who an actor or assignee is (DEV-1466): only `human` counts as a person.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum InsightsActorKind {
+    Human,
+    /// An agent runner (claude, codex, ...) or a configured agent profile (triage, ...).
+    Agent,
+    /// LoTaR's automation rules and LoTaR itself.
+    Automation,
+    /// An `@` assignee: an agent queue.
+    Queue,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -3288,10 +3304,14 @@ pub struct InsightsOpenTask {
     pub effort: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub tags: Vec<String>,
-    /// For work in progress (started and not moved back to the starting status): its first move into a status that
-    /// is neither the starting one nor done. None for work not in progress.
+    /// For work in progress (now in an active status: not the starting one, not waiting, not done): its first move
+    /// into an active status, or its creation when created in one. None for work not in progress.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub started_at: Option<i64>,
+    /// In a waiting status (a word of its name starts with block, help or wait: Blocked, HelpNeeded); neither in
+    /// progress nor waiting to start (DEV-1466).
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub waiting: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -3300,6 +3320,9 @@ pub struct InsightsCompletedTask {
     pub title: String,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub assignee: Option<String>,
+    /// Who made the last move into done, from history; none when it was created done or the actor is unknown.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub closed_by: Option<String>,
     pub done_at: i64,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub cycle_days: Option<f64>,
@@ -3309,7 +3332,11 @@ pub struct InsightsCompletedTask {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct InsightsPeriodStats {
     pub created: usize,
+    /// Closed in a done status that isn't a won't-do one (WontDo, Won't fix, Cancelled, Rejected, Declined).
     pub completed: usize,
+    /// Closed as won't do; not part of `completed` or any duration (DEV-1466).
+    #[serde(default)]
+    pub wont_do: usize,
     /// Median days from creation to done.
     pub lead_p50: Option<f64>,
     /// Median days from start of work to done.
@@ -3343,8 +3370,12 @@ pub struct InsightsSeries {
 pub struct InsightsCompletedBy {
     pub task_type: Vec<InsightsGroup>,
     pub priority: Vec<InsightsGroup>,
+    /// By current assignee.
     pub assignee: Vec<InsightsGroup>,
     pub project: Vec<InsightsGroup>,
+    /// By who made the last move into done (`closed_by`); `""` for unknown (DEV-1466).
+    #[serde(default)]
+    pub closer: Vec<InsightsGroup>,
 }
 
 /// One group of completed tasks, largest first (ties by key).
@@ -3361,6 +3392,7 @@ pub struct InsightsGroup {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct InsightsStatusTime {
     pub status: String,
+    /// Average days in the status over the completed tasks that passed through it.
     pub days: f64,
     /// Share of the completed tasks that passed through the status.
     pub share: f64,

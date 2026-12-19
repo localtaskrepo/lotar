@@ -80,6 +80,7 @@ function stats(overrides: Partial<InsightsPeriodStats> = {}): InsightsPeriodStat
     return {
         created: 0,
         completed: 0,
+        wont_do: 0,
         lead_p50: null,
         cycle_p50: null,
         cycle_p85: null,
@@ -143,9 +144,10 @@ function answer(overrides: Partial<InsightsResponse> = {}): InsightsResponse {
             open_bugs: zeros,
         },
         cycle_histogram: [0, 0, 0, 0, 0, 0, 0],
-        completed_by: { task_type: [], priority: [], assignee: [], project: [] },
+        completed_by: { task_type: [], priority: [], assignee: [], project: [], closer: [] },
         time_in_status: [],
         activity: [],
+        actor_kinds: {},
         ...overrides,
     }
 }
@@ -347,6 +349,64 @@ describe('ProjectInsights', () => {
         expect(tile('Lead time (median)')).toBe('6d')
     })
 
+    it('keeps waiting work out of In progress and counts it apart (DEV-1466)', async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                total: 3,
+                open: [
+                    open('A-1', { status: 'Doing', started_at: Date.parse(iso(-3)) }),
+                    open('A-2', { status: 'Blocked', waiting: true }),
+                    open('A-3', { status: 'HelpNeeded', waiting: true }),
+                ],
+            }),
+        )
+        await mountInsights()
+        await openLens('delivery')
+        expect(tile('In progress')).toBe('1')
+        expect(tile('Waiting')).toBe('2')
+        const waitingTile = wrapper!.findAll('.stat-tile').find((el) => el.text().includes('Waiting'))!
+        await waitingTile.trigger('click')
+        expect(routerPush).toHaveBeenCalledWith({ path: '/', query: { status: 'Blocked,HelpNeeded' } })
+    })
+
+    it("shows won't-do closures apart from completed work (DEV-1466)", async () => {
+        api.insights.mockResolvedValue(answer({ current: stats({ completed: 2, wont_do: 3 }) }))
+        await mountInsights()
+        expect(tile('Completed')).toBe('2')
+        expect(tile("Won't do")).toBe('3')
+    })
+
+    it('credits completions to who made the done move and keeps agents out of people counts (DEV-1466)', async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                total: 5,
+                open: [open('A-1', { assignee: 'ana' }), open('A-2', { assignee: '@triage' })],
+                completed: [
+                    done('A-3', { assignee: 'ben', closed_by: 'ana' }),
+                    done('A-4', { assignee: 'ana', closed_by: 'claude' }),
+                    done('A-5', { assignee: 'ana' }),
+                ],
+                activity: [
+                    { key: 'ana', count: 4 },
+                    { key: 'claude', count: 9 },
+                ],
+                actor_kinds: { ana: 'human', ben: 'human', claude: 'agent', '@triage': 'queue' },
+            }),
+        )
+        await mountInsights()
+        await openLens('team')
+        expect(tile('People with open work')).toBe('1')
+        expect(tile('Active contributors')).toBe('1')
+        const rows = wrapper!.findAll('.people-table tbody tr').map((row) => row.findAll('td').map((td) => td.text()))
+        // Person, Open, In progress, Waiting, Overdue, Completed, ...: people first, then the agent and the queue;
+        // ben is assigned A-3 but ana closed it, and nobody gets A-5, whose closer is unknown.
+        expect(rows[0]![0]).toBe('ana')
+        const others = rows.slice(1).map((row) => row[0] ?? '')
+        expect(others.sort((a, b) => a.localeCompare(b))).toEqual(['@triageQueue', 'claudeAgent'])
+        expect(rows[0]!.slice(1, 6)).toEqual(['1', '0', '0', '0', '1'])
+        expect(rows.find((row) => row[0] === 'claudeAgent')!.slice(1, 6)).toEqual(['0', '0', '0', '0', '1'])
+    })
+
     it('shows the signed-in person their own work', async () => {
         api.insights.mockResolvedValue(
             answer({
@@ -511,6 +571,7 @@ describe('ProjectInsights', () => {
                     priority: [],
                     assignee: [],
                     project: [],
+                    closer: [],
                 },
             }),
         )

@@ -5,7 +5,14 @@
       :value="fmt(throughputPerUnit, 1)"
       :delta="delta(throughputPerUnit, throughputPerUnitPrev, 'up', 1)"
     />
-    <StatTile label="In progress" :value="fmt(wip.length)" caption="Started and not done" />
+    <StatTile label="In progress" :value="fmt(wip.length)" caption="Started, not waiting, not done" />
+    <StatTile
+      label="Waiting"
+      :value="fmt(waiting.length)"
+      caption="Blocked or waiting for an answer"
+      clickable
+      @select="openWaiting"
+    />
     <StatTile
       label="Cycle time (median)"
       :value="formatDays(cycleP50)"
@@ -65,7 +72,7 @@
     </ChartCard>
     <ChartCard
       title="Time in status"
-      subtitle="Average days per task completed in the period"
+      subtitle="Average days, over the completed tasks that passed through each status"
       :empty="!statusTimes.length"
     >
       <BarList :rows="statusTimes" label="Average time in status" />
@@ -111,6 +118,8 @@ const {
   prevStats,
   series,
   wip,
+  waiting,
+  openTasks,
   startedDays,
   delta,
   durationDelta,
@@ -133,12 +142,13 @@ const throughputPerUnitPrev = computed(() =>
 )
 
 // -- Throughput split ("what did we spend capacity on?") ----------------------------
-type SplitKey = 'none' | 'type' | 'priority' | 'assignee' | 'project'
+type SplitKey = 'none' | 'type' | 'priority' | 'closer' | 'assignee' | 'project'
 const SPLIT_OPTIONS: Array<{ value: SplitKey; label: string }> = [
   { value: 'none', label: 'Nothing' },
   { value: 'type', label: 'Type' },
   { value: 'priority', label: 'Priority' },
-  { value: 'assignee', label: 'Assignee' },
+  { value: 'closer', label: 'Completed by' },
+  { value: 'assignee', label: 'Current assignee' },
   { value: 'project', label: 'Project' },
 ]
 const throughputSplit = ref<SplitKey>('none')
@@ -154,7 +164,7 @@ const throughputSeries = computed<ColumnSeries[]>(() => {
   // The four largest groups keep their own colour; the rest fold into Other.
   const groups = splitGroups(key)
   const top = groups.slice(0, groups.length > 4 ? 3 : 4)
-  const blank = key === 'assignee' ? 'Unassigned' : '(none)'
+  const blank = key === 'assignee' ? 'Unassigned' : key === 'closer' ? '(unknown)' : '(none)'
   const result: ColumnSeries[] = top.map((group) => ({ label: group.key || blank, values: group.series }))
   const rest = groups.slice(top.length)
   if (rest.length) {
@@ -165,6 +175,12 @@ const throughputSeries = computed<ColumnSeries[]>(() => {
   }
   return result
 })
+
+/** The Tasks list with the waiting statuses among the open ones. */
+function openWaiting() {
+  const statuses = [...new Set(waiting.value.map((task) => task.status))]
+  openTasks(statuses.length ? { status: statuses.join(',') } : {}, true)
+}
 
 // -- Where time goes -----------------------------------------------------------------
 const statusTimes = computed<BarRow[]>(() =>

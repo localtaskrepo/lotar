@@ -3,9 +3,10 @@
 //! (5 MB on standards) and compute this in the browser; the rules here are the ones it used.
 
 use crate::api_types::{
-    InsightsBucket, InsightsCompletedBy, InsightsCompletedTask, InsightsCount, InsightsGroup, InsightsOpenTask, InsightsPeriodStats, InsightsRange,
-    InsightsResponse, InsightsSeries, InsightsStatusTime, TaskDTO,
+    InsightsActorKind, InsightsBucket, InsightsCompletedBy, InsightsCompletedTask, InsightsCount, InsightsGroup, InsightsOpenTask, InsightsPeriodStats,
+    InsightsRange, InsightsResponse, InsightsSeries, InsightsStatusTime, TaskDTO,
 };
+use crate::services::epic::is_wont_do;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
@@ -66,6 +67,57 @@ pub fn status_key(value: &str) -> String {
     value.chars().filter(|c| !c.is_whitespace() && *c != '_' && *c != '-').flat_map(char::to_lowercase).collect()
 }
 
+/// A status name's words, lower case: CamelCase (also `QAReview`), spaces, `_` and `-` split it; `'` is dropped.
+/// The same split as view/utils/statusKind.ts.
+fn status_words(status: &str) -> Vec<String> {
+    let chars: Vec<char> = status.chars().filter(|c| *c != '\'').collect();
+    let mut words = Vec::new();
+    let mut word = String::new();
+    for (index, &c) in chars.iter().enumerate() {
+        if !c.is_alphanumeric() {
+            if !word.is_empty() {
+                words.push(std::mem::take(&mut word));
+            }
+            continue;
+        }
+        let previous = index.checked_sub(1).map(|i| chars[i]);
+        let next = chars.get(index + 1);
+        let boundary = c.is_uppercase()
+            && previous.is_some_and(|p| p.is_lowercase() || p.is_ascii_digit() || (p.is_uppercase() && next.is_some_and(|n| n.is_lowercase())));
+        if boundary && !word.is_empty() {
+            words.push(std::mem::take(&mut word));
+        }
+        word.extend(c.to_lowercase());
+    }
+    if !word.is_empty() {
+        words.push(word);
+    }
+    words
+}
+
+/// A waiting status (DEV-1466): a word of its name starts with block, help or wait (Blocked, HelpNeeded, Waiting for
+/// review), as the board's `blocked` status mark (view/utils/statusKind.ts). Waiting work is neither in progress nor a
+/// start of work.
+pub fn is_waiting_status(status: &str) -> bool {
+    status_words(status).iter().any(|word| ["block", "help", "wait"].iter().any(|stem| word.starts_with(stem)))
+}
+
+/// What an actor or assignee is (DEV-1466): `@` names are agent queues, `automation` and `lotar` automation, agent
+/// runners and configured agent profiles (`agents`, lower case) agents, anyone else a person.
+pub fn actor_kind(name: &str, agents: &HashSet<String>) -> InsightsActorKind {
+    let name = name.trim();
+    let lower = name.to_lowercase();
+    if name.starts_with('@') {
+        InsightsActorKind::Queue
+    } else if lower == "automation" || lower == "lotar" {
+        InsightsActorKind::Automation
+    } else if agents.contains(&lower) {
+        InsightsActorKind::Agent
+    } else {
+        InsightsActorKind::Human
+    }
+}
+
 fn parse_ms(value: &str) -> Option<i64> {
     value.trim().parse::<Timestamp>().ok().map(Timestamp::as_millisecond)
 }
@@ -92,6 +144,7 @@ struct StatusChange {
     at: i64,
     old: Option<String>,
     next: Option<String>,
+    actor: String,
 }
 
 struct Timeline<'a> {
@@ -103,9 +156,14 @@ struct Timeline<'a> {
     done_keys: HashSet<String>,
     started_at: Option<i64>,
     done_at: Option<i64>,
+    /// Who made the last move into done; none when created done or the actor is unknown.
+    closed_by: Option<String>,
     reopened_at: Vec<i64>,
     is_done: bool,
+    /// Closed in a won't-do status: closed, but not completed work.
+    wont_do: bool,
     in_progress: bool,
+    waiting: bool,
 }
 
 fn project_of(id: &str) -> &str {
@@ -117,12 +175,13 @@ fn read_history(task: &TaskDTO) -> (Vec<StatusChange>, Vec<(i64, String)>) {
     let mut entries = Vec::new();
     for entry in &task.history {
         let Some(at) = parse_ms(&entry.at) else { continue };
+        let actor = entry.actor.as_deref().unwrap_or("").trim().to_string();
         // Older files mark each comment in history too; the comment counts below.
         if entry.changes.is_empty() || entry.changes.iter().any(|change| change.field != "comment_added") {
-            entries.push((at, entry.actor.as_deref().unwrap_or("").trim().to_string()));
+            entries.push((at, actor.clone()));
         }
         for change in entry.changes.iter().filter(|change| change.field == "status") {
-            changes.push(StatusChange { at, old: change.old.clone(), next: change.new.clone() });
+            changes.push(StatusChange { at, old: change.old.clone(), next: change.new.clone(), actor: actor.clone() });
         }
     }
     for comment in &task.comments {
@@ -169,34 +228,43 @@ fn infer_initial_statuses(tasks: &[&TaskDTO]) -> HashMap<String, String> {
         .collect()
 }
 
-fn build_timeline<'a>(task: &'a TaskDTO, initial_status: Option<&str>) -> Timeline<'a> {
+/// `not_started` holds the project's starting status keys (its inferred and first configured status); without any the
+/// ticket's own first status stands in. Active statuses are the rest that are neither waiting nor done (DEV-1466).
+fn build_timeline<'a>(task: &'a TaskDTO, not_started: &[String]) -> Timeline<'a> {
     let is_done = task.task_state.as_ref().is_some_and(|state| state.is_done);
     let done_keys: HashSet<String> = task.task_state.as_ref().map(|state| state.done_states.iter().map(|s| status_key(s)).collect()).unwrap_or_default();
     let created = parse_ms(&task.created);
     let (changes, entries) = read_history(task);
     let first = changes.first();
-    let initial_key: Option<String> = match first {
-        Some(first) => Some(status_key(first.old.as_deref().unwrap_or(""))).filter(|key| !key.is_empty()).or_else(|| initial_status.map(str::to_string)),
-        None => initial_status.map(str::to_string),
+    // The status it was created in: before its first move, or the current one without moves.
+    let created_status: &str = match first {
+        Some(first) => first.old.as_deref().unwrap_or(""),
+        None => task.status.as_str(),
     };
+    let own_first = [status_key(created_status)];
+    let not_started: &[String] = if not_started.is_empty() { &own_first } else { not_started };
     let is_done_key = |key: &str| done_keys.contains(key);
-    let is_active_key = |key: &str| !key.is_empty() && Some(key) != initial_key.as_deref() && !is_done_key(key);
+    let is_active = |status: &str| {
+        let key = status_key(status);
+        !key.is_empty() && !not_started.contains(&key) && !is_done_key(&key) && !is_waiting_status(status)
+    };
 
-    let mut started_at = None;
+    // Created straight into an active status: work started at creation.
+    let mut started_at = if is_active(created_status) { created } else { None };
     let mut in_done = match first {
         Some(first) => is_done_key(&status_key(first.old.as_deref().unwrap_or(""))),
         None => is_done,
     };
-    let mut done_candidate = if in_done { created } else { None };
+    let mut done_candidate: Option<(i64, Option<&str>)> = if in_done { created.map(|at| (at, None)) } else { None };
     let mut reopened_at = Vec::new();
     for change in &changes {
-        let next_key = status_key(change.next.as_deref().unwrap_or(""));
-        if started_at.is_none() && is_active_key(&next_key) {
+        let next = change.next.as_deref().unwrap_or("");
+        if started_at.is_none() && is_active(next) {
             started_at = Some(change.at);
         }
-        let next_done = is_done_key(&next_key);
+        let next_done = is_done_key(&status_key(next));
         if next_done && !in_done {
-            done_candidate = Some(change.at);
+            done_candidate = Some((change.at, Some(change.actor.as_str())));
         }
         if !next_done && in_done {
             done_candidate = None;
@@ -204,14 +272,28 @@ fn build_timeline<'a>(task: &'a TaskDTO, initial_status: Option<&str>) -> Timeli
         }
         in_done = next_done;
     }
-    let current_key = status_key(task.status.as_str());
-    // Created straight into an active status: work started at creation.
-    if started_at.is_none() && changes.is_empty() && initial_key.is_some() && is_active_key(&current_key) {
-        started_at = created;
-    }
-    let done_at = if is_done { done_candidate.or_else(|| changes.last().map(|change| change.at)).or(created) } else { None };
-    let in_progress = !is_done && started_at.is_some() && Some(current_key.as_str()) != initial_key.as_deref();
-    Timeline { task, created, changes, entries, done_keys, started_at, done_at, reopened_at, is_done, in_progress }
+    let (done_at, closed_by) = if is_done {
+        let (at, actor) = match done_candidate {
+            Some(found) => (Some(found.0), found.1),
+            None => match changes.last() {
+                Some(last) => (Some(last.at), Some(last.actor.as_str())),
+                None => (created, None),
+            },
+        };
+        (at, actor.filter(|actor| !actor.is_empty()).map(str::to_string))
+    } else {
+        (None, None)
+    };
+    let current = task.status.as_str();
+    let in_progress = !is_done && started_at.is_some() && is_active(current);
+    let waiting = !is_done && is_waiting_status(current);
+    let wont_do = is_done && is_wont_do(current);
+    Timeline { task, created, changes, entries, done_keys, started_at, done_at, closed_by, reopened_at, is_done, wont_do, in_progress, waiting }
+}
+
+/// Closed in `range` as completed work (not won't do).
+fn completed_in(timeline: &Timeline, range: InsightsRange) -> bool {
+    !timeline.wont_do && in_range(timeline.done_at, range)
 }
 
 fn is_bug(timeline: &Timeline) -> bool {
@@ -355,7 +437,7 @@ fn duration_histogram(days: &[f64]) -> Vec<usize> {
 }
 
 fn period_stats(timelines: &[Timeline], range: InsightsRange, tz: &TimeZone) -> InsightsPeriodStats {
-    let completed: Vec<&Timeline> = timelines.iter().filter(|t| in_range(t.done_at, range)).collect();
+    let completed: Vec<&Timeline> = timelines.iter().filter(|t| completed_in(t, range)).collect();
     let created = timelines.iter().filter(|t| in_range(t.created, range));
     let lead: Vec<f64> = completed.iter().filter_map(|t| lead_days(t)).collect();
     let cycle: Vec<f64> = completed.iter().filter_map(|t| cycle_days(t)).collect();
@@ -364,6 +446,7 @@ fn period_stats(timelines: &[Timeline], range: InsightsRange, tz: &TimeZone) -> 
     InsightsPeriodStats {
         created: created.clone().count(),
         completed: completed.len(),
+        wont_do: timelines.iter().filter(|t| t.wont_do && in_range(t.done_at, range)).count(),
         lead_p50: percentile(&lead, 50.0),
         cycle_p50: percentile(&cycle, 50.0),
         cycle_p85: stable_percentile(&cycle, 85.0),
@@ -376,10 +459,10 @@ fn period_stats(timelines: &[Timeline], range: InsightsRange, tz: &TimeZone) -> 
     }
 }
 
-fn groups(completed: &[&Timeline], buckets: &[InsightsBucket], key_of: impl Fn(&TaskDTO) -> String) -> Vec<InsightsGroup> {
+fn groups(completed: &[&Timeline], buckets: &[InsightsBucket], key_of: impl Fn(&Timeline) -> String) -> Vec<InsightsGroup> {
     let mut by_key: BTreeMap<String, Vec<&Timeline>> = BTreeMap::new();
     for timeline in completed {
-        by_key.entry(key_of(timeline.task)).or_default().push(timeline);
+        by_key.entry(key_of(timeline)).or_default().push(timeline);
     }
     let mut list: Vec<InsightsGroup> = by_key
         .into_iter()
@@ -394,8 +477,9 @@ fn groups(completed: &[&Timeline], buckets: &[InsightsBucket], key_of: impl Fn(&
     list
 }
 
-/// Average days per completed task in each status before done, replayed from history (creation to done). Statuses
-/// group case- and separator-insensitively under the first spelling met; done statuses are left out.
+/// Average days in each status before done, over the completed tasks that passed through it (DEV-1466), replayed from
+/// history (creation to done). Statuses group case- and separator-insensitively under the first spelling met; done
+/// statuses are left out. The share is over every completed task.
 fn time_in_status(timelines: &[Timeline], range: InsightsRange) -> Vec<InsightsStatusTime> {
     struct Total {
         label: String,
@@ -407,7 +491,7 @@ fn time_in_status(timelines: &[Timeline], range: InsightsRange) -> Vec<InsightsS
     let mut completed_count = 0usize;
     for timeline in timelines {
         let (Some(created), Some(done_at)) = (timeline.created, timeline.done_at) else { continue };
-        if !in_range(Some(done_at), range) {
+        if !completed_in(timeline, range) {
             continue;
         }
         completed_count += 1;
@@ -444,7 +528,7 @@ fn time_in_status(timelines: &[Timeline], range: InsightsRange) -> Vec<InsightsS
                 total.order,
                 InsightsStatusTime {
                     status: total.label,
-                    days: total.ms as f64 / DAY_MS as f64 / completed_count as f64,
+                    days: total.ms as f64 / DAY_MS as f64 / total.tasks.len() as f64,
                     share: total.tasks.len() as f64 / completed_count as f64,
                 },
             )
@@ -477,21 +561,33 @@ pub fn projects_of(tasks: &[TaskDTO]) -> Vec<String> {
 }
 
 /// Everything the Insights page shows for `tasks` (already filtered, deleted ones too when the filter asks for them).
-/// `configured_initial` holds each project's first configured status, used when its history names no starting status.
-pub fn compute(tasks: &[TaskDTO], period: &InsightsPeriod, tz: &TimeZone, now: i64, configured_initial: &HashMap<String, String>) -> InsightsResponse {
+/// `configured_initial` holds each project's first configured status: with the starting status its history shows, it
+/// is "not started". `agents` names agent runners and profiles, lower case, for [`actor_kind`].
+pub fn compute(
+    tasks: &[TaskDTO],
+    period: &InsightsPeriod,
+    tz: &TimeZone,
+    now: i64,
+    configured_initial: &HashMap<String, String>,
+    agents: &HashSet<String>,
+) -> InsightsResponse {
     let live: Vec<&TaskDTO> = tasks.iter().collect();
-    let mut initial = infer_initial_statuses(&live);
+    let mut not_started: HashMap<String, Vec<String>> = infer_initial_statuses(&live).into_iter().map(|(project, key)| (project, vec![key])).collect();
     for (project, status) in configured_initial {
-        initial.entry(project.clone()).or_insert_with(|| status_key(status));
+        let keys = not_started.entry(project.clone()).or_default();
+        let key = status_key(status);
+        if !key.is_empty() && !keys.contains(&key) {
+            keys.push(key);
+        }
     }
-    let timelines: Vec<Timeline> = live.iter().map(|task| build_timeline(task, initial.get(project_of(&task.id)).map(String::as_str))).collect();
+    let timelines: Vec<Timeline> = live.iter().map(|task| build_timeline(task, not_started.get(project_of(&task.id)).map_or(&[][..], Vec::as_slice))).collect();
 
     let range = period_range(period, now, tz, &timelines);
     let previous = (!matches!(period, InsightsPeriod::All)).then(|| InsightsRange { start: 2 * range.start - range.end, end: range.start });
     let unit = unit_for(range);
     let buckets = buckets_for(range, unit, tz);
 
-    let completed: Vec<&Timeline> = timelines.iter().filter(|t| in_range(t.done_at, range)).collect();
+    let completed: Vec<&Timeline> = timelines.iter().filter(|t| completed_in(t, range)).collect();
     let created: Vec<&Timeline> = timelines.iter().filter(|t| in_range(t.created, range)).collect();
 
     let mut bug_types: Vec<String> = Vec::new();
@@ -504,7 +600,7 @@ pub fn compute(tasks: &[TaskDTO], period: &InsightsPeriod, tz: &TimeZone, now: i
 
     let stale_cutoff = now - STALE_DAYS * DAY_MS;
     let stale_open = timelines.iter().filter(|t| !t.is_done && parse_ms(&t.task.modified).or(t.created).is_some_and(|at| at < stale_cutoff)).count();
-    let open = timelines
+    let open: Vec<InsightsOpenTask> = timelines
         .iter()
         .filter(|t| !t.is_done)
         .map(|t| InsightsOpenTask {
@@ -520,6 +616,7 @@ pub fn compute(tasks: &[TaskDTO], period: &InsightsPeriod, tz: &TimeZone, now: i
             effort: t.task.effort.clone(),
             tags: t.task.tags.clone(),
             started_at: t.started_at.filter(|_| t.in_progress),
+            waiting: t.waiting,
         })
         .collect();
     let mut completed_rows: Vec<InsightsCompletedTask> = completed
@@ -529,6 +626,7 @@ pub fn compute(tasks: &[TaskDTO], period: &InsightsPeriod, tz: &TimeZone, now: i
                 id: t.task.id.clone(),
                 title: t.task.title.clone(),
                 assignee: t.task.assignee.clone(),
+                closed_by: t.closed_by.clone(),
                 done_at: t.done_at?,
                 cycle_days: cycle_days(t),
             })
@@ -545,6 +643,14 @@ pub fn compute(tasks: &[TaskDTO], period: &InsightsPeriod, tz: &TimeZone, now: i
         open_bugs: open_at_bucket_ends(&timelines, &buckets, now, |t| is_bug_type(t.task.task_type.as_str())),
     };
     let cycle: Vec<f64> = completed.iter().filter_map(|t| cycle_days(t)).collect();
+    let activity = activity_by_actor(&timelines, range);
+    let named = activity
+        .iter()
+        .map(|entry| entry.key.as_str())
+        .chain(completed_rows.iter().flat_map(|row| [row.closed_by.as_deref(), row.assignee.as_deref()]).flatten())
+        .chain(open.iter().filter_map(|row| row.assignee.as_deref()));
+    let actor_kinds: BTreeMap<String, InsightsActorKind> =
+        named.map(str::trim).filter(|name| !name.is_empty()).map(|name| (name.to_string(), actor_kind(name, agents))).collect();
     let text = |value: &str| value.trim().to_string();
     let server_tz = crate::utils::time::local_tz();
     let server_day_end = local_date(now, &server_tz).tomorrow().map_or(now + DAY_MS, |day| day_start(day, &server_tz));
@@ -563,13 +669,15 @@ pub fn compute(tasks: &[TaskDTO], period: &InsightsPeriod, tz: &TimeZone, now: i
         series,
         cycle_histogram: duration_histogram(&cycle),
         completed_by: InsightsCompletedBy {
-            task_type: groups(&completed, &buckets, |task| text(task.task_type.as_str())),
-            priority: groups(&completed, &buckets, |task| text(task.priority.as_str())),
-            assignee: groups(&completed, &buckets, |task| text(task.assignee.as_deref().unwrap_or(""))),
-            project: groups(&completed, &buckets, |task| project_of(&task.id).to_string()),
+            task_type: groups(&completed, &buckets, |t| text(t.task.task_type.as_str())),
+            priority: groups(&completed, &buckets, |t| text(t.task.priority.as_str())),
+            assignee: groups(&completed, &buckets, |t| text(t.task.assignee.as_deref().unwrap_or(""))),
+            project: groups(&completed, &buckets, |t| project_of(&t.task.id).to_string()),
+            closer: groups(&completed, &buckets, |t| t.closed_by.clone().unwrap_or_default()),
         },
         time_in_status: time_in_status(&timelines, range),
-        activity: activity_by_actor(&timelines, range),
+        actor_kinds,
+        activity,
         buckets,
     }
 }

@@ -117,7 +117,10 @@ export interface InsightsContext extends InsightsInput {
     /** Matches the server's `due=soon`: tomorrow through seven days out. */
     dueSoon: ComputedRef<OpenTask[]>
     noDueDate: ComputedRef<OpenTask[]>
+    /** In an active status: started, not waiting and not done. */
     wip: ComputedRef<OpenTask[]>
+    /** In a waiting status (Blocked, HelpNeeded): apart from work in progress (DEV-1466). */
+    waiting: ComputedRef<OpenTask[]>
     openByStatus: ComputedRef<BarRow[]>
     openByTag: ComputedRef<BarRow[]>
 
@@ -139,6 +142,7 @@ const INSIGHTS_KEY: InjectionKey<InsightsContext> = Symbol('insights')
 const NO_STATS: InsightsPeriodStats = {
     created: 0,
     completed: 0,
+    wont_do: 0,
     lead_p50: null,
     cycle_p50: null,
     cycle_p85: null,
@@ -218,6 +222,7 @@ export function provideInsights(input: InsightsInput): InsightsContext {
     const dueSoon = computed(() => open.value.filter((task) => task.due_bucket === 'soon'))
     const noDueDate = computed(() => open.value.filter((task) => !task.due_date))
     const wip = computed(() => open.value.filter((task) => task.started_at != null))
+    const waiting = computed(() => open.value.filter((task) => task.waiting))
 
     // -- Breakdowns used by several lenses -----------------------------------------
     const openByStatus = computed(() =>
@@ -311,6 +316,7 @@ export function provideInsights(input: InsightsInput): InsightsContext {
         dueSoon,
         noDueDate,
         wip,
+        waiting,
         openByStatus,
         openByTag,
         priorityRows,

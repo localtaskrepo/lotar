@@ -1,6 +1,10 @@
 <template>
   <div class="stat-row">
-    <StatTile label="People with open work" :value="fmt(assignees.length)" />
+    <StatTile
+      label="People with open work"
+      :value="fmt(assignees.length)"
+      :caption="queuedOpen ? `${fmt(queuedOpen)} open on agents and queues` : 'Agents and queues not counted'"
+    />
     <StatTile
       label="Unassigned"
       :value="fmt(unassignedOpen.length)"
@@ -12,13 +16,14 @@
     <StatTile
       label="Active contributors"
       :value="fmt(contributors)"
-      :caption="`Made changes, ${periodLabel.toLowerCase()}`"
+      :caption="`People who made changes, ${periodLabel.toLowerCase()}`"
+      hint="Agents and automation are not counted"
     />
-    <StatTile label="Open per person" :value="fmt(openPerPerson, 1)" caption="Average across assignees" />
+    <StatTile label="Open per person" :value="fmt(openPerPerson, 1)" caption="Average across people with open work" />
   </div>
   <ChartCard
     title="Workload"
-    subtitle="Open work per person and what they finished in the period"
+    subtitle="Open work per assignee, and the work each completed (made the move to done) in the period; agents, automation and queues listed after people"
     :empty="!people.length"
   >
     <div class="people-table">
@@ -49,9 +54,11 @@
               <button type="button" class="link-button" @click="openTasks({ assignee: person.filter }, true)">
                 {{ person.label }}
               </button>
+              <span v-if="person.kind !== 'human'" class="kind-badge">{{ KIND_LABELS[person.kind] }}</span>
             </td>
             <td class="numeric">{{ person.open }}</td>
             <td class="numeric">{{ person.inProgress }}</td>
+            <td class="numeric">{{ person.waiting }}</td>
             <td class="numeric" :class="{ alert: person.overdue > 0 }">{{ person.overdue }}</td>
             <td class="numeric">{{ person.completed }}</td>
             <td class="numeric">{{ formatDays(person.cycle) }}</td>
@@ -68,8 +75,19 @@
     </div>
   </ChartCard>
   <div class="chart-grid">
-    <ChartCard title="Completed per person" :subtitle="periodLabel" :empty="!completedByPerson.length">
+    <ChartCard
+      title="Completed per person"
+      :subtitle="`Who made the move to done, ${periodLabel.toLowerCase()}`"
+      :empty="!completedByPerson.length"
+    >
       <BarList :rows="completedByPerson" label="Completed tasks per person" />
+    </ChartCard>
+    <ChartCard
+      title="Completed by"
+      subtitle="People, agents or automation, by who made the move to done"
+      :empty="!completedByKind.length"
+    >
+      <BarList :rows="completedByKind" label="Completed tasks by kind of actor" />
     </ChartCard>
     <ChartCard title="Activity per person" subtitle="Status changes, edits and comments" :empty="!activity.length">
       <BarList :rows="activityRows" label="Changes per person" />
@@ -79,10 +97,11 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { InsightsCompletedTask } from '../../../api/types'
+import type { InsightsActorKind, InsightsCompletedTask } from '../../../api/types'
 import { countBy, effortTotals, formatDays } from '../../../utils/insightsMetrics'
 import BarList from '../BarList.vue'
 import ChartCard from '../ChartCard.vue'
+import type { BarRow } from '../insightsTypes'
 import { effortText, fmt, median, rows, useInsights, type OpenTask } from '../insightsContext'
 import StatTile from '../StatTile.vue'
 
@@ -91,12 +110,30 @@ const cycleP85 = computed(() => stats.value.cycle_p85)
 
 const unassignedOpen = computed(() => open.value.filter((task) => !task.assignee))
 
+// DEV-1466: only people count as people; agents, automation and `@` queues are listed apart.
+const KIND_LABELS: Record<InsightsActorKind, string> = {
+  human: 'Person',
+  agent: 'Agent',
+  automation: 'Automation',
+  queue: 'Queue',
+}
+const KIND_GROUPS: Record<InsightsActorKind, string> = {
+  human: 'People',
+  agent: 'Agents',
+  automation: 'Automation',
+  queue: 'Queues',
+}
+const kindOf = (name: string | null | undefined): InsightsActorKind =>
+  (name && data.value?.actor_kinds?.[name.trim()]) || 'human'
+
 interface PersonRow {
   key: string
   label: string
   filter: string
+  kind: InsightsActorKind
   open: number
   inProgress: number
+  waiting: number
   overdue: number
   completed: number
   cycle: number | null
@@ -104,11 +141,13 @@ interface PersonRow {
   effortHours: number
   effort: string
 }
-type PersonSort = 'label' | 'open' | 'inProgress' | 'overdue' | 'completed' | 'cycle' | 'oldest' | 'effortHours'
+type PersonSort =
+  'label' | 'open' | 'inProgress' | 'waiting' | 'overdue' | 'completed' | 'cycle' | 'oldest' | 'effortHours'
 const PEOPLE_COLUMNS: Array<{ key: PersonSort; label: string; numeric: boolean }> = [
   { key: 'label', label: 'Person', numeric: false },
   { key: 'open', label: 'Open', numeric: true },
   { key: 'inProgress', label: 'In progress', numeric: true },
+  { key: 'waiting', label: 'Waiting', numeric: true },
   { key: 'overdue', label: 'Overdue', numeric: true },
   { key: 'completed', label: 'Completed', numeric: true },
   { key: 'cycle', label: 'Cycle time', numeric: true },
@@ -125,7 +164,7 @@ function sortPeople(key: PersonSort) {
 }
 
 const people = computed<PersonRow[]>(() => {
-  // One pass over open and completed work.
+  // One pass over open work (by assignee) and completed work (by who made the move to done; unknown ones left out).
   const groups = new Map<string, { open: OpenTask[]; done: InsightsCompletedTask[]; wip: OpenTask[] }>()
   const group = (key: string) => {
     let entry = groups.get(key)
@@ -137,14 +176,16 @@ const people = computed<PersonRow[]>(() => {
     entry.open.push(task)
     if (task.started_at != null) entry.wip.push(task)
   }
-  for (const task of completed.value) group(task.assignee || '').done.push(task)
+  for (const task of completed.value) if (task.closed_by) group(task.closed_by).done.push(task)
   const overdueIds = new Set(overdue.value.map((task) => task.id))
   const list = [...groups.entries()].map(([key, entry]) => ({
     key: key || '(unassigned)',
     label: key || 'Unassigned',
     filter: key || '__none__',
+    kind: kindOf(key),
     open: entry.open.length,
     inProgress: entry.wip.length,
+    waiting: entry.open.filter((task) => task.waiting).length,
     overdue: entry.open.filter((task) => overdueIds.has(task.id)).length,
     completed: entry.done.length,
     cycle: median(entry.done.map((task) => task.cycle_days)),
@@ -155,32 +196,57 @@ const people = computed<PersonRow[]>(() => {
   const { key, dir } = peopleSort.value
   const sign = dir === 'asc' ? 1 : -1
   return list.sort((a, b) => {
-    // Unassigned always last; missing values sort after real ones.
+    // People first, then agents, automation and queues; Unassigned always last; missing values sort after real ones.
     const unassigned = Number(a.label === 'Unassigned') - Number(b.label === 'Unassigned')
     if (unassigned) return unassigned
+    const people = Number(a.kind !== 'human') - Number(b.kind !== 'human')
+    if (people) return people
     if (key === 'label') return sign * a.label.localeCompare(b.label)
     const left = a[key] ?? -Infinity
     const right = b[key] ?? -Infinity
     return sign * ((left as number) - (right as number)) || a.label.localeCompare(b.label)
   })
 })
-const assignees = computed(() => people.value.filter((person) => person.label !== 'Unassigned' && person.open > 0))
+const assignees = computed(() =>
+  people.value.filter((person) => person.kind === 'human' && person.label !== 'Unassigned' && person.open > 0),
+)
+const queuedOpen = computed(() =>
+  people.value.filter((person) => person.kind !== 'human').reduce((sum, person) => sum + person.open, 0),
+)
+/** Rows of actors, non-people muted and named by kind. */
+function actorRows(list: BarRow[]): BarRow[] {
+  return list.map((row) => {
+    const kind = kindOf(row.key)
+    return kind === 'human' ? row : { ...row, muted: true, hint: KIND_LABELS[kind] }
+  })
+}
 const openPerPerson = computed(() =>
   assignees.value.length ? assignees.value.reduce((sum, person) => sum + person.open, 0) / assignees.value.length : 0,
 )
 const completedByPerson = computed(() =>
+  actorRows(
+    rows(
+      countBy(completed.value, (task) => task.closed_by, '(unknown)'),
+      '(unknown)',
+      // The Tasks list cannot filter by completion date.
+      false,
+    ),
+  ),
+)
+const completedByKind = computed(() =>
   rows(
-    countBy(completed.value, (task) => task.assignee, 'Unassigned'),
-    'Unassigned',
-    // The Tasks list cannot filter by completion date.
+    countBy(completed.value, (task) => (task.closed_by ? KIND_GROUPS[kindOf(task.closed_by)] : null), '(unknown)'),
+    '(unknown)',
     false,
   ),
 )
 const activity = computed(() =>
   (data.value?.activity ?? []).map((entry) => ({ key: entry.key || '(unknown)', count: entry.count })),
 )
-const activityRows = computed(() => rows(activity.value, '(unknown)', false))
-const contributors = computed(() => activity.value.filter((entry) => entry.key !== '(unknown)').length)
+const activityRows = computed(() => actorRows(rows(activity.value, '(unknown)', false)))
+const contributors = computed(
+  () => activity.value.filter((entry) => entry.key !== '(unknown)' && kindOf(entry.key) === 'human').length,
+)
 </script>
 
 <style scoped>
@@ -234,6 +300,15 @@ const contributors = computed(() => activity.value.filter((entry) => entry.key !
 
 .link-button {
   text-align: left;
+}
+
+.kind-badge {
+  margin-left: var(--space-1, 0.25rem);
+  padding: 0 var(--space-1, 0.25rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm, 4px);
+  color: var(--color-muted);
+  font-size: var(--text-xs, 0.75rem);
 }
 
 .link-button:hover {

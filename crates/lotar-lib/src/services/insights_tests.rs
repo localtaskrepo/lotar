@@ -24,6 +24,10 @@ fn moves(list: &[(&str, &str, &str)]) -> Value {
     Value::Array(list.iter().map(|(at, old, new)| json!({"at": at, "actor": "ana", "changes": [{"field": "status", "old": old, "new": new}]})).collect())
 }
 
+fn agents() -> HashSet<String> {
+    ["claude", "triage"].map(String::from).into()
+}
+
 /// Projects whose first configured status is Todo.
 fn todo_first(projects: &[&str]) -> HashMap<String, String> {
     projects.iter().map(|project| (project.to_string(), "Todo".to_string())).collect()
@@ -67,7 +71,7 @@ fn timeline_finds_start_done_and_reopening() {
         ])}),
         true,
     );
-    let timeline = build_timeline(&dto, None);
+    let timeline = build_timeline(&dto, &[]);
     assert_eq!(timeline.started_at, Some(ms("2026-01-02T00:00:00Z")));
     assert_eq!(timeline.done_at, Some(ms("2026-01-06T00:00:00Z")), "the final done stretch");
     assert_eq!(timeline.reopened_at, vec![ms("2026-01-04T00:00:00Z")]);
@@ -78,11 +82,11 @@ fn timeline_finds_start_done_and_reopening() {
 #[test]
 fn created_into_an_active_status_starts_at_creation() {
     let dto = task(&json!({"status": "InProgress"}), false);
-    let timeline = build_timeline(&dto, Some("todo"));
+    let timeline = build_timeline(&dto, &["todo".to_string()]);
     assert_eq!(timeline.started_at, Some(ms("2026-01-01T00:00:00Z")));
     assert!(timeline.in_progress);
     // Without a known starting status nothing counts as started.
-    assert_eq!(build_timeline(&dto, None).started_at, None);
+    assert_eq!(build_timeline(&dto, &[]).started_at, None);
 }
 
 #[test]
@@ -99,7 +103,7 @@ fn due_dates_hold_to_the_end_of_the_local_day() {
     let la = TimeZone::get("America/Los_Angeles").expect("tz");
     // Done 2026-01-10 at 23:00 in Los Angeles (07:00 UTC the next day).
     let dto = task(&json!({"status": "Done", "due_date": "2026-01-10", "history": moves(&[("2026-01-11T07:00:00Z", "Todo", "Done")])}), true);
-    let timeline = build_timeline(&dto, None);
+    let timeline = build_timeline(&dto, &[]);
     assert_eq!(met_due_date(&timeline, &la), Some(true));
     assert_eq!(met_due_date(&timeline, &UTC), Some(false));
 }
@@ -158,7 +162,7 @@ fn compute_counts_the_period_and_the_one_before() {
             false,
         ),
     ];
-    let answer = compute(&tasks, &InsightsPeriod::Days(30), &UTC, now, &todo_first(&["P"]));
+    let answer = compute(&tasks, &InsightsPeriod::Days(30), &UTC, now, &todo_first(&["P"]), &agents());
     assert_eq!(answer.total, 3);
     assert_eq!(answer.range, InsightsRange { start: ms("2026-01-02T00:00:00Z"), end: now });
     assert_eq!(answer.previous, Some(InsightsRange { start: ms("2025-12-03T00:00:00Z"), end: ms("2026-01-02T00:00:00Z") }));
@@ -185,7 +189,7 @@ fn compute_counts_the_period_and_the_one_before() {
     let activity: Vec<(&str, usize)> = answer.activity.iter().map(|entry| (entry.key.as_str(), entry.count)).collect();
     assert_eq!(activity, vec![("ana", 3), ("bo", 1)]);
 
-    let all = compute(&tasks, &InsightsPeriod::All, &UTC, now, &todo_first(&["P"]));
+    let all = compute(&tasks, &InsightsPeriod::All, &UTC, now, &todo_first(&["P"]), &agents());
     assert_eq!(all.range.start, ms("2025-12-01T00:00:00Z"), "from the earliest creation");
     assert!(all.previous.is_none() && all.previous_stats.is_none());
 }
@@ -204,7 +208,7 @@ fn open_work_counts_at_each_bucket_end() {
     let done =
         task(&json!({"id": "P-2", "created": "2026-01-02T00:00:00Z", "status": "Done", "history": moves(&[("2026-01-04T00:00:00Z", "Todo", "Done")])}), true);
     let late = task(&json!({"id": "P-3", "created": "2026-01-04T00:00:00Z"}), false);
-    let timelines = [build_timeline(&open, None), build_timeline(&done, None), build_timeline(&late, None)];
+    let timelines = [build_timeline(&open, &[]), build_timeline(&done, &[]), build_timeline(&late, &[])];
     assert_eq!(open_at_bucket_ends(&timelines, &buckets, t0 + 10 * day, |_| true), vec![2, 2]);
 }
 
@@ -226,13 +230,13 @@ fn activity_counts_history_and_comments_once_per_actor() {
         }),
         false,
     );
-    let timelines = [build_timeline(&moved, None), build_timeline(&commented, None)];
+    let timelines = [build_timeline(&moved, &[]), build_timeline(&commented, &[])];
     let counts: Vec<(String, usize)> = activity_by_actor(&timelines, range).into_iter().map(|entry| (entry.key, entry.count)).collect();
     assert_eq!(counts, vec![(String::new(), 1), ("ana".to_string(), 1)]);
 }
 
 #[test]
-fn time_in_status_averages_over_completed_tasks() {
+fn time_in_status_averages_over_the_tasks_that_visited_it() {
     let range = InsightsRange { start: ms("2026-01-01T00:00:00Z"), end: ms("2026-02-01T00:00:00Z") };
     let a = task(
         &json!({"id": "P-1", "status": "Done", "history": moves(&[
@@ -242,10 +246,11 @@ fn time_in_status_averages_over_completed_tasks() {
         true,
     );
     let b = task(&json!({"id": "P-2", "status": "Done", "history": moves(&[("2026-01-02T00:00:00Z", "Todo", "Done")])}), true);
-    let timelines = [build_timeline(&a, None), build_timeline(&b, None)];
+    let timelines = [build_timeline(&a, &[]), build_timeline(&b, &[])];
     let rows: Vec<(String, f64, f64)> = time_in_status(&timelines, range).into_iter().map(|row| (row.status, row.days, row.share)).collect();
-    // Todo: 2 days (P-1) + 1 day (P-2) over two tasks; InProgress: 2 days over two tasks.
-    assert_eq!(rows, vec![("Todo".to_string(), 1.5, 1.0), ("InProgress".to_string(), 1.0, 0.5)]);
+    // Todo: 2 days (P-1) + 1 day (P-2) over the two tasks in it; InProgress: 2 days over the one task in it (DEV-1466:
+    // not over both completed tasks).
+    assert_eq!(rows, vec![("InProgress".to_string(), 2.0, 0.5), ("Todo".to_string(), 1.5, 1.0)]);
 }
 
 #[test]
@@ -259,7 +264,7 @@ fn open_rows_carry_the_due_bucket_and_a_start_only_for_work_in_progress() {
     );
     let mut working = task(&json!({"id": "P-3", "status": "InProgress", "modified": "2026-01-05T00:00:00Z"}), false);
     working.task_state.as_mut().expect("state").due_bucket = Some(crate::api_types::TaskDueBucketDTO::Overdue);
-    let answer = compute(&[back, working], &InsightsPeriod::Days(30), &UTC, ms("2026-02-01T00:00:00Z"), &todo_first(&["P"]));
+    let answer = compute(&[back, working], &InsightsPeriod::Days(30), &UTC, ms("2026-02-01T00:00:00Z"), &todo_first(&["P"]), &agents());
     let row = |id: &str| answer.open.iter().find(|row| row.id == id).expect("open row");
     assert_eq!(row("P-2").started_at, None, "moved back to the starting status");
     assert_eq!(row("P-3").started_at, Some(ms("2026-01-01T00:00:00Z")));
@@ -275,8 +280,132 @@ fn every_project_without_history_starts_at_its_configured_first_status() {
     // Created InProgress, never moved: started at creation in each project, also when both are listed together.
     let a = task(&json!({"id": "A-1", "status": "InProgress"}), false);
     let b = task(&json!({"id": "B-1", "status": "InProgress"}), false);
-    let answer = compute(&[a, b], &InsightsPeriod::Days(30), &UTC, ms("2026-01-10T00:00:00Z"), &todo_first(&["A", "B"]));
+    let answer = compute(&[a, b], &InsightsPeriod::Days(30), &UTC, ms("2026-01-10T00:00:00Z"), &todo_first(&["A", "B"]), &agents());
     for row in &answer.open {
         assert_eq!(row.started_at, Some(ms("2026-01-01T00:00:00Z")), "{}", row.id);
     }
+}
+
+#[test]
+fn waiting_statuses_are_recognised_by_their_words() {
+    for waiting in ["Blocked", "HelpNeeded", "help_needed", "Waiting for review", "On-Hold-Blocked", "WaitingQA"] {
+        assert!(is_waiting_status(waiting), "{waiting}");
+    }
+    for other in ["Todo", "InProgress", "Unblock", "Done", "Review", "QAReview"] {
+        assert!(!is_waiting_status(other), "{other}");
+    }
+}
+
+#[test]
+fn waiting_work_is_neither_in_progress_nor_a_start() {
+    // DEV-1466: Blocked after work started; HelpNeeded from creation; Blocked before work started.
+    let after_start = task(
+        &json!({"id": "P-1", "status": "Blocked", "history": moves(&[
+            ("2026-01-02T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-03T00:00:00Z", "InProgress", "Blocked"),
+        ])}),
+        false,
+    );
+    let created_waiting = task(&json!({"id": "P-2", "status": "HelpNeeded"}), false);
+    let before_start = task(&json!({"id": "P-3", "status": "Blocked", "history": moves(&[("2026-01-02T00:00:00Z", "Todo", "Blocked")])}), false);
+    let answer =
+        compute(&[after_start, created_waiting, before_start], &InsightsPeriod::Days(30), &UTC, ms("2026-01-10T00:00:00Z"), &todo_first(&["P"]), &agents());
+    for row in &answer.open {
+        assert!(row.waiting, "{}", row.id);
+        assert_eq!(row.started_at, None, "{} is not in progress", row.id);
+    }
+    let json = serde_json::to_value(&answer.open[0]).expect("json");
+    assert_eq!(json["waiting"], json!(true));
+}
+
+#[test]
+fn cycle_time_starts_at_the_first_active_status() {
+    let todo = ["todo".to_string()];
+    // Created Blocked, then Todo, then InProgress: the start is the InProgress move, not Blocked→Todo.
+    let created_blocked = task(
+        &json!({"id": "P-1", "status": "Done", "history": moves(&[
+            ("2026-01-02T00:00:00Z", "Blocked", "Todo"),
+            ("2026-01-04T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-05T00:00:00Z", "InProgress", "Done"),
+        ])}),
+        true,
+    );
+    assert_eq!(build_timeline(&created_blocked, &todo).started_at, Some(ms("2026-01-04T00:00:00Z")));
+    // Created InProgress, first change InProgress→Done: started at creation.
+    let created_active = task(&json!({"id": "P-2", "status": "Done", "history": moves(&[("2026-01-03T00:00:00Z", "InProgress", "Done")])}), true);
+    let timeline = build_timeline(&created_active, &todo);
+    assert_eq!(timeline.started_at, Some(ms("2026-01-01T00:00:00Z")));
+    assert_eq!(cycle_days(&timeline), Some(2.0));
+    // A move into HelpNeeded starts nothing; the later InProgress does.
+    let asked_first = task(
+        &json!({"id": "P-3", "status": "Done", "history": moves(&[
+            ("2026-01-02T00:00:00Z", "Todo", "HelpNeeded"),
+            ("2026-01-06T00:00:00Z", "HelpNeeded", "InProgress"),
+            ("2026-01-07T00:00:00Z", "InProgress", "Done"),
+        ])}),
+        true,
+    );
+    assert_eq!(build_timeline(&asked_first, &todo).started_at, Some(ms("2026-01-06T00:00:00Z")));
+}
+
+#[test]
+fn completion_goes_to_whoever_made_the_done_move() {
+    let now = ms("2026-02-01T00:00:00Z");
+    let closed = |id: &str, assignee: &str, closer: &str| {
+        task(
+            &json!({"id": id, "status": "Done", "assignee": assignee, "history": [
+                {"at": "2026-01-10T00:00:00Z", "actor": "mallox", "changes": [{"field": "status", "old": "Todo", "new": "InProgress"}]},
+                {"at": "2026-01-12T00:00:00Z", "actor": closer, "changes": [{"field": "status", "old": "InProgress", "new": "Done"}]},
+                {"at": "2026-01-13T00:00:00Z", "actor": "triage", "changes": [{"field": "assignee", "old": assignee, "new": "@merge"}]},
+            ]}),
+            true,
+        )
+    };
+    let mut tasks = vec![closed("P-1", "mallox", "automation"), closed("P-2", "@merge", "claude"), closed("P-3", "ana", "mallox")];
+    tasks.push(task(&json!({"id": "P-4", "assignee": "@fix", "status": "InProgress"}), false));
+    let answer = compute(&tasks, &InsightsPeriod::Days(30), &UTC, now, &todo_first(&["P"]), &agents());
+    let closers: Vec<(&str, Option<&str>)> = answer.completed.iter().map(|row| (row.id.as_str(), row.closed_by.as_deref())).collect();
+    assert_eq!(closers, vec![("P-1", Some("automation")), ("P-2", Some("claude")), ("P-3", Some("mallox"))]);
+    let groups: Vec<(&str, usize)> = answer.completed_by.closer.iter().map(|group| (group.key.as_str(), group.count)).collect();
+    assert_eq!(groups, vec![("automation", 1), ("claude", 1), ("mallox", 1)]);
+
+    let kind = |name: &str| answer.actor_kinds.get(name).copied();
+    assert_eq!(kind("mallox"), Some(InsightsActorKind::Human));
+    assert_eq!(kind("ana"), Some(InsightsActorKind::Human));
+    assert_eq!(kind("claude"), Some(InsightsActorKind::Agent));
+    assert_eq!(kind("triage"), Some(InsightsActorKind::Agent), "a configured agent profile");
+    assert_eq!(kind("automation"), Some(InsightsActorKind::Automation));
+    assert_eq!(kind("@merge"), Some(InsightsActorKind::Queue));
+    assert_eq!(kind("@fix"), Some(InsightsActorKind::Queue), "an open task's assignee");
+    assert_eq!(actor_kind("LoTaR", &agents()), InsightsActorKind::Automation);
+}
+
+#[test]
+fn wont_do_is_closed_but_not_completed() {
+    let now = ms("2026-02-01T00:00:00Z");
+    let done = task(
+        &json!({"id": "P-1", "status": "Done", "due_date": "2026-01-30", "history": moves(&[
+            ("2026-01-10T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-12T00:00:00Z", "InProgress", "Done"),
+        ])}),
+        true,
+    );
+    let dropped = task(
+        &json!({"id": "P-2", "status": "WontDo", "due_date": "2026-01-01", "history": moves(&[
+            ("2026-01-10T00:00:00Z", "Todo", "InProgress"),
+            ("2026-01-20T00:00:00Z", "InProgress", "WontDo"),
+        ])}),
+        true,
+    );
+    let answer = compute(&[done, dropped], &InsightsPeriod::Days(30), &UTC, now, &todo_first(&["P"]), &agents());
+    assert_eq!((answer.current.completed, answer.current.wont_do), (1, 1));
+    assert_eq!((answer.current.with_due, answer.current.on_time), (1, 1), "the dropped ticket's due date doesn't count");
+    assert_eq!(answer.current.cycle_p50, Some(2.0));
+    assert_eq!(answer.current.lead_p50, Some(11.0));
+    assert_eq!(answer.completed.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), vec!["P-1"]);
+    assert_eq!(answer.series.completed.iter().sum::<usize>(), 1);
+    assert_eq!(answer.completed_by.task_type[0].count, 1);
+    assert_eq!(answer.time_in_status.iter().find(|row| row.status == "InProgress").map(|row| row.days), Some(2.0));
+    assert!(answer.open.is_empty(), "won't do still closes the ticket");
+    assert_eq!(answer.series.open.last(), Some(&0));
 }
