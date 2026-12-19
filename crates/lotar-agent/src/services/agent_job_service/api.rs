@@ -931,18 +931,25 @@ impl AgentJobService {
     /// manager's stop, Ctrl-C, a closed terminal): hand the agent jobs to the
     /// next lotar process as an upgrade exit does, then die of the signal as
     /// before. Without it, a job the server held for a free slot was lost
-    /// with the process, with no log and no note (DEV-1454).
+    /// with the process, with no log and no note (DEV-1454). The hand-back
+    /// waits for the agent queue's lock, which took minutes under load
+    /// (DEV-1316), so a second stop signal ends the process at once
+    /// (DEV-1455).
     pub fn hand_jobs_back_on_termination() {
         #[cfg(unix)]
         {
             static SIGNALLED: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+            const SIGNALS: [libc::c_int; 3] = [libc::SIGTERM, libc::SIGINT, libc::SIGHUP];
             extern "C" fn on_signal(signal: libc::c_int) {
                 SIGNALLED.store(signal, std::sync::atomic::Ordering::SeqCst);
+                for signal in SIGNALS {
+                    // SAFETY: signal() is async-signal-safe; the default action lets the next signal end the process.
+                    unsafe { libc::signal(signal, libc::SIG_DFL) };
+                }
             }
-            const SIGNALS: [libc::c_int; 3] = [libc::SIGTERM, libc::SIGINT, libc::SIGHUP];
             for signal in SIGNALS {
                 let handler: extern "C" fn(libc::c_int) = on_signal;
-                // SAFETY: the handler only stores to an atomic, which is async-signal-safe.
+                // SAFETY: the handler only stores to an atomic and calls signal(), both async-signal-safe.
                 unsafe { libc::signal(signal, handler as libc::sighandler_t) };
             }
             thread::spawn(|| {
@@ -953,14 +960,11 @@ impl AgentJobService {
                     }
                     thread::sleep(Duration::from_millis(100));
                 };
-                eprintln!("lotar got signal {signal}; handing its agent jobs to the next lotar process");
+                eprintln!("lotar got signal {signal}; handing its agent jobs to the next lotar process (send it again to stop at once)");
                 Self::leave_jobs_for_exit(&format!("stops on signal {signal}"));
-                // SAFETY: restores the default action and raises the signal
-                // again, so the process ends as it did without the handler.
-                unsafe {
-                    libc::signal(signal, libc::SIG_DFL);
-                    libc::raise(signal);
-                }
+                // SAFETY: the handler restored the default action; raising the
+                // signal again ends the process as it did without the handler.
+                unsafe { libc::raise(signal) };
             });
         }
     }

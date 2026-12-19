@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-18T23:17:44.773326+00:00
-modified: 2026-12-19T20:16:06.146565+00:00
+modified: 2026-12-19T20:30:14.598963+00:00
 effort: 2.24pt
 relationships:
   depends_on:
@@ -56,6 +56,35 @@ comments:
     - Not rerun: `npm run lint` (the fix agent's failure is main's DEV-1470, not this diff); no UI, so no screenshots needed
     - Docs-only change: no failing-first test applies. No minor findings filed
   job: job-20261219T201007.077Z-55
+- date: 2026-12-19T20:30:13.595202+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1461` is in `main`.
+
+    - Rebased `agent/DEV-1461` onto `main` (`ebcb494731df`): `d6e8b924df6f`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `d6e8b924df6f`: https://github.com/localtaskrepo/lotar/actions/runs/50534932857
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1461` onto `main` (`f29e44a25b67`): `eededa4bd781`
+    - The CI run passed on `d6e8b924df6f`, and the rebase onto `main` was clean: `eededa4bd781` landed without a new run
+    - Fast-forwarded `main` to `eededa4bd781`
+    - Amended the pending `.tasks` changes into the merged commit: `683717d60f40`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: f29e44a25
+      what: 'DEV-1469 lotar-next shows a release version: web UI says v0.17.0, --version doesn''t say prerelease'
+    - hash: 683717d60
+      what: DEV-1461 openapi.json doesn't describe the ?folder= selector on sprint and release writes (DEV-1460)
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50534932857, on `d6e8b924df6f` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50534932857, on `d6e8b924df6f` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50534932857, on `d6e8b924df6f` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3Ac0e503afc1e9cda06159fce5dfaa6aa6dec192bf79d98e481834aa05be33432e
 description: |-
@@ -67,6 +96,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 history:
 - at: 2026-12-18T23:17:45.354017+00:00
   actor: claude
@@ -147,4 +177,10 @@ history:
   - field: tags
     old: health, spare, review-passed
     new: health, spare
+- at: 2026-12-19T20:30:14.598963+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
 fix_provider: claude
