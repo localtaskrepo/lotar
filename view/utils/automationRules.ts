@@ -38,6 +38,7 @@ export type AutomationEventKey =
     | 'sprint_started'
     | 'sprint_closed'
     | 'released'
+    | 'plan_drift'
 
 export type AutomationConditionOperator =
     | 'equals'
@@ -201,6 +202,7 @@ const EVENT_LABELS: Record<AutomationEventKey, string> = {
     sprint_started: 'Sprint started',
     sprint_closed: 'Sprint closed',
     released: 'Release shipped',
+    plan_drift: 'Budget plan drifts',
 }
 
 /** Every hook name a rule may use, aliases included, to its event. */
@@ -239,6 +241,7 @@ export const EVENT_ALIAS_TO_KEY: Record<string, AutomationEventKey> = {
     sprint_started: 'sprint_started',
     sprint_closed: 'sprint_closed',
     released: 'released',
+    plan_drift: 'plan_drift',
 }
 
 const YAML_EVENT_KEYS: Record<AutomationEventKey, string> = {
@@ -265,6 +268,7 @@ const YAML_EVENT_KEYS: Record<AutomationEventKey, string> = {
     sprint_started: 'sprint_started',
     sprint_closed: 'sprint_closed',
     released: 'released',
+    plan_drift: 'plan_drift',
 }
 
 const CONDITION_OPERATORS: AutomationConditionOperator[] = [
@@ -1202,6 +1206,7 @@ function denormalizeEventKey(event: AutomationEventKey): string {
         case 'sprint_started':
         case 'sprint_closed':
         case 'released':
+        case 'plan_drift':
         case 'start':
             return event
     }

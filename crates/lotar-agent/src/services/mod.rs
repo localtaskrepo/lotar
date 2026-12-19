@@ -13,6 +13,7 @@ pub mod agent_usage_history;
 pub mod automation_matching;
 pub mod automation_service;
 pub mod automation_validation;
+pub mod budget_planner;
 pub mod disk_gate;
 pub mod instance;
 pub mod load_supervisor;

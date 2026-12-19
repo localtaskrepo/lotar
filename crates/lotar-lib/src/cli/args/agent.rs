@@ -38,6 +38,8 @@ pub enum AgentAction {
     ListJobs(AgentListJobsArgs),
     /// Sum ended jobs' tokens, cost and outcomes from the usage history, by day, week, project, ticket, profile, round, runner, provider, model, outcome, sprint or release
     Usage(AgentUsageArgs),
+    /// Show the budget planner's plan per provider (`agent.planner`): budget, rate, in flight, next starts, forecast and drift
+    Plan(AgentPlanArgs),
     /// Inspect and manage the file-backed agent queue
     Queue(AgentQueueArgs),
     /// Manage agent worktrees
@@ -154,6 +156,16 @@ pub struct AgentListJobsArgs {
     /// Limit number of jobs to list
     #[arg(long, short = 'n', default_value = "20")]
     pub limit: usize,
+}
+
+#[derive(Args)]
+pub struct AgentPlanArgs {
+    /// Only this provider's plan (e.g. claude)
+    #[arg(long)]
+    pub provider: Option<String>,
+    /// Also start what the plan admits now, as a job's end would
+    #[arg(long)]
+    pub start: bool,
 }
 
 #[derive(Args)]

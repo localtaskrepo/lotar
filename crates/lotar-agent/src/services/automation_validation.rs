@@ -60,6 +60,7 @@ pub(crate) fn validate_rules(file: &AutomationFile, config: &ResolvedConfig) -> 
         // Started on purpose (DEV-241)
         validate_action(rule.on.manual.as_ref(), (&name, "manual"), config, &mut result);
         validate_action(rule.on.unblocked.as_ref(), (&name, "unblocked"), config, &mut result);
+        validate_action(rule.on.plan_drift.as_ref(), (&name, "plan_drift"), config, &mut result);
         // Before an update is saved (DEV-955): `refuse` there and only there.
         validate_action(rule.on.updating.as_ref(), (&name, "updating"), config, &mut result);
         let updating = rule.on.updating.as_ref();

@@ -1496,6 +1496,8 @@ impl AgentQueueService {
             return Ok(false);
         };
         let mut held = vec![(own.clone(), first)];
+        // Its jobs' usage readings re-plan this folder's budget (DEV-1457).
+        crate::services::budget_planner::serve(&own);
         // The worker an exiting one started for an unreadable queue is its
         // one retry: it starts no further worker (DEV-1186).
         let retry_of_unreadable = folders.iter().any(|folder| pending_count(folder).is_err());

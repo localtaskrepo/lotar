@@ -145,6 +145,7 @@
                 <option value="sprint_started">Sprint started</option>
                 <option value="sprint_closed">Sprint closed</option>
                 <option value="released">Release shipped</option>
+                <option value="plan_drift">Budget plan drifts</option>
               </UiSelect>
             </div>
             <div class="col sim-field" style="gap: 4px">

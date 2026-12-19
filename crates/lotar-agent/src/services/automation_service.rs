@@ -234,6 +234,9 @@ pub enum AutomationEvent {
 
     // The ticket's last open prerequisite is done (DEV-385)
     Unblocked,
+
+    // The budget planner's forecast leaves the provider's budget (DEV-1457)
+    PlanDrift,
 }
 
 impl std::fmt::Display for AutomationEvent {
@@ -260,6 +263,7 @@ impl std::fmt::Display for AutomationEvent {
             Self::JobPaused => "job_paused",
             Self::Manual => "manual",
             Self::Unblocked => "unblocked",
+            Self::PlanDrift => "plan_drift",
         })
     }
 }
@@ -289,8 +293,9 @@ impl std::str::FromStr for AutomationEvent {
             "job_paused" | "pause" => Ok(Self::JobPaused),
             "manual" => Ok(Self::Manual),
             "unblocked" => Ok(Self::Unblocked),
+            "plan_drift" => Ok(Self::PlanDrift),
             _ => Err(format!(
-                "Unknown event: '{}'. Expected: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked",
+                "Unknown event: '{}'. Expected: created, updated, assigned, commented, sprint_changed, release_changed, archived, unarchived, deleted, restored, moved, sprint_started, sprint_closed, released, job_started, job_completed, job_failed, job_cancelled, job_paused, manual, unblocked, plan_drift",
                 s
             )),
         }
@@ -1810,6 +1815,7 @@ fn resolve_action_for_event(on: &crate::automation::types::AutomationRuleActions
         AutomationEvent::JobPaused => on.job_paused.as_ref(),
         AutomationEvent::Manual => on.manual.as_ref(),
         AutomationEvent::Unblocked => on.unblocked.as_ref(),
+        AutomationEvent::PlanDrift => on.plan_drift.as_ref(),
     }
 }
 
@@ -4078,7 +4084,7 @@ fn step(ticket: &str, what: &str) -> crate::utils::step_watch::StepWatch {
 
 /// Print an automation failure that belongs to no rule and send it as an
 /// `automation_failed` event (DEV-278).
-fn report_automation_failure(ticket: &str, rule: &str, message: &str) {
+pub(crate) fn report_automation_failure(ticket: &str, rule: &str, message: &str) {
     eprintln!("[lotar][warn] {ticket}: {message}");
     crate::api_events::emit(&crate::api_events::ApiEvent {
         kind: "automation_failed".into(),

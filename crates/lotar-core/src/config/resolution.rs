@@ -333,6 +333,7 @@ pub fn validate_effective_done_policy(config: &ResolvedConfig) -> Result<(), Con
 /// `extends` that doesn't resolve (DEV-1369), fail the config load.
 pub fn validate_resolved_agent_hosts(config: &ResolvedConfig) -> Result<(), ConfigError> {
     crate::config::types::validate_agent_profile_inheritance(&config.agent_profiles_written).map_err(ConfigError::PolicyError)?;
+    crate::config::types::validate_agent_planner(&config.agent_planner).map_err(ConfigError::PolicyError)?;
     crate::config::types::validate_agent_hosts(&config.agent_hosts, &config.agent_profiles).map_err(ConfigError::PolicyError)
 }
 
@@ -779,6 +780,9 @@ pub fn merge_global_config_with(base: &mut GlobalConfig, override_config: Global
     if keys.has("agent_provider_health") || override_config.agent_provider_health != defaults.agent_provider_health {
         base.agent_provider_health = override_config.agent_provider_health;
     }
+    if keys.has("agent_planner") || override_config.agent_planner != defaults.agent_planner {
+        base.agent_planner = override_config.agent_planner;
+    }
     if keys.has("agent_job_history") || override_config.agent_job_history != defaults.agent_job_history {
         base.agent_job_history = override_config.agent_job_history;
     }
@@ -989,6 +993,9 @@ pub fn overlay_global_into_resolved_with(resolved: &mut ResolvedConfig, override
     }
     if keys.has("agent_provider_health") || override_config.agent_provider_health != defaults.agent_provider_health {
         resolved.agent_provider_health = override_config.agent_provider_health;
+    }
+    if keys.has("agent_planner") || override_config.agent_planner != defaults.agent_planner {
+        resolved.agent_planner = override_config.agent_planner;
     }
     if keys.has("agent_job_history") || override_config.agent_job_history != defaults.agent_job_history {
         resolved.agent_job_history = override_config.agent_job_history;
@@ -1402,6 +1409,7 @@ impl ResolvedConfig {
             agent_disk_gate: global.agent_disk_gate,
             agent_provider_gate: global.agent_provider_gate,
             agent_provider_health: global.agent_provider_health,
+            agent_planner: global.agent_planner,
             agent_job_history: global.agent_job_history,
             agent_model_prices: global.agent_model_prices,
             agent_models: global.agent_models,

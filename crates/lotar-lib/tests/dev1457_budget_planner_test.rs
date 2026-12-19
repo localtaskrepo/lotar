@@ -1,0 +1,142 @@
+//! DEV-1457: `lotar agent plan` shows the budget planner's plan of a provider
+//! from its usage readings and the eligible tickets, and `--start` starts the
+//! first by its start tag; without a planner it says how to set one up.
+
+use crate::common;
+use common::TestFixtures;
+use std::path::Path;
+use std::process::Command;
+
+const PLANNER: &str =
+    "default:\n  project: TEST\nagent:\n  planner:\n    claude:\n      eligible: \"tag:ready\"\n      start:\n        tag: go\n      first: [\"tag:urgent\"]\n";
+
+fn lotar(root: &Path) -> Command {
+    let mut cmd = Command::new(common::lotar_bin());
+    cmd.current_dir(root)
+        .env_remove("RUST_TEST_THREADS")
+        .env("LOTAR_AGENT_QUEUE_DISABLE_WORKER", "1")
+        .env("LOTAR_IGNORE_HOME_CONFIG", "1")
+        .env("LOTAR_AGENT_QUEUE_DIR", root.join("queue"))
+        .env("LOTAR_DEFAULT_REPORTER", "tester")
+        .env("LOTAR_TEST_SILENT", "1");
+    cmd
+}
+
+fn ok(cmd: &mut Command) -> String {
+    let out = cmd.output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+fn plan(root: &Path, start: bool) -> serde_json::Value {
+    let mut cmd = lotar(root);
+    cmd.args(["--format", "json", "agent", "plan"]);
+    if start {
+        cmd.arg("--start");
+    }
+    serde_json::from_str(&ok(&mut cmd)).unwrap()
+}
+
+fn tags(root: &Path, id: &str) -> Vec<String> {
+    let task: serde_json::Value = serde_json::from_str(&ok(lotar(root).args(["--format", "json", "task", "show", id]))).unwrap();
+    let task = task.get("task").unwrap_or(&task);
+    task["tags"].as_array().map(|tags| tags.iter().filter_map(|tag| tag.as_str().map(str::to_string)).collect()).unwrap_or_default()
+}
+
+#[test]
+fn without_a_planner_agent_plan_says_how_to_set_one_up() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    std::fs::write(fixtures.tasks_root.join("config.yml"), "default:\n  project: TEST\n").unwrap();
+    let text = ok(lotar(root).args(["agent", "plan"]));
+    assert!(text.contains("No budget planner is set up"), "{text}");
+    assert_eq!(plan(root, false)["configured"], false);
+}
+
+#[test]
+fn agent_plan_shows_the_waiting_tickets_and_start_tags_the_first() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    std::fs::write(fixtures.tasks_root.join("config.yml"), PLANNER).unwrap();
+    let queue = root.join("queue");
+    std::fs::create_dir_all(&queue).unwrap();
+    let now = jiff::Timestamp::now();
+    let reset = now.checked_add(jiff::SignedDuration::from_hours(72)).unwrap();
+    std::fs::write(
+        queue.join("usage.json"),
+        format!(r#"{{"readings":[{{"provider":"claude","account":null,"window":"seven_day","status":"allowed","used_percent":40.0,"resets_at":"{reset}","read_at":"{now}","job_id":null}}]}}"#),
+    )
+    .unwrap();
+    ok(lotar(root).args(["add", "Ready later", "--tag", "ready"]));
+    ok(lotar(root).args(["add", "Not eligible"]));
+    ok(lotar(root).args(["add", "Ready first", "--tag", "ready", "--tag", "urgent"]));
+
+    let before = plan(root, false);
+    let claude = &before["providers"][0];
+    assert_eq!(claude["provider"], "claude", "{before}");
+    assert_eq!(claude["waiting"], 2, "{before}");
+    assert_eq!(claude["next"], serde_json::json!(["TEST-3"]), "{before}");
+    assert_eq!(claude["tickets"][0]["id"], "TEST-3", "{before}");
+    assert!(claude["started"].as_array().is_none_or(Vec::is_empty), "a plan without --start starts nothing: {before}");
+    assert!(!tags(root, "TEST-3").contains(&"go".to_string()));
+
+    let started = plan(root, true);
+    assert_eq!(started["providers"][0]["started"], serde_json::json!(["TEST-3"]), "{started}");
+    assert!(tags(root, "TEST-3").contains(&"go".to_string()));
+    assert!(queue.join("planner.json").exists());
+
+    // A ticket the planner started is not started again.
+    let after = plan(root, false);
+    assert_eq!(after["providers"][0]["waiting"], 1, "{after}");
+    assert_eq!(after["providers"][0]["tickets"][0]["id"], "TEST-1", "{after}");
+}
+
+/// A bad entry fails the command with the key named, instead of turning the
+/// planner off unnoticed.
+#[test]
+fn a_bad_planner_entry_is_refused_with_its_key() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    for (entry, error) in [
+        ("      eligible: \"tag:ready\"\n", "agent.planner.claude: start needs a tag or an assign"),
+        ("      eligible: \"tag:ready\"\n      start: {tag: go}\n      reserv: 3\n", "agent.planner.claude.reserv: unknown key"),
+        ("      eligible: \"tag:ready\"\n      start: {tag: go}\n      reserve: abc\n", "agent.planner.claude.reserve: wrong type"),
+        ("      eligible: \"tag:ready\"\n      start: {tags: go}\n", "agent.planner.claude.start.tags: unknown key"),
+    ] {
+        std::fs::write(fixtures.tasks_root.join("config.yml"), format!("default:\n  project: TEST\nagent:\n  planner:\n    claude:\n{entry}")).unwrap();
+        let out = lotar(root).args(["agent", "plan"]).output().unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && stderr.contains(error), "{entry}: {out:?}");
+    }
+}
+
+/// A new usage reading re-plans only in the queue worker: the read-only
+/// `lotar agent plan`, which reads Codex's session files, starts nothing.
+#[test]
+fn a_reading_found_by_a_read_only_plan_starts_nothing() {
+    let fixtures = TestFixtures::new();
+    let root = fixtures.get_temp_path();
+    std::fs::write(fixtures.tasks_root.join("config.yml"), PLANNER.replace("    claude:", "    codex:")).unwrap();
+    let now = jiff::Timestamp::now();
+    let reset = now.checked_add(jiff::SignedDuration::from_hours(72)).unwrap();
+    let day = jiff::tz::TimeZone::UTC.to_datetime(now).date();
+    let sessions = root.join("codex/sessions").join(format!("{:04}/{:02}/{:02}", day.year(), day.month(), day.day()));
+    std::fs::create_dir_all(&sessions).unwrap();
+    std::fs::write(
+        sessions.join("rollout-1.jsonl"),
+        format!(
+            "{{\"timestamp\":\"{now}\",\"type\":\"event_msg\",\"payload\":{{\"type\":\"token_count\",\"rate_limits\":{{\"secondary\":{{\"used_percent\":20.0,\"window_minutes\":10080,\"resets_at\":{}}}}}}}}}\n",
+            reset.as_second()
+        ),
+    )
+    .unwrap();
+    ok(lotar(root).args(["add", "Ready", "--tag", "ready"]));
+
+    let out = ok(lotar(root).env("CODEX_HOME", root.join("codex")).env("LOTAR_INSTANCE_DIR", &fixtures.tasks_root).args(["--format", "json", "agent", "plan"]));
+    let plan: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(plan["providers"][0]["used"], 20.0, "the plan read the new reading: {plan}");
+    assert_eq!(plan["providers"][0]["next"], serde_json::json!(["TEST-1"]), "{plan}");
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    assert!(!tags(root, "TEST-1").contains(&"go".to_string()), "a read-only plan started TEST-1");
+    assert!(!root.join("queue/planner.json").exists(), "a read-only plan saved the planner's state");
+}

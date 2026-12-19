@@ -15,6 +15,7 @@ LoTaR runs agent CLIs (Claude Code, Codex CLI, Copilot CLI, T3 Code and the othe
 - `lotar agent queue remove <TICKET>` — take one ticket out of the queue before its job starts, also a job that waits for prerequisites, for example `lotar agent queue remove DEV-501`
 - `lotar agent queue flush` — take every waiting ticket out of the queue, also jobs that wait for prerequisites; running jobs go on
 - `lotar agent queue move <TICKET> --first|--up|--down|--last [--agent <PROFILE>]` — change where a waiting ticket starts: to the front, one place up or down, or to the back. The entry keeps its profile, prompt and run settings. Pass `--agent` when the ticket waits for more than one profile. A ticket whose job is starting can't be moved. With `--format json` it prints the moved `entry`, its `position`, `total` and the `queue`, as `POST /api/agent-queue/move` answers. See [Queue order](#queue-order)
+- `lotar agent plan [--provider <NAME>] [--start]` — the [budget planner](#budget-planner)'s plan per provider: the window's use, reset and budget, the rate it may spend, other work's share, the pace, the costs, what is in flight, what starts next or why nothing does, and the forecast of the waiting tickets. It changes nothing; `--start` also starts what the plan admits, as a job's end would. With `--format json` it prints the plan as data. Without `agent.planner` it says so.
 - `lotar agent usage [--by <DIM>] [--split <DIM>] [--ticket <ID>] [--since <WHEN>] [--until <WHEN>]` — agent jobs summed from the [usage history](#usage-history): jobs, failures, tokens and the list-price cost per group, then a total. `<DIM>` is `day` (the default), `week` (starting Monday), `project`, `ticket`, `profile`, `kind` (the round: fix, review, merge, triage, other), `runner`, `provider`, `model`, `outcome`, `sprint` or `release`; `--split` divides each group by a second one, for example `lotar agent usage --by week --split model`. `--project` limits it to a project's tickets, `--ticket` to one ticket with its earlier IDs. `--since` and `--until` take a day (`2026-12-01`; `--until` counts that day in full) or an RFC 3339 time and compare with when the job ended. `sprint` and `release` join each job to its ticket's sprint or release (a moved ticket's jobs count toward the ticket it became) and show its ID and name. A job counts once, so the rows add up to the total: of a ticket's sprints, the one that had started (actual start, else planned) latest when the job ended, else the lowest ID; of its releases, the lowest ID; a ticket in none counts under `(none)`. The sprints page shows each sprint's agent cost and jobs. With `--format json` it prints the report `GET /api/agent-usage` answers
 - `lotar agent list-running [--all]` — list the running jobs of this tasks directory, or with `--all` those of every tasks directory on this machine (see [Jobs in other processes](#jobs-in-other-processes))
 - `lotar agent list-jobs [-n <LIMIT>]` — list job logs from disk. Each open [pause](#paused-queue) of the queue is named first (`pauses` in JSON). With `--format json` a job that waited in the queue has `queued_at`, when it was queued (also in `agent status`, `GET /api/jobs`); in a job log `created_at` is when it left the queue, `started_at` when its agent started, so `started_at - queued_at` is its whole wait. A job that `lotar serve` held as queued (a full slot, a memory or disk hold, a paused queue) keeps `created_at` equal to `queued_at` in that server's own record (`GET /api/jobs`, the Agents page), also once it runs and ends; its log, and with it `list-jobs` and the other processes, has the time it started
@@ -523,6 +524,32 @@ agent:
     window: 30
     hold: 60
 ```
+
+### Budget planner
+
+The budget planner starts tickets so a provider's usage window is spent by its reset, not before: work that waits in tickets runs at the pace the window allows. Set it per provider in the global config:
+
+```yaml
+agent:
+  planner:
+    claude:
+      eligible: "status:Todo tag:ready"  # the tickets it may start
+      start:
+        tag: go                          # and/or assign: "@fixer"
+      reserve: 5                         # percent kept until the last day
+      window: seven_day
+      first: ["tag:urgent"]              # these start before the rest
+      # dollars_per_percent: 3.2         # else fitted from the jobs
+```
+
+- **When it plans.** When a job ends (after its end rules) and when the queue worker records a changed usage reading of the provider; never on a timer. A reading another process finds (`lotar usage`, `lotar agent plan`) waits for the next job end. `lotar agent plan` without `--start` only reads. One plan runs at a time on the machine; a trigger during a plan plans once more after it. `lotar agent plan --start` plans and starts by hand. Nothing starts without a current reading of the window.
+- **The budget.** It ends at `100 - reserve` percent, at 100 within a day of the reset. The rate is what is left of it over the hours to the reset. Work the planner didn't start (background: the window's use minus its own tickets' share, per hour so far) takes its share first; the rest is the spare rate.
+- **Costs.** A ticket costs its effort (points or hours) times the cost factor, in dollars, over the dollars per 1% of the window. Dollars per 1% is `dollars_per_percent`, else fitted from this window's readings and the list-price cost of its jobs once there are 5 readings, else the last window's fit; until then costs are unknown and only the first start goes. The cost factor is the list-price dollars per effort unit of 5 or more done tickets the planner started this window, else the last window's, else 1. A ticket without an effort costs the median.
+- **What starts.** The eligible tickets, without the ones done, the ones it started before, with a queued, running or parked job, or with an open prerequisite, in this order: the `first` searches, members of an active sprint, higher priority, older. A started ticket is in flight for the mean time last week's fix tickets took (queued and running; 1 hour without any), so the plan keeps up to `spare × flight` percent in flight: it starts tickets in order while their costs fit, and stops at the first that doesn't. When nothing is in flight the first ticket starts whatever its cost. Nothing starts while a hold or pause of the provider or the queue, the load, memory or disk gate holds jobs, or while the pace of the last 6 hours (2 at least) is over the rate.
+- **Starting.** The planner sets `start.tag` (removed first when it is there, so it is added again) and `start.assign` in a normal update, so automation rules run as for a person's edit: a rule on the tag, or the assigned agent profile, starts the job. A start that fails is reported (`automation_failed`) and the next ticket waits for the next plan.
+- **Forecast.** Each waiting ticket starts when the work ahead of it leaves room, and ends a flight later; `landing` counts those that end before the reset, and a ticket that ends after its due date is at risk.
+- **Drift.** At the current pace the window ends at the projected percent: over 100 is `ahead`, more than 10 below the budget's end with tickets waiting is `behind`. Once per window and direction the planner fires `plan_drift` rules on the next waiting ticket (else the first in flight) with `${{plan.provider}}`, `${{plan.drift}}`, `${{plan.projected}}`, `${{plan.used}}`, `${{plan.end}}`, `${{plan.reset}}` and `${{plan.waiting}}` ([automation](automation.md#actions-on)). Drift stops nothing.
+- It keeps the tickets it started (for 14 days), its fits and the alarms sent in `planner.json` next to the queue file.
 
 ### Usage limits
 

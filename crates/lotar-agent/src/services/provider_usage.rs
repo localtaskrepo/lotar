@@ -321,9 +321,14 @@ pub fn record(reading: UsageReading) {
         return;
     }
     match save(&file_path(), &reading) {
-        Ok(()) => {
+        Ok(changed) => {
+            let provider = reading.provider.clone();
             if let Ok(mut written) = WRITTEN.lock() {
                 written.insert(key, (reading, Instant::now()));
+            }
+            // A new reading re-plans the provider's budget (DEV-1457).
+            if changed {
+                crate::services::budget_planner::on_reading(&provider);
             }
         }
         Err(err) if !WARNED.swap(true, Ordering::Relaxed) => {
@@ -334,7 +339,8 @@ pub fn record(reading: UsageReading) {
     }
 }
 
-fn save(path: &std::path::Path, reading: &UsageReading) -> Result<(), String> {
+/// Whether the reading is new to the history.
+fn save(path: &std::path::Path, reading: &UsageReading) -> Result<bool, String> {
     let dir = path.parent().map(std::path::Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
     std::fs::create_dir_all(&dir).map_err(|err| format!("Cannot create {}: {err}", dir.display()))?;
     let _lock = crate::storage::safety::acquire_storage_lock_within(&dir, "usage", Duration::from_secs(5)).map_err(|err| err.to_string())?;
@@ -349,7 +355,7 @@ fn save(path: &std::path::Path, reading: &UsageReading) -> Result<(), String> {
             *old = reading.clone();
             changed
         }
-        Some(_) => return Ok(()),
+        Some(_) => return Ok(false),
         None => {
             file.readings.push(reading.clone());
             true
@@ -360,7 +366,7 @@ fn save(path: &std::path::Path, reading: &UsageReading) -> Result<(), String> {
     if changed {
         append_history(&dir.join(HISTORY_FILE), reading)?;
     }
-    Ok(())
+    Ok(changed)
 }
 
 /// Every distinct reading, one JSON line each, next to `usage.json`

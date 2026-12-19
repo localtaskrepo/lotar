@@ -30,6 +30,7 @@ const TRIGGER_TEXT: Record<AutomationEventKey, string> = {
     sprint_started: "a task's sprint starts",
     sprint_closed: "a task's sprint closes",
     released: "a task's release ships",
+    plan_drift: "the budget planner's forecast leaves a provider's budget",
 }
 
 const FIELD_NAMES: Record<string, string> = {
@@ -279,7 +280,8 @@ export interface TemplateVariable {
     /** What goes between `${{` and `}}`. */
     key: string
     label: string
-    group: 'Task' | 'Before the change' | 'Comment' | 'Agent job' | 'Prerequisites' | 'Sprint' | 'Release'
+    group:
+        'Task' | 'Before the change' | 'Comment' | 'Agent job' | 'Prerequisites' | 'Sprint' | 'Release' | 'Budget plan'
 }
 
 const TASK_VARIABLES: Array<[string, string]> = [
@@ -344,6 +346,20 @@ export function templateVariables(events: AutomationEventKey[], customFields: st
         variables.push({ key: 'release.version', label: 'Version', group: 'Release' })
         variables.push({ key: 'release.label', label: 'Release name', group: 'Release' })
         variables.push({ key: 'release.released_at', label: 'Released at', group: 'Release' })
+    }
+    if (events.includes('plan_drift')) {
+        const planVariables: [string, string][] = [
+            ['provider', 'Provider'],
+            ['drift', 'Ahead or behind'],
+            ['projected', 'Projected % at the reset'],
+            ['used', 'Used %'],
+            ['end', 'Budget end %'],
+            ['reset', 'Window reset'],
+            ['waiting', 'Tickets waiting'],
+        ]
+        for (const [key, label] of planVariables) {
+            variables.push({ key: `plan.${key}`, label, group: 'Budget plan' })
+        }
     }
     if (events.some((event) => JOB_EVENTS.has(event))) {
         for (const [key, label] of [

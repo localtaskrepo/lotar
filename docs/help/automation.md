@@ -300,6 +300,7 @@ Actions define what happens at different points in the automation lifecycle:
 - `job_paused`: when an agent job pauses instead of failing: on its provider's [usage limit](agent.md#usage-limits) until the reset, with a [paused queue](agent.md#paused-queue), or when a [taken-over job](agent.md#jobs-whose-process-died) runs again in a new session: one that can't resume its session, or one (`t3` too) whose process exited before it started its agent's session. No `job_failed` rule runs then; the job's retry runs the end rules. A `t3` job that can't resume its session fails instead (a new session would start a second thread beside the one that may still run in T3 Code), and so does a job with nothing to run again (an older build's record, or a job that already ran again 3 times): their `job_failed` rules run. `job: { error: ... }` matches the pause note: for a usage limit it names the provider and when the job runs again, for a paused queue the cause and when the queue tries again, for a taken-over job why its session couldn't be resumed, or "before it started an agent session, at: <its last logged step>"
 - `manual`: only when started on purpose: **Run now** in the web UI, `lotar automation run`, `POST /api/automation/run`, or cron calling one of them (see below)
 - `unblocked`: on a ticket whose last open prerequisite (`depends_on`) reaches a done state (see [When prerequisites are done](#when-prerequisites-are-done))
+- `plan_drift`: on the next ticket the [budget planner](agent.md#budget-planner) would start (else its first ticket in flight) when its forecast leaves a provider's budget: `ahead` uses the window up before the reset, `behind` leaves more than 10% of it unspent with tickets waiting; once per window and direction, with `${{plan.*}}`
 - `start`: legacy catch-all that fires on every matching task change, after the specific hook
 
 Older files may use `job_start`, `complete`/`success`, `error`/`failure` and `cancel` for the job hooks; they still work.
@@ -568,6 +569,7 @@ Available variables:
 | `unblocked.*` | `by` (the prerequisites with their titles: `DEV-1 (Docs), DEV-2 (Release v1.4.0)`) and `ids` (`DEV-1,DEV-2`), on `unblocked` events |
 | `sprint.*` | `id`, `label`, `started_at`, `closed_at`, on `sprint_started` and `sprint_closed` events |
 | `release.*` | `id`, `version`, `label`, `released_at`, on `released` events |
+| `plan.*` | `provider`, `drift` (`ahead` or `behind`), `projected` (percent at the reset at the current pace), `used`, `end` (where the budget ends), `reset`, `waiting` (tickets waiting), on `plan_drift` events |
 
 Lists take a selector in square brackets. `[*]` joins every item with ", ", a number picks one item (`[0]` is the first, `[-1]` the last), and `.field` reads a field of each item:
 

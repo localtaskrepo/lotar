@@ -209,6 +209,13 @@ pub struct AutomationRuleActions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unblocked: Option<AutomationAction>,
 
+    /// Runs on a ticket the budget planner names when its forecast leaves
+    /// a provider's budget: ahead uses it up before the reset, behind
+    /// leaves it unspent with tickets waiting (DEV-1457). `${{plan.*}}`
+    /// says which and by how much.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_drift: Option<AutomationAction>,
+
     /// Checks an update before it is saved (DEV-955): a matching rule's
     /// `refuse` turns the update down, from every surface alike. Its
     /// conditions see the task as the update would leave it.
@@ -247,6 +254,7 @@ impl AutomationRuleActions {
             &self.job_paused,
             &self.manual,
             &self.unblocked,
+            &self.plan_drift,
             &self.updating,
         ]
         .into_iter()

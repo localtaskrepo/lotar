@@ -1519,7 +1519,7 @@ pub struct AutomationSimulateRequest {
     /// "unarchived", "deleted", "restored", "moved", "sprint_started",
     /// "sprint_closed", "released", "job_started",
     /// "job_completed", "job_failed", "job_cancelled", "job_paused", "manual",
-    /// "unblocked". Matching
+    /// "unblocked", "plan_drift". Matching
     /// is case-insensitive and legacy aliases are accepted ("job_start",
     /// "complete", "success", "error", "failure", "cancel", "pause").
     pub event: String,

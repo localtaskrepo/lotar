@@ -1,7 +1,7 @@
 use crate::api_types::{AgentJobCreateRequest, AgentQueueMove};
 use crate::cli::args::{
-    AgentAction, AgentCheckArgs, AgentCheckLockArgs, AgentListJobsArgs, AgentListRunningArgs, AgentQueueAction, AgentQueueArgs, AgentRunArgs, AgentUsageArgs,
-    AgentWorkerArgs, WorktreeAction, WorktreeCleanupArgs, WorktreeRunArgs,
+    AgentAction, AgentCheckArgs, AgentCheckLockArgs, AgentListJobsArgs, AgentListRunningArgs, AgentPlanArgs, AgentQueueAction, AgentQueueArgs, AgentRunArgs,
+    AgentUsageArgs, AgentWorkerArgs, WorktreeAction, WorktreeCleanupArgs, WorktreeRunArgs,
 };
 use crate::config::manager::ConfigManager;
 use crate::output::{OutputFormat, OutputRenderer};
@@ -43,6 +43,7 @@ impl AgentHandler {
             AgentAction::ListRunning(args) => Self::list_running(&args, resolver, renderer),
             AgentAction::ListJobs(args) => Self::list_jobs(&args, resolver, renderer),
             AgentAction::Usage(args) => Self::usage(&args, project, resolver, renderer),
+            AgentAction::Plan(args) => Self::plan(&args, resolver, renderer),
             AgentAction::Queue(args) => Self::queue(args, resolver, renderer),
             AgentAction::Worktree(args) => match args.action {
                 WorktreeAction::List => Self::worktree_list(resolver, renderer),
@@ -395,6 +396,87 @@ impl AgentHandler {
                 job.state()
             ));
         }
+        Ok(())
+    }
+
+    /// `lotar agent plan` (DEV-1457): the budget planner's plan; `--start`
+    /// also starts what it admits.
+    fn plan(args: &AgentPlanArgs, resolver: &TasksDirectoryResolver, renderer: &OutputRenderer) -> Result<(), String> {
+        use crate::services::budget_planner;
+        let overview = if args.start {
+            budget_planner::start_now(&resolver.path, args.provider.as_deref())?
+        } else {
+            budget_planner::plan(&resolver.path, args.provider.as_deref(), false, None)?
+        };
+        if matches!(renderer.format, OutputFormat::Json) {
+            renderer.emit_json(&overview);
+            return Ok(());
+        }
+        if !overview.configured {
+            renderer.emit_info("No budget planner is set up: add agent.planner.<provider> to the global config (see `lotar help agent`).");
+            return Ok(());
+        }
+        if overview.providers.is_empty() {
+            renderer.emit_info(format_args!("No budget planner for {}.", args.provider.as_deref().unwrap_or_default()));
+            return Ok(());
+        }
+        let percent = |value: Option<f64>| value.map_or_else(|| "?".to_string(), |value| format!("{value:.1}%"));
+        let per_hour = |value: Option<f64>| value.map_or_else(|| "?".to_string(), |value| format!("{value:.2}%/h"));
+        let mut lines = Vec::new();
+        for plan in &overview.providers {
+            lines.push(format!("{} ({})", plan.provider, plan.window));
+            if plan.used.is_none() {
+                lines.push(format!("  {}", plan.why.as_deref().unwrap_or("no reading yet")));
+                continue;
+            }
+            lines.push(format!(
+                "  used {} of {}, reset {} ({:.1} h left)",
+                percent(plan.used),
+                percent(plan.end),
+                plan.reset.as_deref().unwrap_or("?"),
+                plan.hours_left.unwrap_or_default()
+            ));
+            lines.push(format!(
+                "  rate {}, background {}, pace {}, spare {}",
+                per_hour(plan.rate),
+                per_hour(plan.background),
+                per_hour(plan.pace),
+                per_hour(plan.spare)
+            ));
+            let dollars = plan.dollars_per_percent.map_or_else(|| "unknown".to_string(), |value| format!("${value:.2}"));
+            lines.push(format!(
+                "  $ per 1%: {dollars} ({}), cost factor ${:.2} per effort unit ({}), flight {:.1} h",
+                plan.dollars_per_percent_from, plan.cost_factor, plan.cost_factor_from, plan.flight_hours
+            ));
+            let flying: Vec<String> = plan.in_flight.iter().map(|ticket| format!("{} {}", ticket.id, percent(ticket.cost))).collect();
+            lines.push(format!("  in flight: {} ({})", if flying.is_empty() { "none".to_string() } else { flying.join(", ") }, percent(plan.in_flight_cost)));
+            if !plan.started.is_empty() {
+                lines.push(format!("  started: {}", plan.started.join(", ")));
+            } else if !plan.next.is_empty() {
+                lines.push(format!("  next: {}", plan.next.join(", ")));
+            }
+            if let Some(why) = &plan.why {
+                lines.push(format!("  waits: {why}"));
+            }
+            if let Some(error) = &plan.error {
+                lines.push(format!("  error: {error}"));
+            }
+            lines.push(format!("  waiting {}, landing before the reset {}", plan.waiting, plan.landing));
+            for ticket in &plan.tickets {
+                let eta = ticket.eta.as_deref().unwrap_or("?");
+                let risk = if ticket.due_at_risk { format!(", due {} at risk", ticket.due.as_deref().unwrap_or("?")) } else { String::new() };
+                lines.push(format!("    {} {} cost {}, eta {eta}{risk}", ticket.id, ticket.title, percent(ticket.cost)));
+            }
+            if !plan.due_at_risk.is_empty() {
+                lines.push(format!("  due at risk: {}", plan.due_at_risk.join(", ")));
+            }
+            match (&plan.drift, plan.projected) {
+                (Some(drift), projected) => lines.push(format!("  drift: {drift} (projected {} at the reset)", percent(projected))),
+                (None, Some(projected)) => lines.push(format!("  projected {} at the reset", percent(Some(projected)))),
+                (None, None) => {}
+            }
+        }
+        renderer.emit_raw_stdout(lines.join("\n"));
         Ok(())
     }
 

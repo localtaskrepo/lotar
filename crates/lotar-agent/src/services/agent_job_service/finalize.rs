@@ -538,6 +538,8 @@ pub(super) fn finalize_job(
         end.step("the waiting command", || run_waiting_command_for_job(job_id, ticket_id, tasks_dir, config));
     }
     end.step("the cleanup of done tickets' worktrees", || cleanup_done_worktrees(tasks_dir, config));
+    // The slot this job held is free: the budget planner may start the next ticket (DEV-1457).
+    end.step("the budget planner", || crate::services::budget_planner::on_job_end(tasks_dir, job_id));
     end.finish();
 }
 

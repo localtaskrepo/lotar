@@ -907,6 +907,162 @@ impl Default for AgentProviderHealthConfig {
     }
 }
 
+/// `agent.planner.<provider>` (DEV-1457): the budget planner starts the
+/// provider's waiting tickets at the pace its usage window allows.
+///
+/// Read leniently: an unknown key or a value of the wrong type is kept as a
+/// problem that [`validate_agent_planner`] refuses at load with the key named,
+/// instead of failing the parse, which would drop the whole map unnoticed.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(from = "serde_yaml_ng::Value")]
+pub struct AgentPlannerConfig {
+    /// The tickets the planner starts: a `lotar list` query, run in each
+    /// folder of the instance. Missing, the load refuses the entry.
+    pub eligible: String,
+    /// What starts a ticket. Missing, the load refuses the entry.
+    pub start: AgentPlannerStart,
+    /// Points of the window kept free, except within a day of the reset.
+    pub reserve: f64,
+    /// The usage window the budget paces (`seven_day`, `five_hour`, …).
+    pub window: String,
+    /// Queries whose tickets start before the others, in this order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub first: Vec<String>,
+    /// List-price dollars per 1% of the window; unset, fitted from the jobs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dollars_per_percent: Option<f64>,
+    /// Keys that are unknown or of the wrong type, as the end of the message
+    /// after `agent.planner.<provider>`, such as `.reserve: wrong type`.
+    #[serde(skip)]
+    pub problems: Vec<String>,
+}
+
+impl Default for AgentPlannerConfig {
+    fn default() -> Self {
+        Self {
+            eligible: String::new(),
+            start: AgentPlannerStart::default(),
+            reserve: default_planner_reserve(),
+            window: default_planner_window(),
+            first: Vec::new(),
+            dollars_per_percent: None,
+            problems: Vec::new(),
+        }
+    }
+}
+
+impl From<serde_yaml_ng::Value> for AgentPlannerConfig {
+    fn from(value: serde_yaml_ng::Value) -> Self {
+        use serde_yaml_ng::Value;
+        let mut config = Self::default();
+        let Value::Mapping(map) = value else {
+            config.problems.push(": must be a mapping".to_string());
+            return config;
+        };
+        for (key, value) in map {
+            let name = key.as_str().unwrap_or("?").to_string();
+            let mut bad = || config.problems.push(format!(".{name}: wrong type"));
+            match name.as_str() {
+                "eligible" => match value.as_str() {
+                    Some(text) => config.eligible = text.to_string(),
+                    None => bad(),
+                },
+                "reserve" => match value.as_f64() {
+                    Some(number) => config.reserve = number,
+                    None => bad(),
+                },
+                "window" => match value.as_str() {
+                    Some(text) => config.window = text.to_string(),
+                    None => bad(),
+                },
+                "dollars_per_percent" => match value {
+                    Value::Null => {}
+                    value => match value.as_f64() {
+                        Some(number) => config.dollars_per_percent = Some(number),
+                        None => bad(),
+                    },
+                },
+                "first" => match serde_yaml_ng::from_value::<Vec<String>>(value) {
+                    Ok(queries) => config.first = queries,
+                    Err(_) => bad(),
+                },
+                "start" => match value {
+                    Value::Mapping(start) => {
+                        for (key, value) in start {
+                            let field = key.as_str().unwrap_or("?").to_string();
+                            let text = match value {
+                                Value::Null => None,
+                                Value::String(text) => Some(text),
+                                _ => {
+                                    config.problems.push(format!(".start.{field}: wrong type"));
+                                    continue;
+                                }
+                            };
+                            match field.as_str() {
+                                "tag" => config.start.tag = text,
+                                "assign" => config.start.assign = text,
+                                _ => config.problems.push(format!(".start.{field}: unknown key")),
+                            }
+                        }
+                    }
+                    _ => bad(),
+                },
+                _ => config.problems.push(format!(".{name}: unknown key")),
+            }
+        }
+        config
+    }
+}
+
+/// How the planner starts a ticket: a tag a start rule reacts to, an
+/// assignee, or both.
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+pub struct AgentPlannerStart {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assign: Option<String>,
+}
+
+fn default_planner_reserve() -> f64 {
+    5.0
+}
+
+fn default_planner_window() -> String {
+    "seven_day".to_string()
+}
+
+/// Refuses an `agent.planner` entry that cannot plan: an empty query, no
+/// start action, a reserve outside 0 to 100, a cost that isn't positive.
+pub fn validate_agent_planner(planner: &BTreeMap<String, AgentPlannerConfig>) -> Result<(), String> {
+    for (provider, entry) in planner {
+        if let Some(problem) = entry.problems.first() {
+            return Err(format!("agent.planner.{provider}{problem}"));
+        }
+        let field = |detail: &str| format!("agent.planner.{provider}: {detail}");
+        if entry.eligible.trim().is_empty() {
+            return Err(field("eligible is empty"));
+        }
+        let set = |value: &Option<String>| value.as_deref().is_some_and(|value| !value.trim().is_empty());
+        if !set(&entry.start.tag) && !set(&entry.start.assign) {
+            return Err(field("start needs a tag or an assign"));
+        }
+        if !(0.0..100.0).contains(&entry.reserve) {
+            return Err(field("reserve must be from 0 to under 100"));
+        }
+        if entry.window.trim().is_empty() {
+            return Err(field("window is empty"));
+        }
+        if entry.dollars_per_percent.is_some_and(|dollars| dollars.is_nan() || dollars <= 0.0) {
+            return Err(field("dollars_per_percent must be over 0"));
+        }
+        if entry.first.iter().any(|query| query.trim().is_empty()) {
+            return Err(field("first has an empty query"));
+        }
+    }
+    Ok(())
+}
+
 const fn default_provider_health_failures() -> usize {
     3
 }
@@ -1766,6 +1922,9 @@ pub struct GlobalConfig {
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
     pub agent_provider_health: AgentProviderHealthConfig,
+    /// `agent.planner` (DEV-1457): budget-paced starts per provider.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_planner: BTreeMap<String, AgentPlannerConfig>,
     #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1909,6 +2068,9 @@ pub struct ResolvedConfig {
     pub agent_provider_gate: AgentProviderGateConfig,
     #[serde(default)]
     pub agent_provider_health: AgentProviderHealthConfig,
+    /// `agent.planner` (DEV-1457): budget-paced starts per provider.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_planner: BTreeMap<String, AgentPlannerConfig>,
     #[serde(default)]
     pub agent_job_history: AgentJobHistoryConfig,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -2183,6 +2345,7 @@ impl Default for GlobalConfig {
             agent_disk_gate: AgentDiskGateConfig::default(),
             agent_provider_gate: AgentProviderGateConfig::default(),
             agent_provider_health: AgentProviderHealthConfig::default(),
+            agent_planner: BTreeMap::new(),
             agent_job_history: AgentJobHistoryConfig::default(),
             agent_model_prices: BTreeMap::new(),
             agent_models: BTreeMap::new(),

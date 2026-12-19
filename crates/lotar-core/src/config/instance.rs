@@ -361,6 +361,7 @@ pub const INSTANCE_SETTINGS: &[&str] = &[
     "agent.worktree.max_parallel_jobs",
     "agent.provider_gate",
     "agent.provider_health",
+    "agent.planner",
     "agent.memory_gate",
     "agent.disk_gate",
     "agent.job_history",
