@@ -1,6 +1,6 @@
 # lotar usage
 
-Show each provider's newest usage-limit reading from agent jobs: how much of a window is used and when it resets.
+Show each provider's newest usage-limit reading from agent jobs: how much of a window is used and when it resets. `--history` lists every change of a reading instead.
 
 ## Usage
 
@@ -8,6 +8,7 @@ Show each provider's newest usage-limit reading from agent jobs: how much of a w
 lotar usage                 # a table: provider, account, window, used, status, resets at, read at
 lotar usage --refresh       # also poll CLIs with live quota (Antigravity's `agy usage --json`) first
 lotar --format json usage   # {"file": "...", "readings": [...]} for scripts
+lotar usage --history --provider antigravity --since 2026-12-18 --format json   # the stored changes, oldest first
 ```
 
 It reads one file for the whole machine, so it works in any directory, with no tasks directory.
@@ -41,9 +42,22 @@ Each reading has:
 
 The file keeps one reading per provider, account and window: the one read last wins. An unchanged reading is written again at most once a minute. A reading that can't be saved shows a warning and doesn't affect the job.
 
+## History
+
+Each saved reading that differs from its window's previous one is also appended to `usage-readings.jsonl`: a new whole percent (40.6% after 40% is not stored, 41% is), a new status, or a new window (a reset more than 10 minutes from the previous one). The first reading of a window is stored too. Each line is one reading with the fields above, so a planner can tell how fast a provider uses its window.
+
+`lotar usage --history` lists them oldest first, in the table or as `{"file": "...", "readings": [...]}` with `--format json`:
+
+| Option | Effect |
+| --- | --- |
+| `--provider <name>` | Only that provider's readings (`claude`, `codex`, `antigravity`, `antigravity-3p`, …; any case) |
+| `--since <time>` | Only readings read at or after an RFC 3339 time or a UTC day (`2026-12-18`); anything else is an error, exit 1 |
+
+Both need `--history`. The history grows only when a job, `--refresh` or a Codex session brings a new reading: Antigravity's are read after its jobs and on `lotar usage --refresh`, so a planner that wants them hourly runs that hourly. A line that isn't a reading (a write cut short) is skipped. No file yet lists no readings.
+
 ## Where
 
-`usage.json` in lotar's state directory, next to the agent queue: `$LOTAR_AGENT_QUEUE_DIR`, else `$XDG_RUNTIME_DIR/lotar`, else the user cache directory (`~/Library/Caches/lotar` on macOS, `~/.cache/lotar` on Linux). Every repository's `lotar serve` and every CLI job write the same file. `lotar usage --format json` names it under `file`.
+`usage.json` in lotar's state directory, next to the agent queue: `$LOTAR_AGENT_QUEUE_DIR`, else `$XDG_RUNTIME_DIR/lotar`, else the user cache directory (`~/Library/Caches/lotar` on macOS, `~/.cache/lotar` on Linux). Every repository's `lotar serve` and every CLI job write the same file. `lotar usage --format json` names it under `file`. The history, `usage-readings.jsonl`, is in the same directory.
 
 ## Limits
 

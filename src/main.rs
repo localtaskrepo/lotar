@@ -841,7 +841,10 @@ fn main() {
         Commands::Trust { status, revoke } => {
             lotar::cli::handlers::trust::TrustHandler::execute(status, revoke, &resolver, &renderer).inspect_err(|e| renderer.emit_error(e))
         }
-        Commands::Usage { refresh } => lotar::cli::handlers::usage::UsageHandler::execute(refresh, &renderer).inspect_err(|e| renderer.emit_error(e)),
+        Commands::Usage { refresh, history, provider, since } => {
+            lotar::cli::handlers::usage::UsageHandler::execute(refresh, history.then_some((provider.as_deref(), since.as_deref())), &renderer)
+                .inspect_err(|e| renderer.emit_error(e))
+        }
         Commands::Verify(args) => {
             // Its own exit codes: 1 blocking findings, 2 could not verify (DEV-138).
             let code = lotar::cli::handlers::verify::VerifyHandler::execute(args, &resolver, &renderer);

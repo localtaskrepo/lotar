@@ -457,8 +457,8 @@ impl UsageQuery {
         let mut query = UsageQuery::new(group.map(UsageDimension::parse).transpose()?.unwrap_or(UsageDimension::Day));
         query.split = split.filter(|split| !split.trim().is_empty()).map(UsageDimension::parse).transpose()?;
         query.project = project.map(str::trim).filter(|project| !project.is_empty()).map(str::to_string);
-        query.from = since.map(|value| bound(value, false)).transpose()?;
-        query.to = until.map(|value| bound(value, true)).transpose()?;
+        query.from = since.map(|value| time_bound(value, false)).transpose()?;
+        query.to = until.map(|value| time_bound(value, true)).transpose()?;
         Ok(query)
     }
 
@@ -482,7 +482,7 @@ impl UsageQuery {
 }
 
 /// A time from an RFC 3339 timestamp or a UTC day; `end` turns a day into the next day's start.
-fn bound(value: &str, end: bool) -> Result<jiff::Timestamp, String> {
+pub fn time_bound(value: &str, end: bool) -> Result<jiff::Timestamp, String> {
     let value = value.trim();
     if let Ok(at) = value.parse::<jiff::Timestamp>() {
         return Ok(at);

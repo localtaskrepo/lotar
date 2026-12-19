@@ -1,5 +1,6 @@
 //! `lotar usage`: each provider's newest usage-limit reading from agent
-//! jobs (DEV-862), for people and for scripts (`--format json`).
+//! jobs (DEV-862), or with `--history` every change of one (DEV-1456), for
+//! people and for scripts (`--format json`).
 
 use crate::output::{OutputFormat, OutputRenderer};
 use crate::services::provider_usage::{self, UsageReading};
@@ -7,18 +8,29 @@ use crate::services::provider_usage::{self, UsageReading};
 pub struct UsageHandler;
 
 impl UsageHandler {
-    pub fn execute(refresh: bool, renderer: &OutputRenderer) -> Result<(), String> {
+    /// `history`: list the stored changes, filtered by provider and the
+    /// time they start from, instead of each window's newest reading.
+    pub fn execute(refresh: bool, history: Option<(Option<&str>, Option<&str>)>, renderer: &OutputRenderer) -> Result<(), String> {
+        let since = match history.and_then(|(_, since)| since) {
+            Some(since) => Some(crate::services::agent_usage_history::time_bound(since, false)?),
+            None => None,
+        };
         if refresh && let Err(err) = provider_usage::refresh_antigravity() {
             renderer.emit_warning(format!("Could not refresh Antigravity usage: {err}"));
         }
-        let file = provider_usage::file_path();
-        let readings = provider_usage::readings()?;
+        let (file, readings) = match history {
+            Some((provider, _)) => (provider_usage::history_path(), provider_usage::history(provider, since)?),
+            None => (provider_usage::file_path(), provider_usage::readings()?),
+        };
         if matches!(renderer.format, OutputFormat::Json) {
             renderer.emit_json(&serde_json::json!({ "file": file, "readings": readings }));
             return Ok(());
         }
         if readings.is_empty() {
-            renderer.emit_info(format!("No usage readings yet: an agent job saves one when its agent reports a usage limit ({}).", file.display()));
+            match history {
+                Some(_) => renderer.emit_info(format!("No stored usage readings match ({}).", file.display())),
+                None => renderer.emit_info(format!("No usage readings yet: an agent job saves one when its agent reports a usage limit ({}).", file.display())),
+            }
             return Ok(());
         }
         let rows: Vec<[String; 7]> = readings.iter().map(row).collect();

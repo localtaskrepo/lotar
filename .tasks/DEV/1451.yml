@@ -1,16 +1,18 @@
 title: 'Usage fallback review fails: lotar serve still holds the review-after-claude session'
-status: Merging
+status: Blocked
 priority: Medium
 type: Feature
 reporter: claude
-assignee: '@merge'
 created: 2026-12-18T14:02:49.138296+00:00
-modified: 2026-12-19T00:18:00.613729+00:00
+modified: 2026-12-19T00:32:42.740137+00:00
 effort: 3.88pt
 relationships:
+  depends_on:
+  - DEV-1460
   related:
   - DEV-1195
   - DEV-832
+  - DEV-1410
 comments:
 - date: 2026-12-18T23:41:24.605704+00:00
   author: claude
@@ -61,6 +63,64 @@ comments:
 - date: 2026-12-19T00:18:00.613729+00:00
   author: claude
   text: 'Stalled since 2026-12-18T23:44Z with no lotar job: the live check restarted the merge after the passed review (lotar rule "Stalled: merge after a passed review"). A second stall at this step goes to mallox (repos.ts --live --report, STD-167).'
+- date: 2026-12-19T00:30:24.946693+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1451` is in `main`.
+
+    - Rebased `agent/DEV-1451` onto `main` (`5a0d23922dc7`): `f89ad054943d`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `f89ad054943d`: https://github.com/localtaskrepo/lotar/actions/runs/50417010800
+    - Fast-forwarded `main` to `f89ad054943d`
+    - Amended the pending `.tasks` changes into the merged commit: `5158d12900c6`
+    - Pushed 1 commit to `origin/main`
+    - The finding check `node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar` no longer lists `[comms:fallback-session-in-use]`
+  report:
+    commits:
+    - hash: 5158d1290
+      what: 'DEV-1451 Usage fallback review fails: lotar serve still holds the review-after-claude session'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50417010800'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50417010800'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50417010800'
+    - command: node ~/Development/standards/scripts/repos.ts localtaskrepo/lotar
+      result: passed
+- date: 2026-12-19T00:32:08.071988+00:00
+  author: automation
+  text: 'Live step incomplete. lotar: ❌ This change spans served folders (/Users/mallox/Development/@localtaskrepo/lotar/.tasks). Change each folder''s tickets separately; sprints and releases hold only the server''s own folder''s tickets. Revisions: `@localtaskrepo/lotar` at `5158d1290`, `step lotar` at `5158d1290`.'
+- date: 2026-12-19T00:32:08.987895+00:00
+  author: automation
+  text: |-
+    The live step or verification is incomplete. Use the previous comment for the next action. Recheck now or leave the ticket open?
+
+    Options:
+    - live-verify: I completed the manual steps and verified the result
+    - live-retry: Retry the live step (recommended)
+    - live-wait: Leave it open
+  question:
+    options:
+    - key: live-verify
+      label: I completed the manual steps and verified the result
+    - key: live-retry
+      label: Retry the live step
+    - key: live-wait
+      label: Leave it open
+    recommended: live-retry
+- date: 2026-12-19T00:32:35.671112+00:00
+  author: triage
+  text: |-
+    Blocked on DEV-1460: the live step failed on a known bug, not on this fix.
+
+    - The live step failed with `CROSS_FOLDER` ("This change spans served folders"): the exact bug [DEV-1460](https://lotar.pyxzl.net/task/DEV-1460) fixes (`lotar release add` for a served folder's ticket).
+    - DEV-1460 is merged (`5a0d2392`-era main) but waits for DEV-1410 to ship the patch release and `brew upgrade lotar`. Retrying now would fail the same way.
+    - DEV-1451's own work is merged (`5158d129`) and its review passed. Only the live check remains.
+    - This ticket continues when DEV-1460 is done (Prerequisites done); then the live step retries.
+  job: job-20261219T003220.123Z-1
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A612a75417791373751f2f85b567828a7c6f99a862c3034c25cee208ee7338a5d
 description: |-
@@ -76,6 +136,7 @@ description: |-
 tags:
 - health
 - spare
+- live-pending
 custom_fields:
   finding: comms:fallback-session-in-use
 history:
@@ -148,4 +209,67 @@ history:
   changes:
   - field: assignee
     new: '@merge'
+- at: 2026-12-19T00:30:26.396576+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, live-pending
+- at: 2026-12-19T00:32:09.910449+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+    new: mallox
+- at: 2026-12-19T00:32:10.832160+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: HelpNeeded
+- at: 2026-12-19T00:32:11.256698+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-pending, triage-start
+- at: 2026-12-19T00:32:11.459048+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    old: mallox
+    new: '@triage'
+  - field: tags
+    old: health, spare, live-pending, triage-start
+    new: health, spare, live-pending
+- at: 2026-12-19T00:32:21.552084+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending
+    new: health, spare, live-pending, triaged
+- at: 2026-12-19T00:32:35.482077+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"depends_on":["DEV-1460"]}'
+- at: 2026-12-19T00:32:35.791057+00:00
+  actor: triage
+  changes:
+  - field: relationships
+    new: 'added: {"related":["DEV-1410"]}'
+- at: 2026-12-19T00:32:42.367955+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: HelpNeeded
+    new: Blocked
+  - field: assignee
+    old: '@triage'
+- at: 2026-12-19T00:32:42.740137+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, live-pending, triaged
+    new: health, spare, live-pending
 fix_provider: claude

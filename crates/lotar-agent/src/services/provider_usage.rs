@@ -343,13 +343,80 @@ fn save(path: &std::path::Path, reading: &UsageReading) -> Result<(), String> {
         (Ok(old), Ok(new)) => new >= old,
         _ => true,
     };
-    match file.readings.iter_mut().find(|old| old.key() == reading.key()) {
-        Some(old) if newer(old) => *old = reading.clone(),
+    let changed = match file.readings.iter_mut().find(|old| old.key() == reading.key()) {
+        Some(old) if newer(old) => {
+            let changed = reading.changed_from(old);
+            *old = reading.clone();
+            changed
+        }
         Some(_) => return Ok(()),
-        None => file.readings.push(reading.clone()),
-    }
+        None => {
+            file.readings.push(reading.clone());
+            true
+        }
+    };
     let json = serde_json::to_string_pretty(&file).map_err(|err| err.to_string())?;
-    crate::storage::safety::atomic_write_file(path, &json).map_err(|err| format!("Cannot write {}: {err}", path.display()))
+    crate::storage::safety::atomic_write_file(path, &json).map_err(|err| format!("Cannot write {}: {err}", path.display()))?;
+    if changed {
+        append_history(&dir.join(HISTORY_FILE), reading)?;
+    }
+    Ok(())
+}
+
+/// Every distinct reading, one JSON line each, next to `usage.json`
+/// (DEV-1456): the history a planner paces starts by.
+pub const HISTORY_FILE: &str = "usage-readings.jsonl";
+
+/// A reset this much later or earlier than the last one is a new window;
+/// less is the same window read again (Codex's `resets_in_seconds` drifts).
+const NEW_WINDOW: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
+
+impl UsageReading {
+    /// Whether this reading belongs in the history after `last`: a new
+    /// whole percent, a new status or a new window.
+    fn changed_from(&self, last: &Self) -> bool {
+        let whole = |reading: &Self| reading.used_percent.map(|used| used.floor() as i64);
+        let reset = |reading: &Self| reading.resets_at.as_deref().and_then(|at| at.parse::<Timestamp>().ok());
+        let new_window = match (reset(self), reset(last)) {
+            (Some(new), Some(old)) => new.duration_since(old).abs() > NEW_WINDOW,
+            (new, old) => new.is_some() != old.is_some(),
+        };
+        whole(self) != whole(last) || self.status != last.status || new_window
+    }
+}
+
+/// `usage-readings.jsonl` in lotar's state directory, next to `usage.json`.
+pub fn history_path() -> PathBuf {
+    crate::services::agent_queue_service::queue_base_dir().join(HISTORY_FILE)
+}
+
+fn append_history(path: &std::path::Path, reading: &UsageReading) -> Result<(), String> {
+    use std::io::Write;
+    let line = serde_json::to_string(reading).map_err(|err| err.to_string())?;
+    let mut file = std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(|err| format!("Cannot open {}: {err}", path.display()))?;
+    writeln!(file, "{line}").map_err(|err| format!("Cannot write {}: {err}", path.display()))
+}
+
+/// The stored readings, oldest first: only `provider`'s when given, only
+/// those read at or after `since`. No file yet is no readings; a line that
+/// isn't a reading (a write cut short) is skipped.
+pub fn history(provider: Option<&str>, since: Option<Timestamp>) -> Result<Vec<UsageReading>, String> {
+    refresh_codex();
+    history_in(&history_path(), provider, since)
+}
+
+fn history_in(path: &std::path::Path, provider: Option<&str>, since: Option<Timestamp>) -> Result<Vec<UsageReading>, String> {
+    let content = match std::fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(format!("Cannot read {}: {err}", path.display())),
+    };
+    Ok(content
+        .lines()
+        .filter_map(|line| serde_json::from_str::<UsageReading>(line).ok())
+        .filter(|reading| provider.is_none_or(|provider| reading.provider.eq_ignore_ascii_case(provider)))
+        .filter(|reading| since.is_none_or(|since| reading.read_at.parse::<Timestamp>().is_ok_and(|at| at >= since)))
+        .collect())
 }
 
 /// Timeout for querying `agy usage --json`.
@@ -629,6 +696,48 @@ mod tests {
         let readings = codex_readings(dir.path());
         let windows: Vec<_> = readings.iter().map(|r| (r.window.as_deref().unwrap_or("-"), r.used_percent, r.read_at.as_str())).collect();
         assert_eq!(windows, [("five_hour", Some(4.0), "2026-12-02T05:54:00Z"), ("seven_day", Some(92.0), "2026-12-02T05:50:00Z")]);
+    }
+
+    /// DEV-1456: the history keeps a reading only when its whole percent,
+    /// status or window changes, and filters by provider and time.
+    #[test]
+    fn dev1456_history_keeps_only_changed_readings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("usage.json");
+        let reading = |provider: &str, used: f64, resets_at: &str, read_at: &str| UsageReading {
+            provider: provider.to_string(),
+            account: None,
+            window: Some("seven_day".to_string()),
+            status: "allowed".to_string(),
+            used_percent: Some(used),
+            resets_at: Some(resets_at.to_string()),
+            read_at: read_at.to_string(),
+            job_id: None,
+        };
+        let week = "2026-12-20T00:00:00Z";
+        for stored in [
+            reading("codex", 40.0, week, "2026-12-18T10:00:00Z"),
+            reading("codex", 40.6, "2026-12-20T00:00:03Z", "2026-12-18T10:05:00Z"),
+            reading("codex", 41.0, week, "2026-12-18T10:10:00Z"),
+            reading("codex", 41.0, "2026-12-27T00:00:00Z", "2026-12-20T00:01:00Z"),
+            reading("antigravity", 5.0, week, "2026-12-18T11:00:00Z"),
+            reading("codex", 39.0, week, "2026-12-18T09:00:00Z"),
+        ] {
+            save(&path, &stored).unwrap();
+        }
+        let history_file = dir.path().join(HISTORY_FILE);
+        let codex: Vec<_> = history_in(&history_file, Some("codex"), None).unwrap().into_iter().map(|r| (r.used_percent, r.read_at)).collect();
+        assert_eq!(
+            codex,
+            [(Some(40.0), "2026-12-18T10:00:00Z".into()), (Some(41.0), "2026-12-18T10:10:00Z".into()), (Some(41.0), "2026-12-20T00:01:00Z".into())],
+            "a fraction and a drifting reset add nothing; an older reading is ignored"
+        );
+        let since = "2026-12-18T10:30:00Z".parse().ok();
+        let recent: Vec<_> = history_in(&history_file, None, since).unwrap().into_iter().map(|r| r.provider).collect();
+        assert_eq!(recent, ["codex", "antigravity"]);
+        std::fs::write(&history_file, format!("{}\n{{\"cut", std::fs::read_to_string(&history_file).unwrap())).unwrap();
+        assert_eq!(history_in(&history_file, None, None).unwrap().len(), 4, "a cut-short line is skipped");
+        assert!(history_in(&dir.path().join("none.jsonl"), None, None).unwrap().is_empty());
     }
 
     fn profile(runner: &str, provider: Option<&str>, env: &[(&str, &str)]) -> AgentProfileDetail {

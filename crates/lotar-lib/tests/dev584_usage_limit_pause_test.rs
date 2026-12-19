@@ -259,6 +259,44 @@ fn lotar_usage_lists_the_readings_from_any_directory() {
     assert!(!broken.status.success() && String::from_utf8_lossy(&broken.stderr).contains("usage.json"), "{broken:?}");
 }
 
+/// `lotar usage --history` lists each stored change, filtered by provider
+/// and time (DEV-1456).
+#[test]
+fn dev1456_lotar_usage_history_filters_the_stored_readings() {
+    let dir = tempfile::tempdir().unwrap();
+    let queue = dir.path().join("queue");
+    let usage = |args: &[&str]| Command::new(common::lotar_bin()).current_dir(dir.path()).env("LOTAR_AGENT_QUEUE_DIR", &queue).args(args).output().unwrap();
+    let empty = usage(&["usage", "--history", "--format", "json"]);
+    assert!(empty.status.success(), "{empty:?}");
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&empty.stdout).unwrap()["readings"], serde_json::json!([]));
+
+    std::fs::create_dir_all(&queue).unwrap();
+    let line = |provider: &str, used: u32, read_at: &str| {
+        format!(
+            r#"{{"provider":"{provider}","account":null,"window":"seven_day","status":"allowed","used_percent":{used}.0,"resets_at":"2026-12-20T00:00:00Z","read_at":"{read_at}","job_id":null}}"#
+        )
+    };
+    let lines = [line("antigravity", 4, "2026-12-17T10:00:00Z"), line("codex", 30, "2026-12-18T09:00:00Z"), line("antigravity", 5, "2026-12-18T11:00:00Z")];
+    std::fs::write(queue.join("usage-readings.jsonl"), lines.join("\n") + "\n").unwrap();
+
+    let out = usage(&["usage", "--history", "--provider", "antigravity", "--since", "2026-12-18", "--format", "json"]);
+    assert!(out.status.success(), "{out:?}");
+    let parsed: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let readings = parsed["readings"].as_array().unwrap();
+    assert_eq!(readings.len(), 1, "{parsed}");
+    assert_eq!((&readings[0]["provider"], &readings[0]["used_percent"]), (&"antigravity".into(), &serde_json::json!(5.0)), "{parsed}");
+    assert!(parsed["file"].as_str().is_some_and(|file| file.ends_with("usage-readings.jsonl")), "{parsed}");
+
+    let text = usage(&["usage", "--history"]);
+    let text = String::from_utf8_lossy(&text.stdout);
+    assert_eq!(text.lines().count(), 4, "a header and three readings, oldest first: {text}");
+
+    let bad = usage(&["usage", "--history", "--since", "yesterday"]);
+    assert!(!bad.status.success() && String::from_utf8_lossy(&bad.stderr).contains("yesterday"), "{bad:?}");
+    let without = usage(&["usage", "--provider", "codex"]);
+    assert!(!without.status.success(), "--provider needs --history: {without:?}");
+}
+
 #[cfg(unix)]
 #[test]
 fn lotar_usage_refresh_records_antigravity_windows_from_agy_json() {

@@ -254,11 +254,20 @@ pub enum Commands {
     },
 
     /// Each provider's newest usage-limit reading from agent jobs: used
-    /// share per window and its reset time
+    /// share per window and its reset time; `--history` lists every change
     Usage {
         /// Poll installed CLIs that expose live quota (such as Antigravity's `agy usage --json`) and update `usage.json` before printing
         #[arg(long)]
         refresh: bool,
+        /// Every stored change of a reading, oldest first, instead of each window's newest
+        #[arg(long)]
+        history: bool,
+        /// With --history: only this provider's readings (`claude`, `codex`, `antigravity`, …)
+        #[arg(long, requires = "history")]
+        provider: Option<String>,
+        /// With --history: only readings from this time on (RFC 3339, or a UTC day such as 2026-12-18)
+        #[arg(long, requires = "history")]
+        since: Option<String>,
     },
 
     /// Read-only repository check for hooks and CI: configuration,
