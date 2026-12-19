@@ -1,14 +1,60 @@
 title: 'lint:agent skips zizmor: a workflow change passes locally and fails CI''s Workflow Lint'
-status: Todo
+status: Merging
 priority: Medium
 type: Chore
 reporter: claude
+assignee: '@merge'
 created: 2026-12-18T21:54:53.082261+00:00
-modified: 2026-12-18T21:54:54.112170+00:00
+modified: 2026-12-19T00:37:14.850600+00:00
 effort: 1.38pt
 relationships:
   related:
   - DEV-1412
+comments:
+- date: 2026-12-19T00:36:37.310310+00:00
+  author: claude
+  text: |-
+    `lint` and `lint:agent` now run zizmor and actionlint, so a branch adding the release/** trigger fails locally.
+
+    - New `npm run lint:workflows` in `package.json`: `actionlint && uvx -q zizmor@1.33.1 --offline -q .github/workflows`, the same version CI pins
+    - It runs every time, not only on workflow changes: both tools together take under 1 s
+    - Missing `actionlint` or `uvx` exits 1 with the install command (`brew install actionlint`, `brew install uv`)
+    - `knip.json` `ignoreBinaries` += `actionlint`, `uvx` (otherwise knip's issue budget fails)
+    - `docs/developers/testing.md` names the script in the lint and Workflows rows
+    - No overlap with main on these files
+  report:
+    commits:
+    - hash: cd667f721
+      what: lint:workflows (actionlint + zizmor 1.33.1) in lint and lint:agent
+    checks:
+    - command: npm run lint:agent
+      result: passed
+    - command: npm run lint:agent with release/** push trigger in ci.yml
+      result: failed
+      reason: as intended, 10 error[cache-poisoning], exit 14
+    - command: npm run lint:workflows without actionlint/uvx on PATH
+      result: passed
+      reason: exits 1 naming brew install actionlint / brew install uv
+    - command: npm test
+      result: not_run
+      reason: only package.json scripts, knip.json and docs changed
+    next: Review, then merge
+  job: job-20261219T003355.946Z-270
+- date: 2026-12-19T00:37:11.255144+00:00
+  author: claude
+  text: |-
+    Review: passed
+
+    - Read `cd667f721` (`package.json`, `knip.json`, `docs/developers/testing.md`); no workflow files touched, no overlap on main.
+    - `npm run lint:workflows` on the branch: passes in ~0.8 s ("No findings").
+    - Scratch copy of `.github` with `'release/**'` added to `ci.yml` pushes: `uvx zizmor@1.33.1 --offline` reports `cache-poisoning` errors (20 lines), so `lint:agent` would fail. Scratch removed; worktree clean.
+    - Missing-tool guard (`command -v ... || exit 1` with install hint) checked by reading and a stripped-PATH shell test; it exits 1 with the message.
+    - `lint` and `lint:agent` both call it; zizmor pinned to 1.33.1 as in `ci.yml`. knip `ignoreBinaries` change is needed for the issue budget.
+    - Not rerun: full `lint:agent` (clippy etc.); only package scripts, knip config and docs changed.
+    - Instruction-file "Predicts / Must not change / Check on" lines: not applicable (no instructions changed).
+  job: job-20261219T003651.464Z-279
+references:
+- link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fff861e2520be606d5abad01f521e7b03087d7092e9c9f4370f348a1a99fb2b
 description: |-
   ## Found
   DEV-1412's merge failed on CI (run 50130192280, comment #33): zizmor's cache-poisoning audit flagged ci.yml after the branch added a release/** push trigger. The fix agent and three reviews had run npm run lint:agent and actionlint, both green; zizmor is not installed on this Mac and no npm script runs it, although docs/developers/testing.md lists it as the workflow check. One extra fix job and a full CI run (standards STD-1015, budget alarm).
@@ -23,9 +69,67 @@ description: |-
   - [ ] When uvx or zizmor is missing, lint:agent fails with a message naming the install command, not a silent skip.
 tags:
 - health
+- spare
+- small-diff
 history:
 - at: 2026-12-18T21:54:54.112170+00:00
   actor: claude
   changes:
   - field: effort
     new: 1.38pt
+- at: 2026-12-19T00:33:55.641448+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health
+    new: health, spare
+- at: 2026-12-19T00:33:55.768563+00:00
+  actor: claude
+  changes:
+  - field: assignee
+    new: '@fix'
+- at: 2026-12-19T00:34:02.002290+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Todo
+    new: InProgress
+- at: 2026-12-19T00:34:03.334424+00:00
+  actor: mallox
+  changes:
+  - field: reference_added
+    new: link:https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A7fff861e2520be606d5abad01f521e7b03087d7092e9c9f4370f348a1a99fb2b
+- at: 2026-12-19T00:36:37.138637+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare
+    new: health, spare, small-diff
+- at: 2026-12-19T00:36:51.273867+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: InProgress
+    new: Reviewing
+  - field: assignee
+    old: '@fix'
+    new: '@review-light'
+- at: 2026-12-19T00:37:11.481911+00:00
+  actor: claude
+  changes:
+  - field: tags
+    old: health, spare, small-diff
+    new: health, spare, small-diff, review-passed
+- at: 2026-12-19T00:37:14.850600+00:00
+  actor: mallox
+  changes:
+  - field: status
+    old: Reviewing
+    new: Merging
+  - field: assignee
+    old: '@review-light'
+    new: '@merge'
+  - field: tags
+    old: health, spare, small-diff, review-passed
+    new: health, spare, small-diff
+fix_provider: claude

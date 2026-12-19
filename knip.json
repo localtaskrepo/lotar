@@ -9,6 +9,6 @@
     ],
     "project": ["view/**/*.{ts,vue}", "smoke/**/*.ts", "scripts/**/*.{mjs,mts}", "*.{mjs,mts}"],
     "ignore": ["scripts/check-lock.d.mts"],
-    "ignoreBinaries": ["betterleaks", "ffmpeg", "img2webp", "vhs", "vulture"],
+    "ignoreBinaries": ["actionlint", "betterleaks", "ffmpeg", "img2webp", "uvx", "vhs", "vulture"],
     "ignoreExportsUsedInFile": true
 }
