@@ -74,8 +74,9 @@ Two channels, so a fix reaches this Mac within the hour and users once a week (o
   main, not a release)` and the web UI `LoTaR vX.Y.Z-next.N · prerelease` (the build sets
   `LOTAR_BUILD_VERSION`; DEV-1469), and each start of `lotar serve` logs it with the time it started
   serving (`Build: lotar X.Y.Z-next.N, serving since <UTC>`, once the socket is bound), which
-  the release skill reads with the process's uptime (`ps -o etime`) to see that a build has
-  served a day without a restart. Release runs overlap (one takes
+  the release skill reads from the service's log (`~/Library/Logs/lotar-services/standards.log`)
+  with the uptime of the process launchd runs as `net.pyxzl.lotar.standards` (`ps -o etime`) to
+  see that a build has served a day without a restart. Release runs overlap (one takes
   over an hour) and can be rerun, so a next build moves the `next` pointers (npm `next`, Docker
   `next`, `Formula/lotar-next.rb`) only past an older next build: each pointer's job reads the
   version it names now (`.github/scripts/next-channel.mjs`) and writes in the same job, one next

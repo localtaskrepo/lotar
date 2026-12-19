@@ -26,13 +26,15 @@ promotion that did not already run as a next build.
 1. **Pick the build**: the `vX.Y.Z-next.N` serving on this Mac now, if it has served for 24 hours
    without a break and without a new finding. Only the running process proves an unbroken
    stretch: a log line shows when a build started, not when it stopped, so a build no longer
-   running never qualifies. Each start of the lotar service logs its build once the socket is
-   bound (a start that fails logs nothing): the newest line of
-   `grep 'serving since' ~/Library/Logs/lotar-services/lotar.log`
+   running never qualifies. One launchd service, `net.pyxzl.lotar.standards`, serves every
+   board, lotar.pyxzl.net included. Each start logs its build once the socket is bound (a start
+   that fails logs nothing): the newest line of
+   `grep 'serving since' ~/Library/Logs/lotar-services/standards.log`
    (`Build: lotar X.Y.Z-next.N, serving since <UTC>`) names the build, and
-   `ps -o etime=,command= -p "$(pgrep -d, -f 'lotar serve')"` shows how long each `lotar serve`
-   process has run. Every one must show 24 hours or more (`1-00:00:00`); any restart, also of
-   the same build, starts the count again. Quote the line and the `ps` output in the comment.
+   `ps -o etime=,command= -p "$(launchctl print gui/$(id -u)/net.pyxzl.lotar.standards | awk '$1 == "pid" {print $3}')"`
+   shows how long that process has run. It must show 24 hours or more (`1-00:00:00`); any
+   restart, also of the same build, starts the count again. No PID (the service isn't running)
+   or a failing `ps`: no build qualifies. Quote the line and the `ps` output in the comment.
    `lotar list --tag health` shows the findings filed since it started; one against the build
    rules it out, and so does a `[patch.crates-io]` entry in its `Cargo.toml`
    (`git show <commit>:Cargo.toml`, step 0). None qualifies (a new next build replaces it every
