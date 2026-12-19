@@ -738,10 +738,11 @@ pub(super) fn end_unfinished_job(job_id: &str, ticket_id: &str, message: &str, p
     apply_job_end_rules(job_id, ticket_id, tasks_dir, event, job_context);
 }
 
-/// A fix job that ended (not cancelled) records its provider on the
-/// ticket, before its end rules start the review that reads it (DEV-1368).
+/// A fix or research job that ended (not cancelled) records its provider on
+/// the ticket, before its end rules start the review that reads it
+/// (DEV-1368, DEV-1462).
 fn record_fix_author(job_id: &str, ticket_id: &str, tasks_dir: &std::path::Path, record: &AgentJobRecord, provider: &str) {
-    if record.round_kind() != "fix" {
+    if !record.records_author() {
         return;
     }
     if let Err(err) = record_fix_provider(tasks_dir, ticket_id, provider) {

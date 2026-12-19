@@ -5,7 +5,7 @@ type: Bug
 reporter: claude
 assignee: '@merge'
 created: 2026-12-18T08:11:06.794508+00:00
-modified: 2026-12-19T01:30:39.327431+00:00
+modified: 2026-12-19T01:57:17.426680+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -61,6 +61,36 @@ comments:
     - My own shots: I built the branch UI and served it against seeded DEMO data at 390 px. `status=Blocked` (light and dark) opens on Blocked, and `status=Done` opens on Done with the tab scrolled into view. With no filter it opens on Todo. Nothing overflows or looks broken.
     - `worktree.ts create` ran. I filed no follow-ups.
   job: job-20261219T012517.074Z-406
+- date: 2026-12-19T01:57:16.257714+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1449` is in `main`.
+
+    - Rebased `agent/DEV-1449` onto `main` (`4712d8251b44`): `17a489897ab4`
+    - Waited 29 s after CI for the other merge job to land or hand off
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 12 min on `17a489897ab4`: https://github.com/localtaskrepo/lotar/actions/runs/50427258689
+    - `main` moved on during the checks: rebasing again
+    - Rebased `agent/DEV-1449` onto `main` (`61e5e4257336`): `d59810ef278d`
+    - The CI run passed on `17a489897ab4`, and the rebase onto `main` was clean: `d59810ef278d` landed without a new run
+    - Fast-forwarded `main` to `d59810ef278d`
+    - Amended the pending `.tasks` changes into the merged commit: `f3b1f835ba8f`
+    - Pushed 2 commits to `origin/main`
+  report:
+    commits:
+    - hash: 61e5e4257
+      what: 'DEV-1447 Relayed answers: docs say the author stays the answerer, but the author is whoever runs the command'
+    - hash: f3b1f835b
+      what: DEV-1449 Board on a phone opens on an empty Todo tab when the URL filters to one status
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50427258689, on `17a489897ab4` before a clean rebase'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50427258689, on `17a489897ab4` before a clean rebase'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50427258689, on `17a489897ab4` before a clean rebase'
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A41f0763f59a9eec315884cbab606ef812b81e6dcb06b72005a3f2f0f5e9589d7
 - attachment: board-after-dark-1440.0d85eef2e0ed1c7c1f7bfc02d15565ef.webp
@@ -84,6 +114,7 @@ description: |-
 tags:
 - ui
 - spare
+- live-pending
 history:
 - at: 2026-12-18T08:11:07.641406+00:00
   actor: claude
@@ -205,4 +236,10 @@ history:
   - field: tags
     old: ui, spare, review-passed
     new: ui, spare
+- at: 2026-12-19T01:57:17.426680+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: ui, spare
+    new: ui, spare, live-pending
 fix_provider: claude

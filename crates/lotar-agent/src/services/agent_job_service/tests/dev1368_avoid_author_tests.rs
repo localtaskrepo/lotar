@@ -230,3 +230,38 @@ fn a_t3_review_on_its_authors_default_provider_moves_to_its_first_other_entry() 
     route_profile(&tasks_dir, "AJB-1", &mut unnamed, Some(&t3_default("codex", "project-default")), None, false).unwrap();
     assert_eq!(unnamed.model.as_deref(), Some("project-default"));
 }
+
+/// DEV-1462: a research job is an author too. Its provider replaces the
+/// ticket's `fix_provider`, so a review with `avoid_author` skips it, and
+/// a research job elsewhere clears a stale antigravity author.
+#[test]
+fn a_research_jobs_provider_is_the_author_a_review_avoids() {
+    let (_tmp, tasks_dir) = dev56_workspace();
+    let end = |id: &str, profile: &str, provider: &str| {
+        let mut state = unit_job_state(id);
+        state.record.ticket_id = "AJB-1".to_string();
+        state.record.agent_profile = Some(profile.to_string());
+        state.record.status = AgentJobStatus::Running;
+        state.scope.provider = provider.to_string();
+        JOB_REGISTRY.lock().unwrap().jobs.insert(id.to_string(), state);
+        update_job_failure(id, "AJB-1", "ended".to_string(), &tasks_dir);
+    };
+    let review = |tasks_dir: &std::path::Path| {
+        let mut profile = review_profile();
+        route_profile(tasks_dir, "AJB-1", &mut profile, None, Some("review"), false).unwrap();
+        profile.runner
+    };
+
+    end("dev1462-research", "research", "antigravity");
+    assert_eq!(fix_provider(&Storage::new(&tasks_dir), "AJB-1").as_deref(), Some("antigravity"));
+    assert_eq!(review(&tasks_dir), "codex", "the source check runs on its usage fallback, not on Gemini");
+
+    end("dev1462-research-light", "research-light", "claudeAgent");
+    assert_eq!(fix_provider(&Storage::new(&tasks_dir), "AJB-1").as_deref(), Some("claude"));
+    assert_eq!(review(&tasks_dir), "antigravity", "a stale antigravity author no longer keeps Gemini off");
+
+    for (id, profile) in [("dev1462-review", "review"), ("dev1462-merge", "merge"), ("dev1462-triage", "triage"), ("dev1462-researcher", "researcher")] {
+        end(id, profile, "codex");
+        assert_eq!(fix_provider(&Storage::new(&tasks_dir), "AJB-1").as_deref(), Some("claude"), "{profile} records nothing");
+    }
+}

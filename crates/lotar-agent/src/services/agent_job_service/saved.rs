@@ -63,6 +63,13 @@ impl AgentJobRecord {
         if self.is_merge_job { "merge" } else { round_kind(self.agent_profile.as_deref()) }
     }
 
+    /// A fix or research job (profile `research` or `research-<…>`) writes
+    /// the work a review checks, so its provider is the ticket's author
+    /// (DEV-1368, DEV-1462).
+    pub(super) fn records_author(&self) -> bool {
+        self.round_kind() == "fix" || (!self.is_merge_job && self.agent_profile.as_deref().unwrap_or_default().split('-').next() == Some("research"))
+    }
+
     pub(super) fn log_status(&self) -> crate::services::agent_log_service::JobStatusLine {
         crate::services::agent_log_service::JobStatusLine {
             status: self.status.as_str().to_string(),
