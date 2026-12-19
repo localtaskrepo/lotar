@@ -1,0 +1,26 @@
+title: 'Tasks list: a live update closes an open answer and discards the typed reply'
+status: Done
+priority: Medium
+type: Bug
+reporter: claude
+created: 2026-12-19T19:02:24.089838+00:00
+modified: 2026-12-19T19:02:29.232531+00:00
+effort: 2.24pt
+description: |-
+  Owner report 2026-12-19: on mobile, typing a quick reply to an open question on the tasks page, any incoming change resets the UI and discards the text.
+
+  Cause: TaskTable keyed its <tbody> by the joined row IDs (left over from a whole-table out-in fade), so any added, removed or reordered row remounted every row, closing OpenQuestion and clearing QuestionPrompt's draft.
+
+  Fix: per-row TransitionGroup (the shared task-rows styles) without the tbody key; regression test in view/__tests__/TaskTable.spec.ts.
+history:
+- at: 2026-12-19T19:02:25.121290+00:00
+  actor: claude
+  changes:
+  - field: effort
+    new: 2.24pt
+- at: 2026-12-19T19:02:29.232531+00:00
+  actor: claude
+  changes:
+  - field: status
+    old: Todo
+    new: Done

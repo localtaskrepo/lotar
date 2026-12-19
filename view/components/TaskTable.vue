@@ -95,294 +95,290 @@
               <th style="width: 1%; white-space: nowrap">Actions</th>
             </tr>
           </thead>
-          <Transition name="task-rows" mode="out-in">
-            <tbody :key="rowsKey">
-              <tr
-                v-for="t in sorted"
-                :key="t.id"
-                :class="{ 'is-recent': !!touchesMap[t.id] }"
-                data-task-row
-                tabindex="-1"
-                @click="$emit('open', t.id)"
-                @keydown.enter.self.prevent="$emit('open', t.id)"
+          <!-- Rows keep their state across live updates: an answer being typed survives (DEV-1464). -->
+          <TransitionGroup name="task-rows" tag="tbody">
+            <tr
+              v-for="t in sorted"
+              :key="t.id"
+              :class="{ 'is-recent': !!touchesMap[t.id] }"
+              data-task-row
+              tabindex="-1"
+              @click="$emit('open', t.id)"
+              @keydown.enter.self.prevent="$emit('open', t.id)"
+            >
+              <td v-if="selectable" class="task-table__select" @click.stop style="text-align: center">
+                <input type="checkbox" :checked="isSelected(t.id)" @change="toggleOne(t.id, $event)" />
+              </td>
+              <td
+                v-for="col in visibleColumns"
+                :key="col"
+                :class="[
+                  'task-table__cell',
+                  `task-table__cell--${col}`,
+                  { 'task-table__cell--empty': isEmptyCell(t, col) },
+                ]"
+                :data-label="compactLabel(col)"
               >
-                <td v-if="selectable" class="task-table__select" @click.stop style="text-align: center">
-                  <input type="checkbox" :checked="isSelected(t.id)" @change="toggleOne(t.id, $event)" />
-                </td>
-                <td
-                  v-for="col in visibleColumns"
-                  :key="col"
-                  :class="[
-                    'task-table__cell',
-                    `task-table__cell--${col}`,
-                    { 'task-table__cell--empty': isEmptyCell(t, col) },
-                  ]"
-                  :data-label="compactLabel(col)"
-                >
-                  <template v-if="col === 'id'">
-                    <span class="muted">{{ projectOf(t.id) }}</span>
-                    <strong style="margin-left: 6px">{{ numericOf(t.id) }}</strong>
-                  </template>
-                  <template v-else-if="col === 'project'">
-                    <span :title="projectOf(t.id)">{{ projectName(projectOf(t.id)) }}</span>
-                  </template>
-                  <template v-else-if="col === 'title'">
-                    <div class="task-table__title-wrapper">
-                      <span
-                        class="task-table__title-text"
-                        :class="{ 'task-table__title-text--deleted': t.deleted_at != null }"
-                        >{{ t.title }}</span
-                      >
-                      <ChildProgressCount :progress="t.child_progress" />
-                      <AgentActivityIndicator :task-id="t.id" label class="task-table__agent" />
-                      <OpenQuestion :task="t" class="task-table__question" />
-                      <span
-                        v-if="t.deleted_at != null"
-                        class="tag task-table__deleted-badge"
-                        :title="`Deleted ${fmtDateTime(t.deleted_at)}`"
-                        data-testid="task-deleted-at"
-                        >Deleted {{ relativeTime(t.deleted_at) }}</span
-                      >
-                      <span
-                        v-if="t.archived"
-                        class="tag task-table__deleted-badge"
-                        title="In the project archive; read-only"
-                        data-testid="task-archived"
-                        >Archived</span
-                      >
-                      <div v-for="touch in asList(touchesMap[t.id])" :key="touch.kind" class="session-touch">
-                        <span class="session-touch__badge" :class="touch.kind">{{ touchBadge(touch) }}</span>
-                        <span>{{ relativeTime(touch.time) }}</span>
-                        <span v-if="touch.actor">• {{ touch.actor }}</span>
-                      </div>
-                    </div>
-                  </template>
-                  <template v-else-if="col === 'status'">
+                <template v-if="col === 'id'">
+                  <span class="muted">{{ projectOf(t.id) }}</span>
+                  <strong style="margin-left: 6px">{{ numericOf(t.id) }}</strong>
+                </template>
+                <template v-else-if="col === 'project'">
+                  <span :title="projectOf(t.id)">{{ projectName(projectOf(t.id)) }}</span>
+                </template>
+                <template v-else-if="col === 'title'">
+                  <div class="task-table__title-wrapper">
                     <span
-                      class="status"
-                      :data-status="t.status"
-                      :data-kind="statusKind(t.status, t.task_state?.is_done)"
-                      ><span class="status-mark" aria-hidden="true"></span>{{ t.status }}</span
+                      class="task-table__title-text"
+                      :class="{ 'task-table__title-text--deleted': t.deleted_at != null }"
+                      >{{ t.title }}</span
                     >
-                  </template>
-                  <template v-else-if="col === 'priority'">
-                    <span>{{ t.priority }}</span>
-                  </template>
-                  <template v-else-if="col === 'task_type'">
-                    <span>{{ t.task_type }}</span>
-                  </template>
-                  <template v-else-if="col === 'reporter'">
-                    <span v-if="t.reporter">{{ formatMember(t.reporter) }}</span>
-                    <span v-else class="muted">—</span>
-                  </template>
-                  <template v-else-if="col === 'assignee'">
-                    <span v-if="t.assignee">{{ formatMember(t.assignee) }}</span>
-                    <span v-else class="muted">—</span>
-                  </template>
-                  <template v-else-if="col === 'effort'">
-                    <span v-if="(t as any).effort">{{ (t as any).effort }}</span>
-                    <span v-else class="muted">—</span>
-                  </template>
-                  <template v-else-if="col === 'tags'">
-                    <div class="row task-table__tags" :title="(t.tags || []).join(', ')">
-                      <span v-for="tag in t.tags || []" :key="tag" class="tag" v-bind="tagAttrs(t.id, tag)">{{
-                        tag
-                      }}</span>
-                    </div>
-                  </template>
-                  <template v-else-if="col === 'sprints'">
-                    <div class="row" style="gap: 6px; flex-wrap: wrap; align-items: center">
-                      <span
-                        v-for="sprintId in t.sprints || []"
-                        :key="`${t.id}-sprint-${sprintId}`"
-                        class="chip small sprint-chip"
-                        :class="sprintStateClass(sprintId)"
-                        :title="sprintTooltip(sprintId)"
-                      >
-                        {{ sprintLabel(sprintId) }}
-                      </span>
-                      <span v-if="!(t.sprints && t.sprints.length)" class="muted">—</span>
-                    </div>
-                  </template>
-                  <template v-else-if="col === 'releases'">
-                    <div class="row" style="gap: 6px; flex-wrap: wrap; align-items: center">
-                      <span
-                        v-for="releaseId in t.releases || []"
-                        :key="`${t.id}-release-${releaseId}`"
-                        class="chip small release-chip"
-                        :class="{ 'release-chip--released': releaseLookupLocal[releaseId]?.state === 'released' }"
-                      >
-                        {{ releaseLookupLocal[releaseId]?.label ?? `#${releaseId}` }}
-                      </span>
-                      <span v-if="!(t.releases && t.releases.length)" class="muted">—</span>
-                    </div>
-                  </template>
-                  <template v-else-if="col === 'due_date'">
-                    <span v-if="t.due_date" :class="{ overdue: isOverdue(t) }">{{ fmtDate(t.due_date) }}</span>
-                    <span v-else class="muted">—</span>
-                  </template>
-                  <template v-else-if="col === 'modified'">
-                    <span :title="fmtDateTime(t.modified)">{{ relativeTime(t.modified) }}</span>
-                    <span v-if="touchesMap[t.id]?.actor" class="muted"> • {{ touchesMap[t.id]?.actor }}</span>
-                  </template>
-                  <template v-else-if="col === 'attachments'">
+                    <ChildProgressCount :progress="t.child_progress" />
+                    <AgentActivityIndicator :task-id="t.id" label class="task-table__agent" />
+                    <OpenQuestion :task="t" class="task-table__question" />
                     <span
-                      v-if="taskAttachments(t).length"
-                      class="task-table__attachments"
-                      :title="
-                        taskAttachments(t)
-                          .map((a) => a.name)
-                          .join('\n')
+                      v-if="t.deleted_at != null"
+                      class="tag task-table__deleted-badge"
+                      :title="`Deleted ${fmtDateTime(t.deleted_at)}`"
+                      data-testid="task-deleted-at"
+                      >Deleted {{ relativeTime(t.deleted_at) }}</span
+                    >
+                    <span
+                      v-if="t.archived"
+                      class="tag task-table__deleted-badge"
+                      title="In the project archive; read-only"
+                      data-testid="task-archived"
+                      >Archived</span
+                    >
+                    <div v-for="touch in asList(touchesMap[t.id])" :key="touch.kind" class="session-touch">
+                      <span class="session-touch__badge" :class="touch.kind">{{ touchBadge(touch) }}</span>
+                      <span>{{ relativeTime(touch.time) }}</span>
+                      <span v-if="touch.actor">• {{ touch.actor }}</span>
+                    </div>
+                  </div>
+                </template>
+                <template v-else-if="col === 'status'">
+                  <span class="status" :data-status="t.status" :data-kind="statusKind(t.status, t.task_state?.is_done)"
+                    ><span class="status-mark" aria-hidden="true"></span>{{ t.status }}</span
+                  >
+                </template>
+                <template v-else-if="col === 'priority'">
+                  <span>{{ t.priority }}</span>
+                </template>
+                <template v-else-if="col === 'task_type'">
+                  <span>{{ t.task_type }}</span>
+                </template>
+                <template v-else-if="col === 'reporter'">
+                  <span v-if="t.reporter">{{ formatMember(t.reporter) }}</span>
+                  <span v-else class="muted">—</span>
+                </template>
+                <template v-else-if="col === 'assignee'">
+                  <span v-if="t.assignee">{{ formatMember(t.assignee) }}</span>
+                  <span v-else class="muted">—</span>
+                </template>
+                <template v-else-if="col === 'effort'">
+                  <span v-if="(t as any).effort">{{ (t as any).effort }}</span>
+                  <span v-else class="muted">—</span>
+                </template>
+                <template v-else-if="col === 'tags'">
+                  <div class="row task-table__tags" :title="(t.tags || []).join(', ')">
+                    <span v-for="tag in t.tags || []" :key="tag" class="tag" v-bind="tagAttrs(t.id, tag)">{{
+                      tag
+                    }}</span>
+                  </div>
+                </template>
+                <template v-else-if="col === 'sprints'">
+                  <div class="row" style="gap: 6px; flex-wrap: wrap; align-items: center">
+                    <span
+                      v-for="sprintId in t.sprints || []"
+                      :key="`${t.id}-sprint-${sprintId}`"
+                      class="chip small sprint-chip"
+                      :class="sprintStateClass(sprintId)"
+                      :title="sprintTooltip(sprintId)"
+                    >
+                      {{ sprintLabel(sprintId) }}
+                    </span>
+                    <span v-if="!(t.sprints && t.sprints.length)" class="muted">—</span>
+                  </div>
+                </template>
+                <template v-else-if="col === 'releases'">
+                  <div class="row" style="gap: 6px; flex-wrap: wrap; align-items: center">
+                    <span
+                      v-for="releaseId in t.releases || []"
+                      :key="`${t.id}-release-${releaseId}`"
+                      class="chip small release-chip"
+                      :class="{ 'release-chip--released': releaseLookupLocal[releaseId]?.state === 'released' }"
+                    >
+                      {{ releaseLookupLocal[releaseId]?.label ?? `#${releaseId}` }}
+                    </span>
+                    <span v-if="!(t.releases && t.releases.length)" class="muted">—</span>
+                  </div>
+                </template>
+                <template v-else-if="col === 'due_date'">
+                  <span v-if="t.due_date" :class="{ overdue: isOverdue(t) }">{{ fmtDate(t.due_date) }}</span>
+                  <span v-else class="muted">—</span>
+                </template>
+                <template v-else-if="col === 'modified'">
+                  <span :title="fmtDateTime(t.modified)">{{ relativeTime(t.modified) }}</span>
+                  <span v-if="touchesMap[t.id]?.actor" class="muted"> • {{ touchesMap[t.id]?.actor }}</span>
+                </template>
+                <template v-else-if="col === 'attachments'">
+                  <span
+                    v-if="taskAttachments(t).length"
+                    class="task-table__attachments"
+                    :title="
+                      taskAttachments(t)
+                        .map((a) => a.name)
+                        .join('\n')
+                    "
+                  >
+                    <AttachmentTile
+                      v-for="attachment in taskAttachments(t).slice(0, 3)"
+                      :key="attachment.path"
+                      :attachment="attachment"
+                      :size="28"
+                      :title="attachment.name"
+                    />
+                    <span v-if="taskAttachments(t).length > 3" class="muted task-table__attachments-more"
+                      >+{{ taskAttachments(t).length - 3 }}</span
+                    >
+                  </span>
+                  <span v-else class="muted">—</span>
+                </template>
+                <template v-else-if="customFieldKey(col)">
+                  <span>{{ customFieldText(t, col) }}</span>
+                </template>
+                <template v-else>
+                  <span>{{ (t as any)[col] }}</span>
+                </template>
+              </td>
+              <td class="actions-cell" @click.stop>
+                <UiButton icon-only aria-label="Row actions" title="Actions" @click.stop="toggleRowMenu(t.id)">
+                  <IconGlyph name="dots-horizontal" />
+                </UiButton>
+                <div v-if="isRowMenuOpen(t.id)" class="menu-popover card">
+                  <template v-if="t.deleted_at != null">
+                    <button
+                      class="menu-item"
+                      data-testid="task-row-restore"
+                      @click="
+                        () => {
+                          $emit('restore', t.id)
+                          closeRowMenu(t.id)
+                        }
                       "
                     >
-                      <AttachmentTile
-                        v-for="attachment in taskAttachments(t).slice(0, 3)"
-                        :key="attachment.path"
-                        :attachment="attachment"
-                        :size="28"
-                        :title="attachment.name"
-                      />
-                      <span v-if="taskAttachments(t).length > 3" class="muted task-table__attachments-more"
-                        >+{{ taskAttachments(t).length - 3 }}</span
-                      >
-                    </span>
-                    <span v-else class="muted">—</span>
-                  </template>
-                  <template v-else-if="customFieldKey(col)">
-                    <span>{{ customFieldText(t, col) }}</span>
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="refresh" /></span>
+                      <span class="menu-item__label">Restore…</span>
+                    </button>
+                    <button
+                      class="menu-item danger"
+                      data-testid="task-row-delete-forever"
+                      @click="
+                        () => {
+                          $emit('delete-forever', t.id)
+                          closeRowMenu(t.id)
+                        }
+                      "
+                    >
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="trash" /></span>
+                      <span class="menu-item__label">Delete permanently…</span>
+                    </button>
                   </template>
                   <template v-else>
-                    <span>{{ (t as any)[col] }}</span>
+                    <button
+                      class="menu-item"
+                      @click="
+                        () => {
+                          $emit('edit-tags', t.id)
+                          closeRowMenu(t.id)
+                        }
+                      "
+                    >
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="tag" /></span>
+                      <span class="menu-item__label">Edit tags</span>
+                    </button>
+                    <button
+                      class="menu-item"
+                      @click="
+                        () => {
+                          $emit('assign', t.id)
+                          closeRowMenu(t.id)
+                        }
+                      "
+                    >
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="user-add" /></span>
+                      <span class="menu-item__label">Assign…</span>
+                    </button>
+                    <button
+                      class="menu-item"
+                      @click="
+                        () => {
+                          $emit('unassign', t.id)
+                          closeRowMenu(t.id)
+                        }
+                      "
+                    >
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="user-remove" /></span>
+                      <span class="menu-item__label">Clear assignee</span>
+                    </button>
+                    <button
+                      class="menu-item"
+                      @click="
+                        () => {
+                          $emit('sprint-add', t.id)
+                          closeRowMenu(t.id)
+                        }
+                      "
+                    >
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag" /></span>
+                      <span class="menu-item__label">Add to sprint…</span>
+                    </button>
+                    <button
+                      class="menu-item"
+                      @click="
+                        () => {
+                          $emit('sprint-remove', t.id)
+                          closeRowMenu(t.id)
+                        }
+                      "
+                    >
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag-remove" /></span>
+                      <span class="menu-item__label">Remove from sprint…</span>
+                    </button>
+                    <button
+                      class="menu-item"
+                      :disabled="!hasReleases"
+                      @click="
+                        () => {
+                          $emit('release-add', t.id)
+                          closeRowMenu(t.id)
+                        }
+                      "
+                    >
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag" /></span>
+                      <span class="menu-item__label">Add to release…</span>
+                    </button>
+                    <button
+                      class="menu-item danger"
+                      @click="
+                        () => {
+                          $emit('delete', t.id)
+                          closeRowMenu(t.id)
+                        }
+                      "
+                    >
+                      <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="trash" /></span>
+                      <span class="menu-item__label">Delete…</span>
+                    </button>
                   </template>
-                </td>
-                <td class="actions-cell" @click.stop>
-                  <UiButton icon-only aria-label="Row actions" title="Actions" @click.stop="toggleRowMenu(t.id)">
-                    <IconGlyph name="dots-horizontal" />
-                  </UiButton>
-                  <div v-if="isRowMenuOpen(t.id)" class="menu-popover card">
-                    <template v-if="t.deleted_at != null">
-                      <button
-                        class="menu-item"
-                        data-testid="task-row-restore"
-                        @click="
-                          () => {
-                            $emit('restore', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="refresh" /></span>
-                        <span class="menu-item__label">Restore…</span>
-                      </button>
-                      <button
-                        class="menu-item danger"
-                        data-testid="task-row-delete-forever"
-                        @click="
-                          () => {
-                            $emit('delete-forever', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="trash" /></span>
-                        <span class="menu-item__label">Delete permanently…</span>
-                      </button>
-                    </template>
-                    <template v-else>
-                      <button
-                        class="menu-item"
-                        @click="
-                          () => {
-                            $emit('edit-tags', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="tag" /></span>
-                        <span class="menu-item__label">Edit tags</span>
-                      </button>
-                      <button
-                        class="menu-item"
-                        @click="
-                          () => {
-                            $emit('assign', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="user-add" /></span>
-                        <span class="menu-item__label">Assign…</span>
-                      </button>
-                      <button
-                        class="menu-item"
-                        @click="
-                          () => {
-                            $emit('unassign', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="user-remove" /></span>
-                        <span class="menu-item__label">Clear assignee</span>
-                      </button>
-                      <button
-                        class="menu-item"
-                        @click="
-                          () => {
-                            $emit('sprint-add', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag" /></span>
-                        <span class="menu-item__label">Add to sprint…</span>
-                      </button>
-                      <button
-                        class="menu-item"
-                        @click="
-                          () => {
-                            $emit('sprint-remove', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag-remove" /></span>
-                        <span class="menu-item__label">Remove from sprint…</span>
-                      </button>
-                      <button
-                        class="menu-item"
-                        :disabled="!hasReleases"
-                        @click="
-                          () => {
-                            $emit('release-add', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="flag" /></span>
-                        <span class="menu-item__label">Add to release…</span>
-                      </button>
-                      <button
-                        class="menu-item danger"
-                        @click="
-                          () => {
-                            $emit('delete', t.id)
-                            closeRowMenu(t.id)
-                          }
-                        "
-                      >
-                        <span class="menu-item__icon" aria-hidden="true"><IconGlyph name="trash" /></span>
-                        <span class="menu-item__label">Delete…</span>
-                      </button>
-                    </template>
-                  </div>
-                </td>
-              </tr>
-              <tr v-if="!loading && (!tasks || tasks.length === 0)" key="__empty__">
-                <td :colspan="visibleColumns.length + (selectable ? 2 : 1)" class="muted">No tasks</td>
-              </tr>
-            </tbody>
-          </Transition>
+                </div>
+              </td>
+            </tr>
+            <tr v-if="!loading && (!tasks || tasks.length === 0)" key="__empty__">
+              <td :colspan="visibleColumns.length + (selectable ? 2 : 1)" class="muted">No tasks</td>
+            </tr>
+          </TransitionGroup>
         </table>
       </div>
     </UiCard>
@@ -486,8 +482,6 @@ const COMPACT_LABELS: Record<string, string> = {
 function compactLabel(col: ColKey): string | undefined {
   return COMPACT_LABELS[col] ?? (customFieldKey(col) ? headerLabel(col) : undefined)
 }
-
-const rowsKey = computed(() => sorted.value.map((t) => t.id).join('|'))
 
 /** A custom field column's value for one task, or a dash when it is empty. */
 function customFieldText(task: TaskDTO, col: string): unknown {

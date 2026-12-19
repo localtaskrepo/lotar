@@ -136,4 +136,23 @@ describe('TaskTable', () => {
         expect(chip.text()).toContain('\u00a0')
         expect(chip.attributes('title')).toContain('#42 Ultra Long Sprint Name For Preview')
     })
+
+    it('keeps an open answer and its typed text when a live update reorders or adds rows', async () => {
+        const question = {
+            date: '2026-01-02T00:00:00Z',
+            text: 'Ship it?',
+            question: { options: [{ key: 'y', label: 'Yes' }] },
+        }
+        const asked = { ...tasks[1], comments: undefined, open_question: question }
+        const wrapper = mount(TaskTable, { props: { tasks: [tasks[0], asked] } })
+        await wrapper.get('[data-testid="open-question-toggle"]').trigger('click')
+        await wrapper.get('[data-testid="question-other-input"]').setValue('half-written reply')
+
+        const added = { ...tasks[0], id: 'PRJ-3', title: 'Charlie' }
+        await wrapper.setProps({ tasks: [added, asked, tasks[0]] })
+
+        const input = wrapper.find('[data-testid="question-other-input"]')
+        expect(input.exists()).toBe(true)
+        expect((input.element as HTMLInputElement).value).toBe('half-written reply')
+    })
 })
