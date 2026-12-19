@@ -1,11 +1,10 @@
 title: 'Relayed answers: docs say the author stays the answerer, but the author is whoever runs the command'
-status: Merging
+status: Done
 priority: Low
 type: Bug
 reporter: claude
-assignee: '@merge'
 created: 2026-12-17T22:27:50.776240+00:00
-modified: 2026-12-19T01:18:21.607629+00:00
+modified: 2026-12-19T01:47:09.121160+00:00
 effort: 2.22pt
 relationships:
   related:
@@ -49,6 +48,33 @@ comments:
     - Docs-only: no tests needed; didn't rerun the fix agent's scratch-workspace check.
     - Nothing to file.
   job: job-20261219T011740.758Z-388
+- date: 2026-12-19T01:45:59.203095+00:00
+  author: automation
+  text: |-
+    Merged without an agent: `agent/DEV-1447` is in `main`.
+
+    - Rebased `agent/DEV-1447` onto `main` (`4712d8251b44`): `a9df97a35366`
+    - The checks `npm run -s lint:agent`, `npm run -s test:agent`, `npm run -s smoke` passed on CI in 13 min on `a9df97a35366`: https://github.com/localtaskrepo/lotar/actions/runs/50426012106
+    - Fast-forwarded `main` to `a9df97a35366`
+    - Amended the pending `.tasks` changes into the merged commit: `61e5e4257336`
+    - Pushed 1 commit to `origin/main`
+  report:
+    commits:
+    - hash: 61e5e4257
+      what: 'DEV-1447 Relayed answers: docs say the author stays the answerer, but the author is whoever runs the command'
+    checks:
+    - command: npm run -s lint:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50426012106'
+    - command: npm run -s test:agent
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50426012106'
+    - command: npm run -s smoke
+      result: passed
+      reason: 'on CI: https://github.com/localtaskrepo/lotar/actions/runs/50426012106'
+- date: 2026-12-19T01:46:50.776988+00:00
+  author: automation
+  text: Verified on main and live for the applicable delivery steps.
 references:
 - link: https://app.t3.codes/threads/d834978d-9e75-43fb-ba01-45747238fc44/mcp%3Alaunch%3A802697aa67a5a1988eaebeedbf9a6c37fcfe1b5e05f90cca2a5d466e2cda98d8
 description: |-
@@ -132,5 +158,34 @@ history:
     new: '@merge'
   - field: tags
     old: docs, spare, small-diff, review-passed
+    new: docs, spare, small-diff
+- at: 2026-12-19T01:46:00.592017+00:00
+  actor: mallox
+  changes:
+  - field: tags
+    old: docs, spare, small-diff
+    new: docs, spare, small-diff, live-pending
+- at: 2026-12-19T01:46:51.938510+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-pending
+    new: docs, spare, small-diff, live-closing
+- at: 2026-12-19T01:46:53.265911+00:00
+  actor: automation
+  changes:
+  - field: status
+    old: Merging
+    new: Done
+- at: 2026-12-19T01:47:08.369972+00:00
+  actor: automation
+  changes:
+  - field: assignee
+    old: '@merge'
+- at: 2026-12-19T01:47:09.121160+00:00
+  actor: automation
+  changes:
+  - field: tags
+    old: docs, spare, small-diff, live-closing
     new: docs, spare, small-diff
 fix_provider: claude

@@ -159,7 +159,7 @@
 
     <!-- DEV-419: on a phone, one board column at a time; tabs or a sideways swipe change it -->
     <div v-else-if="compactLayout" class="board-compact" data-testid="board-compact">
-      <div class="board-tabs" role="tablist" aria-label="Board columns" @keydown="onTabsKeydown">
+      <div ref="boardTabsEl" class="board-tabs" role="tablist" aria-label="Board columns" @keydown="onTabsKeydown">
         <button
           v-for="lane in boardLanes"
           :key="lane.key"
@@ -1553,9 +1553,27 @@ const filterBarSlot = computed(() => (compactLayout.value ? 'panel' : 'actions')
 function compactLaneKey() {
   return `lotar.boards.compactLane::${project.value || 'default'}`
 }
-const activeLaneKey = ref(storageGet(compactLaneKey()) ?? '')
+// A URL whose status filter names one status opens on that status's lane (DEV-1449);
+// it is not remembered, so the board without that filter opens on the stored lane.
+const filteredLaneKey = computed(() => {
+  const statuses = buildServerFilter(filter.value, project.value).serverFilter.status
+  const only = statuses?.length === 1 ? normalizeStatusKey(statuses[0]) : ''
+  if (!only) return ''
+  return boardLanes.value.find((lane) => lane.columns.some((col) => col.norm === only))?.key ?? ''
+})
+const activeLaneKey = ref(filteredLaneKey.value || (storageGet(compactLaneKey()) ?? ''))
 watch(project, () => {
-  activeLaneKey.value = storageGet(compactLaneKey()) ?? ''
+  activeLaneKey.value = filteredLaneKey.value || (storageGet(compactLaneKey()) ?? '')
+})
+watch(filteredLaneKey, (key) => {
+  if (!key) return
+  activeLaneKey.value = key
+  revealTab(key)
+})
+// The tabs render once the board loads; the active one may sit past the screen's edge.
+const boardTabsEl = ref<HTMLElement | null>(null)
+watch(boardTabsEl, (el) => {
+  if (el && activeLane.value) revealTab(activeLane.value.key)
 })
 const activeLaneIndex = computed(() =>
   Math.max(
@@ -1568,6 +1586,10 @@ const activeLane = computed(() => boardLanes.value[activeLaneIndex.value] ?? nul
 function selectLane(key: string) {
   activeLaneKey.value = key
   storageSet(compactLaneKey(), key)
+  revealTab(key)
+}
+
+function revealTab(key: string) {
   void nextTick(() => {
     const tab = document.querySelector<HTMLElement>(`.board-tab[data-lane="${CSS.escape(key)}"]`)
     tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
