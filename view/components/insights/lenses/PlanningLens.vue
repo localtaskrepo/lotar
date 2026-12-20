@@ -9,10 +9,10 @@
     />
     <StatTile
       label="Due in the next 7 days"
-      :value="fmt(dueSoon.length)"
-      caption="From tomorrow, open work"
+      :value="fmt(dueNext7Days.length)"
+      caption="From today, open work"
       clickable
-      @select="openTasks({ due: 'soon' }, true)"
+      @select="openTasks({ due_within: '7' }, true)"
     />
     <StatTile
       label="No due date"
@@ -91,7 +91,7 @@ const {
   open,
   stats,
   overdue,
-  dueSoon,
+  dueNext7Days,
   noDueDate,
   waiting,
   openByTag,

@@ -462,6 +462,30 @@ describe('ProjectInsights', () => {
         expect(tile('Overdue')).toBe('1')
     })
 
+    it("counts today in Planning's next 7 days, as My Work does, and drills down to due_within=7 (DEV-1474)", async () => {
+        api.insights.mockResolvedValue(
+            answer({
+                open: [
+                    open('A-1', {}, 'today'),
+                    open('A-2', {}, 'soon'),
+                    open('A-3', {}, 'overdue'),
+                    open('A-4', {}, 'later'),
+                ],
+            }),
+        )
+        await mountInsights()
+        await openLens('planning')
+        expect(tile('Due in the next 7 days')).toBe('2')
+        expect(caption('Due in the next 7 days')).toBe('From today, open work')
+        const dueTile = wrapper!
+            .findAll('.stat-tile')
+            .find((el) => el.find('.stat-tile__label').text() === 'Due in the next 7 days')!
+        await dueTile.trigger('click')
+        const query = routerPush.mock.calls[routerPush.mock.calls.length - 1]![0].query
+        expect(query.due_within).toBe('7')
+        expect(query.due).toBeUndefined()
+    })
+
     it('shows no age for an open bug whose creation time is unknown, and lists it last (DEV-1467)', async () => {
         api.insights.mockResolvedValue(
             answer({

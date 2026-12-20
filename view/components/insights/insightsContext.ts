@@ -118,8 +118,8 @@ export interface InsightsContext extends InsightsInput {
     prevStats: ComputedRef<InsightsPeriodStats>
     series: ComputedRef<InsightsResponse['series']>
     overdue: ComputedRef<OpenTask[]>
-    /** Matches the server's `due=soon`: tomorrow through seven days out. */
-    dueSoon: ComputedRef<OpenTask[]>
+    /** Today through seven days out, as the server's `due_within=7`: Overdue ends yesterday (DEV-1474). */
+    dueNext7Days: ComputedRef<OpenTask[]>
     noDueDate: ComputedRef<OpenTask[]>
     /** In an active status: started, not waiting and not done. */
     wip: ComputedRef<OpenTask[]>
@@ -226,7 +226,9 @@ export function provideInsights(input: InsightsInput): InsightsContext {
     const prevStats = computed(() => data.value?.previous_stats ?? NO_STATS)
     const series = computed(() => data.value?.series ?? NO_SERIES)
     const overdue = computed(() => open.value.filter((task) => task.due_bucket === 'overdue'))
-    const dueSoon = computed(() => open.value.filter((task) => task.due_bucket === 'soon'))
+    const dueNext7Days = computed(() =>
+        open.value.filter((task) => task.due_bucket === 'today' || task.due_bucket === 'soon'),
+    )
     const noDueDate = computed(() => open.value.filter((task) => !task.due_date))
     const wip = computed(() => open.value.filter((task) => task.started_at != null))
     const waiting = computed(() => open.value.filter((task) => task.waiting))
@@ -323,7 +325,7 @@ export function provideInsights(input: InsightsInput): InsightsContext {
         prevStats,
         series,
         overdue,
-        dueSoon,
+        dueNext7Days,
         noDueDate,
         wip,
         waiting,
